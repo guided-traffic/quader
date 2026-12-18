@@ -125,7 +125,7 @@ of a hidden version through `/files/` stayed open. The owner reversed it on 2026
   | NuGet | `acme.secret/2.0.0/**`, `acme.core/.registration/**`, `**/*.nupkg` | `acme.core/**`, `acme.*/**` |
   | OCI | `team/app/_tags/internal-*`, `**/_manifests/**` | `team/app/**`, `team/**` |
   | Ansible | `collections/acme/tools/*.tar.gz` | `collections/acme/tools/**` |
-  | Debian, ClamAV | every pattern that restricts: the packages have no path (below) | `**` |
+  | Debian, RPM, ClamAV | every pattern that restricts: the packages have no path (below) | `**` |
 - **A write is decided on every file it writes or removes**, whether or not a file is there, and the first path not held refuses the
   whole request (Q-AUTHZ-256); what a removal takes besides the paths its route names the host decides against what is stored
   (`removalAllowed` over `items.RemoveSpec.Check`, Q-AUTHZ-257).
@@ -139,7 +139,8 @@ a format says that its packages have no document (`catalog.Facts.NoPackageDocume
 and the writers of a policy, an exposure rule, a token scope and a CI inline grant refuse every pattern that restricts there, with the
 repository named on the problem. A grant the save cannot see (a selector that comes to cover such a repository later, a grant stored
 before) fails closed as before: no package of the repository, its files decided on their paths. Package names narrow these
-repositories; on Debian a package-scoped `read` downloads files but is no APT source (R-DEB-004).
+repositories; on Debian a package-scoped `read` downloads files but is no APT source (R-DEB-004), and on RPM it reads no merged metadata
+of a virtual repository (`403 rpm_members_unreadable`, Q-RPM-67).
 
 To keep a bad version from callers, an operator uses what decides a version: a triager's block of a finding or the malicious block
 ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-015), the malware gate

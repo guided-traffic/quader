@@ -1588,6 +1588,38 @@ none until the task runs. The statements, with those of the API's list of the co
 [storage_summary.sql](../../internal/meta/postgres/queries/storage_summary.sql); the times travel as microseconds since the epoch or RFC 3339
 text, so no driver type enters `internal/blob/summary`. The number 00109 follows 00108_download_links.
 
+## RPM tables (00299, 00302, 00304, 00306)
+
+Four expand migrations of the RPM plan ([rpm.md](rpm.md)). Registered in [store.go](../../internal/formatdata/rpm/store.go) and
+[remote.go](../../internal/formatdata/rpm/remote.go); export class `data` but `rpm_remote_absent_roots` (`transient`). The statements are
+[rpm.sql](../../internal/meta/postgres/queries/rpm.sql), [rpm_index.sql](../../internal/meta/postgres/queries/rpm_index.sql),
+[rpm_remote.sql](../../internal/meta/postgres/queries/rpm_remote.sql) and [rpm_virtual.sql](../../internal/meta/postgres/queries/rpm_virtual.sql).
+
+```mermaid
+flowchart LR
+  pk[(rpm_packages)] -- "statement triggers:<br/>change_seq, dirty_since" --> rt[(rpm_roots)]
+  rf[(rpm_root_files)] -- "row trigger" --> rt
+  rt -- "rpm-index publishes" --> rg[(rpm_root_generations)]
+  rr[(rpm_remote_roots)] -- "rpm-remote-parse" --> rp[(rpm_remote_packages)]
+  rr -. "member's repomd.xml" .-> rt
+  ra[(rpm_remote_absent_roots)] -. "shadowing lookup" .-> rp
+```
+
+| Table | Migration | What it holds, who writes and who reads it |
+|---|---|---|
+| `rpm_packages` | [00299_rpm](../../internal/meta/postgres/migrations/00299_rpm.sql) | A package of a local repository: key `item_id` (cascading from `items`; `repo_id` without a key), its `path` (unique per repository), `root`, `name`, `evr`, `arch`, `nevra`, `source`, `source_rpm`, `sha256`, `size`, its `primary_xml`, `filelists_xml`, `other_xml` entries as zstd frames, `state` `live` or `trashed`. The unique index `rpm_packages_nevra` keeps one live `<NEVRA>` per root (R-RPM-010). Written by the format's storage hooks in the transaction of the item (upload, trash, restore, Q-RPM-43) and moved by a change of the folder depth; read by the build |
+| `rpm_roots` | 00299, 00302, 00306 | A root of a local or virtual repository: `change_seq` and `built_seq` (revision columns, raised by 2^32 by a restore), the unit columns of R-REPO-081 (`generation`, `dirty_since`, `published_at`, `state`, `reason`, `signed_by`), `retired_at` (a root the depth left, Q-RPM-46), and for a virtual `inputs` (the fingerprint of its last merge) and `checked_at` (Q-RPM-68). Created and raised by the triggers of `rpm_packages` and `rpm_root_files` and by a key change (`KeysChanged`); written by `rpm-index`; read by the index state (R-API-090) and `RpmVirtualsDue` |
+| `rpm_root_generations` | 00302 | A published generation of a root: the content-addressed files its `repomd.xml` names (`files`, path and SHA-256) and when it was superseded; written and pruned by `rpm-index` by `rpm.metadata_keep` (R-RPM-012) |
+| `rpm_root_files` | 00302 | A root's attached document (`comps.xml`, `modules.yaml`, `updateinfo.xml`), its bytes (at most 16 MiB) and SHA-256 (Q-RPM-44); written by the document's `PUT` and `DELETE`, read by the build and the document's `GET` |
+| `rpm_remote_roots` | [00304_rpm_remote](../../internal/meta/postgres/migrations/00304_rpm_remote.sql) | A remote's snapshot of a root: `repomd` and `signature` as the upstream sent them, their SHA-256, `keys_sha256` of the `rpm.upstreamKeys` that verified them, `signed_by`, `revision`, `fetched_at`, the refusal of the last fetched pair (`refused_at`, `refusal`), `parsed_sha256` and `packages` of the parse (R-RPM-016, R-RPM-017, Q-RPM-55). A pair the keys do not verify never replaces a stored one. Written by the remote's fetch and by `rpm-remote-parse`; read by the remote's routes, the parse and a virtual's build |
+| `rpm_remote_packages` | 00304 | A package a stored `primary` lists: `root`, `path`, `name`, `evr`, `arch`, `size`, `checksum_type`, `checksum`; goes with its root. Written by `rpm-remote-parse`; read by the fill (the checksum a package is held to), the catalogue, the shadowing lookup (R-RPM-018) and the advisories' miss ([vuln_rpm.sql](../../internal/meta/postgres/queries/vuln_rpm.sql)) |
+| `rpm_remote_absent_roots` | [00306_rpm_virtual](../../internal/meta/postgres/migrations/00306_rpm_virtual.sql) | A root whose `repomd.xml` the upstream does not have, with `recheck_at` (the remote's period of a missing file, at least 60 s): written by the parse and a virtual's build on a `404`, deleted when a snapshot of the root is stored (Q-RPM-70) |
+
+00304 and 00306 replace `upstream_repository_purge` with the delete of `rpm_remote_roots` (00304) and `rpm_remote_absent_roots` (00306)
+added; `rpm_roots` and `rpm_root_files` are kept by a purge, which only takes remotes
+(`TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision`). The tables' behaviour is pinned by the integration areas
+`rpmlocal`, `rpmremote` and `rpmvirtual`.
+
 ## Debian tables (00060 to 00065)
 
 Five expand migrations of phase T-17 ([deb.md](deb.md)); the numbers are the next free ones, because the runner needs numbers without a gap.

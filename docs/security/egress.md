@@ -209,9 +209,9 @@ The advisory provider of an npm audit forward is reached through the same client
 Built ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-066 to R-REPO-070; the image scanning's reading of
 `scanner-trivy` is [vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-044's and built too). The built-in project
 `upstream` holds a remote repository per well-known public registry of the format catalog (Docker Hub, Quay, `ghcr.io`, GitLab's
-registry, the npm registry, nuget.org, the Debian and Ubuntu archives, Ansible Galaxy) and `scanner-trivy` for Trivy's database. Grype's
-database lies in `scanner-grype`, a generic local repository that connects nowhere: the task `vuln-sync-grype-db` fetches into it
-with the purpose `vuln_source` above, only while the installation scans with Grype (R-VULN-057).
+registry, the npm registry, nuget.org, the Debian and Ubuntu archives, Ansible Galaxy, the trees of Rocky Linux, AlmaLinux, CentOS
+Stream, Fedora, EPEL and openSUSE) and `scanner-trivy` for Trivy's database. Grype's database lies in `scanner-grype`, a generic local
+repository that connects nowhere: the task `vuln-sync-grype-db` fetches into it with the purpose `vuln_source` above, only while the installation scans with Grype (R-VULN-057).
 
 - **Nothing reaches out unasked.** Every preset repository is created off and stays off until an administrator switches it on; a new
   release's new registries arrive off. An off repository answers `404 repository_disabled` and opens no connection; the reconcile in

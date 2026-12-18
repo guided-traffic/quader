@@ -1200,7 +1200,10 @@ facts, R-RPM-031); remote-curation.md's row of the search hint `condaIndex` and 
 R-OPS-019) and the queue `dispatch`'s tasks ([architecture.md](../architecture.md) R-ARCH-016, Q-ARCH-1106) (RPM-8); the search hint
 `rpmIndex` of remote-curation.md in place of `condaIndex` (Q-RPM-60), the client setup's `root` of the API
 ([api-and-ui.md](../api-and-ui.md) Q-API-609), the contract's `SetupFacter` ([architecture.md](../architecture.md) Q-ARCH-1346), and
-the setup page's folder and the paths under Members ([api-and-ui.md](../api-and-ui.md) Q-UI-2359, Q-UI-2360) (RPM-11).
+the setup page's folder and the paths under Members ([api-and-ui.md](../api-and-ui.md) Q-UI-2359, Q-UI-2360) (RPM-11); RPM's rows of
+[naming-conventions.md](../../developer/naming-conventions.md#rpm-names-and-paths), its tables in
+[database.md](../../developer/database.md#rpm-tables-00299-00302-00304-00306) and its facts on the security pages of the signing keys,
+the settings, the artifact signatures (H-4168), the secrets, the permissions, the Bastion, the egress and the repository model (RPM-13).
 
 ## Deferred
 
@@ -1216,7 +1219,9 @@ the setup page's folder and the paths under Members ([api-and-ui.md](../api-and-
   snippet relies on that (Q-RPM-29). The private key is sealed by the stored-secret key ring and never leaves the server (R-REPO-080).
 - **A remote passes the distribution's signatures**: a client of a Rocky Linux or AlmaLinux remote verifies the distribution's
   metadata and packages with the distribution's keys, and the remote itself refuses metadata its keys do not verify (R-RPM-017). Fedora
-  and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001).
+  and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001). Quader's own check of a package's
+  signature does not read `rpm.upstreamKeys`, so behind a signature gate a remote's packages wait for an anchor
+  ([H-4168](../../security/artifact-signatures.md#h-4168--the-keys-of-an-rpm-remotes-upstream-do-not-verify-its-packages-signatures)).
 - **The key file is fetched once over TLS with credentials** (R-RPM-025): a key served later cannot slip in, because the client takes
   keys from the file only; a client that points `gpgkey` at a URL instead imports whatever key that URL serves when a signature changes
   [V-run], which is why the setup does not.

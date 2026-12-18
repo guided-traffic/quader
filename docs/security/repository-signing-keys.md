@@ -3,17 +3,19 @@
 Perspective: who holds the key that makes the clients of a repository trust the index Quader builds for it, how it is created, kept,
 rotated and restored, and what each party (a manager, a reader, the operator of the database, a holder of the journal) can do to it. The
 keys are one custody for every format that declares them in its contract (`Descriptor.SigningKeys`, ADR-692; today Debian with the
-kind `openpgp` and Alpine with the kind `rsa`, both with the rotation `co-sign`): [internal/repokeys](../../internal/repokeys) (the custody [custody.go](../../internal/repokeys/custody.go), the
+kind `openpgp` and Alpine with the kind `rsa`, both with the rotation `co-sign`, and RPM with the kind `openpgp` and the rotation
+`announce`): [internal/repokeys](../../internal/repokeys) (the custody [custody.go](../../internal/repokeys/custody.go), the
 states [keyset.go](../../internal/repokeys/keyset.go), the replay [journal.go](../../internal/repokeys/journal.go), the re-seal walk
 [reseal.go](../../internal/repokeys/reseal.go)), its statements ([repo_keys.sql](../../internal/meta/postgres/queries/repo_keys.sql)),
 the management API ([signing_keys.go](../../internal/api/v1/signing_keys.go)), the format's public key route (Debian's
 [handlers_keys.go](../../internal/formats/deb/handlers_keys.go), Alpine's
-[handlers_keys.go](../../internal/formats/apk/handlers_keys.go)), the OpenPGP library of the kind `openpgp`
-([internal/openpgp](../../internal/openpgp)) and the kind `rsa` ([rsa.go](../../internal/repokeys/rsa.go)). The requirements are
+[handlers_keys.go](../../internal/formats/apk/handlers_keys.go), RPM's `handleKey` of [handlers.go](../../internal/formats/rpm/handlers.go)),
+the OpenPGP library of the kind `openpgp` ([internal/openpgp](../../internal/openpgp)) and the kind `rsa` ([rsa.go](../../internal/repokeys/rsa.go)). The requirements are
 [R-REPO-080](../spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index),
 [R-API-089](../spec/api-and-ui.md#r-api-089--the-signing-keys-of-a-repository) and, for what Debian's clients need,
 [R-DEB-015 to R-DEB-018 and R-DEB-032](../spec/formats/debian.md#r-deb-015--signing-keys-one-per-repository-where-the-private-key-lives),
-for Alpine's [R-APK-010 to R-APK-012](../spec/formats/alpine.md#r-apk-010--the-repositorys-signing-key);
+for Alpine's [R-APK-010 to R-APK-012](../spec/formats/alpine.md#r-apk-010--the-repositorys-signing-key), for RPM's
+[R-RPM-006 to R-RPM-008](../spec/formats/rpm.md#r-rpm-006--the-metadata-signature-and-the-public-key);
 the developer view is [repokeys.md](../developer/repokeys.md).
 
 A client trusts a repository because it holds the repository's public key. Whoever can make Quader sign with that key, or learn it,
@@ -27,7 +29,7 @@ flowchart LR
   C -->|journaled promote, retire| J[(journal, object store)]
   J -->|replay after a restore: withhold, never erase| C
   B[format's index build] -->|Signers, one signing call| C
-  K[client] -->|signing-key.asc, -/keys/| F[format route] -->|PublicBlock, key files| C
+  K[client] -->|signing-key.asc, repomd.xml.key, -/keys/| F[format route] -->|PublicBlock, key files| C
 ```
 
 ## Who may do what
@@ -36,6 +38,7 @@ flowchart LR
 |---|---|---|---|
 | List the keys | `read` on the repository | nothing; the answer holds fingerprints, states, times and public certificates, never a private key | none |
 | Fetch `signing-key.asc` | `read` on the repository, decided on the file with no package ([R-DEB-004](../spec/formats/debian.md)) | nothing; the primary and the next certificate as one block, the SHA-256 as its ETag | none |
+| Fetch RPM's `repomd.xml.key` of a root | `read` on the repository | nothing; the same bytes as `signing-key.asc` | none |
 | Fetch Alpine's `-/keys/` and a key file | `read` on the repository | nothing; the list names the primary's and the next key's file, a file is one PEM public key, the SHA-256 as its ETag | none |
 | Create the first key | the creation of the repository (`repositories:write-config` or project Owner) | the custody's hook generates the primary key in the creating transaction, so a local or virtual repository of a declaring format never exists without one | `repository.signing_key.created` |
 | Create the next key (generate or import) | `manage` | a `next` key; the format's index is marked changed | `repository.signing_key.created` |
@@ -95,7 +98,8 @@ overlap is the format's rotation model: `co-sign` (Debian, Alpine) signs every `
 and `Packages.adb`, with the primary and the next key;
 `announce` (RPM's, because its clients refuse a second signature, Q-RPM-9) signs with the primary alone. The overlap ends by a promotion (the next key becomes primary, the old key is retired and its
 private key erased) or by retiring the next key. Both write a journaled event, and every key change calls the format's hook, which marks its
-index changed (`change_seq` of every Debian suite, of every Alpine directory) and enqueues a build at once, so the next build re-signs.
+index changed (`change_seq` of every Debian suite, of every Alpine directory, of every RPM root, a virtual's included) and enqueues a build at
+once, so the next build re-signs.
 A virtual Alpine repository builds nothing: its key files are part of the key of each merge it keeps, so the next request after a key
 change merges and signs with the keys now in force ([R-APK-018](../spec/formats/alpine.md#r-apk-018--virtual-merged-and-re-signed-indexes)).
 
@@ -107,6 +111,8 @@ key per repository, one row per fingerprint) are the second line: a violation an
 What a Debian client sees at each step is the table of [R-DEB-017](../spec/formats/debian.md#r-deb-017--key-rotation-and-what-clients-see). A client
 that never replaced its keyring file fails `apt-get update` after the promotion, which is the failure APT is built to show; Quader cannot
 tell which clients that are ([H-621](../spec/formats/debian.md#h-621--quader-cannot-tell-which-clients-still-trust-only-a-retired-key)).
+An RPM client sees the steps of [R-RPM-008](../spec/formats/rpm.md#r-rpm-008--rotation-announce-the-next-key-then-promote-it): one
+whose key file is older than the promotion fails with "Signing key not found" or "Bad GPG signature" until it fetches the file again.
 
 ## The withheld state and the replay of a restore
 
@@ -138,6 +144,8 @@ common case (a key created before the snapshot and promoted after it) is repaire
 - [H-620](../spec/formats/debian.md#h-620--a-holder-of-the-stored-secret-key-ring-and-a-database-copy-can-sign-for-every-debian-repository): a holder of the stored-secret key ring and a database copy can sign for every repository with keys.
 - [H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates): after the update that brings the custody, a Debian repository has no signing key until a manager rotates.
 - [H-621](../spec/formats/debian.md#h-621--quader-cannot-tell-which-clients-still-trust-only-a-retired-key): Quader cannot tell which clients still trust only a retired key.
+- [H-4000](../spec/formats/rpm.md#h-4000--a-client-whose-key-file-is-older-than-the-promotion-fails-until-it-fetches-the-key): an RPM client whose key file is older than the promotion fails until it fetches the key.
+- [H-4002](../spec/formats/rpm.md#h-4002--a-client-in-fips-mode-may-refuse-an-ed25519-key): an RPM client in FIPS mode may refuse a generated Ed25519 key.
 - [H-622](../spec/formats/debian.md#h-622--a-signing-key-created-after-the-newest-backup-is-lost-by-a-restore): a signing key created after the newest backup is lost by a restore.
 - [H-627](../spec/formats/debian.md#h-627--an-imported-signing-key-stays-known-to-whoever-imported-it): an imported signing key stays known to whoever imported it.
 - [H-629](../spec/formats/debian.md#h-629--a-forged-journal-entry-can-withhold-a-repositorys-signing-key-until-an-administrator-acts): a forged journal entry can withhold a repository's signing key until an administrator acts.

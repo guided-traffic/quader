@@ -7,8 +7,9 @@ attached documents and the change of the folder depth (RPM-5); package signature
 `remote` with its snapshot, its parse and its catalogue (RPM-6, [below](#the-remote)); the presets with their keys and the connection
 test's stage Signature (RPM-7, [below](#the-presets-keys)); the class `virtual` with its merged, signed metadata and its member paths
 (RPM-8, [below](#the-virtual)); the setup, the guide and the screens (RPM-11, [below](#setup-and-screens)); the e2e set `rpm` with dnf
-4.20, dnf5 and zypper (RPM-12, [e2e.md](e2e.md#the-rpm-tests)). Advisories and exposure
-(RPM-9) are not built. Below the format lie its rule libraries (RPM-3).
+4.20, dnf5 and zypper (RPM-12, [e2e.md](e2e.md#the-rpm-tests)); the advisories of Rocky Linux and AlmaLinux (RPM-9,
+[vuln.go](../../internal/formats/rpm/vuln.go)). The endpoint exposure (R-RPM-029) is not built. Below the format lie its rule libraries
+(RPM-3).
 
 
 ## The format
@@ -161,7 +162,7 @@ flowchart LR
 **The tables** ([00306_rpm_virtual.sql](../../internal/meta/postgres/migrations/00306_rpm_virtual.sql)). `rpm_roots` gains `inputs`, the
 fingerprint of a root's last merge, and `checked_at`, its last check. `rpm_remote_absent_roots` records a remote's root whose upstream
 answered `404` for `repomd.xml`, with the time of its next check: the shadowing lookup counts such a root as parsed and serving nothing,
-and a snapshot stored later deletes the record (Q-RPM-70). The table is transient. `upstream_repository_purge` is 00306's with the delete
+and a snapshot stored later deletes the record (Q-RPM-70). The table is transient. `upstream_repository_purge` is 00305's with the delete
 of `rpm_remote_absent_roots` added.
 
 **A member path is below its root.** A client resolves an `href` against the root's `baseurl`, so the merged `primary` names

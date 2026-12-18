@@ -79,6 +79,7 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 | The release | the shipped anchors: the public Sigstore root, npm's keys, Debian's and Ubuntu's keyrings, nuget.org's certificates and timestamping roots ([shipped/data](../../internal/signatures/shipped/data)) | each can be switched off; the public root and npm's keys are refreshed through TUF from the root sigstore-go embeds, a target the chain does not sign refused ([H-1170](#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)) |
 | The operator of the Helm values | anchors of the scope `configuration`, applied by `quader migrate` | read-only in the API (`409 anchor_managed`); the material is public, mounted from ConfigMaps into the migrate Job only, never from a Secret (R-SIG-018); the values win after a restore: an anchor the replay removed is created again by the next migration, so a declared anchor is withdrawn in the values (Q-AUTHZ-235) |
 | A writer of `deb.upstreamKeys` | which releases a Debian remote stores (as built) | not what reads as trusted: those keys are no anchors ([Q-SIG-31](../spec/signatures.md#q-sig-31--debians-upstream-keys-stay-the-remotes-condition-and-are-no-anchor)) |
+| A writer of `rpm.upstreamKeys` | which `repomd.xml` an RPM remote stores | not what reads as trusted, and not even a package's integrity check ([H-4168](#h-4168--the-keys-of-an-rpm-remotes-upstream-do-not-verify-its-packages-signatures)) |
 
 ## What a verdict rests on
 
@@ -670,3 +671,14 @@ keys are not those of `alpine-keys` (a vendor's or a derived distribution's tree
 the upstream's indexes with those keys (formats/alpine.md R-APK-016), but its packages' signatures read **Signed · signer not trusted**, and a
 gate refuses them, until an administrator adds the keys as a `public-key` anchor; unlike `deb.upstreamKeys`, the setting is no key of the
 integrity check. What makes it real: such a remote behind a gate, where the refusal reads as a fault of the upstream.
+
+### H-4168 · The keys of an RPM remote's upstream do not verify its packages' signatures
+
+Component: the known keys of the OpenPGP check of an RPM package (R-SIG-006, Q-SIG-510): the anchors' and the keys a Debian, npm or
+Terraform remote announces, never `rpm.upstreamKeys` (`SignatureUpstreamKeys` of
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql)). Subject: the signed packages of an RPM remote, those of
+the presets `rocky`, `almalinux` and `centos-stream` first. Live since RPM-6 and RPM-10: the remote verifies its upstream's `repomd.xml`
+with `rpm.upstreamKeys` (formats/rpm.md R-RPM-017), but its packages' signatures read **Signed · signer not trusted**, and a gate refuses
+them, until an administrator adds the distribution's keys as an `openpgp` anchor; no release ships them as an anchor, as it ships
+Debian's, Ubuntu's and Alpine's keys. What makes it real: a signature gate on such a remote or on a virtual over it, where every package
+is refused.
