@@ -281,6 +281,7 @@ func entriesOf(indexPath, dir string, pkgs []apkfile.Info) []rows.RemoteEntry {
 		seen[k] = true
 		out = append(out, rows.RemoteEntry{
 			IndexPath: indexPath, Dir: dir, Name: i.Name, Version: i.Version, PackageArch: i.Arch, Identity: i.Hash, Size: max(i.FileSize, 0),
+			Origin: i.Origin,
 		})
 	}
 	return out

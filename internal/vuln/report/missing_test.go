@@ -132,7 +132,7 @@ func TestR_VULN_021_AReasonOfTheRepositorysSettingsNamesItsRepositories(t *testi
 }
 
 // R-VULN-021, Q-VULN-346: a repository none of whose versions the scanning matches is not covered, by the reason each of its versions
-// says: a Debian repository whose suites name no release (no_release), a repository of images that holds only other artifacts
+// says: a Debian repository whose suites name no release and an apk repository whose directories name no branch (no_release), a repository of images that holds only other artifacts
 // (not_an_image); one with a release's suite or an image beside them, one that holds nothing, one of another format and one already
 // not covered stay as they were. The reason names its repositories. Unit, microseconds; no data.
 func TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered(t *testing.T) {
@@ -142,7 +142,7 @@ func TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered(t *testi
 		e        vuln.Evaluation
 		state    vuln.CheckState
 		format   string
-		suites   []string
+		suites   []string // a Debian repository's suites, an apk repository's directories
 		noImages bool
 		want     vuln.CheckState
 	}{
@@ -155,8 +155,12 @@ func TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered(t *testi
 		{"charts only while no database is in use", waits, vuln.CheckNoDatabase, "oci", nil, true, vuln.CheckNotAnImage},
 		{"an image among them", checked, vuln.CheckChecked, "oci", nil, false, vuln.CheckChecked},
 		{"npm", checked, vuln.CheckChecked, "npm", nil, false, vuln.CheckChecked},
+		{"apk outside a branch only", checked, vuln.CheckChecked, "apk", []string{"edge/main/x86_64", "own/x86_64"}, false, vuln.CheckNoRelease},
+		{"apk in a branch beside them", checked, vuln.CheckChecked, "apk", []string{"edge/main/x86_64", "v3.25/main/x86_64"}, false, vuln.CheckChecked},
+		{"apk holding nothing", checked, vuln.CheckChecked, "apk", nil, false, vuln.CheckChecked},
 	} {
-		e, state := heldCover(tc.e, tc.state, tc.format, tc.suites, tc.noImages)
+		unreleased := tc.format == "deb" && debUnreleased(tc.suites) || tc.format == "apk" && apkUnreleased(store.ApkDirs{Dirs: tc.suites})
+		e, state := heldCover(tc.e, tc.state, unreleased, tc.noImages)
 		if state != tc.want || (tc.want == vuln.CheckNoRelease || tc.want == vuln.CheckNotAnImage) != (e == vuln.EvaluationNotCovered && tc.e != vuln.EvaluationNotCovered) {
 			t.Errorf("%s: %s %s, want %s", tc.name, e, state, tc.want)
 		}

@@ -213,10 +213,10 @@ func (q *Queries) ApkRemoteNames(ctx context.Context, arg ApkRemoteNamesParams) 
 }
 
 const apkRemotePutEntries = `-- name: ApkRemotePutEntries :exec
-INSERT INTO apk_remote_entries (repo_id, index_path, dir, name, version, package_arch, identity, size)
+INSERT INTO apk_remote_entries (repo_id, index_path, dir, name, version, package_arch, identity, size, origin)
 SELECT $1::bigint, $2::text, $3::text, ($4::text[])[i],
        ($5::text[])[i], ($6::text[])[i], ($7::bytea[])[i],
-       ($8::bigint[])[i]
+       ($8::bigint[])[i], ($9::text[])[i]
   FROM generate_series(1, cardinality($4::text[])) AS i
 ON CONFLICT (repo_id, index_path, name, version) DO NOTHING
 `
@@ -230,6 +230,7 @@ type ApkRemotePutEntriesParams struct {
 	PackageArchs []string
 	Identities   [][]byte
 	Sizes        []int64
+	Origins      []string
 }
 
 // Writes the entries of an index, one statement for a batch of them.
@@ -243,6 +244,7 @@ func (q *Queries) ApkRemotePutEntries(ctx context.Context, arg ApkRemotePutEntri
 		arg.PackageArchs,
 		arg.Identities,
 		arg.Sizes,
+		arg.Origins,
 	)
 	return err
 }

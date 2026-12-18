@@ -76,13 +76,14 @@ func TestR_VULN_025_TheSectionDefaults(t *testing.T) {
 		!slices.Equal(pu["deb"], []string{"deb.debian.org", "security.debian.org"}) || !slices.Equal(pu["go"], []string{"proxy.golang.org"}) ||
 		!slices.Equal(pu["maven"], []string{"repo.maven.apache.org", "repo1.maven.org"}) ||
 		!slices.Equal(pu["cargo"], []string{"index.crates.io", "static.crates.io"}) ||
-		!slices.Equal(pu["rpm"], []string{"dl.rockylinux.org", "repo.almalinux.org"}) || len(pu) != 7 {
+		!slices.Equal(pu["rpm"], []string{"dl.rockylinux.org", "repo.almalinux.org"}) ||
+		!slices.Equal(pu["apk"], []string{"cdn.alpinelinux.org", "dl-cdn.alpinelinux.org"}) || len(pu) != 8 {
 		t.Errorf("public_upstreams %v", pu)
 	}
 	if v.Findings.ResolvedRetention != 9600*time.Hour || v.Export.MaxRows != 100000 {
 		t.Errorf("findings %+v export %+v", v.Findings, v.Export)
 	}
-	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian", "PyPI", "Go", "Maven", "crates.io", "Rocky Linux", "AlmaLinux"}) {
+	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian", "PyPI", "Go", "Maven", "crates.io", "Rocky Linux", "AlmaLinux", "Alpine"}) {
 		t.Errorf("EffectiveEcosystems = %v", got)
 	}
 }

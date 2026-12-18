@@ -24,10 +24,10 @@ DELETE FROM apk_remote_entries WHERE repo_id = sqlc.arg(repo_id)::bigint AND ind
 
 -- name: ApkRemotePutEntries :exec
 -- Writes the entries of an index, one statement for a batch of them.
-INSERT INTO apk_remote_entries (repo_id, index_path, dir, name, version, package_arch, identity, size)
+INSERT INTO apk_remote_entries (repo_id, index_path, dir, name, version, package_arch, identity, size, origin)
 SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(index_path)::text, sqlc.arg(dir)::text, (sqlc.arg(names)::text[])[i],
        (sqlc.arg(versions)::text[])[i], (sqlc.arg(package_archs)::text[])[i], (sqlc.arg(identities)::bytea[])[i],
-       (sqlc.arg(sizes)::bigint[])[i]
+       (sqlc.arg(sizes)::bigint[])[i], (sqlc.arg(origins)::text[])[i]
   FROM generate_series(1, cardinality(sqlc.arg(names)::text[])) AS i
 ON CONFLICT (repo_id, index_path, name, version) DO NOTHING;
 

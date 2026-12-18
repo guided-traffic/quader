@@ -7200,6 +7200,10 @@
           "properties": {
             "public_upstreams": {
               "default": {
+                "apk": [
+                  "cdn.alpinelinux.org",
+                  "dl-cdn.alpinelinux.org"
+                ],
                 "cargo": [
                   "index.crates.io",
                   "static.crates.io"
@@ -7335,7 +7339,7 @@
                 },
                 "ecosystems": {
                   "default": [],
-                  "description": "OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions.",
+                  "description": "OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, Alpine). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions.",
                   "items": {
                     "type": "string"
                   },

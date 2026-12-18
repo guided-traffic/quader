@@ -108,11 +108,13 @@ type RemoteIndex struct {
 }
 
 // RemoteEntry is a row of apk_remote_entries: a package an upstream index lists, by its directory, name and version, with the identity
-// the index names for it (the 20-byte SHA-1 of a v2 package, the 32-byte SHA-256 of a v3 one) and the size of its file.
+// the index names for it (the 20-byte SHA-1 of a v2 package, the 32-byte SHA-256 of a v3 one), the size of its file and its origin, ""
+// for none (what the check of a remote miss keys it by, R-APK-023).
 type RemoteEntry struct {
 	IndexPath, Dir string
 	Name, Version  string
 	PackageArch    string
 	Identity       []byte
 	Size           int64
+	Origin         string
 }

@@ -45,10 +45,19 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvCfg(t, "", nil)
+}
+
+// newEnvCfg is newEnv with the repository's document cfg ("" for none) and seed run on the stack before the replica starts.
+func newEnvCfg(t *testing.T, cfg string, seed func(*testenv.Stack)) *env {
+	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "apklocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
 	alice, carol, ops := st.User("alice"), st.User("carol"), st.User("ops")
-	st.Repository(repo, "local", "apk", "")
+	st.Repository(repo, "local", "apk", cfg)
+	if seed != nil {
+		seed(st)
+	}
 	st.Policy("apk-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("apk-readers", []string{"read"}, []string{repo}, carol)
 	st.Bind("admin", ops)

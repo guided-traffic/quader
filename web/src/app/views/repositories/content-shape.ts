@@ -68,7 +68,7 @@ export interface ContentShape {
  * (formats/huggingface.md, no vulnerability matching in L1), nor an Ollama model, which never goes to the image scanner (formats/ollama.md
  * R-OLL-017); nor a Helm chart, whose vulnerabilities are its images' (formats/helm.md R-HELM-022). A Debian package is matched against
  * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149). An RPM package is matched only in a remote of Rocky Linux
- * or AlmaLinux (formats/rpm.md R-RPM-027, H-4003).
+ * or AlmaLinux (formats/rpm.md R-RPM-027, H-4003); an apk package everywhere but in a remote of OpenWrt (formats/alpine.md R-APK-023).
  */
 export function notScannedText(format: string | null | undefined): string {
   const f = format as FormatName;
@@ -99,9 +99,9 @@ export function notScannedText(format: string | null | undefined): string {
       // the sentence below.
       break;
     case 'apk':
-      // An apk version is matched against Alpine's advisories once the format declares it (formats/alpine.md R-APK-023): until then
-      // the sentence below.
-      break;
+      // An apk version is matched against Alpine's advisories (formats/alpine.md R-APK-023); a remote of OpenWrt is not, and says why
+      // (H-4022).
+      return $localize`:@@repo.content.no-scanning.apk:Remotes of OpenWrt are not checked for vulnerabilities: no public advisory source lists OpenWrt's packages.`;
     case 'conda':
       // A Conda version is matched against advisories once the format declares it (formats/conda.md R-CONDA-023): until then the
       // sentence below.

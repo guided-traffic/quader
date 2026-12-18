@@ -61,11 +61,12 @@ func (s *Store) PutRemoteIndex(ctx context.Context, tx meta.Tx, repoID int64, ix
 			n := min(len(es), entryBatch)
 			p := q.ApkRemotePutEntriesParams{
 				RepoID: repoID, IndexPath: ix.Path, Dir: ix.Dir, Names: make([]string, n), Versions: make([]string, n),
-				PackageArchs: make([]string, n), Identities: make([][]byte, n), Sizes: make([]int64, n),
+				PackageArchs: make([]string, n), Identities: make([][]byte, n), Sizes: make([]int64, n), Origins: make([]string, n),
 			}
 			for i := range es[:n] {
 				e := &es[i]
 				p.Names[i], p.Versions[i], p.PackageArchs[i], p.Identities[i], p.Sizes[i] = e.Name, e.Version, e.PackageArch, e.Identity, e.Size
+				p.Origins[i] = e.Origin
 			}
 			if err := qs.ApkRemotePutEntries(ctx, p); err != nil {
 				return err

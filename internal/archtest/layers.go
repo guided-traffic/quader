@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys,advisorykey}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys,advisorykey}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys,advisorykey}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 
 	layerInfra  // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
@@ -262,6 +262,10 @@ func layerTable() []layerRule {
 		{"internal/formats/apk/dirindex", layerLeaf},
 		{"internal/formats/apk/alpinekeys", layerLeaf},
 		{"internal/formats/apk/openwrtkeys", layerLeaf},
+		// The key an apk package is matched by against Alpine's advisories (formats/alpine.md R-APK-023): the branch a path names and the
+		// host rule of a remote, standard library only, a leaf so that the format's adapter (edge) and the scanning's evaluation and report
+		// (domain) spell one key (R-VULN-009).
+		{"internal/formats/apk/advisorykey", layerLeaf},
 		// The rules of the Maven 2 layout import only internal/formats/versionkey, the standard library and each other: Maven
 		// Resolver's version order, its ranges and their sort key (version) and the layout's paths (layout). Leaves that name no
 		// format, so that the formats maven and generic read a path and a version one way (formats/maven.md R-MVN-003, R-MVN-004;

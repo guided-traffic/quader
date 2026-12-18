@@ -47,6 +47,9 @@ const (
 	// R-RPM-027).
 	RPMVuln = "quader-test-rpm" // 1.0-1.el9 affected, 1.0-2.el9 fixed
 
+	// The apk test source package: an entry of Alpine v3.25, the branch its record names (formats/alpine.md R-APK-023).
+	ApkVuln = "quader-test-apk" // 1.0-r0 affected, 1.0-r1 fixed
+
 	// Record identifiers.
 	IDVuln        = "GHSA-aaaa-aaaa-0001"
 	IDMal         = "MAL-2026-1234"
@@ -75,6 +78,7 @@ const (
 	IDCrate       = "GHSA-aaaa-aaaa-0501"
 	IDRocky       = "RLSA-2026:9001"
 	IDAlma        = "ALSA-2026:9001"
+	IDAlpine      = "ALPINE-CVE-2026-9001"
 
 	// Toggles: groups of records that are off at start.
 	ToggleLate        = "late"         // IDLate (npm), IDNuGetLate (NuGet): an advisory that appears after a first sync
@@ -148,6 +152,9 @@ func cratePkg(name string) Package { return Package{Ecosystem: "crates.io", Name
 // rpmPkg is a binary package in release 9 of a distribution, as Rocky Linux's and AlmaLinux's records name it.
 func rpmPkg(eco, name string) Package { return Package{Ecosystem: eco + ":9", Name: name} }
 
+// alpinePkg is a source package in Alpine's branch v3.25, as Alpine's records name it.
+func alpinePkg(name string) Package { return Package{Ecosystem: "Alpine:v3.25", Name: name} }
+
 // debianPkg is a source package in Debian 12, as Debian's records name it.
 func debianPkg(name string) Package { return Package{Ecosystem: "Debian:12", Name: name} }
 
@@ -170,7 +177,7 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate and one RPM package of Rocky Linux and AlmaLinux. Every call builds the
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux and one apk source package of Alpine. Every call builds the
 // same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -222,6 +229,9 @@ func DefaultFixture() *Fixture {
 	alma := ghsa(IDAlma, "quader-test-rpm before 1.0-2.el9", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: rpmPkg("AlmaLinux", RPMVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-2.el9"))})
 	alma.DatabaseSpecific = nil
+	alpine := ghsa(IDAlpine, "quader-test-apk before 1.0-r1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
+		Affected{Package: alpinePkg(ApkVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-r1"))})
+	alpine.DatabaseSpecific = nil
 
 	late := ghsa(IDLate, "quader-test-late 2.0.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMLate), Ranges: semver(Introduced("2.0.0"), Fixed("2.0.1"))})
@@ -255,6 +265,7 @@ func DefaultFixture() *Fixture {
 			"crates.io":   {rec(crate)},
 			"Rocky Linux": {rec(rocky)},
 			"AlmaLinux":   {rec(alma)},
+			"Alpine":      {rec(alpine)},
 		},
 		Toggles: map[string]map[string][]Record{
 			ToggleLate:        {"npm": {rec(late)}, "NuGet": {rec(nugetLate)}},

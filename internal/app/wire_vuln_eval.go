@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/formats"
+	apkkey "github.com/guided-traffic/quader/internal/formats/apk/advisorykey"
 	debkey "github.com/guided-traffic/quader/internal/formats/deb/advisorykey"
 	rpmkey "github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -22,13 +23,15 @@ import (
 
 // vulnKeys is what maps a stored version to the advisories of an ecosystem whose advisories name another package than the stored one:
 // Debian's a source package in a release (formats/debian.md Q-DEB-149), Rocky Linux's and AlmaLinux's a package in a major release
-// (formats/rpm.md R-RPM-027); nil for every other ecosystem.
+// (formats/rpm.md R-RPM-027), Alpine's a source package in a release branch (formats/alpine.md R-APK-023); nil for every other ecosystem.
 func vulnKeys(ecosystem string) evaluate.Keys {
 	switch ecosystem {
 	case debkey.Ecosystem:
 		return evaluate.DebianKeys
 	case rpmkey.RockyLinux, rpmkey.AlmaLinux:
 		return evaluate.RPMKeys
+	case apkkey.Ecosystem:
+		return evaluate.AlpineKeys
 	}
 	return nil
 }

@@ -299,6 +299,7 @@ type ApkRemoteEntry struct {
 	PackageArch string
 	Identity    []byte
 	Size        int64
+	Origin      string
 }
 
 type ApkRemoteIndex struct {

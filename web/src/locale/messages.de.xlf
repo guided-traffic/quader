@@ -85948,8 +85948,8 @@
         <note category="location">src/app/features/vulnerabilities/report-summary.ts:368</note>
       </notes>
       <segment>
-        <source>1 publishes only into suites that name no Debian release</source>
-        <target>1 veröffentlicht nur in Suites, die kein Debian-Release nennen</target>
+        <source>1 publishes only into suites or directories that name no release</source>
+        <target>1 veröffentlicht nur in Suites oder Verzeichnissen, die kein Release nennen</target>
       </segment>
     </unit>
     <unit id="vuln.coverage.reason.no-release">
@@ -85957,8 +85957,8 @@
         <note category="location">src/app/features/vulnerabilities/report-summary.ts:369</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="count" disp="count"/> publish only into suites that name no Debian release</source>
-        <target><ph id="0" equiv="count" disp="count"/> veröffentlichen nur in Suites, die kein Debian-Release nennen</target>
+        <source><ph id="0" equiv="count" disp="count"/> publish only into suites or directories that name no release</source>
+        <target><ph id="0" equiv="count" disp="count"/> veröffentlichen nur in Suites oder Verzeichnissen, die kein Release nennen</target>
       </segment>
     </unit>
     <unit id="vuln.coverage.reason.not-an-image-one">
@@ -97517,9 +97517,18 @@
         <target>Ein interner Name: Öffentliche Advisories gelten nicht.</target>
       </segment>
     </unit>
+    <unit id="vuln.check.no-release.apk">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:354</note>
+      </notes>
+      <segment>
+        <source>Its directory names no release of Alpine, so Alpine&apos;s advisories, which name a release, are not matched. Published below a release&apos;s directory, such as v3.25/main, it is checked.</source>
+        <target>Sein Verzeichnis nennt kein Release von Alpine, daher werden die Advisories von Alpine, die ein Release nennen, nicht abgeglichen. Unter dem Verzeichnis eines Releases veröffentlicht, etwa v3.25/main, wird es geprüft.</target>
+      </segment>
+    </unit>
     <unit id="vuln.check.no-release">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:352</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:356</note>
       </notes>
       <segment>
         <source>Its suites name no release of Debian, so Debian&apos;s advisories, which name a release, are not matched. Published into a suite named after a release, such as bookworm or trixie-security, it is checked.</source>
@@ -97528,7 +97537,7 @@
     </unit>
     <unit id="vuln.check.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:354</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:358</note>
       </notes>
       <segment>
         <source>Not a container image: this kind of artifact is not scanned for vulnerabilities.</source>
@@ -97537,7 +97546,7 @@
     </unit>
     <unit id="vuln.check.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:356</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:360</note>
       </notes>
       <segment>
         <source>This version has not been checked for vulnerabilities yet.</source>
@@ -97546,7 +97555,7 @@
     </unit>
     <unit id="vuln.check.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:358</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:362</note>
       </notes>
       <segment>
         <source>This version is not checked for vulnerabilities.</source>
@@ -97555,7 +97564,7 @@
     </unit>
     <unit id="vuln.check.format-not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:361</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:365</note>
       </notes>
       <segment>
         <source>Packages of this type are not scanned for vulnerabilities.</source>
@@ -97564,7 +97573,7 @@
     </unit>
     <unit id="vuln.grade.count.critical">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:373</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:377</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:26</note>
       </notes>
       <segment>
@@ -97574,7 +97583,7 @@
     </unit>
     <unit id="vuln.grade.count.high">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:374</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:378</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:28</note>
       </notes>
       <segment>
@@ -97584,7 +97593,7 @@
     </unit>
     <unit id="vuln.grade.count.medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:375</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:379</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:30</note>
       </notes>
       <segment>
@@ -97594,7 +97603,7 @@
     </unit>
     <unit id="vuln.grade.count.low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:376</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:380</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:32</note>
       </notes>
       <segment>
@@ -97604,7 +97613,7 @@
     </unit>
     <unit id="vuln.grade.count.unknown">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:377</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:381</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:34</note>
       </notes>
       <segment>
@@ -97614,7 +97623,7 @@
     </unit>
     <unit id="vuln.col.help.package">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:400</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:404</note>
       </notes>
       <segment>
         <source>The grade of the newest version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -97623,7 +97632,7 @@
     </unit>
     <unit id="vuln.col.help.version">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:401</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:405</note>
       </notes>
       <segment>
         <source>The grade of the version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -97632,7 +97641,7 @@
     </unit>
     <unit id="repo.content.col.vulnerabilities">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:410</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:414</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -106047,6 +106056,15 @@
       <segment>
         <source>Charts are not checked for vulnerabilities: no public advisory source lists Helm charts, and a chart&apos;s vulnerabilities are those of its images.</source>
         <target>Charts werden nicht auf Schwachstellen geprüft: Keine öffentliche Advisory-Quelle führt Helm-Charts, und die Schwachstellen eines Charts sind die seiner Images.</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.no-scanning.apk">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:104</note>
+      </notes>
+      <segment>
+        <source>Remotes of OpenWrt are not checked for vulnerabilities: no public advisory source lists OpenWrt&apos;s packages.</source>
+        <target>Remotes von OpenWrt werden nicht auf Schwachstellen geprüft: Keine öffentliche Advisory-Quelle führt die Pakete von OpenWrt.</target>
       </segment>
     </unit>
     <unit id="repo.content.no-scanning.rpm">
