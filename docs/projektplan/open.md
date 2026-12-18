@@ -11,37 +11,36 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
 
 - **Landed:** chain 6 (UI-8, HELM-P under the name HELM-PRESET, CARGO-9, APK-8; v0.338.0), chain 7 (RPM-11, CONDA-11; v0.339.0), chain
   8 (RPM-12 and APK-10, the e2e sets `rpm` and `apk`; FIX-2; v0.339.1), chain 9 (CONDA-12, RPM-9; v0.340.0), chain 10 (FIX-4, APK-6;
-  v0.341.0, which the owner's installation runs) and chain 11 (APK-7: apk's package signatures, `apk-rsa`, `alpine-keys`, migration
-  00308; CONDA-14: a name-scoped caller fills a Conda remote's indexes, Q-CONDA-68, Q-AUTHZ-455; RPM-13: RPM's rows on the developer
-  and security pages; the fix of chain 10's red `e2e (rpm)`, §3). The RPM and apk plans are built whole.
-- **Built, not landed (chain 12):** CARGO-10 in `.claude/worktrees/cargo-10` (the e2e set `cargo`, port 8131, Q-CARGO-68, the README's
-  format rows; on chain 11's `3c8771362`), waiting for CONDA-13 and FIX-3. At landing `format-cargo` moves to lane 3 after
-  `format-rpm` (`format-conda` took lane 2, 189 → about 199 minutes), `latency` then needs `[e2e-nuget, format-conda, format-cargo]`,
-  and the texts that say "lane 2" for Cargo follow (performance.yml's header, releasing.md, lanes_test.go's comment, test-cost.md §53,
-  e2e.md, developer/cargo.md); in `e2e-legs.sh` both removals from the screens-only lists stand.
-- **In work (builders):** FIX-3 in `.claude/worktrees/fix-3` (render harness and Hugging Face's `private`, Q-UI-2374 to Q-UI-2376,
-  ADR-709 amended; rebasing onto APK-7 and fixing H-4161, the Signatures card head); CONDA-13 in `.claude/worktrees/conda-13` (the e2e
-  set `conda`, port 8130, Q-CONDA-71, Q-CONDA-72, passed twice on kind; fixing H-4169: mamba's `mirrored_channels` names
-  `upstream/conda-forge`, which is off on a fresh installation, so every mamba command fails; Q-CONDA-73 revises Q-CONDA-17: the setup
-  points at a preset of `upstream` only where it is on); SIG-UK in `.claude/worktrees/sig-uk` (the remotes' upstream keys of RPM and
-  apk in the signature trust as Debian's are, shipped anchors for the keys of `rocky`, `almalinux` and `centos-stream` where they sign
-  packages; H-4165, H-4168).
-- **Next:** CONDA-VN: a Conda virtual over a remote for a name-scoped caller, whose member read is decided on the index path
-  (`MemberUsableOn` in `virtual/engine.go`), first a `condavirtual` case that shows today's behaviour (CONDA-14's builder, not
-  verified). Then: the import reading a record's `upstream` and `related` as the CVEs KEV and EPSS join on (H-4158); RPM's endpoint
-  exposure (R-RPM-029, H-4160); an RPM remote's form asking for the upstream's keys where the connection test finds a `repomd.xml.asc`
-  (H-4152). A UI fix still takes the next free slot; one kind cluster at a time. Into the next batch of findings:
+  v0.341.0), chain 11 (APK-7, CONDA-14, RPM-13 and the fix of chain 10's red `e2e (rpm)`; v0.342.0, which the owner's installation
+  runs) and chain 12 (CONDA-13: the e2e set `conda`, port 8130, the setup naming a preset channel only while it is on, Q-CONDA-71 to
+  Q-CONDA-73, ADR-717, H-4169 closed; CARGO-10: the e2e set `cargo`, port 8131, Q-CARGO-68; `format-conda` in lane 2, `format-cargo`
+  in lane 3 after `format-rpm`). The RPM, apk, conda and Cargo plans are built whole.
+- **Built, not landed (chain 13):** SIG-UK in `.claude/worktrees/sig-uk` (`a99aefa8d`, `572012c37` on `7a4d7b682`: the remotes'
+  upstream keys of RPM and apk check their packages' signatures, the shipped anchors `rocky-keys`, `almalinux-keys` and
+  `centos-stream-keys`, Q-SIG-515, Q-SIG-516; H-4165 and H-4168 closed, H-4173 open), waiting for PGP-V3, which builds on it.
+- **In work (builders):** PGP-V3 in `.claude/worktrees/pgp-v3` on SIG-UK (version 3 OpenPGP signature packets read by the verifier and
+  the package check: openSUSE's preset gets its key, H-4126 to close, CentOS Stream 9's packages verified, H-4173 narrowed to
+  AlmaLinux 8's expired key; Q-RPM-65 revised); CONDA-VN in `.claude/worktrees/conda-vn` (`e6d1f1eb5`: a caller who reads only some
+  names is served them through a Conda virtual and a Cargo virtual's search, both members were refused before; Q-CONDA-74,
+  Q-AUTHZ-456, ADR-319 extended; reworking the resolution explanation of a Conda index path, which still calls such members unreadable);
+  FIX-3 in `.claude/worktrees/fix-3` (render harness and Hugging Face's `private`, Q-UI-2374 to Q-UI-2376, ADR-709 amended; rebasing
+  onto APK-7 and fixing H-4161, the Signatures card head).
+- **Next:** the import reading a record's `upstream` and `related` as the CVEs KEV and EPSS join on (H-4158); RPM's endpoint exposure
+  (R-RPM-029, H-4160); an RPM remote's form asking for the upstream's keys where the connection test finds a `repomd.xml.asc`
+  (H-4152); H-4174 (CONDA-VN's builder: Helm, Debian, RPM, apk and Ansible's role search refuse a caller who reads only some packages
+  their index, read in the code, not run; Helm's Q-HELM-30 promises such a caller an index of their charts; per format, filter the
+  index by name as Conda does). A UI fix still takes the next free slot; one kind cluster at a time. Into the next batch of findings:
   `TestR_APK_006_..._TheIndexesFollowTheRowsAndTheKeys` asserts one build of two uploads without measuring that both came within
   `apk.index_delay` (2 s).
-- **Next free identifiers:** ADR-720, Q-UI-2377, H-4174, migration 00309, Q-REPO-678, Q-ARCH-1355, Q-API-614, Q-RPM-89, Q-APK-74,
-  Q-CONDA-74, Q-CARGO-71, Q-VULN-391, Q-SIG-517, Q-HELM-43, Q-AUTHZ-456. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
+- **Next free identifiers:** ADR-721, Q-UI-2377, H-4177, migration 00309, Q-REPO-678, Q-ARCH-1357, Q-API-615, Q-RPM-91, Q-APK-74,
+  Q-CONDA-76, Q-CARGO-71, Q-VULN-391, Q-SIG-519, Q-HELM-43, Q-AUTHZ-457. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
   Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
   ADR-713, H-4156, H-4157 (CONDA-12), Q-RPM-85, Q-RPM-86, Q-VULN-388, Q-ARCH-1351, Q-ARCH-1352, Q-REPO-676, Q-API-613 (RPM-9),
   Q-CONDA-67, Q-RPM-81, Q-UI-2372, Q-UI-2373 (FIX-4), Q-APK-67, Q-APK-68, Q-VULN-389, Q-VULN-390, ADR-715 (APK-6), Q-SIG-514, Q-APK-69
   to Q-APK-72, ADR-716 (APK-7), Q-CONDA-69, Q-CONDA-70, Q-REPO-677, H-4167 (CONDA-14), Q-RPM-87 (RPM-13), Q-CARGO-69, Q-CARGO-70,
-  H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10). Given out: Q-CONDA-73, H-4170, Q-ARCH-1353, ADR-717 (CONDA-13, H-4169 used);
-  Q-SIG-515, Q-SIG-516, Q-RPM-88, Q-APK-73, ADR-719, H-4173 (SIG-UK).
+  H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK). Given out: Q-CONDA-75,
+  Q-ARCH-1355, Q-API-614, H-4175 (CONDA-VN's rework); Q-RPM-89, Q-RPM-90, Q-SIG-517, Q-SIG-518, ADR-720, H-4176, Q-ARCH-1356 (PGP-V3).
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1020,7 +1019,7 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
    as before; only the sweep over all of them waits.
 ## 2 · Open work
 
-- **What CONDA-13 and CARGO-10 leave** (their builders, 2026-12-18; landing with chain 12): the legs' runner minutes (about 9
+- **What CONDA-13 and CARGO-10 left** (their builders, 2026-12-18; landed with chain 12): the legs' runner minutes (about 9
   each) and the nightly minutes of `format-conda` (10) and `format-cargo` (9) are estimates until a run on `main` and the first nightly
   measure them; CONDA-13 found Miniforge without curl and publishes with the test's own `PUT` (Q-CONDA-72), and its runs 3 to 5 failed
   on the host (PostgreSQL's liveness probes, a failover) while two kind clusters ran.
@@ -1224,6 +1223,8 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   restore partly from the main installation (`TestBastion_R_BAS_049_ColdAndWarmCache/volume`, "a path the npm clients filled over
   HTTP/1.1 reached another replica over HTTP/2 (R-BAS-033)", and `RoutingByPath`), while the bucket Bastion passed; green on the four
   runs before, and chain 5 changed no Bastion code. Both reruns passed: one red run each.
+- **Chain 11's run (50229039088, 674eebe5b, 2026-12-18):** every job passed, `e2e (rpm)` with the fixed test among them; Semantic
+  Release published v0.342.0, which the owner's installation runs. Chain 12's gate passed whole.
 - **Chain 10's run (50222480628, 43ca515b0, 2026-12-18):** `e2e (rpm) / leg` failed: FIX-4 names the publish example for the folder
   (`hello-1.0-1.el10.noarch.rpm` for the set's root `el10/noarch`, Q-RPM-80) and `test/e2e/rpm_test.go` still expected
   `hello-1.0-1.el10.x86_64.rpm` ("the publish snippet names no …"); neither FIX-4's builder nor the gate runs a client. Fixed in chain
