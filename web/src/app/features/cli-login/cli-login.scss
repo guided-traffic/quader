@@ -121,7 +121,9 @@ fieldset.access {
   font: var(--quader-type-body-small);
 }
 
-quader-checkbox + .hint {
+// The assistant's mark may stand between the check box and its hint; the hint stays under the box all the same.
+quader-checkbox + .hint,
+quader-checkbox + quader-agent-mark + .hint {
   margin-block-start: var(--quader-space-1);
   padding-inline-start: calc(16px + var(--quader-space-2));
 }
