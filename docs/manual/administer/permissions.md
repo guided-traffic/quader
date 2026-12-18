@@ -45,8 +45,7 @@ owned package name is changed only by its owners and `manage` holders ([Reposito
 `authz.hide_existence: false`, or **Hide existence from callers without access** per repository, answers a refused read `403`
 ([`authz`](../reference/configuration.md#authz)).
 
-Every replica applies a change within about a second; one that cannot confirm its copy for `authz.cache.max_staleness` answers
-`503 authz_stale`.
+Replicas apply a change within about a second; one stale past `authz.cache.max_staleness` answers `503 authz_stale`.
 
 ## Principals
 
@@ -57,8 +56,8 @@ Every replica applies a change within about a second; one that cannot confirm it
 | Service account | `sa:partner`, `sa:web/partner` | The account and its tokens; the second belongs to project `web` |
 | CI mapping | `ci:gitlab-main/release`, `ci:gitlab-main/web/release` | The CI tokens the mapping contributed to ([CI pipelines](../use/ci-pipelines.md)) |
 
-Group memberships count per request: a change needs no new token. A policy cannot name `anonymous` or
-`authenticated` (`principal_not_allowed`); a renamed user keeps its rights.
+Group memberships count per request, without a new token. A policy cannot name `anonymous` or `authenticated`; a renamed
+user keeps its rights.
 
 ## Resources
 
@@ -79,7 +78,7 @@ version or file: `hidden/-/hidden-2.0.0.tgz` is refused.
 |---|---|
 | npm, NuGet | Package names (`@web/*`, `acme.core*`): a path pattern admits a file but not the package's metadata, and the editor warns |
 | OCI | Image names (`team/*`, or `team/**` with nested names), which cover every tag and layer |
-| Debian, RPM, Alpine, ClamAV | Package names, for files only; APT, `dnf`, `apk` need `read` without patterns. Paths: only `**` |
+| Debian, RPM, Alpine, ClamAV | Package names, for files only: APT, `dnf`, `apk` get no signed index, so need `read` without patterns; policies, token scopes and CI mappings warn. Paths: only `**` |
 
 ## Actions
 
@@ -135,7 +134,7 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 | `repository-admin` | Every repository's configuration of every project, also move; projects and endpoints: read |
 | `webhook-admin` | Reserved |
 
-`vulnerabilities:triage` changes findings and so sets or lifts download blocks. Quader may run without an administrator;
+`vulnerabilities:triage` sets or lifts download blocks. Quader may run without an administrator;
 [the local administrator](sign-in-and-identity.md#the-local-administrator) is the way back. A binding from the Helm values shows **Helm configuration** and no **Unbind**
 ([Administrators from the Helm values](sign-in-and-identity.md#administrators-from-the-helm-values)).
 
@@ -171,7 +170,7 @@ A file's **Details** list who holds what on it (**Effective permissions**), for 
 ### A team works in its project
 
 An administrator creates project `web` with **First Owners**; an Owner adds group `team-web` as **Developer**: its members read and
-publish in every repository of `web` without a policy.
+publish in all of `web` without a policy.
 
 ### A CI service account of a project
 
