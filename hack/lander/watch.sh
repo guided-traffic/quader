@@ -7,7 +7,7 @@
 #                                    another workflow of the same commit, such as Renovate's, is never taken for it)
 #   hack/lander/watch.sh --run <id>  a run by its ID
 #
-# Exit 0 when the run ended without a failed job, 1 when a job failed, 2 on a usage error or no run found.
+# Exit 0 when the run ended without a failed or cancelled job, 1 when a job failed or was cancelled, 2 on a usage error or no run found.
 set -uo pipefail
 
 usage() {
@@ -32,8 +32,10 @@ else
 fi
 echo "run $run"
 
+# A job the runner cancels at its timeout-minutes ends "cancelled", not "failure": chain 15's e2e (access-long) hung 76 minutes in
+# actions/setup-node and the watcher said "without a failed job". Every conclusion that is no pass counts.
 failed_jobs() {
-  gh run view "$run" --json jobs --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name] | join(", ")'
+  gh run view "$run" --json jobs --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled") | .name + " (" + .conclusion + ")"] | join(", ")'
 }
 
 said_red=""
@@ -59,4 +61,4 @@ if [ -n "$red" ]; then
   echo "run $run ended; failed: $red"
   exit 1
 fi
-echo "run $run ended without a failed job"
+echo "run $run ended without a failed or cancelled job"
