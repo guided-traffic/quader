@@ -3039,6 +3039,9 @@ type SetupTemplate struct {
 // (formats/terraform.md R-TF-012, Q-TF-36, ADR-346, amendment of 2026-12-11).
 // Facts are what a SetupFacter read of the repository, by the format's own names; a template reads one with index .Facts "<name>",
 // "" for a fact not set (formats/rpm.md R-RPM-025, ADR-707).
+// UpstreamOn names by key the format's preset repositories of the project upstream that are switched on and that the snippets'
+// client may read; a template reads one with index .UpstreamOn "<key>", false for a preset not named. The API reads it only for a
+// format whose templates or guide name the field; none at a Bastion and in a format's guide (formats/conda.md Q-CONDA-73, ADR-717).
 
 type GuideSection struct {
 	ID       string  // stable, e.g. "npm.remote.what"
@@ -17328,6 +17331,31 @@ alone.
 chosen one (`root`, `roots`, [api-and-ui.md](api-and-ui.md) Q-API-609). The surface file changes, recorded in
 [ADR-707](../decisions.md#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository). **Applied in the spec:**
 R-ARCH-008's contract block and its table of optional interfaces.
+
+### Q-ARCH-1353 · A format's setup can learn which preset repositories of the project upstream are on
+
+Status: **Decided by the development agent** on 2026-12-18 (the rework of CONDA-13) — selected from the options below; it stands until
+the owner objects. Built: `SetupData.UpstreamOn` of [setup.go](../../internal/formats/setup.go), the API's
+[setup_upstream.go](../../internal/api/v1/setup_upstream.go); conda's [setup.go](../../internal/formats/conda/setup.go). Tests:
+`TestR_CONDA_021_APresetThatIsOffIsNamedNowhere` (`formats/conda`), `TestR_CONDA_021_TheSetupNamesAPresetThatIsOnAndReadable`
+(`api/v1`).
+
+Context: conda's snippets pointed every client at the preset repositories of conda-forge and bioconda in the project `upstream`
+whatever their state, and a new installation has every preset off ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-068):
+conda and mamba failed on the `404` of the switched-off preset ([formats/conda.md](formats/conda.md) Q-CONDA-73). A format's code reaches
+no repository but the one of its request, and no format's setup knew whether a preset is on.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A field of `SetupData`, the keys of the format's presets that are on and that the snippets' client may read, filled by the API only for a format whose text names it (chosen) | An addition: `ContractVersion` stays (R-ARCH-025); any format with presets can use it; the reader's access decides, so a snippet names no preset its reader could not list; nothing is read for a format that does not ask | A field of the contract for one format today |
+| (b) The fact through `SetupFacter`, the API handing every preset's state to `SetupRepo` | No new field of `SetupData` | The interface answers a folder and roots too, which conda has none of; the read would not know the caller's access |
+| (c) The snippets name the presets whatever their state, the guide says to switch them on | No contract change | The plain path fails on every new installation |
+
+**Choice:** (a). The API lists the project `upstream` from the repository snapshot, keeps the format's preset repositories that are
+switched on, not being deleted and not closed, and asks the decision point which of them the snippets' client may read: the caller when
+the snippets send the caller's credential, an anonymous caller of the same endpoint otherwise. The surface file changes, recorded in
+[ADR-717](../decisions.md#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name). **Applied in the spec:**
+R-ARCH-008's contract block; [api-and-ui.md](api-and-ui.md) R-API-030.
 
 ## What this does not cover
 

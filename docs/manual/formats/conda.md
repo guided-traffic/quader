@@ -5,7 +5,7 @@ Install conda packages with conda, mamba, micromamba and pixi, publish your own,
 | Class | What it serves | How a client reaches it |
 |---|---|---|
 | Local | the packages you publish, each in its subdir (`noarch`, `linux-64`, `osx-arm64`, `win-64` …) | a channel in `~/.condarc` or a workspace's `pixi.toml` |
-| Remote | an upstream channel such as conda-forge, fetched when a client first asks; each file is checked against the upstream's `sha256` and size | the same, or a bare channel name through `channel_alias` (below) |
+| Remote | an upstream channel such as conda-forge, fetched when a client first asks; each file is checked against the upstream's `sha256` and size | the same, or the name `conda-forge` or `bioconda` through `custom_channels` while its preset is on (below) |
 | Virtual | its members' packages merged per subdir; a file comes from the first member that holds it | a channel; a publish goes to its deployment target |
 
 A package is named by its name, a version by its version. One version holds a file per subdir and build (`py311_0`, `py312_0`); a file is
@@ -14,17 +14,20 @@ published once and never changes.
 ## Configure the client
 
 **Set up client** has three tabs: **conda**, **mamba and micromamba**, which read the same `~/.condarc`, and **pixi**. The token goes into
-`~/.netrc`, which all three read; it never stands in a channel's address or a command line. The repository becomes the one channel,
-`default_channels: []` drops Anaconda's, and `channel_alias` points a bare channel name at the project upstream, so `-c conda-forge` and an
-environment file's `channels:` reach Quader's repository of that key without edits.
+`~/.netrc`, which all three read; it never stands in a channel's address or a command line. The repository becomes the one channel and
+`default_channels: []` drops Anaconda's. An administrator may switch on the preset repository of conda-forge or bioconda in the project
+upstream. While one is on, the setup sends that name there (`custom_channels`; for mamba `mirrored_channels` of conda-forge, for pixi
+`[mirrors]`), so `-c conda-forge` and an environment file's `channels:` reach Quader without edits. While a preset is off, as on a new
+installation, the setup names it nowhere and the client reads that channel from conda.anaconda.org, as it would without Quader.
 
-![Set up client of a virtual Conda repository: the token in ~/.netrc, the repository as the one channel with channel_alias at the project upstream](../shots/setup-conda.light.png)
+![Set up client of a virtual Conda repository: the token in ~/.netrc, the repository as the one channel, no preset of the project upstream switched on](../shots/setup-conda.light.png)
 
 ```yaml
 # example: the repository platform/conda, ~/.condarc
 channels:
   - https://quader.example.com/api/conda/platform/conda
-channel_alias: https://quader.example.com/api/conda/upstream
+custom_channels:           # only while the preset of conda-forge is on
+  conda-forge: https://quader.example.com/api/conda/upstream
 default_channels: []
 ```
 

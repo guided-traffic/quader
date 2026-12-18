@@ -32,14 +32,12 @@
   - paragraph:
     - text: Save as
     - code: ~/.condarc
-    - text: ": this repository is the one channel, and a bare name such as"
-    - code: conda-forge
-    - text: comes through Quader.
+    - text: ": this repository is the one channel."
   - figure "File ~/.condarc":
     - text: ~/.condarc
     - button "Download ~/.condarc": Download
     - button "Copy snippet"
-    - text: "channels: - https://localhost:<port>/api/conda/platform/conda channel_alias: https://localhost:<port>/api/conda/upstream default_channels: []"
+    - text: "channels: - https://localhost:<port>/api/conda/platform/conda default_channels: []"
 - region "Install":
   - heading "Install" [level=2]
   - figure "Command, shell":

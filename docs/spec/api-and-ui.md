@@ -2100,6 +2100,12 @@ on:
   number: the go command's `GONOSUMDB` ([formats/go.md](formats/go.md) R-GO-018). They are read through the package view with the
   caller's scope, the first 200 packages in name order, so a snippet names no path the caller may not read; none read, the template
   shows its example.
+- A template or guide section that names `.UpstreamOn` receives the keys of the format's preset repositories of the project `upstream`
+  (R-REPO-066) that are switched on, not being deleted and not closed, and that the snippets' client may read: the caller for snippets
+  that send the caller's credential, an anonymous caller of the same endpoint for snippets without one (`credentials=none`, or a
+  repository an anonymous caller reads). A snippet points a client at a preset only while it is named, so it works on an installation
+  whose presets are off and tells no caller of a preset the caller could not list; none at a Bastion and in a format's guide
+  ([formats/conda.md](formats/conda.md) R-CONDA-021, Q-CONDA-73; [architecture.md](architecture.md) Q-ARCH-1353).
 - A virtual repository without a default deployment target has no publish snippets and `publishTarget: null`;
   a caller without `deploy` on the target gets no publish snippets either.
   A publish snippet names the registry URL of the repository the caller chose (Q-API-180); `publishTarget`

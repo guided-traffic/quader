@@ -74,7 +74,9 @@ requirement names.
 | conda takes `/t/<token>` anywhere in a channel URL as an anaconda token (`/t/([a-zA-Z0-9-]*)`) and strips a trailing known subdir from a channel URL: `…/api/conda/t/r1` became the channel `…/upstream/q.example/api/conda`, `…/api/conda/p/noarch` the channel `…/api/conda/p` | [V-doc] conda `common/url.py`; [V-run] | R-CONDA-002, Q-CONDA-18, H-4040 |
 | A bare channel name is `<channel_alias>/<name>`: with `channel_alias: <quader>/api/conda/upstream`, `conda-forge` is `<quader>/api/conda/upstream/conda-forge` | [V-run] | R-CONDA-021 |
 | Miniforge's `/opt/conda/.condarc` adds the channel `conda-forge` and, for mamba, `mirrored_channels` of conda-forge to two public hosts; a user's `.condarc` with `mirrored_channels: conda-forge: [<url>]` replaces that list for mamba; conda reads no `mirrored_channels` | [V-run] | R-CONDA-021, R-CONDA-025 |
-| mamba 2.9.0 loads every channel `mirrored_channels` names as a channel of its own, beside those of `channels`, also when no `channels` entry names it; a mirror that answers `404` fails the command ("Subdir conda-forge/noarch not loaded!") | [V-run] 2026-12-18 | R-CONDA-021, Q-CONDA-71, H-4169 |
+| mamba 2.9.0 loads every channel `mirrored_channels` names as a channel of its own, beside those of `channels`, also when no `channels` entry names it; a mirror that answers `404` fails the command ("Subdir conda-forge/noarch not loaded!") | [V-run] 2026-12-18 | R-CONDA-021, Q-CONDA-73 |
+| conda 26.9.4 and mamba 2.9.0 read Miniforge's `channels: [conda-forge]` beside a user's `channels`: with the user's `channel_alias` at the project upstream and the preset `upstream/conda-forge` off, `conda create` failed with "UnavailableInvalidChannel: HTTP 404 Not Found for channel conda-forge <…/api/conda/upstream/conda-forge> The repository is disabled." and mamba with "Subdir conda-forge/noarch not loaded!"; with neither `channel_alias` nor `mirrored_channels` both installed from the repository and read conda-forge from its public address | [V-run] 2026-12-18 | R-CONDA-021, Q-CONDA-73 |
+| conda 26.9.4 and mamba 2.9.0 read `custom_channels: {<name>: <base>}` as the channel `<base>/<name>` for that name alone (`-c bioconda` asked `<base>/bioconda`); mamba reads Miniforge's `mirrored_channels` of a name before `custom_channels` (with `custom_channels` of conda-forge alone, mamba read conda-forge from Miniforge's public mirrors), a user's `mirrored_channels` of the name before both | [V-run] 2026-12-18 | R-CONDA-021, Q-CONDA-73 |
 | pixi 0.87.0 (rattler) links no package whose `info/` lacks `paths.json` ("failed to read 'paths.json' … info/files"); conda 26.9.4 installs such a package and links none of its files | [V-run] 2026-12-18 | R-CONDA-025 |
 | conda and mamba of Miniforge verify TLS against `/opt/conda/ssl/cacert.pem`, which `certifi.where()` names too, not the system's bundle; pixi verifies against its own copy of the public roots unless its configuration says `tls-root-certs = "system"` (`"native"` is deprecated) | [V-run] 2026-12-18 | R-CONDA-025 |
 | pixi's `[mirrors]` maps a channel URL or a host prefix to other URLs and reads the index from the first | [V-doc] pixi 0.87.0 `docs/reference/pixi_configuration.md` | R-CONDA-021 |
@@ -588,8 +590,8 @@ the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `
 
 - **Presets** (R-REPO-062, Q-CONDA-13): `conda-forge` (**conda-forge**, `https://conda.anaconda.org/conda-forge/`, the default) and
   `bioconda` (**bioconda**, `https://conda.anaconda.org/bioconda/`); no `extraHosts`: the host serves the files itself [V-live]. Their
-  preset repositories in the project `upstream` (R-REPO-066) are `upstream/conda-forge` and `upstream/bioconda`, so that conda's
-  `channel_alias` pointed at the project makes the channel names people write (`-c conda-forge`) Quader's (R-CONDA-021). Anaconda's
+  preset repositories in the project `upstream` (R-REPO-066) are `upstream/conda-forge` and `upstream/bioconda`, so that the setup's
+  `custom_channels`, while a preset is on, makes the channel names people write (`-c conda-forge`) Quader's (R-CONDA-021, Q-CONDA-73). Anaconda's
   channels are presets too, each with Anaconda's terms (R-REPO-062's `Terms`, Q-CONDA-13): `anaconda-main` (**Anaconda main**,
   `https://repo.anaconda.com/pkgs/main/`), `anaconda-r` (**Anaconda R**, `…/pkgs/r/`) and `anaconda-msys2` (**Anaconda MSYS2**,
   `…/pkgs/msys2/`), conda's `default_channels` [V-doc conda `base/constants.py`]. Their note: Anaconda's terms of service require a paid
@@ -774,43 +776,57 @@ Acceptance criteria:
 ### R-CONDA-021 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-CONDA-013, PKG-CONDA-014
 
-Status: **Built** (CONDA-11): [setup.go](../../../internal/formats/conda/setup.go), [guide.go](../../../internal/formats/conda/guide.go)
+Status: **Built** (CONDA-11, CONDA-13): [setup.go](../../../internal/formats/conda/setup.go), [guide.go](../../../internal/formats/conda/guide.go)
 and [guide/](../../../internal/formats/conda/guide/), the template function `formatbase` of
-[setup.go](../../../internal/formats/setup.go) (Q-CONDA-63); unit `TestR_CONDA_021_*`, the kit's check 8. pixi's credential is the same
-`.netrc` line as conda's and mamba's, and the publish is a snippet of each client (Q-CONDA-61).
+[setup.go](../../../internal/formats/setup.go) (Q-CONDA-63), the fact `UpstreamOn` the API reads in
+[setup_upstream.go](../../../internal/api/v1/setup_upstream.go) (Q-CONDA-73); unit `TestR_CONDA_021_*`, the kit's check 8. pixi's
+credential is the same `.netrc` line as conda's and mamba's, and the publish is a snippet of each client (Q-CONDA-61).
 
-The setup of a repository (R-UI-049) shows, with the instance's host, the repository's URL and a token placeholder (Q-CONDA-17):
+The setup of a repository (R-UI-049) shows, with the instance's host, the repository's URL and a token placeholder (Q-CONDA-17,
+Q-CONDA-73). A channel a person names by its name alone whose preset repository has that name as its key, `conda-forge` and `bioconda`
+(R-CONDA-016), is pointed at that preset only while the preset is on (repositories-and-proxy.md R-REPO-068) and the client the snippets set
+up may read it: the reader for snippets with the reader's credential, anyone for snippets without one. A preset that is off, as every
+preset of a new installation is, is named in no snippet, and the client reads that channel where it would without Quader: the snippets
+work on every installation.
 
-- **conda and mamba**: `~/.condarc`
+- **conda and mamba**: `~/.condarc`, with both presets on
 
   ```yaml
   channels:
     - https://quader.example.com/api/conda/<p>/<r>   # example
-  channel_alias: https://quader.example.com/api/conda/upstream   # example: bare channel names through Quader's presets
+  custom_channels:                # only the presets that are on
+    conda-forge: https://quader.example.com/api/conda/upstream   # example
+    bioconda: https://quader.example.com/api/conda/upstream      # example
   default_channels: []
-  mirrored_channels:              # mamba: replaces Miniforge's mirrors of conda-forge
+  mirrored_channels:              # mamba, while conda-forge's preset is on: replaces Miniforge's mirrors of conda-forge
     conda-forge:
       - https://quader.example.com/api/conda/upstream/conda-forge
   ```
 
-  and `~/.netrc` `machine quader.example.com login quader password <token>`, the host without its port (Q-CONDA-61). A Miniforge installation also lists `conda-forge` in its own
-  `.condarc`; with `channel_alias` that name reaches `upstream/conda-forge` [V-run]. mamba 2.9 loads the channel `mirrored_channels`
-  names beside the repository's, so its snippet reads `upstream/conda-forge` on every command; while that preset repository is off
-  (repositories-and-proxy.md R-REPO-068, its state on a new installation) mamba fails on it [V-run] (H-4169).
-- **pixi**: the manifest's `channels = ["https://quader.example.com/api/conda/<p>/<r>"]`, the same `~/.netrc` line, and in
-  `~/.pixi/config.toml` `[mirrors]` `"https://conda.anaconda.org/conda-forge" =
-  ["https://quader.example.com/api/conda/upstream/conda-forge"]` for manifests that name conda-forge [V-doc].
-- **At a Bastion** the snippets name the repository alone: no `channel_alias`, `mirrored_channels` or `[mirrors]`, whose project
+  and with both off `channels` and `default_channels: []` alone; `~/.netrc` `machine quader.example.com login quader password <token>`,
+  the host without its port (Q-CONDA-61). `custom_channels` sends one name to `<value>/<name>`, in conda 26.9.4 and mamba 2.9.0 alike
+  [V-run]; any other channel name stays the client's. A Miniforge installation also lists `conda-forge` in its own `.condarc`, which conda
+  and mamba read beside the repository; while conda-forge's preset is off they read it from conda.anaconda.org [V-run]. mamba reads
+  Miniforge's `mirrored_channels` of conda-forge before `custom_channels` [V-run], so its snippet replaces them while the preset is on;
+  mamba then loads conda-forge on every command, as Miniforge's own `channels` makes it do anyway.
+- **pixi**: the manifest's `channels = ["https://quader.example.com/api/conda/<p>/<r>"]`, the same `~/.netrc` line, and, while a preset
+  is on, in `~/.pixi/config.toml` `[mirrors]` `"https://conda.anaconda.org/conda-forge" =
+  ["https://quader.example.com/api/conda/upstream/conda-forge"]` (and the line of `bioconda`) for manifests that name it [V-doc]; with
+  both off pixi gets no configuration file.
+- **At a Bastion** the snippets name the repository alone: no `custom_channels`, `mirrored_channels` or `[mirrors]`, whose project
   upstream is the installation's.
 - **Publish** (local and virtual), a snippet of each client: `curl --fail-with-body --config - -T <file> <repo>/<subdir>/` with
   `user = "quader:<token>"` read from standard input, so the token stands in no command line.
 - **A project keyed `t`**: conda's snippets are the reason alone (H-4040); mamba's and pixi's stand as for any project.
-- **The guide** says what a channel is, why `noarch` and the platform's subdir are read, how to check the setup
-  (`conda config --show-sources`, `conda search -c <repo> <name>`), and why a project with the key `t` cannot be used (H-4040).
+- **The guide** says what a channel is, why `noarch` and the platform's subdir are read, which channel names the configuration sends to
+  a preset and, while none is on, that it sends none and why, how to check the setup (`conda config --show-sources`,
+  `conda search -c <repo> <name>`), and why a project with the key `t` cannot be used (H-4040).
 
 Acceptance criteria:
 
-- Unit (`conda`): every snippet for the three classes with a host and a key; the snippet of a project `t` is absent with the reason.
+- Unit (`conda`): every snippet for the three classes with a host and a key, with both presets on and in each state of the two; the
+  snippet of a project `t` is absent with the reason.
+- Unit (API): the client setup and the guide name a preset only while it is on and the snippets' client may read it.
 
 ### R-CONDA-022 · The screens of a Conda repository
 Priority: **P2** · Covers: PKG-CONDA-010, PKG-CONDA-014
@@ -938,8 +954,8 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 - **The e2e cases** (Q-CONDA-21), each in its own `HOME` and package cache, the system `.condarc` of the image replaced by an empty one,
   `.netrc` a file of the test, the stub as the upstream of a remote: a local holds `acme-hello`, which depends on `stub-dep` of the remote,
   and a virtual joins both. (1) `conda create` through the virtual with shards (conda's default); (2) the same with
-  `repodata_use_shards: false`, through the classic index; (3) `mamba create` through the virtual (its `HEAD` probes), the snippet's
-  `mirrored_channels` cut (Q-CONDA-71); (4) `pixi add` in a new workspace whose channel is the virtual (rattler's own reading and its check
+  `repodata_use_shards: false`, through the classic index; (3) `mamba create` through the virtual (its `HEAD` probes), whose snippet names
+  no preset of the installation's, all off (Q-CONDA-73); (4) `pixi add` in a new workspace whose channel is the virtual (rattler's own reading and its check
   of shard hashes); (5) `conda search` without `.netrc`: conda fails and names the `401`. Each install case holds that the dependency's
   version 1.0.0 was chosen over 2.0.0 and both packages' files are linked; the packages carry `info/paths.json`, without which pixi links
   no package [V-run]. The file is published before the cases by the test's `PUT` through the virtual, the request of the publish snippet's
@@ -1206,7 +1222,10 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 ### Q-CONDA-17 · The setup points `channel_alias` at the project `upstream`
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Status: **Superseded in part by [Q-CONDA-73](#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels)**
+(the development agent, 2026-12-18): the repository in `channels` and no default channels stand; `channel_alias`, the unconditional
+`mirrored_channels` and `[mirrors]` are replaced, since they made every client fail while the preset was off (H-4169, closed). It was
+decided by the development agent on 2026-12-17 — selected from the options below.
 
 | Option | For | Against |
 |---|---|---|
@@ -1893,7 +1912,8 @@ Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) �
 owner objects. Built: `formatBase` of [setup.go](../../../internal/formats/setup.go), unit
 `TestR_CONDA_021_TheFormatBaseOfARepositorysAddress`.
 
-Context: `channel_alias` names `<base>/api/conda/upstream` (Q-CONDA-17); a template sees the repository's address and no other.
+Context: `channel_alias` named `<base>/api/conda/upstream` (Q-CONDA-17), and `custom_channels`, `mirrored_channels` and `[mirrors]`
+name it since Q-CONDA-73; a template sees the repository's address and no other.
 
 | Option | For | Against |
 |---|---|---|
@@ -1980,8 +2000,10 @@ name keeps the check of the path. **Applied in the spec:** R-CONDA-015; H-4111 c
 
 ### Q-CONDA-71 · The mamba case cuts the snippet's `mirrored_channels`
 
-Status: **Decided by the development agent** on 2026-12-18 (package CONDA-13) — selected from the options below; it stands until the
-owner objects. Built: case 3 of `TestR_CONDA_025_FiveClientCases`.
+Status: **Superseded by [Q-CONDA-73](#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels)**
+(the development agent, 2026-12-18): the snippet of an installation whose presets are off names none, so case 3 runs it whole and holds
+that it names nothing of the project upstream. It was decided by the development agent on 2026-12-18 (package CONDA-13) — selected from
+the options below.
 
 Context: mamba 2.9.0 loads the channel `mirrored_channels` names beside the repository's [V-run], and the snippet's names the preset
 repository `upstream/conda-forge`, which the e2e installation has switched off, as every new installation does (R-REPO-068); with the
@@ -2013,6 +2035,37 @@ text is held by the unit tests of R-CONDA-021, its route by the integration tier
 
 ## What this does not cover
 
+
+### Q-CONDA-73 · The setup names a preset only while it is on, each name in `custom_channels`
+
+Status: **Decided by the development agent** on 2026-12-18 (the rework of CONDA-13, at the orchestrator's decision that a snippet points
+a client at a preset only where the preset is on) — selected from the options below; it stands until the owner objects. It revises
+Q-CONDA-17's option (a) and supersedes Q-CONDA-71. Built: [setup.go](../../../internal/formats/conda/setup.go),
+[guide/configure.md](../../../internal/formats/conda/guide/configure.md), `UpstreamOn` of [setup.go](../../../internal/formats/setup.go)
+read by [setup_upstream.go](../../../internal/api/v1/setup_upstream.go); unit `TestR_CONDA_021_APresetThatIsOffIsNamedNowhere`,
+`TestR_CONDA_021_TheSetupNamesAPresetThatIsOnAndReadable`; case 3 of `TestR_CONDA_025_FiveClientCases`.
+
+Context: a setup snippet must work on every installation (the plain path first), and a new installation has every preset off
+(repositories-and-proxy.md R-REPO-068). Q-CONDA-17's snippets pointed every client at `upstream/conda-forge` whatever its state: with the
+preset off, a stock Miniforge (its own `channels: [conda-forge]`) failed in conda ("UnavailableInvalidChannel … The repository is
+disabled.") and in mamba ("Subdir conda-forge/noarch not loaded!") [V-run, 2026-12-18] (H-4169). No other format's setup knew whether a
+preset is on; the API now reads it for a format whose text names `.UpstreamOn`: a preset repository of the format in the project upstream
+that is switched on, not being deleted and not closed, and that the snippets' client may read (the reader for snippets with the reader's
+credential, an anonymous caller for snippets without one), so a snippet works for its reader and tells nobody of a preset they could not
+list. `channel_alias` is one setting for every name: it cannot send `conda-forge` to its preset while `bioconda` stays the client's, and it
+sends every name without a preset (`-c pytorch`) to a repository that does not exist.
+
+| Option | For | Against |
+|---|---|---|
+| (a) For each of `conda-forge` and `bioconda` whose preset is on: conda's and mamba's `custom_channels` at the project upstream, mamba's `mirrored_channels` of conda-forge, pixi's `[mirrors]`; a preset that is off is named nowhere (chosen) | Per preset, as the presets are switched; a name without a preset stays the client's; conda and mamba read `custom_channels` alike [V-run] | One more setting per preset; while conda-forge's preset is on mamba loads it on every command, as Miniforge's own `channels` makes it do anyway |
+| (b) `channel_alias` while every preset a name reaches is on, else nothing | One line, as before | conda-forge on and bioconda off names neither; every other bare name still fails while it is written |
+| (c) `channel_alias` while conda-forge's preset is on | One line | `-c bioconda` fails while bioconda's preset is off, and every other bare name fails |
+
+**Choice:** (a). While its preset is off a client reads conda-forge and bioconda where it would without Quader, from conda.anaconda.org;
+a configuration written while a preset was on still names it after an administrator switches it off, and the guide's troubleshooting
+says to write the setup again. The fact is the contract's `SetupData.UpstreamOn` ([architecture.md](../architecture.md) Q-ARCH-1353,
+[ADR-717](../../decisions.md#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name)). **Applied in the spec:**
+R-CONDA-016, R-CONDA-021, R-CONDA-025; H-4169 closed.
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
 
 Component: the channel URL (R-CONDA-002). Subject: a project keyed `t`. Live once CONDA-6 lands. conda takes `/t/<key>` of
@@ -2219,11 +2272,3 @@ Component: the version's attributes (R-CONDA-023, Q-CONDA-62). Subject: a versio
 The commit of a file with facts writes them over the version's; removing that file leaves them, and restoring an older one does not bring
 its own back. What makes it real: builds of one version whose summaries or licences differ; the next publish of the version writes them
 again.
-
-### H-4169 · mamba's snippet fails while the preset `conda-forge` is off
-
-Component: the setup of mamba (R-CONDA-021, Q-CONDA-17). Subject: a mamba user of a repository on an installation whose preset repository
-`upstream/conda-forge` is off, as it is on every new installation (R-REPO-068). Live since CONDA-11. mamba 2.9 loads the channel of the
-snippet's `mirrored_channels` beside the repository and fails on its `404` ("Subdir conda-forge/noarch not loaded!") [V-run, CONDA-13];
-once the preset is on, every mamba command reads conda-forge's index beside the repository's. The e2e case cuts the block (Q-CONDA-71).
-What makes it real: a plain user who copies mamba's snippet on an installation whose administrator has not switched conda-forge on.

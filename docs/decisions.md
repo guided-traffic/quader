@@ -14632,6 +14632,32 @@ implements it; no other format does. No migration: `vuln_finding` and `vuln_affe
 **Spec:** [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-003, R-VULN-009, Q-VULN-386, Q-VULN-387;
 [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-027, Q-RPM-32; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-717 · The format contract gains the preset repositories a setup may name
+
+**Status:** Decided by the development agent on 2026-12-18, in the rework of package CONDA-13
+([Q-ARCH-1353](spec/architecture.md#q-arch-1353--a-formats-setup-can-learn-which-preset-repositories-of-the-project-upstream-are-on),
+[Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels)). An
+addition: `ContractVersion` stays where it stands.
+
+**Context.** conda's setup pointed conda, mamba and pixi at the preset repositories of conda-forge and bioconda in the project
+`upstream` whatever their state. A new installation has every preset off, and a stock Miniforge then failed in conda and in mamba on the
+preset's `404`. A format's setup saw nothing of the installation's presets.
+
+**Decision.** `SetupData.UpstreamOn` (`map[string]bool`) names by key the format's preset repositories of the project upstream that are
+switched on, not being deleted and not closed, and that the snippets' client may read: the caller for snippets with the caller's
+credential, an anonymous caller of the same endpoint otherwise. The API fills it for the client setup and a repository's guide only when a
+template or a guide section of the format names `.UpstreamOn`; none at a Bastion and in a format's guide.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. conda's snippets name a preset only while it is named
+there; no other format reads it. One read of the project `upstream` from the snapshot and one decision over at most the format's presets
+per setup or guide of such a format. No migration.
+
+**Alternatives considered.** The presets' states through `SetupFacter`: an interface that answers folders, without the caller's
+access. The snippets naming every preset and the guide asking to switch them on: the plain path fails on a new installation.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1353; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030;
+[spec/formats/conda.md](spec/formats/conda.md) R-CONDA-021, Q-CONDA-73.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15194,10 +15220,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-369 questions on [spec/architecture.md](spec/architecture.md).
+370 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 369 questions</summary>
+<summary>Q-ARCH: 370 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15570,6 +15596,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) | The stage Signature reads a detached signature beside the probe's file | Decided by the development agent on 2026-12-17 (package RPM-7) | (a), recorded as [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file). | [ADR-704](#adr-704--the-connection-tests-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 | [Q-ARCH-1346](spec/architecture.md#q-arch-1346--a-formats-setup-can-read-the-folders-and-settings-of-the-repository-it-is-for) | A format's setup can read the folders and settings of the repository it is for | Decided by the development agent on 2026-12-17 (package RPM-11) | (a) An optional interface reads the class, the upstream URL, the stored settings and the index's units, and answers the folders to pick from and named facts a template reads with `index` | [ADR-337](#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself), [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
+| [Q-ARCH-1353](spec/architecture.md#q-arch-1353--a-formats-setup-can-learn-which-preset-repositories-of-the-project-upstream-are-on) | A format's setup can learn which preset repositories of the project upstream are on | Decided by the development agent on 2026-12-18 (the rework of CONDA-13) | (a) A field of `SetupData`, the keys of the format's presets that are on and that the snippets' client may read, filled by the API only for a format whose text names it | [ADR-717](#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name) |
 
 </details>
 
@@ -16771,10 +16798,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-68 questions on [spec/formats/conda.md](spec/formats/conda.md).
+69 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 68 questions</summary>
+<summary>Q-CONDA: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16794,7 +16821,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-14](spec/formats/conda.md#q-conda-14--a-virtual-takes-each-name-whole-from-the-first-member-that-has-it) | A virtual takes each name whole from the first member that has it | Decided by the development agent on 2026-12-17 | (a) The name from the first member that has it in the subdir or in `noarch`, after claims | — |
 | [Q-CONDA-15](spec/formats/conda.md#q-conda-15--the-classic-index-of-a-virtual-and-of-a-filtered-remote-is-built-by-a-job) | The classic index of a virtual and of a filtered remote is built by a job | Decided by the development agent on 2026-12-17 | (a) Built by a coalesced job when asked after a change, the old build served meanwhile | — |
 | [Q-CONDA-16](spec/formats/conda.md#q-conda-16--credentials-in-headers-only-condas-t-is-no-route) | Credentials in headers only; conda's `/t/<token>/` is no route | Decided by the development agent on 2026-12-17 | (a) Basic and Bearer (R-AUTH-001); `.netrc` and pixi's store in the setup; `/t/` no route | — |
-| [Q-CONDA-17](spec/formats/conda.md#q-conda-17--the-setup-points-channel_alias-at-the-project-upstream) | The setup points `channel_alias` at the project `upstream` | Decided by the development agent on 2026-12-17 | (a) The repository's URL in `channels`; `channel_alias` the project `upstream`; mamba's `mirrored_channels` of conda-forge to its preset repository; pixi's `[mirrors]` | — |
+| [Q-CONDA-17](spec/formats/conda.md#q-conda-17--the-setup-points-channel_alias-at-the-project-upstream) | The setup points `channel_alias` at the project `upstream` | Superseded in part by [Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels) | (a) The repository's URL in `channels`; `channel_alias` the project `upstream`; mamba's `mirrored_channels` of conda-forge to its preset repository; pixi's `[mirrors]` | — |
 | [Q-CONDA-18](spec/formats/conda.md#q-conda-18--a-repository-key-that-conda-reads-as-a-subdir-is-refused) | A repository key that conda reads as a subdir is refused | Decided by the development agent on 2026-12-17 | (a) The descriptor names keys the format refuses (`RefusedKeys`); a Conda repository's key is none of conda's 19 subdirs | — |
 | [Q-CONDA-19](spec/formats/conda.md#q-conda-19--no-advisories-the-runtime-python) | No advisories; the runtime Python | Decided by the development agent on 2026-12-17 | (a) No vulnerability adapter; the runtime `python` from `depends` | — |
 | [Q-CONDA-20](spec/formats/conda.md#q-conda-20--the-format-declares-no-signature-in-this-phase) | The format declares no signature in this phase | Decided by the development agent on 2026-12-17 | (a) None; an upstream's `attestations_sha256` passes through; no `.sigs` served | — |
@@ -16844,8 +16871,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-65](spec/formats/conda.md#q-conda-65--an-unverified-file-carries-a-badge-under-its-name) | An unverified file carries a badge under its name | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it | — |
 | [Q-CONDA-66](spec/formats/conda.md#q-conda-66--a-versions-depends-name-the-shared-entries-once-and-each-builds-own-after-them) | A version's depends name the shared entries once and each build's own after them | Decided by the development agent on 2026-12-18 (package FIX-4) | (a) One plain list where every file names the same; else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build | — |
 | [Q-CONDA-68](spec/formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere) | A caller whose read depends on the name fills a remote's indexes and shards when it may fill the remote anywhere | Decided by the development agent on 2026-12-18 (package CONDA-14, the owner's "H-4111 einplanen" of 2026-12-17) | (a) For a caller with a filter, the check of a path in no package is asked on the repository, the coordinate of "anywhere in this repository" (R-AUTHZ-005, [Q-API-549](spec/api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)); a package file stays decided on its name | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
-| [Q-CONDA-71](spec/formats/conda.md#q-conda-71--the-mamba-case-cuts-the-snippets-mirrored_channels) | The mamba case cuts the snippet's `mirrored_channels` | Decided by the development agent on 2026-12-18 (package CONDA-13) | (a) The case runs the snippets as rendered, cuts the block after holding that it is there, and the gap is H-4169 | — |
+| [Q-CONDA-71](spec/formats/conda.md#q-conda-71--the-mamba-case-cuts-the-snippets-mirrored_channels) | The mamba case cuts the snippet's `mirrored_channels` | Superseded by [Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels) | (a) The case runs the snippets as rendered, cuts the block after holding that it is there, and the gap is H-4169 | — |
 | [Q-CONDA-72](spec/formats/conda.md#q-conda-72--the-e2e-set-publishes-by-the-tests-put-not-by-curl-in-the-pod) | The e2e set publishes by the test's `PUT`, not by `curl` in the pod | Decided by the development agent on 2026-12-18 (package CONDA-13) | (a) The test sends the snippet's request, a `PUT` of the file with the token as Basic's password through the virtual | — |
+| [Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels) | The setup names a preset only while it is on, each name in `custom_channels` | Decided by the development agent on 2026-12-18 (the rework of CONDA-13, at the orchestrator's decision that a snippet points a client at a preset only where the preset is on) | (a) For each of `conda-forge` and `bioconda` whose preset is on: conda's and mamba's `custom_channels` at the project upstream, mamba's `mirrored_channels` of conda-forge, pixi's `[mirrors]`; a preset that is off is named nowhere | [ADR-717](#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name) |
 
 </details>
 

@@ -5462,7 +5462,7 @@ flowchart LR
 | `TestR_CONDA_025_CondaClients` | conda is the release the image's tag names, mamba is 2.x, pixi the version of its pin; the image's `.condarc` is empty; the edge's certificate verifies with the system bundle (wget) and with conda's (Python with certifi) |
 | `TestR_CONDA_025_FiveClientCases`, case 1 | conda with the snippets (`.netrc` of mode 600, no token in `.condarc`): `conda create` installs `acme-hello` and the stub's `stub-dep` 1.0.0, read from the shard index and shards; no classic index answered |
 | case 2 | the same with `repodata_use_shards: false`: from the classic index; no shard index or shard asked |
-| case 3 | mamba: `HEAD` of the shard index, then the index, the shards and both files. The snippet's `mirrored_channels` block is cut first ([Q-CONDA-71](../spec/formats/conda.md#q-conda-71--the-mamba-case-cuts-the-snippets-mirrored_channels), H-4169) |
+| case 3 | mamba: `HEAD` of the shard index, then the index, the shards and both files. The snippet names nothing of the project upstream, whose presets are off in the set's installation, and runs whole ([Q-CONDA-73](../spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels)) |
 | case 4 | pixi: `pixi add` in a new workspace from the snippet's `pixi.toml` with the platform appended; the shard index and shards, no classic index |
 | case 5 | without the `.netrc`: `conda search` fails and names the `401` |
 
