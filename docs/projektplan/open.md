@@ -9,32 +9,34 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 **Resume here.** The session of 2026-12-17 ended at about 23:10; the next one started at 23:20 the same night ("mach bitte bei
 docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mode. Item 8's new registries and the UI fixes:
 
-- **Landed:** chain 6 (UI-8, HELM-P under the name HELM-PRESET, CARGO-9, APK-8, the translation files, and R-VULN-011's test with an
-  ecosystem no format reads; v0.338.0) and chain 7 (RPM-11: RPM's setup, guide, screens and manual page; CONDA-11: conda's view data,
-  match specs, runtime, the setup of conda, mamba and pixi, the guide).
-- **Built, not landed (chain 8, stacked in `.claude/worktrees/landing` as `landing-chain8`):** RPM-12 `7fd39e353`, `e52191440` (on
-  `e07f6bd4d`): the e2e set `rpm` with dnf 4, dnf5 and zypper, zypper's key folder on Leap 16 (Q-RPM-78) and `repo_gpgcheck` only for
-  the openSUSE preset (Q-RPM-79), H-4152; `rpmlocal` failed twice beside a load of 23 to 41 in its builder's runs and passed in chain 7's
-  gate. APK-10 `d105c9a8b`, `8ff58898f` (on `4a02eddb7`): the e2e set `apk` (Alpine 3.25, 3.22, OpenWrt 25.12), Q-APK-61, Q-APK-62,
-  H-4154; at the stacking `format-apk` went into lane 2 after `format-maven`, the lane that ended first once `format-rpm` had joined
-  lane 3 (both 189 minutes, lane 1 260). FIX-2 `f7dc5e379`, `1f3f79cb4`, `b37c9880b`, `39287d522` (on `710aa5225`): Cargo's
-  `auth-required` from the anonymous read (`Host.ReadableAnonymously`, Q-CARGO-67, ADR-709), the German `admin-ci`'s help sign, a time
-  in a stacked card (Q-UI-2370, with a narrow exemption in the check `broken` that the fix needs), Run now, Cancel and a backup's
-  Details in the actions cell (Q-UI-2369).
-- **In work (builders):** CONDA-12 in `.claude/worktrees/conda-12` (on chain 7's `bda91c618`), RPM-9 in `.claude/worktrees/rpm-9` (on
-  `bda91c618`), FIX-3 in `.claude/worktrees/fix-3` (on chain 8's `a55bd0584`: `settle` and a timer between two calls, the check
-  `sideways` naming a clipped element, a check of a stacked card's frame, Hugging Face's `private` from the anonymous read).
-- **Next:** RPM-13; APK-6, APK-7; CONDA-13, CONDA-14; CARGO-10. A UI fix still takes the next free slot. Into the next batch of
-  findings: `TestR_APK_006_..._TheIndexesFollowTheRowsAndTheKeys` asserts one build of two uploads without measuring that both came
-  within `apk.index_delay` (2 s); chain 7's gate met a second generation beside a load of 35, and the rerun passed. RPM's setup page offers `hello-1.0-1.el10.x86_64.rpm` as the file to publish whatever folder was chosen (`el10/aarch64` in the
-  render): the example's architecture could follow the folder.
-- **Next free identifiers:** ADR-715, Q-UI-2377, H-4162, migration 00308, Q-REPO-677, Q-ARCH-1353, Q-API-614, Q-RPM-87, Q-APK-65,
-  Q-CONDA-68, Q-CARGO-68, Q-VULN-389, Q-SIG-512, Q-HELM-43. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363, Q-REPO-672
+- **Landed:** chain 6 (UI-8, HELM-P under the name HELM-PRESET, CARGO-9, APK-8; v0.338.0), chain 7 (RPM-11, CONDA-11; v0.339.0) and
+  chain 8 (RPM-12: the e2e set `rpm`, zypper's key folder and `repo_gpgcheck` by the preset; APK-10: the e2e set `apk`, `format-apk` in
+  lane 2 after `format-maven`, the lane that ended first once `format-rpm` had joined lane 3, both then 189 minutes against lane 1's
+  260; FIX-2: Cargo's `auth-required` from the anonymous read, `Host.ReadableAnonymously`, ADR-709, and three screen fixes).
+- **Built, not landed (chain 9, stacked in `.claude/worktrees/landing2` as `landing-chain9` on chain 8):** CONDA-12 `d95285d96` (on
+  `bda91c618`): conda's creation flows, `refusedKeys` in `GET /api/v1/formats` (Q-API-612, Q-UI-2371), the version page (Q-CONDA-64,
+  Q-CONDA-65), the clients, the renders and the manual page. RPM-9 `fb0b3cf96`, `ab3e67fe9` (on `bda91c618`): several ecosystems per
+  format and an ecosystem per repository (ADR-714, Q-VULN-386, Q-VULN-387), RPM remotes of Rocky Linux and AlmaLinux matched against
+  their advisories (Rocky's records under CC-BY 4.0, AlmaLinux's MIT, read live, Q-RPM-84), RPM's version lines (Q-RPM-82); H-4158 to
+  H-4160 open.
+- **In work (builders):** FIX-3 in `.claude/worktrees/fix-3` (on chain 8's earlier stacking `a55bd0584`: `settle` and a timer between
+  two calls, the check `sideways` naming a clipped element, a check of a stacked card's frame, Hugging Face's `private` from the
+  anonymous read); FIX-4 in `.claude/worktrees/fix-4` (on chain 9's `0b310a06c`: a conda version's shared depends once and only what
+  differs per build, revising Q-CONDA-64; RPM's publish example after the chosen folder; the format checklist's refused-key sentence);
+  APK-6 in `.claude/worktrees/apk-6` (on chain 9's `f76f12cc7`: apk's advisories on RPM-9's ecosystems).
+- **Next:** RPM-13; APK-7; CONDA-13, CONDA-14; CARGO-10. Then, from RPM-9's and RPM-12's reports: the import reading a record's
+  `upstream` and `related` as the CVEs KEV and EPSS join on (H-4158, small, the platform's); RPM's endpoint exposure as an index built and
+  signed per endpoint (R-RPM-029, H-4160, a package of its own); an RPM remote's form asking for the upstream's keys where the
+  connection test finds a `repomd.xml.asc` (H-4152). A UI fix still takes the next free slot. Into the next batch of findings:
+  `TestR_APK_006_..._TheIndexesFollowTheRowsAndTheKeys` asserts one build of two uploads without measuring that both came within
+  `apk.index_delay` (2 s); chain 7's gate met a second generation beside a load of 35, and the rerun passed.
+- **Next free identifiers:** ADR-716, Q-UI-2377, H-4164, migration 00308, Q-REPO-677, Q-ARCH-1353, Q-API-614, Q-RPM-87, Q-APK-69,
+  Q-CONDA-68, Q-CARGO-68, Q-VULN-391, Q-SIG-512, Q-HELM-43. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363, Q-REPO-672
   (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11), Q-REPO-674,
-  H-4149 (FIX-2), Q-RPM-80, Q-RPM-81, Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155
-  (APK-10). Given out: ADR-713, Q-UI-2371 to Q-UI-2373, Q-API-612, Q-CONDA-64 to Q-CONDA-67, H-4156, H-4157 (CONDA-12); ADR-714,
-  Q-RPM-82 to Q-RPM-86, Q-VULN-386 to Q-VULN-388, Q-ARCH-1351, Q-ARCH-1352, Q-REPO-676, Q-API-613, H-4158 to H-4160, migration 00307
-  (RPM-9); Q-UI-2374 to Q-UI-2376, H-4161 (FIX-3).
+  H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10), ADR-713, H-4156,
+  H-4157 (CONDA-12), Q-RPM-85, Q-RPM-86, Q-VULN-388, Q-ARCH-1351, Q-ARCH-1352, Q-REPO-676, Q-API-613 (RPM-9). Given out: Q-UI-2374
+  to Q-UI-2376, H-4161 (FIX-3); Q-CONDA-66, Q-CONDA-67, Q-RPM-80, Q-RPM-81, Q-UI-2372, Q-UI-2373 (FIX-4); Q-APK-65 to Q-APK-68,
+  Q-VULN-389, Q-VULN-390, H-4162, H-4163, ADR-715, migration 00307 (APK-6).
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1013,10 +1015,23 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
    as before; only the sweep over all of them waits.
 ## 2 · Open work
 
+- **What RPM-12, APK-10, FIX-2 and RPM-9 left** (their builders, 2026-12-18):
+  - RPM-12: H-4152 (a remote of no preset without upstream keys is set up with `repo_gpgcheck=0`); the builder's recommendation, the
+    remote's form asking for the upstream's keys where the connection test finds a `repomd.xml.asc`, is a UI package still to plan.
+    Fedora's rpm 6.1 refuses an unsigned package to `rpm -i`; dnf5 with `gpgcheck=0` installs it (a client-behaviour row on the page).
+  - APK-10: H-4154 (no nightly run fuzzes apk's readers) stays open by the builder's recommendation: a job per format would grow with
+    the formats; one rotating fuzz job if fuzzing is wanted. `format-apk`'s 10 minutes and `format-rpm`'s 11 are derived until a
+    nightly writes them. The OpenWrt `x86-64` image never ran in the set (amd64 runs it first in CI).
+  - FIX-2: its time rule needed a narrow exemption in the check `broken` (a time wider than its own capped box may break), kept: it is
+    the rule's own consequence. Hugging Face's `private` and the check's offender and the stacked card's frame went to FIX-3.
+  - RPM-9: `DependencyRanges` not declared (a requirement names a capability, not a package; H-4146 stays) and endpoint exposure not
+    built (H-4160: filtered metadata need a build signed per endpoint); H-4158 (Rocky Linux's and AlmaLinux's records name their CVEs in
+    `upstream` and `related`, so KEV and EPSS never flag them) and H-4159 (a version the remote's rows do not list is not checked before
+    its fetch, accepted). The two packages it recommends are in Next.
+
 - **What RPM-11 and APK-8 left** (their builders, 2026-12-18):
   - RPM-11: the creation form names RPM's `paths` setting in `repository-create.ts` instead of reading it from the settings schema; a
-    fact of the schema once a second format needs it. Whether zypper takes an unsigned upstream's metadata through a remote without
-    upstream keys (its snippet writes `repo_gpgcheck=1`) is RPM-12's to show with the client.
+    fact of the schema once a second format needs it. zypper and a remote without upstream keys: settled by RPM-12 (Q-RPM-79).
   - APK-8: H-4147 (a local repository whose packages stand outside `v<branch>/main` needs its setup line edited by hand) and H-4148 (a
     version shows the facts of its first file by path) stay open, accepted by the builder's recommendation: the guide says to edit the
     line, and the files of one version differ only by architecture.
@@ -1182,6 +1197,12 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   restore partly from the main installation (`TestBastion_R_BAS_049_ColdAndWarmCache/volume`, "a path the npm clients filled over
   HTTP/1.1 reached another replica over HTTP/2 (R-BAS-033)", and `RoutingByPath`), while the bucket Bastion passed; green on the four
   runs before, and chain 5 changed no Bastion code. Both reruns passed: one red run each.
+- **Chain 8's gate (2026-12-18):** `ui-states` failed once: 24 of 35 files could not import `web/init-compiler.js` ("SyntaxError:
+  Unexpected identifier 'name'") beside a load of 40, the 122 tests that ran passed; the rerun passed all 35 files. Once; watched.
+- **Chain 7's run (50198724754, 2b2a9703a, 2026-12-18):** every job passed; Semantic Release published v0.339.0. Its gate met
+  `apklocal`'s one-build assertion with a second generation beside a load of 35 (the rerun passed; Next holds the fix).
+- **Chain 6's run (50191805430, aaa5b381e, 2026-12-18):** every job passed; Semantic Release published v0.338.0, which the owner's
+  installation ran at about 02:20.
 - **The run of the session's plan commit (50170593259, 26e8c7860, 2026-12-17):** Semantic Release published v0.337.0, which the owner's
   installation ran at 00:20. `integration (shard a)` failed `TestR_VULN_011_QueuedAdvisoriesOfAnUnknownEcosystemStayQueued`: it queued
   crates.io as the ecosystem no format reads, and CARGO-7 gave Cargo an adapter, so the replica worked the row off; chain 6 queues
