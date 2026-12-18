@@ -3111,6 +3111,7 @@ Priority: **MVP** · Covers: RMT-004
 | `cargo` | `crates-io` | crates.io | `https://index.crates.io/` | `static.crates.io` and `crates.io`, no credential (the `.crate` files and the search its `config.json` names, [formats/cargo.md](formats/cargo.md) R-CARGO-015, R-CARGO-018) | yes |
 | `composer` | `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org` and `codeberg.org`, no credential (the archives the version-control hosts serve for Packagist's packages, which the remote fetches itself, [formats/composer.md](formats/composer.md) R-COMPOSER-016, R-COMPOSER-018) | yes |
 | `composer` | `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org`, no credential (every project's archive, [formats/composer.md](formats/composer.md) R-COMPOSER-018) | |
+| `rubygems` | `rubygems` | rubygems.org | `https://rubygems.org/` | `index.rubygems.org`, no credential (the compact index both clients read for the host `rubygems.org`; no terms: rubygems.org's Terms of Service of 25 June 2025 license mirrors and restrict no proxy, [formats/rubygems.md](formats/rubygems.md) R-GEMS-015, Q-GEMS-22; not built, GEMS-7) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`

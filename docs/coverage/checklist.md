@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 992 specified, 1,247 open. 1,886 spec requirements:
-1,085 cover catalog features, 801 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 1,005 specified, 1,234 open. 1,914 spec
+requirements: 1,113 cover catalog features, 801 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -78,7 +78,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [pub package format (Dart and Flutter)](#pub-package-format-dart-and-flutter-pkg-pub) | `PKG-PUB` | 19 | – | 0 | 19 |
 | [Puppet module format](#puppet-module-format-pkg-puppet) | `PKG-PUPPET` | 12 | – | 0 | 12 |
 | [RPM package format](#rpm-package-format-pkg-rpm) | `PKG-RPM` | 18 | – | 17 | 1 |
-| [RubyGems format](#rubygems-format-pkg-gems) | `PKG-GEMS` | 18 | – | 0 | 18 |
+| [RubyGems format](#rubygems-format-pkg-gems) | `PKG-GEMS` | 18 | – | 13 | 5 |
 | [Swift package format](#swift-package-format-pkg-swift) | `PKG-SWIFT` | 18 | – | 0 | 18 |
 | [Terraform and OpenTofu formats](#terraform-and-opentofu-formats-pkg-tf) | `PKG-TF` | 23 | – | 15 | 8 |
 | [Vagrant box format](#vagrant-box-format-pkg-vagrant) | `PKG-VAGRANT` | 4 | – | 0 | 4 |
@@ -2713,30 +2713,30 @@ Catalog page: [formats/rpm.md](../features/formats/rpm.md) · specified by prior
 
 ## RubyGems format (PKG-GEMS)
 
-Catalog page: [formats/rubygems.md](../features/formats/rubygems.md) · specified by priority: P2 0 of 18
+Catalog page: [formats/rubygems.md](../features/formats/rubygems.md) · specified by priority: P2 13 of 18
 
 <details>
-<summary>18 features: 0 specified, 18 open</summary>
+<summary>18 features: 13 specified, 5 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-GEMS-001 | RubyGems repositories in all three repository classes | P2 | open | – |
-| PKG-GEMS-002 | RubyGems endpoint of a repository | P2 | open | – |
-| PKG-GEMS-003 | Gem source configuration | P2 | open | – |
-| PKG-GEMS-004 | Push credentials | P2 | open | – |
-| PKG-GEMS-005 | Bundler configuration | P2 | open | – |
-| PKG-GEMS-006 | Push a gem | P2 | open | – |
-| PKG-GEMS-007 | Deploy a gem file by path | P2 | open | – |
-| PKG-GEMS-008 | Yank a gem version | P2 | open | – |
+| PKG-GEMS-001 | RubyGems repositories in all three repository classes | P2 | specified | [R-GEMS-001](../spec/formats/rubygems.md), [R-GEMS-024](../spec/formats/rubygems.md), [R-GEMS-025](../spec/formats/rubygems.md), [R-GEMS-028](../spec/formats/rubygems.md) |
+| PKG-GEMS-002 | RubyGems endpoint of a repository | P2 | specified | [R-GEMS-002](../spec/formats/rubygems.md) |
+| PKG-GEMS-003 | Gem source configuration | P2 | specified | [R-GEMS-008](../spec/formats/rubygems.md), [R-GEMS-022](../spec/formats/rubygems.md), [R-GEMS-023](../spec/formats/rubygems.md) |
+| PKG-GEMS-004 | Push credentials | P2 | specified | [R-GEMS-008](../spec/formats/rubygems.md), [R-GEMS-014](../spec/formats/rubygems.md), [R-GEMS-023](../spec/formats/rubygems.md) |
+| PKG-GEMS-005 | Bundler configuration | P2 | specified | [R-GEMS-008](../spec/formats/rubygems.md), [R-GEMS-022](../spec/formats/rubygems.md), [R-GEMS-023](../spec/formats/rubygems.md) |
+| PKG-GEMS-006 | Push a gem | P2 | specified | [R-GEMS-003](../spec/formats/rubygems.md), [R-GEMS-004](../spec/formats/rubygems.md), [R-GEMS-007](../spec/formats/rubygems.md), [R-GEMS-009](../spec/formats/rubygems.md), [R-GEMS-010](../spec/formats/rubygems.md), [R-GEMS-021](../spec/formats/rubygems.md), [R-GEMS-027](../spec/formats/rubygems.md) |
+| PKG-GEMS-007 | Deploy a gem file by path | P2 | specified | [R-GEMS-011](../spec/formats/rubygems.md) |
+| PKG-GEMS-008 | Yank a gem version | P2 | specified | [R-GEMS-007](../spec/formats/rubygems.md), [R-GEMS-012](../spec/formats/rubygems.md), [R-GEMS-013](../spec/formats/rubygems.md), [R-GEMS-021](../spec/formats/rubygems.md) |
 | PKG-GEMS-009 | Gem information | P2 | open | – |
 | PKG-GEMS-010 | Search | P2 | open | – |
 | PKG-GEMS-011 | Dependency API | P2 | open | – |
 | PKG-GEMS-012 | Version list of a gem | P2 | open | – |
-| PKG-GEMS-013 | Automatic spec index maintenance | P2 | open | – |
-| PKG-GEMS-014 | Reindex and update-index operations | P2 | open | – |
-| PKG-GEMS-015 | Compact index for Bundler | P2 | open | – |
-| PKG-GEMS-016 | Virtual RubyGems repositories | P2 | open | – |
-| PKG-GEMS-017 | Remote RubyGems repository | P2 | open | – |
+| PKG-GEMS-013 | Automatic spec index maintenance | P2 | specified | [R-GEMS-006](../spec/formats/rubygems.md) |
+| PKG-GEMS-014 | Reindex and update-index operations | P2 | specified | [R-GEMS-006](../spec/formats/rubygems.md) |
+| PKG-GEMS-015 | Compact index for Bundler | P2 | specified | [R-GEMS-005](../spec/formats/rubygems.md), [R-GEMS-016](../spec/formats/rubygems.md), [R-GEMS-020](../spec/formats/rubygems.md) |
+| PKG-GEMS-016 | Virtual RubyGems repositories | P2 | specified | [R-GEMS-019](../spec/formats/rubygems.md), [R-GEMS-020](../spec/formats/rubygems.md), [R-GEMS-021](../spec/formats/rubygems.md), [R-GEMS-026](../spec/formats/rubygems.md) |
+| PKG-GEMS-017 | Remote RubyGems repository | P2 | specified | [R-GEMS-015](../spec/formats/rubygems.md), [R-GEMS-016](../spec/formats/rubygems.md), [R-GEMS-017](../spec/formats/rubygems.md), [R-GEMS-018](../spec/formats/rubygems.md) |
 | PKG-GEMS-018 | Companion client for RubyGems and Bundler | P2 | open | – |
 
 </details>

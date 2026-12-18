@@ -1,0 +1,1290 @@
+# RubyGems repositories
+
+Status: specified on 2026-12-18 for block D's RubyGems row; nothing of it is built. Every requirement names the package of
+[rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (GEMS-1, the
+bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
+why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).
+
+This page specifies how Quader serves Ruby gems: the format `rubygems` with the classes `local`, `remote` and `virtual`; the compact index
+Bundler and RubyGems read (`versions`, `info/<name>`, `names`); the classic index `gem install`, `gem search -r`, `gem outdated` and
+`gem sources -a` still need (`specs.4.8.gz` and its two siblings, `quick/Marshal.4.8/…gemspec.rz`); the push and yank RubyGems sends; how
+a remote reads rubygems.org, whose compact index lives on `index.rubygems.org`; how a virtual repository serves each gem name from one
+member; the screens, the setup and the tests. Mechanisms shared by all formats are owned by other pages and only refined here:
+
+| Topic | Owner |
+|---|---|
+| Repository model, classes, keys, patterns, the virtual resolution, claims and pins, the deploy target | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-003, R-REPO-019 to R-REPO-023) |
+| Remote request path, flights, periods, the negative cache, integrity against announced digests, presets, probes, the shadowing check, mirrors, what a remote keeps of what its upstream deleted, a version the upstream no longer offers | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-041, R-REPO-048, R-REPO-050 to R-REPO-052, R-REPO-062, R-REPO-065, R-REPO-079) |
+| Ingestion, items, raw deploy, copy and move, the trash can, quotas, ranges and digests of stored content, signed download links | [storage.md](../storage.md) (R-STOR-003, R-STOR-007, R-STOR-012, R-STOR-015, R-STOR-019, R-STOR-022, R-STOR-071) |
+| Credentials, the 401 challenge | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002) |
+| Actions, name and path patterns, the cache fill, virtual repositories, hidden existence, visibility | [authorization.md](../authorization.md) (R-AUTHZ-005, R-AUTHZ-006, R-AUTHZ-008, R-AUTHZ-009, R-AUTHZ-016, R-AUTHZ-033) |
+| Yanked versions, the fetch of a version, the dependencies of a version, client setup, guides, the connection test | [api-and-ui.md](../api-and-ui.md) (R-API-030, R-API-079, R-API-085, R-API-086, R-UI-049, R-UI-288) |
+| Format contract, kit, untrusted input, the route table, rendering per request and the jobs that build an index | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-012, R-ARCH-028) |
+| Endpoint exposure | [endpoints.md](../endpoints.md) (R-EP-012, R-EP-018) |
+| Advisories, the runtimes' end of life | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-003, R-VULN-009, R-VULN-038, R-VULN-056) |
+| The malware gate, signatures and receipt attestations, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002, R-SIG-005, R-SIG-015, R-SIG-044), [bastion.md](../bastion.md) (R-BAS-019, R-BAS-095) |
+| A virtual index built by a job, the precedent | [formats/conda.md](conda.md) (R-CONDA-015, R-CONDA-018) |
+
+Covers: [features/formats/rubygems.md](../../features/formats/rubygems.md) (`PKG-GEMS-*`); `PKG-GEMS-009` to `PKG-GEMS-012` and
+`PKG-GEMS-018` are deferred (the Deferred table).
+
+External references, normative wherever this page does not say otherwise: RubyGems'
+[Compact Index API](https://guides.rubygems.org/rubygems-org-compact-index-api/),
+[RubyGems.org API](https://guides.rubygems.org/rubygems-org-api/),
+[Security](https://guides.rubygems.org/security/) and [Specification reference](https://guides.rubygems.org/specification-reference/);
+Bundler's [bundle config](https://bundler.io/man/bundle-config.1.html); the source of
+[rubygems/rubygems](https://github.com/rubygems/rubygems) at RubyGems and Bundler 4.0.20.
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<repo>` | The repository URL, `https://quader.example.com/api/rubygems/<p>/<r>` *(example)*: the source a `Gemfile` and `gem sources` name with a last slash, the host `gem push --host` takes without one |
+| `<p>/<r>` | The project key and the repository key; `gems-local`, `gems-remote`, `gems-all` are example keys of the three classes |
+| `<name>` | A gem's name as published: `rack`, `acme-tools`, `Acme_Core` |
+| `<version>` | A RubyGems version as written: `3.2.9`, `1.0.0.rc1`, `2.0.0.pre.1` |
+| `<platform>` | A gem's platform: `ruby` (pure Ruby, left out of file names and index lines), `x86_64-linux`, `arm64-darwin`, `x86_64-linux-gnu`, `java` |
+| `<full>` | A file's full name: `<name>-<version>` for `ruby`, `<name>-<version>-<platform>` otherwise: `rack-3.2.9`, `nokogiri-1.19.7-x86_64-linux-gnu` |
+
+Tags: [V] read in this repository's code at `8433f3b44`; [V-doc] read on 2026-12-18 in the source of RubyGems 4.0.20 and Bundler 4.0.20 as
+installed in the image `ruby:4.0.10-slim-trixie` (`lib/rubygems/{source,request,remote_fetcher,spec_fetcher,gemcutter_utilities,package,
+specification,specification_policy,safe_marshal,version,requirement,security}.rb`, `lib/rubygems/security/policy.rb`,
+`lib/rubygems/resolver/api_*.rb`, `lib/rubygems/commands/{push,yank}_command.rb`, `lib/bundler/compact_index_client/{cache,parser,updater}.rb`,
+`lib/bundler/fetcher.rb`, `lib/bundler/fetcher/{base,downloader}.rb`, `lib/bundler/settings.rb`) or in the Compact Index API guide;
+[V-live] one request to the upstream named, on 2026-12-18; [V-run] `gem` and `bundle` 4.0.20 in `ruby:4.0.10-slim-trixie`, run on
+2026-12-18 against a stand-in gem server that logged every request and answered as this page specifies; [I] inferred, proven by the test
+the requirement names.
+
+## Client behaviour this page relies on
+
+| Fact | Tag | Used by |
+|---|---|---|
+| `gem install` sends `HEAD <source>versions`; on success it resolves through `info/<name>` (the compact index), else through the classic index; for the host `rubygems.org` it reads the compact index from `index.rubygems.org` | [V-doc] `source.rb` `new_dependency_resolver_set`; [V-run] | R-GEMS-005, R-GEMS-015 |
+| Before it downloads a `.gem`, `gem install` fetches `quick/Marshal.4.8/<full>.gemspec.rz` and loads it with `Gem::SafeMarshal`; a missing `.rz` ends the install with a stack trace. It works without `specs.4.8.gz` | [V-doc] `resolver/api_specification.rb`, `source.rb` `fetch_spec`; [V-run] | R-GEMS-006 |
+| `Gem::SafeMarshal` loads only the classes `Gem::Specification`, `Gem::Version`, `Gem::Requirement`, `Gem::Dependency`, `Gem::Platform`, `Gem::NameTuple`, `Time`, `Date`, `Rational` and two YAML placeholders, the symbols `development`, `runtime`, `name`, `number`, `platform`, `dependencies` and a fixed list of instance variables per class | [V-doc] `safe_marshal.rb` | R-GEMS-006, Q-GEMS-4 |
+| `Gem::Specification._dump` is the Marshal array `[rubygems_version, specification_version, name, version, date, summary, required_ruby_version, required_rubygems_version, original_platform, dependencies, "", email, authors, description, homepage, true, platform, licenses, metadata]`; the `.rz` is zlib deflate of `Marshal.dump` of the specification | [V-doc] `specification.rb`; [V-run] a `.rz` made by `Zlib::Deflate.deflate(Marshal.dump(spec))` in Ruby 4.0.10, decoded byte by byte and loaded by `gem install` | R-GEMS-006 |
+| `gem sources -a <url>` fetches `<url>specs.4.8.gz` and refuses the source when it fails; `gem search -r`, `gem fetch`, `gem list -r`, `gem outdated` and `gem update` read `specs.4.8.gz`, `latest_specs.4.8.gz` or `prerelease_specs.4.8.gz` and the `.rz` files | [V-doc] `spec_fetcher.rb`; [V-run] `gem sources -a` against a source without `specs.4.8.gz` exited 1 and wrote nothing | R-GEMS-006 |
+| `gem` sends a source's credentials only from the URL's user information, as `Basic`; it reads no `.netrc` and no per-host setting | [V-doc] `request.rb`; [V-run] | R-GEMS-008, H-4230 |
+| `gem` without credentials against a private source: `HEAD versions` `401`, then the three specs files `401`, then "ERROR: … bad response Unauthorized 401", exit 2 | [V-run] | R-GEMS-007, R-GEMS-008 |
+| Bundler asks `versions`, then `info/<name>` only for a name whose MD5 in `versions` differs from its cached file's; a name missing from `versions` is never asked; the last line of a name carries its current MD5, a version `-<v>` on a later line removes it | [V-doc] `compact_index_client/{cache,parser}.rb` | R-GEMS-005, R-GEMS-019, R-GEMS-020 |
+| Bundler revalidates a cached file with `Range: bytes=<size-1>-` and `If-None-Match`: `304` keeps it; `206` appends the tail after the overlapping byte and checks the result against `Repr-Digest` (or `Digest`), `sha-256` only, `:b64:` or `"b64"`; a mismatch, a missing digest or `416` makes it fetch the whole file; a `200` is written whole and checked against the digest, a mismatch raising `MismatchedChecksumError` | [V-doc] `compact_index_client/updater.rb`; [V-run] one `206` for an append, `206` and a `200` for a change in the middle, one `200` when Range is ignored, `416` and a `200` without a digest | R-GEMS-005, R-GEMS-016, R-GEMS-020 |
+| Bundler's fetchers are tried in the order compact index, dependency API, full index; an HTTP error of the compact index makes Bundler fall back | [V-doc] `fetcher.rb` | R-GEMS-002, H-4231 |
+| `BUNDLE_TIMEOUT` defaults to 10 s, the open and read timeout of every request | [V-doc] `settings.rb` | R-GEMS-020, H-4231 |
+| Bundler sends `Basic` preemptively from `bundle config set <host> <user>:<token>` or `BUNDLE_<HOST>` (`.` as `__`, `-` as `___`, upper case) or from the source URL's user information; a mirror's credentials are keyed by the mirror's host | [V-doc] `settings.rb` `key_for`, `credentials_for`; [V-run] | R-GEMS-008, R-GEMS-023 |
+| `bundle config set --global mirror.https://rubygems.org <url>` sends every request of a `source "https://rubygems.org"` to `<url>`; `Gemfile.lock` keeps `remote: https://rubygems.org/` | [V-run] | R-GEMS-023 |
+| `Gemfile.lock` records `remote:` without credentials, also when the `Gemfile`'s URL carried them; a new lockfile has a `CHECKSUMS` section with each gem's SHA-256 from its info line; a download whose SHA-256 differs fails with `ChecksumMismatchError` | [V-doc] `checksum.rb`; [V-run] | R-GEMS-017, R-GEMS-023 |
+| Bundler on `401`: "Authentication is required for <host>" naming `bundle config set --global <host> username:password` and `BUNDLE_<HOST>`; with credentials "Bad username or password for …"; exit 17. `403` is `AuthenticationForbiddenError`, `429` `TooManyRequests` | [V-doc] `fetcher/downloader.rb`; [V-run] | R-GEMS-007 |
+| `gem push --host <h> <file>` sends `POST <h>/api/v1/gems` with `Content-Type: application/octet-stream`, the `.gem` as the body and `Authorization: <key>` verbatim, without a scheme; with `--attestation <file>` it sends `multipart/form-data` with the parts `gem` and `attestations` (a JSON array of the files' contents). A trailing slash on `<h>` gives `//api/v1/gems` | [V-doc] `commands/push_command.rb`; [V-run] | R-GEMS-008, R-GEMS-009 |
+| The key comes from `GEM_HOST_API_KEY`, `--key`, the credentials file's entry for the host's URL (mode `0600`), then `rubygems_api_key`; the host from `--host`, the gemspec's `default_gem_server` or `allowed_push_host`, `RUBYGEMS_HOST`; `allowed_push_host` refuses any other host | [V-doc] `gemcutter_utilities.rb`, `push_command.rb`; [V-run] | R-GEMS-009, R-GEMS-023 |
+| `gem push` and `gem yank` print the answer's body as it came, for every status; a redirect is an error; an `OTP` header is sent only with `--otp` or `GEM_HOST_OTP_CODE` | [V-doc] `gemcutter_utilities.rb`; [V-run] | R-GEMS-007 |
+| `gem yank <name> -v <v> [--platform <p>] --host <h>` sends `DELETE <h>/api/v1/gems/yank`, `application/x-www-form-urlencoded`, `gem_name`, `version` and `platform` | [V-doc] `commands/yank_command.rb`; [V-run] | R-GEMS-012 |
+| `gem signin` sends `POST <h>/api/v1/api_key` with `Basic` and stores the body as the key | [V-doc] `gemcutter_utilities.rb` | R-GEMS-014 |
+| A `.gem` is a tar of `metadata.gz` (the specification as YAML with the tags `!ruby/object:Gem::Specification`, `Gem::Version`, `Gem::Requirement`, `Gem::Dependency`, `Gem::Platform`), `data.tar.gz` and `checksums.yaml.gz` (SHA256 and SHA512 of the other two); RubyGems refuses a gem without metadata or data or with a duplicate entry and checks `checksums.yaml.gz` | [V-doc] `package.rb`; [V-run] `gem build` | R-GEMS-004 |
+| A gem name matches `[a-zA-Z0-9._-]+`, holds a letter and does not start with `.`, `-` or `_`; a version matches `[0-9]+(\.[0-9a-zA-Z]+)*(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?`, is a pre-release when it holds a letter; requirements are `=`, `!=`, `>`, `<`, `>=`, `<=`, `~>` | [V-doc] `specification_policy.rb`, `version.rb`, `requirement.rb` | R-GEMS-003 |
+| A signed gem carries `<entry>.sig` beside `metadata.gz`, `data.tar.gz` and `checksums.yaml.gz`: the signer's key over the SHA-256 digest of the entry, the chain in the specification's `cert_chain` (PEM, root first, signer last); `gem cert` certificates carry `basicConstraints CA:FALSE`, key usage without extended key use; RubyGems checks them only under `-P LowSecurity` to `HighSecurity` against the certificates `gem cert --add` trusted | [V-doc] `package.rb`, `security.rb`, `security/policy.rb` | R-GEMS-027 |
+| index.rubygems.org: `versions` 25,000,282 bytes, a header `created_at: 2026-12-01T00:00:04Z` and `---`, `cache-control: max-age=60, public`, an `ETag` of its MD5, `repr-digest: sha-256="…"` and `digest`, `accept-ranges: bytes`, no `Content-Encoding` with `Accept-Encoding: gzip`; it grew by 625 bytes between two requests the same day; `info/rack` 23,159 bytes, its MD5 the `ETag` and the last `rack` line's of `versions`; an unknown gem's `info` `404 text/plain` | [V-live] | R-GEMS-015, R-GEMS-016 |
+| rubygems.org: `api/v1/dependencies` answers `404` "The dependency API has gone away"; `specs.4.8.gz` 6,499,250 bytes, `latest_specs.4.8.gz` 1,707,036, `prerelease_specs.4.8.gz` 495,236 and `quick/Marshal.4.8/rack-3.2.9.gemspec.rz` 731, each `max-age=31536000`; `gems/rack-3.2.9.gem` `200`, 123,904 bytes, no redirect; an absent `.gem` `403 application/xml`; the yanked `rest-client-1.6.13.gem` `403` and absent from `info/rest-client` | [V-live] | R-GEMS-015, R-GEMS-016, R-GEMS-017 |
+| gem.coop serves `versions` with the same content, `info`, `gems` and `quick/Marshal.4.8`, and answers `specs.4.8.gz` with `404` | [V-live] | Q-GEMS-22 |
+| OSV's ecosystem `RubyGems`: `RubyGems/all.zip` of 5,485,865 bytes (last modified 2026-12-17); `rack`'s records are GitHub advisories with `ECOSYSTEM` ranges, the purl `pkg:gem/rack` and references into `rubysec/ruby-advisory-db` | [V-live] | R-GEMS-025 |
+
+## The format
+
+### R-GEMS-001 · The RubyGems format and its descriptor
+Priority: **P2** · Covers: PKG-GEMS-001
+
+Status: **Not built** (packages GEMS-3 to GEMS-9).
+
+The format `rubygems` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
+`internal/formats/rubygems`, its data port `internal/formatdata/rubygems` (Q-GEMS-1). Its descriptor:
+
+| Field | Value | Why |
+|---|---|---|
+| `name`, display name | `rubygems`, `RubyGems` | the name Ruby's users know |
+| `classes` | `["local","remote","virtual"]` | PKG-GEMS-001 |
+| `protocolBasePath` | `/api/rubygems/{project}/{key}/` | the source URL (R-GEMS-002) |
+| `upstreamPresets` | `rubygems`, the default | R-GEMS-018, Q-GEMS-22 |
+| `probePath` | `versions` | R-GEMS-018 |
+| `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `60`, `600` | Q-GEMS-19 |
+| `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the gem's name (R-GEMS-003) |
+| `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local gem keeps remotes away from its name (R-GEMS-019) |
+| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | gems carry no README apart; clients read the index; gems have no namespace; the checksum is in the info line |
+| `clients` | `bundler`, `gem`, `curl` | R-GEMS-022 |
+| `PropertyPrefix` | `gem.` | `gem.name`, `gem.version`, `gem.platform`, `gem.requiredRuby`, `gem.licenses` on every `.gem` |
+| `Ecosystem` | `RubyGems` | OSV's name (R-GEMS-025) |
+| `MaxDocumentBytes` | 64 MiB | an upstream's `versions`, 25 MB on rubygems.org [V-live] and growing |
+| `VersionCanon` | the version as written (R-GEMS-003) | delivery rules and the catalogue |
+| `VersionFetch` | `FetchLeadFile`, the `.gem` | a resolution reads many info files and `.rz` files and no `.gem`: such a read is no fetch |
+| `DownloadUnit` | `DownloadUnitVersion` | one platform's `.gem` of a version, the one a client installs |
+| `ChecksumAlwaysVerified` | `true` | Bundler checks every `.gem` against the info line's `checksum`, RubyGems checks none, so the remote checks it whatever the policy (Q-GEMS-20) |
+| `Probes` | `rubygems.gem.get`, `HEAD` | R-GEMS-018 |
+| Bastion facts | error shape `text`; the push read with a body is refused | R-GEMS-007, R-GEMS-027 |
+
+- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `Yanker`, `RawDeployer`, `ScreenPublisher`,
+  `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter `RefusalReader` (an upstream's `403` of
+  a `.gem` is an absence), `FillInspector`, `Catalogue`, `VersionProber`, `MirrorLister`, `ProbeHinter` and GEMS-2's append-only documents.
+  It implements no `Deprecator`: RubyGems knows no deprecation.
+- `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/rubygems`, `internal/formatdata/rubygems`
+  and the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's two changes of the platform are
+  the bare token's method (R-GEMS-008, GEMS-1) and the append-only remote document (R-GEMS-016, GEMS-2).
+- **No seeded gem.** A new local repository starts empty; the catalogue's system-wide switch that seeds `rubygems-update` is not offered
+  (Q-GEMS-31).
+
+Acceptance criteria:
+
+- Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchLeadFile`; the kit runs over the format
+  (`TestR_GEMS_001_Conformance`).
+
+### R-GEMS-002 · The repository URL and the routes below it
+Priority: **P2** · Covers: PKG-GEMS-002
+
+Status: **Not built** (packages GEMS-4, GEMS-6, GEMS-9).
+
+The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
+
+| Method and path below `<repo>/` | Route | Classes | Kind | Answer |
+|---|---|---|---|---|
+| `GET`, `HEAD` `versions` | `rubygems.versions.get` | all | `Computed` (local), `Metadata` (remote without rules), the build (virtual, remote with rules) | R-GEMS-005, R-GEMS-016, R-GEMS-020 |
+| `GET`, `HEAD` `info/<name>` | `rubygems.info.get` | all | `Computed` (local, virtual), `Metadata` (remote) | R-GEMS-005, R-GEMS-016, R-GEMS-019 |
+| `GET`, `HEAD` `names` | `rubygems.names.get` | all | as `versions` | R-GEMS-005 |
+| `GET`, `HEAD` `gems/<full>.gem` | `rubygems.gem.get` | all | `Download` | the `.gem` |
+| `GET`, `HEAD` `quick/Marshal.4.8/<full>.gemspec.rz` | `rubygems.spec.get` | all | `Computed` (local), `Immutable` (remote), the member's (virtual) | R-GEMS-006 |
+| `GET`, `HEAD` `specs.4.8.gz`, `latest_specs.4.8.gz`, `prerelease_specs.4.8.gz` | `rubygems.specs.get` | all | `Computed` (local), `Metadata` (remote without rules), the build (virtual, remote with rules) | R-GEMS-006 |
+| `POST` `api/v1/gems` | `rubygems.push` | local, virtual | `Upload` | R-GEMS-009 |
+| `DELETE` `api/v1/gems/yank` | `rubygems.yank` | local, virtual | `Admin` | R-GEMS-012 |
+| `POST` `api/v1/api_key`; `GET`, `POST`, `DELETE` `api/v1/gems/<name>/owners[.json\|.yaml]` | `rubygems.signin`, `rubygems.owners` | all | `Computed` | `403` with the page to go to (R-GEMS-014) |
+
+- **No dependency API.** `api/v1/dependencies` answers `404`, as rubygems.org's does [V-live]: Bundler reads the compact index first and
+  only falls back to the dependency API on the compact index's failure [V-doc] (Q-GEMS-32).
+- **No JSON API** of rubygems.org beyond push, yank, signin and owners: `api/v1/gems/<name>.json`, `api/v1/search.json` and
+  `api/v1/versions/<name>.json` answer `404` (Q-GEMS-32; the Deferred table).
+- No path collides: `gems/`, `quick/`, `info/` and `api/` are fixed first segments; `versions`, `names` and the three specs files are fixed
+  names. A `<name>` and a `<full>` must be valid by R-GEMS-003; any other path answers `404`; a method a route does not take answers `405`
+  with `Allow`.
+- **The `.gem`'s URL is its storage path**: `gems/<full>.gem`, the path the `/files/` address shows. A signed download link of the object
+  store may serve it (R-STOR-071): Bundler checks the SHA-256 itself [V-doc], and RubyGems follows a redirect over HTTPS [V-doc], so the
+  route declares `ClientDigest.Checks`.
+- **Range and digests.** A stored blob (a `.gem`, a remote's stored `versions` and `info`, a build) is served with `Range`, `206`, an
+  `ETag` and `Repr-Digest: sha-256=:<base64>:` (R-STOR-012). A document rendered per request (a local's `versions`, `info`, `names`) carries
+  the `ETag` and `Repr-Digest` and ignores `Range` with a `200`, which Bundler reads in one request [V-run].
+- **Absolute URLs** do not occur in any document of the format: `gem` and Bundler join every path to the source URL themselves [V-doc].
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): each route answers its class; `info/.bad`, `gems/rack.gem`, `quick/Marshal.4.8/x.rz` answer `404`;
+  `PUT versions` `405` with `Allow: GET, HEAD`; `api/v1/dependencies?gems=rack` `404`.
+
+### R-GEMS-003 · Names, versions, platforms and requirements
+Priority: **P2** · Covers: PKG-GEMS-006
+
+Status: **Not built** (package GEMS-3).
+
+A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), and `internal/formats/rubygems/names` the name rules
+(Q-GEMS-6):
+
+- **Names** follow `Gem::SpecificationPolicy` [V-doc]: `[a-zA-Z0-9._-]+`, at least one letter, not starting with `.`, `-` or `_`, at most
+  128 characters (Quader's bound [I]). A name is its own identity, as written: RubyGems and Bundler ask `info/<name>` and `gems/<full>.gem`
+  with the exact spelling. **A local holds one spelling per name ignoring case**: a push of `Rack` to a repository holding `rack` answers
+  `409` (Q-GEMS-6).
+- **Versions** follow `Gem::Version` [V-doc]: the grammar above; a version holding a letter is a pre-release; ordering splits on `.` and on
+  the boundary between digits and letters, compares numbers numerically and strings below numbers, ignores trailing zero segments, and
+  reads `-` as `.pre.`. A version is identified by its string: `1.0` and `1.0.0` are equal in order, so a local refuses the second with
+  `409` (R-GEMS-010).
+- **Platforms** follow `Gem::Platform` [V-doc]: `ruby`, or `<cpu>-<os>[-<version>]` such as `x86_64-linux`, `x86_64-linux-gnu`,
+  `arm64-darwin`, `x64-mingw-ucrt`, `java`. A version holds one `.gem` per platform.
+- **Requirements** are `Gem::Requirement`'s: one or more `<op> <version>`, `op` one of `=`, `!=`, `>`, `<`, `>=`, `<=`, `~>` (`~> 2.3`
+  is `>= 2.3, < 3`; `~> 2.3.1` is `>= 2.3.1, < 2.4`); none is `>= 0`. In an info line they are joined by `&` and written without spaces
+  around the operator as the compact index does (`~> 1.4`, `>= 3.2`) [V-live].
+
+Acceptance criteria:
+
+- Unit (`rubygems/gemver`, `rubygems/names`, milliseconds): each rule above against tables taken from RubyGems' own tests
+  (`test_gem_version.rb`, `test_gem_requirement.rb`, `test_gem_platform.rb`), including `1.0 == 1.0.0`, `1.0.a < 1.0`, `~>` with one, two
+  and three segments, and every platform string of rubygems.org's `info/nokogiri` [V-live].
+
+### R-GEMS-004 · A `.gem` and what is read of it
+Priority: **P2** · Covers: PKG-GEMS-006
+
+Status: **Not built** (package GEMS-3).
+
+A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
+
+- **The tar** through `untrusted`'s tar reader ([untrusted](../../../internal/formats/untrusted) [V]): entries `metadata.gz`,
+  `data.tar.gz`, `checksums.yaml.gz` and any `<entry>.sig`; another entry, a duplicate, a link or a path with `/` refuses the gem; at most
+  16 entries. `data.tar.gz` is not unpacked: its digest is taken while it streams.
+- **`metadata.gz`** is gunzipped within 1 MiB compressed and 4 MiB uncompressed and parsed with `go.yaml.in/yaml/v3`'s node API, never
+  decoded into Go values by tag (Q-GEMS-5): the root must be a mapping tagged `!ruby/object:Gem::Specification`; a version a mapping
+  tagged `!ruby/object:Gem::Version` with `version`; a requirement `!ruby/object:Gem::Requirement` with `requirements` of `[op, version]`
+  pairs; a dependency `!ruby/object:Gem::Dependency` with `name`, `requirement`, `type` (`:runtime` or `:development`) and `prerelease`;
+  any other `!ruby/…` tag, an anchor reused more than 64 times, a nesting deeper than 32 or a scalar longer than 64 KiB refuses the gem.
+- **What is kept** of the specification: `name`, `version`, `platform`, `summary`, `description`, `authors`, `email`, `homepage`,
+  `licenses`, `metadata` (string to string, at most 64 pairs), `required_ruby_version`, `required_rubygems_version`, `date`, the runtime and
+  development dependencies with their requirements, `cert_chain`, `rubygems_version` and `specification_version`. These are the fields
+  `_dump` writes (R-GEMS-006) and the facts of the version's page (R-GEMS-024).
+- **`checksums.yaml.gz`**, when present, must name the SHA256 of `metadata.gz` and `data.tar.gz` as read; a mismatch refuses the gem, as
+  RubyGems does [V-doc]. SHA512 is checked too.
+- **The file name** is `<full>.gem` of the specification's `name`, `version` and `platform`; a push takes it from the specification
+  whatever the client named the file.
+
+Acceptance criteria:
+
+- Unit (`rubygems/gemfile`, milliseconds; gems made by `gem build` 4.0.20 and committed as `testdata` of a few KB [V-run], and gems built
+  in the test): a pure gem and a platform gem read; a gem with a foreign tag (`!ruby/object:ERB`, `!ruby/hash-with-ivars`), an alias bomb,
+  a depth of 40, a 5 MiB `metadata.gz`, a link entry, a duplicate `metadata.gz`, a missing `data.tar.gz`, a wrong SHA256 in
+  `checksums.yaml.gz` are refused with their reasons.
+
+### R-GEMS-005 · The compact index of a local repository
+Priority: **P2** · Covers: PKG-GEMS-015
+
+Status: **Not built** (package GEMS-4).
+
+A local repository renders its compact index per request from its rows (R-ARCH-012, Q-GEMS-16), format version 2 of the Compact Index
+API:
+
+```text
+created_at: 2026-12-18T09:30:00Z
+---
+acme-tools 1.0.0,1.1.0,2.0.0.rc1 5f3c9c2b0d8e4a7b6c1d2e3f4a5b6c7d
+quaderapp 0.2.0 0a1b2c3d4e5f60718293a4b5c6d7e8f9
+```
+
+- **`versions`**: the header line `created_at:` with the repository's creation time and `---`, then one line per gem name in byte order:
+  the name, its unyanked versions in RubyGems' order joined by `,` (a platform file written `<version>-<platform>`), and the MD5 of the
+  gem's `info` as served. The MD5 is computed when the gem's info changes (a push, a yank, a delete, a restore) and kept with the gem's
+  revision, so `versions` is rendered without rendering any `info`.
+- **`info/<name>`**: `---`, then one line per file of an unyanked version in RubyGems' order, platform `ruby` first:
+  `<version>[-<platform>] <dep>:<req>[&<req>],…|checksum:<sha256>[,ruby:<req>][,rubygems:<req>],created_at:<RFC 3339 UTC>`. The
+  dependencies are the runtime ones, by name; `ruby:` and `rubygems:` are left out when the requirement is `>= 0`; `created_at` is the
+  file's publish time in Quader.
+- **`names`**: `---` and one name per line, the names `versions` lists.
+- A gem none of whose versions is unyanked is left out of all three; `info/<name>` of a name the repository does not hold answers `404`.
+- Each is `text/plain; charset=utf-8`, `Cache-Control: no-cache`, with an `ETag` (the MD5 of the body, as rubygems.org's [V-live]),
+  `Repr-Digest: sha-256=:…:`, `304` on a match; `Range` is ignored (R-GEMS-002).
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): three gems of two versions each, one a platform gem and one with a pre-release; `versions`, `info` and
+  `names` byte for byte; each MD5 of `versions` equals the MD5 of the `info` served; a push changes exactly its gem's line; a yank removes
+  the version from both; `304` on `If-None-Match`; a `Range` header answered `200` with the whole body.
+
+### R-GEMS-006 · The classic index: the specs files and the `.rz` of a version
+Priority: **P2** · Covers: PKG-GEMS-013, PKG-GEMS-014
+
+Status: **Not built** (packages GEMS-3, GEMS-4).
+
+`gem install` needs a version's `.rz`; `gem sources -a`, `gem search -r`, `gem fetch`, `gem outdated` and `gem update` need the specs files
+[V-doc, V-run]. Every class serves them (Q-GEMS-3); a local renders them from its rows with a Ruby Marshal 4.8 writer in Go, the leaf
+`internal/formats/rubygems/marshal`, which writes and never reads (Q-GEMS-4):
+
+- **`quick/Marshal.4.8/<full>.gemspec.rz`**: zlib deflate of `Marshal.dump` of a `Gem::Specification` (`u:` with `_dump`'s array of
+  R-GEMS-004's kept fields), its versions `U:Gem::Version`, its requirements `U:Gem::Requirement`, its dependencies `o:Gem::Dependency`
+  with `@name`, `@requirement`, `@type`, `@prerelease`, `@version_requirements`, its date a `Time` with its zone ivar: only classes,
+  symbols and ivars `Gem::SafeMarshal` permits [V-doc]. Rendered per request from the kept fields and kept in the rendition cache; nothing
+  is stored beside the `.gem`.
+- **`specs.4.8.gz`**, **`latest_specs.4.8.gz`**, **`prerelease_specs.4.8.gz`**: gzip of `Marshal.dump` of an array of
+  `[name, Gem::Version, platform]` (the platform a string), for every unyanked release file, the newest release of each name and platform,
+  and every pre-release file. Rendered per request, `application/octet-stream`, with an `ETag` and `304`.
+- **No index maintenance and no operation.** The files follow the rows at once; there is nothing to reindex, and R-REPO-016's
+  recalculation answers `405` for the format (PKG-GEMS-013, PKG-GEMS-014).
+- A remote passes its upstream's `.rz` through as an immutable file and its specs files as documents (R-GEMS-016); a virtual and a
+  remote with rules serve the specs files of their build (R-GEMS-020) and each `.rz` from the member that serves its name.
+
+Acceptance criteria:
+
+- Unit (`rubygems/marshal`, milliseconds): the writer's output for the specifications of `testdata`'s gems equals byte for byte the `.rz`
+  and specs files Ruby 4.0.10 writes of the same gems (`Marshal.dump` of the specification and of the tuples, deflated and gzipped,
+  as the indexer gem `rubygems-generate_index` does [I]), committed as `testdata` of under 4 KB [V-run]; a field outside
+  the permitted set is refused at compile time (a closed type).
+- Integration (`rubygemslocal`): the three specs files list the expected tuples; `.rz` answers for every file of a version, `404` for a
+  yanked one.
+- e2e (`rubygems`): `gem install` from the virtual loads the `.rz` (R-GEMS-028).
+
+### R-GEMS-007 · Errors in RubyGems' form
+Priority: **P2** · Covers: PKG-GEMS-006, PKG-GEMS-008
+
+Status: **Not built** (package GEMS-4).
+
+`gem push`, `gem yank` and `gem signin` print the body of every answer as it came, and Bundler prints its own words per status [V-doc,
+V-run] (Q-GEMS-12):
+
+- Every error on a RubyGems route is one sentence, `text/plain; charset=utf-8`, that says what to do: "This version of quaderdemo
+  (0.1.0) is already published with other content. Publish a new version." (`409`); "This token may not publish to acme/gems-local. Ask
+  a manager of the repository for the role Developer." (`403`). The machine code of the refusal stands in the `X-Quader-Error` header.
+- A `401` carries `WWW-Authenticate: Basic realm="Quader"`; its body names the token page.
+- The Bastion answers in the shape `text` ([wire.go](../../../internal/bastion/iface/wire.go) `ErrorShapeText` [V]).
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): the `409`, `403`, `401` and `422` of the push and the yank each answer one line naming the fix.
+
+### R-GEMS-008 · Credentials: `Basic` for reads, the bare token for push and yank
+Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-004, PKG-GEMS-005
+
+Status: **Not built** (packages GEMS-1, GEMS-4).
+
+- **Reads** take what both clients send: `Basic` with any user name and a Quader token as the password (R-AUTH-001), which `gem` sends
+  from a source URL's user information and Bundler from `bundle config` or `BUNDLE_<HOST>` [V-doc, V-run]; `Bearer` is read as on every
+  route.
+- **Push, yank and signin** take `Authorization: <token>` without a scheme, which `gem` sends verbatim from `GEM_HOST_API_KEY` or its
+  credentials file [V-run]: the routes `rubygems.push`, `rubygems.yank`, `rubygems.signin` and `rubygems.owners` declare `AuthSchemeBare`
+  ([route.go](../../../internal/formats/route.go) [V]). The stage reads a bare well-formed token there before any lookup
+  ([stage.go](../../../internal/auth/stage.go) `credentialHeader` [V]). Its method is **`bare_token`**, the name GEMS-1 gives
+  `cargo_token` for every format that declares the scheme, in the request log, the metrics and the audit (Q-GEMS-10); the Bastion reads a
+  bare token on `/api/rubygems/…` as on `/api/cargo/…`.
+- No `OTP` header is read: a second factor is Quader's sign-in's, never a gem command's.
+- A public repository is read anonymously; a private or internal one answers a reader without credentials `401` (R-AUTHZ-033).
+
+Acceptance criteria:
+
+- Unit (`auth`, `bastion/engine`): a bare token on `rubygems.push` is the token with the method `bare_token`; on `rubygems.info.get` it is
+  `unsupported_scheme` without a lookup.
+- Integration (`rubygemslocal`): a read with `Basic x:<token>`, a push with the bare token, a push with `Bearer <token>`, a push with a
+  revoked token `401`.
+
+## The local class
+
+### R-GEMS-009 · Pushing a gem
+Priority: **P2** · Covers: PKG-GEMS-006
+
+Status: **Not built** (packages GEMS-4, GEMS-5).
+
+`POST <repo>/api/v1/gems` publishes a gem to a local repository, or to a virtual repository's deploy target (R-GEMS-021):
+
+- **The body** is the `.gem` with `Content-Type: application/octet-stream`, spooled within the repository's upload bound; or
+  `multipart/form-data` with the part `gem` (the `.gem`) and the part `attestations` (a JSON array of Sigstore bundles, at most 16 of
+  64 KiB each), which `gem push --attestation` sends [V-doc]. Another content type answers `415` (Q-GEMS-9).
+- **The checks**, in order, each a refusal of its own: the caller may deploy (`403`); the `.gem` reads by R-GEMS-004 (`422`, the reason);
+  the name and version are valid (`422`); the name is free of another spelling (`409`, R-GEMS-003); the version is new or the same bytes
+  (R-GEMS-010); the claims and the shadowing check of R-REPO-048 allow the name (`403`); the malware gate (R-MAL-013).
+- **On success** the gem's rows, the info MD5 and the revision are written in one transaction ([Host.Write]); the answer is `200`
+  `text/plain` "Successfully registered gem: <name> (<version>[-<platform>])", the sentence rubygems.org writes [I].
+- **The attestations** are kept as signatures of the `.gem` with the scheme `sigstore-bundle` and the role `provenance` (R-GEMS-027); a
+  bundle that does not parse refuses the push with `422`.
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): a raw push, a multipart push with one bundle of the test's own Sigstore root, a push of `text/plain`
+  `415`, each check's refusal, a platform gem beside its pure version.
+
+### R-GEMS-010 · A version's file is published once
+Priority: **P2** · Covers: PKG-GEMS-006
+
+Status: **Not built** (package GEMS-4).
+
+- A file is identified by name, version and platform. The same bytes again answer `200` with the same sentence, so a retried CI job
+  passes; other bytes answer `409` for every caller (Q-GEMS-8). rubygems.org answers "Repushing of gem versions is not allowed" [I].
+- A version equal in order to one held but written differently (`1.0` beside `1.0.0`) answers `409`: Bundler's resolution would treat
+  them as one.
+- After a delete (R-GEMS-013) the same file may return with the same bytes; a tombstone keeps the deleted file's SHA-256 for 90 days, and
+  other bytes under the same name, version and platform answer `409`, so no lockfile's `CHECKSUMS` line turns false.
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): the same file twice `200`; altered bytes `409`; `1.0` after `1.0.0` `409`; delete and push again of the
+  same bytes `200`, of other bytes `409`.
+
+### R-GEMS-011 · Deploy by path and the screen's upload
+Priority: **P2** · Covers: PKG-GEMS-007
+
+Status: **Not built** (package GEMS-4).
+
+A `.gem` is self-describing, so the format implements `RawDeployer` and `ScreenPublisher` (Q-GEMS-15): a `PUT` to the repository's
+`/files/` address and an upload on the screen run R-GEMS-009's checks and write the same rows. The path must be `gems/<full>.gem` of the
+specification read; any other path answers `422` naming the expected one. The catalogue's "stored but invisible" file elsewhere does not
+exist: a repository holds only gems the index lists.
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): a deploy to `gems/<full>.gem` appears in `versions`; to `other/x.gem` `422`; a screen upload equals a
+  push.
+
+### R-GEMS-012 · Yank
+Priority: **P2** · Covers: PKG-GEMS-008
+
+Status: **Not built** (package GEMS-4).
+
+`DELETE <repo>/api/v1/gems/yank` with `gem_name`, `version` and optional `platform` yanks through the platform's `Yanker`
+([yank.go](../../../internal/formats/yank.go) [V], Q-GEMS-14), as the management operation of R-API-085 and the screen do:
+
+- **A yanked version leaves the index**: `versions`, `info`, `names` and the specs files no longer list it, and its `.rz` answers `404`, as
+  rubygems.org removes a yanked version from `info` and its file [V-live]. RubyGems has no yank flag in its index, so a client cannot see
+  a yanked version at all; a `Gemfile.lock` that pins it fails as against rubygems.org [I]. The file stays stored and its `gems/` URL
+  answers whoever may read it, so unyank restores the version.
+- **A platform** named by `platform` yanks the version only when it holds that platform's file alone; a version with files of several
+  platforms answers `422` "Quader yanks a version with all its platforms; run gem yank without --platform, or delete the one file" (H-4237).
+- **Unyank** is the screen's and R-API-085's: RubyGems 4 has no unyank command [V-doc]. The reason of a yank is the screen's; `gem yank`
+  sends none.
+- The answer is `200` `text/plain` "Successfully deleted gem: <name> (<version>)" [I]; a version the repository does not hold answers
+  `404`.
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): a yank removes the version from all five documents and keeps the `.gem`; a yank with `--platform` of a
+  one-platform version passes and of a two-platform version answers `422`; an unyank through R-API-085 restores the lines and the MD5.
+
+### R-GEMS-013 · Deleting, restoring and copying a version
+Priority: **P2** · Covers: PKG-GEMS-008
+
+Status: **Not built** (package GEMS-5).
+
+A file or a version is deleted, restored from the trash can and copied or moved as every format's (R-STOR-015, R-STOR-019,
+R-STOR-022): the format's `ItemsRestorer` and `RemovalLocker` keep the rows, the info MD5 and the tombstone of R-GEMS-010 with the files.
+A copy into another local repository runs R-GEMS-009's checks there.
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): delete, restore and copy of a version of two platform files; the index follows each.
+
+### R-GEMS-014 · Signin, owners and what RubyGems' other commands ask
+Priority: **P2** · Covers: PKG-GEMS-004
+
+Status: **Not built** (package GEMS-4).
+
+- **`gem signin`** (`POST api/v1/api_key`) answers `403` with "Create a token at <the token page's URL> and set it as GEM_HOST_API_KEY, or
+  write it to ~/.gem/credentials for <repo>." (Q-GEMS-13): Quader has no password a client could exchange, and `gem` prints the body
+  [V-doc]. The catalogue's `api/v1/api_key.yaml` is not served (PKG-GEMS-004 in the Deferred note of Q-GEMS-13).
+- **`gem owner`** (`api/v1/gems/<name>/owners`) answers `403` with "Owners are the repository's members: <the members page's URL>."
+- Both answer the same to every caller; no route reveals whether a gem exists.
+
+Acceptance criteria:
+
+- Integration (`rubygemslocal`): both answers, with and without a token.
+
+## The remote class
+
+### R-GEMS-015 · A remote reads rubygems.org's compact index and files
+Priority: **P2** · Covers: PKG-GEMS-017
+
+Status: **Not built** (package GEMS-6).
+
+A remote repository's upstream URL is a source URL, `https://rubygems.org/` by default (R-GEMS-018). It reads:
+
+| Remote route | Upstream request | Stored as |
+|---|---|---|
+| `versions` | `GET <index>versions`, refreshed by its tail (R-GEMS-016) | a document, append-only |
+| `info/<name>` | `GET <index>info/<name>` | a document |
+| `names` | `GET <index>names` | a document |
+| `quick/Marshal.4.8/<full>.gemspec.rz` | `GET <upstream>quick/Marshal.4.8/<full>.gemspec.rz` | an immutable file |
+| `specs.4.8.gz` and its two siblings | `GET <upstream><file>` | documents |
+| `gems/<full>.gem` | `GET <upstream>gems/<full>.gem` | the version's file, checked (R-GEMS-017) |
+
+- **`<index>`** is `https://index.rubygems.org/` when the upstream's host is `rubygems.org`, as both clients do [V-doc] (Q-GEMS-17), and
+  the upstream URL otherwise; the preset names `index.rubygems.org` among its `extraHosts`.
+- **Absence.** `info` answers `404` for an unknown gem [V-live]; a `.gem` that does not exist answers `403 application/xml` on rubygems.org's
+  store [V-live], so the format's `RefusalReader` reads a `403` of a `.gem` as `Missing` (a `404` of the remote, remembered for the
+  negative period); a `403` of any other path stays the upstream's refusal.
+- A credential configured for the remote is sent as `Basic` (R-REPO-026), the form any gem server reads from a source URL [V-doc].
+
+Acceptance criteria:
+
+- Integration (`rubygemsremote`, against `test/rubygemsstub`): each route's upstream request; an upstream on the host `rubygems.org`
+  mapped to the stub's index host in the test's URL map; a `.gem`'s `403` answered `404` and remembered; two reads of `info` one request.
+
+### R-GEMS-016 · Remote: the `versions` file grows by its tail; periods, absences and held versions
+Priority: **P2** · Covers: PKG-GEMS-015, PKG-GEMS-017
+
+Status: **Not built** (packages GEMS-2, GEMS-6).
+
+- **`versions` is append-only** between the upstream's monthly recalculations [V-doc], 25 MB on rubygems.org without compression [V-live].
+  A refresh asks `Range: bytes=<size-1>-` with `If-None-Match` (Q-GEMS-18, GEMS-2's append-only document): `304` renews it; a `206` whose
+  first byte equals the stored last byte appends the rest, and the result must match the answer's `Repr-Digest` (or `Digest`); a
+  mismatch, a `200`, a `416` or a missing digest fetches the whole file. The stored document is served as stored, with `Range` and its own
+  `Repr-Digest`, so a Bundler client fetches only its tail too.
+- **Periods** (Q-GEMS-19): documents 60 s, the upstream's own `max-age` [V-live], since a refresh of `versions` costs a tail and an
+  `info`'s a `304`; absences 600 s. A `.rz` and a `.gem` are immutable.
+- **Held versions** (Q-REPO-494): `info/<name>` is served as stored, with a line appended for each file of a version the remote holds that
+  the stored file no longer lists, in the stored line's form. RubyGems knows no yank flag, so a held version stays resolvable by a new
+  resolution, not only by a lockfile (H-4232). The specs files and `versions` are served as stored: a held version is resolved through
+  `info`, which both clients read [V-doc] [I: Bundler's resolution reads `info` alone].
+- **MD5s.** A served `info` with held lines no longer has the MD5 the stored `versions` names; Bundler then asks it on every run and gets
+  `304` from its `ETag` [V-doc], which costs one request per such gem and nothing else.
+- R-REPO-079: `info/<name>` names every version of the gem it lists (a remote that stored it: the gem; one it never stored: the gem).
+
+Acceptance criteria:
+
+- Unit (`proxy`, GEMS-2): the four answers of an append refresh against a fake upstream, the digest check, the fallback.
+- Integration (`rubygemsremote`): the stub appends a line; the next read after 60 s sends a `Range` request and serves the appended file,
+  whose `Repr-Digest` matches; the stub rewrites the file; the next refresh fetches it whole; a version the stub removes stays in `info`.
+
+### R-GEMS-017 · Remote: every `.gem` is checked against its info line
+Priority: **P2** · Covers: PKG-GEMS-017
+
+Status: **Not built** (package GEMS-6).
+
+RubyGems checks no `.gem` against the index; Bundler does, against the `checksum` of the info line, and records it in `Gemfile.lock`
+[V-doc]. The remote announces the line's `checksum` in `BeforeArtifact` and the engine checks every `.gem` it fills against it,
+`ChecksumAlwaysVerified` (Q-GEMS-20): a mismatch answers `502` and stores nothing. A `.gem` whose name's info the remote cannot read is
+filled unchecked and marked so in its details.
+
+Acceptance criteria:
+
+- Integration (`rubygemsremote`): the stub serves a `.gem` that differs from its line: `502`, nothing stored; a matching one stored once.
+
+### R-GEMS-018 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
+Priority: **P2** · Covers: PKG-GEMS-017
+
+Status: **Not built** (package GEMS-7).
+
+- **The preset** `rubygems`: "rubygems.org", `https://rubygems.org/`, `extraHosts` `index.rubygems.org` without credential, no terms
+  (Q-GEMS-22; R-REPO-062's row).
+- **The connection test** shows R-UI-288's stages: the address and the policy, DNS, TCP or the proxy, TLS with the certificate, then the
+  format's: `HEAD <index>versions` (the answer, its `Repr-Digest`), then `GET <index>versions` with `Range: bytes=0-4095`, its header
+  and `---` read and the first gem it names, then `GET <index>info/<that gem>`, its MD5 checked against the line. A web site, a source
+  without a compact index and an index without `---` are named by the hint (`ProbeHinter`).
+- **The probe** is a `HEAD` of a `.gem`; it downloads the `.gem` and its `.rz` (R-REPO-065).
+- **The catalogue** (`Lookup`, `Search`, `VersionProbe`) reads `info/<name>`; the shadowing check asks `info/<name>`; a mirror pass lists
+  names from `names` and fills the newest release of each named by its patterns.
+
+Acceptance criteria:
+
+- Unit (`rubygems`): the hint for an HTML page, a `404` of `versions` and a file without `---`.
+- Integration (`rubygemsremote`): the probe, a catalogue lookup, the shadowing check and a mirror pass of two names against the stub.
+
+## The virtual class
+
+### R-GEMS-019 · Virtual: each gem name whole from its first member
+Priority: **P2** · Covers: PKG-GEMS-016
+
+Status: **Not built** (package GEMS-9).
+
+A virtual repository serves each gem name from exactly one member: the first in resolution order that holds the name, after claims and
+pins (R-REPO-019 to R-REPO-023; Q-GEMS-23). Its `info/<name>`, `quick/Marshal.4.8/…` and `gems/…` of that name come from that member, so
+the lines, the `.rz` and the file a client reads agree, and the checksum in `Gemfile.lock` is the member's. The catalogue's "no priority
+resolution" does not apply: the compact index carries no order, and the virtual decides the member per name.
+
+Acceptance criteria:
+
+- Integration (`rubygemsvirtual`): a name in a local and a remote is served from the local whole; a claim keeps the remote's versions of
+  that name out; a name only the remote holds comes from the remote; the `.gem` of the served line comes from the same member.
+
+### R-GEMS-020 · The built index of a virtual repository and of a remote with rules
+Priority: **P2** · Covers: PKG-GEMS-015, PKG-GEMS-016
+
+Status: **Not built** (package GEMS-9).
+
+`versions`, `names` and the three specs files of a virtual repository, and of a remote repository with delivery rules or an endpoint's
+exposure, are built by a job, as a Conda virtual's classic index is (R-CONDA-018; Q-GEMS-24): the files are the size of the upstream's
+(25 MB of `versions`, 6.5 MB of `specs.4.8.gz` [V-live]), which no request may render (Q-ARCH-12 (d)).
+
+- **The job** `rubygems-index` on the queue `index`, key `index:<repository id>`, runs when a member's index changes and at most every
+  `rubygems.virtual_index_interval` (default 60 s); it reads only what each member appended since its last run where the member's own
+  `versions` is append-only (R-GEMS-016).
+- **The build appends.** Each run appends a line per name whose served state changed: its new versions, `-<v>` for each removed, and its
+  new MD5; on the first run of a month it writes the file anew, as rubygems.org does [V-doc] (Q-GEMS-24). A Bundler client's `Range`
+  request then reads only the appended lines, and the stored build serves `Range`, its `ETag` and `Repr-Digest`.
+- **MD5s.** A name served from a local member carries the local's info MD5; from a remote member the upstream's MD5 when the remote serves
+  its stored info unchanged, and `00000000000000000000000000000000` when the remote appends held lines or a rule removes lines, an MD5 no
+  file has, so Bundler revalidates that `info` on every run and gets `304` [V-doc].
+- **Before the first build** a request waits up to 8 s, below Bundler's 10 s timeout [V-doc], then answers `503` with `Retry-After` and
+  the sentence "The index of <repo> is being built; try again in a minute." (H-4231). Afterwards a request is served the last build while
+  the next runs.
+- **A caller whose names are filtered** (hidden existence, R-AUTHZ-016; `PathInfo.NameFiltered` [V]) gets the build with the names it may
+  not see left out while it is sent, without `ETag` or `Repr-Digest` and without `Range` (H-4238).
+
+Acceptance criteria:
+
+- Unit (`rubygems`): the append of a run over fakes: a new name, a new version, a removed version, a changed MD5, the month's rewrite.
+- Integration (`rubygemsvirtual`): the first request `503` within 8 s then the build; a push to the local member appends one line within
+  the interval; a Bundler-shaped `Range` request returns only that line and its digest checks; a filtered caller's `versions` without the
+  hidden name.
+
+### R-GEMS-021 · Virtual: push and yank go to the deploy target
+Priority: **P2** · Covers: PKG-GEMS-006, PKG-GEMS-008, PKG-GEMS-016
+
+Status: **Not built** (package GEMS-9).
+
+`gem push --host <virtual>` and `gem yank --host <virtual>` act on the virtual repository's deploy target (R-REPO-021); without one they
+answer `405` "<repo> has no deploy target; push to a local repository". A push the target refuses answers the target's refusal.
+
+Acceptance criteria:
+
+- Integration (`rubygemsvirtual`): a push through the virtual lands in the target and is served through the virtual after the next build;
+  a yank through it.
+
+## Clients and screens
+
+### R-GEMS-022 · `gem` and Bundler
+Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-005
+
+Status: **Not built** (package GEMS-11).
+
+The clients are `gem` and `bundle` of RubyGems and Bundler 4.0.20 as the official image `ruby:4.0.10-slim-trixie` ships them, the pin of
+the e2e set (R-GEMS-028). Earlier releases read the same compact index [I] and are not tested. No other client is offered: Quader sends
+no person to a client outside Quader.
+
+Acceptance criteria:
+
+- e2e (`rubygems`): `TestR_GEMS_022_RubyGemsClients` asserts the pinned versions; `TestR_GEMS_022_RubyGemsCases` runs R-GEMS-028's cases.
+
+### R-GEMS-023 · Setup snippets and guide
+Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-004, PKG-GEMS-005
+
+Status: **Not built** (package GEMS-10).
+
+The setup of a repository (R-UI-049) offers, Bundler first (Q-GEMS-26):
+
+```ruby
+# Gemfile
+source "https://quader.example.com/api/rubygems/acme/gems-all/"
+```
+
+```shell
+bundle config set --global quader.example.com "token:$QUADER_TOKEN"   # or BUNDLE_QUADER__EXAMPLE__COM=token:<token>
+```
+
+- **Keep `source "https://rubygems.org"`** in existing Gemfiles and send it through the virtual repository instead:
+  `bundle config set --global mirror.https://rubygems.org https://quader.example.com/api/rubygems/acme/gems-all/` with the same
+  per-host credential [V-run].
+- **`gem`**: `gem sources --clear-all --add "https://token:<token>@quader.example.com/api/rubygems/acme/gems-all/"`; the guide says
+  that RubyGems keeps the token in plain text in `~/.gemrc` and prints it with `gem sources`, and that it has no other way (H-4230).
+- **Push**: `GEM_HOST_API_KEY=<token> gem push <file> --host https://quader.example.com/api/rubygems/acme/gems-local` (no trailing slash),
+  or the credentials file entry `https://quader.example.com/api/rubygems/acme/gems-local: <token>` with mode `0600`; the gemspec's
+  `metadata["allowed_push_host"]` set to the same URL keeps a gem from going to rubygems.org.
+- **A public repository** needs no credential for reads.
+- The token never appears in a `Gemfile` or `Gemfile.lock`: Bundler records `remote:` without credentials [V-run].
+- The guide's CI lines set `BUNDLE_<HOST>` and `GEM_HOST_API_KEY` from the CI's secret store.
+
+Acceptance criteria:
+
+- Unit (`rubygems`): every snippet for the three classes and a public repository, the host key for a host with `-` and a port.
+
+### R-GEMS-024 · The screens of a RubyGems repository
+Priority: **P2** · Covers: PKG-GEMS-001
+
+Status: **Not built** (package GEMS-10).
+
+- **New RubyGems repository** offers local, remote and virtual (R-UI-067). The remote's plain path is the key, **Upstream URL**
+  (`https://rubygems.org/` in the field; **rubygems.org** as the one-click choice), **Authentication** at None and **Test connection** with
+  its stages (R-GEMS-018). The virtual's is the key, **Members** and **Deploy target**. Access is the members and the visibility.
+- **A gem's page** lists its versions newest first, each with its platforms; **a version's page** shows the summary, the description, the
+  authors, the licenses, the homepage and the `metadata` links (`source_code_uri`, `changelog_uri`), **Requires Ruby**, **Dependencies**
+  (runtime and development), the platform files with **Download**, the marks of a yanked and a held version, and the `gem` and Bundler
+  lines to install it. The SHA-256 and a signing certificate's fingerprint stand in the details with a copy action (R-UI-283).
+- Where another format offers an upload, a local RubyGems repository offers the upload of a `.gem` (R-GEMS-011) beside its `gem push` line.
+
+Acceptance criteria:
+
+- Renders (`rubygems-*`, `setup-rubygems-*`): the three creation flows, a gem of three versions with two platforms, a yanked version,
+  a version of twelve dependencies, both schemes, wide and narrow (hard rule 11).
+
+## Scanning, exposure, signatures and the Bastion
+
+### R-GEMS-025 · Advisories, the runtime, dependencies, cleanup, quotas and malware
+Priority: **P2** · Covers: PKG-GEMS-001
+
+Status: **Not built** (package GEMS-8).
+
+- **Advisories** from OSV's ecosystem `RubyGems` (Q-GEMS-29): `RubyGems` joins `vulnerabilityEcosystems()` and `rubygems` the default of
+  `public_upstreams` with `rubygems.org` and `index.rubygems.org` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]);
+  records are matched by the gem's name and their `ECOSYSTEM` ranges in RubyGems' order (R-GEMS-003). The records are GitHub's advisories,
+  which carry ruby-advisory-db's [V-live].
+- **No runtime** is declared (Q-GEMS-28): `required_ruby_version` is a requirement the gem places on Ruby, not a runtime it ships.
+- **Dependencies** (`DependencyRanges`): a version's runtime dependencies with their requirements, from the kept specification (local) or
+  the info line (remote).
+- **Cleanup** (`VersionLiner`): one line per gem name; a version's files of all platforms age together; a pre-release counts in its
+  release's line.
+- **Quotas and malware**: every `.gem` counts and passes the malware gate as a whole (R-MAL-013); the gate's refusal of a push answers
+  `403` with the sentence of R-GEMS-007.
+
+Acceptance criteria:
+
+- Unit (`rubygems`): the range of a record against versions with letters and trailing zeros; the kit's ranges and lines.
+- Integration (`rubygemslocal`): an endpoint with a range (R-EP-018).
+
+### R-GEMS-026 · Endpoint exposure
+Priority: **P2** · Covers: PKG-GEMS-016
+
+Status: **Not built** (package GEMS-8).
+
+`Exposure()` names gems by name, versions by version and a range in RubyGems' requirement grammar (Q-GEMS-30). A remote or virtual
+repository whose endpoint exposes a part serves the built index of R-GEMS-020 for that part, and `info/<name>` filtered while sent.
+
+Acceptance criteria:
+
+- Integration (`rubygemsvirtual`): an endpoint exposing `rack` `~> 3.0` lists only those versions in `versions` and `info`.
+
+### R-GEMS-027 · Signatures and the Bastion
+Priority: **P2** · Covers: PKG-GEMS-006
+
+Status: **Not built** (package GEMS-5).
+
+- **The gem's own signatures** (R-SIG-002's row; Q-GEMS-27): a `.gem` with `.sig` entries is detected at its commit, with the scheme
+  `gem-x509`, the role `publisher`, `embedded`. The read takes the chain from the specification's `cert_chain` (at most R-SIG-013's
+  bounds), the signer from its last certificate; the check verifies each `.sig` with the signer's key over the SHA-256 of its entry, and
+  requires `metadata.gz` and `data.tar.gz` to be signed. Trust comes from a **public-key** anchor holding the signer's key (R-SIG-015):
+  RubyGems' certificates carry no extended key use [V-doc], so no CA anchor knows them (Q-SIG-117 [V]); the chain and its validity are
+  shown, not judged (H-4233).
+- **The push's attestations** (R-GEMS-009) are `sigstore-bundle` signatures of the `.gem` with the role `provenance`, judged by a Sigstore
+  identity anchor as npm's provenance is.
+- **The Bastion** serves the format with the shape `text`; the push is a body route it refuses (R-BAS-095); it reads the bare token on
+  `/api/rubygems/…` (R-GEMS-008).
+
+Acceptance criteria:
+
+- Unit (`signatures/scheme/gemx509`, milliseconds, gems signed by the test with an RSA 3072 and a P-384 key as `gem cert` makes them,
+  and one signed by `gem build` 4.0.20 committed as `testdata`): `valid`; a changed `data.tar.gz` `digest_mismatch`; a `.sig` by another key
+  `signature_mismatch`; a `metadata.gz` without its `.sig` `malformed`; a chain of 9 certificates cut.
+- Integration (`rubygemslocal`): a signed gem's signature is attached and judged `internal` under a public-key anchor of the signer.
+
+## Tests
+
+### R-GEMS-028 · Test suites and their cost
+Priority: **P2** · Covers: PKG-GEMS-001
+
+Status: **Not built** (package GEMS-11).
+
+Each behaviour once, at the cheapest tier (Q-GEMS-33): the grammar, the `.gem` reader, the Marshal writer and the index lines in unit
+tests of the leaves; the routes, classes, merges, refusals and bounds in the integration areas `rubygemslocal`, `rubygemsremote` and
+`rubygemsvirtual` with the requests as `gem` and Bundler send them (logged on 2026-12-18 [V-run]); the e2e set `rubygems` only for what
+the clients themselves show.
+
+- **The set `rubygems`**, one leg `e2e (rubygems)`, started by the format's own files alone (`e2e-legs.sh`'s word rule; `rubygems` matches
+  no tracked file below `internal/`, `cmd/`, `test/` or `deploy/` today [V]); the client image `ruby:4.0.10-slim-trixie` by digest
+  `sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df`, 80,865,948 bytes compressed for amd64 and 199,577,124
+  unpacked on arm64 [V-live, V-run], nothing installed; the stub `test/rubygemsstub` with one gem of one file.
+- **Case one**: `gem build` of a gem of one line in the pod; `gem push` to the virtual's deploy target with `GEM_HOST_API_KEY`; a `Gemfile`
+  naming the virtual over the local and the remote of the stub, with the credential in `BUNDLE_<HOST>`; `bundle lock` and `bundle install`;
+  `Gemfile.lock` holds no token and its `CHECKSUMS` equal Quader's SHA-256s; `gem install` from the virtual with the token in the source URL
+  (the `.rz`); `gem yank`; `bundle install` with the lock fails with Bundler's words.
+- **Case two**: a revoked token: `bundle install` exits 17 with "Bad username or password", `gem push` prints Quader's sentence.
+- **No size**: gems of one line under 4 KB; the bounds are unit cases of declared sizes.
+
+Acceptance criteria:
+
+- The leg passes in CI; [test-cost.md](../../developer/test-cost.md) gains the format's section with the measured seconds of each tier.
+
+## Changes to other pages
+
+Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
+plan's checklist): R-AUTH-001's paragraph and client table, the method's name in R-OPS' metrics and log fields, the tokens page, R-BAS-019's
+credential (GEMS-1, with its ADR); R-ARCH-008's remote adapter interfaces and R-REPO-024's refresh of an append-only document (GEMS-2, with
+its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-REPO-016's formats (GEMS-4); R-MAL-016's row, R-SIG-005's
+scheme `gem-x509`, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (GEMS-5); R-REPO-079's row (GEMS-6); R-REPO-065's probe row,
+R-REPO-066's preset repository and R-OPS-049's row (GEMS-7); the ecosystems of R-VULN-003, the default of
+`vulnerabilities.matching.public_upstreams` of R-VULN-010, R-EP-018's formats and the runtimes table of api-and-ui.md (GEMS-8); the job
+kind `rubygems-index` in architecture.md's jobs (GEMS-9).
+
+## Deferred
+
+| Catalog ID | Priority | Note |
+|---|---|---|
+| PKG-GEMS-009 | P2 | rubygems.org's gem document `api/v1/gems/<name>.json`: neither `gem` nor Bundler reads it [V-doc]; a version's facts are Quader's API and page (R-GEMS-024) (Q-GEMS-32). |
+| PKG-GEMS-010 | P2 | rubygems.org's search API `api/v1/search.json`: `gem search -r` reads `latest_specs.4.8.gz`, which every class serves (R-GEMS-006) [V-run]; Quader's own search covers the rest (Q-GEMS-32). |
+| PKG-GEMS-011 | P2 | The dependency API: rubygems.org removed it in 2023 [V-live]; Bundler reads the compact index first (Q-GEMS-32). |
+| PKG-GEMS-012 | P2 | A gem's version list in rubygems.org's JSON: the same list is Quader's version list of a package (R-API-030); no client reads `api/v1/versions/<name>.json` (Q-GEMS-32). |
+| PKG-GEMS-018 | P2 | A companion client's wrapper for `gem` and `bundle`: the setup's snippets and the clients themselves (Q-GEMS-31). |
+
+## Security notes
+
+- **No Ruby object is ever made from a client's bytes.** `metadata.gz` is parsed as a YAML node tree whose tags are checked against a
+  closed list (R-GEMS-004); Marshal is only written, from typed fields (R-GEMS-006). The deserialization attacks of Ruby's YAML and
+  Marshal therefore have no reader in Quader.
+- **Dependency confusion.** A virtual repository serves a gem name whole from one member; a claim of the local's name keeps every remote
+  away from it (R-GEMS-019, R-REPO-023), and the first push of a name a remote serves is a `manage` holder's decision (R-REPO-048).
+  `allowed_push_host` in the guide keeps an internal gem from being pushed to rubygems.org.
+- **What a remote stores is what its line names.** Every `.gem` is held to the SHA-256 of the info line Bundler will read, whatever the
+  policy (R-GEMS-017).
+- **A file never changes** once published (R-GEMS-010): every `Gemfile.lock` `CHECKSUMS` line stays true, and a deleted file cannot come
+  back with other bytes for 90 days.
+- **Credentials.** `Gemfile.lock` never holds a token [V-run]; Bundler keeps it in its configuration or the environment. RubyGems keeps a
+  reader's token in its source URL in `~/.gemrc` (H-4230), which the guide says. The bare token is a credential only on the four routes
+  that declare it (R-GEMS-008).
+- **A version the upstream yanked** stays installable from a remote that stored it (H-4232): delivery rules and the malware gate decide
+  what a remote serves, not the upstream's yank.
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-GEMS-1 · A format of its own at `/api/rubygems/`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: files of shared packages named after a format start its e2e leg by the word rule of `e2e-legs.sh`
+([e2e-legs.sh](../../../.github/scripts/e2e-legs.sh) [V]); the word `rubygems` matches no tracked file below `internal/`, `cmd/`, `test/`
+and `deploy/` today [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) ID `rubygems`, directories `internal/formats/rubygems` and `internal/formatdata/rubygems`; a shared package's file for the format carries the word `rubygems` (`wire_rubygems_remote.go`, `<n>_rubygems.sql`) (chosen) | The project's and the catalogue's name; the word rule works as it is | A longer word than `gems` |
+| (b) ID `gems` | Short; the catalogue's URL example | `gems` is also the route segment of every file, and the word rule would match it |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-001, R-GEMS-028.
+
+### Q-GEMS-2 · The compact index for every class, format version 2, no switch
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: PKG-GEMS-015 leaves open whether the compact index is a system-wide switch. Both clients read it first [V-doc]; rubygems.org
+serves it from `index.rubygems.org` [V-live]; format version 2 adds `created_at`, which Bundler's cooldown reads.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The compact index for every class, format version 2, always on (chosen) | What both clients read first; one request per gem; Bundler's checksums and lockfile `CHECKSUMS` | — |
+| (b) The catalogue's switch | — | A setting whose off value only sends Bundler to a removed dependency API and the full index |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-005, R-GEMS-016, R-GEMS-020.
+
+### Q-GEMS-3 · The classic index too
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `gem install` loads a version's `.rz` before its download and crashes without it; `gem sources -a` refuses a source without
+`specs.4.8.gz`; `gem search -r`, `fetch`, `outdated` and `update` read the specs files [V-doc, V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every class serves the `.rz` of each file and the three specs files (chosen) | Every `gem` command works against every repository | A Marshal writer (Q-GEMS-4); the specs files of a virtual are built (R-GEMS-020) |
+| (b) The `.rz` only | `gem install` works | `gem sources -a`, the setup's own command, refuses the repository |
+| (c) Bundler only | No Marshal at all | `gem install` fails, the commonest command |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-006.
+
+### Q-GEMS-4 · Ruby Marshal is written by a leaf of the format and never read
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the `.rz` and the specs files are Ruby Marshal 4.8; `Gem::SafeMarshal` loads a closed set of classes, symbols and ivars
+[V-doc]; no Go library writes Ruby Marshal for these classes [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `internal/formats/rubygems/marshal`: a writer of the closed set in Go, tested byte for byte against Ruby's own `Marshal.dump` (chosen) | No Ruby in the image; output within what SafeMarshal loads; the remote passes upstream bytes and never parses them | About a day of a careful encoder (object links, symbol links, encodings) |
+| (b) A Ruby process in the image | Ruby writes Ruby | A runtime of 200 MB in every replica and a process per publish |
+| (c) Store the `.rz` the publisher sends | — | `gem push` sends none |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-006.
+
+### Q-GEMS-5 · `metadata.gz` is read as a YAML node tree with a closed list of tags
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `go.mod` holds `go.yaml.in/yaml/v3 v3.0.6` directly and `gopkg.in/yaml.v3 v3.0.1` indirectly [V]; `untrusted` has no YAML
+reader [V]; the specification is YAML with Ruby tags [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `go.yaml.in/yaml/v3`'s node API, every tag checked against R-GEMS-004's list, bounds on size, aliases, depth and scalars (chosen) | The library the repository already pins; nothing is decoded by tag; a foreign tag refuses the gem | A walk over nodes to write by hand |
+| (b) Decode into a Go struct | Less code | Tags ignored silently; an alias bomb is the decoder's to bound |
+| (c) A YAML reader of `untrusted` | One home for hostile input | Duplicates a parser |
+
+**Choice:** (a), the walk living in `internal/formats/rubygems/gemfile`. **Applied in the spec:** R-GEMS-004.
+
+### Q-GEMS-6 · RubyGems' name rules; one spelling per name ignoring case in a local
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Gem::SpecificationPolicy`'s rules; the name as written is the identity; a local refuses a second spelling that differs only in case (chosen) | Clients ask the exact name; no two gems a person cannot tell apart in one repository | A virtual may still serve `Rack` from one member and `rack` from another (claims decide) |
+| (b) Case-folded identity | One gem per folded name everywhere | `gems/Rack-1.0.gem` and `info/Rack` are other paths to clients |
+| (c) No check | Simplest | Look-alike names in one repository |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-003, R-GEMS-009.
+
+### Q-GEMS-7 · Versions, platforms and requirements in a leaf of the format
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `internal/formats/rubygems/gemver`, tested against RubyGems' own test tables (chosen) | `Gem::Version`'s ordering (letters, trailing zeros, `-` as `.pre.`) and `~>` exactly | A leaf to keep |
+| (b) A SemVer library | Shared | RubyGems versions are not SemVer: `1.0.a`, `2.0.0.rc1` order differently |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-003, R-GEMS-025, R-GEMS-026.
+
+### Q-GEMS-8 · A file once; the same bytes again `200`; a tombstone keeps the checksum
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same file again `200`, other bytes `409`; `1.0` beside `1.0.0` `409`; a tombstone of 90 days after a delete (chosen) | A retried CI job passes; no lockfile's checksum turns false | — |
+| (b) Every repeat `409`, rubygems.org's | Strict | A retry after a lost answer fails |
+| (c) Overwrite for managers | — | Every `CHECKSUMS` line of the version turns false |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-010.
+
+### Q-GEMS-9 · The raw push and the push with attestations
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `gem push --attestation` sends `multipart/form-data` with `gem` and `attestations` [V-doc]; Quader reads Sigstore bundles
+(`sigstore-bundle`, R-SIG-005 [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both forms; the attestations kept as `provenance` signatures of the `.gem` (chosen) | A trusted-publishing workflow that pushes to rubygems.org pushes to Quader unchanged; the provenance is shown and judged | A multipart reader and bounds |
+| (b) Both forms, attestations dropped | Less work | Evidence received and thrown away |
+| (c) The raw form only, multipart `415` | Least | A workflow with `--attestation` fails |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-009, R-GEMS-027.
+
+### Q-GEMS-10 · The bare token's method is `bare_token` for every format that declares it
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `gem push` and `gem yank` send `Authorization: <key>` verbatim [V-run]. ADR-693 made the route name its scheme; a value without a
+scheme on a route that declares `AuthSchemeBare` is read with the method `cargo_token`, and the Bastion reads it on `/api/cargo/…` alone
+([decisions.md](../../decisions.md) ADR-693 [V]; [auth.go](../../../internal/auth/auth.go),
+[credential.go](../../../internal/bastion/engine/credential.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The method becomes `bare_token`; the Bastion reads a bare token on the paths of every format whose routes declare it, `/api/cargo/…` and `/api/rubygems/…` (chosen) | One name for one fact; the request log, metrics and audit do not call a gem push Cargo's; pre-alpha allows the rename | A rename across the stage, the Bastion, the grants, metrics and four pages; about a builder-day |
+| (b) Keep `cargo_token` for both | No change | The audit names Cargo for a gem push |
+| (c) A method per format (`rubygems_key`) | Precise | The stage would need the route's format; one more method per format to come |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-008; Changes to other pages.
+
+### Q-GEMS-11 · Reads take `Basic`; `gem`'s token sits in its source URL
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `gem` sends credentials only from the source URL [V-doc]; Bundler from its configuration or the URL [V-doc, V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Basic` with a token as the password; the guide shows Bundler's configuration first and the URL form for `gem` with its plain-text warning (chosen) | Works for both clients as they are; the lockfile stays clean | `~/.gemrc` holds the token (H-4230) |
+| (b) Anonymous reads only for public repositories, nothing else | No token on disk | A private repository unusable with `gem` |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-008, R-GEMS-023.
+
+### Q-GEMS-12 · Errors are one plain line
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One sentence `text/plain`, the code in `X-Quader-Error`; the Bastion's shape `text` (chosen) | `gem` prints the body as it came; a sentence reads in a terminal | — |
+| (b) Problem details JSON | The platform's default | `gem` prints raw JSON to the person |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-007.
+
+### Q-GEMS-13 · `gem signin` and `gem owner` answer `403` with the page to go to
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `gem signin` exchanges a password for a key by `Basic` [V-doc]; Quader signs in by its identity providers and has no password
+for a client. The catalogue's PKG-GEMS-004 names a `GET api/v1/api_key.yaml`, which rubygems.org retired.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `403` with the token page's URL and the two ways to set the token; owners: the members page (chosen) | The person learns where the token comes from; no credential exchange | `gem signin` does not sign in |
+| (b) Issue a token for a token given by `Basic` | `gem signin` "works" | A token minted from a token, a second issuing path |
+| (c) `404` | — | The person learns nothing |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-014.
+
+### Q-GEMS-14 · Yank through the platform's `Yanker`; the version leaves the index
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the platform's yank keeps a version found and installable for an exact pin ([yank.go](../../../internal/formats/yank.go) [V]);
+RubyGems' index has no flag, and rubygems.org removes a yanked version from `info` and its file [V-live]. `YankChange` names a package and
+a version, no file [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `Yanker`; the version leaves the five documents, its file stays for unyank; `--platform` only for a one-platform version (chosen) | The client's meaning; one operation for the screen, the API and `gem yank`; unyank in Quader | A pinned lockfile fails, as against rubygems.org; a platform's single yank is refused (H-4237) |
+| (b) Yank as delete | Simple | No unyank; the tombstone's 90 days block a fix |
+| (c) A per-file yank of the format's own | `--platform` honoured | A second yank model beside the platform's |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-012.
+
+### Q-GEMS-15 · Deploy by path and the screen's upload run the push's checks
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `RawDeployer` and `ScreenPublisher` with R-GEMS-009's checks; the path must be `gems/<full>.gem` (chosen) | A `.gem` describes itself; the plain user's upload works | — |
+| (b) Push only | One road | The screen has no upload where every other format has one |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-011.
+
+### Q-GEMS-16 · A local's compact index is rendered per request
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: Q-ARCH-12 (d): per-request rendering by default, jobs by justified exception ([architecture.md](../architecture.md) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rendered per request from rows; the info MD5 kept with the gem's revision; `Range` ignored (chosen) | Always current; `versions` costs a row scan, no info render | A large local repository's `versions` is fetched whole by each client that changed (a 200 instead of a tail) |
+| (b) An append-only stored file, as rubygems.org's | Tails for clients | A job and a store for what a few thousand rows render in milliseconds [I] |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-005.
+
+### Q-GEMS-17 · A remote of rubygems.org reads the compact index from `index.rubygems.org`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The host `rubygems.org` maps to `index.rubygems.org` for `versions`, `info` and `names`; files from the upstream URL (chosen) | What both clients do [V-doc]; the person types `rubygems.org` | A host rule in the format |
+| (b) The person types `https://index.rubygems.org/` | No rule | A URL no one knows; the preset would differ from the known name |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-015.
+
+### Q-GEMS-18 · The remote's `versions` grows by its tail
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: rubygems.org's `versions` is 25,000,282 bytes, served without compression, `max-age=60`, with `Repr-Digest` and `Range`; it
+grew 625 bytes in hours [V-live]. The engine refreshes a document by a conditional `GET` or a format's `Revalidator`, which can only renew
+or refetch ([remote.go](../../../internal/formats/remote.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A platform change: a remote adapter names documents its upstream only appends to; the engine refreshes them by `Range` from the last byte, checks `Repr-Digest`, falls back to a whole `GET` (chosen) | A refresh costs the new lines, as Bundler's own does; the period can be the upstream's 60 s | A change of the engine and the format contract (GEMS-2, an ADR) |
+| (b) The engine's whole `GET` with a long period | No platform change | 25 MB per refresh: 3.6 GB a day per remote at 600 s; new gems an hour late at 3600 s |
+| (c) The remote builds `versions` from what it stored | No large file | A gem the remote never stored is invisible to Bundler [V-doc] |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-016.
+
+### Q-GEMS-19 · Documents fresh for 60 s, absences for 600 s
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 60 and 600 (chosen) | The upstream's `max-age`; with the tail refresh a renewal is a few hundred bytes or a `304` | One conditional request a minute per busy document |
+| (b) 600 and 600, as Cargo | Fewer requests | A gem just published upstream is ten minutes late |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-001, R-GEMS-016.
+
+### Q-GEMS-20 · Every `.gem` is checked against its info line, whatever the policy
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The line's `checksum` announced in `BeforeArtifact`; `ChecksumAlwaysVerified`, as npm and Cargo (chosen) | `gem install` checks nothing itself [V-doc]; Bundler would refuse the file anyway | — |
+| (b) The policy decides | Uniform | `ignore` would let a `gem` client install bytes the index does not name |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-017.
+
+### Q-GEMS-21 · A remote serves its upstream's `info` and holds the lines of versions it stored
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `info` as stored, held lines appended; `versions` and the specs files as stored (chosen) | The owner's Q-REPO-494; the upstream's bytes otherwise, so its MD5s and digests hold | A held version is resolvable for a new resolution (H-4232) |
+| (b) Rewrite `versions` to list held versions | Consistent MD5s | A 25 MB file rewritten per remote |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-016.
+
+### Q-GEMS-22 · One preset, rubygems.org; no terms
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: rubygems.org's Terms of Service (last updated 25 June 2025) license public mirrors (§3(e)) and restrict no proxy or
+organizational use; its Acceptable Use Policy (25 June 2025) forbids "activity that places undue burden on our servers through automated
+means"; its rate limits page (undated) names 10 requests per second for the API and website, 400 pushes an hour, and nothing for the
+compact index or gem downloads (read 2026-12-18 [V-live]). gem.coop mirrors rubygems.org's gems and adds namespaces, is still being built,
+and serves no `specs.4.8.gz` [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `rubygems`, "rubygems.org", `https://rubygems.org/`, `extraHosts: index.rubygems.org`, no terms (chosen) | The registry every Gemfile names; the terms impose nothing a remote must show | — |
+| (b) gem.coop as a second preset | An alternative host | A mirror of the same gems, still being built; `gem sources -a` refuses it without `specs.4.8.gz`; its URL can be typed |
+
+**Choice:** (a). A remote stays well inside the rate limits: one tail request a minute for `versions`, conditional requests for `info`,
+immutable files once. **Applied in the spec:** R-GEMS-018; R-REPO-062's row.
+
+### Q-GEMS-23 · A virtual takes each gem name whole from its first member
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the catalogue's PKG-GEMS-016 leaves the merge open. A name's `info` carries one MD5 in `versions`, and its `.rz` and `.gem`
+must agree with its lines; Conda's virtual takes each name from its first member (R-CONDA-015).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each name whole from the first member that holds it, after claims and pins (chosen) | The lines, the `.rz`, the `.gem` and the MD5 come from one place; a local name shadows a public one entirely | A version only a later member holds is not offered |
+| (b) A union of the members' lines per name | More versions | A merged info's MD5 belongs to no member; two members' bytes for one version |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-019.
+
+### Q-GEMS-24 · The index of a virtual and of a filtered remote is built by an appending job
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the files are 25 MB and 6.5 MB for rubygems.org [V-live]; Q-ARCH-12 (d) allows a job when rendering misses the latency target at
+the reference size; Conda's virtual index is built by a job of the queue `index` (R-CONDA-018). Bundler fetches only a tail when the file
+grew by appending, and the whole file twice when it changed in the middle [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A job builds the files; each run appends changed names' lines and the month's first run writes anew (chosen) | Clients read tails; the job reads only what members appended; the precedent's queue and wait | The first request of a new virtual waits (H-4231) |
+| (b) A job that writes the whole file each run | Simpler | Every push anywhere makes every client fetch 25 MB twice |
+| (c) Per request | No job | 25 MB rendered per request |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-020.
+
+### Q-GEMS-25 · A served `info` that differs from its member's announces an MD5 no file has
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 32 zeros for a name whose served `info` has held or filtered lines (chosen) | Bundler revalidates that `info` on every run and gets `304`; never a stale file kept as current | One request per such gem per run |
+| (b) The MD5 of the info as served at build time | Exact | The build would render every such `info`, which changes again with the next upstream refresh |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-016, R-GEMS-020.
+
+### Q-GEMS-26 · The setup: Bundler first, the source or the mirror; the token in Bundler's configuration
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `Gemfile`'s `source` or Bundler's mirror of rubygems.org, the credential by `bundle config` or `BUNDLE_<HOST>`; `gem` with the URL form and its warning; push by `GEM_HOST_API_KEY` or the credentials file (chosen) | Bundler is how Ruby projects install; nothing secret in a repository's files [V-run] | Two clients to explain |
+| (b) The token in the `Gemfile`'s URL | One line | The token in a committed file |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-023.
+
+### Q-GEMS-27 · A gem's X.509 signatures are read and judged by key; push attestations are provenance
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: `gem cert` signs each entry with RSA 3072 or P-384 over its SHA-256; its certificates have `CA:FALSE`, a key usage and no
+extended key use [V-doc]; a CA anchor's leaf must carry `codeSigning` (Q-SIG-117 [V]); a public-key anchor verifies a signature against
+the stored digest (R-SIG-015 [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The scheme `gem-x509`, trust by a public-key anchor of the signer's key; the chain shown (chosen) | Signed gems verified with no change of the anchors; what `gem cert --add` trusts is a key in a certificate | An administrator pastes a public key, not the certificate (H-4233) |
+| (b) A CA anchor that accepts a leaf without extended key use for this scheme | The certificate as anchor | A trust rule widened for one scheme |
+| (c) Detected, **Scheme not supported** | Least | Signed gems exist and RubyGems can check them |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-027; R-SIG-002's row.
+
+### Q-GEMS-28 · The format declares no runtime
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) None: `required_ruby_version` is a requirement on Ruby, not a runtime the gem ships (chosen) | As Cargo's `rust_version` | A gem built only for an ended Ruby is not marked |
+| (b) Ruby's end of life from `required_ruby_version`'s upper bound | Marks old gems | Most gems state only a lower bound |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-025.
+
+### Q-GEMS-29 · Advisories from OSV's `RubyGems`
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) OSV's `RubyGems`, matched by name and `ECOSYSTEM` ranges in RubyGems' order (chosen) | The source the platform already reads; GitHub's records carry ruby-advisory-db's [V-live] | — |
+| (b) ruby-advisory-db directly | The community's source | A second reader for records OSV already has |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-025.
+
+### Q-GEMS-30 · Exposure by name, version and RubyGems' requirement
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ExposureAdapter` with gems, versions and a range in `Gem::Requirement`'s grammar (chosen) | The words a Ruby developer writes | — |
+| (b) Gems by name only | Simplest | An endpoint cannot expose `rack` without its versions an advisory names |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-026.
+
+### Q-GEMS-31 · No wrapper and no seeded gem
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No wrapper: the setup's snippets and the clients; a new local repository starts empty (chosen) | `gem` and Bundler need nothing beyond their configuration; the catalogue itself says the seed has no client impact | — |
+| (b) The catalogue's companion client and the seeded `rubygems-update` | — | A client outside the clients people use; a system-wide switch without effect |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-001; the Deferred table.
+
+### Q-GEMS-32 · rubygems.org's JSON API and dependency API are not served
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Push, yank, signin and owners only; the JSON documents and the dependency API `404` (chosen) | No client of the supported ones reads them [V-doc, V-run]; Quader's own API and pages carry the same facts | A script written against rubygems.org's JSON does not run against Quader |
+| (b) The catalogue's JSON documents | Scripts | A second API of the same facts to keep in step |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-002; the Deferred table.
+
+### Q-GEMS-33 · One e2e set of two cases in the official Ruby image
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The set `rubygems`: one case of push, Bundler through the virtual, `gem install`, yank and a locked install; one of a revoked token; `ruby:4.0.10-slim-trixie` by digest, nothing installed (chosen) | 81 MB compressed, the smallest client image of a format with a leg; both clients in one pod | — |
+| (b) A case per command | Finer failures | Each a cluster round for what integration shows |
+| (c) The alpine image (50 MB) | Smaller | musl's platform `x86_64-linux-musl` differs from most CI machines' |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-028.
+
+## What this does not cover
+
+### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
+
+Component: the setup (R-GEMS-023). Subject: a person or CI job that installs with `gem` from a private repository. Live once GEMS-4 lands.
+RubyGems sends credentials only from the source URL [V-doc], which `gem sources` writes to `~/.gemrc` and prints; any process that reads
+the home directory or the command's output has the token. What makes it real: `gem` used on a shared machine or in a CI log. Bundler, the
+guide's first path, keeps the token in its configuration or the environment.
+
+### H-4231 · The first request to a new virtual repository waits for its build
+
+Component: the built index (R-GEMS-020). Subject: a virtual repository or a remote with rules over rubygems.org, before its first build.
+Dormant until GEMS-9 lands. The first build reads 25 MB of `versions`; a request waits 8 s, then `503`, and Bundler falls back to the
+dependency API and the full index of the same repository, which answer `404` and `503`. What makes it real: a CI job that runs right
+after the repository is created. The answer's sentence says to retry; the creation flow can start the build at once.
+
+### H-4232 · A version the upstream yanked stays resolvable from a remote that stored it
+
+Component: the remote (R-GEMS-016). Subject: a version of a public gem a remote stored before the upstream yanked it. Live once GEMS-6
+lands. RubyGems' index has no yank flag, so a held line is offered to new resolutions too, not only to a lockfile; a gem yanked for
+malicious code keeps being installable through the remote. What makes it real: a yank upstream for a security reason. The malware gate,
+advisories and delivery rules decide; the owner's Q-REPO-494 keeps what the cache holds.
+
+### H-4233 · A gem's signing certificate is shown, not judged
+
+Component: signatures (R-GEMS-027). Subject: a signed gem. Dormant until GEMS-5 lands. Trust follows the signer's key alone: the chain's
+validity, expiry and the certificate's subject are read and shown, but a CA anchor cannot vouch for a RubyGems certificate, and an
+administrator pastes the key, not the certificate. What makes it real: an organization that signs gems with certificates of an internal
+CA and expects the CA to make them trusted.
+
+### H-4234 · The month's recalculation of rubygems.org's `versions` costs one whole fetch
+
+Component: the remote (R-GEMS-016). Subject: every remote of rubygems.org. Dormant until GEMS-2 lands. On the first refresh after the
+upstream rewrites the file, the tail does not match and the engine fetches 25 MB; each virtual over the remote then writes its build anew,
+and each Bundler client fetches it whole once. What makes it real: the first day of each month, about 25 MB per remote and per client.
+
+### H-4235 · A large local repository's `versions` is fetched whole by each changed client
+
+Component: the local's compact index (R-GEMS-005, Q-GEMS-16). Subject: a local repository read directly, not through a virtual. Live once
+GEMS-4 lands. A rendered `versions` ignores `Range`, so after any change a client fetches it whole. What makes it real: a local of tens of
+thousands of gems read directly by many clients; at a few hundred gems the file is a few kilobytes.
+
+### H-4236 · A gem new in a member reaches a virtual a build interval late
+
+Component: the built index (R-GEMS-020). Subject: a push to a local member, a new version upstream. Dormant until GEMS-9 lands. The
+virtual's `versions` lists it after the next run, at most `rubygems.virtual_index_interval` (60 s) plus the run's time; a client that
+resolves in between does not see it. What makes it real: a pipeline that pushes and installs through the virtual in consecutive steps.
+
+### H-4237 · A platform's file of a multi-platform version cannot be yanked alone
+
+Component: yank (R-GEMS-012). Subject: a version with files for several platforms, one of them broken. Live once GEMS-4 lands. `gem yank
+--platform` answers `422`; the file can be deleted, which keeps its checksum as a tombstone. What makes it real: a native gem whose one
+platform build was pushed broken.
+
+### H-4238 · A caller with hidden names fetches the whole `versions` on every run
+
+Component: the built index (R-GEMS-020). Subject: a caller to whom a virtual or a remote hides names. Dormant until GEMS-9 lands. The file
+is filtered while sent, without `ETag`, `Repr-Digest` or `Range`, so Bundler fetches it whole (25 MB through a virtual over rubygems.org)
+on every run. What makes it real: hidden existence on a repository that includes rubygems.org's names.
