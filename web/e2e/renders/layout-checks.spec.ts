@@ -12,6 +12,8 @@ import {
   judge,
   layoutFindings,
   loadingPlace,
+  panelOverflow,
+  panelSideways,
   sidebarScroll,
   stackedFits,
 } from './layout';
@@ -1996,6 +1998,36 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     ).toEqual(['23:38 (Mo.)']);
   });
 
+  // The same time on one line, as it stood before its rule (Q-UI-2370), ran past its card's frame, which no check saw: the card stands in
+  // the panel with room, and cell-overflow leaves a stacked list out (Q-UI-2375). A value a box in the card cuts, and a row of one cell
+  // across the list, which has no frame, are not the check's.
+  const timeOnOneLine = '.quader-data-table.stacked table.data td[data-label] time { display: inline; max-inline-size: none; white-space: nowrap; }';
+  test("R-UI-174 a value that runs past its card's frame is found; one its box cuts and a row without a frame are not; a cell kept on one line wraps in a card", async ({ page }) => {
+    const time = '<time>14.12.2026 23:38:36 (Mo.)</time>';
+    const past = await check(page, timeFacts(time), timeOnOneLine, true, 'de');
+    expect(
+      only(past, 'card-overflow').map((f) => `${f.what} "${f.text}": ${f.detail}`),
+      describe(past),
+    ).toEqual([expect.stringMatching(/^tbody > tr > td > time "14\.12\.2026 23:38:36 \(Mo\.\)": \d+ px past the right edge of its card's frame$/)]);
+    const kept = await check(page, timeFacts(time), '', true, 'de');
+    expect(only(kept, 'card-overflow'), describe(kept)).toEqual([]);
+    const cut = await check(page, timeFacts(`<span style="display: block; overflow: hidden">${time}</span>`), timeOnOneLine, true, 'de');
+    expect(only(cut, 'card-overflow'), describe(cut)).toEqual([]);
+    const across = timeFacts(time).replace(/<tr>[\s\S]*<\/tr>/, `<tr><td colspan="2">${time}</td></tr>`);
+    const row = await check(page, across, `${timeOnOneLine} td[colspan] time { padding-inline-start: 340px; }`, true, 'de');
+    expect(only(row, 'card-overflow'), describe(row)).toEqual([]);
+    // A download's progress in a cell its table keeps on one line (`td.keep`) wraps between its words in a card, its time whole; kept on
+    // one line there too, it ran past the card (Q-UI-2375).
+    const progress = timeFacts('Versuch 2 von 5 · nächster <time>in 3 Minuten</time>').replace('<td data-label', '<td class="keep" data-label');
+    const wraps = await check(page, progress, 'td.keep { white-space: nowrap; }', true, 'de');
+    expect(only(wraps, 'card-overflow'), describe(wraps)).toEqual([]);
+    const onOneLine = await check(page, progress, '.quader-data-table.stacked table.data td.keep[data-label] { white-space: nowrap; }', true, 'de');
+    expect(
+      only(onOneLine, 'card-overflow').map((f) => f.text),
+      describe(onOneLine),
+    ).toEqual(['in 3 Minuten']);
+  });
+
   // An endpoint's surface and a policy's repositories (Q-UI-2348): a list of identifiers is one piece per item, each with its comma
   // (`<quader-id-list>`). On a card it wraps between its items; an item moves to the next line whole, breaks inside itself only where it is
   // longer than its field's column of values, and one broken with room is found. In a table's column that wraps, the column's least width
@@ -2076,9 +2108,9 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(wide, describe(wide)).toEqual([]);
   });
 
-  // A place's usage at 390 px (2026-11-26, the caller's and the own usage page): a stacked row's name in a number's cell. `td.num` is
-  // nowrap, the name inherited it and ran over its figure; it wraps in its column since then. The measurement copies the name's
-  // white-space, so the defect is measured as it stood.
+  // A place's usage at 390 px (2026-11-26, the caller's and the own usage page): a stacked row's name in a number's cell. `td.num` was
+  // nowrap in a card too, the name inherited it and ran over its figure; it wraps in its column since then. The measurement copies the
+  // name's white-space, so the defect is measured as it stood: the name kept on one line.
   const numberFacts = `<div class="quader-data-table stacked" style="inline-size:358px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
       <tr>
         <th scope="row"><span>Bastion edge-1</span></th>
@@ -2093,7 +2125,7 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     const nowrap = await check(
       page,
       numberFacts,
-      '.quader-data-table.stacked table.data td[data-label]::before { white-space: inherit; }',
+      '.quader-data-table.stacked table.data td[data-label]::before { white-space: nowrap; }',
       true,
     );
     expect(
@@ -2736,6 +2768,49 @@ test.describe('an overlay inside the window, and its content inside the overlay 
     const found = only(await check(page, dialog(command)), 'sideways');
     expect(found, describe(found)).toHaveLength(1);
     expect(judge('repository-settings-oci-local', found).defects).toEqual([]);
+  });
+});
+
+test.describe('the panel that scrolls sideways (R-UI-173)', () => {
+  // A panel of a phone's width (390 px less its gutters), and the containing block of what it places.
+  const panel = 'main.content { inline-size: 358px; overflow-x: auto; position: relative; }';
+  /** A line kept on one line, wider than the panel: what pushes it (as a `nowrap` line with its help sign did on `admin-ci` at 390 px in German, Q-UI-2374). */
+  const line = '<p class="note"><span class="nowrap" style="white-space: nowrap">Jedes Token Ihres eigenen CI liest ein Repository, das Sie hier bestimmen</span></p>';
+  const tabs = ['Overview', 'Issuers', 'Mappings', 'Tokens', 'Delegations', 'Provisioning', 'Accounts', 'Audit']
+    .map((t) => `<button class="tab" style="flex: none; inline-size: 120px">${t}</button>`)
+    .join('');
+  /** How far an element reaches past the panel's right edge (run in the page). */
+  const past = (page: Page, selector: string): Promise<number> =>
+    page.$eval(selector, (el) => {
+      const main = document.querySelector('main')!;
+      return el.getBoundingClientRect().right - (main.getBoundingClientRect().left + main.clientWidth);
+    });
+
+  test('R-UI-173 the panel that scrolls sideways names what pushes it, not an element a box between them scrolls or clips', async ({ page }) => {
+    // The tab strip scrolls its last tab and a box cuts its value, both further past the edge than the line that pushes the panel.
+    await check(page, `<nav class="tab-strip" style="display: flex; overflow-x: auto">${tabs}</nav>
+      <div class="cut" style="overflow: hidden"><span style="display: inline-block; inline-size: 700px">A value its box cuts</span></div>${line}`, panel);
+    const m = await page.evaluate(panelOverflow);
+    expect(await past(page, '.tab:last-child')).toBeGreaterThan(m.offender?.overflowX ?? Infinity);
+    expect(await past(page, '.cut > span')).toBeGreaterThan(m.offender?.overflowX ?? Infinity);
+    expect(panelSideways(m)).toEqual({
+      check: 'sideways',
+      what: 'p.note > span.nowrap',
+      text: '',
+      detail: expect.stringMatching(/^the content is \d+ px wider than the panel; its widest element reaches \d+ px past the edge$/),
+      count: 1,
+    });
+    // A box placed `absolute` escapes a box that clips below its containing block, and pushes the panel; one whose containing block
+    // clips is held.
+    const placed = (cut: string): string =>
+      `<div class="cut" style="overflow: hidden${cut}"><span class="placed" style="position: absolute; left: 0; inline-size: 800px">placed</span></div>${line}`;
+    await check(page, placed(''), panel);
+    expect(panelSideways(await page.evaluate(panelOverflow))?.what).toBe('div.cut > span.placed');
+    await check(page, placed('; position: relative'), panel);
+    expect(panelSideways(await page.evaluate(panelOverflow))?.what).toBe('p.note > span.nowrap');
+    // A panel that fits has no finding.
+    await check(page, '<p>fits</p>', panel);
+    expect(panelSideways(await page.evaluate(panelOverflow))).toBeNull();
   });
 });
 

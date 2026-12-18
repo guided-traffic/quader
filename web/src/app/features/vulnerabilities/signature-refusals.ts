@@ -200,7 +200,7 @@ export class SignatureRefusals {
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'artifact', label: $localize`:@@sig.refusals.col.artifact:Artifact`, width: '14rem', prefer: true },
     { id: 'repository', label: $localize`:@@sig.refusals.col.repository:Repository`, width: '13rem' },
-    { id: 'reason', label: $localize`:@@sig.refusals.col.reason:Reason`, width: '12rem' },
+    { id: 'reason', label: $localize`:@@sig.refusals.col.reason:Reason`, width: '12rem', stackLabel: false },
     { id: 'last', label: $localize`:@@sig.refusals.col.last:Last refusal` },
     {
       id: 'count',

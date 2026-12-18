@@ -61,6 +61,16 @@
   }
 }
 
+// In a card the bar gives up its room first, down to its least 3 rem, and only then the figure breaks between its words, beside the bar
+// on the field's line (Q-UI-2375): kept on one line, "100 % in 30 Tagen" ran 3 px past its card at 390 px in German. Moved under the bar
+// whole, the figure left the field's line without a word beside its name (`label-apart` at 1,024 px in English). A figure that fits keeps
+// its line, as before.
+.quader-data-table.stacked .meter-line .figure {
+  flex-shrink: 0;
+  max-inline-size: calc(100% - 3rem - var(--quader-space-2));
+  white-space: normal;
+}
+
 .mark {
   color: var(--quader-text-muted);
   white-space: nowrap;

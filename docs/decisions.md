@@ -20211,10 +20211,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1153 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1155 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1153 questions</summary>
+<summary>Q-UI: 1155 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21370,6 +21370,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2369](spec/api-and-ui.md#q-ui-2369--a-rows-quiet-action-stands-in-its-action-cell-on-the-system-pages-too) | A row's quiet action stands in its action cell on the system pages too | Decided by the development agent on 2026-12-18 | (a) The action in `td.actions`; the run in progress under the last run's outcome | — |
 | [Q-UI-2370](spec/api-and-ui.md#q-ui-2370--a-time-in-a-stacked-card-breaks-between-its-pieces) | A time in a stacked card breaks between its pieces | Decided by the development agent on 2026-12-18 | (a) In a card's value a time moves to the next line whole and breaks at its spaces only where it is longer than the column | — |
 | [Q-UI-2371](spec/api-and-ui.md#q-ui-2371--the-form-says-why-a-format-refuses-a-key-in-the-readers-language) | The form says why a format refuses a key in the reader's language | Decided by the development agent on 2026-12-18 | (a) A sentence of the UI per format that refuses keys, the server's for a format the switch does not name; shown under the key as it is typed and in the summary, never asked or sent | — |
+| [Q-UI-2374](spec/api-and-ui.md#q-ui-2374--the-render-check-sideways-names-what-pushes-the-panel-not-what-a-box-inside-it-holds) | The render check sideways names what pushes the panel, not what a box inside it holds | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) Leave out an element that a box between it and the panel scrolls or clips (`overflow-x` other than `visible`, a `clip-path: inset(…)`), a box placed `fixed` escaping every box and one placed `absolute` every box inside its containing block; of the furthest, the innermost | — |
+| [Q-UI-2375](spec/api-and-ui.md#q-ui-2375--the-render-check-card-overflow-measures-a-cards-content-against-its-frame) | The render check card-overflow measures a card's content against its frame | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) Each text node's boxes and each outermost unit of a card against its frame (the padding box of the body row), on both sides, more than 1 px; what a box inside the card scrolls, clips or places out of the flow left out; a row without a border is no card | — |
 | [Q-UI-2376](spec/api-and-ui.md#q-ui-2376--settle-of-the-renders-ends-its-quiet-only-when-no-timer-of-the-page-is-due-soon) | settle of the renders ends its quiet only when no timer of the page is due soon | Decided by the development agent on 2026-12-18 (package FIX-3) | (a) After the 400 ms, wait on while a timer of the document is due within 500 ms (`SOON_MS`) or overdue, or an idle callback waits; what it begins is waited for as any call | — |
 
 </details>

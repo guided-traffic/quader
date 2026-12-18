@@ -1156,6 +1156,14 @@ td.class-cell .material-icons {
       white-space: normal;
     }
 
+    // A cell a table keeps on one line (Q-UI-563: what never breaks declares no width) wraps between its words where its line is longer
+    // than its field's column of values, and keeps it where it fits; a piece that holds its own line (a status, a badge, a button, a
+    // time) moves to the next line whole (Q-UI-2375): kept whole, a download's "Versuch 2 von 5 · nächster in 3 Minuten" ran 10 px past
+    // its card at 390 px in German.
+    td[data-label] {
+      white-space: normal;
+    }
+
     // An item of a list of identifiers moves to the next line whole, and breaks inside itself only where it is longer than its field's
     // column of values (Q-UI-2348), as a value of running text does (Q-UI-1213).
     td[data-label] .id-item {

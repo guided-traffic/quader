@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
-import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, sidebarScroll, stackedFits } from './layout';
+import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, panelOverflow, panelSideways, sidebarScroll, stackedFits } from './layout';
 import { inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
@@ -43,10 +43,7 @@ export interface Shot {
    * its width (the scrollbars are shown, as on a desktop with a mouse).
    */
   readonly regions: readonly { readonly what: string; readonly overflowX: number }[];
-  /**
-   * When the panel scrolls sideways: the innermost element that reaches furthest past its right edge, hidden ones included (a
-   * closed section keeps its box), as a path of tags and classes, and by how far.
-   */
+  /** When the panel scrolls sideways: the element that pushes it past its right edge, and by how far (panelOverflow of layout.ts). */
   readonly offender: { readonly what: string; readonly overflowX: number } | null;
   /** The layout checks' defects in this picture (layout.ts, R-UI-170 to R-UI-174); measured in the light scheme only. */
   readonly findings: readonly LayoutFinding[];
@@ -275,31 +272,7 @@ async function shoot(
     height = Math.min(height + hidden, 16_000);
     await resizeAndSettle(page, { width: view.width, height });
   }
-  const measured = await page.evaluate(() => {
-    const main = document.querySelector('main');
-    const doc = document.scrollingElement;
-    const overflowX = Math.max(main ? main.scrollWidth - main.clientWidth : 0, doc ? doc.scrollWidth - doc.clientWidth : 0);
-    let offender: { what: string; overflowX: number } | null = null;
-    if (overflowX > 1 && main) {
-      const edge = main.getBoundingClientRect().left + main.clientWidth;
-      let best: { el: Element; over: number; depth: number } | null = null;
-      for (const el of Array.from(main.querySelectorAll('*'))) {
-        const over = Math.round(el.getBoundingClientRect().right - edge);
-        if (over <= 1) continue;
-        let depth = 0;
-        for (let e: Element | null = el; e && e !== main; e = e.parentElement) depth++;
-        if (!best || over > best.over || (over === best.over && depth > best.depth)) best = { el, over, depth };
-      }
-      if (best) {
-        const parts: string[] = [];
-        for (let e: Element | null = best.el; e && e !== main && parts.length < 4; e = e.parentElement) {
-          parts.unshift(e.tagName.toLowerCase() + Array.from(e.classList).slice(0, 2).map((c) => '.' + c).join(''));
-        }
-        offender = { what: parts.join(' > '), overflowX: best.over };
-      }
-    }
-    return { overflowX, offender };
-  });
+  const measured = await page.evaluate(panelOverflow);
   const regions = await page.evaluate(sidewaysRegions);
   for (const r of first) {
     const same = regions.find((g) => g.what === r.what);
@@ -317,15 +290,8 @@ async function shoot(
     debug(`checks: ${Date.now() - t0} ms`);
     // The page scrolls sideways at any width; a region inside it from 1024 px (at a phone's width a code block or a table that
     // cannot stack scrolls in its region by design).
-    if (measured.overflowX > 1) {
-      findings.push({
-        check: 'sideways',
-        what: measured.offender?.what ?? 'main',
-        text: '',
-        detail: `the content is ${measured.overflowX} px wider than the panel${measured.offender ? `; its widest element reaches ${measured.offender.overflowX} px past the edge` : ''}`,
-        count: 1,
-      });
-    }
+    const panel = panelSideways(measured);
+    if (panel) findings.push(panel);
     if (empty.window > 1) {
       findings.push({ check: 'empty-scroll', what: 'html', text: '', detail: `the window scrolls ${empty.window} px past the app, into an empty page`, count: 1 });
     }

@@ -10,7 +10,7 @@
 export interface LayoutFinding {
   /**
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
-   * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
+   * `empty-cell`, `cell-overflow`, `card-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
    * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`, `sidebar-scroll`,
    * `contrast` (contrast.ts).
@@ -1172,6 +1172,55 @@ export function layoutFindings(): LayoutFinding[] {
       );
   }
 
+  // ---- card-overflow: a stacked list's card whose text or unit reaches past its frame (R-UI-174, Q-UI-2375) ----------------------
+  // A card stands in the panel with room, so `sideways` does not see a value that runs past the card's frame, and `cell-overflow` leaves
+  // a stacked list out: a signing key's time stood past its card at 390 px in German (Q-UI-2370). Every line of a text and every unit a
+  // card holds stands inside its frame (the card's padding box), within 1 px, on both sides. What a box inside the card scrolls or clips
+  // is left out (the checks `clipped` and `cut`), and so is a box placed over the page; a row of one cell across the list (an opened
+  // row's expansion) has no frame and is no card. The element that reaches furthest is named, once per card.
+  for (const card of Array.from(
+    document.querySelectorAll<HTMLElement>('.quader-data-table.stacked table.data > tbody > tr'),
+  )) {
+    if (!shown(card)) continue;
+    const cs = getComputedStyle(card);
+    const box = card.getBoundingClientRect();
+    const frame = {
+      left: box.left + parseFloat(cs.borderLeftWidth),
+      right: box.right - parseFloat(cs.borderRightWidth),
+    };
+    if (frame.left === box.left && frame.right === box.right) continue;
+    /** Whether a box from `el` up to the card scrolls or clips what `el` holds, or is placed over the page. */
+    const held = (el: Element | null): boolean => {
+      for (let e = el; e && e !== card; e = e.parentElement) {
+        const s = getComputedStyle(e);
+        if (s.overflowX !== 'visible' || s.clipPath.startsWith('inset(') || positioned(e)) return true;
+      }
+      return false;
+    };
+    let worst: { el: Element; past: number; side: string; text: string } | null = null;
+    const measure = (el: Element, r: { left: number; right: number }, text: string): void => {
+      for (const [side, past] of [
+        ['left', frame.left - r.left],
+        ['right', r.right - frame.right],
+      ] as const)
+        if (past > 1 && (!worst || past > worst.past)) worst = { el, past, side, text };
+    };
+    const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement;
+      if (!/\S/.test(n.nodeValue ?? '') || !el || inIcon(el) || !shown(el) || held(el)) continue;
+      range.selectNodeContents(n);
+      for (const r of Array.from(range.getClientRects())) if (r.width > 0.5) measure(el, r, n.nodeValue ?? '');
+    }
+    for (const unit of Array.from(card.querySelectorAll(UNIT))) {
+      if (!outermost(unit) || !shown(unit) || positioned(unit) || held(unit.parentElement)) continue;
+      measure(unit, boxOf(unit), textOf(unit));
+    }
+    const found = worst as { el: Element; past: number; side: string; text: string } | null;
+    if (found)
+      add('card-overflow', found.el, found.text, `${Math.round(found.past)} px past the ${found.side} edge of its card's frame`);
+  }
+
   // ---- clipped: a text cut although there is room beside it (R-UI-173) ----------------------------------------------------
   // An element cut with an ellipsis, or a read-only field's value cut (an address, a command), where the box that holds it has the
   // room the whole text needs to the element's right, up to the next element on its line (a copy button); a field with its joined
@@ -2316,6 +2365,77 @@ export function emptyScroll(): { window: number; panel: number } {
   return {
     window: Math.max(0, doc.scrollHeight - doc.clientHeight),
     panel: Math.max(0, Math.round(panel)),
+  };
+}
+
+/** How far the content panel (or the page) scrolls sideways, and the element that pushes it past the panel's right edge (`panelOverflow`). */
+export interface PanelOverflow {
+  /** In CSS px; 0 where it does not. */
+  readonly overflowX: number;
+  /** The element as a path of up to four tags with their first two classes, and how far it reaches past the edge. */
+  readonly offender: { readonly what: string; readonly overflowX: number } | null;
+}
+
+/**
+ * `sideways` of the panel (R-UI-173; run in the page, in the window the picture shows): how far the content panel (`main`) or the page
+ * scrolls sideways, and when it does, its offender: the innermost element that reaches furthest past the panel's right edge, hidden
+ * ones included (a closed section keeps its box). An element a box between it and the panel scrolls or clips (an `overflow-x` other
+ * than `visible`, a `clip-path: inset(…)`) pushes nothing: that box holds it, and is measured itself. An element placed `fixed`, or
+ * `absolute` below its containing block, escapes the boxes it passes on the way there (Q-UI-2374: the tab strip of `admin-ci` at 390 px
+ * in German was named, whose last tab scrolls inside it, where a `nowrap` line with its help sign pushed the panel).
+ */
+export function panelOverflow(): PanelOverflow {
+  const main = document.querySelector('main');
+  const doc = document.scrollingElement;
+  const overflowX = Math.max(main ? main.scrollWidth - main.clientWidth : 0, doc ? doc.scrollWidth - doc.clientWidth : 0);
+  if (overflowX <= 1 || !main) return { overflowX, offender: null };
+  /** Whether a box between the element and the panel scrolls or clips it. */
+  const held = (el: Element): boolean => {
+    let s = getComputedStyle(el);
+    if (s.position === 'fixed') return false;
+    // Placed `absolute`, it escapes every box until its containing block, the nearest that is positioned.
+    let free = s.position === 'absolute';
+    for (let e = el.parentElement; e && e !== main; e = e.parentElement) {
+      s = getComputedStyle(e);
+      if (free && s.position !== 'static') free = false;
+      if (!free && (s.overflowX !== 'visible' || s.clipPath.startsWith('inset('))) return true;
+      if (s.position === 'fixed') return false;
+      if (s.position === 'absolute') free = true;
+    }
+    return false;
+  };
+  const edge = main.getBoundingClientRect().left + main.clientWidth;
+  let best: { el: Element; over: number; depth: number } | null = null;
+  for (const el of Array.from(main.querySelectorAll('*'))) {
+    const over = Math.round(el.getBoundingClientRect().right - edge);
+    if (over <= 1 || (best && over < best.over) || held(el)) continue;
+    let depth = 0;
+    for (let e: Element | null = el; e && e !== main; e = e.parentElement) depth++;
+    if (!best || over > best.over || depth > best.depth) best = { el, over, depth };
+  }
+  if (!best) return { overflowX, offender: null };
+  const parts: string[] = [];
+  for (let e: Element | null = best.el; e && e !== main && parts.length < 4; e = e.parentElement) {
+    parts.unshift(
+      e.tagName.toLowerCase() +
+        Array.from(e.classList)
+          .slice(0, 2)
+          .map((c) => '.' + c)
+          .join(''),
+    );
+  }
+  return { overflowX, offender: { what: parts.join(' > '), overflowX: best.over } };
+}
+
+/** The finding `sideways` of a panel or a page that scrolls sideways (`panelOverflow`), as the render reports it; null where neither does. */
+export function panelSideways(m: PanelOverflow): LayoutFinding | null {
+  if (m.overflowX <= 1) return null;
+  return {
+    check: 'sideways',
+    what: m.offender?.what ?? 'main',
+    text: '',
+    detail: `the content is ${m.overflowX} px wider than the panel${m.offender ? `; its widest element reaches ${m.offender.overflowX} px past the edge` : ''}`,
+    count: 1,
   };
 }
 

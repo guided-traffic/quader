@@ -10529,7 +10529,11 @@ Acceptance criteria:
   wide as its field passes; a menu of 160 px at x 300 in a window of 390 px is found, flipped to x 214 it passes; a table of 900 px in a
   dialog's body is found at 1,024 px and, as a data table that does not stack, at 390 px (Q-UI-2191), a code block that scrolls a long
   command there is allowed as in a page; the line of facts as it was before 2026-11-19 is found with its second line cut, the app's
-  stylesheet passes; a text cut with an ellipsis or in a region that scrolls is not `cut`'s, the same text cut bare is.
+  stylesheet passes; a text cut with an ellipsis or in a region that scrolls is not `cut`'s, the same text cut bare is. A panel that
+  scrolls sideways names the `nowrap` line that pushes it, not a tab strip's last tab or a span a box clips, though both reach further,
+  and names a span placed `absolute` out of a box that clips it (`R-UI-173 the panel that scrolls sideways names what pushes it, not an
+  element a box between them scrolls or clips`,
+  [Q-UI-2374](#q-ui-2374--the-render-check-sideways-names-what-pushes-the-panel-not-what-a-box-inside-it-holds)).
 - Unit (`tab-strip.spec.ts`): a strip whose tabs fit keeps their padding and shows no fade; one whose tabs fit only closer together
   takes them closer and shows none; a wider one shows a fade at each edge beyond which tabs lie and
   a click on it scrolls by the strip's width less the fades; the current tab and a focused tab are scrolled clear of the fades;
@@ -10592,7 +10596,10 @@ renders, 2026-11-18).
   ([Q-UI-763](#q-ui-763--a-meter-in-a-stacked-row-is-a-line-of-its-own-name-bar-and-figure-on-one-line)). A time that a table keeps on one
   line moves to the next line whole, and breaks between its date, its time of day and its weekday only where it is longer than its value's
   column
-  ([Q-UI-2370](#q-ui-2370--a-time-in-a-stacked-card-breaks-between-its-pieces)).
+  ([Q-UI-2370](#q-ui-2370--a-time-in-a-stacked-card-breaks-between-its-pieces)); a cell a table keeps on one line wraps between its words
+  in a card where it is longer than its column of values. Every text and every control of a card stands inside its frame (the check
+  `card-overflow`,
+  [Q-UI-2375](#q-ui-2375--the-render-check-card-overflow-measures-a-cards-content-against-its-frame)).
 - The cards of one line are as high as the highest, their lines at the top. A card is one unit: hover and the keyboard's focus in it give
   it the fill and the accent frame, and its cells stay clear; a row of a table keeps the fill of each cell. Each cell's own fill left the
   gaps between a block's lines bare, so the block stood in stripes ([Q-UI-2272](#q-ui-2272--a-stacked-row-is-one-hover-unit),
@@ -10644,6 +10651,11 @@ Acceptance criteria:
   over its figure is found`, `make ui-layout-test`). A link of two lines in a stacked cell starts on its column's name's line; on its last
   line's baseline the fixture names `label-apart` (`R-UI-174 a stacked row's link of two lines starts on its column's name's line; on its
   last line's baseline it is found`, `make ui-layout-test`).
+- The render run's report names no `card-overflow` finding. The signing key's German time kept on one line, as before Q-UI-2370, is found
+  past the right edge of its card's frame, and not with the shared rule, nor inside a box that clips it, nor in a row of one cell across
+  the list; a download's progress in a cell its table keeps on one line wraps in its card, and kept on one line there too it is found
+  (`R-UI-174 a value that runs past its card's frame is found; one its box cuts and a row without a frame are not; a cell kept on one line
+  wraps in a card`, `make ui-layout-test`).
 - The render run's report names no `sideways` finding of a data table at 390 px: below 1,024 px the check names a region that scrolls
   a table no document holds, in the page and in an overlay (`R-UI-174 a data table that scrolls in its region at 390 px is found; a
   README's table, a code block and a table that fits are not`, `make ui-layout-test`, Q-UI-2191).
@@ -43790,6 +43802,52 @@ Context: `refusedKeysReason` is the server's English sentence (Q-API-612); the f
 
 **Choice:** (a). The set's form refuses such a key in each of its three fields alike. **Applied in the spec:** R-UI-086.
 
+### Q-UI-2374 · The render check sideways names what pushes the panel, not what a box inside it holds
+
+Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
+objects. Built: `panelOverflow` and `panelSideways` of [layout.ts](../../web/e2e/renders/layout.ts), which
+[render.spec.ts](../../web/e2e/renders/render.spec.ts) reads; the fixture "the panel that scrolls sideways" of
+[layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (Chromium, Firefox and WebKit, under a second each).
+
+Context: when the panel scrolls sideways, the finding names the element that reaches furthest past its right edge, so that the reader
+knows what to shorten. It took every element of the panel, also one inside a box that scrolls or clips sideways, whose width never
+reaches the panel: a CI page in German at 390 px named the last tab of its tab strip, which scrolls by itself, and the `nowrap` line
+that pushed the panel went unnamed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave out an element that a box between it and the panel scrolls or clips (`overflow-x` other than `visible`, a `clip-path: inset(…)`), a box placed `fixed` escaping every box and one placed `absolute` every box inside its containing block; of the furthest, the innermost (chosen) | Names the element whose width is the panel's, the one a person finds by scrolling | A box that clips by `contain: paint` or by a clip path of another shape is not taken as one |
+| (b) Name the panel's widest child | One element to look at | Names a section, not the line in it |
+| (c) Keep the furthest element and name the box that holds it as well | Nothing left out | Two names, and the first is still the wrong one |
+
+**Choice:** (a). **Applied in the spec:** R-UI-173.
+
+### Q-UI-2375 · The render check card-overflow measures a card's content against its frame
+
+Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
+objects. Built: `card-overflow` in `layoutFindings` of [layout.ts](../../web/e2e/renders/layout.ts); the fixture "a value that runs past
+its card's frame" of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (Chromium, Firefox and WebKit, under a second
+each).
+
+Context: a signing key's "14.12.2026 23:38:36 (Mo.)" stood 7 px past its card's frame at 390 px in German (Q-UI-2370), and no check
+saw it: the card stands in the panel with room, so the panel did not scroll (`sideways`); `cell-overflow` measures a table that stands
+as a table, and `cut` a box that clips. The narrow renders of every screen (390 px: 6,445 pictures in English, 4,493 in German) found it
+in German only, in three places, and the renders of those screens at every width found Signatures at 1,024 and 1,440 px as well:
+
+| Screen | Element | Past the frame | Fixed by |
+|---|---|---|---|
+| A remote's **Downloads**, its states `queue`, `syncs` and `failure` | a download's progress line "Versuch 2 von 5 · nächster in 3 Minuten" (`td.keep`) | 10 px | the shared rule: a cell a table keeps on one line wraps between its words in a card where it is longer than its column of values ([_list-screens.scss](../../web/src/styles/_list-screens.scss)) |
+| **Storage** of the settings, every state, and the storage assistant | the scrub's coverage "100 % in 30 Tagen" beside its bar (`.meter-line .figure`) | 3 px | the page's own rule: in a card the bar gives up its room first, down to 3 rem, and only then the figure breaks between its words ([storage-sections.scss](../../web/src/app/features/settings/storage/storage-sections.scss)) |
+| **Signatures** of the security audit, every state, at 390, 1,024 and 1,440 px (its list stacks at each in German) | a refused download's reason "Signierer nicht akzeptiert", "Keine Herausgebersignatur" (`.fstatus-main`), a status that keeps its line (R-UI-171) | 6 to 12 px | the screen: the reason says itself, so in a card it takes the card's line without its column's name (`stackLabel: false`, [signature-refusals.ts](../../web/src/app/features/vulnerabilities/signature-refusals.ts)); the card's head stays open, H-4161 |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each text node's boxes and each outermost unit of a card against its frame (the padding box of the body row), on both sides, more than 1 px; what a box inside the card scrolls, clips or places out of the flow left out; a row without a border is no card (chosen) | The frame is the edge a reader sees; the same measurement as `cell-overflow`'s, which already reads text nodes so that a word past its element's box is found | A value that runs into the next field's room inside the frame is not seen (`name-over` sees one that runs into its name) |
+| (b) Against the card's content box, inside its padding | Stricter | A value a pixel or two into the padding is a finding no reader sees |
+| (c) Widen `sideways` to the card | No check more | Its name says the page scrolls; a card scrolls nothing |
+
+**Choice:** (a). **Applied in the spec:** R-UI-174.
+
 ### Q-UI-2376 · settle of the renders ends its quiet only when no timer of the page is due soon
 
 Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
@@ -43812,6 +43870,19 @@ the old `settle` ended there in 10 of 10 runs in each of the three engines.
 describes it.
 
 ## What this does not cover
+
+### H-4161 · A card's head gives a long action the room of its name
+
+Stage: R-UI-174, the card's head (the row's name, its actions at the head's end,
+[Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side)); seen on **Signatures** of the security audit in
+German at 390, 1,024 and 1,440 px, where the list of refused downloads stacks at every width
+([signature-refusals.ts](../../web/src/app/features/vulnerabilities/signature-refusals.ts)). The row's one action, a button that keeps its
+label on one line, **Für dieses Repository freigeben**, takes most of the head's line; the artifact's name and path beside it break between
+nearly every letter, and a piece without a break ("releases/customer-", "Acme.Logging.Abstractions") runs under the button. No check
+measures it: the name stays inside the card's frame (`card-overflow`), and an overlap is left to the eye
+([Q-UI-1060](#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye)). Live in German; in
+English at 390 px the name is as narrow and reaches the button without running under it. What would end it: a head that moves an action wider than a share of the card to a line of its own under the
+name, or a check of two boxes of a card's head that overlap.
 
 ### H-4090 · The roles of a list shown as cards are measured in Chromium only
 
