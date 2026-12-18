@@ -443,6 +443,17 @@ type Exposure struct {
 	// endpoint's view: the ceiling decides a path without a package on the
 	// repository, exposed when an enabled rule of it is (endpoints.md Q-EP-115).
 	Documents bool
+	// RepositoryPaths reports whether a path without a package is an answer for
+	// the repository as a whole that names nothing it holds (Go's relayed
+	// checksum database): the ceiling decides it on the repository, as it decides
+	// a cut document (endpoints.md Q-EP-118). Nil: no such path.
+	RepositoryPaths func(path string) bool
+}
+
+// narrows reports whether the exposure declares a dimension a rule narrows or a
+// path the ceiling decides on the repository.
+func (x Exposure) narrows() bool {
+	return x.Packages || x.Versions || x.Tags || len(x.Whole) > 0 || x.Documents || x.RepositoryPaths != nil
 }
 
 // Rewrite is one rule of a rewrite of a name: Pattern is a regular expression anchored at both ends that Go's regexp and PostgreSQL
@@ -785,7 +796,7 @@ func check(e Entry) error {
 		return fmt.Errorf("%q declares the registry root and has protocol base path %q, not %q", e.ID, e.ProtocolBasePath, RegistryRootBasePath)
 	case e.Exposure.Versions && e.Exposure.Versioning == nil:
 		return fmt.Errorf("%q exposes versions and has no versioning", e.ID)
-	case !e.Exposure.Exposable && (e.Exposure.Packages || e.Exposure.Versions || e.Exposure.Tags || len(e.Exposure.Whole) > 0 || e.Exposure.Documents):
+	case !e.Exposure.Exposable && e.Exposure.narrows():
 		return fmt.Errorf("%q narrows exposure dimensions and is not exposable", e.ID)
 	case e.SystemOnly && (e.Supports(Remote) || e.Supports(Virtual)):
 		return fmt.Errorf("%q is system only and declares the class remote or virtual: only the product writes its repository (R-CLAMAV-001)", e.ID)

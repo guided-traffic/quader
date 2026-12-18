@@ -60,7 +60,7 @@ func NewRepositoryExposure(reg *catalog.Registry, repo ExposedRepository, rules 
 			}
 			return nil, fmt.Errorf("the exposure rule %q is refused: %s", in.Name, strings.Join(msgs, "; "))
 		}
-		cr, err := compileRule(fmt.Sprintf("rule-%d", i), in.Name, 1, in.Enabled, dimsOf(in), namesIn(reg, repo.Format), pathFoldIn(reg, repo.Format))
+		cr, err := compileRule(fmt.Sprintf("rule-%d", i), in.Name, 1, in.Enabled, dimsOf(in), ruleFormatIn(reg, repo.Format))
 		if err != nil {
 			return nil, fmt.Errorf("the exposure rule %q: %w", in.Name, err)
 		}

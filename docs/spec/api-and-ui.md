@@ -1873,8 +1873,8 @@ remain as their owners define them.)
   `downloadCount`, `createdAt`, `updatedAt`, `repositories` and `latestVersion` computed from those, in the list, in
   the package summary and in the version list. The patterns of the caller's grants, token scope and endpoint and the
   repository's own are compiled into the statements, which return only what the caller may read (Q-API-489). Where the
-  decision point decides versions one by one in Go instead (an exposure rule with a version range or without pre-releases,
-  a CI token), a request that would need more than 200 000 of them answers `400` and asks for a narrower filter; it never
+  decision point decides versions one by one in Go instead (an exposure rule with a version range or without pre-releases on a
+  format with the versions dimension, R-EP-012 Q-EP-117, a CI token), a request that would need more than 200 000 of them answers `400` and asks for a narrower filter; it never
   answers a partial set. On an
   endpoint with exposure rules (R-EP-014) the same rule applies to the exposed packages and versions, and a
   dist-tag in the `metadata` names a version only when the caller may read it. A version of a name that the

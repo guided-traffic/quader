@@ -99,22 +99,30 @@ func TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk(t *testing.T) {
 	}
 }
 
-// TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersOnlyLookups states what the relay does on an endpoint with exposure rules today
-// (formats/go.md H-4187): supported and latest name no module, and the decision point hides a path without a package of a format with
-// package names from every rule (R-EP-013), so they answer the 404 of a missing resource before the remote is asked, where the default
-// endpoint relays them; a lookup names its module and is relayed where a rule exposes the module. Milliseconds; one lookup line of the
-// test database.
-func TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersOnlyLookups(t *testing.T) {
+// TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint: on an endpoint with exposure rules that serves the remote, the relay
+// answers `supported`, `latest` and the tiles as on the default endpoint, since they name no module and the decision point decides them
+// on the repository (formats/go.md R-GO-014, endpoints.md Q-EP-118): `supported` stays 200, and 403 for a database the remote does not
+// relay, never the 404 that would send the go command to the database itself (Q-GO-44). A lookup is decided on its module: an exposed
+// one is relayed, a hidden one answers 404 without a query. An endpoint whose only rule is disabled serves nothing of the repository,
+// the relay's paths included, as a missing repository. Milliseconds; two lookup lines and two tiles of the test database.
+func TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint(t *testing.T) {
 	l := newFakeLog(t)
 	l.hold("git.example.com/acme/lib", "v1.0.0", "h1:zip", "h1:mod")
-	up := &formattest.MemRemote{Queries: l.query}
-	o := hostOptions()
-	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
-	o.Document = map[string]any{"go": map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/"}}
-	h := formattest.NewHost(New(), o)
+	l.hold("git.example.com/acme/tool", "v1.0.0", "h1:zip2", "h1:mod2")
 	db := "sumdb/" + l.name + "/"
 	lookup := db + "lookup/git.example.com/acme/lib@v1.0.0"
-	serve := func(p string, status int) {
+	host := func(t *testing.T, enabled bool) (*formattest.Host, *formattest.MemRemote) {
+		t.Helper()
+		up := &formattest.MemRemote{Queries: l.query}
+		o := hostOptions()
+		o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
+		o.Document = map[string]any{"go": map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/"}}
+		h := formattest.NewHost(New(), o)
+		h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true},
+			authz.ExposureRuleInput{Name: "lib", Enabled: enabled, Packages: authz.PatternLists{Include: []string{"git.example.com/acme/lib"}}})
+		return h, up
+	}
+	serve := func(t *testing.T, h *formattest.Host, p string, status int) *formattest.Response {
 		t.Helper()
 		res, err := h.Serve(t.Context(), http.MethodGet, p, nil, false)
 		if err != nil {
@@ -123,18 +131,30 @@ func TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersOnlyLookups(t *testing.T) 
 		if res.Code != status {
 			t.Errorf("%s = %d %q, want %d", p, res.Code, res.Body, status)
 		}
+		return res
 	}
-	for _, p := range []string{db + "supported", db + "latest", lookup} {
-		serve(p, http.StatusOK) // the default endpoint relays them
-	}
-	asked := len(up.Asked())
-	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true},
-		authz.ExposureRuleInput{Name: "lib", Enabled: true, Packages: authz.PatternLists{Include: []string{"git.example.com/acme/lib"}}})
-	for _, p := range []string{db + "supported", db + "latest"} {
-		serve(p, http.StatusNotFound)
-	}
-	serve(lookup, http.StatusOK)
-	if got, want := up.Asked()[asked:], []string{"query " + lookup}; !slices.Equal(got, want) {
-		t.Errorf("on the endpoint with rules the remote was asked %q, want %q", got, want)
-	}
+	t.Run("an endpoint that serves the remote", func(t *testing.T) {
+		h, up := host(t, true)
+		// The lookup comes first: the test database holds a record once it is looked up, so the tiles below exist.
+		for _, p := range []string{lookup, db + "supported", db + "latest", db + "tile/8/0/000.p/1", db + "tile/8/data/000.p/1"} {
+			serve(t, h, p, http.StatusOK)
+		}
+		serve(t, h, db+"lookup/git.example.com/acme/tool@v1.0.0", http.StatusNotFound)
+		if res := serve(t, h, "sumdb/sum.golang.org/supported", http.StatusForbidden); !strings.HasPrefix(res.Body.String(), errs.CodeGoSumDBNotRelayed+": ") {
+			t.Errorf("another database's supported: %q", res.Body)
+		}
+		want := []string{"query " + lookup, "query " + db + "latest", "query " + db + "latest", "query " + db + "tile/8/0/000.p/1", "query " + db + "tile/8/data/000.p/1"}
+		if got := up.Asked(); !slices.Equal(got, want) {
+			t.Errorf("the remote was asked %q, want %q", got, want)
+		}
+	})
+	t.Run("an endpoint whose only rule is disabled", func(t *testing.T) {
+		h, up := host(t, false)
+		for _, p := range []string{db + "supported", db + "latest", db + "tile/8/0/000.p/1", lookup} {
+			serve(t, h, p, http.StatusNotFound)
+		}
+		if got := up.Asked(); len(got) != 0 {
+			t.Errorf("the remote was asked %q", got)
+		}
+	})
 }

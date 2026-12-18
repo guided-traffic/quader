@@ -14858,6 +14858,32 @@ generation per root built by the job, as Debian's: a second signed generation an
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-012, Q-ARCH-1360; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-019,
 R-RPM-029, Q-RPM-98, Q-RPM-99, H-4182, H-4188; [spec/endpoints.md](spec/endpoints.md) R-EP-018.
 
+### ADR-726 · The format contract gains the paths an endpoint decides on the repository
+
+**Status:** Decided by the development agent on 2026-12-18, building package EP-FIX
+([Q-EP-118](spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)). An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** Go's relay of the checksum database answers `supported`, `latest` and the tiles, which name no module. The ceiling hid every
+path without a package of a format with package names that cuts no document (ADR-722), so an endpoint with exposure rules answered them
+`404`, and the go command reads `404` to `supported` as leave to ask the public database itself, past Quader.
+
+**Decision.** `ExposureDimensions` gains `RepositoryPaths func(path string) bool`: the paths without a package that are an answer for the
+repository as a whole and name nothing it holds. `Register` copies it into `catalog.Exposure`, the catalog refuses it on a format that is
+not exposable, and `itemOf` decides such a path as a coordinate of the repository, in the decision, its explanation and the kit. Go
+declares its relay's three answers (`ofRepository`); a lookup names its module and is decided on it.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field twice (the contract's and the catalog's). No other format
+changes. The grants still decide such a path on itself, so a caller whose grants name packages reads none of the three on any endpoint
+([formats/go.md](spec/formats/go.md) H-4190). No migration, no API field.
+
+**Alternatives considered.** Go declaring `Documents`: that field says the format cuts every document without a package, and a later Go
+path that lists modules would be exposed unseen (Q-EP-118 (b)). The relay authorizing the three as a coordinate of the repository:
+check-exposure of the path would say hidden while the request is served (Q-EP-118 (c)).
+
+**Spec:** [spec/endpoints.md](spec/endpoints.md) R-EP-012, R-EP-013, R-EP-018, Q-EP-118; [spec/formats/go.md](spec/formats/go.md)
+R-GO-014, R-GO-021; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17402,10 +17428,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-69 questions on [spec/endpoints.md](spec/endpoints.md).
+71 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 69 questions</summary>
+<summary>Q-EP: 71 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17478,6 +17504,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-113](spec/endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login) | An endpoint that names no page answers without the link and offers no browser login | Decided by the development agent on 2026-12-15 (package LO-140) | (a) Leave each link out; the logins whose approval is a page answer as where they are off | — |
 | [Q-EP-114](spec/endpoints.md#q-ep-114--the-list-of-endpoints-names-the-web-interface-an-endpoints-links-name) | The list of endpoints names the web interface an endpoint's links name | Decided by the development agent on 2026-12-16 (package LO-141) | (a) `uiBaseUrl`: the origin, or `null` where `ui_base_url` is `""`; the default endpoint its own base URL | — |
 | [Q-EP-115](spec/endpoints.md#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts) | A format declares the classes an endpoint exposes whole and the documents it cuts | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) Two fields of `ExposureDimensions`, carried into `catalog.Exposure`: `Whole`, the classes a rule may not narrow, each with its reason, refused at the save and at the journal's replay; `Documents`, which makes the ceiling decide a path without a package as the repository's | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
+| [Q-EP-117](spec/endpoints.md#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version) | A rule of a format without the versions dimension refuses no version | Decided by the development agent on 2026-12-18 (package EP-FIX) | (a) `prereleases` counts only on a format with the versions dimension; elsewhere a rule narrows by package and path | — |
+| [Q-EP-118](spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository) | A path that names nothing the repository holds is decided on the repository | Decided by the development agent on 2026-12-18 (package EP-FIX) | (a) A predicate of the exposure adapter, `ExposureDimensions.RepositoryPaths`, carried into `catalog.Exposure`: the ceiling decides a path without a package it names as the repository's | [ADR-726](#adr-726--the-format-contract-gains-the-paths-an-endpoint-decides-on-the-repository) |
 
 </details>
 

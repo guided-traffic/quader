@@ -201,12 +201,24 @@ request ─► edge.SubjectFrom (Subject.Endpoint) ─► DecideOn / ReadableOn 
 - **Before everything that depends on the repository.** `evaluate` runs the ceiling right after the anonymous gate and
   before the repository lookup and the virtual gate, for every action; a write is
   refused as read-only before a read is refused as hidden (Q-EP-21). So a missing repository and a hidden one give the same `404`, for every subject, `content:bypass` included.
-- **Matching** (`compiledRule.evaluate`): package, path, version globs, range, pre-release and tag, in that order; a
-  repository-level coordinate passes any enabled rule; an exclude wins inside a rule only; a version without the format's
-  `catalog.Versioning` is refused (fail closed); a path of a format with package names that carries no package is refused
-  as `package_excluded` (Q-EP-59), except on a format whose `catalog.Exposure.Documents` says it cuts every such document to
-  the view (RPM): `itemOf` decides that path as the repository's (Q-EP-115). Package patterns are folded with the format's
-  name rule (`catalog.Names`), like the grants and the token scopes.
+- **Matching** (`compiledRule.evaluate`): package, path, version globs, range, pre-release and tag, in that order; an
+  exclude wins inside a rule only. `compileRule` takes the format's name rule, path fold and versions dimension
+  (`ruleFormat`); without the versions dimension `prereleases` compiles to true, so a rule refuses no version there (apk,
+  ClamAV, Q-EP-117), in `evaluate` and the row compiler alike. A version list without the format's `catalog.Versioning`
+  refuses every version (fail closed). Package patterns are folded with `catalog.Names`, like the grants and the token
+  scopes. `itemOf` and `evaluate` decide a coordinate on:
+
+  ```mermaid
+  flowchart LR
+    C[coordinate] --> P{package?}
+    P -- yes --> I[the package: its path, version, tag]
+    P -- "no, no path" --> A
+    P -- "no, a path" --> R{"Documents (RPM, Q-EP-115) or<br/>RepositoryPaths names the path (Go relay, Q-EP-118)?"}
+    R -- yes --> A[the repository: any enabled rule]
+    R -- no --> N{package names?}
+    N -- yes --> X[package_excluded, Q-EP-59]
+    N -- no --> Q[the path: the paths dimension]
+  ```
 - **Raw paths** (R-EP-014). `/files/` and the items API hand the ceiling the package and the version the format gives a path
   (`files.Service.locate`, a listing through the `authz.Classifier` of `PathsAllowedOn`, the items operations' shared step
   through `files.Service.Classified`), so an npm tarball is decided by the rule's packages, versions, range and pre-release

@@ -43,6 +43,9 @@ func TestR_REPO_003_RegisterRefusesAMalformedEntry(t *testing.T) {
 		"dimensions, not exposable":  {Facts: Facts{ID: "nodim", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath}, Exposure: Exposure{Tags: true}},
 		"whole class, not exposable": {Facts: Facts{ID: "nowhole", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath}, Exposure: Exposure{Whole: map[Class]string{Local: "r"}}},
 		"documents, not exposable":   {Facts: Facts{ID: "nodocs", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath}, Exposure: Exposure{Documents: true}},
+		"repository paths, not exposable": {
+			Facts: Facts{ID: "norepopaths", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath}, Exposure: Exposure{RepositoryPaths: func(string) bool { return true }},
+		},
 		// R-AUTHZ-018: an ownership default needs package names and is enforce or off.
 		"an ownership default without package names": {Facts: Facts{ID: "noown", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath, OwnershipDefault: OwnershipEnforce}},
 		"an ownership default out of the set":        {Facts: Facts{ID: "badown", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, OwnershipDefault: "sometimes"}, Names: lower{}},

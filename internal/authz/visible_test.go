@@ -164,7 +164,7 @@ func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
 				}
 				// A path pattern of a format that states no rule for its documents' paths, where no exposure rule hides the
 				// repository first.
-				return k == "defs" && (sub == "bob" || sub == "scoped meta") && (ep == "" || ep == "default")
+				return k == "defs" && (sub == "bob" || sub == "scoped meta") && ep != "customers"
 			},
 		})
 	})
@@ -180,6 +180,7 @@ func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
 //	nu       local NuGet-like: names and patterns fold to lower case, paths compare in lower case
 //	hub      remote of an upstream whose names have two spellings; ghcr of one that has one
 //	apt      no package document: a path pattern meets no path; defs the same without the rules of the document's path
+//	hub, defs  formats without the versions dimension, each with a rule on partners that holds prereleases false
 func compiledRowsFixture() *fixture {
 	f := newFixture().
 		repo("npm-a", "local", "npm", "").
@@ -212,7 +213,10 @@ func compiledRowsFixture() *fixture {
 		Packages: PatternLists{Include: []string{"@a/*", "a\\*b"}}, Versions: VersionLists{Include: []string{"1.*"}, Exclude: []string{"1.0.*"}}, Prereleases: true,
 	}})
 	f.exposure(ruleDef{endpoint: "partners", name: "acme-docs", repo: "nu", dims: ruleDims{Paths: PatternLists{Include: []string{"acme.*/**"}}, Prereleases: true}})
-	f.exposure(ruleDef{endpoint: "partners", name: "short", repo: "hub", dims: ruleDims{Packages: PatternLists{Include: []string{"busybox"}}, Prereleases: true}})
+	// A rule of a format without the versions dimension (img, defs) holds prereleases false, the one value the API takes there, and
+	// refuses no version (Q-EP-117).
+	f.exposure(ruleDef{endpoint: "partners", name: "short", repo: "hub", dims: ruleDims{Packages: PatternLists{Include: []string{"busybox"}}}})
+	f.exposure(ruleDef{endpoint: "partners", name: "defs", repo: "defs", dims: ruleDims{}})
 	f.exposure(ruleDef{endpoint: "partners", name: "through", repo: "npm-v", dims: ruleDims{Packages: PatternLists{Include: []string{"@acme/**"}}, Prereleases: true}})
 	f.exposure(ruleDef{endpoint: "partners", name: "pub", repo: "npm-pub", dims: ruleDims{Prereleases: true}})
 	f.exposure(ruleDef{endpoint: "partners", name: "off", repo: "npm-pub", disabled: true, dims: ruleDims{Prereleases: true}})

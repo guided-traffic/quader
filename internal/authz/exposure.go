@@ -99,13 +99,15 @@ type ruleDims struct {
 
 // compiledRule is a rule as the ceiling evaluates it.
 type compiledRule struct {
-	id, name    string
-	revision    int64
-	enabled     bool
-	packages    globSet
-	paths       globSet
-	versions    globSet
-	vrange      string
+	id, name string
+	revision int64
+	enabled  bool
+	packages globSet
+	paths    globSet
+	versions globSet
+	vrange   string
+	// prereleases admits pre-releases; true for a rule of a format without the
+	// versions dimension, which no rule of it can narrow (Q-EP-117).
 	prereleases bool
 	tags        globSet
 	// constrainsVersions is true when the versions dimension or the pre-release
@@ -150,15 +152,30 @@ func decodeDims(packages, paths, versions string, prereleases bool, tags string)
 	return d, nil
 }
 
-// compileRule compiles the dimensions of one rule with the name rule of the
-// repository's format (R-AUTHZ-005) and its paths with the case fold of a format with lower-case paths (Q-AUTHZ-254).
-func compileRule(id, name string, revision int64, enabled bool, d ruleDims, names, pathFold catalog.Names) (*compiledRule, error) {
-	r := &compiledRule{id: id, name: name, revision: revision, enabled: enabled, prereleases: d.Prereleases}
+// ruleFormat is what the compilation of a rule takes from its repository's format: the name rule (R-AUTHZ-005), the case fold of a
+// format with lower-case paths (Q-AUTHZ-254) and whether its rules narrow versions.
+type ruleFormat struct {
+	names, pathFold catalog.Names
+	versions        bool
+}
+
+// ruleFormatIn is the ruleFormat of a format of the catalog; a format the catalog does not know has none of the three.
+func ruleFormatIn(reg *catalog.Registry, format string) ruleFormat {
+	e, _ := reg.Lookup(format)
+	return ruleFormat{names: e.Names, pathFold: pathFoldIn(reg, format), versions: e.Exposure.Versions}
+}
+
+// compileRule compiles the dimensions of one rule for its repository's format. A rule of a format without the versions dimension
+// never refuses on a version (endpoints.md Q-EP-117): the format cannot narrow versions (a rule that would is refused with 422
+// dimension_not_supported), so the stored default prereleases false constrains nothing there, and its rules expose what their
+// packages and paths name, every version of it.
+func compileRule(id, name string, revision int64, enabled bool, d ruleDims, f ruleFormat) (*compiledRule, error) {
+	r := &compiledRule{id: id, name: name, revision: revision, enabled: enabled, prereleases: d.Prereleases || !f.versions}
 	var err error
-	if r.packages, err = compileSet(dimPackage, d.Packages.Include, d.Packages.Exclude, names); err != nil {
+	if r.packages, err = compileSet(dimPackage, d.Packages.Include, d.Packages.Exclude, f.names); err != nil {
 		return nil, fmt.Errorf("packages: %w", err)
 	}
-	if r.paths, err = compileSet(dimPath, d.Paths.Include, d.Paths.Exclude, pathFold); err != nil {
+	if r.paths, err = compileSet(dimPath, d.Paths.Include, d.Paths.Exclude, f.pathFold); err != nil {
 		return nil, fmt.Errorf("paths: %w", err)
 	}
 	// Versions and tags are names: the package-name glob without case folding.
@@ -171,7 +188,7 @@ func compileRule(id, name string, revision int64, enabled bool, d ruleDims, name
 	if d.Versions.Range != nil {
 		r.vrange = *d.Versions.Range
 	}
-	r.constrainsVersions = len(d.Versions.Include)+len(d.Versions.Exclude) > 0 || r.vrange != "" || !d.Prereleases
+	r.constrainsVersions = len(d.Versions.Include)+len(d.Versions.Exclude) > 0 || r.vrange != "" || !r.prereleases
 	return r, nil
 }
 
@@ -189,7 +206,7 @@ func buildExposure(rows []q.EndpointsExposureBuildRow, byID map[int64]*repoInfo,
 		d, err := decodeDims(row.Packages, row.Paths, row.Versions, row.Prereleases, row.DistTags)
 		var cr *compiledRule
 		if err == nil {
-			cr, err = compileRule(row.ID, row.Name, row.Revision, row.Enabled, d, namesIn(reg, repo.Format), pathFoldIn(reg, repo.Format))
+			cr, err = compileRule(row.ID, row.Name, row.Revision, row.Enabled, d, ruleFormatIn(reg, repo.Format))
 		}
 		if err != nil {
 			log.Error("authz: exposure rule skipped, it does not compile", "endpoint", row.Endpoint, "rule", row.Name, "err", err)
@@ -306,9 +323,11 @@ func (r *compiledRule) evaluate(it exposureItem, v catalog.Versioning) int {
 // itemOf is the item a coordinate of the repository r is decided on. A path without a package of a format that cuts its documents
 // to the endpoint's view (catalog.Exposure.Documents: an RPM root's metadata, its keys) is decided on the repository, as a
 // coordinate of the repository is: an enabled rule of it exposes the path, and the document lists what the rules expose
-// (endpoints.md Q-EP-115). Any other path without a package of a format with package names is hidden by every rule.
+// (endpoints.md Q-EP-115). So is a path the format answers for the repository as a whole, which names nothing it holds
+// (catalog.Exposure.RepositoryPaths: Go's relayed checksum database, Q-EP-118). Any other path without a package of a format with
+// package names is hidden by every rule.
 func itemOf(c Coordinate, r *repoInfo, f catalog.Exposure) exposureItem {
-	if f.Documents && c.Package == "" {
+	if c.Package == "" && (f.Documents || f.RepositoryPaths != nil && f.RepositoryPaths(c.Path)) {
 		return exposureItem{}
 	}
 	return exposureItem{pkg: c.Package, path: c.Path, version: c.Version}.spelled(r)

@@ -340,7 +340,7 @@ option for it, and `freshclam` sends no token and no header of its own (read in 
       port: 8444
       baseUrl: https://clamav.quader.example.com   # the host the ClamAV installations name
       surface: [packages]                          # default
-      exposure: all                                # with rules, no database is served today (H-4186)
+      exposure: all                                # with rules: an enabled rule that names upstream/clamav (R-CLAMAV-008)
       auth:
         clientCertificates: true                   # default false
       tls:
@@ -467,13 +467,15 @@ Priority: **P1** · Covers: quader-only
   is published for future use; third-party signature sets are out of scope ([malware-scanning.md](../malware-scanning.md) R-MAL-012).
 - **No settings, no vulnerability adapter, no package ownership, no narrowing by path.** A database has no document of its own
   (`NoPackageDocument`), so a grant, a token scope, a CI inline grant and an exposure rule refuse a path pattern that restricts on the
-  repository; an exposure rule is meant to expose it whole, and today exposes no database
-  ([H-4186](../../security/clamav-definitions.md#h-4186--an-endpoint-with-exposure-rules-serves-no-database)); a grant narrows it by
-  database name ([authorization.md](../authorization.md) Q-AUTHZ-343).
+  repository. An exposure rule therefore names the repository alone and exposes it whole: an enabled rule serves every database and its
+  signature, although each names its version, since a rule of a format without the versions dimension refuses no version
+  ([endpoints.md](../endpoints.md) Q-EP-117); a disabled rule or none serves nothing. A grant narrows it by database name
+  ([authorization.md](../authorization.md) Q-AUTHZ-343).
 
 Acceptance criteria: unit (`TestR_ARCH_010_Conformance` of the format, milliseconds): the kit passes with exactly these skips, each with
-its reason. Unit (`TestR_CLAMAV_008_AnEndpointWithRulesServesNoDatabase`, milliseconds, a container of hundreds of bytes): a container and
-its signature answer `200` on the default endpoint and `404` on one with a rule for the repository (H-4186).
+its reason. Unit (`TestR_CLAMAV_008_ARuleForTheRepositoryServesEveryDatabase`, milliseconds, a container of hundreds of bytes): a container
+and its signature answer `200` on the default endpoint and on one with an enabled rule for the repository, `404` on one whose only rule is
+disabled.
 
 ### R-CLAMAV-009 · The tests and what they cost
 Priority: **P1** · Covers: quader-only

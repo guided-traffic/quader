@@ -106,19 +106,26 @@ customer token is then useless on the default endpoint.
 
 ## Exposure rules
 
-In mode `rules` the rules are a ceiling on what anyone may read on the endpoint; they never grant read permission.
+In mode `rules` the rules cap what anyone may read there; they never grant a read.
 
 - **Everyone is bound**, administrators and the local administrator included.
-- **Hidden is missing:** unexposed content answers `404`, decided before the repository is looked up, audited as `deny.exposure`.
+- **Hidden is missing:** unexposed content answers `404` before the repository is looked up, audited as `deny.exposure`.
 - **Read-only:** every write answers `403 endpoint_read_only`.
-- **Rules add up:** a rule names one repository; content is exposed when any enabled rule admits it. An exclude beats an include; a rule
-  without patterns exposes the whole repository. At most 1,000 rules per endpoint.
-- **Formats:** generic repositories by paths; npm by names, versions, a range, pre-releases and dist-tags; NuGet, Go, OCI and Maven by
-  names, versions, a range and pre-releases; RPM by names, versions and a range ([RPM](../formats/rpm.md#on-a-customer-endpoint)). Other
-  formats take no rule and serve nothing there.
+- **Rules add up:** a rule names one repository and exposes what it admits; an exclude beats an include, a rule without patterns
+  exposes everything. At most 1,000 per endpoint.
+- **Formats:** as below; any other takes no rule and serves nothing.
 
-A change reaches every replica within about 2 seconds, also without Valkey; a replica that cannot confirm its rules are current answers
-`503 authz_stale`. Rules belong to the endpoint's name: a new endpoint under a removed one's name inherits its rules at once.
+| Format | A rule narrows by |
+|---|---|
+| Generic | paths |
+| npm | names, versions, a range, pre-releases, dist-tags |
+| NuGet, Go, OCI, Maven, Cargo | names, versions, a range, pre-releases; Go also relays its checksum database |
+| RPM | names, versions, a range ([RPM](../formats/rpm.md#on-a-customer-endpoint)) |
+| Alpine | names, every version; no index or key yet |
+| ClamAV definitions | nothing: one rule for `upstream/clamav` serves all |
+
+A change reaches every replica within about 2 seconds, also without Valkey; a replica unsure its rules are current answers
+`503 authz_stale`. Rules belong to the endpoint's name: a new endpoint under a removed one's name inherits them.
 
 ## The Endpoints screen
 

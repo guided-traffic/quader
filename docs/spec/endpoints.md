@@ -1057,7 +1057,7 @@ Priority: **MVP** · Covers: quader-only
 | `packages` | include and exclude name globs of R-AUTHZ-005 (the one matcher of [storage.md](storage.md) Q-STOR-9), with the format's case rule | unrestricted |
 | `paths` | include and exclude path patterns of R-AUTHZ-005 | unrestricted |
 | `versions` | include and exclude name globs over the normalized version (Q-STOR-9), and `range`: one version range in the format's native syntax (npm: `>=2.0.0 <4`; NuGet: `[2.0,4.0)`), validated by the format (R-EP-018). A literal entry not in the format's canonical form (NuGet `2.1` for `2.1.0`) and an upper-case pattern of a format whose canonical form is lower case answer `422 invalid_pattern` (Q-EP-69) | unrestricted, no range |
-| `prereleases` | `true` exposes pre-release versions (a SemVer pre-release identifier; NuGet's pre-release label) | `false` |
+| `prereleases` | `true` exposes pre-release versions (a SemVer pre-release identifier; NuGet's pre-release label). A format without the versions dimension takes only `false`, which refuses no version there ([Q-EP-117](#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)) | `false` |
 | `distTags` | include and exclude globs over tag names, for formats with tags (npm) | every tag |
 | `enabled` | `false` makes the rule admit nothing | `true` |
 
@@ -1078,11 +1078,14 @@ Priority: **MVP** · Covers: quader-only
     on the entry; the editor offers no paths for such a repository and says why ([authorization.md](authorization.md) Q-AUTHZ-343).
   - A repository-level coordinate (a service index, a search, the registry root) is admitted when
     E has an enabled rule for the repository; listed items are filtered per item.
-  - A path without a package of a format that cuts every such document to the endpoint's view
-    (`ExposureDimensions.Documents`: RPM, whose roots' metadata list every package) is decided as the
-    repository's: an enabled rule of E for the repository admits it, and the format serves it cut. On any
-    other format with package names such a path fails every rule
-    ([Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)).
+  - A path without a package is decided as the repository's, admitted by an enabled rule of E for the repository, where the format
+    says so: it cuts every such document to the endpoint's view (`ExposureDimensions.Documents`: RPM, whose roots' metadata list every
+    package, [Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)), or the path
+    names nothing the repository holds (`ExposureDimensions.RepositoryPaths`: Go's relayed `supported`, `latest` and tiles of the
+    checksum database, [Q-EP-118](#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)). On any other
+    format with package names such a path fails every rule. The grants decide either on the path itself.
+  - A version of a format without the versions dimension (apk, the ClamAV definitions) is admitted with its package: such a rule
+    narrows by package and path alone ([Q-EP-117](#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)).
   - A tag is visible when a rule that admits its package admits the tag name and the version the
     tag points to is exposed; npm re-points `latest` ([formats/npm.md](formats/npm.md) R-NPM-048).
 - **Example rule** *(example)*:
@@ -1233,9 +1236,9 @@ func Allowed(sub Subject, idx *Index, a Action, c Coordinate) bool {
 - **The format contract's kit decides the same way.** Its in-memory host takes an endpoint's rules as an administrator writes them
   and decides every target of a request on them with the decision point's own code (`authz.RepositoryExposure`,
   [architecture.md](architecture.md#q-arch-1359--the-kit-decides-an-endpoints-exposure-with-the-decision-points-own-code) Q-ARCH-1359):
-  a path without a package of a format with package names is hidden unless the format cuts its documents
-  ([Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)), and a version of a
-  format without the versions dimension is hidden. A kit therefore cannot pass a read the server hides.
+  a path without a package of a format with package names is hidden unless the format cuts its documents or declares the path the
+  repository's (Q-EP-115, Q-EP-118), and a version of a format without the versions dimension is admitted with its package (Q-EP-117).
+  A kit therefore cannot pass a read the server hides, nor hide one it serves.
   `TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint` compares both on the same rules (unit, milliseconds, no data).
 
 Acceptance criteria (fixture of R-EP-012):
@@ -1453,7 +1456,8 @@ type ExposureAdapter interface {
     // InRange says whether a normalized version lies in a validated range.
     InRange(version, expr string) bool
     // Dimensions says what rules may narrow: packages, versions, tags; the classes exposed
-    // whole (Whole) and whether the format cuts its documents without a package (Documents).
+    // whole (Whole), whether the format cuts its documents without a package (Documents) and
+    // which paths without a package name nothing the repository holds (RepositoryPaths).
     Dimensions() ExposureDimensions
 }
 
@@ -3319,6 +3323,67 @@ could expose them, while the format cuts them to the view itself.
 
 **Choice:** (a). The grants still decide on the path, so a grant limited to packages reads a root's metadata on no endpoint, as before.
 **Applied in the spec:** R-EP-012, R-EP-018.
+
+### Q-EP-117 · A rule of a format without the versions dimension refuses no version
+
+Status: **Decided by the development agent** on 2026-12-18 (package EP-FIX) — selected from the options below; it stands until the
+owner objects. Built: `ruleFormat` and `compileRule` of [exposure.go](../../internal/authz/exposure.go), whose compiled rule the row
+compiler of [rows_compiled.go](../../internal/authz/rows_compiled.go) reads unchanged. Tests: the subtest
+`R-EP-012 a rule of a format without the versions dimension refuses no version` of `TestR_EP_012_RuleMatching`, the apk-like and
+ClamAV-like rules of `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` (the compiled rows answer as the decision point),
+`TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint` (unit, `internal/authz`, microseconds);
+`TestR_APK_025_AnEndpointWithRulesServesThePackagesItsRulesName` and `TestR_CLAMAV_008_ARuleForTheRepositoryServesEveryDatabase`
+(the formats' kits, milliseconds, packages and containers of hundreds of bytes).
+
+Context: `prereleases` defaults to `false`, and a format without the versions dimension refuses `true` with `422`
+`dimension_not_supported` (R-EP-012). The compiled rule counted the default as a version constraint that such a format has no versioning
+to judge, so every coordinate with a version was refused: an apk package's file, every ClamAV database and its signature, although the rule
+named them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `prereleases` counts only on a format with the versions dimension; elsewhere a rule narrows by package and path (chosen) | A rule exposes what its packages and paths name; one place (`compileRule`) that the ceiling, the view, check-exposure and the row compiler read | A stored `false` means nothing on such a format |
+| (b) Such a format takes `prereleases: true`, and a rule must set it | No change of the evaluation | A flag that says nothing about the format decides it; a rule written with the default still hides everything |
+| (c) apk and ClamAV declare the versions dimension | — | apk's indexes filter no version yet (Q-APK-29); ClamAV has no version a rule could name |
+
+**Choice:** (a). **Rationale:** a dimension the format lacks cannot narrow, so its default must not either. A version list on such a
+format, which the API refuses, still refuses every version (fail closed). What an endpoint with rules serves of apk and of the ClamAV
+definitions widens to what their rules name. **Applied in the spec:** R-EP-012, R-EP-013; [formats/alpine.md](formats/alpine.md)
+R-APK-025; [formats/clamav.md](formats/clamav.md) R-CLAMAV-008.
+
+### Q-EP-118 · A path that names nothing the repository holds is decided on the repository
+
+Status: **Decided by the development agent** on 2026-12-18 (package EP-FIX) — selected from the options below; it stands until the
+owner objects. Built: `ExposureDimensions.RepositoryPaths` of [exposure.go](../../internal/formats/exposure.go), carried into
+`catalog.Exposure`; `itemOf` of [exposure.go](../../internal/authz/exposure.go); Go's `ofRepository` of
+[relay.go](../../internal/formats/go/relay.go)
+([ADR-726](../decisions.md#adr-726--the-format-contract-gains-the-paths-an-endpoint-decides-on-the-repository)). Tests:
+`TestR_EP_013_APathTheFormatAnswersForTheRepositoryIsDecidedOnTheRepository`,
+`TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint` (unit, `internal/authz`, microseconds),
+`TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint` (unit, `internal/formats/go`, milliseconds, two lookup lines and two
+tiles of the test database).
+
+Context: Go's relay of the checksum database ([formats/go.md](formats/go.md) R-GO-014) answers `supported`, `latest` and the tiles, which
+name no module. The ceiling hid every path without a package of a format that cuts no document (Q-EP-115), so they answered `404` on every
+endpoint with rules, and the go command reads `404` to `supported` as leave to ask `sum.golang.org` itself, past Quader, against the
+owner's rule of 2026-12-15 ([formats/go.md](formats/go.md) Q-GO-44).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A predicate of the exposure adapter, `ExposureDimensions.RepositoryPaths`, carried into `catalog.Exposure`: the ceiling decides a path without a package it names as the repository's (chosen) | Decided by the coordinate's path, so the decision, its explanation, check-exposure and the kit agree; the grants still decide the path; the format names its paths, `authz` no format | A contract field that one format uses |
+| (b) Go declares `Documents` | No contract change | `Documents` says the format cuts every document without a package; a later Go path without a module that lists modules would be exposed unseen |
+| (c) The relay authorizes the three as a coordinate of the repository | No contract change; a grant limited to packages reads them too | check-exposure of the path says hidden while the request is served; a grant's path patterns no longer reach them |
+
+**Choice:** (a). **Rationale:** the answers are the public database's, the same whatever the repository holds, so an endpoint that serves
+the repository serves them, and the relay keeps the go command from the database there as on the default endpoint. An endpoint without an
+enabled rule of the repository hides it whole, the relay's paths with it, as a missing repository.
+
+**What an exposed answer reveals:** nothing of what the repository holds or hides. `supported` tells whether the remote relays the database
+to the caller, `latest` is the public log's signed tree head, and a tile holds hashes, a data tile the records, of every module version the
+public log records, not of the repository's. A lookup names its module and stays decided on it: a hidden module answers `404` without a
+query, and a private path never reaches the database (R-GO-014). The grants still decide each path on itself, so a caller whose grants
+name packages reads none of the three on any endpoint ([formats/go.md](formats/go.md) H-4190). **Applied in the spec:** R-EP-012,
+R-EP-013, R-EP-018; [formats/go.md](formats/go.md) R-GO-014.
 
 ## What this does not cover
 

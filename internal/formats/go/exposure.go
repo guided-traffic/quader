@@ -11,7 +11,8 @@ import (
 // Go on an endpoint with exposure rules (R-GO-021, R-EP-018, Q-GO-20): the rules narrow module paths and canonical versions, the latter
 // by globs and by a range of comparisons in the form of Go's version queries. The decision point decides a version's .info, .mod and .zip
 // with the range below and the view adapter's pre-release (a pseudo-version is one); the documents keep only what the view exposes
-// (readable, filter.go). The checksum database's routes are the repository's, not a module's.
+// (readable, filter.go). The checksum database's answers that name no module are the repository's, not a module's (ofRepository,
+// endpoints.md Q-EP-118); a lookup is its module's.
 
 // maxRangeBytes is the longest range a rule holds (R-EP-012).
 const maxRangeBytes = 256
@@ -27,9 +28,10 @@ var _ formats.ExposureAdapter = exposure{}
 // Exposure returns the format's exposure adapter (R-GO-021): Go repositories can be served on an endpoint with exposure rules.
 func (*Format) Exposure() formats.ExposureAdapter { return exposure{} }
 
-// Dimensions: module paths and versions; Go has no tags (R-GO-021).
+// Dimensions: module paths and versions; Go has no tags (R-GO-021). The relay's `supported`, `latest` and tiles are decided on the
+// repository (Q-EP-118).
 func (exposure) Dimensions() formats.ExposureDimensions {
-	return formats.ExposureDimensions{Packages: true, Versions: true}
+	return formats.ExposureDimensions{Packages: true, Versions: true, RepositoryPaths: ofRepository}
 }
 
 // ValidateRange checks the range of a rule: comparators `>`, `>=`, `<`, `<=` and `=`, each with a canonical version, joined by single

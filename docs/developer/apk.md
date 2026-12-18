@@ -75,7 +75,8 @@ sequenceDiagram
 
 The configuration is `apk.index_delay` and `apk.index_wait_max` ([configuration.md](configuration.md)). The key kind is `rsa` of
 [repokeys.md](repokeys.md); a key file is named `<repository key>-<8 hex of the key id>.rsa.pub` (Q-REPO-658). Exposure still filters by
-name only (Q-APK-29), so the indexes list every live package.
+name only (Q-APK-29): a rule exposes every version of the packages it names (Q-EP-117), and the indexes and keys are hidden on an endpoint
+with rules (H-4185), since no index is cut to a view.
 
 ## The remote
 

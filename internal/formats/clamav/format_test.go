@@ -316,27 +316,39 @@ func TestR_CLAMAV_004_TheCLDAFreshclamAsksForFirstIsMissingForEveryCaller(t *tes
 	}
 }
 
-// TestR_CLAMAV_008_AnEndpointWithRulesServesNoDatabase states what the decision point does with the definitions on an endpoint with
-// exposure rules today (security/clamav-definitions.md H-4186): a rule for the repository, which can name nothing in it, does not expose a
-// container or its signature, since each names its database's version and no rule of a format without the versions dimension admits a
-// version (R-EP-013). Both answer 404 where the default endpoint serves them. Milliseconds, containers of hundreds of bytes.
-func TestR_CLAMAV_008_AnEndpointWithRulesServesNoDatabase(t *testing.T) {
+// TestR_CLAMAV_008_ARuleForTheRepositoryServesEveryDatabase: the definitions have no dimension a rule can narrow (R-CLAMAV-008), so on an
+// endpoint with exposure rules an enabled rule for the repository exposes it whole: a container and its signature answer 200 as on the
+// default endpoint, although each names its database's version, since a rule of a format without the versions dimension refuses no
+// version (endpoints.md Q-EP-117). An endpoint whose only rule is disabled serves neither (R-EP-013). Milliseconds, containers of
+// hundreds of bytes.
+func TestR_CLAMAV_008_ARuleForTheRepositoryServesEveryDatabase(t *testing.T) {
 	ctx := context.Background()
-	mem := newMem()
-	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: mem})
-	if err := commitVersion(ctx, h, "daily", 28190, true); err != nil {
-		t.Fatal(err)
-	}
-	mem.markInUse("daily", 28190)
-	serve := func(on string, want int) {
-		t.Helper()
-		for _, p := range []string{"daily.cvd", "daily-28190.cvd.sign"} {
-			if res, err := h.Serve(ctx, http.MethodGet, p, nil, false); err != nil || res.Code != want {
-				t.Errorf("%s on %s: %v %d, want %d", p, on, err, res.Code, want)
+	for _, c := range []struct {
+		name    string
+		enabled bool
+		want    int
+	}{
+		{"an enabled rule for the repository", true, http.StatusOK},
+		{"a disabled rule", false, http.StatusNotFound},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			mem := newMem()
+			h := formattest.NewHost(Format{}, formattest.HostOptions{Data: mem})
+			if err := commitVersion(ctx, h, "daily", 28190, true); err != nil {
+				t.Fatal(err)
 			}
-		}
+			mem.markInUse("daily", 28190)
+			serve := func(on string, want int) {
+				t.Helper()
+				for _, p := range []string{"daily.cvd", "daily-28190.cvd.sign"} {
+					if res, err := h.Serve(ctx, http.MethodGet, p, nil, false); err != nil || res.Code != want {
+						t.Errorf("%s on %s: %v %d, want %d", p, on, err, res.Code, want)
+					}
+				}
+			}
+			serve("the default endpoint", http.StatusOK)
+			h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, authz.ExposureRuleInput{Name: "definitions", Enabled: c.enabled})
+			serve("the endpoint with rules", c.want)
+		})
 	}
-	serve("the default endpoint", http.StatusOK)
-	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, authz.ExposureRuleInput{Name: "definitions", Enabled: true})
-	serve("an endpoint with a rule for the repository", http.StatusNotFound)
 }

@@ -13,12 +13,21 @@ import (
 // TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint: the exposure of one repository on one endpoint without an index
 // (RepositoryExposure, which the format contract's kit decides with, Q-ARCH-1359) refuses exactly the coordinates the decision point's
 // ceiling refuses on the same rules compiled into the index, with the same error, and its view answers as the index's view: a path
-// without a package of a format that cuts its documents (Q-EP-115) and of one that does not, path patterns, a version's range and
+// without a package of a format that cuts its documents (Q-EP-115), of one that declares it an answer for the repository (Q-EP-118) and
+// of one that does neither, a version of a format without the versions dimension (Q-EP-117), path patterns, a version's range and
 // pre-release, a tag, a disabled rule, a write and a coordinate without actions. A rule the API refuses is refused with its problems.
 // In process, microseconds.
 func TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint(t *testing.T) {
 	reg := testRegistry()
-	for _, id := range []catalog.ID{"rpmish", "apkish"} {
+	// rpmish cuts its documents; apkish has package names alone, as apk (Q-APK-29); goish declares its relay's paths the repository's.
+	for id, x := range map[catalog.ID]catalog.Exposure{
+		"rpmish": {
+			Exposable: true, Packages: true, Versions: true, Versioning: semverish{}, Documents: true,
+			Whole: map[catalog.Class]string{catalog.Remote: "its metadata are its upstream's"},
+		},
+		"apkish": {Exposable: true, Packages: true},
+		"goish":  {Exposable: true, Packages: true, Versions: true, Versioning: semverish{}, RepositoryPaths: func(p string) bool { return strings.HasPrefix(p, "sumdb/") }},
+	} {
 		reg.Register(catalog.Entry{
 			Facts: catalog.Facts{
 				ID: id, Classes: []catalog.Class{catalog.Local, catalog.Remote}, Layout: string(id),
@@ -26,15 +35,13 @@ func TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint(t *testing.T) {
 			},
 			Names:        exactNames{},
 			DocumentPath: noDocumentPath,
-			Exposure: catalog.Exposure{
-				Exposable: true, Packages: true, Versions: true, Versioning: semverish{}, Documents: id == "rpmish",
-				Whole: map[catalog.Class]string{catalog.Remote: "its metadata are its upstream's"},
-			},
+			Exposure:     x,
 		})
 	}
 	rules := map[string][]ExposureRuleInput{
 		"rpm-local": {{Name: "hello", Enabled: true, Packages: PatternLists{Include: []string{"quader-hello"}}, Versions: VersionLists{Range: ptr("<2.0.0")}}},
-		"apk-local": {{Name: "hello", Enabled: true, Packages: PatternLists{Include: []string{"quader-hello"}}, Prereleases: true}},
+		"apk-local": {{Name: "hello", Enabled: true, Packages: PatternLists{Include: []string{"quader-hello"}}}},
+		"go-local":  {{Name: "lib", Enabled: true, Packages: PatternLists{Include: []string{"example.com/lib"}}}},
 		"npm-local": {
 			{
 				Name: "sdk", Enabled: true, Packages: PatternLists{Include: []string{"@acme/*"}, Exclude: []string{"@acme/internal"}},
@@ -45,9 +52,9 @@ func TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint(t *testing.T) {
 		},
 		"files": {{Name: "releases", Enabled: true, Paths: PatternLists{Include: []string{"releases/**"}}}},
 	}
-	formatOf := map[string]string{"rpm-local": "rpmish", "apk-local": "apkish", "npm-local": "npm", "files": "generic"}
+	formatOf := map[string]string{"rpm-local": "rpmish", "apk-local": "apkish", "go-local": "goish", "npm-local": "npm", "files": "generic"}
 	f := newFixture()
-	for _, key := range []string{"rpm-local", "apk-local", "npm-local", "files"} {
+	for _, key := range []string{"rpm-local", "apk-local", "go-local", "npm-local", "files"} {
 		f.repo(key, "local", formatOf[key], "")
 	}
 	f.policy(policyDef{name: "all", selectors: []string{"@any"}, entries: map[string][]string{idBot: {"read"}}})
@@ -80,6 +87,13 @@ func TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint(t *testing.T) {
 		at("rpm-local", "", "", "el10/x86_64/repodata/repomd.xml"),
 		at("apk-local", "", "", "v3.25/main/x86_64/APKINDEX.tar.gz", Read),
 		at("apk-local", "quader-hello", "1.0.0", "v3.25/main/x86_64/quader-hello-1.0.0.apk", Read),
+		at("apk-local", "quader-hello", "2.0_rc1", "v3.25/main/x86_64/quader-hello-2.0_rc1.apk", Read),
+		at("apk-local", "quader-tool", "1.0.0", "v3.25/main/x86_64/quader-tool-1.0.0.apk", Read),
+		at("go-local", "", "", "sumdb/sum.golang.org/supported", Read),
+		at("go-local", "", "", "sumdb/sum.golang.org/tile/8/0/000", Read),
+		at("go-local", "example.com/lib", "", "sumdb/sum.golang.org/lookup/example.com/lib@v1.0.0", Read),
+		at("go-local", "example.com/tool", "", "sumdb/sum.golang.org/lookup/example.com/tool@v1.0.0", Read),
+		at("go-local", "", "", "example.com/", Read),
 		at("npm-local", "@acme/sdk", "", "@acme/sdk", Read),
 		at("npm-local", "@acme/sdk", "2.1.0", "@acme/sdk/-/sdk-2.1.0.tgz", Read),
 		at("npm-local", "@acme/sdk", "2.0.1", "@acme/sdk/-/sdk-2.0.1.tgz", Read),

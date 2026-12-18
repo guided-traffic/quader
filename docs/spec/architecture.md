@@ -2402,11 +2402,13 @@ type ExposureAdapter interface {
 }
 
 // ExposureDimensions: what a rule may narrow; Whole, the classes an endpoint exposes whole, each with its reason; Documents, that
-// the format cuts every document without a package to the view, which the ceiling then decides as the repository's (ADR-722).
+// the format cuts every document without a package to the view, which the ceiling then decides as the repository's (ADR-722);
+// RepositoryPaths, the paths without a package the ceiling decides as the repository's because they name nothing it holds (ADR-726).
 type ExposureDimensions struct {
 	Packages, Versions, Tags bool
 	Whole                    map[Class]string
 	Documents                bool
+	RepositoryPaths          func(path string) bool
 }
 
 // ExposureView is what the endpoint exposes of the addressed repository. A format whose rules also narrow tags reads them
@@ -17426,8 +17428,8 @@ of `ServeRequest` ([host.go](../../internal/formats/formattest/host.go)). Tests:
 Context: the kit's ceiling decided a target by its package and version against the endpoint's view and let every target without a
 package through. The decision point decides on the item of the coordinate: a path without a package of a format with package names is
 hidden by every rule unless the format cuts its documents (`catalog.Exposure.Documents`, [endpoints.md](endpoints.md) Q-EP-115), path
-patterns apply, and a version of a format without the versions dimension is hidden. A kit could pass what the server hides, and a test
-could hand a request an endpoint with a view of its own, which no server does.
+patterns apply, and a version of a format without the versions dimension was hidden (until Q-EP-117). A kit could pass what the server
+hides, and a test could hand a request an endpoint with a view of its own, which no server does.
 
 | Option | For | Against |
 |---|---|---|
@@ -17439,10 +17441,9 @@ could hand a request an endpoint with a view of its own, which no server does.
 the only option in which a change of the decision point reaches every format's kit without a step. The Host decides on its own endpoint
 alone: a request that brings an endpoint with rules or a view of its own panics, as the endpoint is the listener's (R-EP-002) and the
 ceiling its rules'. The switch failed no kit check; the format tests that gave a request a view of their own now give the Host rules.
-It made visible what the decision point hides today, which the formats' tests now state as it is: apk
-([alpine.md](formats/alpine.md) H-4185), the ClamAV definitions ([clamav-definitions.md](../security/clamav-definitions.md) H-4186)
-and Go's checksum-database relay ([go.md](formats/go.md) H-4187). **Applied in the spec:** check 35, Q-ARCH-1304,
-[endpoints.md](endpoints.md) R-EP-013.
+It made visible what the decision point hid of apk, the ClamAV definitions and Go's checksum-database relay, which
+[endpoints.md](endpoints.md) Q-EP-117 and Q-EP-118 decide; an apk repository's index and keys stay hidden
+([alpine.md](formats/alpine.md) H-4185). **Applied in the spec:** check 35, Q-ARCH-1304, [endpoints.md](endpoints.md) R-EP-013.
 
 ### Q-ARCH-1360 · The rendition cache renders a key once while in flight, and keeps its bound of an eighth
 

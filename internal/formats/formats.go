@@ -783,7 +783,7 @@ func CatalogEntry(f Format) catalog.Entry {
 		dim := x.Dimensions()
 		e.Exposure = catalog.Exposure{
 			Exposable: true, Packages: dim.Packages, Versions: dim.Versions, Tags: dim.Tags,
-			Whole: maps.Clone(dim.Whole), Documents: dim.Documents,
+			Whole: maps.Clone(dim.Whole), Documents: dim.Documents, RepositoryPaths: dim.RepositoryPaths,
 		}
 		if v := f.View(); dim.Versions && v != nil {
 			e.Exposure.Versioning = versioning{x: x, v: v, canon: d.VersionCanon}

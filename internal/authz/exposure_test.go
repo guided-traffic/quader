@@ -131,11 +131,12 @@ func onEP(s Subject, ep string) Subject { s.Endpoint = ep; return s }
 func ptr[T any](v T) *T { return &v }
 
 func TestR_EP_012_RuleMatching(t *testing.T) {
+	// The rules of these cases are of a format with the versions dimension, as npm's.
 	compile := func(t *testing.T, d ruleDims, enabled bool) *compiledRule {
 		t.Helper()
 		n := normInput(ExposureRuleInput{Packages: d.Packages, Paths: d.Paths, Versions: d.Versions, Tags: d.Tags})
 		d.Packages, d.Paths, d.Versions, d.Tags = n.Packages, n.Paths, n.Versions, n.Tags
-		r, err := compileRule("id", "r", 1, enabled, d, nil, nil)
+		r, err := compileRule("id", "r", 1, enabled, d, ruleFormat{versions: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -207,10 +208,37 @@ func TestR_EP_012_RuleMatching(t *testing.T) {
 			t.Error("the package document of @acme/sdk is hidden")
 		}
 	})
-	t.Run("R-EP-018 a version without the format's versioning is refused (fail closed)", func(t *testing.T) {
+	t.Run("R-EP-018 a version of a format with the versions dimension is refused without the format's versioning (fail closed)", func(t *testing.T) {
 		r := compile(t, ruleDims{}, true)
 		if admitsItem([]*compiledRule{r}, exposureItem{path: "a", version: "1.0.0"}, nil) {
 			t.Fatal("a version was judged without the format's versioning")
+		}
+	})
+	t.Run("R-EP-012 a rule of a format without the versions dimension refuses no version", func(t *testing.T) {
+		// prereleases false is the stored default and the one value the API takes for such a format (Q-EP-117).
+		r, err := compileRule("id", "r", 1, true, ruleDims{Packages: PatternLists{Include: []string{"libfoo"}}}, ruleFormat{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			pkg, version, reason string
+		}{
+			{"libfoo", "", ExposureExposed},
+			{"libfoo", "1.0-r0", ExposureExposed},
+			{"libfoo", "2.0_rc1-r0", ExposureExposed},
+			{"libbar", "1.0-r0", ExposurePackageExcluded},
+		} {
+			if ok, _, reason := explainItem([]*compiledRule{r}, exposureItem{pkg: c.pkg, version: c.version}, nil); reason != c.reason || ok != (reason == ExposureExposed) {
+				t.Errorf("%s@%s: %v %q, want %q", c.pkg, c.version, ok, reason, c.reason)
+			}
+		}
+		// A version list such a format cannot take (422 dimension_not_supported) still refuses every version (fail closed).
+		r, err = compileRule("id", "r", 1, true, ruleDims{Versions: VersionLists{Include: []string{"1.*"}}}, ruleFormat{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if admitsItem([]*compiledRule{r}, exposureItem{pkg: "libfoo", version: "1.0-r0"}, nil) {
+			t.Fatal("a version list was judged without the format's versioning")
 		}
 	})
 	t.Run("R-EP-012 a tag is visible when the rule admits the tag name", func(t *testing.T) {
@@ -227,7 +255,7 @@ func TestR_EP_016_ExplainReasons(t *testing.T) {
 	mk := func(name string, enabled bool, d ruleDims) *compiledRule {
 		n := normInput(ExposureRuleInput{Packages: d.Packages, Paths: d.Paths, Versions: d.Versions, Tags: d.Tags})
 		d.Packages, d.Paths, d.Versions, d.Tags = n.Packages, n.Paths, n.Versions, n.Tags
-		r, err := compileRule("id-"+name, name, 1, enabled, d, nil, nil)
+		r, err := compileRule("id-"+name, name, 1, enabled, d, ruleFormat{})
 		if err != nil {
 			t.Fatal(err)
 		}

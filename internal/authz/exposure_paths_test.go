@@ -57,7 +57,7 @@ func TestR_EP_018_TheViewDecidesAPackageOnItsDocumentPath(t *testing.T) {
 			{"npm-pinc", paths("open-pkg/**")},
 			{"npm-pexc", ruleDims{Paths: PatternLists{Exclude: []string{"secret-pkg/**"}}}},
 		} {
-			rule, err := compileRule("r1", "rule", 1, true, c.dims, cl.names("npm"), pathFoldIn(cl.reg, "npm"))
+			rule, err := compileRule("r1", "rule", 1, true, c.dims, ruleFormatIn(cl.reg, "npm"))
 			if err != nil {
 				t.Fatal(err)
 			}

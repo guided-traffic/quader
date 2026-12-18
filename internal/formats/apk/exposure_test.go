@@ -1,14 +1,12 @@
 package apk
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -53,54 +51,49 @@ func TestR_APK_025_TheRangeOfARuleIsApksOrder(t *testing.T) {
 // (Q-APK-29).
 var libfooRule = authz.ExposureRuleInput{Name: "libfoo", Enabled: true, Packages: authz.PatternLists{Include: []string{"libfoo"}}}
 
-// TestR_APK_025_AnEndpointWithRulesServesNothingOfARepository states what the decision point does with apk on an endpoint with exposure
-// rules today (formats/alpine.md H-4185): a rule that exposes libfoo by name exposes neither its file, whose version no rule of a format
-// without the versions dimension admits, nor the keys and the index, which are paths without a package of a format with package names
-// (R-EP-013). Each answers the 404 of a missing resource where the default endpoint serves it. Milliseconds; one package of about 575
-// bytes and one signed index of one entry.
-func TestR_APK_025_AnEndpointWithRulesServesNothingOfARepository(t *testing.T) {
-	serve := func(t *testing.T, h *formattest.Host, paths ...string) []int {
+// TestR_APK_025_AnEndpointWithRulesServesThePackagesItsRulesName: on an endpoint with exposure rules a rule that names libfoo, by name
+// alone as apk offers (Q-APK-29), exposes the file of every version of it, of a local and of a remote repository, since a rule of a format
+// without the versions dimension refuses no version (endpoints.md Q-EP-117); libbar, which no rule names, answers the 404 of a missing
+// resource (R-EP-013). The keys and the index are paths without a package of a format that cuts no document of its own and stay hidden
+// (formats/alpine.md H-4185). Each answers 200 on the default endpoint first. Milliseconds; five packages of about 575 bytes and one
+// signed index of two entries.
+func TestR_APK_025_AnEndpointWithRulesServesThePackagesItsRulesName(t *testing.T) {
+	expect := func(t *testing.T, h *formattest.Host, on string, want map[string]int) {
 		t.Helper()
-		var codes []int
-		for _, p := range paths {
-			codes = append(codes, must(get(h, p)).Code)
-		}
-		return codes
-	}
-	on := func(t *testing.T, h *formattest.Host, paths ...string) {
-		t.Helper()
-		for i, code := range serve(t, h, paths...) {
-			if code != http.StatusOK {
-				t.Fatalf("the default endpoint answers %s with %d", paths[i], code)
-			}
-		}
-		h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, libfooRule)
-		for i, code := range serve(t, h, paths...) {
-			if code != http.StatusNotFound {
-				t.Errorf("the endpoint with a rule for libfoo answers %s with %d, want 404", paths[i], code)
+		for p, code := range want {
+			if got := must(get(h, p)).Code; got != code {
+				t.Errorf("%s answers %s with %d, want %d", on, p, got, code)
 			}
 		}
 	}
+	file := func(dir, name, v string) string { return dir + "/" + FileName(name, v) }
+	const ok, hidden = http.StatusOK, http.StatusNotFound
 	t.Run("local", func(t *testing.T) {
 		h := newHost(t)
-		if err := uploaded(testDir, "libfoo", "1.0-r0", "x86_64")(h); err != nil {
-			t.Fatal(err)
+		for _, p := range [][2]string{{"libfoo", "1.0-r0"}, {"libfoo", "2.0_rc1-r0"}, {"libbar", "1.0-r0"}} {
+			if err := uploaded(testDir, p[0], p[1], "x86_64")(h); err != nil {
+				t.Fatal(err)
+			}
 		}
-		on(t, h, testDir+"/"+FileName("libfoo", "1.0-r0"), "-/keys/", "-/keys/"+testKeyName)
+		foo1, foo2, bar := file(testDir, "libfoo", "1.0-r0"), file(testDir, "libfoo", "2.0_rc1-r0"), file(testDir, "libbar", "1.0-r0")
+		keys := []string{"-/keys/", "-/keys/" + testKeyName}
+		expect(t, h, "the default endpoint", map[string]int{foo1: ok, foo2: ok, bar: ok, keys[0]: ok, keys[1]: ok})
+		h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, libfooRule)
+		expect(t, h, "the endpoint with a rule for libfoo", map[string]int{foo1: ok, foo2: ok, bar: hidden, keys[0]: hidden, keys[1]: hidden})
 	})
 	t.Run("remote", func(t *testing.T) {
-		doc := indexV2("x86_64", upstreamKey(), newRemotePkg("libfoo", "1.0-r0", "x86_64"))
-		path := remoteDir + "/" + IndexV2
-		tw := newTwin()
-		member := keyMember(upstreamKey())
-		ix := rows.RemoteIndex{Path: path, Dir: remoteDir, DocSHA256: sha256Of(doc), KeysSHA256: sha256Of([]byte(SettingsOf(member).UpstreamKeys))}
-		if err := tw.PutRemoteIndex(context.Background(), nil, 1, ix, nil); err != nil {
+		foo, bar := newRemotePkg("libfoo", "1.0-r0", "x86_64"), newRemotePkg("libbar", "1.0-r0", "x86_64")
+		index, fooFile, barFile := remoteDir+"/"+IndexV2, file(remoteDir, "libfoo", "1.0-r0"), file(remoteDir, "libbar", "1.0-r0")
+		doc := indexV2("x86_64", upstreamKey(), foo, bar)
+		o := remoteHost()
+		o.Class, o.RemoteURL = formats.Remote, "https://apk.upstream.test/"
+		o.Remote = &formattest.MemRemote{Docs: map[string][]byte{index: doc}, Artifacts: map[string][]byte{fooFile: foo.body, barFile: bar.body}}
+		h := formattest.NewHost(New(), o)
+		if err := listed(h, remoteDir, foo, bar); err != nil {
 			t.Fatal(err)
 		}
-		o := hostOptions()
-		o.Data, o.Class, o.RemoteURL = tw, formats.Remote, "https://apk.upstream.test/"
-		o.Document = map[string]any{"apk": member}
-		o.Remote = &formattest.MemRemote{Docs: map[string][]byte{path: doc}}
-		on(t, formattest.NewHost(New(), o), path)
+		expect(t, h, "the default endpoint", map[string]int{index: ok, fooFile: ok, barFile: ok})
+		h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, libfooRule)
+		expect(t, h, "the endpoint with a rule for libfoo", map[string]int{index: hidden, fooFile: ok, barFile: hidden})
 	})
 }

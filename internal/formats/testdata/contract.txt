@@ -260,6 +260,7 @@ formats.ExposureAdapter: method InRange(string, string) bool
 formats.ExposureAdapter: method ValidateRange(string) error
 formats.ExposureDimensions: field Documents bool
 formats.ExposureDimensions: field Packages bool
+formats.ExposureDimensions: field RepositoryPaths func(string) bool
 formats.ExposureDimensions: field Tags bool
 formats.ExposureDimensions: field Versions bool
 formats.ExposureDimensions: field Whole map[Class]string
@@ -1258,6 +1259,7 @@ catalog.ErrorShape: type string
 catalog.Exposure: field Documents bool
 catalog.Exposure: field Exposable bool
 catalog.Exposure: field Packages bool
+catalog.Exposure: field RepositoryPaths func(string) bool
 catalog.Exposure: field Tags bool
 catalog.Exposure: field Versioning Versioning
 catalog.Exposure: field Versions bool

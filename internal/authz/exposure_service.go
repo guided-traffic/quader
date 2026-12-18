@@ -961,7 +961,7 @@ func (s *ExposureService) Check(ctx context.Context, endpoint string, in Exposur
 			if err != nil {
 				return err
 			}
-			cr, err := compileRule(r.ID, r.Name, r.Revision, r.Enabled, d, names, pathFoldIn(s.o.Ceiling.reg, repo.Format))
+			cr, err := compileRule(r.ID, r.Name, r.Revision, r.Enabled, d, ruleFormatIn(s.o.Ceiling.reg, repo.Format))
 			if err != nil {
 				return err
 			}
@@ -969,7 +969,7 @@ func (s *ExposureService) Check(ctx context.Context, endpoint string, in Exposur
 		}
 		rules := stored
 		if in.Draft != nil {
-			if rules, err = s.withDraft(ctx, qs, stored, *in.Draft, in.Repository, names); err != nil {
+			if rules, err = s.withDraft(ctx, qs, stored, *in.Draft, in.Repository); err != nil {
 				return err
 			}
 		}
@@ -1159,7 +1159,7 @@ func (s *ExposureService) storedOf(ctx context.Context, repo q.EndpointsReposito
 
 // withDraft validates the draft of the rule editor and puts it in place of the
 // stored rule of its name, or adds it.
-func (s *ExposureService) withDraft(ctx context.Context, qs *q.Queries, stored []*compiledRule, draft ExposureRuleInput, repoKey string, names catalog.Names) ([]*compiledRule, error) {
+func (s *ExposureService) withDraft(ctx context.Context, qs *q.Queries, stored []*compiledRule, draft ExposureRuleInput, repoKey string) ([]*compiledRule, error) {
 	rr, err := s.resolve(ctx, qs, draft, "/rule")
 	if err != nil {
 		return nil, err
@@ -1167,7 +1167,7 @@ func (s *ExposureService) withDraft(ctx context.Context, qs *q.Queries, stored [
 	if rr.in.Repository != repoKey {
 		return nil, problemError([]ProblemField{{Pointer: "/rule/repository", Code: errs.CodeValidation, Detail: "the draft rule must belong to the repository of the check"}})
 	}
-	cr, err := compileRule("draft", rr.in.Name, 0, rr.in.Enabled, rr.dims, names, pathFoldIn(s.o.Ceiling.reg, rr.format))
+	cr, err := compileRule("draft", rr.in.Name, 0, rr.in.Enabled, rr.dims, ruleFormatIn(s.o.Ceiling.reg, rr.format))
 	if err != nil {
 		return nil, err
 	}

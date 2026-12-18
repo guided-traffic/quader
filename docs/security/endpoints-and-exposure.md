@@ -26,7 +26,7 @@ request belongs to are in [roles-and-trust-boundaries.md](roles-and-trust-bounda
 | Ceiling | What it bounds | Where | Fails |
 |---|---|---|---|
 | Credential rules (R-EP-010) | Which credentials the endpoint accepts: token types, binding to the endpoint, anonymous | `endpointRules` ([m1_convert.go](../../internal/app/m1_convert.go)), the stage ([stage.go](../../internal/auth/stage.go)) | closed: a refused credential is the `401` of an unknown token and never falls through to anonymous |
-| Exposure (R-EP-013) | What any subject may read through the endpoint, administrators and `content:bypass` included; no write | `ExposureCeiling` ([exposure.go](../../internal/authz/exposure.go)), `ceilingRefuses` ([decide.go](../../internal/authz/decide.go)) | closed: an endpoint name the configuration does not hold, a format without exposure support, a version without the format's versioning, and a rule that does not compile admit nothing |
+| Exposure (R-EP-013) | What any subject may read through the endpoint, administrators and `content:bypass` included; no write | `ExposureCeiling` ([exposure.go](../../internal/authz/exposure.go)), `ceilingRefuses` ([decide.go](../../internal/authz/decide.go)) | closed: an endpoint name the configuration does not hold, a format without exposure support, a version list without the format's versioning, and a rule that does not compile admit nothing |
 
 The endpoint a request belongs to is the listener's (R-EP-002); the one conversion `edge.SubjectFrom` copies its name into
 `Subject.Endpoint`, and the decision point reads the ceiling from the subject, so neither a client nor a content route can
@@ -50,6 +50,12 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
   version the format gives it, so a rule's versions, range and pre-release setting hold for a tarball as for the npm route, and a
   listing of `<package>/-/` shows the exposed versions only. A path the format places in no package (a scope folder) is not
   exposed (R-EP-014, Q-EP-59; `TestR_EP_014_FilesOnAnEndpointWithRules`).
+- A rule of a format without the versions dimension (apk, the ClamAV definitions) admits every version of what its packages and paths
+  name: the format cannot narrow versions, so its `prereleases` default narrows nothing either ([Q-EP-117](../spec/endpoints.md#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)).
+- Go's relayed `supported`, `latest` and tiles of the checksum database name no module and are decided on the repository
+  (`catalog.Exposure.RepositoryPaths`, [Q-EP-118](../spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)):
+  they are the public database's, the same whatever the repository holds, so they tell nothing of a hidden module, and a lookup is
+  decided on its module.
 - A listing on such an endpoint holds only the repositories with an enabled rule (`Readable`). A holder of
   `repositories:read-config`, who needs no read grant to list or read a repository's configuration, is bound by the
   exposure alone (`Decider.ExposedOn` in [ceiling.go](../../internal/authz/ceiling.go), through `edge.Access.Exposed`, used by
@@ -187,11 +193,11 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-59](../spec/endpoints.md#h-59--traffic-routed-to-the-default-endpoints-port-bypasses-exposure): traffic routed to the default endpoint's port bypasses exposure.
 - [H-60](../spec/endpoints.md#h-60--package-level-metadata-reveals-activity-of-hidden-versions): package-level metadata reveals activity of hidden versions.
 - [H-61](../spec/endpoints.md#h-61--exposure-follows-the-members-of-an-addressed-virtual-repository): exposure follows the members of an addressed virtual repository.
-- [H-4185](../spec/formats/alpine.md#h-4185--an-endpoint-with-exposure-rules-serves-nothing-of-an-apk-repository),
-  [H-4186](clamav-definitions.md#h-4186--an-endpoint-with-exposure-rules-serves-no-database) and
-  [H-4187](../spec/formats/go.md#h-4187--on-an-endpoint-with-exposure-rules-the-checksum-database-is-not-relayed): the ceiling hides an
-  apk repository, the ClamAV definitions and Go's checksum-database relay whole, as the format contract's kit states since it decides
-  with the decision point's code (Q-ARCH-1359).
+- [H-4185](../spec/formats/alpine.md#h-4185--an-endpoint-with-exposure-rules-serves-no-index-and-no-key-of-an-apk-repository): an apk
+  repository's index and keys are hidden on an endpoint with rules, so `apk update` finds no index there.
+- [H-4190](../spec/formats/go.md#h-4190--a-caller-whose-grants-name-packages-is-sent-past-the-relay-by-supporteds-404): the grants decide
+  the relay's `supported` on its path, so a caller whose grants name packages reads its `404` and the go command asks the public database
+  itself.
 
 ### H-166 · A job that acts on behalf of a request decides without the request's endpoint
 

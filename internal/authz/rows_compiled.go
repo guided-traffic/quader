@@ -15,7 +15,8 @@ import (
 // stored name and version, as evaluateWith decides a package-level read: the distribution of a Bastion, the endpoint's exposure, the
 // level, content:bypass, content:metadata-read, the grants, the role, the repository's account and the token scope, each pattern by
 // repository.Regexp. What it cannot state exactly it leaves to MayRead (ok false): a fixed subject (system, certificate, link), a CI
-// subject, an exposure rule with a version range or without pre-releases (the format's version order decides those), a path pattern
+// subject, an exposure rule with a version range or without pre-releases on a format with the versions dimension (the format's version
+// order decides those; a rule of a format without it holds prereleases true, endpoints.md Q-EP-117), a path pattern
 // of a format that states no rule for its documents' paths, and a spelling of a format that states no rule for it.
 
 // RowCompiler is the optional property of a [ReadScope] that compiles MayRead for the rows of one repository.

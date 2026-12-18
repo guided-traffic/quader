@@ -15,11 +15,17 @@ import (
 // the format cuts to the endpoint's view, or one that names no package (a key):
 // the decision point decides a read of such a path on the repository, which an
 // enabled rule of it exposes, where it hides a path without a package of a
-// format with package names otherwise (endpoints.md Q-EP-115).
+// format with package names otherwise (endpoints.md Q-EP-115). RepositoryPaths
+// reports whether one path without a package is an answer for the repository as
+// a whole that names nothing it holds, where the format cuts no document (Go's
+// relayed checksum database: `supported`, `latest`, a tile): the decision point
+// decides it on the repository as it decides a cut document (Q-EP-118); nil for
+// none. The grants still decide either kind of path on the path itself.
 type ExposureDimensions struct {
 	Packages, Versions, Tags bool
 	Whole                    map[Class]string
 	Documents                bool
+	RepositoryPaths          func(path string) bool
 }
 
 // ExposureView answers what an endpoint exposes of the addressed repository. It is
