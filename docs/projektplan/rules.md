@@ -217,6 +217,12 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   wird genau so gebaut wie ich es damals geschrieben habe."): no setting, default or override he did not ask for. When a decision
   changes what an existing setting does, the setting stays and its default changes (2026-12-03: "Es gibt schon eine Option und du
   baust sie anstatt den default richtig zu setzen."). A choice he made stands until he reverses it in so many words.
+- **What he says to remove is removed completely, and only that** (the owner, 2026-12-18, at three Helm registries left as
+  **No longer offered**: "wenn ich sage, diese sollen gelöscht werden, meine ich nicht 'bau es so dass man es sieht was mal
+  funktionierte, aber nun nicht mehr funktioniert'. Ich meine damit DU SOLLST RESTLOS AUSBAUEN / LÖSCHEN!!!"; and when the whole
+  mechanism was about to go: "NUR DIE HELM REPOS"): what he names leaves code, data on every installation, spec, manual and tests,
+  with no tombstone, placeholder or "no longer" state of its own. The mechanisms around it stay, even when they then serve nothing
+  today.
 - **A decision at one format holds for every format** (the owner, 2026-11-19: "Alles was wir hier für OCI besprechen gilt auch
   für alle anderen Registries die bereits gebaut sind und für zukünftige Registries."): it is specified for the format contract
   and built for every format; a protocol that cannot do it comes back to him as a decision of its own.

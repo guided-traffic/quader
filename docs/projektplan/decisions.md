@@ -5,6 +5,17 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-18 · The three Helm registries taken out are removed; the retire mechanism stays
+
+The owner, at the rows **No longer offered** of `upstream/argo`, `upstream/grafana` and `upstream/jetstack` on his installation: "Helm repos
+"no longer offered" sollen verschwinden. Wir arbeiten gerade mitten in der BETA Phase die Eckpunkte der Applikation ab, wenn ich sage,
+diese sollen gelöscht werden, meine ich nicht "bau es so dass man es sieht was mal funktionierte, aber nun nicht mehr funktioniert". Ich
+meine damit DU SOLLST RESTLOS AUSBAUEN / LÖSCHEN!!!" When the development agent set out to remove the whole retire mechanism: "NEIN, DU
+SOLLST DAS AUSBAUEN WAS ICH DIR GESAGT HABE UND NICHT NOCH FEATURES DIE DU SCHON GEBAUT HAST UND WIR IN DER ZUKUNFT VIELLEICHT WIEDER
+BRAUCHEN !!! … NUR DIE HELM REPOS". The three repositories go from every installation with their traces in spec, manual and tests;
+R-REPO-067 step 5 (retire, tombstone, purge), R-REPO-071, R-UI-187 and R-UI-190 stay. Built by HELM-GONE. The rule it gives is in
+[rules.md](rules.md#5--decisions-and-the-owners-answers).
+
 ## 2026-12-17 · Helm keeps one upstream preset, Prometheus Community
 
 The owner, looking at the upstream registries: "Helm Defaults in den Upstreams sind nicht richtig sinnvoll. Davon gibt es einfach zu
