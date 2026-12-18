@@ -62,8 +62,12 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   registries: "Helm repos 'no longer offered' sollen verschwinden … DU SOLLST RESTLOS AUSBAUEN / LÖSCHEN!!!", then "NUR DIE HELM
   REPOS"): `upstream/jetstack`, `upstream/argo` and `upstream/grafana` are removed from every installation with their traces; the retire
   mechanism of R-REPO-067 step 5 stays ([decisions.md](decisions.md#2026-12-18--the-three-helm-registries-taken-out-are-removed-the-retire-mechanism-stays)).
+  ANACONDA-MARK (the owner, the same message: "Anaconda bekommt doch nicht so viel Platz für ihre scheiß Politik. Sie bekommen ein
+  rotes Ausrufezeichen welches diesen Warnungstext bei hover anzeigt …", and "ja" to building it): the provider's terms beside a
+  registry become a red mark of the visibility icon's size, the note on hover, the link to the terms on click, no added height
+  (Q-UI-2322, decided by him now); preview before it lands.
 - **Next:** item 9, on the owner's word; what the packages of item 8 left is in §2.
-- **Next free identifiers:** ADR-729, Q-UI-2383, H-4193, migration 00311, Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
+- **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00311, Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-46, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
   Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
@@ -72,11 +76,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   to Q-APK-72, ADR-716 (APK-7), Q-CONDA-69, Q-CONDA-70, Q-REPO-677, H-4167 (CONDA-14), Q-RPM-87 (RPM-13), Q-CARGO-69, Q-CARGO-70,
   H-4171, H-4172, Q-ARCH-1354, ADR-718 (CARGO-10), H-4170 (CONDA-13), Q-RPM-88, Q-APK-73, ADR-719 (SIG-UK), Q-ARCH-1355, Q-API-614,
   H-4175 (CONDA-VN), Q-SIG-518, Q-ARCH-1356 (PGP-V3), Q-ARCH-1357 (VULN-REL), H-4181 (RPM-KEYS-FORM), H-4184 (SUSE-KEYS), Q-EP-116
-  (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN); reserved for HELM-GONE: migration 00310, Q-HELM-45, Q-REPO-679, ADR-728.
+  (KIT-CEIL), ADR-727 (APK-EP), Q-UI-2382, H-4191 (NAME-WARN); reserved for HELM-GONE: migration 00310, Q-HELM-45, Q-REPO-679, ADR-728; for ANACONDA-MARK: Q-UI-2383.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
-- **Open with the owner's word:** the Anaconda terms beside the conda registries as a red exclamation mark of the visibility icon's
-  size, the note on hover, no added height (his request of 2026-12-18, about 16:30); the turn that started it was stopped, so it is
-  built on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
    2026-12-11 (FULL.md L1 🟢), the OCI model artifacts L4 and Ollama L2 on 2026-12-12 (FULL.md L4 🟢, L2 🟢; L2 and L4 were this
