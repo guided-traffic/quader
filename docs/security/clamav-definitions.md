@@ -138,6 +138,17 @@ of it ([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010, Q-CLAMAV-8 t
   outside the egress rules.
 - [H-516](egress.md#h-516--the-chart-restricts-no-egress-of-its-pods): the chart restricts no egress of its pods, the updater included.
 
+### H-4186 · An endpoint with exposure rules serves no database
+
+Component: the decision point's exposure ([endpoints.md](../spec/endpoints.md) R-EP-013, `compiledRule.evaluate` of
+[authz/exposure.go](../../internal/authz/exposure.go)) over the format's exposure adapter, which offers no dimension
+([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-008). Subject: every `freshclam` that updates through an endpoint with rules.
+Live with the format's endpoint (R-CLAMAV-004). A container and its `.cvd.sign` name their database's version, and a rule of a format
+without the versions dimension admits no version, so a rule for `upstream/clamav` answers `404` for every database where the default
+endpoint serves it (`TestR_CLAMAV_008_AnEndpointWithRulesServesNoDatabase`). What makes it real: ClamAV installations pointed at an
+endpoint with `exposure: rules`; one with `exposure: all` is not touched. What would end it: a rule of a format without the versions
+dimension that admits every version, or the versions dimension offered by the format.
+
 ### H-1162 · A public endpoint serves the definitions to anyone who reaches it
 
 Component: the endpoint of `upstream/clamav` ([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-004). Subject: the installation's

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -95,5 +96,45 @@ func TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk(t *testing.T) {
 				t.Errorf("the remote asked %q, want %q", got, c.asked)
 			}
 		})
+	}
+}
+
+// TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersOnlyLookups states what the relay does on an endpoint with exposure rules today
+// (formats/go.md H-4187): supported and latest name no module, and the decision point hides a path without a package of a format with
+// package names from every rule (R-EP-013), so they answer the 404 of a missing resource before the remote is asked, where the default
+// endpoint relays them; a lookup names its module and is relayed where a rule exposes the module. Milliseconds; one lookup line of the
+// test database.
+func TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersOnlyLookups(t *testing.T) {
+	l := newFakeLog(t)
+	l.hold("git.example.com/acme/lib", "v1.0.0", "h1:zip", "h1:mod")
+	up := &formattest.MemRemote{Queries: l.query}
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
+	o.Document = map[string]any{"go": map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/"}}
+	h := formattest.NewHost(New(), o)
+	db := "sumdb/" + l.name + "/"
+	lookup := db + "lookup/git.example.com/acme/lib@v1.0.0"
+	serve := func(p string, status int) {
+		t.Helper()
+		res, err := h.Serve(t.Context(), http.MethodGet, p, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != status {
+			t.Errorf("%s = %d %q, want %d", p, res.Code, res.Body, status)
+		}
+	}
+	for _, p := range []string{db + "supported", db + "latest", lookup} {
+		serve(p, http.StatusOK) // the default endpoint relays them
+	}
+	asked := len(up.Asked())
+	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true},
+		authz.ExposureRuleInput{Name: "lib", Enabled: true, Packages: authz.PatternLists{Include: []string{"git.example.com/acme/lib"}}})
+	for _, p := range []string{db + "supported", db + "latest"} {
+		serve(p, http.StatusNotFound)
+	}
+	serve(lookup, http.StatusOK)
+	if got, want := up.Asked()[asked:], []string{"query " + lookup}; !slices.Equal(got, want) {
+		t.Errorf("on the endpoint with rules the remote was asked %q, want %q", got, want)
 	}
 }

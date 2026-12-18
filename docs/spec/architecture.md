@@ -17426,7 +17426,10 @@ could hand a request an endpoint with a view of its own, which no server does.
 the only option in which a change of the decision point reaches every format's kit without a step. The Host decides on its own endpoint
 alone: a request that brings an endpoint with rules or a view of its own panics, as the endpoint is the listener's (R-EP-002) and the
 ceiling its rules'. The switch failed no kit check; the format tests that gave a request a view of their own now give the Host rules.
-**Applied in the spec:** check 35, Q-ARCH-1304, [endpoints.md](endpoints.md) R-EP-013.
+It made visible what the decision point hides today, which the formats' tests now state as it is: apk
+([alpine.md](formats/alpine.md) H-4185), the ClamAV definitions ([clamav-definitions.md](../security/clamav-definitions.md) H-4186)
+and Go's checksum-database relay ([go.md](formats/go.md) H-4187). **Applied in the spec:** check 35, Q-ARCH-1304,
+[endpoints.md](endpoints.md) R-EP-013.
 
 ## What this does not cover
 

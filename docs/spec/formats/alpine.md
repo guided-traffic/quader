@@ -942,6 +942,7 @@ indexes filter versions (Q-APK-29); the ranges of apk's order are checked alread
 facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). Advisories come with APK-6.
 
 - **Exposure** (R-EP-018): packages on an endpoint with rules by name, version and a range of apk's order, as Go's (go.md R-GO-021).
+  Today such an endpoint serves nothing of the repository (H-4185).
 - **Cleanup and quotas**: the platform's, on `.apk` files; generated indexes are never counted or cleaned.
 - **Malware** (R-MAL-013, R-MAL-016): every `.apk` is scanned; the indexes are generated items and never asked about.
 - **The Bastion**: the error shape `problem`; every read route is a read of the read flow; `PUT` is a write.
@@ -949,6 +950,9 @@ facts are the platform's and hold for the format through its descriptor (R-MAL-0
 Acceptance criteria:
 
 - Unit (`internal/formats/apk`, `TestR_APK_025_TheRangeOfARuleIsApksOrder`): the exposure rules over apk versions; the kit's Bastion checks.
+- Unit (`internal/formats/apk`, `TestR_APK_025_AnEndpointWithRulesServesNothingOfARepository`, milliseconds, one package and one index of
+  one entry): a package file, the keys and a remote's index answer `200` on the default endpoint and `404` on one whose rule names the
+  package (H-4185).
 
 ## Tests
 
@@ -1900,6 +1904,18 @@ origin, which the index lists (`o:`).
 **Choice:** (a). **Applied in the spec:** R-APK-023.
 
 ## What this does not cover
+
+### H-4185 · An endpoint with exposure rules serves nothing of an apk repository
+
+Component: the decision point's exposure ([endpoints.md](../endpoints.md) R-EP-013, `itemOf` and `compiledRule.evaluate` of
+[authz/exposure.go](../../../internal/authz/exposure.go)) over apk's exposure adapter, which offers packages alone (Q-APK-29). Subject:
+every read of an apk repository of any class on an endpoint with rules. Live with APK-2. The indexes (`APKINDEX.tar.gz`, `Packages.adb`)
+and the keys (`-/keys/`) are paths without a package of a format with package names that cuts no document of its own
+([endpoints.md](../endpoints.md) Q-EP-115), so every rule hides them; a package file names its version, and a rule of a format without the
+versions dimension admits no version. A rule that names a package therefore answers `404` for its file, the index and the keys
+(`TestR_APK_025_AnEndpointWithRulesServesNothingOfARepository`), and `apk update` finds no index. What makes it real: an endpoint with
+rules through which a team is to install Alpine packages. What would end it: indexes cut to what the rules expose, with the cut declared
+(Q-EP-115), and the versions dimension offered (Q-APK-29), so that a rule by name admits its package's versions.
 
 ### H-4147 · The setup's line names the host's branch, not where a local repository's packages stand
 

@@ -649,7 +649,8 @@ module through a virtual's relay, its database's own name unreachable, e2e `Test
 refused with `403` where nothing is relayed (`notRelayed`, Q-GO-44, LO-122).
 
 A go command never connects to a checksum database past Quader (the owner's rule of 2026-12-15): it reads the database at the repository,
-which relays it, or its check fails. proxy.golang.org relays none [V-live] (Q-GO-14).
+which relays it, or its check fails. proxy.golang.org relays none [V-live] (Q-GO-14). On an endpoint with exposure rules the rule does not
+hold today ([H-4187](#h-4187--on-an-endpoint-with-exposure-rules-the-checksum-database-is-not-relayed)).
 
 ```mermaid
 flowchart LR
@@ -687,7 +688,8 @@ flowchart LR
 Acceptance criteria:
 
 - Unit (`go`, milliseconds): `supported` `403` `go_sumdb_not_relayed`, not kept, to a caller who may not fill and for another
-  database; another database's lookup `404`.
+  database; another database's lookup `404`; on an endpoint with rules `supported` and `latest` `404` and a lookup of an exposed module
+  relayed (`TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersOnlyLookups`, H-4187).
 - Integration (`goremote`, `govirtual`, `golocal`): `supported` `200` on a remote with the database and on a virtual over it, `403`
   `go_sumdb_not_relayed` on a local, on a remote without one and for a caller who may not fill; a lookup and a tile relayed once and
   then from the replica's cache; a lookup of a module the virtual's local member holds answered `404` with no request to the stub's
@@ -1682,6 +1684,20 @@ declaration), the engine's `TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsK
 80 KiB, about 0.01 s), the step of `goremote` with a zip of 96 KiB the database contradicts (integration, about 0.02 s).
 
 ## What this does not cover
+
+### H-4187 · On an endpoint with exposure rules the checksum database is not relayed
+
+Component: the decision point's exposure ([endpoints.md](../endpoints.md) R-EP-013, `itemOf` of
+[authz/exposure.go](../../../internal/authz/exposure.go)) over the relay of R-GO-014 ([relay.go](../../../internal/formats/go/relay.go)).
+Subject: a go command that verifies modules through a remote or virtual repository on an endpoint with rules. Live with GO-5. `supported`,
+`latest` and the tiles name no module, and a path without a package of a format with package names is hidden by every rule
+([endpoints.md](../endpoints.md) Q-EP-115), so they answer `404` before the remote is asked; a lookup names its module and is relayed
+where a rule exposes it (`TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersOnlyLookups`). With the default `GOSUMDB` the go command reads
+the `404` of `supported` as leave to connect to the database itself, past Quader, which R-GO-014 refuses with `403` everywhere else
+(Q-GO-44); with the setup's `GOSUMDB` (R-GO-018) `latest` fails the check. What makes it real: an endpoint with rules through which go
+commands fetch modules, on a network that reaches `sum.golang.org` (the module paths reach the database from the client) or one that does
+not (every `go get` of a module not yet in `go.sum` fails). What would end it: the relay's paths decided on the repository, as Q-EP-115
+decides a format's cut documents, or `supported` refused with `403` before the ceiling.
 
 ### H-3380 · A module the checksum database lacks is stored unverified
 

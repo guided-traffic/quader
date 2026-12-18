@@ -184,6 +184,11 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-59](../spec/endpoints.md#h-59--traffic-routed-to-the-default-endpoints-port-bypasses-exposure): traffic routed to the default endpoint's port bypasses exposure.
 - [H-60](../spec/endpoints.md#h-60--package-level-metadata-reveals-activity-of-hidden-versions): package-level metadata reveals activity of hidden versions.
 - [H-61](../spec/endpoints.md#h-61--exposure-follows-the-members-of-an-addressed-virtual-repository): exposure follows the members of an addressed virtual repository.
+- [H-4185](../spec/formats/alpine.md#h-4185--an-endpoint-with-exposure-rules-serves-nothing-of-an-apk-repository),
+  [H-4186](clamav-definitions.md#h-4186--an-endpoint-with-exposure-rules-serves-no-database) and
+  [H-4187](../spec/formats/go.md#h-4187--on-an-endpoint-with-exposure-rules-the-checksum-database-is-not-relayed): the ceiling hides an
+  apk repository, the ClamAV definitions and Go's checksum-database relay whole, as the format contract's kit states since it decides
+  with the decision point's code (Q-ARCH-1359).
 
 ### H-166 · A job that acts on behalf of a request decides without the request's endpoint
 
