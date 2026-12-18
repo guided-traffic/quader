@@ -638,7 +638,7 @@ type RpmRootGenerationsRow struct {
 	SupersededUs int64
 }
 
-// The published generations of a root, for the retention rule and the end of a retired root.
+// The published generations of a root, for the retention rule, the end of a retired root and the cut an endpoint with rules serves.
 func (q *Queries) RpmRootGenerations(ctx context.Context, arg RpmRootGenerationsParams) ([]RpmRootGenerationsRow, error) {
 	rows, err := q.db.Query(ctx, rpmRootGenerations, arg.RepoID, arg.Root)
 	if err != nil {

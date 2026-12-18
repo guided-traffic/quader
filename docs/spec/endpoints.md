@@ -1078,6 +1078,11 @@ Priority: **MVP** · Covers: quader-only
     on the entry; the editor offers no paths for such a repository and says why ([authorization.md](authorization.md) Q-AUTHZ-343).
   - A repository-level coordinate (a service index, a search, the registry root) is admitted when
     E has an enabled rule for the repository; listed items are filtered per item.
+  - A path without a package of a format that cuts every such document to the endpoint's view
+    (`ExposureDimensions.Documents`: RPM, whose roots' metadata list every package) is decided as the
+    repository's: an enabled rule of E for the repository admits it, and the format serves it cut. On any
+    other format with package names such a path fails every rule
+    ([Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)).
   - A tag is visible when a rule that admits its package admits the tag name and the version the
     tag points to is exposed; npm re-points `latest` ([formats/npm.md](formats/npm.md) R-NPM-048).
 - **Example rule** *(example)*:
@@ -1140,7 +1145,9 @@ CREATE INDEX endpoint_exposure_rule_repo ON endpoint_exposure_rule (repo_id);
 - **Validation** (`422`): `unknown_repository`; `invalid_pattern` (also a repository named without
   its project); `invalid_version_range` (the
   format refuses the range); `dimension_not_supported` (a non-empty `versions` or `distTags` for a
-  format without versions or tags, or a non-empty `packages` for a format without package names);
+  format without versions or tags, or a non-empty `packages` for a format without package names; on a
+  repository of a class its format exposes whole, as RPM's remotes (`ExposureDimensions.Whole`, Q-EP-115), each of
+  `packages`, `versions` and `distTags` that narrows and a path pattern that restricts, with the format's reason);
   `format_not_exposable` (a format without exposure support, R-EP-018); `invalid_pattern` also for a path pattern with
   an upper-case letter on a repository of a format with lower-case paths (NuGet, [authorization.md](authorization.md)
   Q-AUTHZ-253; the paths of such a repository are compared in lower case, Q-AUTHZ-254). Saved with a warning:
@@ -1438,7 +1445,8 @@ type ExposureAdapter interface {
     Prerelease(version string) (pre, ok bool)
     // InRange says whether a normalized version lies in a validated range.
     InRange(version, expr string) bool
-    // Dimensions says what rules may narrow: packages, versions, tags.
+    // Dimensions says what rules may narrow: packages, versions, tags; the classes exposed
+    // whole (Whole) and whether the format cuts its documents without a package (Documents).
     Dimensions() ExposureDimensions
 }
 
@@ -1478,12 +1486,14 @@ type ExposureView interface {
   route answers the `404` of a missing resource and every write the `403` `endpoint_read_only` of
   R-EP-013, the order of Q-EP-21
   ([Q-EP-57](#q-ep-57--a-write-to-a-format-that-cannot-be-exposed)), and rules for its repositories
-  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven and Cargo implement it
+  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo and RPM implement it
   ([formats/npm.md](formats/npm.md) R-NPM-048, [formats/nuget.md](formats/nuget.md) R-NUGET-034,
   [formats/oci.md](formats/oci.md) R-OCI-057: tags by a range over the tag order, digests by what an exposed tag reaches;
   [formats/go.md](formats/go.md) R-GO-021: module paths, versions and a range of Go's comparisons;
   [formats/maven.md](formats/maven.md) R-MVN-024: `groupId:artifactId`, versions and Maven's ranges;
-  [formats/cargo.md](formats/cargo.md) R-CARGO-025: crate names, versions and Cargo's requirements);
+  [formats/cargo.md](formats/cargo.md) R-CARGO-025: crate names, versions and Cargo's requirements;
+  [formats/rpm.md](formats/rpm.md) R-RPM-029: package names, `<EVR>`s and a range of rpm's comparisons, a root's metadata cut and
+  signed with the repository's key at the request, a remote exposed whole);
   a later format page states its filter before its repositories can be exposed.
 - **What is filtered.** Every document that lists versions, files or tags: package documents,
   version lists, registrations, single-version and tag documents, search and autocomplete results.
@@ -1526,7 +1536,7 @@ type ExposureView interface {
     | Form | A rule change changes it | Used by |
     |---|---|---|
     | Derived from the endpoint name and the exposure fingerprint | always | npm (R-NPM-013), NuGet (R-NUGET-002), Helm's index |
-    | A strong ETag of the served bytes, which are the filtered ones | when it changes what the document lists | Go, Maven (R-MVN-002), OCI's tags list |
+    | A strong ETag of the served bytes, which are the filtered ones | when it changes what the document lists | Go, Maven (R-MVN-002), OCI's tags list, RPM's metadata (R-RPM-029) |
 
     A strong ETag of the served bytes is always valid; the first form lets a cached rendition be
     revalidated without rendering it again.
@@ -3273,6 +3283,33 @@ administrator could not see where a customer's answers send people, or that they
 
 **Choice:** (a). The screen shows the value among the Helm configuration's details, "None" where it is `null`: an expert's setting
 (CLAUDE.md, details on demand), so the list's columns stay. **Applied in the spec:** R-EP-016, R-EP-017.
+
+### Q-EP-115 · A format declares the classes an endpoint exposes whole and the documents it cuts
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the
+owner objects. Built: `ExposureDimensions.Whole` and `Documents` of [exposure.go](../../internal/formats/exposure.go), `checkWhole` of
+[formats.go](../../internal/formats/formats.go), `validateWhole` of [exposure_service.go](../../internal/authz/exposure_service.go) and
+its replay in [journal_replay_exposure.go](../../internal/authz/journal_replay_exposure.go), `itemOf` of
+[exposure.go](../../internal/authz/exposure.go)
+([ADR-722](../decisions.md#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts)).
+Tests: `TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing`,
+`TestR_EP_013_APathWithoutAPackageOfAFormatThatCutsItsDocumentsIsDecidedOnTheRepository`,
+`TestR_EP_012_AClassExposedWholeIsOneTheFormatSupportsWithAReason` (unit, microseconds), the subtest
+`R-EP-012 R-RPM-029 an RPM remote is exposed whole …` of `TestR_EP_018_FormatsOnAnEndpointWithRules` (integration, one request).
+
+Context: RPM's exposure ([formats/rpm.md](formats/rpm.md) R-RPM-029) meets two things the shared model had no word for. A remote's
+metadata are its upstream's, signed by the upstream's key, and cannot be cut ([formats/rpm.md](formats/rpm.md) Q-RPM-92). A root's
+`repomd.xml` and its files name no package, and the ceiling hid every path without a package of a format with package names, so no rule
+could expose them, while the format cuts them to the view itself.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two fields of `ExposureDimensions`, carried into `catalog.Exposure`: `Whole`, the classes a rule may not narrow, each with its reason, refused at the save and at the journal's replay; `Documents`, which makes the ceiling decide a path without a package as the repository's (chosen) | The decision point and the API learn both from the catalog as they learn the dimensions; a format that declares neither keeps its decisions; the refusal names the format's reason | Two contract fields, one format uses them |
+| (b) The format answers `404` for a remote's narrowed items and authorizes its metadata by a coordinate of the repository | No contract change | A rule that cannot work is saved; a coordinate of the repository widens a grant limited to packages (R-AUTHZ-005) |
+| (c) A remote of the format not exposable, its documents decided by path patterns | Nothing new | A distribution's mirror cannot be served on an endpoint; RPM refuses restricting path patterns (Q-AUTHZ-343) |
+
+**Choice:** (a). The grants still decide on the path, so a grant limited to packages reads a root's metadata on no endpoint, as before.
+**Applied in the spec:** R-EP-012, R-EP-018.
 
 ## What this does not cover
 

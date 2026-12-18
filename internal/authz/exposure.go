@@ -303,6 +303,17 @@ func (r *compiledRule) evaluate(it exposureItem, v catalog.Versioning) int {
 	return stageExposed
 }
 
+// itemOf is the item a coordinate of the repository r is decided on. A path without a package of a format that cuts its documents
+// to the endpoint's view (catalog.Exposure.Documents: an RPM root's metadata, its keys) is decided on the repository, as a
+// coordinate of the repository is: an enabled rule of it exposes the path, and the document lists what the rules expose
+// (endpoints.md Q-EP-115). Any other path without a package of a format with package names is hidden by every rule.
+func itemOf(c Coordinate, r *repoInfo, f catalog.Exposure) exposureItem {
+	if f.Documents && c.Package == "" {
+		return exposureItem{}
+	}
+	return exposureItem{pkg: c.Package, path: c.Path, version: c.Version}.spelled(r)
+}
+
 // admits reports whether at least one enabled rule of the list admits the item:
 // rules add up like grants, and an exclude wins inside a rule only (R-EP-012).
 func admitsItem(rules []*compiledRule, it exposureItem, v catalog.Versioning) bool {
@@ -364,7 +375,7 @@ func (ec *ExposureCeiling) explainAt(x *Index, endpoint string, c Coordinate, a 
 	if ee := x.exposure[endpoint]; ee != nil && f.Exposable {
 		rules = ee.byRepo[r.ID]
 	}
-	_, rule, reason = explainItem(rules, exposureItem{pkg: c.Package, path: c.Path, version: c.Version}.spelled(r), f.Versioning)
+	_, rule, reason = explainItem(rules, itemOf(c, r, f), f.Versioning)
 	return rule, reason
 }
 
@@ -465,7 +476,7 @@ func (e *ExposureCeiling) Admits(x *Index, endpoint string, c Coordinate, a Acti
 	if ee == nil {
 		return CeilingHidesRead
 	}
-	if admitsItem(ee.byRepo[r.ID], exposureItem{pkg: c.Package, path: c.Path, version: c.Version}.spelled(r), f.Versioning) {
+	if admitsItem(ee.byRepo[r.ID], itemOf(c, r, f), f.Versioning) {
 		return CeilingAdmits
 	}
 	return CeilingHidesRead

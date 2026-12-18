@@ -91,8 +91,10 @@ func exposedFixture() formattest.Fixture {
 // forgets the filter, it fails check 35 and no other check, on the three classes and on the fixture's own remote case. A fixture without
 // documents, a remote case without a hidden version, with a hidden version that is no version of the View fixture or of the merge case
 // or is part of another, a Merge fixture that names no hidden version, and a format without an adapter that is given documents or a
-// merge case's hidden version fail it too. That npm, NuGet, Maven, Go and OCI pass it is each format's conformance test. Unit, the kit's
-// in-memory host, tarballs of a few hundred bytes; milliseconds.
+// merge case's hidden version fail it too. A client's reach (ExposureFixture.Reach) is what is judged: one that follows the document on
+// the same endpoint passes, one whose text names the hidden version or that cannot follow the document fails; the Exposure fixture's
+// Seed runs after the View fixture's, and its own virtual case needs a hidden version. That npm, NuGet, Maven, Go, OCI and RPM pass it is
+// each format's conformance test. Unit, the kit's in-memory host, tarballs of a few hundred bytes; milliseconds.
 func TestR_EP_018_KitCheck35(t *testing.T) {
 	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
 	check := func(f formats.Format, fx formattest.Fixture) formattest.Result {
@@ -100,6 +102,21 @@ func TestR_EP_018_KitCheck35(t *testing.T) {
 	}
 	t.Run("R-EP-018 the test format passes check 35", func(t *testing.T) {
 		if res := check(exposed{testformat.Searching(testformat.New())}, exposedFixture()); !res.Passed() {
+			t.Fatalf("check 35 fails: %v", res.Failures)
+		}
+	})
+	t.Run("R-EP-018 a client's reach that follows a document on the same endpoint passes check 35", func(t *testing.T) {
+		fx := exposedFixture()
+		x := *fx.Exposure
+		x.Reach = func(path string, doc []byte, get func(string) (*formattest.Response, error)) (string, error) {
+			again, err := get(path)
+			if err != nil {
+				return "", err
+			}
+			return string(doc) + again.Body.String(), nil
+		}
+		fx.Exposure = &x
+		if res := check(exposed{testformat.Searching(testformat.New())}, fx); !res.Passed() {
 			t.Fatalf("check 35 fails: %v", res.Failures)
 		}
 	})
@@ -148,6 +165,24 @@ func TestR_EP_018_KitCheck35(t *testing.T) {
 		{"a merge case's hidden version for a format whose adapter narrows no versions", testformat.New(), func(fx *formattest.Fixture) {
 			fx.Exposure.Documents, fx.Exposure.Hidden = nil, ""
 		}, "a case of the Merge fixture names a Hidden version"},
+		// The parts a format whose documents link to their versions (RPM) gives the fixture: what a client reads is judged, the seed of
+		// the generated index runs after the View fixture's, and an own virtual case stands in for the Merge fixture's.
+		{"a text a client reads that names the hidden version", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
+			fx.Exposure.Reach = func(string, []byte, func(string) (*formattest.Response, error)) (string, error) {
+				return "left-pad 2.0.0", nil
+			}
+		}, "the local document left-pad names 2.0.0"},
+		{"a document a client cannot follow", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
+			fx.Exposure.Reach = func(string, []byte, func(string) (*formattest.Response, error)) (string, error) {
+				return "", errors.New("no link")
+			}
+		}, "a client cannot read what it names (Reach): no link"},
+		{"a seed of the generated index that fails", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
+			fx.Exposure.Seed = func(*formattest.Host) error { return errors.New("no index") }
+		}, "the seed of the local repository fails: no index"},
+		{"an own virtual case without a hidden version", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
+			fx.Exposure.Virtual = &formattest.ExposedVirtual{Seed: func(*formattest.Host) error { return nil }, Package: "left-pad", Documents: []string{"left-pad"}}
+		}, "the Exposure fixture's virtual case names no Seed, Package, Documents or Hidden version"},
 	} {
 		t.Run("R-EP-018 "+c.name+" fails check 35", func(t *testing.T) {
 			fx := exposedFixture()

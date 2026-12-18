@@ -6,8 +6,21 @@ import (
 )
 
 // ExposureDimensions say what exposure rules may narrow for the format
-// (R-EP-012, R-EP-018).
-type ExposureDimensions struct{ Packages, Versions, Tags bool }
+// (R-EP-012, R-EP-018). Whole names the classes whose repositories an endpoint
+// exposes whole or not at all, each with the reason: a rule on one narrows
+// nothing, since what a client reads of it cannot be cut to a subset (an RPM
+// remote's metadata are signed by its upstream's key, formats/rpm.md Q-RPM-92).
+// Register refuses a class the format does not support and an empty reason.
+// Documents says that every path of the format without a package is a document
+// the format cuts to the endpoint's view, or one that names no package (a key):
+// the decision point decides a read of such a path on the repository, which an
+// enabled rule of it exposes, where it hides a path without a package of a
+// format with package names otherwise (endpoints.md Q-EP-115).
+type ExposureDimensions struct {
+	Packages, Versions, Tags bool
+	Whole                    map[Class]string
+	Documents                bool
+}
 
 // ExposureView answers what an endpoint exposes of the addressed repository. It is
 // the shared half of a view: the package and the version. A format whose rules also

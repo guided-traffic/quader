@@ -204,8 +204,9 @@ request ─► edge.SubjectFrom (Subject.Endpoint) ─► DecideOn / ReadableOn 
 - **Matching** (`compiledRule.evaluate`): package, path, version globs, range, pre-release and tag, in that order; a
   repository-level coordinate passes any enabled rule; an exclude wins inside a rule only; a version without the format's
   `catalog.Versioning` is refused (fail closed); a path of a format with package names that carries no package is refused
-  as `package_excluded` (Q-EP-59). Package patterns are folded with the format's name rule (`catalog.Names`), like the
-  grants and the token scopes.
+  as `package_excluded` (Q-EP-59), except on a format whose `catalog.Exposure.Documents` says it cuts every such document to
+  the view (RPM): `itemOf` decides that path as the repository's (Q-EP-115). Package patterns are folded with the format's
+  name rule (`catalog.Names`), like the grants and the token scopes.
 - **Raw paths** (R-EP-014). `/files/` and the items API hand the ceiling the package and the version the format gives a path
   (`files.Service.locate`, a listing through the `authz.Classifier` of `PathsAllowedOn`, the items operations' shared step
   through `files.Service.Classified`), so an npm tarball is decided by the rule's packages, versions, range and pre-release
@@ -215,7 +216,9 @@ request ─► edge.SubjectFrom (Subject.Endpoint) ─► DecideOn / ReadableOn 
   repositories are exposable through `paths` alone; npm narrows packages, versions (node-semver ranges, R-NPM-048) and
   dist-tags; a format without an adapter, and a format the catalog does not know, is not exposable (`422
   format_not_exposable` for a rule, the `404` of a missing resource for a read on an endpoint with rules, `403
-  endpoint_read_only` for a write, Q-EP-57).
+  endpoint_read_only` for a write, Q-EP-57). A class in `catalog.Exposure.Whole` (RPM's remote) takes no rule that narrows:
+  `validateWhole` of [exposure_service.go](../../internal/authz/exposure_service.go) refuses it at the save and at the journal's
+  replay (Q-EP-115).
 - **Listings.** `Readable` drops a repository without an enabled rule on the subject's endpoint and counts it in
   `quader_exposure_hidden_total{kind="item"}`; a refused `Decide` counts `kind="request"`. `quader_exposure_rules{endpoint}`
   is set from every installed index.

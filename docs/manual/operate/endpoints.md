@@ -114,7 +114,8 @@ In mode `rules` the rules are a ceiling on what anyone may read on the endpoint;
 - **Rules add up:** a rule names one repository; content is exposed when any enabled rule admits it. An exclude beats an include; a rule
   without patterns exposes the whole repository. At most 1,000 rules per endpoint.
 - **Formats:** generic repositories by paths; npm by names, versions, a range, pre-releases and dist-tags; NuGet, Go, OCI and Maven by
-  names, versions, a range and pre-releases. Other formats take no rule and serve nothing there.
+  names, versions, a range and pre-releases; RPM by names, versions and a range ([RPM](../formats/rpm.md#on-a-customer-endpoint)). Other
+  formats take no rule and serve nothing there.
 
 A change reaches every replica within about 2 seconds, also without Valkey; a replica that cannot confirm its rules are current answers
 `503 authz_stale`. Rules belong to the endpoint's name: a new endpoint under a removed one's name inherits its rules at once.

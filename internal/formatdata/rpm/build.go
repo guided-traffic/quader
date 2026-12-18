@@ -259,10 +259,16 @@ func (x *Indexer) repo(ctx context.Context, repoID int64) (buildRepo, bool, erro
 // openKeys opens the keys that sign: under the rotation model announce the primary alone (R-RPM-006, R-RPM-008). The secrets are cleared
 // as soon as the keys are parsed.
 func (x *Indexer) openKeys(ctx context.Context, repoID int64) ([]*openpgp.Key, error) {
-	if x.Store.o.Keys == nil {
-		return nil, errors.New("rpm: the index build reads the signing keys from a custody it was not given")
+	return x.Store.openKeys(ctx, repoID)
+}
+
+// openKeys opens the keys that sign a repository's repomd.xml, for a build (Indexer) or for the generation of an endpoint with exposure
+// rules (SignRepoMD); the secrets are cleared as soon as the keys are parsed.
+func (s *Store) openKeys(ctx context.Context, repoID int64) ([]*openpgp.Key, error) {
+	if s.o.Keys == nil {
+		return nil, errors.New("rpm: the data port reads the signing keys from a custody it was not given")
 	}
-	signing, err := x.Store.o.Keys.Signers(ctx, repoID)
+	signing, err := s.o.Keys.Signers(ctx, repoID)
 	if err != nil {
 		return nil, err
 	}

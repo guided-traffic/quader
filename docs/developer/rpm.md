@@ -8,8 +8,8 @@ attached documents and the change of the folder depth (RPM-5); package signature
 test's stage Signature (RPM-7, [below](#the-presets-keys)); the class `virtual` with its merged, signed metadata and its member paths
 (RPM-8, [below](#the-virtual)); the setup, the guide and the screens (RPM-11, [below](#setup-and-screens)); the e2e set `rpm` with dnf
 4.20, dnf5 and zypper (RPM-12, [e2e.md](e2e.md#the-rpm-tests)); the advisories of Rocky Linux and AlmaLinux (RPM-9,
-[vuln.go](../../internal/formats/rpm/vuln.go)). The endpoint exposure (R-RPM-029) is not built. Below the format lie its rule libraries
-(RPM-3).
+[vuln.go](../../internal/formats/rpm/vuln.go)); the endpoint exposure (RPM-EP, [below](#endpoint-exposure)). Below the format lie its
+rule libraries (RPM-3).
 
 
 ## The format
@@ -246,6 +246,40 @@ flowchart LR
 | [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) | `rpmFacts`, `rpmDependencies`, `rpmChangelog`: the version page's blocks |
 | [rpm.ts](../../web/e2e/renders/rpm.ts) | The renders' seed (a local of depth 2, a remote of Rocky Linux, a virtual over both; a package written by `rpm()`) and the walks |
 
+## Endpoint exposure
+
+On an endpoint with exposure rules (R-RPM-029) a local or a virtual root's `repodata/` is cut from its published generations at the
+request; a remote is exposed whole (Q-RPM-92). Nothing is stored and no job runs: the replica's rendition cache keeps the cut.
+
+```mermaid
+flowchart LR
+  rq["GET repodata/repomd.xml<br/>on an endpoint with rules"] --> sg["serveGenerated<br/>Authorize the path"]
+  sg --> sx["exposed.go serveExposed"]
+  sx -- "tree/&lt;sha of the published repomd.xml&gt;" --> rc[("rendition cache<br/>endpoint, fingerprint")]
+  sx --> cut["build.Expose: primary rows the view keeps,<br/>filelists and other by pkgid"]
+  cut --> md["build.ExposedRepoMD<br/>revision of the source"]
+  md --> sign["ExposedStore.SignRepoMD<br/>(data port, custody's Signers)"]
+  f["GET repodata/&lt;sha&gt;-&lt;type&gt;.xml.zst"] -- "file/&lt;path&gt;, else the cut of<br/>each generation the retention keeps" --> rc
+```
+
+| File | Responsibility |
+|---|---|
+| [exposure.go](../../internal/formats/rpm/exposure.go) | The adapter: `Dimensions` (packages, versions, the remote whole, `Documents`), the range of rpm's comparisons (Q-RPM-91) |
+| [exposed.go](../../internal/formats/rpm/exposed.go) | `serveExposed`: the endpoint's `repomd.xml` and `.asc` of the current generation, a metadata file of any retained generation, the cache keys (Q-RPM-93) |
+| [build/expose.go](../../internal/formats/rpm/build/expose.go) | `Expose` (a generation's three files cut by a `Keep`, rendered by `RenderMerged`, so the same input gives the same bytes) and `ExposedRepoMD` |
+| [store.go](../../internal/formats/rpm/store.go) `ExposedStore`, [formatdata/rpm/exposed.go](../../internal/formatdata/rpm/exposed.go) | The published generations of a root, newest first; the signature of a `repomd.xml` by the repository's keys, which the format never holds |
+| [documents.go](../../internal/formats/rpm/documents.go), [handlers.go](../../internal/formats/rpm/handlers.go) `handleFile` | The attached documents and the other files of a tree answer `404` on an endpoint with rules |
+| [handlers_virtual.go](../../internal/formats/rpm/handlers_virtual.go) `memberVersion`, `membersVersions` | A member path decided on the member row's `<EVR>` with its epoch |
+
+**The ceiling.** A root's metadata name no package; `Documents` makes the decision point decide such a path as the repository's (an
+enabled rule of it exposes it), while the grants still decide the path itself ([endpoints.md](endpoints.md#exposure-r-ep-012-to-r-ep-014),
+Q-EP-115). Every path without a package must therefore be cut, a key, or a `404` on an endpoint with rules: a new route of the kind
+keeps that.
+
+**Cost.** The first request of a cut per replica reads the published `primary`, `filelists` and `other`, renders the cut and signs it;
+each cut file is kept under its path, so a file above an eighth of `cache.rendition_bytes` is cut again at each request. Concurrent first
+requests each cut. A build, a rule change and a key change give new keys.
+
 ## The leaves
 
 Four leaves under `internal/formats/rpm/` (RPM-3) read an RPM package as rpm reads it, order versions as rpm orders them, write a
@@ -335,4 +369,6 @@ makes them with new keys in the same image and keeps no private key.
 | Unit | `internal/tools/ciworkflows` (RPM-12): the leg's paths, the client images' set, the job and its minutes in the lanes | none | part of the package's 29 s |
 | Unit | `openpgp`, `signatures/scheme/openpgp`, `formats/untrusted`, `formats/rpm`, `rpm/keys` (PGP-V3): a version 3 signature verified and refused under the rules of version 4 (`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`), openSUSE's key against Leap 15.6's `repomd.xml` (`TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`), a version 3 RSAHEADER checked, CentOS Stream 9's among them (`TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One`); the key ID of a version 3 packet and of a version 4 packet without the issuer fingerprint subpacket read without a key, in `rpm.signatureKey` and in the stage Signature's refusal (`TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey`, `TestR_SIG_031_AVersion4SignatureWithoutAFingerprintIsReadForItsKeyID`, `TestR_RPM_030_AHeaderSignatureWithoutAFingerprintIsNamedByItsKeyID`, `TestR_RPM_018_TheConnectionTestsStages`); `FuzzReadSignature` | packets of about 0.5 KB the tests sign with the RSA fixture key, Leap 15.6's pair (12 KB), CentOS Stream 9's packet (536 bytes) | 0.05 the first, each other under 0.03 |
 | e2e | set `rpm` (RPM-12): the pins, dnf 4.20, dnf 4.20's `401`, dnf5, zypper through the virtual ([e2e.md](e2e.md#the-rpm-tests)) | two packages of 6.6 KB built by `rpmbuild` ([test/rpmstub/e2e](../../test/rpmstub/e2e)) | go test 19 to 33 s, the step 134 s on a running cluster |
+| Unit and kit | `formats/rpm`, `rpm/build`, `authz`, `formats` (RPM-EP): the range's order and refusals (`TestR_RPM_029_TheRangeOfARuleIsRpmsOrder`), a generation's cut (`TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes`), the cut served, signed once, kept per file and cut again after the cache forgot it, the hidden package, documents and whole-tree files `404` (`TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes`), a member path on the row's epoch, a virtual's files `404`; the kit's checks 29 and 35 over the local and the virtual class; the whole class and `Documents` in the decision point (`TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing`, `TestR_EP_013_APathWithoutAPackageOfAFormatThatCutsItsDocumentsIsDecidedOnTheRepository`) | packages of a few hundred bytes, a generation of three | each under 0.02 |
+| Integration | `rpmlocal` (RPM-EP): an endpoint `customers` whose rule exposes `quader-hello <2.0` lists 1.0 and not 2.0, its `repomd.xml` verified by the repository's key, the key file the same, the 2.0 package and `comps.xml` `404` (the subtest `R-RPM-029 …`); `endpoints`: a rule narrowing an RPM remote refused (the subtest `R-EP-012 R-RPM-029 …`) | two packages of a few hundred bytes | 1.5 and 0.01 (one local run) |
 

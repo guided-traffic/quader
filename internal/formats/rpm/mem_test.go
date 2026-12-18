@@ -30,12 +30,15 @@ type twin struct {
 	depth     int
 	// remote is the remote class's part (remote_mem_test.go).
 	remote remoteTwin
+	// exposed is the part an endpoint with exposure rules reads (exposed_mem_test.go).
+	exposed exposedTwin
 }
 
 var (
-	_ Store       = (*twin)(nil)
-	_ KeyStore    = (*twin)(nil)
-	_ RemoteStore = (*twin)(nil)
+	_ Store        = (*twin)(nil)
+	_ KeyStore     = (*twin)(nil)
+	_ RemoteStore  = (*twin)(nil)
+	_ ExposedStore = (*twin)(nil)
 )
 
 func newTwin() *twin {

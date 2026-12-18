@@ -90,6 +90,15 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   by the read scope that holds the same rules, and a term meets only the versions the caller may read, so `totalHits` tells
   nothing of a hidden version (Q-NUGET-74, H-345 for the order). Through a virtual repository the virtual repository's rules
   decide, for the search as for the documents ([nuget-virtual.md](nuget-virtual.md), Q-NUGET-75).
+- **RPM** (R-RPM-029): a local or a virtual root's `repomd.xml`, its signature and the `primary`, `filelists` and `other` it names are
+  cut to the exposed packages and versions and signed with the repository's key at the request (Q-RPM-93); the attached documents
+  (`comps`, `updateinfo`, `modules`) and any other file of a tree answer the `404` of a missing one, because they name packages the
+  endpoint may hide. A root's metadata name no package, so the ceiling decides such a path as the repository's
+  (`catalog.Exposure.Documents`, Q-EP-115): any enabled rule of the repository admits it, and the cut is what keeps it to the rules; the
+  grants still decide the path itself, so a grant limited to packages reads no root's metadata on any endpoint. A remote, whose metadata
+  are its upstream's, is exposed whole, and a rule that would narrow it is refused (Q-RPM-92). The cut is signed with the key of the
+  whole tree, so its signature does not say which endpoint it belongs to
+  ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature)).
 - **Member names.** On an endpoint with rules no answer carries `Quader-Resolved-From`, and a member's failure is reported as the
   addressed repository's, with its code and `Retry-After` (Q-EP-56; H-294).
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it
@@ -228,13 +237,14 @@ format fails the check with its filter taken out and passes it as built:
 | Maven | `maven-metadata.xml` | `readableVersions` |
 | Go | `@v/list`, `@latest` | `readable` of [filter.go](../../internal/formats/go/filter.go) |
 | OCI | the tags list, which walks its members ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format)) | `exposedMask` and the ceiling of the members' and its own reads |
+| RPM | the virtual's own `repomd.xml`, read on to its `primary` (`ExposureFixture.Virtual` and `Reach`, Q-ARCH-1358) | `keep` of [exposed.go](../../internal/formats/rpm/exposed.go) |
 
 NuGet's registration page, whose address names its bounds, is served on the local and the virtual class with a version between them
 hidden, and on the remote class by the `Exposure` fixture's own remote case (`ExposureFixture.Remote`, Q-ARCH-1307), since the
 `Delivery` fixture's refused version is the page's upper bound; taking the filter out of the remote page fails it.
 
 Subject: what remains is a document route a format adds later without an entry in its `Exposure`, `Delivery` or `Merge` fixture, which
-check 35 cannot find by itself, since nothing in a route says that its document lists versions. Every version list the five formats
+check 35 cannot find by itself, since nothing in a route says that its document lists versions. Every version list the six formats
 serve today is in a fixture. What makes it real: such a route without the call. The checklist in
 [developer/endpoints.md](../developer/endpoints.md#extension-checklists) asks for the fixture entry, and the check fails a narrowing
 format with no virtual case and no local document at all.

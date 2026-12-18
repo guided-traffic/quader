@@ -29,6 +29,7 @@ flowchart LR
   C -->|journaled promote, retire| J[(journal, object store)]
   J -->|replay after a restore: withhold, never erase| C
   B[format's index build] -->|Signers, one signing call| C
+  E[RPM's cut on an endpoint with rules] -->|ExposedStore.SignRepoMD: Signers, one signing call| C
   K[client] -->|signing-key.asc, repomd.xml.key, -/keys/| F[format route] -->|PublicBlock, key files| C
 ```
 
@@ -69,7 +70,12 @@ of a restore (below).
 here: the migration that made this table took Debian's keys as retired
 ([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)).
 - **Where it is opened.** Only `Signers` (the format's index build, for one signing call) and the self-test of `ParseSecret` at generation and
-  import hold the plain secret. The format plug-in never sees it: the contracts carry keys as armored bytes and fingerprints, and the
+  import hold the plain secret. `Signers` is also called on a request path: an Alpine virtual's merge (R-APK-018) and RPM's `repomd.xml` of
+  a root cut for an endpoint with exposure rules, through the data port's `SignRepoMD` once per cut and replica
+  ([R-RPM-029](../spec/formats/rpm.md#r-rpm-029--endpoint-exposure), Q-RPM-93). What is signed there is Quader's own rendering of a
+  generation its build published, cut by rules an administrator wrote; the caller picks the endpoint and the root, not the bytes. The cut
+  is signed with the key that signs the whole tree, so its signature does not name the endpoint
+  ([H-4178](../spec/formats/rpm.md#h-4178--a-client-cannot-tell-an-endpoints-cut-from-the-whole-tree-by-its-signature)). The format plug-in never sees it: the contracts carry keys as armored bytes and fingerprints, and the
   library is imported by the custody's kind alone. The secret is a byte slice that the API handler wipes after the call; see
   [H-735](#h-735--the-secret-key-of-an-import-and-its-passphrase-stay-in-process-memory-until-the-collector-frees-them).
 - **Where it never goes.** Not into an API answer (the schema has no such member), an audit event (details hold fingerprints and states),

@@ -1107,14 +1107,46 @@ Acceptance criteria:
 ### R-RPM-029 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Not built: RPM-9 left it (H-4160). An endpoint serves no RPM repository's metadata filtered; R-EP-018 does not list the format.
+Built (2026-12-18, package RPM-EP): the adapter of [exposure.go](../../../internal/formats/rpm/exposure.go), the cut of
+[build/expose.go](../../../internal/formats/rpm/build/expose.go), its serving in [exposed.go](../../../internal/formats/rpm/exposed.go), the
+signing through the data port's `ExposedStore` ([formatdata/rpm/exposed.go](../../../internal/formatdata/rpm/exposed.go)), and the
+contract's `ExposureDimensions.Whole` and `Documents`
+([ADR-722](../../decisions.md#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts),
+[endpoints.md](../endpoints.md) Q-EP-115). Unit `TestR_RPM_029_*`, the kit's checks 29 and 35 for a local and a virtual repository, the
+subtest `R-RPM-029 an endpoint with rules lists and serves what it exposes …` of the integration area `rpmlocal` and `R-EP-012 R-RPM-029 an
+RPM remote is exposed whole …` of `endpoints`. A client cannot tell an endpoint's cut from the whole tree by its signature (H-4178).
 
-- An endpoint's rules (R-EP-012) select RPM packages by name, `<EVR>` with rpm's comparison (`>=`, `<`, `=`) and architecture; the
-  metadata an endpoint serves list only what it exposes, built per endpoint as Debian's are (R-EP-018).
+```mermaid
+flowchart LR
+  C[dnf on an endpoint with rules] -->|repomd.xml, .asc| X[serveExposed]
+  X --> P[published generation of the root]
+  P -->|primary, filelists, other| K[cut to the endpoint's view]
+  K --> M[repomd.xml of the cut]
+  M -->|ExposedStore.SignRepoMD| S[signed with the repository's key]
+  K -.->|per replica| R[(rendition cache)]
+  S -.-> R
+```
+
+- **Rules** (R-EP-012) select packages by name and versions by globs over the canonical `<EVR>` (`1:2.4.1-3.el9`, the epoch only
+  when it is not 0) and by a range of rpm's comparisons `>=`, `>`, `<=`, `<` and `=`, each glued to an `<EVR>` and joined by single spaces
+  (`>=1:1.2 <2.0-3`); a term without a release compares the version alone, as rpm compares a dependency. No version is a pre-release
+  (Q-RPM-91). An architecture is no dimension: R-EP-012 has none, and a path pattern cannot narrow RPM's packages (Q-AUTHZ-343).
+- **Local and virtual.** The metadata an endpoint with rules serves of a root list only what it exposes: `primary`, `filelists` and
+  `other` are cut from the root's published generation at the request, and a `repomd.xml` naming them is signed with the repository's key
+  (Q-RPM-93). Each generation the retention keeps (R-RPM-012) is cut the same way, so a client in the middle of an update finds its files.
+  The attached documents (`comps`, `updateinfo`, `modules`) and any other file of a tree answer `404` there. A virtual's member path is
+  decided on the member row's `<EVR>`, its epoch included.
+- **Remote.** A remote is exposed whole or not at all: its metadata are its upstream's, signed by the upstream's key, so a rule on it
+  narrows nothing (Q-RPM-92); a subset of a remote is exposed through a virtual over it.
+- **Keys.** `signing-key.asc` and `repomd.xml.key` serve the same repository key on the endpoint, so the setup's `gpgkey` (R-RPM-025)
+  verifies the cut.
 
 Acceptance criteria:
 
-- Integration `rpmlocal`: an endpoint that exposes `quader-hello < 2.0` serves metadata with `1.0` and without `2.0`.
+- Integration `rpmlocal`: an endpoint that exposes `quader-hello < 2.0` serves metadata with `1.0` and without `2.0`, whose `repomd.xml`
+  verifies with the repository's key; the `2.0` package and the root's `comps.xml` answer `404` there.
+- Integration `endpoints`: a rule that narrows an RPM remote answers `422` `dimension_not_supported` at `/packages` and `/versions`; a
+  rule that exposes it whole is taken.
 
 ### R-RPM-030 · Signatures of packages and the gate
 Priority: **P2** · Covers: quader-only
@@ -1192,7 +1224,7 @@ By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest 
 
 | Tier | Cases | Data | Seconds |
 |---|---|---|---|
-| Unit and kit | the reader and its fuzz seeds, `rpmver`, the renderer against `createrepo_c`'s goldens, the frames, the merge of R-RPM-020, the snippets, the presets, the advisory keys, the signature extractor; the kit's checks | two fixture packages of about 7 KB built by `rpmbuild`, goldens of a few KB, packages of a few hundred bytes written by the test writer `rpmtest` | about 8 package seconds |
+| Unit and kit | the reader and its fuzz seeds, `rpmver`, the renderer against `createrepo_c`'s goldens, the frames, the merge of R-RPM-020, the snippets, the presets, the advisory keys, the signature extractor, the exposure's range and cut (R-RPM-029); the kit's checks | two fixture packages of about 7 KB built by `rpmbuild`, goldens of a few KB, packages of a few hundred bytes written by the test writer `rpmtest` | about 8 package seconds |
 | Integration `rpmlocal` | R-RPM-002, R-RPM-005 to R-RPM-014, R-RPM-028 to R-RPM-030 | `rpmtest` packages of a few hundred bytes; fifty for the parallel case | about 12 |
 | Integration `rpmremote` | R-RPM-015 to R-RPM-017 | the counting stub `test/rpmstub`, a signed tree of three tiny packages (5.8 KB with its metadata) | about 10 (6.7 to 16.2 measured on four local runs, RPM-6) |
 | Integration `rpmvirtual` | R-RPM-019 to R-RPM-022, Q-RPM-70 | the same stub with an advisory and a module file, packages of a few hundred bytes | 13 to 22 (the package on two local runs, the second beside a lint; the test 12.0 and 20.3, RPM-8) |
@@ -1229,7 +1261,9 @@ the setup page's folder and the paths under Members ([api-and-ui.md](../api-and-
 the settings, the artifact signatures, the secrets, the permissions, the Bastion, the egress and the repository model (RPM-13); the
 remote's `rpm.upstreamKeys` in the check of its packages' signatures and the presets' keys as shipped anchors, signatures.md R-SIG-006 and
 R-SIG-017 (SIG-UK); version 3 packets in the OpenPGP check and openSUSE's key as the anchor `opensuse-keys`, signatures.md R-SIG-006,
-R-SIG-017, Q-SIG-516 and Q-SIG-517, and the preset's row of R-REPO-062 (PGP-V3).
+R-SIG-017, Q-SIG-516 and Q-SIG-517, and the preset's row of R-REPO-062 (PGP-V3); R-EP-012's validation and matching, R-EP-018's formats and validators, Q-EP-115 and the contract's
+`ExposureDimensions.Whole` and `Documents` (ADR-722), the signing on the request path on
+[repository-signing-keys.md](../../security/repository-signing-keys.md) (RPM-EP).
 
 ## Deferred
 
@@ -1254,6 +1288,10 @@ R-SIG-017, Q-SIG-516 and Q-SIG-517, and the preset's row of R-REPO-062 (PGP-V3).
 - **The key file is fetched once over TLS with credentials** (R-RPM-025): a key served later cannot slip in, because the client takes
   keys from the file only; a client that points `gpgkey` at a URL instead imports whatever key that URL serves when a signature changes
   [V-run], which is why the setup does not.
+- **An endpoint's cut is signed with the repository's key on the request path** (R-RPM-029, Q-RPM-93): a request for a root's
+  `repomd.xml` on an endpoint with rules opens the repository's private key through the data port when the replica has not signed that
+  cut yet; the format never holds the key. The cut lists only what the endpoint exposes, and a remote, whose metadata are the upstream's,
+  is exposed whole (Q-RPM-92). The signature does not name the endpoint (H-4178).
 - **Credentials stay out of URLs** (R-RPM-024); the `.repo` file that holds them is mode 600.
 - **Untrusted input.** Every RPM header, `repomd.xml`, `primary` of an upstream and attached file is read with declared bounds and a
   fuzz target (R-RPM-003, R-RPM-016, R-RPM-011).
@@ -2550,6 +2588,65 @@ such signatures, openSUSE's and CentOS Stream 9's among them.
 
 **Choice:** (a). **Applied in the spec:** R-RPM-017, R-RPM-018, R-RPM-030.
 
+### Q-RPM-91 · An endpoint's rules narrow names and `<EVR>`s, by rpm's order; an architecture is no dimension
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
+objects. Built: `parseRange` and `admits` of [exposure.go](../../../internal/formats/rpm/exposure.go). Tests:
+`TestR_RPM_029_TheRangeOfARuleIsRpmsOrder` (unit, microseconds), the conformance fixture's `Exposure` (kit checks 29 and 35).
+
+Context: R-RPM-029 named name, `<EVR>` with rpm's comparison and architecture. R-EP-012 has the dimensions `packages`, `paths`,
+`versions` and `distTags`; a path pattern cannot narrow a format whose packages have no document (Q-AUTHZ-343), and the decision point
+decides a version on the canonical `<EVR>` of R-RPM-004.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Names, globs over the `<EVR>`, a range of `>=`, `>`, `<=`, `<`, `=` glued to an `<EVR>` and joined by single spaces, as apk's and Go's; a term without a release compares the version alone; no pre-release; no architecture (chosen) | The range reads as a `Requires:` line and compares as `rpmver.CompareEVR`; `<2.0` hides every release of 2.0; nothing new in the shared rule model | An endpoint cannot offer one architecture of a root |
+| (b) As (a), with an architecture dimension | What the requirement named | A dimension of R-EP-012 for every format, its storage, API and editor, for one format |
+| (c) Ranges in rpm's spec syntax with spaces (`>= 1.2`) | rpm's own spelling | A range of several terms is ambiguous without a separator other than a space |
+
+**Choice:** (a). An architecture can be narrowed by a root of its own (`el10/x86_64`), which a virtual repository over the roots can
+expose. **Applied in the spec:** R-RPM-029.
+
+### Q-RPM-92 · A remote is exposed whole or not at all
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
+objects. Built: `Dimensions().Whole` of [exposure.go](../../../internal/formats/rpm/exposure.go), `validateWhole` of
+[exposure_service.go](../../../internal/authz/exposure_service.go). Tests: `TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing`
+(unit), the subtest `R-EP-012 R-RPM-029 an RPM remote is exposed whole …` of the integration area `endpoints` (one request).
+
+Context: a remote passes its upstream's `repomd.xml` and its signature (R-RPM-014, R-RPM-017); the setup of a remote's client names the
+upstream's key (R-RPM-025), with which a client of a preset checks `repo_gpgcheck`. Debian has no exposure at all (Q-DEB-26).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Cut a remote's metadata and sign the cut with the repository's key | A remote narrowed like a local | The remote's setup names the upstream's key, which no longer verifies; a client would trust Quader's key for metadata it did not build |
+| (b) A remote exposed whole: a rule on it narrows nothing and is refused with `422` `dimension_not_supported` and the reason (chosen) | The upstream's signature stays what a client checks; a subset is a virtual over the remote, whose metadata Quader signs | A remote alone cannot be narrowed |
+| (c) A remote not exposable | No rule to explain | An endpoint cannot serve a distribution's mirror at all |
+
+**Choice:** (b), through the contract's `ExposureDimensions.Whole` ([endpoints.md](../endpoints.md) Q-EP-115). **Applied in the spec:**
+R-RPM-029, R-EP-012.
+
+### Q-RPM-93 · An endpoint's metadata are cut from the published generation at the request
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
+objects. Built: [build/expose.go](../../../internal/formats/rpm/build/expose.go), [exposed.go](../../../internal/formats/rpm/exposed.go),
+`SignRepoMD` of [formatdata/rpm/exposed.go](../../../internal/formatdata/rpm/exposed.go). Tests:
+`TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes` (unit, a few packages), `TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes`
+(unit, milliseconds), the integration subtest of `rpmlocal` (two packages of a few hundred bytes, 1.5 s).
+
+Context: the index build (R-REPO-081, R-RPM-005) publishes a root's generation per repository, signed by the repository's key. An
+endpoint with rules must list only what it exposes, and the result must be signed for `repo_gpgcheck=1`. An Alpine virtual signs its
+index at the request through the data port (R-APK-018).
+
+| Option | For | Against |
+|---|---|---|
+| (a) At the request: the published generation's three files cut by the endpoint's view, a `repomd.xml` of them signed through the data port, kept per replica in the rendition cache by the source's digests, the endpoint and its exposure fingerprint (chosen) | No table, job or migration; a build, a rule change and a key change each give new keys; the generations the retention keeps are cut alike | The first request per replica cuts and signs; the private key is opened on the request path; a file above an eighth of `cache.rendition_bytes` is cut again at each request; concurrent first requests each cut |
+| (b) A build per endpoint and root on the shared job frame, stored beside the repository's | The cost is paid once per change | A generation per endpoint, root and rule change, stored and retained; a rule change starts builds of every root |
+| (c) The whole tree on every endpoint | Nothing to build | An endpoint lists packages it hides: R-EP-018 refused |
+
+**Choice:** (a). The signing time is the source's revision, or the keys' earliest signing time where that is later. The attached
+documents are left out: an advisory, a group or a module names packages the endpoint may hide. **Applied in the spec:** R-RPM-029.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -2678,10 +2775,11 @@ an installation that boots hosts from a remote's tree; dnf and zypper themselves
 ### H-4136 · A caller who may not fill a remote member sees its uncached packages listed
 
 Component: the member paths (R-RPM-019). Subject: a reader of a virtual whose remote member's `remote.cacheFillAction` the reader does
-not hold. The merged `primary` lists every package of the remote's roots of `rpm.paths`, one merge for every caller (Q-RPM-67); a package
-not yet cached answers `404` at its member path, and dnf fails the transaction. Live since RPM-8. What makes it real: a remote whose
-fill needs more than read, read through a virtual by such callers. What would end it: a cached-only variant of the merged metadata, as
-Debian's Q-DEB-148.
+not hold, and every reader on an endpoint with `cache_fill: false` (R-EP-019). The merged `primary` lists every package of the remote's
+roots of `rpm.paths`, one merge for every caller (Q-RPM-67), and an endpoint's cut of it lists every one the endpoint exposes (Q-RPM-93); a
+package not yet cached answers `404` at its member path, and dnf fails the transaction. Live since RPM-8, on an endpoint with rules since
+RPM-EP. What makes it real: a remote whose fill needs more than read, read through a virtual by such callers, or a further endpoint,
+whose default fills no cache. What would end it: a cached-only variant of the merged metadata, as Debian's Q-DEB-148.
 
 ### H-4137 · A virtual's build holds a member's file and the merged files in memory
 
@@ -2738,12 +2836,13 @@ or a package the upstream added after the parse). Its `<EVR>` is unknown, so the
 evaluated once the fill stores it. Live since RPM-9. What makes it real: a malicious record and a client that fetches a package by a path
 it did not read from Quader's metadata. What would end it: the miss reading the epoch from the fetched header before the file is served.
 
-### H-4160 · An endpoint exposes an RPM repository whole or not at all
+### H-4178 · A client cannot tell an endpoint's cut from the whole tree by its signature
 
-Component: endpoint exposure (R-RPM-029, R-EP-018). Subject: an endpoint with rules on an RPM repository. RPM declares no `Exposure`: the
-metadata a client reads are signed by the repository's key over the whole tree, and a remote's are its upstream's, so a filtered list
-needs metadata built and signed per endpoint. Live since RPM-9 left it. What makes it real: an endpoint that should offer a subset of
-the packages. What would end it: an index build per endpoint's rules, signed with the repository's key, as Debian's.
+Component: endpoint exposure (R-RPM-029, Q-RPM-93). Subject: a client of an endpoint with rules on a local or a virtual repository. The
+cut's `repomd.xml` is signed with the key that signs the whole tree on an endpoint without rules, so either verifies for a client of the
+other; the signature binds the metadata to the repository, not to the endpoint. Live since RPM-EP. What makes it real: an interception
+TLS does not stop that hands a client the other endpoint's metadata; a client then lists packages the endpoint does not serve (their
+download answers `404`) or misses some it does. What would end it: a key per endpoint, named by that endpoint's setup.
 
 ### H-4177 · A record of Rocky Linux that names its CVEs in `related` only carries no KEV or EPSS flag
 

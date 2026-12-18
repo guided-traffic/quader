@@ -3,6 +3,7 @@ package formats
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -774,7 +775,10 @@ func CatalogEntry(f Format) catalog.Entry {
 	e.ClientDigest = slices.ContainsFunc(f.Routes(), func(r Route) bool { return r.ClientDigest.Checks })
 	if x := f.Exposure(); x != nil {
 		dim := x.Dimensions()
-		e.Exposure = catalog.Exposure{Exposable: true, Packages: dim.Packages, Versions: dim.Versions, Tags: dim.Tags}
+		e.Exposure = catalog.Exposure{
+			Exposable: true, Packages: dim.Packages, Versions: dim.Versions, Tags: dim.Tags,
+			Whole: maps.Clone(dim.Whole), Documents: dim.Documents,
+		}
 		if v := f.View(); dim.Versions && v != nil {
 			e.Exposure.Versioning = versioning{x: x, v: v, canon: d.VersionCanon}
 		}
@@ -872,15 +876,7 @@ func Validate(f Format) error {
 			return fmt.Errorf("%q declares ProbeChallengeReachable and needs the class remote, a ProbePath and a remote adapter that implements Authenticator", id)
 		}
 	}
-	if x := f.Exposure(); x != nil {
-		if dim := x.Dimensions(); (dim.Packages || dim.Versions || dim.Tags) && !d.PackageNames {
-			return fmt.Errorf("%q narrows exposure by package, version or tag and has no package names", id)
-		} else if dim.Versions && f.View() == nil {
-			// Which version is a pre-release is the view adapter's answer (Q-API-433): rules that narrow versions need it.
-			return fmt.Errorf("%q narrows exposure by version and has no view adapter that says which version is a pre-release", id)
-		}
-	}
-	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkNameServer, checkSystemOnly, checkView, checkProbes, checkCopy, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths, checkBoundRegistry} {
+	for _, check := range []func(Format, Descriptor) error{checkExposure, checkNoPackageDocument, checkNameServer, checkSystemOnly, checkView, checkProbes, checkCopy, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths, checkBoundRegistry} {
 		if err := check(f, d); err != nil {
 			return err
 		}
@@ -892,6 +888,38 @@ func Validate(f Format) error {
 		return fmt.Errorf("%q declares a settings schema and the repository document has no %q member for it", id, id)
 	}
 	return checkRoutes(f, d)
+}
+
+// checkExposure holds an exposure adapter's dimensions to the format: package names for a rule that narrows by package, version or
+// tag, a view adapter for one that narrows versions, and the classes it exposes whole (checkWhole).
+func checkExposure(f Format, d Descriptor) error {
+	x := f.Exposure()
+	if x == nil {
+		return nil
+	}
+	dim := x.Dimensions()
+	switch {
+	case (dim.Packages || dim.Versions || dim.Tags) && !d.PackageNames:
+		return fmt.Errorf("%q narrows exposure by package, version or tag and has no package names", d.ID)
+	case dim.Versions && f.View() == nil:
+		// Which version is a pre-release is the view adapter's answer (Q-API-433): rules that narrow versions need it.
+		return fmt.Errorf("%q narrows exposure by version and has no view adapter that says which version is a pre-release", d.ID)
+	}
+	return checkWhole(d.ID, d, dim.Whole)
+}
+
+// checkWhole holds the classes an endpoint exposes whole to what the rule refusal names (Q-EP-115): a class the format supports, with
+// the reason a manager reads.
+func checkWhole(id ID, d Descriptor, whole map[Class]string) error {
+	for _, c := range slices.Sorted(maps.Keys(whole)) {
+		switch {
+		case !d.Supports(c):
+			return fmt.Errorf("%q exposes the class %q whole and does not support it", id, c)
+		case strings.TrimSpace(whole[c]) == "":
+			return fmt.Errorf("%q exposes the class %q whole and gives no reason", id, c)
+		}
+	}
+	return nil
 }
 
 // checkSystemOnly refuses an upload route of a system-only format (R-CLAMAV-001, ADR-225): only the product writes its repository.

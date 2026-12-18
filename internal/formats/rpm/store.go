@@ -2,6 +2,7 @@ package rpm
 
 import (
 	"context"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -96,6 +97,15 @@ func remotePortOf(data any) (RemoteStore, error) {
 // keys are withheld.
 type KeyStore interface {
 	PublicKeys(ctx context.Context, repoID int64) (block []byte, sum [32]byte, err error)
+}
+
+// ExposedStore is the part of the data port an endpoint with exposure rules reads of a local or a virtual repository (R-RPM-029,
+// Q-RPM-93): the content-addressed files of a root's retained generations, the newest first, each a map of a path below the root to its
+// SHA-256, and the signature of a repomd.xml the format built from them, made with the repository's signing keys, which the format never
+// holds (docs/security/repository-signing-keys.md). A repository without a key to sign with answers 404.
+type ExposedStore interface {
+	Generations(ctx context.Context, repoID int64, root string) ([]map[string]string, error)
+	SignRepoMD(ctx context.Context, repoID int64, repomd []byte, at time.Time) ([]byte, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

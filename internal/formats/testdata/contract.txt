@@ -258,9 +258,11 @@ formats.Exchange: field Path string
 formats.ExposureAdapter: method Dimensions() ExposureDimensions
 formats.ExposureAdapter: method InRange(string, string) bool
 formats.ExposureAdapter: method ValidateRange(string) error
+formats.ExposureDimensions: field Documents bool
 formats.ExposureDimensions: field Packages bool
 formats.ExposureDimensions: field Tags bool
 formats.ExposureDimensions: field Versions bool
+formats.ExposureDimensions: field Whole map[Class]string
 formats.ExposureView: method Package(string) bool
 formats.ExposureView: method Version(string, string) bool
 formats.FactsGate: method BeforeArtifactWith(context.Context, Host, *Request, Path, ServeFacts) (Digests, ServeFacts, error)
@@ -1246,11 +1248,13 @@ catalog.Entry: method EcosystemOf(Class, string) string
 catalog.Entry: method HasSettings() bool
 catalog.Entry: method ValidateSettings(Class, json.RawMessage) []SettingViolation
 catalog.ErrorShape: type string
+catalog.Exposure: field Documents bool
 catalog.Exposure: field Exposable bool
 catalog.Exposure: field Packages bool
 catalog.Exposure: field Tags bool
 catalog.Exposure: field Versioning Versioning
 catalog.Exposure: field Versions bool
+catalog.Exposure: field Whole map[Class]string
 catalog.Facts: field Bastion BastionFacts
 catalog.Facts: field BoundPaths []string
 catalog.Facts: field BoundRegistry bool

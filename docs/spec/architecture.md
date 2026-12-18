@@ -2390,6 +2390,14 @@ type ExposureAdapter interface {
 	Dimensions() ExposureDimensions
 }
 
+// ExposureDimensions: what a rule may narrow; Whole, the classes an endpoint exposes whole, each with its reason; Documents, that
+// the format cuts every document without a package to the view, which the ceiling then decides as the repository's (ADR-722).
+type ExposureDimensions struct {
+	Packages, Versions, Tags bool
+	Whole                    map[Class]string
+	Documents                bool
+}
+
 // ExposureView is what the endpoint exposes of the addressed repository. A format whose rules also narrow tags reads them
 // from the same value through an interface of its own, because what a tag is belongs to the format.
 type ExposureView interface {
@@ -4359,13 +4367,17 @@ Check 35 is specified with the documents of an endpoint with exposure rules ([en
 
     | Class | Documents | Package and seed | Hidden |
     |---|---|---|---|
-    | local | `Fixture.Exposure.Documents` | the `View` fixture's | `Fixture.Exposure.Hidden` |
+    | local | `Fixture.Exposure.Documents` | the `View` fixture's, then `Fixture.Exposure.Seed` | `Fixture.Exposure.Hidden` |
     | remote | the `Delivery` fixture's `Documents` and `Listings` | the `Delivery` fixture's upstream and seed | its `Refused` |
     | remote | `Fixture.Exposure.Remote`'s `Documents`, for a document that names `Refused` where it names no version | its upstream, seed and `Versions` | its `Hidden` |
     | virtual | each `Merge` case's merged document and its `Documents`, made from the same merge | the case's parts, as the merge the resolver answers and as the members it plans; the case's `Seed` for a read that walks its members itself | the case's `Hidden`, in every package |
+    | virtual | `Fixture.Exposure.Virtual`'s `Documents`, for a format that builds its virtual's metadata itself | its `Seed`, `Package` and `Versions` | its `Hidden` |
 
     A format with the class virtual names a hidden version on one `Merge` case at least, chosen in the fixture and not picked from the
-    merge ([Q-ARCH-1306](#q-arch-1306--check-35-holds-the-virtual-class-with-a-hidden-version-per-merge-case)). A format whose adapter
+    merge ([Q-ARCH-1306](#q-arch-1306--check-35-holds-the-virtual-class-with-a-hidden-version-per-merge-case)), or on its own virtual
+    case. A document that names its versions in a file it points to (RPM's `repomd.xml` names its `primary`) is read on through
+    `Fixture.Exposure.Reach`, as a client follows it, on the same endpoint
+    ([Q-ARCH-1358](#q-arch-1358--check-35-follows-a-document-to-the-file-it-names-and-seeds-a-formats-own-virtual)). A format whose adapter
     narrows no versions passes with no documents and fails with them or with a merge case's hidden version. Never skipped. In process,
     bytes, milliseconds.
 
@@ -17361,6 +17373,29 @@ switched on, not being deleted and not closed, and asks the decision point which
 the snippets send the caller's credential, an anonymous caller of the same endpoint otherwise. The surface file changes, recorded in
 [ADR-717](../decisions.md#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name). **Applied in the spec:**
 R-ARCH-008's contract block; [api-and-ui.md](api-and-ui.md) R-API-030.
+
+### Q-ARCH-1358 · Check 35 follows a document to the file it names and seeds a format's own virtual
+
+Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
+objects. Built: `ExposureFixture.Seed`, `Reach` and `Virtual`, `ExposedVirtual`, `exposedOwnVirtual` and the reach in `exposedServe`
+([checks_exposure.go](../../internal/formats/formattest/checks_exposure.go), [checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)),
+`Host.SetEndpoint` and `Host.ForgetRenditions` ([host.go](../../internal/formats/formattest/host.go)). Tests: the cases of
+`TestR_EP_018_KitCheck35` (`formattest/testformat`, a reach that follows, a reach that names the hidden version, a reach that fails, a
+seed that fails, an own virtual case without a hidden version), RPM's conformance fixture.
+
+Context: RPM's `repomd.xml` names no version; its `primary`, at a path named by its digest, does. RPM's virtual builds its metadata from
+its members' parsed rows, not through the resolver's merge, so no `Merge` case reaches it; and a local root's metadata exist only after a
+build, which the `View` fixture's seed does not run.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Reach`, a function that follows a served document to the text a client reads, on the same endpoint; `Seed`, run after the `View` fixture's; `Virtual`, a format's own virtual case with its seed, package, versions, documents and hidden version (chosen) | Three optional fields; check 35 reads what dnf reads; no other format changes | The format writes the reach, which could read less than a client |
+| (b) The `primary`'s path in `Documents` | No new field | Its digest changes with every build and with the rule, so the fixture cannot name it |
+| (c) RPM skips check 35 | Nothing to build | Check 35 is never skipped; the cut would go unchecked by the kit |
+
+**Choice:** (a). The reach must return the text of a `200`; a failure of the reach fails the check, so a format cannot pass by reading
+nothing. The host's endpoint is set after the seed (`SetEndpoint`), because a write on an endpoint with rules is read-only. **Applied in
+the spec:** check 35.
 
 ## What this does not cover
 

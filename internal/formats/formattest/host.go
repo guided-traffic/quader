@@ -441,6 +441,10 @@ func (h *Host) RecordedDownloads() []string {
 	return append([]string(nil), h.recorded...)
 }
 
+// ForgetRenditions empties the rendition cache, as a replica's is empty after its start or without the entry it evicted: a format's
+// test shows that what it serves does not depend on an entry it put.
+func (h *Host) ForgetRenditions() { h.forgetRenditions() }
+
 // forgetRenditions empties the rendition cache, for check 21's run of a case under another Allow function.
 func (h *Host) forgetRenditions() {
 	h.mu.Lock()
@@ -561,6 +565,11 @@ func (h *Host) authorize(t formats.Target) error {
 	}
 	return nil
 }
+
+// SetEndpoint makes the endpoint the requests after it come through, and so the ceiling they are decided under: a test seeds a
+// repository through an endpoint without rules, whose writes are no reads of the endpoint, and reads it through one with rules, as
+// check 35 does.
+func (h *Host) SetEndpoint(e formats.EndpointFacts) { h.opts.Endpoint = e }
 
 // ceiling is the endpoint's exposure as the decision point applies it before any grant (authz.Ceiling, R-EP-013): on an endpoint with
 // rules, a read of a package or a version its view hides is a missing resource, and so is every read where the view is missing (fail

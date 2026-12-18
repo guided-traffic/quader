@@ -14740,6 +14740,35 @@ finding. `related` as well: 203 records of the language ecosystems name another 
 **Spec:** [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-003, R-VULN-006, R-VULN-008, R-VULN-020, R-VULN-022,
 R-VULN-030, Q-VULN-391, Q-VULN-392; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-027.
 
+### ADR-722 · The format contract gains the classes an endpoint exposes whole and the documents a format cuts
+
+**Status:** Decided by the development agent on 2026-12-18, building package RPM-EP
+([Q-EP-115](spec/endpoints.md#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts),
+[Q-RPM-92](spec/formats/rpm.md#q-rpm-92--a-remote-is-exposed-whole-or-not-at-all),
+[Q-RPM-93](spec/formats/rpm.md#q-rpm-93--an-endpoints-metadata-are-cut-from-the-published-generation-at-the-request)). An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** `ExposureDimensions` said which dimensions a rule may narrow, the same for every class of a format. RPM's remote serves its
+upstream's signed metadata, which no rule can cut, and RPM's roots' metadata name no package, which the ceiling hid on every endpoint with
+rules of a format with package names, although the format cuts them to the endpoint's view.
+
+**Decision.** `ExposureDimensions` gains `Whole map[Class]string`, the classes whose repositories an endpoint exposes whole with the
+reason, and `Documents bool`, that every path of the format without a package is a document the format cuts to the view or one that names
+no package. `Register` copies both into `catalog.Exposure` and refuses a class the format does not support or an empty reason; the
+catalog refuses either on a format that is not exposable. The exposure service refuses a rule that narrows a repository of a whole class
+with `422` `dimension_not_supported` at each dimension, the journal's replay holds such a rule invalid, and the ceiling decides a path
+without a package of a format with `Documents` as a coordinate of the repository (`itemOf`), in the decision and in its explanation.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the four fields. RPM declares both; no other format changes, and no
+decision of another format changes. The grants still decide a path on itself. No migration, no API field: the refusal is an existing code.
+
+**Alternatives considered.** A format answering `404` for what it cannot cut and authorizing its metadata as the repository's: a rule
+that cannot work is saved, and a grant limited to packages would read the metadata (Q-EP-115 (b)). A remote that is not exposable: an
+endpoint cannot serve a distribution's mirror (Q-RPM-92 (c)).
+
+**Spec:** [spec/endpoints.md](spec/endpoints.md) R-EP-012, R-EP-018, Q-EP-115; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-029,
+Q-RPM-92, Q-RPM-93; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15302,10 +15331,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-370 questions on [spec/architecture.md](spec/architecture.md).
+371 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 370 questions</summary>
+<summary>Q-ARCH: 371 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15679,6 +15708,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) | Register refuses a format whose remote cannot answer the shadowing check | Decided by the development agent on 2026-12-17 | (a) `Register` refuses a format with package names, `NoPackageDocument` and the classes `remote` and `virtual` whose remote adapter does not implement `NameServer`, with a message naming what is missing | [ADR-699](#adr-699--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
 | [Q-ARCH-1346](spec/architecture.md#q-arch-1346--a-formats-setup-can-read-the-folders-and-settings-of-the-repository-it-is-for) | A format's setup can read the folders and settings of the repository it is for | Decided by the development agent on 2026-12-17 (package RPM-11) | (a) An optional interface reads the class, the upstream URL, the stored settings and the index's units, and answers the folders to pick from and named facts a template reads with `index` | [ADR-337](#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself), [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | [Q-ARCH-1353](spec/architecture.md#q-arch-1353--a-formats-setup-can-learn-which-preset-repositories-of-the-project-upstream-are-on) | A format's setup can learn which preset repositories of the project upstream are on | Decided by the development agent on 2026-12-18 (the rework of CONDA-13) | (a) A field of `SetupData`, the keys of the format's presets that are on and that the snippets' client may read, filled by the API only for a format whose text names it | [ADR-717](#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name) |
+| [Q-ARCH-1358](spec/architecture.md#q-arch-1358--check-35-follows-a-document-to-the-file-it-names-and-seeds-a-formats-own-virtual) | Check 35 follows a document to the file it names and seeds a format's own virtual | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) `Reach`, a function that follows a served document to the text a client reads, on the same endpoint; `Seed`, run after the `View` fixture's; `Virtual`, a format's own virtual case with its seed, package, versions, documents and hidden version | — |
 
 </details>
 
@@ -17278,10 +17308,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-68 questions on [spec/endpoints.md](spec/endpoints.md).
+69 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 68 questions</summary>
+<summary>Q-EP: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17353,6 +17383,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-112](spec/endpoints.md#q-ep-112--a-further-endpoints-ui_base_url-names-the-web-interface-its-links-name-or-none) | A further endpoint's `ui_base_url` names the web interface its links name, or none | Decided by the development agent on 2026-12-15 (package LO-140) | (a) `endpoints.<name>.ui_base_url`: unset is `server.base_url`, an origin is that address, `""` names none | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
 | [Q-EP-113](spec/endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login) | An endpoint that names no page answers without the link and offers no browser login | Decided by the development agent on 2026-12-15 (package LO-140) | (a) Leave each link out; the logins whose approval is a page answer as where they are off | — |
 | [Q-EP-114](spec/endpoints.md#q-ep-114--the-list-of-endpoints-names-the-web-interface-an-endpoints-links-name) | The list of endpoints names the web interface an endpoint's links name | Decided by the development agent on 2026-12-16 (package LO-141) | (a) `uiBaseUrl`: the origin, or `null` where `ui_base_url` is `""`; the default endpoint its own base URL | — |
+| [Q-EP-115](spec/endpoints.md#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts) | A format declares the classes an endpoint exposes whole and the documents it cuts | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) Two fields of `ExposureDimensions`, carried into `catalog.Exposure`: `Whole`, the classes a rule may not narrow, each with its reason, refused at the save and at the journal's replay; `Documents`, which makes the ceiling decide a path without a package as the repository's | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
 
 </details>
 
@@ -19390,10 +19421,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-82 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+85 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 82 questions</summary>
+<summary>Q-RPM: 85 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19479,6 +19510,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-84](spec/formats/rpm.md#q-rpm-84--both-ecosystems-are-imported-rocky-linuxs-records-are-attributed-under-cc-by-40) | Both ecosystems are imported; Rocky Linux's records are attributed under CC-BY 4.0 | Decided by the development agent on 2026-12-18 while building RPM-9 | (a) Import both; attribute Rocky Linux's records under CC-BY 4.0 with the link to its errata, AlmaLinux's under MIT | — |
 | [Q-RPM-89](spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) | Quader reads version 3 signatures, and openSUSE's preset carries its key | Decided by the development agent on 2026-12-18 (package PGP-V3) | (b) `internal/openpgp` reads a version 3 packet into the module's signature and checks it under the rules of version 4: RSA only, a binary or text document, the hashes version 4 accepts, the hash tag before the RSA check, a version 4 key or subkey of the packet's key ID that could sign at the signature's time; a version 3 key refused | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
 | [Q-RPM-90](spec/formats/rpm.md#q-rpm-90--a-signature-that-names-no-fingerprint-is-named-by-its-key-id) | A signature that names no fingerprint is named by its key ID | Decided by the development agent on 2026-12-18 (package PGP-V3) | (a) The key ID, read by the one keyless reader of a packet's facts: "the key ID 35A2F86E29B700A4" in the refusal, in lower case in `rpm.signatureKey`; the fingerprint wherever the packet names one | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
+| [Q-RPM-91](spec/formats/rpm.md#q-rpm-91--an-endpoints-rules-narrow-names-and-s-by-rpms-order-an-architecture-is-no-dimension) | An endpoint's rules narrow names and `<EVR>`s, by rpm's order; an architecture is no dimension | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) Names, globs over the `<EVR>`, a range of `>=`, `>`, `<=`, `<`, `=` glued to an `<EVR>` and joined by single spaces, as apk's and Go's; a term without a release compares the version alone; no pre-release; no architecture | — |
+| [Q-RPM-92](spec/formats/rpm.md#q-rpm-92--a-remote-is-exposed-whole-or-not-at-all) | A remote is exposed whole or not at all | Decided by the development agent on 2026-12-18 (package RPM-EP) | (b), through the contract's `ExposureDimensions.Whole` ([endpoints.md](spec/endpoints.md) Q-EP-115). | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
+| [Q-RPM-93](spec/formats/rpm.md#q-rpm-93--an-endpoints-metadata-are-cut-from-the-published-generation-at-the-request) | An endpoint's metadata are cut from the published generation at the request | Decided by the development agent on 2026-12-18 (package RPM-EP) | (a) At the request: the published generation's three files cut by the endpoint's view, a `repomd.xml` of them signed through the data port, kept per replica in the rendition cache by the source's digests, the endpoint and its exposure fingerprint | [ADR-722](#adr-722--the-format-contract-gains-the-classes-an-endpoint-exposes-whole-and-the-documents-a-format-cuts) |
 
 </details>
 

@@ -115,7 +115,8 @@ func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http
 
 // serveGenerated authorizes the read of the requested path, which belongs to no package, finds the generated item and serves it with the
 // media type the build stored and the format's cache rule. A remote's metadata are its upstream's (serveRemote); a virtual's are its
-// merge's, read after the gate of its members (R-RPM-019).
+// merge's, read after the gate of its members (R-RPM-019). An endpoint with exposure rules serves the generation cut to what it exposes
+// (serveExposed, R-RPM-029).
 func (f *Format) serveGenerated(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cache string) error {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
@@ -124,6 +125,13 @@ func (f *Format) serveGenerated(ctx context.Context, rq *formats.Request, w http
 		if err := f.virtualGate(ctx, rq); err != nil {
 			return err
 		}
+	}
+	if rq.Endpoint.Exposure != nil {
+		rp, ok := parsePath(rq.Path.Path)
+		if !ok || rp.kind != kindRepodata {
+			return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
+		}
+		return f.serveExposed(ctx, rq, w, rp)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {
@@ -154,10 +162,12 @@ func (w cacheWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 // handleFile is GET and HEAD of any other file (R-RPM-014, Q-RPM-34): a remote passes its upstream's file through (serveRemote); a
 // virtual answers it from its first member that has it; a local repository holds none (zypper's media.1/media answers 404).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	switch rq.Repo.Class {
-	case formats.Remote:
+	switch {
+	case rq.Repo.Class == formats.Remote:
 		return f.serveRemote(ctx, rq, w)
-	case formats.Virtual:
+	case rq.Repo.Class == formats.Virtual && rq.Endpoint.Exposure == nil:
+		// On an endpoint with rules a virtual repository serves no file of its members' trees, as it serves no attached document: such a
+		// file is no metadata cut to what the endpoint exposes (Q-RPM-93).
 		return f.serveVirtualFile(ctx, rq, w, "application/octet-stream")
 	}
 	return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")

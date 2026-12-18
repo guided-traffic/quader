@@ -16,12 +16,14 @@ import (
 // calls no filter (Q-ARCH-257): a document handler that forgets the format's own filter names a version the endpoint hides. The check
 // serves each document on an endpoint whose one rule hides one version of the package (HostOptions.Endpoint), whose view the Host also
 // applies as the decision point's ceiling (Host.ceiling), and once on an endpoint without rules: with the rule, the answer is 200 and
-// names no hidden version, and every other version it named without the rule it still names. The local documents are the Exposure
-// fixture's (ExposureFixture.Documents) over the View fixture's seed, the remote ones the Delivery fixture's documents and listings over
-// its upstream, the version Refused hidden, besides the Exposure fixture's own remote case (ExposureFixture.Remote), and the virtual
-// ones the merged documents of the Merge fixture's cases that name a Hidden version, on a virtual repository whose resolver answers the
-// case's merge and whose members are the case's (H-295). A format whose adapter narrows no versions passes with no documents, as check
-// 29 passes it with no fixture. In process, bytes, milliseconds.
+// names no hidden version, and every other version it named without the rule it still names; for a format whose document names its
+// versions in a file it links to, the text is what a client reads by following the link (ExposureFixture.Reach). The local documents
+// are the Exposure fixture's (ExposureFixture.Documents) over the View fixture's seed and the Exposure fixture's (ExposureFixture.Seed),
+// the remote ones the Delivery fixture's documents and listings over its upstream, the version Refused hidden, besides the Exposure
+// fixture's own remote case (ExposureFixture.Remote), and the virtual ones the merged documents of the Merge fixture's cases that name a
+// Hidden version, on a virtual repository whose resolver answers the case's merge and whose members are the case's (H-295), or the
+// Exposure fixture's own virtual case for a format that builds its virtual documents itself (ExposureFixture.Virtual). A format whose
+// adapter narrows no versions passes with no documents, as check 29 passes it with no fixture. In process, bytes, milliseconds.
 const CheckExposedDocuments Check = 35
 
 // exposedEndpoint is the name of the kit's endpoint with rules, and its fingerprint.
@@ -55,7 +57,7 @@ func (v hidingView) Version(name, version string) bool {
 func (r *run) exposedDocuments() {
 	x := r.f.Exposure()
 	if x == nil || !x.Dimensions().Versions {
-		if fx := r.fx.Exposure; fx != nil && (len(fx.Documents) > 0 || fx.Hidden != "" || fx.Remote != nil) {
+		if fx := r.fx.Exposure; fx != nil && (len(fx.Documents) > 0 || fx.Hidden != "" || fx.Remote != nil || fx.Virtual != nil) {
 			r.failf("the Exposure fixture names documents and the format's exposure adapter narrows no versions: drop them, or declare Versions")
 		}
 		if m := r.fx.Merge; m != nil && slices.ContainsFunc(m.Cases, func(c MergeCase) bool { return c.Hidden != "" }) {
@@ -110,7 +112,16 @@ func (r *run) exposedLocal() {
 	if !ok {
 		return
 	}
-	set := exposedSet{class: formats.Local, pkg: v.Package, hidden: fx.Hidden, others: others, seed: v.Seed}
+	seed := v.Seed
+	if fx.Seed != nil {
+		seed = func(h *Host) error {
+			if err := v.Seed(h); err != nil {
+				return err
+			}
+			return fx.Seed(h)
+		}
+	}
+	set := exposedSet{class: formats.Local, pkg: v.Package, hidden: fx.Hidden, others: others, seed: seed}
 	r.exposedSet(set, fx.Documents)
 }
 
@@ -169,10 +180,14 @@ func (r *run) exposedVirtual() {
 	if va == nil || !r.supports(formats.Virtual) {
 		return
 	}
+	if x := r.fx.Exposure; x != nil && x.Virtual != nil {
+		r.exposedOwnVirtual(x.Virtual)
+		return
+	}
 	fx := r.fx.Merge
 	if fx == nil || !slices.ContainsFunc(fx.Cases, func(c MergeCase) bool { return c.Hidden != "" }) {
-		r.failf("the format's exposure rules narrow versions and no case of the Merge fixture names a Hidden version: check 35 cannot " +
-			"hold the virtual class's merged documents to the endpoint's view (H-295)")
+		r.failf("the format's exposure rules narrow versions and no case of the Merge fixture names a Hidden version and the Exposure " +
+			"fixture has no Virtual case: check 35 cannot hold the virtual class's documents to the endpoint's view (H-295)")
 		return
 	}
 	for _, mc := range fx.Cases {
@@ -199,6 +214,20 @@ func (r *run) exposedVirtual() {
 	}
 }
 
+// exposedOwnVirtual is the Exposure fixture's virtual case of check 35: a virtual repository whose documents the format builds itself,
+// its documents served with its Hidden version hidden.
+func (r *run) exposedOwnVirtual(x *ExposedVirtual) {
+	if x.Seed == nil || x.Package == "" || len(x.Documents) == 0 || x.Hidden == "" {
+		r.failf("the Exposure fixture's virtual case names no Seed, Package, Documents or Hidden version")
+		return
+	}
+	others, ok := r.exposedOthers("the Exposure fixture's virtual case", x.Versions, x.Hidden)
+	if !ok {
+		return
+	}
+	r.exposedSet(exposedSet{class: formats.Virtual, pkg: x.Package, hidden: x.Hidden, others: others, seed: x.Seed}, x.Documents)
+}
+
 // exposedSet is one class of check 35: its package ("" for every package), the version the endpoint hides and the others, and how a Host
 // of the class is made.
 type exposedSet struct {
@@ -215,7 +244,7 @@ type exposedSet struct {
 func (r *run) exposedSet(s exposedSet, docs []string) {
 	held := false
 	for _, p := range docs {
-		open, ok := r.exposedServe(s, p, false)
+		open, before, ok := r.exposedServe(s, p, false)
 		if !ok {
 			continue
 		}
@@ -223,16 +252,15 @@ func (r *run) exposedSet(s exposedSet, docs []string) {
 			r.failf("the %s document %s answered %d on an endpoint without rules, want 200: %s", s.class, p, open.Code, snippet(open.Body.String()))
 			continue
 		}
-		ruled, ok := r.exposedServe(s, p, true)
+		ruled, body, ok := r.exposedServe(s, p, true)
 		if !ok {
 			continue
 		}
-		body, before := ruled.Body.String(), open.Body.String()
 		held = held || strings.Contains(before, s.hidden)
 		switch {
 		case ruled.Code != http.StatusOK:
 			r.failf("the %s document %s answered %d on an endpoint whose rule hides %s, want 200 with the other versions: %s", s.class, p,
-				ruled.Code, s.what(), snippet(body))
+				ruled.Code, s.what(), snippet(ruled.Body.String()))
 			continue
 		case strings.Contains(body, s.hidden):
 			r.failf("the %s document %s names %s on an endpoint whose rule hides %s: its handler serves the document without the "+
@@ -260,27 +288,37 @@ func (s exposedSet) what() string {
 }
 
 // exposedServe serves a GET of the document on a fresh Host of the set's class, seeded, on the kit's endpoint with the rule or on the
-// fixture's own.
-func (r *run) exposedServe(s exposedSet, p string, rule bool) (*Response, bool) {
+// fixture's own, and reads the text a client learns of the versions from it (ExposureFixture.Reach) when it answers 200.
+func (r *run) exposedServe(s exposedSet, p string, rule bool) (*Response, string, bool) {
 	h := r.hostWith(s.class, s.edit)
 	if s.seed != nil {
 		if err := s.seed(h); err != nil {
 			r.failf("check 35: the seed of the %s repository fails: %v", s.class, err)
-			return nil, false
+			return nil, "", false
 		}
 	}
 	if rule { // after the seed, whose writes are no reads of the endpoint
 		e := h.opts.Endpoint
 		e.Name, e.Rules, e.ExposureFingerprint = exposedEndpoint, true, exposedEndpoint
 		e.Exposure = hidingView{pkg: s.pkg, hidden: []string{s.hidden, r.canonical(s.hidden)}}
-		h.opts.Endpoint = e
+		h.SetEndpoint(e)
 	}
-	resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
+	get := func(path string) (*Response, error) {
+		return h.Serve(context.Background(), http.MethodGet, path, nil, false)
+	}
+	resp, err := get(p)
 	if err != nil {
 		r.failf("the %s document %s matches no route: %v", s.class, p, err)
-		return nil, false
+		return nil, "", false
 	}
-	return resp, true
+	text := resp.Body.String()
+	if x := r.fx.Exposure; x != nil && x.Reach != nil && resp.Code == http.StatusOK {
+		if text, err = x.Reach(p, resp.Body.Bytes(), get); err != nil {
+			r.failf("the %s document %s answered 200 and a client cannot read what it names (Reach): %v", s.class, p, err)
+			return nil, "", false
+		}
+	}
+	return resp, text, true
 }
 
 // plannedMerge is the resolver of check 35's virtual Host: the case's merge as mergeResolver answers it, and a plan that admits the

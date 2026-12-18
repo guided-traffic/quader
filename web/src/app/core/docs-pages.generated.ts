@@ -190,6 +190,7 @@ export interface DocPages {
     | 'a-versions-page'
     | 'configure-the-client'
     | 'create-a-repository'
+    | 'on-a-customer-endpoint'
     | 'vulnerabilities-and-cleanup';
   'formats/conda': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/files':

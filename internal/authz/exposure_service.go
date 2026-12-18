@@ -451,6 +451,38 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 	return ps
 }
 
+// validateWhole refuses a rule that narrows a repository of a class its format exposes whole (catalog.Exposure.Whole, endpoints.md
+// Q-EP-115): what a client reads of it cannot be cut to a subset, so a rule exposes it whole or the endpoint does not serve it. Every
+// dimension that would narrow is named, with the format's reason; a format that refuses the dimension anyway names it in
+// validateForFormat already.
+func (s *ExposureService) validateWhole(in ExposureRuleInput, format string, class repository.Class, prefix string) []ProblemField {
+	f := s.o.Ceiling.exposure(format)
+	reason, whole := f.Whole[class]
+	if !f.Exposable || !whole {
+		return nil
+	}
+	var ps []ProblemField
+	add := func(ptr string) {
+		ps = append(ps, ProblemField{
+			Pointer: prefix + ptr, Code: errs.CodeDimensionNotSupported,
+			Detail: fmt.Sprintf("an endpoint exposes a %s repository of the class %s whole or not at all: %s", format, class, reason),
+		})
+	}
+	if f.Packages && len(in.Packages.Include)+len(in.Packages.Exclude) > 0 {
+		add("/packages")
+	}
+	if f.Versions && (len(in.Versions.Include)+len(in.Versions.Exclude) > 0 || in.Versions.Range != nil) {
+		add("/versions")
+	}
+	if f.Tags && len(in.Tags.Include)+len(in.Tags.Exclude) > 0 {
+		add("/distTags")
+	}
+	if noPackagePaths(s.o.Ceiling.reg, format) == "" && len(restrictingPaths(in.Paths.Include, in.Paths.Exclude)) > 0 {
+		add("/paths")
+	}
+	return ps
+}
+
 // versionSpellings refuses a version entry that can match no version the format asks about (R-EP-012, Q-EP-69): the lists are
 // compared letter by letter with the format's canonical form, so a literal in another spelling (NuGet's 2.1 for 2.1.0) would
 // hide or expose nothing. A pattern is refused for an upper-case letter when the canonical form is lower case. The refusal is
@@ -520,6 +552,7 @@ func (s *ExposureService) resolve(ctx context.Context, qs *q.Queries, in Exposur
 		} else {
 			rr.repoID, rr.format = rows[0].ID, rows[0].Format
 			ps = append(ps, s.validateForFormat(in, rr.format, prefix)...)
+			ps = append(ps, s.validateWhole(in, rr.format, repository.Class(rows[0].Class), prefix)...)
 		}
 	}
 	if err := problemError(ps); err != nil {

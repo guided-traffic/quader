@@ -185,7 +185,7 @@ func (r exposureReplay) journalState(raw json.RawMessage, rule ExposureRule) exp
 	in.Name, in.Description, in.Repository = rule.Name, "", rule.Repository
 	in = normInput(in)
 	svc := r.pure()
-	if len(validateSyntax(in, "")) > 0 || len(svc.validateForFormat(in, rule.Format, "")) > 0 {
+	if len(validateSyntax(in, "")) > 0 || len(svc.validateForFormat(in, rule.Format, "")) > 0 || len(svc.validateWhole(in, rule.Format, rule.Class, "")) > 0 {
 		return exposureJournalState{}
 	}
 	return exposureJournalState{Valid: true, Endpoint: rule.Endpoint, RepositoryID: rule.RepositoryID, State: in}

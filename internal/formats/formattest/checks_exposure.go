@@ -28,6 +28,27 @@ type ExposureFixture struct {
 	// Remote is check 35's own case of the remote class, for a document whose text names the Delivery fixture's Refused version where it
 	// names no version (a registration page's address names its bounds): nil serves the Delivery fixture's documents alone.
 	Remote *ExposedRemote
+	// Seed stores what the local class's Documents need after the View fixture's seed, a generated index the kit's Host does not build
+	// (RPM's repomd.xml and its files); nil for nothing.
+	Seed func(h *Host) error
+	// Reach reads what a client learns of the versions from a document check 35 serves, for a format whose document names them only in
+	// a file it links to (RPM's repomd.xml names its primary by its digest, compressed): given the document's path and body and a GET on
+	// the same repository and endpoint, the text that names the versions. Nil reads the document's body as that text.
+	Reach func(path string, doc []byte, get func(path string) (*Response, error)) (string, error)
+	// Virtual is check 35's case of the virtual class for a format whose virtual repository's documents no core merge serves (the
+	// format skips CheckMerge, RPM's index build merges them): nil asks the Merge fixture for a case with a Hidden version.
+	Virtual *ExposedVirtual
+}
+
+// ExposedVirtual is a virtual repository of check 35 whose documents the format builds itself: what it stores before a request, the
+// package's versions its documents list, the documents check 35 serves and the version the endpoint's rule hides, chosen so that no
+// document names it otherwise.
+type ExposedVirtual struct {
+	Seed      func(h *Host) error
+	Package   string
+	Versions  []string
+	Documents []string
+	Hidden    string
 }
 
 // ExposedRemote is a remote repository of check 35 beside the Delivery fixture's: its upstream, the package's versions there, the

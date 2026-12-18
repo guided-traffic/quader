@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -199,6 +200,31 @@ func conformance() formattest.Fixture {
 					}
 				}
 				return nil
+			},
+		},
+		// The exposure rules (checks 29 and 35, R-RPM-029): ranges of rpm's comparisons over the View fixture's versions; the local root's
+		// repomd.xml and the primary it names, published by the twin's build over the View fixture's packages, and a virtual
+		// repository's, whose index build the kit's host does not run, published with two member paths.
+		Exposure: &formattest.ExposureFixture{
+			Ranges: []formattest.ExposureRange{
+				{Range: "<1.0", In: []string{"0.9-1", "1.0~rc1-1"}, Out: []string{"1.0-1", "1.0^git1-1", "1:0.1-1"}},
+				{Range: ">=1.0-2", In: []string{"1.0-2", "1.0^git1-1", "1:0.1-1"}, Out: []string{"1.0-1", "0.9-1"}},
+				{Range: "=1.0", In: []string{"1.0-1", "1.0-2"}, Out: []string{"1.0~rc1-1", "1.0^git1-1"}},
+				{Range: ">=1:0 <2:0", In: []string{"1:0.1-1"}, Out: []string{"1.0-2", "2:0.1-1"}},
+			},
+			Refused: []string{
+				"", "1.0", "<", "< 1.0", ">=1.0  <2", ">=1.0 ", "~1.0", ">=a:1.0", ">=:1.0", ">=1.0-", ">=1.0-1-2", ">=-1", ">=1.0/2",
+				">=1.0 " + strings.Repeat("<9.9 ", 60),
+			},
+			Documents: []string{"repodata/" + RepoMD},
+			Hidden:    "1.0^git1-1",
+			Seed:      publish(time.Unix(1_700_000_000, 0)),
+			Reach:     reachPrimary,
+			Virtual: &formattest.ExposedVirtual{
+				Package: lib, Versions: []string{"1.0-1", "2.0-1"}, Hidden: "2.0-1", Documents: []string{"el10/repodata/" + RepoMD},
+				Seed: published("el10", time.Unix(1_700_000_000, 0),
+					[]string{"members/rpm-local/" + lib + "-1.0-1.noarch.rpm", "members/rpm-remote/" + lib + "-2.0-1.noarch.rpm"},
+					rpmtest.Spec{Name: lib, Version: "1.0", Release: "1"}, rpmtest.Spec{Name: lib, Version: "2.0", Release: "1"}),
 			},
 		},
 		Remote: &formattest.RemoteFixture{

@@ -58,7 +58,7 @@ SELECT name, body
  ORDER BY name;
 
 -- name: RpmRootGenerations :many
--- The published generations of a root, for the retention rule and the end of a retired root.
+-- The published generations of a root, for the retention rule, the end of a retired root and the cut an endpoint with rules serves.
 SELECT generation, files, COALESCE((extract(epoch FROM superseded_at) * 1000000)::bigint, 0)::bigint AS superseded_us
   FROM rpm_root_generations
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text

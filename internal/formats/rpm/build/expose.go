@@ -1,0 +1,96 @@
+package build
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
+)
+
+// Keep decides whether an endpoint exposes a package of a root: its name and its <EVR>.
+type Keep func(name string, evr rpmver.EVR) bool
+
+// Source opens one of the three metadata files of a published generation as it is stored: its body, compressed as the suffix of its
+// location says.
+type Source func(k repodata.Kind) (body io.ReadCloser, location string, err error)
+
+// Expose writes the metadata files of a root that an endpoint with exposure rules serves (R-RPM-029, formats/rpm.md Q-RPM-93): the
+// package elements of the published primary that keep admits, and the filelists and other elements of the same pkgids, each byte for
+// byte as the published file holds it, in its order, compressed in chunks as a virtual repository's merge; no attached document, since
+// an advisory, a group or a module names packages the endpoint may hide. The files are primary, filelists and other, in that order, and
+// depend on the published files and on keep alone, so one generation under one view always gives the same names (ExposedRepoMD).
+func Expose(open Source, keep Keep) ([]File, error) {
+	merged := Merged{{}, {}, {}}
+	lim := repodata.DefaultLimits()
+	kept := map[string]bool{}
+	listed := 0
+	err := read(open, repodata.Primary, func(r io.Reader) error {
+		_, err := repodata.ReadPrimary(r, lim, func(p repodata.PackageRow) error {
+			if keep(p.Name, p.EVR) {
+				kept[p.Checksum] = true
+				listed++
+				merged[repodata.Primary].Add(p.Raw)
+			}
+			return nil
+		})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range []repodata.Kind{repodata.Filelists, repodata.Other} {
+		err := read(open, k, func(r io.Reader) error {
+			_, err := repodata.ReadPackageIDs(r, k, lim, func(id string, raw []byte) error {
+				if kept[id] {
+					merged[k].Add(raw)
+				}
+				return nil
+			})
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+		if merged[k].Total != listed {
+			return nil, fmt.Errorf("rpm: the published %s lists %d of the %d packages its primary keeps", k.Type(), merged[k].Total, listed)
+		}
+	}
+	for _, c := range merged {
+		c.Flush()
+	}
+	g, err := RenderMerged(merged, nil, time.Unix(0, 0))
+	return g.Files, err
+}
+
+// ExposedRepoMD is the repomd.xml that names the files Expose wrote, with revision and timestamps at: what a build writes for them
+// (R-RPM-005, R-RPM-012).
+func ExposedRepoMD(files []File, at time.Time) ([]byte, error) {
+	kinds := []repodata.Kind{repodata.Primary, repodata.Filelists, repodata.Other}
+	if len(files) != len(kinds) {
+		return nil, fmt.Errorf("rpm: an endpoint's generation has %d files, not primary, filelists and other", len(files))
+	}
+	data := make([]repodata.Data, len(files))
+	for i, f := range files {
+		sum := sha256.Sum256(f.Body)
+		data[i] = repodata.Data{Type: kinds[i].Type(), Checksum: hex.EncodeToString(sum[:]), Size: int64(len(f.Body)), Location: f.Path, Timestamp: at.Unix()}
+	}
+	return repodata.RepoMD(at.Unix(), data), nil
+}
+
+// read opens one metadata file of a generation, decompresses it and hands it to fn.
+func read(open Source, k repodata.Kind, fn func(io.Reader) error) error {
+	body, location, err := open(k)
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	r, err := repodata.Decompress(body, location, repodata.DefaultLimits().Bytes)
+	if err != nil {
+		return err
+	}
+	return fn(r)
+}

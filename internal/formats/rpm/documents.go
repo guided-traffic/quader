@@ -43,6 +43,14 @@ func (f *Format) handleDocument(ctx context.Context, rq *formats.Request, w http
 		// A remote's comps.xml beside its packages is a file of its upstream's tree (R-RPM-014).
 		return f.serveRemote(ctx, rq, w)
 	}
+	if rq.Endpoint.Exposure != nil {
+		// An advisory, a group or a module names packages the endpoint may hide (R-RPM-029, Q-RPM-93): after the read check of the path,
+		// the 404 of a document the root does not hold.
+		if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+			return err
+		}
+		return errs.NotFoundBecause("an endpoint with exposure rules serves no attached document")
+	}
 	if rq.Repo.Class == formats.Virtual {
 		// A virtual repository's own documents are merged into its metadata (R-RPM-020); the file beside a root is its first member's.
 		return f.serveVirtualFile(ctx, rq, w, documentMedia(path.Base(rq.Path.Path)))

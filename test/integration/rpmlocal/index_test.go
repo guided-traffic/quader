@@ -22,6 +22,7 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -184,7 +185,9 @@ func small(name string) []byte {
 // signing-key.asc; HEAD answers the length; a group file is listed as group and group_zst, an advisory file until it is deleted, a
 // module file of another kind is refused; a deleted package leaves the next primary and a restore lists it again; a superseded primary
 // stays readable; a next key is served beside the primary while the primary alone signs, and after its promotion the new primary signs
-// (R-RPM-005, R-RPM-006, R-RPM-008, R-RPM-011, R-RPM-012, R-RPM-013, R-RPM-014). One installation, packages of a few hundred bytes.
+// (R-RPM-005, R-RPM-006, R-RPM-008, R-RPM-011, R-RPM-012, R-RPM-013, R-RPM-014); on an endpoint whose rule exposes quader-hello below
+// 2.0 a root's metadata list 1.0 and not 2.0, signed by the repository's key, and serve no attached document (R-RPM-029). One
+// installation, packages of a few hundred bytes.
 func TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot(t *testing.T) {
 	e := newEnv(t)
 	const hello, world = root + "/hello-1.0-1.noarch.rpm", root + "/sub/dir/world-1.0-1.noarch.rpm"
@@ -299,6 +302,81 @@ func TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot(t *test
 		e.waitRoot(root)
 		if !e.verifiesWith(root, next) || e.verifiesWith(root, old[0]) {
 			t.Fatal("after the promotion the new primary alone signs")
+		}
+	})
+
+	t.Run("R-RPM-029 an endpoint with rules lists and serves what it exposes, signed by the repository's key", func(t *testing.T) {
+		e := e.at(t)
+		const other = "el10/aarch64"
+		for _, v := range []string{"1.0", "2.0"} {
+			body := rpmtest.Build(rpmtest.Spec{Name: "quader-hello", Version: v, Release: "1", Arch: "noarch", Summary: "hello"})
+			status(t, e.put(e.tokA, other+"/quader-hello-"+v+"-1.noarch.rpm", body), http.StatusCreated, "")
+		}
+		e.waitRoot(other)
+		sa := e.st.ServiceAccount("customer-acme")
+		e.st.Policy("rpm-customer", []string{"read"}, []string{repo}, sa)
+		tok := e.st.Token(sa, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
+		rule := `{"name":"hello-below-2","repository":"` + project + "/" + repo + `","packages":{"include":["quader-hello"]},"versions":{"range":"<2.0"}}`
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.admin, rule)
+		if a.Status != http.StatusCreated {
+			t.Fatalf("create the rule: %d %s", a.Status, a.Body)
+		}
+		epoch := a.Header.Get("Quader-Authz-Epoch")
+		customers := func(p string) testenv.Answer {
+			t.Helper()
+			return e.customers(tok, p, "Quader-Authz-Min-Epoch", epoch)
+		}
+		md := customers(other + "/repodata/repomd.xml")
+		if md.Status != http.StatusOK || md.Header.Get("Cache-Control") != "private, no-cache" {
+			t.Fatalf("repomd.xml on customers: %d %v %s", md.Status, md.Header, md.Body)
+		}
+		sig := customers(other + "/repodata/repomd.xml.asc")
+		if _, err := openpgp.VerifyDetached(md.Body, sig.Body, e.certs(), e.dbNow(), openpgp.DefaultLimits()); err != nil {
+			t.Fatalf("the endpoint's repomd.xml.asc does not verify with the repository's key: %v", err)
+		}
+		if key := customers("signing-key.asc"); !bytes.Equal(key.Body, e.get(e.tokC, "signing-key.asc").Body) {
+			t.Fatal("signing-key.asc on customers is not the repository's key the setup's gpgkey names")
+		}
+		var m repomd
+		if err := xml.Unmarshal(md.Body, &m); err != nil {
+			t.Fatal(err)
+		}
+		if m.href("group") != "" || len(m.Data) != 3 {
+			t.Fatalf("the endpoint's repomd.xml names %+v, want primary, filelists and other", m.Data)
+		}
+		var listed []string
+		for _, d := range m.Data {
+			f := customers(other + "/" + d.Location.Href)
+			sum := sha256.Sum256(f.Body)
+			if f.Status != http.StatusOK || hex.EncodeToString(sum[:]) != d.Checksum {
+				t.Fatalf("%s on customers: %d, checksum %x, want %s", d.Location.Href, f.Status, sum, d.Checksum)
+			}
+			if d.Type == "primary" {
+				zr, err := zstd.NewReader(bytes.NewReader(f.Body))
+				if err != nil {
+					t.Fatal(err)
+				}
+				doc, err := io.ReadAll(zr)
+				zr.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, s := range locationRE.FindAllSubmatch(doc, -1) {
+					listed = append(listed, string(s[1]))
+				}
+			}
+		}
+		if !slices.Equal(listed, []string{"quader-hello-1.0-1.noarch.rpm"}) {
+			t.Fatalf("the endpoint's primary lists %v, want quader-hello 1.0 alone", listed)
+		}
+		if got := e.listed(other); len(got) != 2 {
+			t.Fatalf("the default endpoint's primary lists %v, want both versions", got)
+		}
+		status(t, customers(other+"/quader-hello-1.0-1.noarch.rpm"), http.StatusOK, "")
+		for _, p := range []string{other + "/quader-hello-2.0-1.noarch.rpm", root + "/comps.xml"} {
+			if a := customers(p); a.Status != http.StatusNotFound {
+				t.Errorf("%s on customers: %d, want 404", p, a.Status)
+			}
 		}
 	})
 }

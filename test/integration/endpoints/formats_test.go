@@ -107,12 +107,14 @@ func fieldCode(t *testing.T, a answer, pointer string) string {
 // TestR_EP_018_FormatsOnAnEndpointWithRules: a format without the adapter answers 404 on every
 // read route on customers and 403 endpoint_read_only on a write (Q-EP-57), and a rule for one of
 // its repositories is refused; npm declares its adapter, so its rules are accepted, its ranges
-// are checked by its own syntax and the dry run judges its versions.
+// are checked by its own syntax and the dry run judges its versions; a rule that narrows a class
+// its format exposes whole, an RPM remote, is refused (Q-EP-115).
 func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 	e := newEnv(t, false)
 	e.stack.Repository("opaque-local", "local", "opaque", "{}")
 	e.stack.Repository("npm-customers", "local", "npm", "{}")
 	e.stack.Repository("npm-virtual", "virtual", "npm", "{}")
+	e.stack.Repository("rpm-remote", "remote", "rpm", rpmRemoteDoc)
 	acme := testenv.Person{ID: e.acmeID, Kind: "service_account"}
 	e.stack.Policy("formats-read", []string{"read"}, []string{"opaque-local", "npm-customers", "npm-virtual"}, acme)
 	// plat is a repository-admin (endpoints:read, no content bypass) who may read npm-customers only for @platform/*.
@@ -172,6 +174,18 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 			`"versions":{"exclude":["2.0.1"],"range":">=2.0.0"},"prereleases":false,"distTags":{"include":["latest","lts"]}}`
 		if a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(rule)); a.Status != http.StatusCreated {
 			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	})
+	t.Run("R-EP-012 R-RPM-029 an RPM remote is exposed whole: a rule that narrows it is refused with the reason", func(t *testing.T) {
+		e := e.at(t)
+		narrow := e.api("POST", "/api/v1/endpoints/customers/exposure-rules",
+			[]byte(`{"name":"rpm-narrow","repository":"it/rpm-remote","packages":{"include":["quader-*"]},"versions":{"range":"<2.0"}}`))
+		if narrow.Status != http.StatusUnprocessableEntity || fieldCode(t, narrow, "/packages") != errs.CodeDimensionNotSupported ||
+			fieldCode(t, narrow, "/versions") != errs.CodeDimensionNotSupported || !strings.Contains(string(narrow.Body), "upstream's key") {
+			t.Fatalf("%d %s", narrow.Status, narrow.Body)
+		}
+		if a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(`{"name":"rpm-whole","repository":"it/rpm-remote"}`)); a.Status != http.StatusCreated {
+			t.Fatalf("a rule that exposes the remote whole: %d %s", a.Status, a.Body)
 		}
 	})
 	t.Run("R-EP-016 R-NPM-048 the dry run judges npm versions with npm's syntax", func(t *testing.T) {
@@ -315,3 +329,12 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 func (opaqueFormat) Signatures() formats.SignatureAdapter {
 	return formats.NoSignatures("a format of this test", "a format of this test")
 }
+
+// rpmRemoteDoc is an RPM remote's whole document; no request reaches its upstream, the rule is decided on the class alone.
+const rpmRemoteDoc = `{"remote":{"url":"https://rpm.example.test/","extraHosts":[],"authMode":"none","username":"","password":null,` +
+	`"clientCertificate":null,"headers":[],"forwardAuthOnRedirect":false,"outboundProxy":{"mode":"direct"},` +
+	`"connectTimeoutMs":5000,"readTimeoutMs":15000,"sourceNetwork":null,"cacheFillAction":"read",` +
+	`"cache":{"storeArtifacts":true,"metadataTtlSeconds":60,"metadataRefreshTimeoutSeconds":10,"notFoundTtlSeconds":60,"maxStaleSeconds":0,"unusedRetentionHours":0},` +
+	`"integrity":{"checksumPolicy":"verify-if-available","blockUnexpectedContentTypes":true,"allowedContentTypes":[]},` +
+	`"availability":{"mode":"online","failureThreshold":3,"circuitOpenSeconds":30},` +
+	`"limits":{"maxArtifactBytes":null,"maxMetadataBytes":null,"maxConcurrentFetches":16}},"rpm":{}}`

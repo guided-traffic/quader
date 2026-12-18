@@ -5,7 +5,7 @@
 // root's change mark (R-RPM-009, R-RPM-010), the refusal of a deploy through /files/, the delete, the restore from the trash can and
 // the purge (R-RPM-013), the key files the custody of the repository's signing keys serves (R-RPM-007), and the index build that lists
 // the packages and the attached documents of a root in its signed metadata, its retention and the change of the folder depth (R-RPM-002,
-// R-RPM-005, R-RPM-006, R-RPM-008, R-RPM-011, R-RPM-012). The layout, the reader and the refusals that need no database are the unit
+// R-RPM-005, R-RPM-006, R-RPM-008, R-RPM-011, R-RPM-012), and a root's metadata on an endpoint with exposure rules (R-RPM-029). The layout, the reader and the refusals that need no database are the unit
 // tests' and the kit's. Packages of a few hundred bytes built in the test.
 package rpmlocal
 
@@ -64,8 +64,37 @@ func newEnv(t *testing.T) *env {
 	st.Bind("admin", ops)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	return e
+}
+
+// The endpoint with exposure rules of R-RPM-029: customers, with a listener and a host of its own, which accepts the tokens bound to it
+// (R-EP-010).
+const (
+	customersHost     = "rpm.acme.test"
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
+)
+
+// customers reads a path below the repository through the endpoint customers, as dnf with the token as the password, with the headers
+// of kv.
+func (e *env) customers(token, p string, kv ...string) testenv.Answer {
+	e.t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+e.r.Addr("customers")+base+p, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Host = customersHost
+	req.SetBasicAuth("ci", token)
+	for i := 0; i+1 < len(kv); i += 2 {
+		req.Header.Set(kv[i], kv[i+1])
+	}
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
 }
 
 // send sends a request to the replica with Basic credentials as dnf sends a repository's username and password, any user name and the

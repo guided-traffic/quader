@@ -332,10 +332,11 @@ var _ condaformat.Store = (*condadata.Store)(nil)
 // The same for the Cargo data port.
 var _ cargoformat.Store = (*cargodata.Store)(nil)
 
-// The same for the RPM data port, and the keys the key files serve.
+// The same for the RPM data port, the keys the key files serve and the generations an endpoint with exposure rules filters.
 var (
-	_ rpmformat.Store    = (*rpmdata.Store)(nil)
-	_ rpmformat.KeyStore = (*rpmdata.Store)(nil)
+	_ rpmformat.Store        = (*rpmdata.Store)(nil)
+	_ rpmformat.KeyStore     = (*rpmdata.Store)(nil)
+	_ rpmformat.ExposedStore = (*rpmdata.Store)(nil)
 )
 
 // formatConfigs are the sections of the configuration the data ports read.

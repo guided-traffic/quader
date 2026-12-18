@@ -761,7 +761,9 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
 - `Ingest().Commit` of the same content at the same path is an identical commit that runs no hook; other content without `MayOverwrite` is refused, unless it is the content `MayReplace` names;
 - `HostOptions.Endpoint` is the endpoint of every request the host builds; with `Rules`, its view is also the decision point's ceiling
   over `Authorize`, `PathsAllowed`, `WikiReadable` and the read scope (a hidden read is a missing resource, a write `endpoint_read_only`),
-  as `authz.Ceiling` binds every decision (check 35);
+  as `authz.Ceiling` binds every decision (check 35); `SetEndpoint` changes it for the requests after it, so a test seeds through an
+  endpoint without rules and reads through one with rules, and `ForgetRenditions` empties the rendition cache as a replica's is after its
+  start;
 - `HostOptions.Members` are a virtual repository's members; checks 5 and 21 give the repositories a `Merge` case's parts name;
 - `Fill` commits a file as the engine's fill does, with the origin `fill` and the fill inspection, and runs `OnCommit`; the same content at the
   path is an identical commit that runs no hook (check 28);

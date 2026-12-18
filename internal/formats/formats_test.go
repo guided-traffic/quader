@@ -773,6 +773,28 @@ func TestR_EP_018_TheAdapterIsTheSourceOfTheExposureFacts(t *testing.T) {
 	mustPanic(t, fake{d: valid("probe-nonames"), expo: stubExposure{dim: ExposureDimensions{Packages: true}}}, "no package names")
 }
 
+// TestR_EP_012_AClassExposedWholeIsOneTheFormatSupportsWithAReason: the classes a format's endpoints expose whole reach the catalog as
+// the format declares them, and Register (checkWhole) refuses a class the format does not support and one without a reason (Q-EP-115).
+func TestR_EP_012_AClassExposedWholeIsOneTheFormatSupportsWithAReason(t *testing.T) {
+	d := valid("probe-whole")
+	d.Classes = []Class{Local, Remote}
+	whole := map[Class]string{Remote: "its metadata are signed by its upstream's key"}
+	if e := CatalogEntry(fake{d: d, expo: stubExposure{dim: ExposureDimensions{Whole: whole}}}); e.Exposure.Whole[Remote] != whole[Remote] || len(e.Exposure.Whole) != 1 {
+		t.Fatalf("the catalog's classes exposed whole = %v", e.Exposure.Whole)
+	}
+	for name, c := range map[string]struct {
+		whole map[Class]string
+		want  string
+	}{
+		"a class the format does not support": {map[Class]string{Virtual: "why"}, `exposes the class "virtual" whole and does not support it`},
+		"no reason":                           {map[Class]string{Remote: " "}, `exposes the class "remote" whole and gives no reason`},
+	} {
+		if err := checkWhole(d.ID, d, c.whole); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: checkWhole = %v, want it to say %q", name, err, c.want)
+		}
+	}
+}
+
 type stubExposure struct {
 	dim ExposureDimensions
 }

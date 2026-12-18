@@ -45,6 +45,8 @@ metadata_expire=300
 When the repository's key changes, every client fetches the key file again before the new key is promoted: while a next key is
 announced, **Signing keys** in the repository's settings shows the command.
 
+On an endpoint with exposure rules the same snippet works ([below](#on-a-customer-endpoint)).
+
 ## Create a repository
 
 **New RPM repository** asks the class and the key. A local repository's **Folder depth** stands in **Advanced settings**. A remote offers
@@ -64,6 +66,17 @@ above the depth before anything is sent. **Indexes** in the settings lists every
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream and openSUSE Tumbleweed; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows its name and files, not its details.
+
+## On a customer endpoint
+
+An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-rules)) serves a folder's metadata with only the packages and
+versions it exposes, signed with the repository's key, so the `.repo` file and the key file stay as they are.
+
+- Versions compare as rpm compares them: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
+- A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
+- A remote is exposed whole: a rule on it takes no names or versions. To offer part of a distribution, narrow a virtual repository over it.
+- Without cache fill a virtual repository lists remote packages its cache does not hold, and dnf fails on them: fill them through the
+  default endpoint first.
 
 ## Vulnerabilities and cleanup
 
