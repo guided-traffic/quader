@@ -47,16 +47,19 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   in flight, Q-APK-74 to Q-APK-76, H-4185 closed, H-4192 new; NAME-WARN: token scopes and a CI mapping's grants that name packages of
   a Debian, RPM or apk repository get R-AUTHZ-045's warning, the token form and a device's command-line login before the token
   exists, `POST /api/v1/authz/validate-token-scope`, the warning counts only what the token's owner or the mapping's saver may read,
-  the manual's permissions page, the hint under the self-renewal box no longer over its label, Q-AUTHZ-459, Q-AUTHZ-461). The RPM,
-  apk, conda and Cargo plans are built whole.
+  the manual's permissions page, the hint under the self-renewal box no longer over its label, Q-AUTHZ-459, Q-AUTHZ-461; v0.347.0)
+  and chain 18 (SIG-WAKE: the run of a job waits for every enqueue that shared its row, whatever the row's mode, so a signature check,
+  a signing or a malware scan an upload asks for no longer waits for the next scheduled run, for every format; a scheduled task's job
+  carries its kind's dedup mode; a test that waits for a signature verdict names the signatures and their jobs when it times out;
+  Q-ARCH-1361). The RPM, apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
 - **In work (builders):** none.
 - **Next:** nothing more of the current registries; what their packages left is in §2, their open gaps are item 9. The session
-  ends once chain 17's run has passed and its release runs on the owner's installation.
-- **Next free identifiers:** ADR-728, Q-UI-2383, H-4193, migration 00310, Q-REPO-679, Q-ARCH-1361, Q-API-615, Q-RPM-101, Q-EP-119,
+  ends once chain 18's run has passed and its release runs on the owner's installation.
+- **Next free identifiers:** ADR-728, Q-UI-2383, H-4193, migration 00310, Q-REPO-679, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-45, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
   Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
@@ -1044,7 +1047,15 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
    as before; only the sweep over all of them waits.
 ## 2 · Open work
 
-- **What APK-EP and NAME-WARN left** (their builders, 2026-12-18; landing with chain 17):
+- **What SIG-WAKE left** (its builder, 2026-12-18; landing with chain 18):
+  - A coalesced enqueue could lock a queued row that a worker claimed a moment before, without PostgreSQL checking again that the
+    row still waits; the run's wait would then be past and the wake-up lost. Worked out from how the row locks behave, not seen: a
+    probe of the same path checked again and wrote a job of its own. The fix, if it is ever shown: read the row's state after a
+    shared enqueue and enqueue again when it was claimed (one read by key per shared enqueue).
+  - The tests of ansiblelocal, files, helmlocal, oci, ociremote, pypiremote, signing, terraformremote and upstream that read the
+    signature tables were not checked for a wait on a verdict without `testenv.SignatureDiagnosis`.
+
+- **What APK-EP and NAME-WARN left** (their builders, 2026-12-18; landed with chain 17):
   - APK-EP: H-4192 (a client cannot tell an endpoint's cut from the whole directory by its signature, as RPM's H-4178; a key per
     endpoint is the one fix, decided for both formats at once); not run: a real apk client against an endpoint with rules; no test
     tells a read of the cache view from a plain read of `Metadata` (the kit's remote ignores `CacheView`, the apkvirtual area runs the
@@ -1286,7 +1297,15 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
 
 ## 3 · Findings of tests and CI
 
-- **Chain 16's run (50286953007, b70a0d9e5, 2026-12-18):** Semantic Release published v0.346.0 at 12:57; 48 of its 61 jobs had passed and none had failed at 13:06, the rest still ran. Chain 15's
+- **Chain 17's run (50291907597, 3143e7c6d, 2026-12-18):** every job passed on the first run; Semantic Release published v0.347.0,
+  which the owner's installation runs since about 14:10. Chain 18's gate (gate 21: SIG-WAKE, with the integration areas
+  coordination, signatures, signing, malware, rpmlocal and bastion) passed whole; it showed no screen.
+
+- **Chain 16's run (50286953007, b70a0d9e5, 2026-12-18):** Semantic Release published v0.346.0 at 12:57. `integration (shard a)`
+  failed once: `TestR_RPM_030_TheGatePassesASignedPackageAndRefusesAnUnsignedOne` found no signature 20 s after the upload, the
+  test's first failure. SIG-WAKE found the cause (chain 18, Q-ARCH-1361): the scheduler had written `signature-verify`'s job as
+  `exclusive`, the upload's wake-up shared that queued row, and only a `coalesce` row waited for the enqueues that shared it, so the
+  run read before the upload's commit and the next run was the schedule's, five minutes later. The rerun passed: one red run. Chain 15's
   `e2e (access-long)` passed on its rerun: one red run. Chain 17's gate (gate 20: APK-EP and NAME-WARN) passed whole.
 
 - **Chain 15's run (50266788840, 51dbd8b4f, 2026-12-18):** Semantic Release published v0.345.0, which the owner's installation runs
