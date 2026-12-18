@@ -5863,8 +5863,9 @@ The username is not checked (INV-8); the snippets use the fixed name `quader`.
 
 The UI's client table offers three clients for NuGet: `dotnet`, `nuget` (nuget.exe) and `visual-studio` (Q-UI-94). Visual Studio
 has a configure and an install snippet and none for publishing.
-PowerShellGet and Chocolatey instructions need NuGet v2, which is P2 (INV-14), and are not offered in
-the MVP; the `dotnet` and `nuget.exe` commands also come in PowerShell syntax.
+PowerShell (PSResourceGet, and PowerShellGet for a repository readable without a credential) and the Chocolatey CLI read NuGet v2,
+which is P2 (INV-14): the clients `powershell` and `chocolatey` with snippets that name the repository's v2 feed are specified in
+[formats/nuget.md](formats/nuget.md) R-NUGET-048 (not built, NV2-7); the `dotnet` and `nuget.exe` commands also come in PowerShell syntax.
 
 Acceptance criteria (CI end-to-end, .NET SDK container, real token in `QUADER_TOKEN`):
 

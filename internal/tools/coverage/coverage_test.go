@@ -110,11 +110,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// R-COMPOSER-029, the owner's choice of 2026-12-18) lists the 11 P2 entries PKG-COMPOSER-001 to PKG-COMPOSER-011. formats/rubygems.md
 	// (R-GEMS-001 to R-GEMS-028, block D) lists the 13 P2 entries of PKG-GEMS-* but PKG-GEMS-009 to PKG-GEMS-012 and PKG-GEMS-018. sbt
 	// as a client of formats/maven.md (R-MVN-027 to R-MVN-031, the owner's order of 2026-12-18) lists the P2 entries PKG-JVM-012,
-	// PKG-JVM-014 and PKG-JVM-016.
+	// PKG-JVM-014 and PKG-JVM-016. NuGet v2 (formats/nuget.md R-NUGET-040 to R-NUGET-052) lists the P2 entries PKG-NUGET-004,
+	// PKG-NUGET-037 and PKG-NUGET-038.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {884, 188},
+		prioP2:    {884, 191},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -136,11 +137,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 1008 {
-			t.Errorf("listed entries: got %d, want 1008", got)
+		if got := m.countSpecified(m.Features); got != 1011 {
+			t.Errorf("listed entries: got %d, want 1011", got)
 		}
-		if got := m.countOpen(m.Features); got != 1231 {
-			t.Errorf("not listed entries: got %d, want 1231", got)
+		if got := m.countOpen(m.Features); got != 1228 {
+			t.Errorf("not listed entries: got %d, want 1228", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -353,8 +354,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1886 since Composer's repositories are specified (R-COMPOSER-001 to R-COMPOSER-029, all P2, not built; the owner's choice of
 		// 2026-12-18): 1857 + 29. 1914 since RubyGems is specified (R-GEMS-001 to R-GEMS-028, all P2, not built): 1886 + 28. 1919 since
 		// sbt is specified as a client of the Maven format (R-MVN-027 to R-MVN-031, all P2, not built; the owner, 2026-12-18): 1914 + 5.
-		if len(m.Reqs) != 1919 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 323 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1919 (754, 841, 323)",
+		// 1932 since NuGet v2 is specified as a second protocol of the format nuget (R-NUGET-040 to R-NUGET-052, all P2, not built):
+		// 1919 + 13.
+		if len(m.Reqs) != 1932 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 336 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1932 (754, 841, 336)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

@@ -2,7 +2,10 @@
 
 Status: built, except R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-025's reindex re-parses a local repository's
 packages, and a remote's cached packages are not re-parsed by its decision (Q-NUGET-182, H-2891); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
-[remote-curation.md](../remote-curation.md)) is built; NuGet v2 is deferred (INV-14)
+[remote-curation.md](../remote-curation.md)) is built. NuGet v2 (R-NUGET-040 to R-NUGET-052, Q-NUGET-216 to Q-NUGET-232, H-4195 to
+H-4203) is specified on 2026-12-18 and not built: every requirement names the package of
+[nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
+`8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
 This page specifies how Quader serves NuGet packages: the NuGet v3 server API for local, remote
 and virtual repositories under `/api/nuget/<projectKey>/<repoKey>/`, package ingestion and `.nuspec` parsing,
@@ -10,8 +13,10 @@ version normalization and SemVer 2.0.0 handling, the NuGet additions to the stor
 unlist, relist and delete, symbol packages and the symbol server, proxying nuget.org with URL
 rewriting, merging of members in virtual repositories, the NuGet side of client authentication and
 authorization, client compatibility, NuGet on interchangeable replicas with and without Valkey,
-pushes across drains and retries, NuGet data in backups and restores, and the acceptance tests.
-NuGet v2 (OData) is deferred (INV-14). Mechanisms shared by all formats are owned by other pages and
+pushes across drains and retries, NuGet data in backups and restores, and the acceptance tests; and the NuGet v2 (OData) feed of
+the same repositories under `/api/nuget/<projectKey>/<repoKey>/v2`, which PowerShell's PSResourceGet and PowerShellGet and the
+Chocolatey CLI read and publish to, with the PowerShell Gallery and Chocolatey's community repository as upstreams (R-NUGET-040 to
+R-NUGET-052, P2 by INV-14). Mechanisms shared by all formats are owned by other pages and
 only refined here: repository model, virtual resolution and the pull-through proxy by
 [repositories-and-proxy.md](../repositories-and-proxy.md); items, blobs, uploads and the trash can
 by [storage.md](../storage.md); credentials by
@@ -44,6 +49,7 @@ normative wherever this page does not say otherwise.
 |---|---|
 | `<base>` | Quader's configured public base URL ([architecture.md](../architecture.md)); `https://quader.example.com` in examples (# example) |
 | `<feed>` | `<base>/api/nuget/<projectKey>/<repoKey>/v3`, the v3 root of one repository |
+| `<v2feed>` | `<base>/api/nuget/<projectKey>/<repoKey>/v2`, the v2 (OData) root of the same repository (R-NUGET-040) |
 | `{lower_id}` | package ID lowercased (R-NUGET-003) |
 | `{lower_version}` | normalized version, lowercased, without build metadata (R-NUGET-003) |
 | `$TOKEN` | a Quader token (`qdr_pat_…`, `qdr_sat_…` or `qdr_cit_…`, INV-8) |
@@ -58,12 +64,15 @@ named outside its project is written `<projectKey>/<repoKey>` (`web/nuget-local`
 Priority: **MVP** · Covers: PKG-NUGET-001, PKG-NUGET-002, PKG-NUGET-003, REPO-005
 
 Quader MUST offer the format `nuget` for all three repository classes of INV-5. Every NuGet
-repository speaks the NuGet v3 protocol; there is no per-repository protocol switch.
+repository speaks the NuGet v3 protocol at `<feed>` and the NuGet v2 protocol at `<v2feed>` (R-NUGET-040, P2; not built, NV2-2), both
+for the same packages; there is no per-repository protocol switch
+([Q-NUGET-216](#q-nuget-216--nuget-v2-is-a-second-protocol-of-the-format-nuget-not-a-format-of-its-own)).
 
 Format registration (R-REPO-003 in [repositories-and-proxy.md](../repositories-and-proxy.md)):
 name `nuget`; classes `local`, `remote`, `virtual`; protocol base path template `/api/nuget/{project}/{key}/`;
-one upstream preset ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)), nuget.org (`nuget-org`, `https://api.nuget.org/v3/index.json`, the default), with the
-extra host `{"pattern": "*.nuget.org", "sendCredentials": false}` (R-NUGET-014); default metadata
+three upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)): nuget.org (`nuget-org`, `https://api.nuget.org/v3/index.json`, the default), with the
+extra host `{"pattern": "*.nuget.org", "sendCredentials": false}` (R-NUGET-014), and the PowerShell Gallery and Chocolatey's
+community repository of R-NUGET-046 (not built, NV2-6); default metadata
 period 300 s and not-found period 1800 s (R-NUGET-015); pattern subject `name` (R-REPO-005);
 priority members (R-REPO-022), pin rules and namespace claims (R-REPO-023) supported; package
 name = package ID, lowercased as R-NUGET-003 defines `lower_id`; package-document path
@@ -99,13 +108,15 @@ acceptance suite draws that round trip all the same (R-NUGET-012).
 | Symbol package publish | `<feed>/symbolpackage` | PUT | yes | no | with deploy target | R-NUGET-020 |
 | Symbol server | `<feed>/symbols/` | GET, HEAD | yes | yes | yes | R-NUGET-021, R-NUGET-022 |
 | Vulnerability information (P1) | `<feed>/vulnerabilities/` | GET, HEAD | no | yes | yes | R-NUGET-023 |
+| The v2 (OData) feed (P2) | `<v2feed>`, `<v2feed>/…` | GET, HEAD, PUT, DELETE | yes | yes | yes | R-NUGET-040 |
 
 - The service index MUST be answered with an identical body at all three spellings, without a
   redirect: clients are configured both with and without the trailing `index.json`.
-- Any other path under `/api/nuget/<projectKey>/<repoKey>/` MUST answer 404 with code `nuget_v2_unsupported`
-  and a message naming the repository's v3 service index URL. This covers every NuGet v2 request
-  shape (`$metadata`, `FindPackagesById()`, `Packages()`, `Search()`, `api/v2/…`), which a client
-  sends when its source URL does not end in `.json` and lacks `protocolVersion="3"`.
+- Any other path under `/api/nuget/<projectKey>/<repoKey>/` MUST answer 404 with code `nuget_unknown_path`
+  and a message naming the repository's v3 service index URL and its v2 feed URL. This covers a path below neither root (the
+  repository's base address itself, `FindPackagesById()` or `api/v2/…` directly below it) and every v2 path R-NUGET-040 does not
+  serve. The code `nuget_v2_unsupported` and its message are removed (not built, NV2-2: today every path outside `<feed>/` answers
+  `nuget_v2_unsupported`, [match.go](../../../internal/formats/nuget/match.go), [errors.go](../../../internal/formats/nuget/errors.go)).
 - An unknown project or repository key answers 404, and so does a project the caller cannot see, exactly like a
   missing repository; `/api/nuget/<projectKey>` alone (one segment after the format) answers 404, and a `%` in the
   project or repository segment is refused ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-002).
@@ -121,8 +132,8 @@ Acceptance criteria:
 
 - `curl -sf -u x:$TOKEN <feed>/index.json`, `<feed>/` and `<feed>` return byte-identical bodies
   with status 200.
-- `curl -i "<base>/api/nuget/web/nuget-local/FindPackagesById()?id='Acme.Widgets'"` returns 404 whose
-  body contains `<base>/api/nuget/web/nuget-local/v3/index.json`.
+- `curl -i "<base>/api/nuget/web/nuget-local/FindPackagesById()?id='Acme.Widgets'"` returns 404 `nuget_unknown_path` whose
+  body contains `<base>/api/nuget/web/nuget-local/v3/index.json` and `<base>/api/nuget/web/nuget-local/v2` (not built, NV2-2).
 - `curl -i <base>/api/nuget/web/nope/v3/index.json`, the same for a project that does not exist
   (`<base>/api/nuget/nope/nuget-local/v3/index.json`) and `curl -i <base>/api/nuget/web` each return 404.
 - Every `@id` in the service index of `nuget-local`, `nuget-org` and `nuget-all` starts with that
@@ -2296,7 +2307,8 @@ R-NUGET-001 (each resource first draws a 401); clients older than 4.3 are not su
 acceptance suite (R-NUGET-027) pins the tested versions.
 
 The client setup instructions in the UI (rendering owned by [api-and-ui.md](../api-and-ui.md))
-always use the `index.json` URL, never a v2 address, and show per repository:
+use the `index.json` URL for the .NET CLI, nuget.exe and Visual Studio, never a v2 address; PowerShell and the Chocolatey CLI, which
+read v2, get `<v2feed>` (R-NUGET-048, not built, NV2-7). Per repository they show:
 
 ```shell
 # .NET CLI; on Linux and macOS the password must be stored in clear text
@@ -3118,6 +3130,466 @@ Acceptance criteria:
 - Integration (`nuget`, under a second): the members on a replica of the role `api` (R-NUGET-038's case).
 - Web unit (`package-version.spec.ts`): the three notes with their files, none for a package that runs nothing.
 
+### R-NUGET-040 · The NuGet v2 feed of a repository
+Priority: **P2** · Covers: PKG-NUGET-004
+
+Status: **Not built** (packages NV2-1 and NV2-2 of [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md)).
+
+Every NuGet repository of every class answers the NuGet v2 protocol (OData over Atom, the protocol of NuGet 2.x, which Microsoft leaves
+undocumented) at `<v2feed>` beside v3 at `<feed>`, for one set of packages: a version pushed through either root is read through both
+at once, a delete through either is seen by both ([Q-NUGET-216](#q-nuget-216--nuget-v2-is-a-second-protocol-of-the-format-nuget-not-a-format-of-its-own),
+[Q-NUGET-217](#q-nuget-217--the-v2-feed-is-the-repositorys-address-followed-by-v2)). The clients that need it are PowerShell's
+PSResourceGet and PowerShellGet and the Chocolatey CLI; the .NET CLI and nuget.exe read it too when a source is v2. There is no switch,
+no v1 and no second address of the feed.
+
+The feed serves what the clients of R-NUGET-052 send and nothing else
+([Q-NUGET-223](#q-nuget-223--what-no-client-sends-is-not-served)). Paths below `<v2feed>`; "sent by" names the request each client was
+seen sending on 2026-12-18 against a stand-in feed that logged every request [V-run] or that its source builds [V-doc]:
+
+| Resource | Path below `<v2feed>` | Methods | Sent by | Requirement |
+|---|---|---|---|---|
+| Service document | none, and `/` | GET, HEAD | every client first; PowerShellGet 2.2.5 several times at registration | R-NUGET-040 |
+| Metadata | `/$metadata` | GET, HEAD | Chocolatey CLI 2.8.0 before every search | R-NUGET-040 |
+| One version | `/Packages(Id='<id>',Version='<version>')` | GET, HEAD | Chocolatey CLI's install and upgrade; NuGet.Client 7.9.1 (`V2FeedQueryBuilder`) | R-NUGET-042 |
+| The versions of an ID | `/FindPackagesById()` and `/FindPackagesById`, with `id='<id>'` | GET, HEAD | PSResourceGet 1.2.0, PowerShellGet 2.2.5, Chocolatey CLI's `--all-versions`, `dotnet restore` 10.0.403 | R-NUGET-042 |
+| Search | `/Search()` | GET, HEAD | `dotnet package search`, Chocolatey CLI's search, PSResourceGet's wildcard, tag and command searches, PowerShellGet's wildcard | R-NUGET-042 |
+| List | `/Packages()` and `/Packages` | GET, HEAD | Chocolatey CLI's `--exact`, `info`, `outdated` and `upgrade` (`$filter=(tolower(Id) eq '<id>') and IsLatestVersion`), its search when `$metadata` failed; NuGet.Client's list | R-NUGET-042 |
+| Download | `/package/<id>/<version>` | GET, HEAD | every client: PSResourceGet builds it, the others read it from the entry | R-NUGET-044 |
+| Push | `/` and `/package/` | PUT | `/`: nuget.exe 7.9.0, `dotnet nuget push`, Chocolatey CLI; `/package/`: PSResourceGet and PowerShellGet, whose publish location is `<v2feed>/package` | R-NUGET-043 |
+| Delete | `/<id>/<version>` | DELETE | `dotnet nuget delete`, `nuget delete` | R-NUGET-043 |
+
+- **Everything else answers 404** `nuget_unknown_path` (R-NUGET-001): `GetUpdates()` (no client of R-NUGET-052 sends it: the Chocolatey
+  CLI's `outdated` reads `Packages()` per ID [V-run], NuGet.Client 7.9.1 builds no such request [V-doc]), `api/v2/…` below the feed,
+  which PowerShellGet 2.2.5 probes once at registration and whose 404 it ignores [V-run], the `/$count` paths (the Chocolatey CLI's
+  library counts a search only for a caller of `GenericRunner.Count`, which no command of a run sent [V-doc, V-run]; PSResourceGet
+  reads `$inlinecount`), a relist, which no v2 client sends, and v1.
+- **The service document** is `<service xml:base="<v2feed>/">` with the workspace `Default` and the one collection `Packages`, as the
+  PowerShell Gallery's [V-live]; **`$metadata`** is the EDMX of the entity `V2FeedPackage` with exactly the properties of R-NUGET-041
+  and the functions `Search` and `FindPackagesById`. The Chocolatey CLI reads `$metadata` before a search and, when it cannot, falls
+  back from `Search()` to a `Packages()` query of `substringof` over `Id`, `Description` and `Tags` [V-run]; both are answered.
+- **Content types** as the PowerShell Gallery, Chocolatey and nuget.org send them [V-live]: a feed and an entry
+  `application/atom+xml; charset=utf-8`, the service document and `$metadata` `application/xml; charset=utf-8`.
+- **IDs and versions**: an ID in a path or a query compares without case (R-NUGET-003); a version is any spelling that normalizes to the
+  stored one (`0.1`, `0.1.0`, `0.1.0.0`). The answers write the ID in its declared casing.
+- **Errors** are R-NUGET-002's: the status and one line of text; a `401` carries `WWW-Authenticate: Basic realm="Quader"`
+  (R-NUGET-050).
+- **Addresses**: every URL in a v2 document is absolute, built from `<base>` and the addressed repository's `<v2feed>` (R-NUGET-001):
+  `xml:base`, an entry's `id`, `content src` and `edit-media`, and the `next` link. No upstream address and no member's address appears
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-043).
+
+Acceptance criteria:
+
+- Unit (`nuget`, milliseconds): every row of the table matches its route and every other path below `/api/nuget/<p>/<r>/` answers 404
+  `nuget_unknown_path` naming both roots (`TestR_NUGET_040_TheV2Routes`); the service document and `$metadata` parse and name what the
+  table and R-NUGET-041 name (`TestR_NUGET_040_TheServiceDocumentAndTheMetadata`).
+- Integration (`nuget`, a local repository, under 2 s): a version pushed through `<feed>/package` is in `<v2feed>/FindPackagesById()`
+  and one pushed through `<v2feed>/` is in `<feed>/flatcontainer/<id>/index.json` (`TestR_NUGET_040_OnePackageSetTwoProtocols`).
+
+### R-NUGET-041 · An entry of a v2 feed
+Priority: **P2** · Covers: PKG-NUGET-004
+
+Status: **Not built** (NV2-1 writes the entry, NV2-2 fills it from a local repository's rows).
+
+A version is one Atom `entry` whose `m:properties` are rendered from what Quader stores of it (`nuget_version` and its `metadata`,
+R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties are the ones the clients read: NuGet.Client 7.9.1's
+`V2FeedParser` [V-doc], PSResourceGet 1.2.0's `TryConvertFromXml` [V-doc] and the Chocolatey CLI 2.8.0's `info` [V-doc]:
+
+| Property | Value |
+|---|---|
+| `Id` (also the Atom `title`) | the declared ID |
+| `Version`, `NormalizedVersion` | the original version as pushed; the normalized version of R-NUGET-003 |
+| `Title`, `Description`, `Summary`, `ReleaseNotes`, `Copyright`, `Language` | the `.nuspec`'s |
+| `Authors` (also the Atom `author/name`), `Owners` | the `.nuspec`'s `authors` and `owners`, as written |
+| `Tags` | the tags, separated by one space |
+| `ProjectUrl`, `IconUrl`, `LicenseUrl` | the `.nuspec`'s; a licence expression's `LicenseUrl` is the one R-NUGET-009 writes into the registration |
+| `RequireLicenseAcceptance`, `DevelopmentDependency`, `MinClientVersion` | the `.nuspec`'s |
+| `Dependencies` | `<id>:<range>:<framework>` joined by `\|`, the range in NuGet's interval notation, the framework's short folder name, empty for a group without one; a group without dependencies `::<framework>` (as nuget.org writes it [V-live]) |
+| `Published` | the publish time; `1900-01-01T00:00:00` for an unlisted version, which is how every v2 client tells one (`IsListed` of `V2FeedParser` is a year after 1901 [V-doc]) |
+| `Created`, `LastUpdated`, `LastEdited` | the publish time; the time of the last unlist or relist |
+| `IsPrerelease` | whether the version has a release label |
+| `IsLatestVersion`, `IsAbsoluteLatestVersion` | whether it is the highest listed version without a release label, the highest listed version, of the versions the request may see (R-NUGET-042's `semVerLevel`) |
+| `Listed` | as R-NUGET-007 sets it |
+| `DownloadCount`, `VersionDownloadCount` | the ID's and the version's download counts in this repository |
+| `PackageHash`, `PackageHashAlgorithm`, `PackageSize` | the SHA-512 of the stored `.nupkg` in base64 (the blob's `sha512`, [00002_storage_core.sql](../../../internal/meta/postgres/migrations/00002_storage_core.sql)), `SHA512`, its size; `m:null` for a remote's version not cached yet whose upstream named none (R-NUGET-045) |
+| `GalleryDetailsUrl` | the version's page in Quader's UI |
+| `PackageSourceUrl`, `ProjectSourceUrl`, `DocsUrl`, `BugTrackerUrl`, `MailingListUrl` | the Chocolatey elements of the `.nuspec` (R-NUGET-049) |
+| `content` | `type="application/zip"`, `src="<v2feed>/package/<id>/<version>"` |
+
+- A property without a value is written `m:null="true"`, as the PowerShell Gallery writes it [V-live].
+- Not written ([Q-NUGET-229](#q-nuget-229--the-kind-of-a-package-is-read-from-its-tags-and-files-the-galleries-own-properties-are-not-carried)):
+  the PowerShell Gallery's own properties (`ItemType`, `FileList`, `GUID`, `PowerShellVersion`, `CompanyName` and the rest, read from
+  a module's manifest, which Quader does not read) and the Chocolatey community repository's moderation properties (`IsApproved`,
+  `PackageStatus`, `PackageTestResult…`, `PackageScanStatus`, `IsDownloadCacheAvailable` and the rest [V-live]), which are that
+  repository's judgement (H-4200).
+
+Acceptance criteria:
+
+- Unit (`nuget`, milliseconds): an entry of a version with every member set, one of an unlisted version (`Published` 1900), one without
+  a value, read back by a parser of NuGet's shape (`TestR_NUGET_041_AnEntryHoldsWhatTheClientsRead`), and `IsLatestVersion` and
+  `IsAbsoluteLatestVersion` over a listed release, a listed pre-release, an unlisted higher release and a SemVer 2 version with and
+  without `semVerLevel` (`TestR_NUGET_041_TheLatestVersions`).
+
+### R-NUGET-042 · The queries a v2 feed answers
+Priority: **P2** · Covers: PKG-NUGET-004
+
+Status: **Not built** (NV2-1 reads the queries, NV2-2 answers them from a local repository's rows).
+
+A v2 query is read by a parser of exactly the forms the clients send
+([Q-NUGET-220](#q-nuget-220--a-v2-query-is-read-by-a-parser-of-the-forms-the-clients-send-any-other-form-answers-400)) and answered
+from the repository's rows; it never reaches the store as text. The forms logged on 2026-12-18 [V-run]:
+
+| Client | Requests (`<v2feed>` left out, values as examples) |
+|---|---|
+| PSResourceGet 1.2.0 | `FindPackagesById()?$filter=Id eq 'QdrTiny' and IsLatestVersion eq true&$inlinecount=allpages&id='QdrTiny'`; the same with `NormalizedVersion eq '0.1.0'`; a range: `$filter=NormalizedVersion ge '0.1.0' and NormalizedVersion lt '1.0.0' and IsPrerelease eq false and Id eq 'QdrTiny'&$inlinecount=allpages&$skip=0&$orderby=NormalizedVersion desc&id='QdrTiny'`; `Search()?$filter=IsLatestVersion and startswith(Id, 'Qdr')&$inlinecount=allpages&$skip=0&$top=100`; `Search()?$filter=IsLatestVersion and substringof('PSModule', Tags) eq true and substringof('quader', Tags) eq true&$inlinecount=allpages&$skip=0&$top=6000`; `Search()?$filter=IsLatestVersion&searchTerm='tag:PSCommand_Get-QdrTiny'&$inlinecount=allpages&$skip=0&$top=6000` |
+| PowerShellGet 2.2.5 | `FindPackagesById()?id='QdrTiny'&$skip=0&$top=40`; `Search()?$filter=IsLatestVersion&searchTerm='Qdr'&targetFramework=''&includePrerelease=false&$skip=0&$top=40` |
+| Chocolatey CLI 2.8.0 | `Search()?$filter=IsLatestVersion&$orderby=Id&searchTerm='qdr'&targetFramework=''&includePrerelease=false&$skip=0&$top=30&semVerLevel=2.0.0` (with `--prerelease` `IsAbsoluteLatestVersion` and `includePrerelease=true`); `Packages()?$filter=(tolower(Id) eq 'qdrtiny') and IsLatestVersion&semVerLevel=2.0.0`; `FindPackagesById()?id='qdrtiny'&semVerLevel=2.0.0`; `Packages(Id='qdrtiny',Version='0.1.0')`; `Packages()?$filter=((((Id ne null) and substringof('qdr',tolower(Id))) or ((Description ne null) and substringof('qdr',tolower(Description)))) or ((Tags ne null) and substringof(' qdr ',tolower(Tags)))) and IsLatestVersion&$orderby=Id&$skip=0&$top=30&semVerLevel=2.0.0` |
+| .NET CLI 10.0.403, nuget.exe 7.9.0 | `FindPackagesById()?id='qdrdep'&semVerLevel=2.0.0`; `Search()?$filter=IsLatestVersion&searchTerm='qdr'&targetFramework=''&includePrerelease=false&$skip=0&$top=20&semVerLevel=2.0.0` |
+
+What the parser reads:
+
+- **`$filter`**: `and`, `or` and parentheses over comparisons `eq`, `ne`, `ge`, `gt`, `le`, `lt` of a property or `tolower(<property>)`
+  with a string, a boolean or `null`; `substringof('<text>', <property or tolower(property)>)` and `startswith(<property>, '<text>')`,
+  alone or compared `eq true` or `eq false`; a boolean property alone. The properties are `Id`, `NormalizedVersion`, `Version`,
+  `IsLatestVersion`, `IsAbsoluteLatestVersion`, `IsPrerelease`, `Title`, `Description` and `Tags`. `NormalizedVersion` and `Version`
+  compare by NuGet's precedence (R-NUGET-003), not as text; `substringof` over `Tags` matches the space-separated tags with a space
+  added before and after, so `' qdr '` finds the tag `qdr`.
+- **`$orderby`**: `Id`, `Id desc` (PSResourceGet's search of all modules [V-doc]), `NormalizedVersion desc`; without one, an ID's versions newest first and a search by
+  relevance as R-NUGET-010 orders it.
+- **`$skip`**, **`$top`**, **`$inlinecount=allpages`** (the total as `m:count`), **`$select`** (read and ignored: every property is
+  written).
+- **`id`** of `FindPackagesById` (a quoted string, `''` a quote inside it), **`searchTerm`** (the words of R-NUGET-010's search over ID,
+  title, tags and description; `tag:<t>` a tag equal to `<t>`), **`includePrerelease`** (false when absent), **`semVerLevel`**
+  (`2.0.0` makes SemVer 2 versions visible, R-NUGET-004; without it they are not: both PowerShell clients send none [V-run], and a
+  module's pre-release label holds no dot, so a module is SemVer 1 [I]),
+  **`targetFramework`** (read and ignored).
+- Anything else (another function, property, operator or system option such as `$expand`) answers 400
+  `nuget_v2_query_unsupported`, whose message names the part not read; so does a `$filter` of more than 4 KiB or nested deeper than
+  32 parentheses, the parser's bound.
+- **What answers**: `FindPackagesById` an ID's versions, the unlisted ones included, as `Packages(Id,Version)` one version listed or
+  not; `Search()` and `Packages()` the listed versions only. An unknown ID is a feed without entries and `m:count` 0, an unknown version
+  404 ([Q-NUGET-222](#q-nuget-222--an-unknown-id-is-an-empty-feed-an-unknown-version-404)): PSResourceGet 1.2.0 then says "could not be
+  found" [V-run], NuGet.Client fails on a 404 of `FindPackagesById` [V-doc].
+- **Pages** ([Q-NUGET-221](#q-nuget-221--a-v2-answer-holds-up-to-6000-entries-when-the-client-names-the-number-and-100-when-it-does-not)):
+  `$top` is honoured up to 6,000 (PSResourceGet asks for 6,000 and pages by `$skip` itself, reading `m:count` [V-doc]); without
+  `$top` an answer holds 100 entries and, when more follow, a `<link rel="next">` with the next `$skip`, which every NuGet.Client
+  follows [V-doc]; with `$top` the client pages itself and no link is written. The
+  answer is ordered stably (the order asked, then ID and version), so a page boundary loses and repeats no entry.
+
+Acceptance criteria:
+
+- Unit (`nuget/odata`, milliseconds): every request of the table parses to the predicate it means, and a list of forms each answers
+  `nuget_v2_query_unsupported` naming its part (`TestR_NUGET_042_TheFormsTheClientsSend`); a fuzz target over the parser, 30 s in the
+  fuzz job, none in the unit job.
+- Integration (`nuget`, a local repository with three IDs of a few versions, under 2 s): each request of the table answers the entries
+  it should, `$top=2` pages with a `next` link that a second request follows to the end, `$inlinecount` counts
+  (`TestR_NUGET_042_TheQueriesOnALocalRepository`).
+
+### R-NUGET-043 · Push and delete through the v2 feed
+Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
+
+Status: **Not built** (NV2-2).
+
+- **Push** is `PUT <v2feed>/` or `PUT <v2feed>/package/`, a `multipart/form-data` body whose file part is the `.nupkg` (every client
+  names it `package`, file name `package.nupkg`, type `application/octet-stream`, sent with `Transfer-Encoding: chunked` [V-run]),
+  ingested as R-NUGET-006 ingests a v3 push: the same checks, ownership, claims, the same answers (`201`; `409` for a version that
+  exists, Q-NUGET-6). A `.snupkg` is not pushed through v2. NuGet.Client appends `/api/v2/package/` only to a source without a path
+  [V-doc], which `<v2feed>` never is.
+- **Delete** is `DELETE <v2feed>/<id>/<version>` (`dotnet nuget delete` and `nuget delete` with a v2 source [V-run]), with the meaning
+  of R-NUGET-007's protocol delete: an unlist unless the repository's `deleteMode` is `delete` (Q-NUGET-1). Relist is not served on v2.
+- **The credential** is the token in `X-NuGet-ApiKey`, which every client sends on a push and a delete [V-run], or Basic as on v3
+  (R-NUGET-012, R-NUGET-050); a wrong key answers 401, which the Chocolatey CLI retries four times and reports as "Invalid credentials
+  specified." [V-run].
+- A remote answers both as R-NUGET-006 answers a push to a remote; a virtual forwards them to its deploy target (R-NUGET-047).
+
+Acceptance criteria:
+
+- Integration (`nuget`, a local repository, a 2 KiB package built in the test, under 1 s): a push to each path is stored and listed, a
+  second push of the version answers 409, a push with a wrong key 401, a delete unlists and with `deleteMode: delete` deletes
+  (`TestR_NUGET_043_PushAndDeleteThroughV2`).
+
+### R-NUGET-044 · Download through the v2 feed
+Priority: **P2** · Covers: PKG-NUGET-004
+
+Status: **Not built** (NV2-2; a remote's by NV2-4 and NV2-5).
+
+`GET` and `HEAD <v2feed>/package/<id>/<version>` answer the version's `.nupkg` as R-NUGET-008 answers it from the flat container: the
+same stored item, the same headers, the same download count and the same refusals (permissions, a held, blocked or quarantined
+version, the gates of the signatures and the scanning). The answer is the bytes, never a redirect: no client is sent outside Quader
+([decisions.md](../../projektplan/decisions.md), the owner's rule of 2026-12-15). A remote fetches a version it has not cached as
+R-NUGET-045 says; a virtual answers it from the member whose entry it served (R-NUGET-047).
+
+Acceptance criteria:
+
+- Integration (`nuget`, under 1 s): the bytes and the download count of one version through `<v2feed>/package/…` in two casings and two
+  spellings of the version, equal to the flat container's (`TestR_NUGET_044_DownloadThroughV2`).
+
+### R-NUGET-045 · A remote whose upstream speaks v2, and v2 through every remote
+Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
+
+Status: **Not built** (NV2-4: the upstream of v2; NV2-5: the v2 feed of every remote).
+
+**Which protocol the upstream speaks** is what its URL answers
+([Q-NUGET-219](#q-nuget-219--the-upstreams-protocol-is-what-its-address-answers-not-a-setting)): the discovery document of R-NUGET-014
+is the answer to the URL; a JSON service index is v3, an XML `service` document whose workspace lists the collection `Packages` is v2
+(the PowerShell Gallery's and Chocolatey's [V-live]); anything else fails the fill with 502 and the connection test's stage Format with
+the hint `nuget_service_index_expected`, whose message names both forms. No setting names the protocol.
+
+**What the remote reads of a v2 upstream** (NV2-4):
+
+- An ID: `FindPackagesById()?id='<id>'&semVerLevel=2.0.0`, then every `next` link the answer names, which may page by `$skip` (the
+  PowerShell Gallery, 100 entries a page [V-live]) or by `$skiptoken` without the parentheses (Chocolatey, 40 a page:
+  `FindPackagesById?id='7zip.install'&$skiptoken='1758276297637','16.2.0','7zip.install'` [V-live]). A next link is followed only on the
+  upstream's origin or an extra host (R-REPO-024), within the bounds of a v3 registration (Q-NUGET-83): 32,768 entries and 32 MiB for an
+  ID. The pages are stored as the upstream sent them, as the ID's upstream feed (`{lower_id}/.v2/<n>.xml`), with the format's metadata
+  and not-found periods; the version list `{lower_id}/index.json` and the registration are rendered from them by the renderer of a local
+  repository, so every v3 route of the remote works over a v2 upstream unchanged. A feed without an entry is an ID the upstream does
+  not have: the package document's absence of R-NUGET-001, for the gone rule and the shadowing probe.
+- An entry: the ID from `d:Id`, else from the Atom `title` (Chocolatey writes no `d:Id` [V-live]); an entry of another ID, or whose
+  version does not parse, is dropped and counted; listed is a `Published` after 1901; the dependencies from `d:Dependencies`
+  (`id:range:framework|…`, and Chocolatey's `id:range:` [V-live]); `PackageHash` when `PackageHashAlgorithm` is `SHA512`; the
+  descriptive properties of R-NUGET-041 until the `.nupkg` is cached, from then on the `.nuspec`'s.
+- A package: from the entry's `content src`, which must be on the upstream's origin; the redirect it answers is followed to an extra
+  host (the PowerShell Gallery to `cdn.powershellgallery.com`, Chocolatey to `packages.chocolatey.org` [V-live]). An entry whose
+  `content src` names another host is not served.
+- The package's digest ([Q-NUGET-224](#q-nuget-224--a-v2-upstreams-package-hash-binds-the-fill-under-verify-if-available)): the
+  entry's SHA-512 is announced to the engine (`BeforeArtifact`) and binds the fill under `integrity.checksumPolicy: verify-if-available`
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041): a package whose bytes differ is refused with 502 and nothing
+  is stored. `require` stays not applicable to the format, whose v3 upstreams announce no digest (`ChecksumRequireUnsupported`, H-35).
+  Measured on 2026-12-18 [V-live]: PSReadLine 2.3.6 of the PowerShell Gallery and 7zip.install 15.14 of Chocolatey match their hash,
+  PSReadLine 1.0.0.10 (2014) does not (H-4198).
+- A search (NV2-5): `Search()` and a `Packages()` query that fixes no ID are passed through to the upstream's `Search()` as R-NUGET-016 passes a
+  v3 search through, re-written by Quader's own writer from the parsed query (never the client's text), with the answer's entries
+  rendered anew (R-NUGET-041, `content src` the remote's own); an upstream's `next` link or `$skiptoken` never reaches a client, the
+  remote pages by its own `$skip`.
+
+**v2 through every remote** (NV2-5, [Q-NUGET-218](#q-nuget-218--every-remote-answers-both-protocols-whatever-its-upstream-speaks)):
+a remote answers R-NUGET-040's feed whatever its upstream speaks, from one model, the rendered registration: an ID's versions,
+`Packages(Id,Version)` and a `$filter` that fixes an ID (`Id eq`, `tolower(Id) eq`) fill and read the ID as the v3 routes do; a search
+in the protocol the upstream does not speak answers from what the remote holds
+([Q-NUGET-232](#q-nuget-232--a-remotes-search-in-the-protocol-its-upstream-does-not-speak-answers-from-what-the-remote-holds), H-4203).
+An upstream's unlisting is the entry's `listed` as the upstream states it (a v3 registration's `listed`, a v2 `Published` of 1900).
+
+**Mirror discovery** of a v2 upstream offers the method `names` alone
+([Q-NUGET-227](#q-nuget-227--a-mirror-of-a-v2-upstream-discovers-by-names-only)): it has no catalog, and a listing of the PowerShell
+Gallery or Chocolatey would page through every package against their limits.
+
+Acceptance criteria:
+
+- Unit (`nuget/odata`, milliseconds): the PowerShell Gallery's and Chocolatey's pages captured on 2026-12-18 (a few KiB each, cut to
+  three entries) read to their entries, the ID from the title, the skiptoken link, the dependencies
+  (`TestR_NUGET_045_TheUpstreamsFeedPages`); the discovery of both document kinds and the hint
+  (`TestR_NUGET_045_TheUpstreamsProtocol`).
+- Integration (`nuget`, the NuGet stub's v2 face, under 3 s): the remote's v3 version list and registration and a v2 `FindPackagesById`
+  over a v2 upstream of 150 versions in pages of 40 with skiptokens; a package whose bytes differ from its hash is refused and none is
+  stored; a v2 search passed through counts one upstream request; a v2 read of a v3 upstream's ID (`TestR_NUGET_045_ARemoteOfAV2Upstream`).
+
+### R-NUGET-046 · The PowerShell Gallery and Chocolatey's community repository as presets
+Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
+
+Status: **Not built** (NV2-6).
+
+The format gains two upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)); nuget.org
+stays the default:
+
+| `id` | Name | URL | Extra hosts | Terms |
+|---|---|---|---|---|
+| `powershell-gallery` | PowerShell Gallery | `https://www.powershellgallery.com/api/v2/` | `cdn.powershellgallery.com`, no credential | none |
+| `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org`, no credential | Chocolatey's terms, the note `chocolatey`, version `2026-06-03` |
+
+- **The hosts** are where the packages are: both feeds redirect a download there [V-live]. Neither needs a credential.
+- **The PowerShell Gallery's Terms of Use** (last updated January 2024, read on 2026-12-18 [V-live]) restrict neither a proxy nor an
+  organisation; they reserve throttling and revoking access for use that overburdens the gallery's API. No terms on the preset.
+- **Chocolatey's terms** (<https://chocolatey.org/terms>, last updated 3 June 2026, read on 2026-12-18 [V-live]), section 8: from
+  1 January 2027 organisations should not use the community repository directly to manage their computers, with the named exception of
+  "package repository solutions that use the Chocolatey Community Repository as an "upstream" to cache packages locally"; systematic
+  retrieval of data needs written permission, with the same exception. Its documentation of the community repository (read the same
+  day) states rate limits of about 20 package requests a minute per address, answered with 429 for an hour, and a block without end
+  for use above about 100 installs an hour on average. The preset carries the terms
+  ([Q-NUGET-225](#q-nuget-225--the-chocolatey-preset-carries-chocolateys-terms-the-powershell-gallerys-none)): the note says that
+  organisations are to use the community repository only through a repository that caches its packages, as this remote does, and that
+  its limits count against Quader's outgoing address (H-4199); the confirmation reads "Our machines use the community repository only
+  through this repository". `TermsNoteChocolatey = "chocolatey"` joins `termsNotes` in
+  [catalog.go](../../../internal/formats/catalog/catalog.go) and its words `providerTermsNote`, `providerTermsLink` and
+  `providerTermsConfirm` of [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts).
+- nuget.org still answers v2 (`https://www.nuget.org/api/v2/`, [V-live]) and is no second preset: its v3 preset holds the same packages.
+- Each preset's repository of the project `upstream` follows (R-REPO-066), switched off until a person switches it on, Chocolatey's with
+  the confirmation of its terms.
+
+Acceptance criteria:
+
+- Unit (`catalog`, `nuget`): the presets register with their hosts and the terms, and `GET /api/v1/formats` serves them
+  (`TestR_NUGET_046_ThePresets`); web unit: the note, the link and the confirmation of `chocolatey` (`upstream-words.spec.ts`).
+
+### R-NUGET-047 · A virtual repository's v2 feed
+Priority: **P2** · Covers: PKG-NUGET-004
+
+Status: **Not built** (NV2-5).
+
+- **An ID** (`FindPackagesById`, `Packages(Id,Version)`, a `$filter` that fixes an ID): the members' versions merged as R-NUGET-017
+  merges a registration: namespace claims and priority members first, then the first member that holds a version wins it; one entry per
+  version; `IsLatestVersion` and `IsAbsoluteLatestVersion` over the merged listed versions; `content src` the virtual's own; the
+  download from the member whose entry was served.
+- **A search** (`Search()`, a `Packages()` query that fixes no ID): every member's answer as R-NUGET-018 merges a v3 search (a local's
+  rows, a remote's by R-NUGET-045), one entry per ID, the member order deciding a tie; each member asked for at most `$skip` + `$top`
+  entries within R-NUGET-042's bound of 6,000; the virtual pages the merged answer by its own `$skip`, and `m:count` is the merged count
+  within that bound.
+- **Push and delete** go to the deploy target as R-NUGET-019 forwards a v3 push; without one they answer as there.
+
+Acceptance criteria:
+
+- Integration (`nuget`, a virtual over a local and the stub's v2 remote, under 2 s): one ID in both members merges with the local's
+  version winning; a search pages over both; a push through the virtual lands in the deploy target (`TestR_NUGET_047_AVirtualsV2Feed`).
+
+### R-NUGET-048 · PowerShell and Chocolatey packages: kinds, install forms and the client setup
+Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
+
+Status: **Not built** (NV2-3: the kinds; NV2-7: the forms, the setup and the guide).
+
+**Kinds**, added to R-NUGET-037's, read after the declared package types
+([Q-NUGET-229](#q-nuget-229--the-kind-of-a-package-is-read-from-its-tags-and-files-the-galleries-own-properties-are-not-carried)):
+`powershell-module` (the tag `PSModule`, which both PowerShell clients write when they pack a module [V-run]), `powershell-script`
+(the tag `PSScript`), `chocolatey` (one of the Chocolatey elements of R-NUGET-049 in the `.nuspec`, or `tools/chocolateyInstall.ps1`,
+`tools/chocolateyUninstall.ps1` or `tools/chocolateyBeforeModify.ps1` in the file list of R-NUGET-039).
+
+**Install forms**, by the server (R-API-030), the first of a client the default:
+
+| Kind | Client tab | Forms |
+|---|---|---|
+| `powershell-module` | PowerShell | `Install-PSResource -Name <id> -Version <v> -Repository quader`; for a repository readable without a credential also `Install-Module -Name <id> -RequiredVersion <v> -Repository quader` |
+| `powershell-script` | PowerShell | `Install-PSResource -Name <id> -Version <v> -Repository quader`; for a repository readable without a credential also `Install-Script -Name <id> -RequiredVersion <v> -Repository quader` |
+| `chocolatey` | Chocolatey | `choco install <id> --version <v> --source quader -y` |
+
+A library, a tool, a template and an SDK keep R-NUGET-037's forms; PowerShell and Chocolatey have none of them.
+
+**Set up client** gains two clients for every NuGet repository, `powershell` and `chocolatey`, whose snippets name `<v2feed>` and carry
+the token only from the environment, never in a URL ([Q-NUGET-228](#q-nuget-228--powershells-client-is-psresourceget-powershellget-only-where-no-credential-is-asked)):
+
+```powershell
+Register-PSResourceRepository -Name quader -Uri 'https://quader.example.com/api/nuget/web/ps-all/v2' -Trusted
+$cred = [pscredential]::new('quader', (ConvertTo-SecureString $env:QUADER_TOKEN -AsPlainText -Force))
+Install-PSResource -Name Acme.Tools -Repository quader -Credential $cred
+Publish-PSResource -Path ./Acme.Tools -Repository quader -ApiKey $env:QUADER_TOKEN
+```
+
+```powershell
+choco source add --name quader --source 'https://quader.example.com/api/nuget/web/choco-all/v2' --user quader --password $env:QUADER_TOKEN
+choco install acme-tool --source quader -y
+choco push acme-tool.1.2.3.nupkg --source 'https://quader.example.com/api/nuget/web/choco-local/v2' --api-key $env:QUADER_TOKEN
+```
+
+- For a repository readable without a credential the `-Credential` and `--user`/`--password` parts are left out, and the PowerShell tab
+  adds PowerShellGet's registration in a fold "With PowerShellGet (Install-Module)": `Register-PSRepository -Name quader -SourceLocation
+  '<v2feed>' -PublishLocation '<v2feed>/package' -ScriptSourceLocation '<v2feed>' -ScriptPublishLocation '<v2feed>/package'
+  -InstallationPolicy Trusted` and `Publish-Module -Path ./Acme.Tools -Repository quader -NuGetApiKey $env:QUADER_TOKEN`. For a
+  repository that asks for a credential PowerShellGet is not offered (H-4196).
+- The URL ends in `/v2`, which PSResourceGet needs to take a repository for v2 (`GetRepoAPIVersion` reads the URL's end [V-doc]).
+- The catalogue's `-NuGetApiKey <username>:<token>` and `choco apikey -k <username>:<token>` are not used: Quader's key is the token
+  alone (R-NUGET-012).
+- **The guide** of NuGet gains the two clients in `configure`, `authenticate`, `install` and `publish`, and the troubleshooting rows of
+  their answers to a 401 and to an unknown package (R-NUGET-050).
+
+Acceptance criteria:
+
+- Unit (`nuget`, milliseconds): the kinds of a module, a script and a Chocolatey package (`TestR_NUGET_048_TheKinds`); every form and
+  snippet written for a repository with and without a credential (`TestR_NUGET_048_ThePowerShellAndChocolateyForms`); kit check 8 with
+  the guide.
+- Web unit (`clients.spec.ts`): the two clients named; the snippets run unmodified in R-NUGET-052's cases.
+
+### R-NUGET-049 · What a v2 client reads of a package is stored, and Chocolatey's scripts are said
+Priority: **P2** · Covers: PKG-NUGET-038
+
+Status: **Not built** (NV2-3; the screen by NV2-7).
+
+- The ingestion of R-NUGET-005 stores the `.nuspec`'s `owners` and Chocolatey's elements `packageSourceUrl`, `projectSourceUrl`,
+  `docsUrl`, `bugTrackerUrl` and `mailingListUrl` (an absolute `http` or `https` URL of at most 4 KiB each, another value dropped) in
+  `nuget_version.metadata` (jsonb; no migration). Chocolatey's `choco pack` 2.8.0 writes them in the 2013/05 namespace of the `.nuspec`
+  [V-run], which the reader accepts (every namespace below `http://schemas.microsoft.com/packaging/`). `rows.Metadata` has neither today [V].
+- A version's page shows the five addresses among its links as text links (Package source, Software source, Documentation, Issues,
+  Mailing list); the declared owners are written into the v2 entry only: the page's owners are Quader's (R-AUTHZ-018).
+- R-NUGET-039's note gains Chocolatey's scripts: `tools/chocolateyInstall.ps1`, `tools/chocolateyUninstall.ps1` and
+  `tools/chocolateyBeforeModify.ps1`: "Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it:", followed by "A
+  script may download further files from addresses it names; those downloads do not pass through Quader." Quader reads the names of the
+  scripts, never their content, and does not change them
+  ([Q-NUGET-226](#q-nuget-226--an-address-in-an-install-script-stays-the-authors-and-quader-does-not-internalize-a-package), H-4195).
+
+Acceptance criteria:
+
+- Unit (`nuget/nuspec`, `nuget`, milliseconds): the elements read and bounded (`TestR_NUGET_049_TheChocolateyElements`), the scripts in
+  the note (`TestR_NUGET_039_WhatRunsWhenAProjectUsesThePackage` extended).
+- Web unit (`package-version.spec.ts`): the five links, the note with the Chocolatey scripts.
+
+### R-NUGET-050 · Credentials of the v2 clients
+Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
+
+Status: **Not built** (NV2-2; the client cases by NV2-8).
+
+- A read accepts what R-NUGET-012 accepts. Every v2 client sends a read first without a credential and repeats it with Basic only
+  after a 401 that carries `WWW-Authenticate: Basic` [V-run: PSResourceGet 1.2.0 with `-Credential`, the Chocolatey CLI 2.8.0 with
+  `source add --user --password`, the .NET CLI 10.0.403 with `packageSourceCredentials`], so each read of a repository that asks for a
+  credential costs the client two requests; that is the clients' behaviour, not Quader's.
+- A push and a delete carry the token in `X-NuGet-ApiKey` (R-NUGET-043); PSResourceGet sends no Basic on a push even with `-Credential`
+  [V-run].
+- What a client says of a 401: PSResourceGet "Response status code does not indicate success: 401 (Unauthorized). Re-run the command with
+  -Credential."; the Chocolatey CLI "Failed to fetch results from V2 feed at '…' with following message : Response status code does not
+  indicate success: 401 (Unauthorized)." [V-run]. The guide's troubleshooting names both.
+- PowerShellGet 2.2.5 with PackageManagement 1.4.8.1 registers a repository that answers 401 but then sends no request for a find or an
+  install and reports "No match was found", with or without `-Credential` [V-run]; it works against a repository readable without a
+  credential, and its publish works either way (H-4196).
+- No snippet, guide or answer puts a token into a URL; the session cookie is accepted on GET and HEAD only (R-NUGET-012).
+
+Acceptance criteria:
+
+- Integration (`nuget`, under 1 s): a read without a credential answers 401 with the challenge, the same with Basic 200; a push with
+  `X-NuGet-ApiKey` 201 (`TestR_NUGET_050_TheChallengeAndTheKey`). The clients' sides are R-NUGET-052's cases.
+
+### R-NUGET-051 · Advisories for the packages of the PowerShell Gallery and Chocolatey
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (NV2-6).
+
+OSV has no ecosystem of the PowerShell Gallery or of Chocolatey (its list of ecosystems, read on 2026-12-18 [V-live]); its `NuGet`
+ecosystem names packages of nuget.org. The format adds `formats.RepositoryEcosystems`
+([vulnerability-scanning.md](../vulnerability-scanning.md),
+[ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository))
+([Q-NUGET-230](#q-nuget-230--a-remote-of-the-powershell-gallery-or-of-chocolatey-is-matched-in-no-ecosystem)): `Ecosystems()` is
+`NuGet` alone; `RepositoryEcosystem` gives a remote whose upstream is on `www.powershellgallery.com` or `community.chocolatey.org` none
+(`format_not_scanned`) and every other NuGet repository `NuGet`, as today. A local or virtual repository holding modules or Chocolatey
+packages is matched in `NuGet` by ID (H-4201). The v3 vulnerability resource (R-NUGET-023) has no v2 counterpart, and no v2 client asks
+for one; a blocked version is refused through `<v2feed>/package/…` as through the flat container (R-NUGET-044).
+
+Acceptance criteria:
+
+- Unit (`nuget`, milliseconds): the ecosystem of a remote of each preset, of nuget.org and of a local repository
+  (`TestR_NUGET_051_TheEcosystemOfARepository`).
+
+### R-NUGET-052 · The v2 cases of the end-to-end set
+Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
+
+Status: **Not built** (NV2-8).
+
+Every behaviour of R-NUGET-040 to R-NUGET-051 is tested once at the cheapest tier: the queries, entries, merges, digests and
+credentials by unit and integration tests with the requests as the clients send them (logged on 2026-12-18). The end-to-end cases test
+what only the clients show, in the set `nuget` of the leg `e2e (nuget)`
+([Q-NUGET-231](#q-nuget-231--the-v2-cases-join-the-set-nuget-and-chocolatey-runs-from-its-own-image)), on a virtual `nuget-all` over
+`nuget-local` (its deploy target) and a remote of the NuGet stub's v2 face:
+
+| Case | Client | What it shows | Data |
+|---|---|---|---|
+| `TestNuGetV2PSResourceGet` | PowerShell 7.6.8 with PSResourceGet 1.2.0 (in the NuGet clients image [V-run]) | `Register-PSResourceRepository` takes the URL for v2, `Publish-PSResource` of a module, `Find-PSResource` by name and by tag, `Install-PSResource`, `Update-PSResource` after a second publish, a version of the stub's remote installed through the virtual; without `-Credential` the 401 message | a module of one function, about 2 KiB packed |
+| `TestNuGetV2PowerShellGet` | PowerShellGet 2.2.5 (same image) | on a public local repository: `Register-PSRepository`, `Publish-Module`, `Find-Module`, `Install-Module` | as above |
+| `TestNuGetV2Chocolatey` | Chocolatey CLI 2.8.0 (its official image, a fourth client pod) | `choco push` of a package and its dependency, `source add --user --password`, `search`, `install` (the files deployed; scripts are skipped on Linux [V-run]), `outdated` and `upgrade` after a second push, the 401 without credentials | two packages of a `.nuspec` and a one-line script, about 2 KiB each |
+
+The client pod of Chocolatey runs `chocolatey/choco:v2.8.0-linux` by digest (`sha256:387969cdf71f529f943880b72318e8275ad1b7f48d419315255ceb3f7c7109cd`,
+342,458,789 bytes compressed, 916 MB unpacked, amd64 only [V-live, V-run]); its pin joins
+[versions.env](../../../tools/versions.env). Copying the CLI into the NuGet clients image was tried: on that image's Mono 6.8 the CLI
+2.8.0 hangs after an authenticated service document [V-run]. The NuGet stub (`test/nugetstub`) gains a v2 face: a service document,
+`FindPackagesById` pages of 40 with skiptokens, `package/<id>/<version>` redirected to its second host, and a `PackageHash`. Cost: about
+2.5 minutes of the leg's step and the pull of the Chocolatey image, about 40 s (§ "The tests and what they cost in CI" of the plan).
+
+Acceptance criteria:
+
+- The three cases pass in `e2e (nuget)` and in the nightly's `format-nuget`; the snippets of R-NUGET-048 run unmodified in them.
+
 ## Used by
 
 "Used by" of a version's page ([api-and-ui.md](../api-and-ui.md) R-API-086, Q-API-490, [ADR-333](../../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)) holds each dependent's range against the version as NuGet's restore does
@@ -3138,14 +3610,11 @@ below the patch by the version order and forms no group of its own, and a pre-re
 
 | Catalog ID | Priority | Note |
 |---|---|---|
-| PKG-NUGET-004 | P2 | NuGet v2 (OData) and v1 feed at the base address; until then v2 requests answer 404 with a hint (R-NUGET-001). |
 | PKG-NUGET-010 | P2 | System-wide switch for normalizing new repositories; not applicable, every NuGet repository is normalized (R-NUGET-003). |
 | PKG-NUGET-012 | P2 | Custom layouts and pushes into folders. |
 | PKG-NUGET-013 | P2 | Normalization migration; not applicable to Quader repositories. Importing non-normalized content from another system belongs to an import tool. |
 | PKG-NUGET-015 | P2 | Maximum unique snapshots on NuGet repositories; retention belongs to the retention policies of [storage.md](../storage.md). |
 | PKG-NUGET-025 | P2 | Dedicated mode for a remote whose upstream is another instance; a plain v3 remote already works (R-NUGET-014), only the upstream state check is deferred. |
-| PKG-NUGET-037 | P2 | PowerShell package management (needs v2 for the classic module). |
-| PKG-NUGET-038 | P2 | Chocolatey (recommended against v2). |
 | PKG-NUGET-039 | P2 | Companion command-line client wrapping nuget and dotnet; not planned. |
 | PKG-NUGET-040 | Later | Steering clients to the newest version that passes curation policies. |
 | PKG-NUGET-052 | P2 | Repository signatures resource and repository signing (H-36); not planned: Quader does not countersign NuGet packages ([signatures.md](../signatures.md) Q-SIG-10, Q-SIG-36). |
@@ -3235,6 +3704,13 @@ below the patch by the version order and forms no group of its own, and a pre-re
   default the runtime credential can overwrite or delete it instead
   ([H-553](../backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). A version deleted after the snapshot comes back with the restore, and a
   restore without the journal reserves nothing (H-50).
+- **A v2 query is parsed, never forwarded as text** (R-NUGET-042, R-NUGET-045). A client's `$filter` reaches neither the store nor an
+  upstream as it was written: the parser of the forms the clients send turns it into a predicate (bounded at 4 KiB and 32 levels of
+  nesting), the store answers from rows, and a search passed through to a v2 upstream is written anew by Quader's writer. An
+  upstream's `next` link or `$skiptoken` is followed only on the upstream's origin and its extra hosts and never reaches a client.
+- **An install script's addresses are not Quader's** (R-NUGET-049, Q-NUGET-226). A Chocolatey package's script may download an
+  installer from its vendor when it runs on the client; that download passes no Quader check (no scanning, no curation, no egress
+  rule) and is not cached. The version's page says that the package runs scripts and that they may download (H-4195).
 
 ## Decisions
 
@@ -6995,6 +7471,272 @@ browser send (Q-REPO-626), never fills a page anew; the job `nuget-remote-descri
 A remote does not record its upstream's unlisting (only the unlist and relist of R-NUGET-007 write a version's `listed`), so there is
 nothing of it to renew. **Applied in the spec:** R-NUGET-036.
 
+### Q-NUGET-216 · NuGet v2 is a second protocol of the format nuget, not a format of its own
+
+Status: **Decided by the development agent** on 2026-12-18 for the owner's list of the next formats (NuGet v2 first); it stands until
+the owner objects. **Not built** (NV2-1, NV2-2).
+
+Context: PowerShell's clients and the Chocolatey CLI read and publish `.nupkg` files with NuGet's v2 protocol; the packages are the
+format's packages (a `.nuspec`, the same IDs and versions, the same signatures), and NuGet.Client, which all of them use for a push
+[V-run], is the library the v3 clients use. R-NUGET-001 had answered every v2 path with `nuget_v2_unsupported`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A second protocol of `nuget`: every NuGet repository answers v3 at `<feed>` and v2 at `<v2feed>` for the same packages (chosen) | One storage, ingestion, version rules, claims, ownership, signatures, advisories and screens; a module pushed with `dotnet nuget push` installs with `Install-PSResource`; the presets of the PowerShell Gallery and Chocolatey sit beside nuget.org under **New NuGet repository**; the e2e leg is NuGet's | The format grows a second protocol surface in its own package; a NuGet repository answers v2 whether anyone uses it or not |
+| (b) A format of its own (`powershell`, `chocolatey`, or one `nuget2`) | A leg and a creation flow of its own; nothing of v3 is touched | Duplicates the `.nuspec` reader, ingestion, the store, the tombstones, the version order and every per-format list of the web; the same package pushed to a NuGet repository is invisible to the other format; a remote of nuget.org could not serve `Install-PSResource` |
+| (c) A per-repository protocol switch (v3 or v2) | A repository says what it serves | Contradicts R-NUGET-001's "no switch"; a person has to know which clients will come; the catalogue's own note says the v3 publish resource and the v2 push share one protocol (PKG-NUGET-004) |
+
+**Choice:** (a). **Rationale:** the packages are one kind; only the reading of them differs, and the reading is a set of routes and a
+renderer over the rows the format stores already. (b) pays for a second copy of everything below the routes to gain a leg the format
+has. **Applied in the spec:** R-NUGET-001, R-NUGET-040.
+
+### Q-NUGET-217 · The v2 feed is the repository's address followed by v2
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-2).
+
+Context: PSResourceGet 1.2.0 and 1.3.1 decide a repository's protocol by the end of its URL: `/v2` is v2, `/index.json` v3, `/nuget` a
+NuGet server, anything else "unknown", for which it finds nothing (`GetRepoAPIVersion` [V-doc]); a parameter `-ApiVersion` exists.
+PowerShellGet, the Chocolatey CLI and NuGet.Client take any URL whose answer is a v2 service document [V-doc, V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `<base>/api/nuget/<p>/<r>/v2`, beside `/v3` (chosen) | PSResourceGet registers it without a parameter [V-run]; the two roots read alike; a path below neither is a clear 404 | — |
+| (b) The repository's base address `<base>/api/nuget/<p>/<r>/`, as the catalogue's PKG-NUGET-004 says | The catalogue's form | PSResourceGet needs `-ApiVersion v2` in every snippet; the base address would hold v2 paths and v3's root beside each other |
+| (c) `<base>/api/nuget/<p>/<r>/api/v2` | nuget.org's and the galleries' shape | Ends in `/v2` as well, but two segments for nothing, and nuget.exe's `api/v2/package` push suffix suggests a path that is not served |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-040, R-NUGET-048.
+
+### Q-NUGET-218 · Every remote answers both protocols, whatever its upstream speaks
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-5).
+
+Context: a remote's upstream speaks one protocol (nuget.org v3; the PowerShell Gallery and Chocolatey v2, nuget.org v2 as well). A
+virtual repository merges remotes of both kinds, and Set up client offers every client for every NuGet repository (R-NUGET-048).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every remote answers v3 and v2: an ID's reads and downloads in both protocols from one model, the rendered registration; a search in the upstream's protocol passed through, in the other answered from what the remote holds (chosen) | One rule for every NuGet repository; `dotnet restore` of a module from the PowerShell Gallery and `Install-PSResource` of a package of nuget.org work; a virtual over both kinds answers both protocols | A conversion each way: a v2 feed into the registration at the fill, the registration into v2 entries at a read |
+| (b) A remote answers only its upstream's protocol | No conversion | A virtual over a v3 and a v2 remote answers each protocol with half its members; Set up client would have to know a remote's upstream protocol, which `SetupData` does not carry [V]; R-NUGET-001's "every repository speaks" breaks |
+| (c) Pass every request through in the upstream's protocol, converting each answer | No stored conversion | Every v2 request shape mapped onto v3 resources and back on the fly; the remote's cache would hold answers per request shape |
+
+**Choice:** (a). **Rationale:** the format already renders the registration of a v3 remote from what it stores (Q-NUGET-52), and the v2
+entry is the same facts in another syntax; converting once at the fill keeps every v3 route of the remote unchanged over a v2 upstream.
+**Applied in the spec:** R-NUGET-045, R-NUGET-047.
+
+### Q-NUGET-219 · The upstream's protocol is what its address answers, not a setting
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-4).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The discovery document is the URL's answer: a JSON service index is v3, a `service` document listing `Packages` v2 (chosen) | Nothing to choose in the creation flow (R-UI-067); the connection test shows which it found; a wrong URL fails at the test with the hint | — |
+| (b) A setting `upstreamProtocol` | Explicit | A field a plain user cannot fill without knowing the protocol; a wrong value fails only at the first fill |
+
+**Choice:** (a). The two document kinds cannot be mistaken for each other (JSON object against XML). **Applied in the spec:** R-NUGET-045.
+
+### Q-NUGET-220 · A v2 query is read by a parser of the forms the clients send; any other form answers 400
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-1).
+
+Context: OData's `$filter` is a language; the clients send a handful of fixed forms (R-NUGET-042's table, logged on 2026-12-18).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A parser of exactly those forms, evaluated on rows; any other form 400 `nuget_v2_query_unsupported` naming the part (chosen) | Small, bounded, testable against the logged requests; a client that sends something new fails loudly instead of receiving a wrong answer | A client version with a new form needs a change |
+| (b) A full OData v2 expression parser | Every form | A language's worth of code and attack surface for forms nobody sends |
+| (c) Ignore what is not understood | Never 400 | A narrowing filter ignored returns packages the client did not ask for: `Install-PSResource` of a range could install a version outside it |
+
+**Choice:** (a); `$select` and `targetFramework` are the two parts read and ignored, because ignoring them widens nothing a client
+relies on. **Applied in the spec:** R-NUGET-042, the security notes.
+
+### Q-NUGET-221 · A v2 answer holds up to 6,000 entries when the client names the number and 100 when it does not
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-1, NV2-2).
+
+Context: PSResourceGet asks for `$top=6000` or `$top=100` with `$inlinecount=allpages` and pages by `$skip` itself, reading `m:count`
+[V-doc]; PowerShellGet asks for 40 a page by `$skip` [V-run]; NuGet.Client asks for none on `FindPackagesById` and follows `next`
+links [V-doc]. The PowerShell Gallery answers 100 a page with a `$skip` link, Chocolatey 40 with a `$skiptoken` link [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `$top` honoured up to 6,000; without it 100 and a `next` link by `$skip`; Quader's own links only (chosen) | Every client's paging works; a bound on one answer | An answer of 6,000 entries is some megabytes |
+| (b) Always at most 100, with a `next` link | Small answers | PSResourceGet does not follow `next`: asking for 6,000 and receiving 100, it would skip the rest at its next `$skip=6000` |
+| (c) Pass an upstream's skiptoken through | No paging of Quader's own | An upstream address in a Quader answer, and a remote's and a virtual's pages would not be Quader's |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-042, R-NUGET-045, R-NUGET-047.
+
+### Q-NUGET-222 · An unknown ID is an empty feed, an unknown version 404
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-2).
+
+Context: NuGet.Client reads `FindPackagesById` with `ignoreNotFounds: false`, so a 404 there fails a restore; it treats a 404 of
+`Packages(Id,Version)` as no package [V-doc]. PSResourceGet reads an empty feed with `m:count` 0 as "could not be found" [V-run]. The
+PowerShell Gallery and nuget.org answer an unknown ID with an empty feed [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `FindPackagesById`, `Search()` and `Packages()` 200 with no entry; `Packages(Id,Version)` and a download 404 (chosen) | What the clients and the galleries do | — |
+| (b) 404 for every absence | One rule | Fails `dotnet restore` over v2 for an ID one source of several lacks |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-042.
+
+### Q-NUGET-223 · What no client sends is not served
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-2).
+
+Context: v2 servers also answered `GetUpdates()`, the `/$count` paths, v1 paths, `$expand`, a relist on the v2 path and the feed at
+`api/v2/` below a base. None of the clients of R-NUGET-052 sends one in a run: the Chocolatey CLI 2.8.0's `outdated` reads `Packages()` per ID [V-run],
+NuGet.Client 7.9.1 builds no `GetUpdates` [V-doc], PowerShellGet's one request to `<v2feed>/api/v2/` is a probe whose 404 it ignores
+[V-run], and no v1 client exists in any image of this project.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Serve only R-NUGET-040's table; the rest 404 `nuget_unknown_path` or 400 (chosen) | Nothing untested is offered | A client that sends one of them later needs a change |
+| (b) Serve the historical surface | Old clients | Code and tests for requests no client in use sends |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-040, R-NUGET-043.
+
+### Q-NUGET-224 · A v2 upstream's package hash binds the fill under verify-if-available
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-4).
+
+Context: a v2 entry names `PackageHash` and `PackageHashAlgorithm` (`SHA512` at the PowerShell Gallery, Chocolatey and nuget.org
+[V-live]); v3 metadata names none, so the format declares `ChecksumRequireUnsupported` ([format.go](../../../internal/formats/nuget/format.go)).
+Measured on 2026-12-18 by one download each [V-live]: PSReadLine 2.3.6 (PowerShell Gallery) and 7zip.install 15.14 (Chocolatey) match;
+PSReadLine 1.0.0.10, published in 2014, does not (its size matches, its hash does not).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Announce the hash (`BeforeArtifact`); it binds under `verify-if-available`, the default; `require` stays not applicable (chosen) | A changed package of a v2 upstream is refused and not cached; H-35 does not hold for v2 upstreams | Old gallery versions whose hash is wrong are refused until the remote's policy is `ignore` (H-4198) |
+| (b) Announce nothing, as for v3 | Nothing refused | Throws away the one integrity statement the upstream makes |
+| (c) Announce it only for Chocolatey | PSReadLine 1.0.0.10 installs | A rule per upstream for a fact the protocol states the same way everywhere |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-045.
+
+### Q-NUGET-225 · The Chocolatey preset carries Chocolatey's terms, the PowerShell Gallery's none
+
+Status: **Decided by the development agent** on 2026-12-18, following the owner's rule that a preset carries a provider's terms that
+restrict use through a proxy or by organisations (R-REPO-062, Q-UI-2322); it stands until the owner objects. **Not built** (NV2-6).
+
+Context: Chocolatey's terms of 3 June 2026 ask organisations, from 1 January 2027, not to use the community repository directly, and
+name a repository that caches its packages with the community repository as upstream as the exception; its documentation states rate
+limits per address [V-live]. The PowerShell Gallery's Terms of Use of January 2024 restrict neither [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Chocolatey's preset with terms (`chocolatey`, version `2026-06-03`), confirmed when switched on; the PowerShell Gallery without (chosen) | A person learns before switching it on that the remote is the allowed way and that the limits count against Quader's address | One confirmation for a use the terms allow |
+| (b) No terms on either: a caching remote is the exception | No dialog | The terms do restrict organisations, and the limits and the block for heavy use are things the person must know |
+| (c) No Chocolatey preset | No terms question | The catalogue (PKG-NUGET-038) and the roadmap name Chocolatey's community repository as the reason for v2 |
+
+**Choice:** (a). The confirmation names what the person confirms: "Our machines use the community repository only through this
+repository". **Applied in the spec:** R-NUGET-046; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062.
+
+### Q-NUGET-226 · An address in an install script stays the author's, and Quader does not internalize a package
+
+Status: **Decided by the development agent** on 2026-12-18 under the owner's rule of 2026-12-15 that an address an author wrote into a
+package's own content stays the author's ([decisions.md](../../projektplan/decisions.md)); it stands until the owner objects.
+**Not built** (NV2-3).
+
+Context: many community packages download their installer from the vendor when they install, because the community repository may not
+redistribute it; 7zip.install 15.14's `chocolateyInstall.ps1` downloads `http://www.7-zip.org/a/7z1514.exe` [V-live]. Chocolatey's own
+page says caching the package does not make such a download more reliable [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The package is stored and served as the upstream sent it; its scripts are named on its page with the sentence that they may download; the vendor's download is not Quader's (chosen) | The owner's rule; the package's signature and hash stay valid; nothing pretends to cover what it cannot | A machine without the vendor's site in reach cannot install such a package (H-4195) |
+| (b) Rewrite the script's addresses to a Quader generic repository and fetch the installers ("internalizing") | Installs without the vendor's site | Changes the package's bytes (its hash and signature no longer match), needs a PowerShell parser for arbitrary scripts, and decides per installer what may be fetched; far from small |
+| (c) Refuse packages whose scripts download | Nothing leaves | Refuses most of the community repository |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-049, the security notes.
+
+### Q-NUGET-227 · A mirror of a v2 upstream discovers by names only
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-6).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `names` only: the patterns without a wildcard, the delivery rules' IDs and the IDs held (chosen) | A mirror of what a team uses, within the upstreams' limits and Chocolatey's terms | A mirror of the whole gallery is not possible |
+| (b) `listing` by paging `Packages()` or `Search()` | A full mirror | Tens of thousands of requests against a 20-a-minute limit and a clause against systematic retrieval [V-live] |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-045.
+
+### Q-NUGET-228 · PowerShell's client is PSResourceGet; PowerShellGet only where no credential is asked
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-7).
+
+Context: PSResourceGet ships with PowerShell 7.6.8 [V-run] and is PowerShell's current client; PowerShellGet 2.2.5 is the classic one
+(`Install-Module`). Against a repository that answers 401, PowerShellGet 2.2.5 with PackageManagement 1.4.8.1 finds and installs
+nothing, with or without `-Credential` [V-run]; its provider calls a credential only for an empty user name and URLs of one hosted
+service [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) PSResourceGet the client of the tab; PowerShellGet's registration in a fold, only for a repository readable without a credential (chosen) | Every snippet offered works; `Install-Module` users of a public repository keep their command | Two clients in one tab |
+| (b) PSResourceGet alone | Simplest | Users of `Install-Module` on a public repository get no snippet although it works |
+| (c) Both always | Complete | Offers a snippet that cannot work on a private repository |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-048, R-NUGET-050.
+
+### Q-NUGET-229 · The kind of a package is read from its tags and files; the galleries' own properties are not carried
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-3).
+
+Context: both PowerShell clients tag a module `PSModule` and a script `PSScript` when they pack it [V-run]; Chocolatey packages carry
+Chocolatey's `.nuspec` elements or its scripts below `tools/` [V-run, V-live]. The PowerShell Gallery adds properties it reads from a
+module's manifest (`ItemType`, `FileList`, `CompanyName`, …), Chocolatey's community repository its moderation (`IsApproved`,
+`PackageTestResultStatus`, …) [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Kinds from the tags, the `.nuspec` and the file list Quader reads already; the galleries' own properties not carried (chosen) | No new reader: no manifest parsing, no copy of another repository's judgement presented as Quader's | `choco info` through Quader shows no "[Approved]" and `Find-PSResource` reads no `CompanyName` (H-4200) |
+| (b) Parse a module's `.psd1` and keep an upstream entry's extra properties | The galleries' richness | A PowerShell data-file parser for untrusted input, and an upstream's moderation shown for a package Quader serves under its own rules |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-041, R-NUGET-048.
+
+### Q-NUGET-230 · A remote of the PowerShell Gallery or of Chocolatey is matched in no ecosystem
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-6).
+
+Context: OSV has no ecosystem for either [V-live]; its `NuGet` ecosystem names nuget.org's packages, a namespace of its own: a module
+`Az.Accounts` of the PowerShell Gallery is not nuget.org's `Az.Accounts`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `RepositoryEcosystems` (ADR-714): those two upstreams none, every other repository `NuGet` (chosen) | No advisory of a nuget.org package on a gallery's package of the same ID; uses the contract RPM and apk use | A local repository's modules are still matched in `NuGet` (H-4201) |
+| (b) Per version by kind: no match for a module, a script or a Chocolatey package | Also covers local repositories | The contract matches by repository; a kind per version would be a contract change for a case without a data source anyway |
+| (c) Match everything in `NuGet` | No change | False advisories on every gallery package whose ID nuget.org also has |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-051; [vulnerability-scanning.md](../vulnerability-scanning.md)'s NuGet entry.
+
+### Q-NUGET-231 · The v2 cases join the set nuget, and Chocolatey runs from its own image
+
+Status: **Decided by the development agent** on 2026-12-18 under "Tests stay runnable" (the owner, 2026-11-20); it stands until the
+owner objects. **Not built** (NV2-8).
+
+Context: an e2e set is cut by what it tests, and what a format does belongs to that format's set (CLAUDE.md). The NuGet clients image
+(2.28 GB [V]) already holds PowerShell 7.6.8 with PSResourceGet 1.2.0 and PowerShellGet 2.2.5 [V-run]. The Chocolatey CLI's only image
+for Linux is `chocolatey/choco:v2.8.0-linux`, amd64 only, 342 MB compressed [V-live]; the CLI copied onto the NuGet image's Mono 6.8
+hangs after an authenticated service document [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Three cases `TestNuGetV2…` in the set `nuget`; PowerShell in the existing client pods; the Chocolatey image by digest as a fourth pod (chosen) | No new leg or kind cluster; the leg runs only when NuGet's paths change (`format_paths`); about 3 minutes more on that leg | The NuGet leg pulls 342 MB more |
+| (b) A set and leg `nuget-v2` of its own | Separate timing | A second kind cluster and image load for the same format, about 8 runner-minutes more per NuGet push |
+| (c) The Chocolatey CLI built into the NuGet clients image | One image | It hangs on that Mono [V-run]; a newer Mono would change the image every other NuGet case runs on |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-052.
+
+### Q-NUGET-232 · A remote's search in the protocol its upstream does not speak answers from what the remote holds
+
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-5).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Pass a search through in the upstream's protocol; in the other protocol answer from the remote's stored versions, as a local's search (chosen) | No conversion of search languages; IDs and installs work in both protocols, which is what a client needs to install | `dotnet package search` on a PowerShell Gallery remote finds only what was fetched before (H-4203) |
+| (b) Convert a v2 search into a v3 search and back | Upstream results in both | Two search languages mapped onto each other with different ranking, paging and filters |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-045.
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -7098,3 +7840,76 @@ Live in the MVP in four cases (R-NUGET-033):
 What makes it real: a pipeline that runs again after the restore and builds the lost version with
 other bytes. Projects with lock files fail with a content-hash mismatch; projects without them, and
 machines whose global packages folder holds the old bytes, use different content under one version.
+
+### H-4195 · A Chocolatey package's installer comes from its vendor, not through Quader
+
+Stage: a Chocolatey package's install script on the client (R-NUGET-049, Q-NUGET-226). Subject: every package of a remote of
+Chocolatey's community repository whose `chocolateyInstall.ps1` downloads its software, which is most of them; 7zip.install 15.14
+downloads `http://www.7-zip.org/a/7z1514.exe` [V-live]. Quader stores and serves the `.nupkg`; the installer the script fetches passes
+no Quader check (scanning, curation, egress rules), is not cached and is not seen. Live from NV2-4 on for every such package. Real when
+the vendor's site moves the file, is unreachable from the client's network, or serves something else: the install fails or installs
+what the vendor serves then, whatever Quader holds. A team that needs installs without the vendor packs the installer into its own
+package and publishes it to a local repository.
+
+### H-4196 · PowerShellGet cannot find or install from a repository that asks for a credential
+
+Stage: the client, PowerShellGet 2.2.5 with PackageManagement 1.4.8.1 [V-run]. Subject: every NuGet repository that is not readable
+without a credential. Its registration accepts the 401, but `Find-Module`, `Install-Module` and `Update-Module` then send no request
+and report "No match was found", with or without `-Credential`; `Publish-Module` works. Live from NV2-2 on; Set up client offers
+PowerShellGet only for repositories readable without a credential (Q-NUGET-228), and PSResourceGet works on all. Real for scripts and
+machines that use `Install-Module` against a private repository: they must move to `Install-PSResource`.
+
+### H-4197 · A command search finds only modules whose tags name their commands
+
+Stage: R-NUGET-042's `searchTerm='tag:PSCommand_<name>'` (PSResourceGet's `Find-PSResource -CommandName`, PowerShellGet's
+`Find-Command`). Subject: modules of a local repository. Quader reads no module manifest (Q-NUGET-229), so a command search matches
+the `PSCommand_` tags of the `.nuspec`: PowerShellGet 2.2.5's publish writes them (`PSFunction_Get-QdrTiny PSCommand_Get-QdrTiny`),
+PSResourceGet 1.2.0's did not for the same module (`PSModule` and the manifest's tags alone) [V-run]. Live from NV2-2 on for modules
+published with PSResourceGet. Modules fetched from the PowerShell Gallery carry the gallery's tags and are found.
+
+### H-4198 · A PowerShell Gallery version whose announced hash is wrong is refused
+
+Stage: the fill of a remote of a v2 upstream (R-NUGET-045, Q-NUGET-224). Subject: versions whose `PackageHash` does not match their
+bytes; measured on 2026-12-18: PSReadLine 1.0.0.10 of the PowerShell Gallery (2014) [V-live]; how many others there are was not
+measured (one download each of three versions). Under `verify-if-available` such a version answers 502 and is not stored. Live from
+NV2-4 on; real for an install that pins such an old version. The remote's `checksumPolicy: ignore` serves it, with every other check
+of a digest off for that remote.
+
+### H-4199 · Chocolatey's limits count against Quader's outgoing address
+
+Stage: a remote of Chocolatey's community repository (R-NUGET-046). Subject: the installation's egress address. Chocolatey's
+documentation states about 20 package requests a minute per address, a 429 for an hour beyond it, and a block without end above about
+100 installs an hour on average [V-live 2026-12-18]. Every machine behind Quader shares one address; collapsed fills and the cache keep
+the requests to one per ID and metadata period and one per version, but a first install of many packages at once can exceed the
+minute's limit, and the 429 then answers every ID for an hour. Live from NV2-6 on; the preset's terms say it before the remote is
+switched on. An upstream's 429 reaches a client as `upstream_rate_limited` (503,
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-033); the upstream budget of
+[usage-and-limits.md](../usage-and-limits.md) R-LIM-022 can hold the remote's requests an hour below the limit when an administrator
+sets it; the preset sets none, and nothing of NuGet's own spreads the requests.
+
+### H-4200 · The community repository's moderation is not shown through Quader
+
+Stage: R-NUGET-041 (Q-NUGET-229). Subject: packages of a remote of Chocolatey's community repository. `choco info` and `choco search`
+show "[Approved]", the test status and the "Downloads cached for licensed users" note from the community repository's properties
+[V-doc: `NugetService.cs` of the CLI 2.8.0]; through Quader they show none, because Quader renders its own entries. Live from NV2-4
+on; real for a person who decides by the moderation state: it is on the package's page at the community repository.
+
+### H-4201 · A module or a Chocolatey package of a local repository can show a nuget.org advisory
+
+Stage: the scanning's matching (R-NUGET-051, Q-NUGET-230). Subject: modules, scripts and Chocolatey packages of a local or virtual
+NuGet repository whose ID equals a nuget.org package with an OSV advisory: the advisory shows on them though they are different
+packages, and a block of R-VULN refuses their download. Dormant until such an ID meets such an advisory; no data source exists for the
+right match.
+
+### H-4202 · What the clients do on Windows was not run
+
+Stage: R-NUGET-052. Subject: the Chocolatey CLI on Windows (it runs install scripts there; on Linux it skips them and deploys the
+files [V-run]), PowerShellGet in Windows PowerShell 5.1, PSResourceGet's credential vault. No machine of this project runs Windows
+(R-NUGET-027's row Windows). Not known therefore: whether Windows PowerShell's .NET Framework sends other requests than PowerShell 7 on
+.NET 10, and how a script's download behaves behind Quader. Live from NV2-8 on.
+
+### H-4203 · A search in the other protocol of a remote shows only what the remote holds
+
+Stage: R-NUGET-045 (Q-NUGET-232). Subject: `dotnet package search` or Visual Studio's search on a remote of the PowerShell Gallery or
+Chocolatey, and `Find-PSResource 'Az*'` or `choco search` on a remote of nuget.org: the answer holds the versions the remote has
+fetched, not the upstream's. Installing by ID works. Live from NV2-5 on.

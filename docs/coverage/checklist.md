@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 1,008 specified, 1,231 open. 1,919 spec
-requirements: 1,116 cover catalog features, 803 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 1,011 specified, 1,228 open. 1,932 spec
+requirements: 1,128 cover catalog features, 804 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -48,7 +48,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Operation catalog: administration API](#operation-catalog-administration-api-admapi) | `ADMAPI` | 114 | 34 of 34 | 54 | 60 |
 | [Package formats: matrix and cross-format behavior](#package-formats-matrix-and-cross-format-behavior-fmt) | `FMT` | 14 | 8 of 8 | 9 | 5 |
 | [npm package format](#npm-package-format-pkg-npm) | `PKG-NPM` | 62 | 37 of 37 | 54 | 8 |
-| [NuGet](#nuget-pkg-nuget) | `PKG-NUGET` | 56 | 35 of 35 | 42 | 14 |
+| [NuGet](#nuget-pkg-nuget) | `PKG-NUGET` | 56 | 35 of 35 | 45 | 11 |
 | [Docker image format](#docker-image-format-pkg-docker) | `PKG-DOCKER` | 52 | – | 36 | 16 |
 | [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 19 | 1 |
 | [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 17 | 8 |
@@ -1835,17 +1835,17 @@ Catalog page: [formats/npm.md](../features/formats/npm.md) · specified by prior
 
 ## NuGet (PKG-NUGET)
 
-Catalog page: [formats/nuget.md](../features/formats/nuget.md) · specified by priority: MVP 35 of 35 · P1 7 of 7 · P2 0 of 12 · Later 0 of 2
+Catalog page: [formats/nuget.md](../features/formats/nuget.md) · specified by priority: MVP 35 of 35 · P1 7 of 7 · P2 3 of 12 · Later 0 of 2
 
 <details>
-<summary>56 features: 42 specified, 14 open</summary>
+<summary>56 features: 45 specified, 11 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
 | PKG-NUGET-001 | NuGet repositories in all three classes | MVP | specified | [R-NUGET-001](../spec/formats/nuget.md) |
 | PKG-NUGET-002 | Feed addresses per protocol | MVP | specified | [R-NUGET-001](../spec/formats/nuget.md) |
 | PKG-NUGET-003 | NuGet v3 protocol | MVP | specified | [R-NUGET-001](../spec/formats/nuget.md) |
-| PKG-NUGET-004 | NuGet v2 (OData) and v1 feed | P2 | open | – |
+| PKG-NUGET-004 | NuGet v2 (OData) and v1 feed | P2 | specified | [R-NUGET-040](../spec/formats/nuget.md), [R-NUGET-041](../spec/formats/nuget.md), [R-NUGET-042](../spec/formats/nuget.md), [R-NUGET-043](../spec/formats/nuget.md), [R-NUGET-044](../spec/formats/nuget.md), [R-NUGET-045](../spec/formats/nuget.md), [R-NUGET-047](../spec/formats/nuget.md) |
 | PKG-NUGET-005 | Package recognition and stored properties | MVP | specified | [R-NUGET-005](../spec/formats/nuget.md) |
 | PKG-NUGET-006 | Automatic metadata calculation | MVP | specified | [R-NUGET-005](../spec/formats/nuget.md) |
 | PKG-NUGET-007 | Recalculate NuGet metadata (reindex) | P1 | specified | [R-NUGET-025](../spec/formats/nuget.md) |
@@ -1879,8 +1879,8 @@ Catalog page: [formats/nuget.md](../features/formats/nuget.md) · specified by p
 | PKG-NUGET-034 | .NET CLI | MVP | specified | [R-NUGET-026](../spec/formats/nuget.md) |
 | PKG-NUGET-035 | Visual Studio | MVP | specified | [R-NUGET-026](../spec/formats/nuget.md) |
 | PKG-NUGET-036 | nuget.config elements the server relies on | MVP | specified | [R-NUGET-026](../spec/formats/nuget.md) |
-| PKG-NUGET-037 | PowerShell package management | P2 | open | – |
-| PKG-NUGET-038 | Chocolatey | P2 | open | – |
+| PKG-NUGET-037 | PowerShell package management | P2 | specified | [R-NUGET-043](../spec/formats/nuget.md), [R-NUGET-045](../spec/formats/nuget.md), [R-NUGET-046](../spec/formats/nuget.md), [R-NUGET-048](../spec/formats/nuget.md), [R-NUGET-050](../spec/formats/nuget.md), [R-NUGET-052](../spec/formats/nuget.md) |
+| PKG-NUGET-038 | Chocolatey | P2 | specified | [R-NUGET-043](../spec/formats/nuget.md), [R-NUGET-045](../spec/formats/nuget.md), [R-NUGET-046](../spec/formats/nuget.md), [R-NUGET-048](../spec/formats/nuget.md), [R-NUGET-049](../spec/formats/nuget.md), [R-NUGET-050](../spec/formats/nuget.md), [R-NUGET-052](../spec/formats/nuget.md) |
 | PKG-NUGET-039 | Companion client wrapping nuget and dotnet | P2 | open | – |
 | PKG-NUGET-040 | Newest-compliant-version selection for NuGet clients | Later | open | – |
 | PKG-NUGET-041 | Protocol conventions | MVP | specified | [R-NUGET-002](../spec/formats/nuget.md) |
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>803 requirements</summary>
+<summary>804 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3452,6 +3452,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-NUGET-037 | The install forms of nuget.org, by package type | P1 | [formats/nuget.md](../spec/formats/nuget.md) |
 | R-NUGET-038 | The icon, the licence file, the frameworks, the symbols, the revision and the release notes on a version's page | P1 | [formats/nuget.md](../spec/formats/nuget.md) |
 | R-NUGET-039 | What a build, a compile or an install runs of a package is said on its page | P1 | [formats/nuget.md](../spec/formats/nuget.md) |
+| R-NUGET-051 | Advisories for the packages of the PowerShell Gallery and Chocolatey | P2 | [formats/nuget.md](../spec/formats/nuget.md) |
 | R-OCI-026 | Mirror settings of an OCI remote | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-032 | OCI on n replicas, without Valkey and during a drain | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-033 | OCI data in backups and restores | P1 | [formats/oci.md](../spec/formats/oci.md) |

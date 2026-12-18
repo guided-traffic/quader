@@ -2119,7 +2119,7 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today thirty-eight: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    (Q-REPO-379); today thirty-eight, forty with NuGet's two of R-NUGET-046 (not built, NV2-6): `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
@@ -3041,8 +3041,9 @@ Priority: **MVP** · Covers: RMT-004
 - **A preset's terms.** A preset whose provider attaches terms to its use carries them (`UpstreamPreset.Terms`: the URL of the provider's
   terms and the kind of note that says what they ask, worded and translated by the UI); `GET /api/v1/formats` serves them with the preset.
   Where the preset is offered or its repository of the project `upstream` is switched on (the creation flow's one-click choice, the
-  upstream registries' list and a registry's page), the note and the link stand beside it. Only Anaconda's three channels carry terms
-  ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17). Registration refuses terms without an https URL,
+  upstream registries' list and a registry's page), the note and the link stand beside it. Anaconda's three channels carry terms
+  ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17), and Chocolatey's community repository
+  (the note `chocolatey`, [formats/nuget.md](formats/nuget.md) Q-NUGET-225; not built, NV2-6). Registration refuses terms without an https URL,
   with a note the UI does not word or a version that is no date, and two presets of one host whose terms differ (`checkTerms`,
   [catalog.go](../../internal/formats/catalog/catalog.go)). Built (CONDA-8): `UpstreamPreset.Terms`; the item of the project `upstream`
   carries the terms of its address (`terms`, Q-API-597); `<quader-provider-terms>` of
@@ -3079,6 +3080,8 @@ Priority: **MVP** · Covers: RMT-004
 | `oci` | `gitlab` | GitLab | `https://registry.gitlab.com/` | `gitlab.com`, receives the credential (token service `https://gitlab.com/jwt/auth`) | |
 | `npm` | `npmjs` | npm public registry | `https://registry.npmjs.org/` | none | yes |
 | `nuget` | `nuget-org` | nuget.org | `https://api.nuget.org/v3/index.json` | `*.nuget.org`, no credential | yes |
+| `nuget` | `powershell-gallery` | PowerShell Gallery | `https://www.powershellgallery.com/api/v2/` | `cdn.powershellgallery.com`, no credential (every package redirects there; a v2 feed, [formats/nuget.md](formats/nuget.md) R-NUGET-046; not built, NV2-6) | |
+| `nuget` | `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org`, no credential (every package redirects there; carries Chocolatey's terms, `Terms`; [formats/nuget.md](formats/nuget.md) Q-NUGET-225; not built, NV2-6) | |
 | `deb` | `debian` | Debian | `https://deb.debian.org/debian/` | none | yes |
 | `deb` | `debian-security` | Debian security updates | `https://deb.debian.org/debian-security/` | none | |
 | `deb` | `ubuntu` | Ubuntu | `https://archive.ubuntu.com/ubuntu/` | none | |
@@ -3125,6 +3128,8 @@ OpenWrt's probe answered 200 on 2026-12-17 with an index of 110,925 bytes, which
 ([formats/alpine.md](formats/alpine.md) R-APK-017).
 The Composer presets' probes answered 200 on 2026-12-18, one request each: `packages.json` of Packagist and of Drupal's registry, each
 with a `metadata-url` ([formats/composer.md](formats/composer.md) R-COMPOSER-018).
+The service documents of the PowerShell Gallery's and Chocolatey's v2 feeds answered 200 on 2026-12-18, one request each, and a
+package of each redirected to its extra host ([formats/nuget.md](formats/nuget.md) R-NUGET-045).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a
