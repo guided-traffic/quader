@@ -241,6 +241,10 @@ func (o *Ownership) tokenSubject(ctx context.Context, idx *Index, caller Subject
 // would authenticate now; a group as a user with no ID of its own whose one group it is, external where the group marks its members
 // external (R-AUTH-044, Q-AUTHZ-451), as each member then is; a CI mapping by its principal (its grants are added by mappingOf). A subject with an endpoint is taken to be on one that fills caches: the explanation does not read an
 // endpoint's cache_fill (the populate step says so).
+// Subject is the subject of the principal or token as it would authenticate now, on no endpoint: the owner whose reads a token
+// scope's warning counts (Engine.HidesIndexFor, Q-AUTHZ-461).
+func (w Who) Subject() Subject { return w.subject("") }
+
 func (w Who) subject(endpoint string) Subject {
 	s := Subject{Kind: w.Kind, ID: w.ID, Name: w.Name, Groups: slices.Clone(w.Groups), External: w.External, Endpoint: endpoint, CacheFill: endpoint != ""}
 	switch w.Kind {

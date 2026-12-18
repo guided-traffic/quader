@@ -48,6 +48,7 @@ import {
   TokenCreated,
   TokenFilters,
   TokenScope,
+  TokenScopeAccount,
   TokenScopeValidation,
   TokenWarning,
   TokensApi,
@@ -722,10 +723,13 @@ export class FakeTokensApi extends TokensApi {
   wholeIndexRepositories = ['deb-internal'];
   /** The scopes the form asked about, in order. */
   readonly validated: TokenScope[] = [];
+  /** The service account each question named, null for the caller. */
+  readonly validatedFor: (TokenScopeAccount | null)[] = [];
 
   /** As the server: a grant that reads one of wholeIndexRepositories and narrows by package is warned at its element. */
-  override async validateScope(scope: TokenScope): Promise<TokenScopeValidation> {
+  override async validateScope(scope: TokenScope, account: TokenScopeAccount | null = null): Promise<TokenScopeValidation> {
     this.validated.push(scope);
+    this.validatedFor.push(account);
     const warnings: TokenWarning[] = [];
     (scope.repositories ?? []).forEach((g, i) => {
       const narrowed = (g.packages?.include?.length ?? 0) + (g.packages?.exclude?.length ?? 0) > 0;

@@ -4,7 +4,7 @@ import { FillField, agentFill, flag, texts, unless } from '../agent-fill-map';
 import { Checkbox } from '../ui/checkbox';
 import { ApiError } from '../../api/problem';
 import { Endpoint, EndpointsApi } from '../../api/endpoints-api';
-import { CreateTokenRequest, TokenScope, TokenWarning, TokensApi } from '../../api/tokens-api';
+import { CreateTokenRequest, TokenScope, TokenScopeAccount, TokenWarning, TokensApi } from '../../api/tokens-api';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from './fields';
 import { fieldMessage } from '../field-errors';
@@ -369,6 +369,11 @@ export class TokenForm {
   readonly failure = input<ApiError | null>(null);
   /** A draft restored after re-authentication. */
   readonly restore = input<TokenDraft | null>(null);
+  /**
+   * The service account whose technical token the form issues; null for a token of the caller. The scope's warnings count the
+   * repositories the token's owner may read (Q-AUTHZ-461).
+   */
+  readonly account = input<TokenScopeAccount | null>(null);
 
   readonly submitted = output<TokenFormRequest>();
   readonly cancelled = output<void>();
@@ -444,7 +449,7 @@ export class TokenForm {
     const generation = ++this.scopeCheckGeneration;
     this.checkingScope.set(true);
     try {
-      const { warnings } = await this.tokensApi.validateScope(scope);
+      const { warnings } = await this.tokensApi.validateScope(scope, untracked(this.account));
       if (generation === this.scopeCheckGeneration) this.scopeWarnings.set(warnings);
     } catch {
       if (generation === this.scopeCheckGeneration) this.scopeWarnings.set([]);

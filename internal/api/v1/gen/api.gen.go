@@ -29574,6 +29574,22 @@ type TokenScope struct {
 	System *[]string `json:"system,omitempty"`
 }
 
+// TokenScopeAccount The service account whose technical token the form issues, addressed as its routes address it: the name alone at the instance, with `project` in a project, with `project` and `repository` in a repository. Without it the owner is the caller.
+type TokenScopeAccount struct {
+	Name       string  `json:"name"`
+	Project    *string `json:"project,omitempty"`
+	Repository *string `json:"repository,omitempty"`
+}
+
+// TokenScopeCheck A token scope to check before the token exists, and the service account that would own it (Q-AUTHZ-459, Q-AUTHZ-461).
+type TokenScopeCheck struct {
+	// Account The service account whose technical token the form issues, addressed as its routes address it: the name alone at the instance, with `project` in a project, with `project` and `repository` in a repository. Without it the owner is the caller.
+	Account *TokenScopeAccount `json:"account,omitempty"`
+
+	// Scope The ceiling a token puts on its owner's rights (R-AUTH-024). It never grants anything.
+	Scope TokenScope `json:"scope"`
+}
+
 // TokenScopeGrant defines model for TokenScopeGrant.
 type TokenScopeGrant struct {
 	Actions      []TokenScopeGrantActions `json:"actions"`
@@ -36192,7 +36208,7 @@ type ExplainPermissionsJSONRequestBody = PermissionExplainRequest
 type ValidatePermissionPolicyJSONRequestBody = PermissionPolicyInput
 
 // ValidateTokenScopeJSONRequestBody defines body for ValidateTokenScope for application/json ContentType.
-type ValidateTokenScopeJSONRequestBody = TokenScope
+type ValidateTokenScopeJSONRequestBody = TokenScopeCheck
 
 // BastionCatalogueDocumentsJSONRequestBody defines body for BastionCatalogueDocuments for application/json ContentType.
 type BastionCatalogueDocumentsJSONRequestBody BastionCatalogueDocumentsJSONBody

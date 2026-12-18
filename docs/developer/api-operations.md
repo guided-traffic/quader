@@ -196,7 +196,7 @@ operation in this one table.
 
 | Method and path | Operation | Permission |
 |---|---|---|
-| `POST /api/v1/authz/validate-token-scope` | `validateTokenScope` | authenticated; answers the warnings of a token scope, stores nothing |
+| `POST /api/v1/authz/validate-token-scope` | `validateTokenScope` | authenticated; answers the warnings of a token scope over what its owner may read, stores nothing; with `account`, who may issue the account's technical tokens, decided in the handler |
 | `POST /api/v1/ollama-keys` | `createOllamaKey` | authenticated; a user registers an Ollama server's public key, through a session or a PAT under the derivation rule · recent sign-in |
 | `GET /api/v1/ollama-keys` | `listOllamaKeys` | authenticated; the caller's own Ollama keys, a token that does not inherit its owner's rights only those derived from it |
 | `DELETE /api/v1/ollama-keys/{id}` | `revokeOllamaKey` | authenticated; the owner or a holder of `tokens:revoke`, as `revokeToken` |

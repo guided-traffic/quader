@@ -331,7 +331,10 @@ describe('Service accounts (R-UI-026, R-UI-181)', () => {
     } finally {
       vi.useRealTimers();
     }
-    expect((get(TokensApi) as FakeTokensApi).validated).toHaveLength(1);
+    const tokens = get(TokensApi) as FakeTokensApi;
+    expect(tokens.validated).toHaveLength(1);
+    // The warning counts what the account reads, not the administrator who fills the form (Q-AUTHZ-461).
+    expect(tokens.validatedFor).toEqual([{ name: 'ci-bot', project: null, repository: null }]);
     expect(text(form)).toContain('This scope reads a Debian, RPM or Alpine repository by package');
   });
 

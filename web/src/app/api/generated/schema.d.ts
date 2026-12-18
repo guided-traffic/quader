@@ -3629,7 +3629,10 @@ export interface paths {
          *     Q-AUTHZ-459), so that the token form shows them before **Create**: `package_patterns_hide_index` where an element narrows by
          *     package the read of a Debian, RPM or apk repository (R-AUTHZ-045). Nothing is stored and no token is made. A scope the token
          *     service would refuse is answered without warnings; the create names its problem. The selectors are read in the instance
-         *     context over the installed index, as the create reads them.
+         *     context over the installed index, as the create reads them, and only the repositories the token's owner may read count
+         *     (Q-AUTHZ-461): the caller, or with `account` the service account whose technical token the form issues. A repository the
+         *     owner may not read answers as a selector that matches nothing. With `account`, a caller who may not issue that account's
+         *     technical tokens gets the `403` of the create, whether the account exists or not.
          */
         post: operations["validateTokenScope"];
         delete?: never;
@@ -17902,6 +17905,17 @@ export interface components {
             /** @description The scope's element, `/scope/repositories/<index>`. */
             pointer: string;
             detail: string;
+        };
+        /** @description A token scope to check before the token exists, and the service account that would own it (Q-AUTHZ-459, Q-AUTHZ-461). */
+        TokenScopeCheck: {
+            scope: components["schemas"]["TokenScope"];
+            account?: components["schemas"]["TokenScopeAccount"];
+        };
+        /** @description The service account whose technical token the form issues, addressed as its routes address it: the name alone at the instance, with `project` in a project, with `project` and `repository` in a repository. Without it the owner is the caller. */
+        TokenScopeAccount: {
+            name: string;
+            project?: string | null;
+            repository?: string | null;
         };
         /** @description The findings of a token scope asked before the token exists (Q-AUTHZ-459); nothing is stored. */
         TokenScopeValidation: {
@@ -37858,7 +37872,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TokenScope"];
+                "application/json": components["schemas"]["TokenScopeCheck"];
             };
         };
         responses: {
@@ -37884,6 +37898,8 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];

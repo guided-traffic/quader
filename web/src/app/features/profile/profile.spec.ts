@@ -348,6 +348,7 @@ describe('Personal tokens (R-UI-029)', () => {
       await pause();
       expect(api.validated).toEqual([{ repositories: [{ repositories: ['it/deb-internal'], packages: { include: ['acme-*'] }, actions: ['read'] }] }]);
       expect(text(form)).toContain(warning);
+      expect(api.validatedFor).toEqual([null]);
       typeInto(form, 'Repositories', 'it/npm-internal');
       await pause();
       expect(text(form)).not.toContain(warning);

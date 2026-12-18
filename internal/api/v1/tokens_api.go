@@ -298,15 +298,17 @@ const indexHiddenDetail = "The element narrows by package the read of a Debian, 
 
 // scopeWarnings are the findings of a token's scope that do not refuse the token (Q-AUTHZ-459): package_patterns_hide_index at each
 // element that narrows by package the read of a repository whose clients need an index of the whole repository (R-AUTHZ-045), as
-// the policy's validation decides it. The selectors are read in the instance context over the installed index. Empty, never nil.
-func (s *Server) scopeWarnings(sc scope.Scope) []gen.TokenWarning {
+// the policy's validation decides it. The selectors are read in the instance context over the installed index, and only the
+// repositories the token's owner may read count (Q-AUTHZ-461): owner is that subject, and without one (nil) nothing is warned, so
+// no answer tells of a repository the caller may not read. Empty, never nil.
+func (s *Server) scopeWarnings(ctx context.Context, owner *authz.Subject, sc scope.Scope) []gen.TokenWarning {
 	out := []gen.TokenWarning{}
-	if s.o.Authz.Engine == nil {
+	if s.o.Authz.Engine == nil || owner == nil {
 		return out
 	}
 	for i, g := range sc.Repositories {
 		packages := authz.PatternLists{Include: g.Packages.Include, Exclude: g.Packages.Exclude}
-		if s.o.Authz.Engine.HidesIndex(qname.Context{}, g.Repositories, packages, g.Actions) {
+		if s.o.Authz.Engine.HidesIndexFor(ctx, *owner, qname.Context{}, g.Repositories, packages, g.Actions) {
 			out = append(out, gen.TokenWarning{
 				Code: gen.TokenWarningCodePackagePatternsHideIndex, Pointer: "/scope/repositories/" + strconv.Itoa(i), Detail: indexHiddenDetail,
 			})
@@ -315,15 +317,47 @@ func (s *Server) scopeWarnings(sc scope.Scope) []gen.TokenWarning {
 	return out
 }
 
+// tokenOwner is the subject whose reads a token scope's warning counts (Q-AUTHZ-461): the caller where it owns the token, as a
+// personal token's creator and every rotation of a personal token do, with its credential's scope, under which the new token is
+// derived; any other owner, a service account whose token an administrator or an Owner of its project issues or rotates, as it would
+// authenticate now. It is nil where the owner cannot be resolved: the warning is then left out, never shown for another's reads.
+func (s *Server) tokenOwner(ctx context.Context, o token.Owner) *authz.Subject {
+	if caller := SubjectFrom(ctx); !caller.Anonymous && caller.ID != "" && caller.ID == o.ID {
+		return &caller
+	}
+	if s.o.Authz.Explain == nil {
+		return nil
+	}
+	w, err := s.o.Authz.Explain.Principal(ctx, authz.Ref{Kind: o.Kind, Name: o.Name})
+	if err != nil {
+		return nil
+	}
+	owner := w.Subject()
+	return &owner
+}
+
+// recordWarnings are scopeWarnings of a created or rotated token, counted for its owner.
+func (s *Server) recordWarnings(ctx context.Context, rec token.Record) []gen.TokenWarning {
+	return s.scopeWarnings(ctx, s.tokenOwner(ctx, rec.Owner), rec.Scope)
+}
+
 // ValidateTokenScope implements POST /api/v1/authz/validate-token-scope (Q-AUTHZ-459): the warnings a create with the scope would
-// answer with, asked by the token form before the token exists. Nothing is stored. A scope the token service would refuse is
-// answered without warnings: the create names its problem.
+// answer with, asked by the token form before the token exists. Nothing is stored. The owner is the caller, or with `account` the
+// service account whose technical token the form issues; a caller who may not issue that account's tokens gets the 403 of the
+// create, before the account is looked up (technicalIssuer). A scope the token service would refuse is answered without warnings:
+// the create names its problem.
 func (s *Server) ValidateTokenScope(w http.ResponseWriter, r *http.Request) {
-	var in gen.TokenScope
+	ctx := r.Context()
+	var in gen.TokenScopeCheck
 	err := DecodeJSON(w, r, &in, s.bodyLimit())
 	var raw []byte
 	if err == nil {
-		raw, err = scopeBytes(&in)
+		raw, err = scopeBytes(&in.Scope)
+	}
+	caller := SubjectFrom(ctx)
+	owner := &caller
+	if err == nil && in.Account != nil {
+		owner, err = s.accountOwner(ctx, *in.Account)
 	}
 	if err != nil {
 		failIdentity(w, r, err)
@@ -331,9 +365,31 @@ func (s *Server) ValidateTokenScope(w http.ResponseWriter, r *http.Request) {
 	}
 	out := gen.TokenScopeValidation{Warnings: []gen.TokenWarning{}}
 	if sc, perr := token.ParseStoredScope(raw); perr == nil {
-		out.Warnings = s.scopeWarnings(sc)
+		out.Warnings = s.scopeWarnings(ctx, owner, sc)
 	}
 	writeJSON(w, r, http.StatusOK, out)
+}
+
+// accountOwner is the service account a token scope's check names, for a caller who may issue its technical tokens.
+func (s *Server) accountOwner(ctx context.Context, in gen.TokenScopeAccount) (*authz.Subject, error) {
+	a := instanceAccount(in.Name)
+	switch {
+	case in.Repository != nil && in.Project != nil:
+		a = repositoryAccount(*in.Project, *in.Repository, in.Name)
+	case in.Repository != nil:
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "An account of a repository names its project.",
+			errs.WithFields(errs.FieldError{Pointer: "/account/project", Code: "required", Detail: "the project of the repository"}))
+	case in.Project != nil:
+		a = projectAccount(*in.Project, in.Name)
+	}
+	if _, err := s.technicalIssuer(ctx, a); err != nil {
+		return nil, err
+	}
+	sa, err := s.account(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	return s.tokenOwner(ctx, token.Owner{ID: sa.ID, Kind: principal.KindServiceAccount, Name: sa.Name}), nil
 }
 
 // tokenIssued is the answer to a replay of a create whose value was not stored.
@@ -353,7 +409,7 @@ func (s *Server) issue(w http.ResponseWriter, r *http.Request, body []byte, run 
 				return Outcome{}, identityErr(err)
 			}
 			out := toCreated(created)
-			out.Warnings = s.scopeWarnings(created.Record.Scope)
+			out.Warnings = s.recordWarnings(ctx, created.Record)
 			return Outcome{
 				Status: http.StatusCreated, Body: out, SecretID: created.Record.ID,
 				Header: map[string]string{"Location": location(r, "/api/v1/tokens/"+created.Record.ID)},

@@ -672,7 +672,12 @@ name the caller may not read is shown, and no view is signed per caller. What ma
 repository of those formats, whose clients need the index to install anything. A policy, a token scope and a CI mapping's inline grant
 are saved with the warning `package_patterns_hide_index` ([R-AUTHZ-045](../spec/authorization.md#r-authz-045--a-grant-that-narrows-a-debian-rpm-or-apk-repository-by-package-says-that-its-clients-get-no-index));
 a token's warning stands in its form before **Create**, on a command-line login's page for the scope a device asks for, and in the
-answer of its create (Q-AUTHZ-459). Without one stays a CI inline grant whose repository is a template, known only at the exchange. What serves such a caller is a repository it
+answer of its create (Q-AUTHZ-459). A token's warning counts only the repositories the token's owner may read, by the decision
+point's own read check ([Q-AUTHZ-461](../spec/authorization.md#q-authz-461--a-token-scopes-warning-counts-only-what-the-tokens-owner-may-read)):
+`validate-token-scope` answers any signed-in caller, and counting every covered repository would tell it that a Debian, RPM or apk
+repository it may not read exists. A service account's reads are asked only by who may issue its technical tokens. A CI mapping's
+warning still counts every repository its inline grant covers, for a writer who holds `ci:write` or owns the mapping's project.
+Without a warning stays a CI inline grant whose repository is a template, known only at the exchange. What serves such a caller is a repository it
 reads whole, or for RPM an endpoint whose exposure selects the packages (R-EP-018; formats/rpm.md R-RPM-029); Debian has no exposure
 adapter (formats/debian.md Q-DEB-26), and apk's rules by name build no index per endpoint (formats/alpine.md Q-APK-29). Helm's index and an Ansible remote's API root, role lookup and role search are
 filtered by name for such a caller ([formats/helm.md](../spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts)

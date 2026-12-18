@@ -9662,7 +9662,10 @@ paths:
         Q-AUTHZ-459), so that the token form shows them before **Create**: `package_patterns_hide_index` where an element narrows by
         package the read of a Debian, RPM or apk repository (R-AUTHZ-045). Nothing is stored and no token is made. A scope the token
         service would refuse is answered without warnings; the create names its problem. The selectors are read in the instance
-        context over the installed index, as the create reads them.
+        context over the installed index, as the create reads them, and only the repositories the token's owner may read count
+        (Q-AUTHZ-461): the caller, or with `account` the service account whose technical token the form issues. A repository the
+        owner may not read answers as a selector that matches nothing. With `account`, a caller who may not issue that account's
+        technical tokens gets the `403` of the create, whether the account exists or not.
       x-quader-permission:
         authenticated: true
       requestBody:
@@ -9670,7 +9673,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TokenScope"
+              $ref: "#/components/schemas/TokenScopeCheck"
       responses:
         "200":
           description: The warnings of the scope.
@@ -9689,6 +9692,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "413":
@@ -40044,6 +40051,27 @@ components:
           enum: [package_patterns_hide_index]
         pointer: {type: string, maxLength: 1024, description: "The scope's element, `/scope/repositories/<index>`."}
         detail: {type: string, maxLength: 1024}
+    TokenScopeCheck:
+      type: object
+      additionalProperties: false
+      required: [scope]
+      description: A token scope to check before the token exists, and the service account that would own it (Q-AUTHZ-459, Q-AUTHZ-461).
+      properties:
+        scope:
+          $ref: "#/components/schemas/TokenScope"
+        account:
+          $ref: "#/components/schemas/TokenScopeAccount"
+    TokenScopeAccount:
+      type: object
+      additionalProperties: false
+      required: [name]
+      description: >-
+        The service account whose technical token the form issues, addressed as its routes address it: the name alone at the instance,
+        with `project` in a project, with `project` and `repository` in a repository. Without it the owner is the caller.
+      properties:
+        name: {type: string, maxLength: 128}
+        project: {type: [string, "null"], maxLength: 128}
+        repository: {type: [string, "null"], maxLength: 128}
     TokenScopeValidation:
       type: object
       additionalProperties: false

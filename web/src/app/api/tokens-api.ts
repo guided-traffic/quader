@@ -15,6 +15,8 @@ export type Token = Schema<'Token'>;
 export type TokenCreated = Schema<'TokenCreated'>;
 export type TokenWarning = Schema<'TokenWarning'>;
 export type TokenScopeValidation = Schema<'TokenScopeValidation'>;
+export type TokenScopeCheck = Schema<'TokenScopeCheck'>;
+export type TokenScopeAccount = Schema<'TokenScopeAccount'>;
 export type TokenScope = Schema<'TokenScope'>;
 export type TokenScopeGrant = Schema<'TokenScopeGrant'>;
 export type CreateTokenRequest = Schema<'CreateTokenRequest'>;
@@ -39,9 +41,10 @@ export abstract class TokensApi {
   abstract rotate(id: string, overlapSeconds: number, idempotencyKey: string): Promise<TokenCreated>;
   /**
    * `POST /authz/validate-token-scope` (Q-AUTHZ-459): the warnings a create with this scope would answer with, asked while the form
-   * is filled in; nothing is stored.
+   * is filled in; nothing is stored. They count the repositories the token's owner may read (Q-AUTHZ-461): the caller, or `account`,
+   * the service account whose technical token the form issues.
    */
-  abstract validateScope(scope: TokenScope): Promise<TokenScopeValidation>;
+  abstract validateScope(scope: TokenScope, account?: TokenScopeAccount | null): Promise<TokenScopeValidation>;
   abstract revoke(id: string): Promise<void>;
   /**
    * `null` for the empty `202`: the server does not tell whether the value was a token, except to
@@ -69,8 +72,9 @@ export class HttpTokensApi extends TokensApi {
     return (await this.client.post<TokenCreated>('/api/v1/tokens', request, { idempotencyKey })).body;
   }
 
-  override async validateScope(scope: TokenScope): Promise<TokenScopeValidation> {
-    return (await this.client.post<TokenScopeValidation>('/api/v1/authz/validate-token-scope', scope)).body;
+  override async validateScope(scope: TokenScope, account?: TokenScopeAccount | null): Promise<TokenScopeValidation> {
+    const body: TokenScopeCheck = account ? { scope, account } : { scope };
+    return (await this.client.post<TokenScopeValidation>('/api/v1/authz/validate-token-scope', body)).body;
   }
 
   override async rotate(id: string, overlapSeconds: number, idempotencyKey: string): Promise<TokenCreated> {

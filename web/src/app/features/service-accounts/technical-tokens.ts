@@ -72,6 +72,7 @@ type FormFor = { readonly kind: 'token' } | { readonly kind: 'secret'; readonly 
           [allowNonExpiring]="isAdmin()"
           [lifetimeCapped]="!isAdmin()"
           tokenType="sat"
+          [account]="address()"
           [offerAdmin]="offerAdmin()"
           [busy]="busy()"
           [failure]="formError()"

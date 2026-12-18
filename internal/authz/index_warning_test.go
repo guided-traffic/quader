@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -99,5 +100,42 @@ func TestR_AUTHZ_045_ATokenScopeAndACIInlineGrantThatHideAWholeIndexAreWarned(t 
 				t.Fatalf("HidesIndex = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestR_AUTHZ_045_ATokenScopeIsWarnedOnlyOfARepositoryItsOwnerMayRead: a token scope's warning counts only the repositories its
+// owner may read (Q-AUTHZ-461), so the answer never tells a caller that a Debian repository it may not read exists. The owner who
+// reads apt-local is warned; one who reads only npm-local, and one who reads nothing, are answered as a selector that matches
+// nothing, also through a pattern that covers both repositories; the scope of the credential the owner presents narrows what it
+// reads. Unit, a fixture of two repositories and two policies, milliseconds.
+func TestR_AUTHZ_045_ATokenScopeIsWarnedOnlyOfARepositoryItsOwnerMayRead(t *testing.T) {
+	e := newTestEngine(t, newFixture().repo("apt-local", "local", "apt", "").repo("npm-local", "local", "npm", "").
+		policy(policyDef{name: "alice-apt", selectors: []string{"apt-local"}, entries: map[string][]string{idAlice: {"read"}}}).
+		policy(policyDef{name: "bob-npm", selectors: []string{"npm-local"}, entries: map[string][]string{idBob: {"read"}}}), nil)
+	alice, bob, carol := userSub(idAlice, "alice"), userSub(idBob, "bob"), userSub(idCarol, "carol")
+	narrowedAlice := alice
+	narrowedAlice.Scope = &scope.Scope{Repositories: []scope.Grant{{Repositories: []string{inst("npm-local")}, Actions: []string{"read"}}}}
+	acme := PatternLists{Include: []string{"acme-*"}}
+	for _, tc := range []struct {
+		name      string
+		owner     Subject
+		selectors []string
+		want      bool
+	}{
+		{"an owner who reads the repository", alice, []string{inst("apt-local")}, true},
+		{"an owner who reads the repository, through a pattern", alice, []string{"it/*-local"}, true},
+		{"an owner who reads another repository", bob, []string{inst("apt-local")}, false},
+		{"an owner who reads another repository, through a pattern", bob, []string{"it/*-local"}, false},
+		{"an owner who reads nothing", carol, []string{inst("apt-local")}, false},
+		{"an owner whose credential's scope leaves the repository out", narrowedAlice, []string{inst("apt-local")}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := e.HidesIndexFor(t.Context(), tc.owner, instanceContext, tc.selectors, acme, []string{"read"}); got != tc.want {
+				t.Fatalf("HidesIndexFor = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	if e.HidesIndexFor(t.Context(), alice, instanceContext, []string{inst("apt-local")}, PatternLists{}, []string{"read"}) {
+		t.Fatal("a grant without a package pattern is warned")
 	}
 }

@@ -55993,7 +55993,7 @@
     </unit>
     <unit id="tt.ended-heading">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:105,106</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:106,107</note>
       </notes>
       <segment>
         <source>Expired and revoked</source>
@@ -56001,7 +56001,7 @@
     </unit>
     <unit id="tt.loading">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:118,120</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:119,121</note>
       </notes>
       <segment>
         <source>Loading technical tokens.</source>
@@ -56009,7 +56009,7 @@
     </unit>
     <unit id="tt.empty">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:150</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:151</note>
       </notes>
       <segment>
         <source>This account has no technical token yet.</source>
@@ -56017,7 +56017,7 @@
     </unit>
     <unit id="tt.empty-active">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:151</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:152</note>
       </notes>
       <segment>
         <source>No technical token of this account has a live secret.</source>
@@ -56025,7 +56025,7 @@
     </unit>
     <unit id="tt.ended-caption">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:152</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:153</note>
       </notes>
       <segment>
         <source>Expired and revoked technical tokens</source>
@@ -56033,7 +56033,7 @@
     </unit>
     <unit id="tt.create-submit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:161</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:162</note>
       </notes>
       <segment>
         <source>Create technical token</source>
@@ -56041,7 +56041,7 @@
     </unit>
     <unit id="tt.renew-submit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:162</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:163</note>
       </notes>
       <segment>
         <source>Issue new secret</source>
@@ -56049,7 +56049,7 @@
     </unit>
     <unit id="tt.limit-removed">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:264</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:265</note>
       </notes>
       <segment>
         <source>Limit removed.</source>
@@ -56057,7 +56057,7 @@
     </unit>
     <unit id="tt.limit-saved">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:265</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:266</note>
       </notes>
       <segment>
         <source>Limit saved.</source>
@@ -56065,7 +56065,7 @@
     </unit>
     <unit id="tt.revoke-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:337</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:338</note>
       </notes>
       <segment>
         <source>Revoke this technical token?</source>
@@ -56073,7 +56073,7 @@
     </unit>
     <unit id="tt.revoke-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:339</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:340</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="t.name"/> stops working at once on every replica. It keeps its name and its limit, and can get a new secret later.</source>
@@ -56081,7 +56081,7 @@
     </unit>
     <unit id="tt.revoke-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:341</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:342</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -56089,7 +56089,7 @@
     </unit>
     <unit id="tt.revoked">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:346</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:347</note>
       </notes>
       <segment>
         <source>Technical token revoked.</source>
@@ -56097,7 +56097,7 @@
     </unit>
     <unit id="tt.description-saved">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:357</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:358</note>
       </notes>
       <segment>
         <source>Description saved.</source>
@@ -56105,7 +56105,7 @@
     </unit>
     <unit id="tt.delete-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:365</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:366</note>
       </notes>
       <segment>
         <source>Delete this technical token?</source>
@@ -56113,7 +56113,7 @@
     </unit>
     <unit id="tt.delete-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:366</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:367</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> and its secrets are removed: it stops working at once on every replica. This cannot be undone.</source>
@@ -56121,7 +56121,7 @@
     </unit>
     <unit id="tt.delete-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:367</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:368</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -56129,7 +56129,7 @@
     </unit>
     <unit id="tt.deleted">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:372</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:373</note>
       </notes>
       <segment>
         <source>Technical token deleted.</source>
@@ -79722,7 +79722,7 @@
     </unit>
     <unit id="ollama-key.field.key-hint">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:389</note>
+        <note category="location">src/app/shared/access/token-form.ts:394</note>
       </notes>
       <segment>
         <source>The line of the Ollama server&apos;s key: ~/.ollama/id_ed25519.pub on macOS, /usr/share/ollama/.ollama/id_ed25519.pub for the Linux service, <ph id="0" equiv="windows" disp="&apos;C:\\Users\\&lt;username&gt;\\.ollama\\id_ed25519.pub&apos;"/> on Windows.</source>
@@ -79730,7 +79730,7 @@
     </unit>
     <unit id="token-form.life.default">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:556</note>
+        <note category="location">src/app/shared/access/token-form.ts:561</note>
       </notes>
       <segment>
         <source>Server default</source>
@@ -79738,7 +79738,7 @@
     </unit>
     <unit id="token-form.life.d7">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:557</note>
+        <note category="location">src/app/shared/access/token-form.ts:562</note>
       </notes>
       <segment>
         <source>7 days</source>
@@ -79746,7 +79746,7 @@
     </unit>
     <unit id="token-form.life.d30">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:558</note>
+        <note category="location">src/app/shared/access/token-form.ts:563</note>
       </notes>
       <segment>
         <source>30 days</source>
@@ -79754,7 +79754,7 @@
     </unit>
     <unit id="token-form.life.d90">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:559</note>
+        <note category="location">src/app/shared/access/token-form.ts:564</note>
       </notes>
       <segment>
         <source>90 days</source>
@@ -79762,7 +79762,7 @@
     </unit>
     <unit id="token-form.life.d365">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:560</note>
+        <note category="location">src/app/shared/access/token-form.ts:565</note>
       </notes>
       <segment>
         <source>1 year</source>
@@ -79770,7 +79770,7 @@
     </unit>
     <unit id="token-form.life.custom">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:561</note>
+        <note category="location">src/app/shared/access/token-form.ts:566</note>
       </notes>
       <segment>
         <source>Custom date</source>
@@ -79778,7 +79778,7 @@
     </unit>
     <unit id="token-form.life.never">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:563</note>
+        <note category="location">src/app/shared/access/token-form.ts:568</note>
       </notes>
       <segment>
         <source>Never expires</source>
@@ -79786,7 +79786,7 @@
     </unit>
     <unit id="ollama-key.err.taken">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:607</note>
+        <note category="location">src/app/shared/access/token-form.ts:612</note>
       </notes>
       <segment>
         <source>This key is registered already. A server&apos;s key belongs to one user; remove it there first.</source>
@@ -79794,7 +79794,7 @@
     </unit>
     <unit id="token-form.err.description">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:654</note>
+        <note category="location">src/app/shared/access/token-form.ts:659</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -79802,7 +79802,7 @@
     </unit>
     <unit id="token-form.err.name">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:659</note>
+        <note category="location">src/app/shared/access/token-form.ts:664</note>
       </notes>
       <segment>
         <source>Enter the name of the system: lower-case letters, digits and -, for example nightly-mirror.</source>
@@ -79810,7 +79810,7 @@
     </unit>
     <unit id="token-form.err.date">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:663</note>
+        <note category="location">src/app/shared/access/token-form.ts:668</note>
       </notes>
       <segment>
         <source>Pick the expiry date.</source>
@@ -79818,7 +79818,7 @@
     </unit>
     <unit id="token-form.err.repositories">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:668</note>
+        <note category="location">src/app/shared/access/token-form.ts:673</note>
       </notes>
       <segment>
         <source>Name at least one repository.</source>
@@ -79826,7 +79826,7 @@
     </unit>
     <unit id="token-form.err.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-form.ts:671</note>
+        <note category="location">src/app/shared/access/token-form.ts:676</note>
       </notes>
       <segment>
         <source>Choose at least one action.</source>

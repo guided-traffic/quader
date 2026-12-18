@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci"
@@ -17,22 +18,24 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// wholeIndexSource is the decision point's snapshot of two repositories of the project it: one of a format whose clients need an
-// index of the whole repository, as Debian's, and one of a format whose clients do not.
+// wholeIndexSource is the decision point's snapshot of three repositories of the project it: two of a format whose clients need an
+// index of the whole repository, as Debian's, apt-local internal (every signed-in user reads it) and apt-secret private (nobody
+// but its members, of which there are none), and one of a format whose clients do not.
 type wholeIndexSource struct{}
 
 func (wholeIndexSource) Snapshot(context.Context) (*authz.Snapshot, error) {
-	repo := func(id int64, key, format string) q.AuthzBuildRepositoriesRow {
+	repo := func(id int64, key, format, level string) q.AuthzBuildRepositoriesRow {
 		return q.AuthzBuildRepositoriesRow{
 			ID: id, Key: key, Class: "local", Format: format, ProjectID: "p1", ProjectKey: "it",
-			VisibilityArtifacts: "private", VisibilityWiki: "private",
+			VisibilityArtifacts: level, VisibilityWiki: "private",
 		}
 	}
 	return &authz.Snapshot{Started: time.Now(), Repositories: []q.AuthzBuildRepositoriesRow{
-		repo(1, "apt-local", "aptfmt"), repo(2, "files-local", "pathfmt"),
+		repo(1, "apt-local", "aptfmt", "internal"), repo(2, "files-local", "pathfmt", "private"), repo(3, "apt-secret", "aptfmt", "private"),
 	}}, nil
 }
 
@@ -67,12 +70,16 @@ func wholeIndexServer(t *testing.T) *Server {
 // index (Q-AUTHZ-459), and the answer of a CI mapping's save carries it after the save's own warnings at each such inline grant,
 // its selectors read in the mapping's project. Elements and grants that read the repository whole, read another format or name
 // paths are not warned; a scope without any answers an empty list. The token form asks the same of a scope before the token
-// exists, and the answer of validate-token-scope carries the same warning. Unit, a decision point of two repositories, milliseconds.
+// exists, and the answer of validate-token-scope carries the same warning; both count only the repositories the token's owner may
+// read (Q-AUTHZ-461), so a Debian repository the caller may not read answers as one that does not exist, and another's account is
+// asked only by who may issue its tokens. Unit, a decision point of three repositories, milliseconds.
 func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning(t *testing.T) {
 	s := wholeIndexServer(t)
 	read := []string{"read"}
+	mia := httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u-mia", Name: "mia"}
+	miaSubject := authz.Subject{Kind: principal.KindUser, ID: mia.ID, Name: mia.Name}
 	t.Run("R-AUTH-024 a token scope", func(t *testing.T) {
-		got := s.scopeWarnings(scope.Scope{Repositories: []scope.Grant{
+		got := s.scopeWarnings(t.Context(), &miaSubject, scope.Scope{Repositories: []scope.Grant{
 			{Repositories: []string{"it/apt-local"}, Actions: read},
 			{Repositories: []string{"it/files-local"}, Packages: scope.Patterns{Include: []string{"acme-*"}}, Actions: read},
 			{Repositories: []string{"it/*"}, Packages: scope.Patterns{Exclude: []string{"secret-*"}}, Actions: read},
@@ -80,15 +87,20 @@ func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWar
 		if len(got) != 1 || got[0].Code != gen.TokenWarningCodePackagePatternsHideIndex || got[0].Pointer != "/scope/repositories/2" || got[0].Detail == "" {
 			t.Fatalf("warnings %+v, want one at /scope/repositories/2", got)
 		}
-		if got := s.scopeWarnings(scope.Default()); got == nil || len(got) != 0 {
+		if got := s.scopeWarnings(t.Context(), &miaSubject, scope.Default()); got == nil || len(got) != 0 {
 			t.Fatalf("an inheriting scope: %#v, want an empty list", got)
+		}
+		narrowed := scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/apt-local"}, Packages: scope.Patterns{Include: []string{"acme-*"}}, Actions: read}}}
+		if got := s.scopeWarnings(t.Context(), nil, narrowed); got == nil || len(got) != 0 {
+			t.Fatalf("an owner that could not be resolved: %#v, want an empty list", got)
 		}
 	})
 	t.Run("R-AUTH-024 a token scope asked before the token exists", func(t *testing.T) {
 		ask := func(body string) gen.TokenScopeValidation {
 			t.Helper()
 			w := httptest.NewRecorder()
-			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/authz/validate-token-scope", strings.NewReader(body))
+			r := httptest.NewRequestWithContext(httpcaller.WithPrincipal(t.Context(), mia), http.MethodPost, "/api/v1/authz/validate-token-scope",
+				strings.NewReader(body))
 			r.Header.Set("Content-Type", "application/json")
 			s.ValidateTokenScope(w, r)
 			var out gen.TokenScopeValidation
@@ -97,15 +109,30 @@ func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWar
 			}
 			return out
 		}
-		got := ask(`{"repositories":[{"repositories":["it/files-local"],"actions":["read"]},` +
-			`{"repositories":["it/apt-local"],"packages":{"include":["acme-*"]},"actions":["read"]}]}`).Warnings
+		got := ask(`{"scope":{"repositories":[{"repositories":["it/files-local"],"actions":["read"]},` +
+			`{"repositories":["it/apt-local"],"packages":{"include":["acme-*"]},"actions":["read"]}]}}`).Warnings
 		if len(got) != 1 || got[0].Code != gen.TokenWarningCodePackagePatternsHideIndex || got[0].Pointer != "/scope/repositories/1" {
 			t.Fatalf("warnings %+v, want one at /scope/repositories/1", got)
 		}
-		for _, body := range []string{`{"inherit":true}`, `{"repositories":[{"repositories":["it/apt-local"],"actions":["read"]}]}`} {
+		for _, body := range []string{
+			`{"scope":{"inherit":true}}`,
+			`{"scope":{"repositories":[{"repositories":["it/apt-local"],"actions":["read"]}]}}`,
+			// Q-AUTHZ-461: a Debian repository the caller may not read answers as a selector that matches nothing.
+			`{"scope":{"repositories":[{"repositories":["it/apt-secret"],"packages":{"include":["acme-*"]},"actions":["read"]}]}}`,
+			`{"scope":{"repositories":[{"repositories":["it/no-such-repository"],"packages":{"include":["acme-*"]},"actions":["read"]}]}}`,
+		} {
 			if got := ask(body).Warnings; len(got) != 0 {
 				t.Fatalf("%s: warnings %+v, want none", body, got)
 			}
+		}
+		// A service account's reads are counted only for a caller who may issue its technical tokens: the 403 of the create.
+		w := httptest.NewRecorder()
+		r := httptest.NewRequestWithContext(httpcaller.WithPrincipal(t.Context(), mia), http.MethodPost, "/api/v1/authz/validate-token-scope",
+			strings.NewReader(`{"scope":{"inherit":true},"account":{"name":"nightly-mirror"}}`))
+		r.Header.Set("Content-Type", "application/json")
+		s.ValidateTokenScope(w, r)
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("a caller who issues no technical token of the account: %d %s, want 403", w.Code, w.Body)
 		}
 	})
 	t.Run("R-CI-013 a CI mapping's inline grants", func(t *testing.T) {
