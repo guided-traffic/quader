@@ -4017,8 +4017,8 @@ when all of these hold for the grant:
 | Grant | Where the warning stands | Covered repositories |
 |---|---|---|
 | A policy | `warnings` of the validation and of a save (R-AUTHZ-021); the policy editor's preview | its selectors' coverage |
-| A token scope's element | `warnings` of the answer of a token's create or rotation, at `/scope/repositories/<i>` and of `validate-token-scope`, which the token form asks while the scope is filled in ([Q-AUTHZ-459](#q-authz-459--a-token-scopes-warnings-stand-in-its-form-and-in-the-answer-of-its-create)); under the form's scope before **Create**, beside the value shown once, and under the access a device asks for on a command-line login's page | the decision point's index, instance context, only what the token's owner may read ([Q-AUTHZ-461](#q-authz-461--a-token-scopes-warning-counts-only-what-the-tokens-owner-may-read)) |
-| A CI mapping's inline grant | `warnings` of the answer of a save (R-CI-010), at `/grants/inline/<i>/packages`, after the save's own; the mapping editor's warnings | the decision point's index, in the project of a project mapping; a template covers nothing before the exchange |
+| A token scope's element | `warnings` of the answer of a token's create or rotation, at `/scope/repositories/<i>` and of `validate-token-scope`, which the token form asks while the scope is filled in ([Q-AUTHZ-459](#q-authz-459--a-token-scopes-warnings-stand-in-its-form-and-in-the-answer-of-its-create)); under the form's scope before **Create**, beside the value shown once, and under the access a device asks for on a command-line login's page | the decision point's index, instance context, only what the token's owner may read ([Q-AUTHZ-461](#q-authz-461--the-warning-of-a-token-scope-or-a-ci-mapping-counts-only-what-its-owner-or-saver-may-read)) |
+| A CI mapping's inline grant | `warnings` of the answer of a save (R-CI-010), at `/grants/inline/<i>/packages`, after the save's own; the mapping editor's warnings | the decision point's index, in the project of a project mapping, only what the saver may read ([Q-AUTHZ-461](#q-authz-461--the-warning-of-a-token-scope-or-a-ci-mapping-counts-only-what-its-owner-or-saver-may-read)); a template covers nothing before the exchange |
 
 The warning never blocks. Each screen and the Terraform provider (a policy by its code, a CI mapping by the server's sentence) say in one
 sentence that the clients get no index and what serves such readers: a repository they read whole or, for RPM, an endpoint whose
@@ -4029,7 +4029,7 @@ Cargo, an Ansible remote, Q-AUTHZ-456) is not warned.
 [catalog.go](../../internal/formats/catalog/catalog.go), the sentence in
 [policy-model.ts](../../web/src/app/features/permissions/policy-model.ts) and [policy.go](../../internal/tfprovider/policy.go).
 *Built on 2026-12-18 (package NAME-WARN):* the rule moved to [index_warning.go](../../internal/authz/index_warning.go) with
-`Engine.HidesIndex` for a grant named by selector text; `scopeWarnings` in [tokens_api.go](../../internal/api/v1/tokens_api.go) and
+`Engine.HidesIndexFor` for a grant named by selector text; `scopeWarnings` in [tokens_api.go](../../internal/api/v1/tokens_api.go) and
 `savedMappingOut` in [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go); the sentences in
 [token-secret.ts](../../web/src/app/shared/access/token-secret.ts) and [ci-common.ts](../../web/src/app/features/ci/ci-common.ts);
 `ValidateTokenScope` in [tokens_api.go](../../internal/api/v1/tokens_api.go), asked by
@@ -4053,7 +4053,7 @@ Acceptance criteria:
   `TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning` (the token's answer at the element; the answer
   of `validate-token-scope` on the wire, none for an inheriting scope or a whole read, none for a Debian repository the caller may
   not read, as for one that does not exist, and the `403` of the create for another's account; the mapping's answer after the save's
-  warnings, at the grant).
+  warnings, at the grant; none for a grant on a Debian repository the saver may not read, which the administrator is warned of).
 - Unit ([whole_index_test.go](../../internal/formats/all/whole_index_test.go), milliseconds):
   `TestR_AUTHZ_045_TheFormatsWhoseClientsNeedAWholeIndex` (exactly `apk`, `deb` and `rpm` set the fact).
 - Web unit ([policy-editor.spec.ts](../../web/src/app/features/permissions/policy-editor.spec.ts),
@@ -9053,25 +9053,26 @@ policy's rule?
 **Choice:** (a) and (b). (b) shows the warning where the scope is chosen; (a) keeps it for a script and for a rotation, which no form
 precedes. (b) is a check beside `validate-policy`, not a `dryRun` of the create (e): the create needs a recent sign-in and an
 Idempotency-Key, and a check asked on every pause in typing needs neither. Both answer from `scopeWarnings`, so the form and the
-create cannot disagree. The rule is `hidesIndex` once ([index_warning.go](../../internal/authz/index_warning.go)); `Engine.HidesIndex`
+create cannot disagree. The rule is `hidesIndex` once ([index_warning.go](../../internal/authz/index_warning.go)); `Engine.HidesIndexFor`
 reads a selector text in its context over the replica's index, and a policy asks it over its validation's coverage. A scope that names
 a repository whole in another element is still warned at the element that narrows: per grant, as a policy is warned per policy
 (Q-AUTHZ-458). The answer names no repository, only the element. An Ollama key, whose client reads models only, carries no warnings;
 a command-line login's page shows the warnings of the scope a device asks for, which its approver cannot narrow, only deny.
-Whose reads the warning counts is [Q-AUTHZ-461](#q-authz-461--a-token-scopes-warning-counts-only-what-the-tokens-owner-may-read).
+Whose reads the warning counts is [Q-AUTHZ-461](#q-authz-461--the-warning-of-a-token-scope-or-a-ci-mapping-counts-only-what-its-owner-or-saver-may-read).
 **Applied in the spec:** R-AUTHZ-045, the API's `TokenWarning`, `TokenScopeValidation` and `CiWarning`, H-4174 of
 [permissions.md](../security/permissions.md).
 
-### Q-AUTHZ-461 · A token scope's warning counts only what the token's owner may read
+### Q-AUTHZ-461 · The warning of a token scope or a CI mapping counts only what its owner or saver may read
 
 Status: **Decided by the planner of the package on 2026-12-18** (package NAME-WARN, R-AUTHZ-045, Q-AUTHZ-459) — selected from the
 options below; it stands until the owner objects. `validate-token-scope` answers any signed-in caller, and the rule covers every
 repository a selector names in the installed index. A caller could ask about `web/apt-*` with a package pattern and learn from the
-warning that a Debian repository it may not read exists. Whose reads does the warning count?
+warning that a Debian repository it may not read exists; a holder of `ci:write` could learn the same from a mapping's save. Whose
+reads does the warning count?
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The token's owner's: the caller for a personal token and a command-line login's approver, the service account for its technical token, decided by the decision point's read check over the covered repositories at once (chosen)** | The answer tells nothing the owner could not list; a token reads no repository its owner may not, so nothing is lost; check, create, rotate and the login page answer alike | A read check per question; the form names the account it issues for |
+| **(a) The token's owner's: the caller for a personal token and a command-line login's approver, the service account for its technical token; a CI mapping's saver; decided by the decision point's read check over the covered repositories at once (chosen)** | The answer tells nothing the owner or the saver could not list; a token reads no repository its owner may not, so nothing is lost; check, create, rotate, the login page and a mapping's save answer alike | A read check per question; the form names the account it issues for |
 | (b) The caller's, always | No account in the question | An administrator filling an account's form is warned of repositories the account never reads |
 | (c) No warning from the check, only from the create | No new disclosure by the check | The create answers the same bit; the warning before **Create** is gone (Q-AUTHZ-459 (b)) |
 | (d) As before, every covered repository | Simplest | One bit per question about any repository, for free |
@@ -9082,8 +9083,10 @@ exposure ceiling, since the token is not bound to the endpoint that asks; the sc
 as it narrows the token derived under it (R-AUTH-027). A repository the owner may not read answers as a selector that matches
 nothing. The owner is the caller where it owns the token, else the principal as it would authenticate now (`WhoResolver`); one that
 cannot be resolved is warned of nothing. A check that names `account` is answered only to a caller who may issue that account's
-technical tokens, with the create's `403`. A CI mapping's inline grant is outside this choice: its save answers a holder of
-`ci:write` or an Owner of the mapping's project, and its warning still counts every repository the grant covers. **Applied in the spec:** R-AUTHZ-045, `TokenScopeCheck`, H-4174 of [permissions.md](../security/permissions.md).
+technical tokens, with the create's `403`. A CI mapping's save counts the repositories its saver may read, a holder of `ci:write`
+or an Owner of the mapping's project, in the same way: a mapping's grants are frozen into CI tokens that no person owns, so the
+saver is who could learn from the answer, and a grant on a repository the saver may not read is answered as one on a repository
+that does not exist. **Applied in the spec:** R-AUTHZ-045, `TokenScopeCheck`, H-4174 of [permissions.md](../security/permissions.md).
 
 ## What this does not cover
 

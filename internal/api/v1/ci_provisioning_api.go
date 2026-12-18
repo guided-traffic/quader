@@ -95,7 +95,7 @@ func (s *Server) PutCiProvisioning(w http.ResponseWriter, r *http.Request, issue
 		w.Header().Set("Location", provisioningHref(r, issuer, name))
 	}
 	SetETag(w, res.Mapping.Version, "")
-	writeJSON(w, r, status, s.savedMappingOut(res))
+	writeJSON(w, r, status, s.savedMappingOut(r.Context(), caller(r), res))
 }
 
 // DeleteCiProvisioning implements DELETE /api/v1/ci/issuers/{issuer}/provisioning/{name}.

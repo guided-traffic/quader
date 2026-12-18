@@ -23,8 +23,8 @@ import (
 )
 
 // wholeIndexSource is the decision point's snapshot of three repositories of the project it: two of a format whose clients need an
-// index of the whole repository, as Debian's, apt-local internal (every signed-in user reads it) and apt-secret private (nobody
-// but its members, of which there are none), and one of a format whose clients do not.
+// index of the whole repository, as Debian's, apt-local internal (every signed-in user reads it) and apt-secret private (only the
+// administrator u-root reads it), and one of a format whose clients do not.
 type wholeIndexSource struct{}
 
 func (wholeIndexSource) Snapshot(context.Context) (*authz.Snapshot, error) {
@@ -36,7 +36,7 @@ func (wholeIndexSource) Snapshot(context.Context) (*authz.Snapshot, error) {
 	}
 	return &authz.Snapshot{Started: time.Now(), Repositories: []q.AuthzBuildRepositoriesRow{
 		repo(1, "apt-local", "aptfmt", "internal"), repo(2, "files-local", "pathfmt", "private"), repo(3, "apt-secret", "aptfmt", "private"),
-	}}, nil
+	}, Bindings: []q.AuthzBuildBindingsRow{{Role: "admin", PrincipalID: "u-root"}}}, nil
 }
 
 func (wholeIndexSource) Epochs(context.Context) (authz.Label, error) { return authz.Label{}, nil }
@@ -72,7 +72,8 @@ func wholeIndexServer(t *testing.T) *Server {
 // paths are not warned; a scope without any answers an empty list. The token form asks the same of a scope before the token
 // exists, and the answer of validate-token-scope carries the same warning; both count only the repositories the token's owner may
 // read (Q-AUTHZ-461), so a Debian repository the caller may not read answers as one that does not exist, and another's account is
-// asked only by who may issue its tokens. Unit, a decision point of three repositories, milliseconds.
+// asked only by who may issue its tokens. A mapping's save counts only what its saver may read in the same way. Unit, a decision
+// point of three repositories and one role binding, milliseconds.
 func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning(t *testing.T) {
 	s := wholeIndexServer(t)
 	read := []string{"read"}
@@ -142,7 +143,7 @@ func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWar
 			{Repositories: []string{"apt-local"}, Packages: &claims.PatternSet{Include: []string{"acme-*"}}, Actions: []claims.Action{claims.Read}},
 			{Repositories: []string{"files-local"}, Packages: &claims.PatternSet{Include: []string{"acme-*"}}, Actions: []claims.Action{claims.Read}},
 		}}}, Warnings: []claims.Warning{own}}
-		out := s.savedMappingOut(res)
+		out := s.savedMappingOut(t.Context(), miaSubject, res)
 		if out.Warnings == nil || len(*out.Warnings) != 2 {
 			t.Fatalf("warnings %+v", out.Warnings)
 		}
@@ -151,6 +152,19 @@ func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWar
 		}
 		if len(res.Warnings) != 1 {
 			t.Fatalf("the save's warnings were changed: %+v", res.Warnings)
+		}
+		// Q-AUTHZ-461: a grant on a Debian repository the saver may not read is answered as one on a repository that does not
+		// exist; the administrator, who reads it, is warned.
+		secret := ci.MappingResult{Mapping: ci.Mapping{Grants: claims.Spec{Inline: []claims.InlineGrant{
+			{Repositories: []string{"it/apt-secret"}, Packages: &claims.PatternSet{Include: []string{"acme-*"}}, Actions: []claims.Action{claims.Read}},
+		}}}}
+		if out := s.savedMappingOut(t.Context(), miaSubject, secret); out.Warnings != nil && len(*out.Warnings) != 0 {
+			t.Fatalf("a saver who may not read apt-secret: warnings %+v, want none", *out.Warnings)
+		}
+		root := authz.Subject{Kind: principal.KindUser, ID: "u-root", Name: "root"}
+		if out := s.savedMappingOut(t.Context(), root, secret); out.Warnings == nil || len(*out.Warnings) != 1 ||
+			(*out.Warnings)[0].Code != reason.WarnPackagePatternsHideIndex || (*out.Warnings)[0].Pointer != "/grants/inline/0/packages" {
+			t.Fatalf("the administrator: warnings %+v, want package_patterns_hide_index at /grants/inline/0/packages", out.Warnings)
 		}
 	})
 }

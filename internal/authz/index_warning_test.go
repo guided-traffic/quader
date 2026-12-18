@@ -72,7 +72,10 @@ func TestR_AUTHZ_045_APackagePatternThatHidesAWholeIndexIsWarned(t *testing.T) {
 // repositories, milliseconds.
 func TestR_AUTHZ_045_ATokenScopeAndACIInlineGrantThatHideAWholeIndexAreWarned(t *testing.T) {
 	e := newTestEngine(t, newFixture().repo("apt-local", "local", "apt", "").repo("npm-local", "local", "npm", "").
-		repo("apt-all", "virtual", "apt", `{"virtual":{"members":["apt-local"]}}`), nil)
+		repo("apt-all", "virtual", "apt", `{"virtual":{"members":["apt-local"]}}`).
+		policy(policyDef{name: "alice-all", selectors: []string{"@any"}, entries: map[string][]string{idAlice: {"read"}}}), nil)
+	// An owner who reads every repository: what the owner may read is TestR_AUTHZ_045_ATokenScopeIsWarnedOnlyOfARepositoryItsOwnerMayRead.
+	alice := userSub(idAlice, "alice")
 	apt := []string{inst("apt-local")}
 	acme := PatternLists{Include: []string{"acme-*"}}
 	for _, tc := range []struct {
@@ -96,8 +99,8 @@ func TestR_AUTHZ_045_ATokenScopeAndACIInlineGrantThatHideAWholeIndexAreWarned(t 
 		{"a bare key in the instance context", instanceContext, []string{"apt-local"}, acme, []string{"read"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := e.HidesIndex(tc.in, tc.selectors, tc.packages, tc.actions); got != tc.want {
-				t.Fatalf("HidesIndex = %v, want %v", got, tc.want)
+			if got := e.HidesIndexFor(t.Context(), alice, tc.in, tc.selectors, tc.packages, tc.actions); got != tc.want {
+				t.Fatalf("HidesIndexFor = %v, want %v", got, tc.want)
 			}
 		})
 	}

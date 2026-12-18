@@ -9,8 +9,8 @@ import (
 )
 
 // hidesIndex is the rule of R-AUTHZ-045 for one grant: it narrows a read by package (narrowsReadByPackage) on a repository whose
-// clients need an index of the whole repository (wholeIndexRepos). A policy (policyHidesIndex), a token scope's element and a CI
-// mapping's inline grant (Engine.HidesIndex, Engine.HidesIndexFor, Q-AUTHZ-459) ask it.
+// clients need an index of the whole repository (wholeIndexRepos). A policy asks it (policyHidesIndex); a token scope's element and
+// a CI mapping's inline grant ask its two halves through Engine.HidesIndexFor (Q-AUTHZ-459).
 func hidesIndex(packages PatternLists, acts ActionSet, covered []repoView, reg *catalog.Registry) bool {
 	return narrowsReadByPackage(packages, acts) && len(wholeIndexRepos(covered, reg)) > 0
 }
@@ -49,23 +49,14 @@ func (e *Engine) coveredOn(idx *Index, in qname.Context, selectors []string) []r
 	return covered
 }
 
-// HidesIndex reports whether a grant its writer names by selector text, a CI mapping's inline grant, leaves the clients of a
-// repository it covers without their index (R-AUTHZ-045): hidesIndex over the repositories of the installed index that the
-// selectors, read in the context in, cover. actions are the grant's action names; a name that is no action reads nothing.
-func (e *Engine) HidesIndex(in qname.Context, selectors []string, packages PatternLists, actions []string) bool {
-	idx := e.Index()
-	if idx == nil {
-		return false
-	}
-	acts, _ := ParseActions(actions)
-	return hidesIndex(packages, acts, e.coveredOn(idx, in, selectors), e.o.Formats)
-}
-
-// HidesIndexFor is HidesIndex for a token scope's element, counting only the repositories its owner may read (Q-AUTHZ-461): the
-// answer would otherwise tell a caller that a Debian, RPM or apk repository it may not read exists. A repository the owner may not
-// read is as one the selectors do not cover. The read is the decision point's own, at repository level, without an endpoint's
-// exposure ceiling, since the token is not bound to the endpoint that asks; one derivation of the owner decides every candidate
-// (ReadableOn).
+// HidesIndexFor reports whether a grant its writer names by selector text, a token scope's element or a CI mapping's inline grant,
+// leaves the clients of a repository it covers without their index (R-AUTHZ-045, Q-AUTHZ-459): hidesIndex over the repositories of
+// the installed index that the selectors, read in the context in, cover, counting only those owner may read (Q-AUTHZ-461), the
+// token's owner or the mapping's saver. The answer would otherwise tell a caller that a Debian, RPM or apk repository it may not read
+// exists; a repository owner may not read is as one the selectors do not cover. The read is the decision point's own, at repository
+// level, without an endpoint's exposure ceiling, since neither the token nor the mapping is bound to the endpoint that asks; one
+// derivation of owner decides every candidate (ReadableOn). actions are the grant's action names; a name that is no action reads
+// nothing.
 func (e *Engine) HidesIndexFor(ctx context.Context, owner Subject, in qname.Context, selectors []string, packages PatternLists, actions []string) bool {
 	idx := e.Index()
 	if idx == nil {

@@ -270,8 +270,8 @@ Warnings (`path_patterns_on_package_format`, `selector_matches_nothing`, `anonym
 | Writer | Asks | Covered repositories |
 |---|---|---|
 | A policy | `policyHidesIndex` in `warningsFor` | the validation's repository list |
-| A token scope's element | `Engine.HidesIndex` from `scopeWarnings` ([tokens_api.go](../../internal/api/v1/tokens_api.go)), on create and rotate and in `validateTokenScope`, which the token form asks while the scope is filled in; `Engine.HidesIndexFor` with the owner from `tokenOwner` | the replica's index, instance context, only what the owner may read (`ReadableOn`, Q-AUTHZ-461) |
-| A CI mapping's inline grant | `Engine.HidesIndex` from `savedMappingOut` ([ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go)) | the replica's index, the mapping's project |
+| A token scope's element | `Engine.HidesIndexFor` from `scopeWarnings` ([tokens_api.go](../../internal/api/v1/tokens_api.go)), on create and rotate and in `validateTokenScope`, which the token form asks while the scope is filled in, with the owner from `tokenOwner` | the replica's index, instance context, only what the owner may read (`ReadableOn`, Q-AUTHZ-461) |
+| A CI mapping's inline grant | `Engine.HidesIndexFor` from `savedMappingOut` ([ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go)), with the saver | the replica's index, the mapping's project, only what the saver may read (`ReadableOn`, Q-AUTHZ-461) |
 
 Every write does, in one transaction: the row changes, `Changes.Notify("authz", …)` with a payload that names the type and
 the ID of the object (never a grant), and the audit event. `authz.policy.updated`, `.deleted` and `authz.role.unbound` carry a

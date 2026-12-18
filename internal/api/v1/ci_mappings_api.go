@@ -244,8 +244,9 @@ type ciMappingOut struct {
 // savedMappingOut is the answer of a save: mappingOut with the save's warnings and, after them, package_patterns_hide_index for
 // each inline grant that narrows by package the read of a repository whose clients need an index of the whole repository
 // (R-AUTHZ-045, Q-AUTHZ-459), as the policy's validation decides it. The selectors are read in the project of a project mapping,
-// else in the instance context, over the installed index; a template covers nothing here.
-func (s *Server) savedMappingOut(res ci.MappingResult) ciMappingOut {
+// else in the instance context, over the installed index; a template covers nothing here. Only the repositories the saver may read
+// count (Q-AUTHZ-461): the answer tells a holder of ci:write nothing of a repository hidden from it.
+func (s *Server) savedMappingOut(ctx context.Context, saver authz.Subject, res ci.MappingResult) ciMappingOut {
 	warnings := slices.Clone(res.Warnings)
 	if e := s.o.Authz.Engine; e != nil {
 		in := qname.Context{Project: res.Mapping.Project}
@@ -257,7 +258,7 @@ func (s *Server) savedMappingOut(res ci.MappingResult) ciMappingOut {
 			for j, a := range g.Actions {
 				actions[j] = string(a)
 			}
-			if e.HidesIndex(in, g.Repositories, authz.PatternLists{Include: g.Packages.Include, Exclude: g.Packages.Exclude}, actions) {
+			if e.HidesIndexFor(ctx, saver, in, g.Repositories, authz.PatternLists{Include: g.Packages.Include, Exclude: g.Packages.Exclude}, actions) {
 				warnings = append(warnings, claims.Warning{
 					Code: reason.WarnPackagePatternsHideIndex, Pointer: "/grants/inline/" + strconv.Itoa(i) + "/packages",
 					Detail: "the grant narrows by package the read of a Debian, RPM or apk repository: APT, dnf and apk get no index of it " +
@@ -412,7 +413,7 @@ func (s *Server) mappingCreate(r *http.Request, create func(ctx context.Context,
 		if err != nil {
 			return Outcome{}, err
 		}
-		out := s.savedMappingOut(res)
+		out := s.savedMappingOut(ctx, actor, res)
 		// The create has not committed: its marker is read in its transaction (R-TFP-013).
 		if out.ManagedBy, err = markerInTx(ctx, tx, managed.CIMapping(res.Mapping.ID)); err != nil {
 			return Outcome{}, err
@@ -465,7 +466,7 @@ func (s *Server) writeMapping(w http.ResponseWriter, r *http.Request, m ci.Mappi
 
 // writeMappingSave answers the save of a mapping with its marker, read after the commit (R-TFP-013).
 func (s *Server) writeMappingSave(w http.ResponseWriter, r *http.Request, res ci.MappingResult) {
-	out := s.savedMappingOut(res)
+	out := s.savedMappingOut(r.Context(), caller(r), res)
 	out.ManagedBy = s.markerAfterWrite(r, managed.CIMapping(res.Mapping.ID))
 	SetETag(w, res.Mapping.Version, "")
 	writeJSON(w, r, http.StatusOK, out)
