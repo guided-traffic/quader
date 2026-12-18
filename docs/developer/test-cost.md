@@ -1562,16 +1562,16 @@ measured: the four moved tests and the longer wrong-digest test on a runner.
 The budget a new format's phase states its own numbers against (CLAUDE.md, "Say what it costs"): the five formats with clients today,
 read once from the records of the pipeline. A format's phase writes its row here; a tier above today's largest says why.
 
-| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | RPM | apk | Source |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | 14.6 | 21 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
-| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | 0.28 | 0.5 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
-| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | 58 [I] | 46 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
-| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 10 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
-| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | not counted | – | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
-| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | not counted | – | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
-| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | 133,082 | – | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
-| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 11 [I] | 10 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | RPM | apk | conda | Source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | 14.6 | 21 | 15 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
+| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | 0.28 | 0.5 | 2.0 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
+| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | 58 [I] | 46 | 13 to 22 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 10 [I] | 9 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | not counted | – | not counted | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
+| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | not counted | – | not counted | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
+| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | 133,082 | – | 112,120 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 11 [I] | 10 [I] | 10 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
 
 The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
 marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
@@ -1617,6 +1617,15 @@ leaves 14.6, `version`'s 200 pairs 3.8 of them), the kit's run of `TestR_APK_001
 [apk.md](apk.md#tests)), `apkremote` 23.7 s and `apkvirtual` 8.3 s. Its leg and its nightly set are `format-maven`'s estimate, the leg of
 the same shape, until a run on `main` writes their own; locally the set's step took 72 s on a running cluster
 ([section 52](#52-what-the-apk-formats-e2e-leg-adds-apk-10-2026-12-18)). Its render rows are not counted here.
+
+The conda column (CONDA-13, 2026-12-18) is not in the mean either, measured on the development machine (`darwin/arm64`, at a load average
+of 30 to 40 beside other sessions' clusters and stacks) [V]: the unit seconds of `go test -race -cover ./internal/formats/conda/...
+./internal/formatdata/conda` (the format 8.3, its leaves 5.6, the data port 1.5), the kit's run of `TestR_CONDA_001_R_CONDA_002_Conformance`
+at that load, the areas `condalocal`, `condaremote` and `condavirtual` as [conda.md](conda.md#tests) records their earlier local runs (13 to 22 s together;
+this change's run at a load average of 40 took 42.3, 95.8 and 9.8 s), and the pair of the manual's setup shot. Its leg and its
+nightly set are derived [I] until a run on `main` writes their own; locally the set's step took 65 and 103 s on a running cluster
+([section 53](#53-what-the-conda-formats-e2e-leg-adds-conda-13-2026-12-18)). Its render tests were not counted: the worktree had no
+`web/node_modules` for `playwright test --list`.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
 seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
@@ -2723,3 +2732,23 @@ With 25 formats the cost stays a constant of the format's own: one leg started b
 no other leg loads, and one job in the nightly's lane that ended first. The integration areas `apkremote` and `apkvirtual` took 23.7 and 8.3 s
 with the stub's `NewFor` [V], unchanged in what they test. Not measured: the leg on an amd64 runner, where the OpenWrt pod runs the
 `x86-64` image.
+
+## 53. What the conda format's e2e leg adds (CONDA-13, 2026-12-18)
+
+The format's leg with one client image (conda and mamba of Miniforge, pixi), the conda channel test upstream in the cluster and the
+nightly's `format-conda`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, at a load
+average of 24 to 40 beside other sessions' clusters and stacks) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; three push cases (conda's stub, e2e test, clients and manifests start `conda`; its settings and a migration in the shared packages start `conda`; pixi's pin starts `conda`) and one screens case; its job and its minutes in the lanes | the package 22.7 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| e2e, set `conda` | `TestR_CONDA_025_CondaClients` (the pins, the empty `.condarc`, both CA bundles), `TestR_CONDA_025_FiveClientCases` (the five cases of R-CONDA-025) | go test 11.7 and 28.8 s in two runs in a row (the smoke test 1.0 and 5.7 s; the installation and the upload 1.8 and 5.8 s; the cases 0.8 to 7.8 s); the step 65 and 103 s on a running cluster, 89 s with the driver, the stub and the client image built from the cache and loaded first [V] | `acme-hello` of 1,138 bytes, the stub's two packages of 1,110 bytes, indexes and shards under 1 KiB | no other leg: `e2e (conda)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 4 min 0 s [V]; in CI about 9 runner minutes [I: `e2e (pypi)`'s 7.2 minutes, the leg of the same shape, and a minute more for loading an image of 669 MB] | the client image | a push that changes the format: about 9 runner minutes [I] |
+| Client image | `quader-e2e-condaclients-miniforge`: Miniforge's image with pixi's archive fetched and checked, the forwarder and the entrypoint | 40 s, the base present [V]; in CI only when the key of the set `conda` changes [I] | 669 MB on `linux/arm64` [V] | the job `clients images`, row `conda`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-condastub`: the stub as its own process | 2 to 10 s to build with the cache [V], built by `e2e.sh` in the leg | 10.3 MB | `e2e (conda)` only |
+| Nightly, `format-conda` | the same leg in lane 2 after `format-apk`: lanes 2 and 3 both ended at 189 minutes, and lane 2's hold 10 minutes not yet measured against lane 3's 23 | 10 min [I] in `nightlyMinutes` | as above | lane 2: 189 to 199 minutes, still below lane 1's 260 |
+
+With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
+and one job in the nightly's lane that ended first. The packages of the stub and of the set carry `info/paths.json` (`condatest.Spec.Paths`),
+about 130 bytes each; every other test's packages are unchanged, byte for byte. Not measured: the leg on an amd64 runner, where pixi's
+`x86_64` archive is unpacked.

@@ -16771,10 +16771,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-66 questions on [spec/formats/conda.md](spec/formats/conda.md).
+68 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 66 questions</summary>
+<summary>Q-CONDA: 68 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16844,6 +16844,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-65](spec/formats/conda.md#q-conda-65--an-unverified-file-carries-a-badge-under-its-name) | An unverified file carries a badge under its name | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it | — |
 | [Q-CONDA-66](spec/formats/conda.md#q-conda-66--a-versions-depends-name-the-shared-entries-once-and-each-builds-own-after-them) | A version's depends name the shared entries once and each build's own after them | Decided by the development agent on 2026-12-18 (package FIX-4) | (a) One plain list where every file names the same; else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build | — |
 | [Q-CONDA-68](spec/formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere) | A caller whose read depends on the name fills a remote's indexes and shards when it may fill the remote anywhere | Decided by the development agent on 2026-12-18 (package CONDA-14, the owner's "H-4111 einplanen" of 2026-12-17) | (a) For a caller with a filter, the check of a path in no package is asked on the repository, the coordinate of "anywhere in this repository" (R-AUTHZ-005, [Q-API-549](spec/api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)); a package file stays decided on its name | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
+| [Q-CONDA-71](spec/formats/conda.md#q-conda-71--the-mamba-case-cuts-the-snippets-mirrored_channels) | The mamba case cuts the snippet's `mirrored_channels` | Decided by the development agent on 2026-12-18 (package CONDA-13) | (a) The case runs the snippets as rendered, cuts the block after holding that it is there, and the gap is H-4169 | — |
+| [Q-CONDA-72](spec/formats/conda.md#q-conda-72--the-e2e-set-publishes-by-the-tests-put-not-by-curl-in-the-pod) | The e2e set publishes by the test's `PUT`, not by `curl` in the pod | Decided by the development agent on 2026-12-18 (package CONDA-13) | (a) The test sends the snippet's request, a `PUT` of the file with the token as Basic's password through the virtual | — |
 
 </details>
 

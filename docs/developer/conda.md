@@ -45,7 +45,7 @@ flowchart LR
 | [setup.go](../../internal/formats/conda/setup.go), [guide.go](../../internal/formats/conda/guide.go), [guide/](../../internal/formats/conda/guide/) | The clients conda, mamba and pixi; `~/.netrc`, `~/.condarc` with `channel_alias` through `formatbase` (Q-CONDA-63), pixi's manifest and mirrors, install, the publish by curl (Q-CONDA-61); nothing of conda in a project `t` (H-4040) |
 | [signatures.go](../../internal/formats/conda/signatures.go), [bastion.go](../../internal/formats/conda/bastion.go) | No signature (Q-CONDA-20); every package file attested under its file name's name and version (R-SIG-044); the Bastion's facts |
 | [errors.go](../../internal/formats/conda/errors.go) | Problem details; `conda_file_exists` (`409`) beside the reader's `conda_invalid_package` (`400`) |
-| [condatest](../../internal/formats/conda/condatest/condatest.go) | `Build`: a deterministic `.conda` of a few hundred bytes for the tests of the format and of the integration tier |
+| [condatest](../../internal/formats/conda/condatest/condatest.go) | `Build`: a deterministic `.conda` of a few hundred bytes for the tests of the format and of the integration tier; with `Spec.Paths` it carries `info/paths.json`, without which pixi links no package and conda none of its files (the e2e set's packages) |
 
 The migration [00298_conda.sql](../../internal/meta/postgres/migrations/00298_conda.sql) holds the three tables (Q-CONDA-34):
 
@@ -94,6 +94,7 @@ flowchart LR
 | [remote_purge.go](../../internal/formatdata/conda/remote_purge.go), [fixup/conda.go](../../internal/backup/fixup/conda.go) | The purge of a restore without the remote caches (`conda-remote`, R-BAK-008): each remote's items through the storage delete path, whose hook drops their records, then its cache entries |
 | [condatest/channel.go](../../internal/formats/conda/condatest/channel.go) | `NewChannel`: an upstream channel's indexes, shards and files, with bases, unlisted files and foreign shards, for the kit and the stub |
 | [test/condastub](../../test/condastub/stub.go) | The counting upstream of the integration tier: `conda.localhost` and `cdn.conda.localhost`, `ETag` and `304`, bad shards, tampered and unlisted files, channels without shards or `.zst` |
+| [test/condastub/e2e.go](../../test/condastub/e2e.go), [cmd/condastub](../../test/condastub/cmd/condastub/main.go) | The stub of the e2e set as its own process (`NewE2E`: the channel `e2e` with `stub-dep` 1.0.0 and 2.0.0), TLS from the dev CA in the cluster, no control API |
 
 ## The virtual class
 
@@ -197,6 +198,8 @@ flowchart LR
 | Integration | [test/integration/condaremote](../../test/integration/condaremote): one fetch for two clients, the bases, a shard held to hash and name, `.zst` and plain, no `.zst`, no shards, revalidation, a tampered and an unlisted file, `terms.json`, the delivery rules, the purge of a restore, a caller who may read one name, the shadowing check | 4.4 to 6.7 in three local runs | eleven `condatest` packages of 600 to 900 bytes |
 | Integration | [test/integration/condavirtual](../../test/integration/condavirtual): a local and a remote of the stub under one virtual; uploads to the deploy target, a name from the local alone, a local `noarch` build keeping a remote's `linux-64` out, a claimed name served by no member, a shard and a file from the name's member, the classic index of the same choice, the shadowing check of a deployer's first publish | 4.0 and 4.6 in two local runs | nine `condatest` packages of 600 to 900 bytes |
 | Integration | [test/integration/condavirtual/build_test.go](../../test/integration/condavirtual/build_test.go): one build for two first requests and `304`, the old build while a member's change waits for the interval, the new build after it, a filtered remote's build | about 1.2 of the area's run | the area's packages and one of 700 bytes |
+| e2e | [test/e2e/conda_test.go](../../test/e2e/conda_test.go), the set `conda` ([e2e.md](e2e.md#the-conda-tests)): conda and mamba of the pinned Miniforge image and pixi of its pin against a virtual repository over a local one and a remote of the stub's channel `e2e` ([e2e.go](../../test/condastub/e2e.go)); the five cases of R-CONDA-025 | go test about 20 | `acme-hello` of about 1 KiB, the stub's two versions of `stub-dep` |
 
-Run an integration area with `make integration-run ARGS="./test/integration/condalocal/"` (or `condaremote`, `condavirtual`). The format has no e2e leg before CONDA-13;
-it is listed in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh) as a format without one.
+Run an integration area with `make integration-run ARGS="./test/integration/condalocal/"` (or `condaremote`, `condavirtual`), the e2e set
+with `make e2e SET=conda` on a cluster of `make dev-up`. CI runs the set as `e2e (conda)` when conda's own paths change
+([e2e-legs.sh](../../.github/scripts/e2e-legs.sh)) and as `format-conda` in the nightly.

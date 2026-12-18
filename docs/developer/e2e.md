@@ -5424,6 +5424,73 @@ make e2e SET=apk                # the stub, the pods and every TestR_APK_020_...
 CI runs `apk` as the job `e2e (apk)` of Test and Release on every change of apk's own files, and as `format-apk` in lane 2 of the nightly;
 it does not hold Semantic Release back.
 
+## The conda tests
+
+The Conda format ([R-CONDA-020](../spec/formats/conda.md#r-conda-020--the-clients-and-their-credentials),
+[R-CONDA-025](../spec/formats/conda.md#r-conda-025--test-suites-and-their-cost)) has a set of its own, `conda`, with one client pod that
+holds all three readers of a channel: conda 26.9.4 and mamba 2.9.0 of the pinned Miniforge image and pixi 0.87.0 of its pin. One
+installation holds `conda-local` with `acme-hello` 1.0.0, which depends on `stub-dep <2`, `conda-remote` (a remote of the channel `e2e` of
+the counting conda channel test upstream [test/condastub](../../test/condastub), which serves `stub-dep` 1.0.0 and 2.0.0) and `conda-all`, a
+virtual one over both whose deploy target is the local one; a service account reads and publishes on `conda-*`. Every case runs in a home
+and a package cache of its own, configured by the virtual repository's configure snippets as `client-setup` renders them (a file snippet
+written to the file it names, a script run), with the token in `QUADER_TOKEN` from standard input, so the set fails when a snippet does.
+
+`deploy/dev/e2e.sh` (marker `CONDA-13 conda`, switch `QUADER_E2E_CONDASTUB=1` of the set) builds the stub (`make conda-stub-image`), loads it
+into kind and starts it from [deploy/dev/condastub.yaml](../../deploy/dev/condastub.yaml) on `condastub.<ns>.svc`, 443, with a certificate
+of the dev CA. It serves `NewE2E` of [e2e.go](../../test/condastub/e2e.go), made in memory at start; it has no control API. Nothing of the set
+reaches a public channel: the image's own `.condarc`, which names conda-forge and two public mirrors of it, is emptied.
+
+```mermaid
+flowchart LR
+  C["conda: shards, classic index<br/>mamba: HEAD, shards<br/>pixi: shards"] -- ".netrc<br/>https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  E --> V["conda-all (virtual)"]
+  V -- "member, deploy target" --> L["conda-local<br/>acme-hello"]
+  V -- "member" --> R["conda-remote"]
+  R -- "indexes, shards, files" --> S["condastub<br/>stub-dep 1.0.0, 2.0.0"]
+```
+
+| Part | What it is |
+|---|---|
+| pins | `E2E_CONDACLIENTS_IMAGE` (`condaforge/miniforge3`, tag and digest of the multi-architecture index, moved by Renovate with the build number as a fourth number), `E2E_CONDACLIENTS_PIXI_VERSION` and the SHA-256 of pixi's musl archive per architecture (`…_PIXI_SHA256_LINUX_AMD64`, `…_ARM64`), a hand edit |
+| image | `make conda-clients-image` runs [build.sh](../../test/e2e/condaclients/build.sh): the [Dockerfile](../../test/e2e/condaclients/Dockerfile) fetches pixi's archive through `fetch.sh`, checks its SHA-256 and unpacks `pixi`, empties `/opt/conda/.condarc`, writes `/etc/pixi/config.toml` with `tls-root-certs = "system"` (pixi verifies against its own copy of the public roots without it), and adds the forwarder of the npm clients. `quader-e2e-condaclients-miniforge:<tag>`, 669 MB on `linux/arm64`, a test image, never pushed |
+| reach and trust | the [entrypoint](../../test/e2e/condaclients/entrypoint.sh) appends the dev CA to `/opt/conda/ssl/cacert.pem` (conda's and mamba's, certifi's too) and to the system bundle (pixi's), and starts the forwarder on `127.0.0.1` and `[::1]` |
+| pod | [deploy/dev/conda-clients.yaml](../../deploy/dev/conda-clients.yaml), rendered by `e2e.sh` (`named_clients_up conda`): `quader-e2e-conda-miniforge` in the namespace `quader-e2e-conda` (Pod Security `baseline`), on the control-plane node. The dev CA is the ConfigMap `quader-e2e-conda-ca` |
+| tests | [conda_test.go](../../test/e2e/conda_test.go): `condaTry` and `condaMust` (a script through `kubectl exec`, in a home), `condaHome` (a home of the case's own, removed after it), `newCondaEnv` (the account, the three repositories, the configure snippets of each client), `publish` (the `PUT` of the publish snippet through the virtual, then the file answered by every replica), `condaServedNow` (the requests of each conda route the serving replicas answered, from `quader_http_requests_total`) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_CONDA_025_CondaClients` | conda is the release the image's tag names, mamba is 2.x, pixi the version of its pin; the image's `.condarc` is empty; the edge's certificate verifies with the system bundle (wget) and with conda's (Python with certifi) |
+| `TestR_CONDA_025_FiveClientCases`, case 1 | conda with the snippets (`.netrc` of mode 600, no token in `.condarc`): `conda create` installs `acme-hello` and the stub's `stub-dep` 1.0.0, read from the shard index and shards; no classic index answered |
+| case 2 | the same with `repodata_use_shards: false`: from the classic index; no shard index or shard asked |
+| case 3 | mamba: `HEAD` of the shard index, then the index, the shards and both files. The snippet's `mirrored_channels` block is cut first ([Q-CONDA-71](../spec/formats/conda.md#q-conda-71--the-mamba-case-cuts-the-snippets-mirrored_channels), H-4169) |
+| case 4 | pixi: `pixi add` in a new workspace from the snippet's `pixi.toml` with the platform appended; the shard index and shards, no classic index |
+| case 5 | without the `.netrc`: `conda search` fails and names the `401` |
+
+Each install case holds that the environment's `share/acme-hello/data.txt` and `share/stub-dep/data.txt` name 1.0.0: the dependency was
+chosen over 2.0.0 by `acme-hello`'s depends. The packages carry `info/paths.json` (`condatest.Spec.Paths`): pixi links no package without
+it, conda none of its files [V-run].
+
+Measured locally on `linux/arm64` on 2026-12-18 (`make e2e SET=conda` on the worktree's own cluster, at a load average of 24 to 40 beside
+other sessions' clusters and stacks) [V], two runs in a row: the go test of the set 11.7 and 28.8 s: `TestR_CONDA_025_CondaClients` 1.0 and
+5.7 s, `TestR_CONDA_025_FiveClientCases` 10.1 and 22.3 s (the installation and the upload about 1.8 and 5.8 s; the cases 2.9 and 7.8, 2.3
+and 4.5, 1.2 and 1.4, 1.1 and 1.7, 0.8 and 1.1 s). The whole step 65 and 103 s on a running cluster with the images built; the first run,
+with the driver, the stub and the client image built from the cache and loaded, 89 s. Data: `acme-hello` of 1,138 bytes, the stub's two
+packages of 1,110 bytes and their indexes and shards under 1 KiB.
+
+What the classes, the merge, the indexes, the upstream's checks and every refusal do is tested once, in process, at the integration tier
+([test/integration/condalocal](../../test/integration/condalocal), [condaremote](../../test/integration/condaremote),
+[condavirtual](../../test/integration/condavirtual)); the set shows only what each client does with Quader's answers.
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=conda-clients        # build the client image, start the pod, run TestR_CONDA_025_CondaClients (the pod stays up)
+make e2e SET=conda-clients-down   # remove the pod and its namespace
+make e2e SET=conda                # the stub, the pod and every TestR_CONDA_025_...
+```
+
+CI runs `conda` as the job `e2e (conda)` of Test and Release on every change of conda's own files, and as `format-conda` in lane 2 of the
+nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

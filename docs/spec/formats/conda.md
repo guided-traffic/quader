@@ -3,8 +3,9 @@
 Status: specified on 2026-12-17; R-CONDA-003, R-CONDA-008, R-CONDA-009 and R-CONDA-011 are built, R-CONDA-012 to R-CONDA-016 too
 (CONDA-7, CONDA-8, the remote class), R-CONDA-017 and R-CONDA-019 too (CONDA-10, the virtual class), R-CONDA-004 and R-CONDA-005 in part
 (CONDA-4, CONDA-6), R-CONDA-006, R-CONDA-007 and R-CONDA-018 in part (CONDA-5, the codecs; CONDA-6, a local's routes), R-CONDA-001,
-R-CONDA-002, R-CONDA-010 and R-CONDA-020 in part (CONDA-6, the local class), R-CONDA-021, R-CONDA-023 and R-CONDA-024 too (CONDA-11,
-the view data, the setup and the declarations), R-CONDA-022 too (CONDA-12, the screens), the rest not. Every
+R-CONDA-002 and R-CONDA-010 in part (CONDA-6, the local class), R-CONDA-021, R-CONDA-023 and R-CONDA-024 too (CONDA-11,
+the view data, the setup and the declarations), R-CONDA-022 too (CONDA-12, the screens), R-CONDA-020 and R-CONDA-025 too (CONDA-6 and
+CONDA-13, the e2e set `conda`), the rest not. Every
 requirement names the package of [conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are
 small changes of the platform, which the plan's table names. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -73,6 +74,9 @@ requirement names.
 | conda takes `/t/<token>` anywhere in a channel URL as an anaconda token (`/t/([a-zA-Z0-9-]*)`) and strips a trailing known subdir from a channel URL: `…/api/conda/t/r1` became the channel `…/upstream/q.example/api/conda`, `…/api/conda/p/noarch` the channel `…/api/conda/p` | [V-doc] conda `common/url.py`; [V-run] | R-CONDA-002, Q-CONDA-18, H-4040 |
 | A bare channel name is `<channel_alias>/<name>`: with `channel_alias: <quader>/api/conda/upstream`, `conda-forge` is `<quader>/api/conda/upstream/conda-forge` | [V-run] | R-CONDA-021 |
 | Miniforge's `/opt/conda/.condarc` adds the channel `conda-forge` and, for mamba, `mirrored_channels` of conda-forge to two public hosts; a user's `.condarc` with `mirrored_channels: conda-forge: [<url>]` replaces that list for mamba; conda reads no `mirrored_channels` | [V-run] | R-CONDA-021, R-CONDA-025 |
+| mamba 2.9.0 loads every channel `mirrored_channels` names as a channel of its own, beside those of `channels`, also when no `channels` entry names it; a mirror that answers `404` fails the command ("Subdir conda-forge/noarch not loaded!") | [V-run] 2026-12-18 | R-CONDA-021, Q-CONDA-71, H-4169 |
+| pixi 0.87.0 (rattler) links no package whose `info/` lacks `paths.json` ("failed to read 'paths.json' … info/files"); conda 26.9.4 installs such a package and links none of its files | [V-run] 2026-12-18 | R-CONDA-025 |
+| conda and mamba of Miniforge verify TLS against `/opt/conda/ssl/cacert.pem`, which `certifi.where()` names too, not the system's bundle; pixi verifies against its own copy of the public roots unless its configuration says `tls-root-certs = "system"` (`"native"` is deprecated) | [V-run] 2026-12-18 | R-CONDA-025 |
 | pixi's `[mirrors]` maps a channel URL or a host prefix to other URLs and reads the index from the first | [V-doc] pixi 0.87.0 `docs/reference/pixi_configuration.md` | R-CONDA-021 |
 | conda-anaconda-tos 0.3.0 asks `<channel>/terms.json` of every channel; its acceptance header `Anaconda-ToS-Accept` goes only to `repo.anaconda.com` | [V-doc] `conda_anaconda_tos/remote.py`, `plugin.py` | Q-CONDA-13, H-4048 |
 | conda-forge on `conda.anaconda.org`: linux-64 `repodata.json` 483,915,216 bytes, `.zst` 62,331,906, `current_repodata.json` 91,405,954, `repodata.jlap` `404`, the shard index 587,822 bytes (14,487 names); noarch `repodata.json` 202,459,665, `.zst` 30,536,646, the shard index 998,863 bytes (24,416 names); `channeldata.json` 24,160,860; everything `max-age=1200` with `ETag` and `Last-Modified`; a package file served by the same host, `200`, no redirect | [V-live] | R-CONDA-012, R-CONDA-013, R-CONDA-016 |
@@ -749,8 +753,8 @@ Acceptance criteria:
 ### R-CONDA-020 · The clients and their credentials
 Priority: **P2** · Covers: PKG-CONDA-003
 
-Status: **Partly built** (CONDA-6: Bearer, Basic and the anonymous `401` on a local repository, integration `condalocal`. Not built:
-the e2e case without `.netrc` (CONDA-13)).
+Status: **Built** (CONDA-6: Bearer, Basic and the anonymous `401` on a local repository, integration `condalocal`. CONDA-13: the three
+clients of the e2e set with `.netrc`, and the case without it, e2e `conda`, [conda_test.go](../../../test/e2e/conda_test.go)).
 
 - **Clients**: conda (26.5.0 and later read shards; earlier ones the classic index), mamba and micromamba 2 (libmamba), pixi (rattler); the
   e2e set pins conda and mamba of the Miniforge image and pixi (R-CONDA-025). conda-build and rattler-build read channels as conda and
@@ -790,7 +794,9 @@ The setup of a repository (R-UI-049) shows, with the instance's host, the reposi
   ```
 
   and `~/.netrc` `machine quader.example.com login quader password <token>`, the host without its port (Q-CONDA-61). A Miniforge installation also lists `conda-forge` in its own
-  `.condarc`; with `channel_alias` that name reaches `upstream/conda-forge` [V-run].
+  `.condarc`; with `channel_alias` that name reaches `upstream/conda-forge` [V-run]. mamba 2.9 loads the channel `mirrored_channels`
+  names beside the repository's, so its snippet reads `upstream/conda-forge` on every command; while that preset repository is off
+  (repositories-and-proxy.md R-REPO-068, its state on a new installation) mamba fails on it [V-run] (H-4169).
 - **pixi**: the manifest's `channels = ["https://quader.example.com/api/conda/<p>/<r>"]`, the same `~/.netrc` line, and in
   `~/.pixi/config.toml` `[mirrors]` `"https://conda.anaconda.org/conda-forge" =
   ["https://quader.example.com/api/conda/upstream/conda-forge"]` for manifests that name conda-forge [V-doc].
@@ -913,8 +919,10 @@ Acceptance criteria:
 ### R-CONDA-025 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (each package lands its own cases; CONDA-6: the kit and the unit cases of the local class, and
-`condalocal`, 4.6 s and 10.8 s in two local runs. CONDA-10: `condavirtual`, 4.0 s and 4.6 s in two local runs).
+Status: **Built** (each package landed its own cases; CONDA-6: the kit and the unit cases of the local class, and
+`condalocal`, 4.6 s and 10.8 s in two local runs. CONDA-10: `condavirtual`, 4.0 s and 4.6 s in two local runs. CONDA-13: the e2e set
+`conda`, [conda_test.go](../../../test/e2e/conda_test.go), the go test 11.7 s and 28.8 s and the step 65 s and 103 s in two local runs in a
+row; the leg `e2e (conda)` and the nightly's `format-conda`).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -925,17 +933,23 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `condaremote` | R-CONDA-012 to R-CONDA-016 | the counting stub `test/condastub`: a channel of three names, a shard index, shards and classic indexes of a few hundred bytes | about 8 |
 | Integration `condavirtual` | R-CONDA-017 to R-CONDA-019 | the same; nine packages of 600 to 900 bytes | about 7; 4.0 and 4.6 measured in two local runs |
 | Web unit and renders (CONDA-12) | the version's blocks, the refused key; the screens `new-conda-*`, `setup-conda-*`, `package-version-conda*`, `package-conda-versions`, `repository-conda-upstream` | five files of 2 KB published by the render seed | the unit cases under 0.2 s; the budget's 11 pairs of screen and user on a push |
-| e2e `e2e (conda)` | five cases, one per thing a client does differently | the client image; three files of under 1 KB | the step about 90 s; the leg about 9 runner-minutes |
+| e2e `e2e (conda)` | five cases, one per thing a client does differently | the client image; three files of 1,110 to 1,138 bytes | the go test 11.7 and 28.8, the step 65 and 103 measured in two local runs [V]; the leg about 9 runner-minutes |
 
 - **The e2e cases** (Q-CONDA-21), each in its own `HOME` and package cache, the system `.condarc` of the image replaced by an empty one,
   `.netrc` a file of the test, the stub as the upstream of a remote: a local holds `acme-hello`, which depends on `stub-dep` of the remote,
   and a virtual joins both. (1) `conda create` through the virtual with shards (conda's default); (2) the same with
-  `repodata_use_shards: false`, through the classic index; (3) `mamba create` through the virtual (its `HEAD` probes); (4) `pixi add` in a
-  new workspace whose channel is the virtual (rattler's own reading and its check of shard hashes); (5) `conda search` without `.netrc`:
-  conda fails and names the `401`. The files are published with `curl -T` before the cases.
+  `repodata_use_shards: false`, through the classic index; (3) `mamba create` through the virtual (its `HEAD` probes), the snippet's
+  `mirrored_channels` cut (Q-CONDA-71); (4) `pixi add` in a new workspace whose channel is the virtual (rattler's own reading and its check
+  of shard hashes); (5) `conda search` without `.netrc`: conda fails and names the `401`. Each install case holds that the dependency's
+  version 1.0.0 was chosen over 2.0.0 and both packages' files are linked; the packages carry `info/paths.json`, without which pixi links
+  no package [V-run]. The file is published before the cases by the test's `PUT` through the virtual, the request of the publish snippet's
+  `curl -T` (Q-CONDA-72); which routes answered each case is read from `quader_http_requests_total`.
 - **The image** `quader-e2e-condaclients`: `condaforge/miniforge3` pinned by digest in `tools/versions.env` (205 MB compressed for amd64
-  [V-live]), with pixi's release binary added, pinned by version and SHA-256 [I]; the leg runs on a push only when Conda's own files change
-  (the word `conda` matches no tracked file below `internal/` and `cmd/` today [V]) and in the nightly as `format-conda`.
+  [V-live]; the image 669 MB on `linux/arm64` [V]), with pixi's release binary added, pinned by version and the SHA-256 of its archive per
+  architecture; the image's own `.condarc` emptied and pixi told to verify TLS with the system's bundle, to which the pod adds the dev CA
+  as to conda's [V-run]; the leg runs on a push only when Conda's own files change (its packages, its stub, its e2e test, client image and
+  manifests, and the files of the shared packages whose name carries the word `conda`: its wiring, settings, backup fix-up, queries and
+  migrations, and no other format's [V]) and in the nightly as `format-conda`, in lane 2.
 
 ## Changes to other pages
 
@@ -1964,6 +1978,39 @@ can be asked before it is fetched.
 the host's populate check decides a path in no package on the repository level and records the fill at its path. A caller who reads every
 name keeps the check of the path. **Applied in the spec:** R-CONDA-015; H-4111 closed.
 
+### Q-CONDA-71 · The mamba case cuts the snippet's `mirrored_channels`
+
+Status: **Decided by the development agent** on 2026-12-18 (package CONDA-13) — selected from the options below; it stands until the
+owner objects. Built: case 3 of `TestR_CONDA_025_FiveClientCases`.
+
+Context: mamba 2.9.0 loads the channel `mirrored_channels` names beside the repository's [V-run], and the snippet's names the preset
+repository `upstream/conda-forge`, which the e2e installation has switched off, as every new installation does (R-REPO-068); with the
+block mamba fails on "Subdir conda-forge/noarch not loaded!". The set may contact no public channel, and conda-forge's preset is a remote
+of one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The case runs the snippets as rendered, cuts the block after holding that it is there, and the gap is H-4169 (chosen) | The case shows what mamba does with Quader's indexes; a change of the snippet changes the case; the installation stays as every new one is | The block itself runs in no case |
+| (b) The case points the preset `conda-forge` at the stub and switches it on | The snippet runs whole | The test changes an installation-wide repository and hides that the snippet fails while the preset is off |
+| (c) The case changes mamba's snippet (Q-CONDA-17) | The plain path works on a new installation | A decision of the setup's, not of the e2e set: without the block a Miniforge installation's own mirrors of conda-forge reach the internet again |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-021, R-CONDA-025.
+
+### Q-CONDA-72 · The e2e set publishes by the test's `PUT`, not by `curl` in the pod
+
+Status: **Decided by the development agent** on 2026-12-18 (package CONDA-13) — selected from the options below; it stands until the
+owner objects. Built: `publish` of [conda_test.go](../../../test/e2e/conda_test.go).
+
+Context: Miniforge's image has no `curl` [V-run]; none of the three clients publishes to a channel (Q-CONDA-4), and the publish snippet's
+text is held by the unit tests of R-CONDA-021, its route by the integration tier (R-CONDA-008, R-CONDA-019).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The test sends the snippet's request, a `PUT` of the file with the token as Basic's password through the virtual (chosen) | Nothing added to the image; the cases start from the file the deploy target holds | The snippet's `curl` runs in no e2e case |
+| (b) curl installed into the image | The snippet runs as written | A package fetch from Ubuntu's archive in every build of the image, for a request the integration tier holds already |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-025.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -2172,3 +2219,11 @@ Component: the version's attributes (R-CONDA-023, Q-CONDA-62). Subject: a versio
 The commit of a file with facts writes them over the version's; removing that file leaves them, and restoring an older one does not bring
 its own back. What makes it real: builds of one version whose summaries or licences differ; the next publish of the version writes them
 again.
+
+### H-4169 · mamba's snippet fails while the preset `conda-forge` is off
+
+Component: the setup of mamba (R-CONDA-021, Q-CONDA-17). Subject: a mamba user of a repository on an installation whose preset repository
+`upstream/conda-forge` is off, as it is on every new installation (R-REPO-068). Live since CONDA-11. mamba 2.9 loads the channel of the
+snippet's `mirrored_channels` beside the repository and fails on its `404` ("Subdir conda-forge/noarch not loaded!") [V-run, CONDA-13];
+once the preset is on, every mamba command reads conda-forge's index beside the repository's. The e2e case cuts the block (Q-CONDA-71).
+What makes it real: a plain user who copies mamba's snippet on an installation whose administrator has not switched conda-forge on.
