@@ -26,6 +26,7 @@ cargovirtual 8 # not from that run, which predates the package: 5.1 s and 11.1 s
 ci 234
 cleanup 16
 cmd/seed 1
+composerlocal 4 # not from that run, which predates the package: 4.0 s of one local run, until weights.sh next reads CI
 condalocal 11 # not from that run, which predates the package: 10.8 s of one local run, until weights.sh next reads CI
 condavirtual 5 # not from that run, which predates the package: 4.6 s of one local run, until weights.sh next reads CI
 conventions 2

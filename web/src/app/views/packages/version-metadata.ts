@@ -591,6 +591,9 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   rpm: false,
   // A crate's dependencies name it by its canonical name already, the package's key (formats/cargo.md R-CARGO-004, cargo-facts.ts).
   cargo: false,
+  // A package's name is compared as written; the dependencies, which Composer folds to lower case, come with the view data
+  // (formats/composer.md R-COMPOSER-003, package COMPOSER-7).
+  composer: false,
 };
 
 /**

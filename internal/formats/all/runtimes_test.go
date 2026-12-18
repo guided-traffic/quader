@@ -43,6 +43,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"rpm": nil,
 		// rust_version is the oldest Rust that builds the crate, and every newer Rust builds it (formats/cargo.md R-CARGO-024, Q-CARGO-23)
 		"cargo": nil,
+		// the PHP of a version's require is declared with the version's facts by package COMPOSER-7 (formats/composer.md R-COMPOSER-026)
+		"composer": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

@@ -44,6 +44,22 @@
     "matrixParameters": false
   },
   {
+    "id": "composer",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "npm",
+    "readWithBody": [
+      {
+        "method": "POST",
+        "path": "/api/composer/{project}/{repo}/api/security-advisories"
+      }
+    ],
+    "matrixParameters": false
+  },
+  {
     "id": "conda",
     "registryRoot": false,
     "replayHeaders": [],

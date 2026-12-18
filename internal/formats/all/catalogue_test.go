@@ -51,6 +51,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name over the crate's index file and the search through the upstream's api; a crate name has no levels
 		// (R-CARGO-018).
 		"cargo": {search: "search", built: true},
+		// No class remote until package COMPOSER-4; the catalogue is package COMPOSER-5's (formats/composer.md R-COMPOSER-018).
+		"composer": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

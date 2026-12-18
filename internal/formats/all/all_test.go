@@ -44,6 +44,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// The .crate; an index file, which a resolution reads of many crates, config.json and the web API are none
 		// (formats/cargo.md R-CARGO-001).
 		"cargo": formats.FetchLeadFile,
+		// The archive; packages.json and a package's documents, which a resolution reads of many packages, are none (formats/composer.md
+		// R-COMPOSER-001).
+		"composer": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -107,6 +110,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"rpm": {"HEAD rpm.package.get", "HEAD rpm.member.get"},
 		// A HEAD of a .crate names its version; an index file is no probe (formats/cargo.md R-CARGO-018).
 		"cargo": {"HEAD cargo.crate.get"},
+		// No class remote until package COMPOSER-4; its probe is package COMPOSER-5's (formats/composer.md R-COMPOSER-018).
+		"composer": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -203,6 +208,9 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"rpm": formats.DownloadUnitVersion, // the package files of one version one caller fetches (formats/rpm.md R-RPM-001)
 		// A version is one .crate (formats/cargo.md R-CARGO-001).
 		"cargo": formats.DownloadUnitVersion,
+		// No class remote until package COMPOSER-4: no download from an upstream, and the row of R-OPS-049 is package COMPOSER-5's
+		// (formats/composer.md, "Changes to other pages").
+		"composer": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -258,6 +266,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"rpm": nil,
 		// A .crate: Cargo checks it against the cksum of its index line (formats/cargo.md R-CARGO-002).
 		"cargo": {"cargo.crate.get"},
+		// Composer checks an archive against the shasum of its dist (formats/composer.md R-COMPOSER-006); the row of R-STOR-071 is package
+		// COMPOSER-3's, and no route declares the check until then.
+		"composer": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

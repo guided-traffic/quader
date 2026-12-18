@@ -108,6 +108,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022).
   cargo: [{ id: 'cargo', label: 'Cargo', tab: 'Cargo' }],
+  // Composer comes with its setup snippets (formats/composer.md R-COMPOSER-024, package COMPOSER-9).
+  composer: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

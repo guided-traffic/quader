@@ -33,6 +33,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"conda": {"conda", "mamba", "pixi"},
 		"rpm":   {"dnf", "zypper"}, // dnf and yum read one .repo file (formats/rpm.md R-RPM-025)
 		"cargo": {"cargo"},         // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022)
+		// The setup's clients are package COMPOSER-9's (formats/composer.md R-COMPOSER-024).
+		"composer": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

@@ -3787,6 +3787,7 @@ const (
 	FormatNameApk         FormatName = "apk"
 	FormatNameCargo       FormatName = "cargo"
 	FormatNameClamav      FormatName = "clamav"
+	FormatNameComposer    FormatName = "composer"
 	FormatNameConda       FormatName = "conda"
 	FormatNameDeb         FormatName = "deb"
 	FormatNameGeneric     FormatName = "generic"
@@ -3813,6 +3814,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameCargo:
 		return true
 	case FormatNameClamav:
+		return true
+	case FormatNameComposer:
 		return true
 	case FormatNameConda:
 		return true
@@ -4581,6 +4584,7 @@ const (
 	LocalFormatNameAnsible     LocalFormatName = "ansible"
 	LocalFormatNameApk         LocalFormatName = "apk"
 	LocalFormatNameCargo       LocalFormatName = "cargo"
+	LocalFormatNameComposer    LocalFormatName = "composer"
 	LocalFormatNameConda       LocalFormatName = "conda"
 	LocalFormatNameDeb         LocalFormatName = "deb"
 	LocalFormatNameGeneric     LocalFormatName = "generic"
@@ -4605,6 +4609,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameApk:
 		return true
 	case LocalFormatNameCargo:
+		return true
+	case LocalFormatNameComposer:
 		return true
 	case LocalFormatNameConda:
 		return true

@@ -992,6 +992,21 @@ type ClusterEpoch struct {
 	ChangedAt pgtype.Timestamptz
 }
 
+type ComposerVersion struct {
+	RepoID            int64
+	Name              string
+	VersionNormalized string
+	Version           string
+	SortKey           []byte
+	Sha1              []byte
+	Sha256            []byte
+	Entry             []byte
+	PublishedAt       pgtype.Timestamptz
+	ChangedAt         pgtype.Timestamptz
+	State             string
+	RemovedAt         pgtype.Timestamptz
+}
+
 type CondaBuild struct {
 	ID                pgtype.Int8
 	RepoID            int64

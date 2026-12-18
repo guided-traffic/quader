@@ -50,6 +50,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   rpm: null,
   // Cargo's requirements decide a crate's dependents (formats/cargo.md R-CARGO-024).
   cargo: 'Cargo',
+  // The dependents of a package are read with the view data (formats/composer.md R-COMPOSER-026, package COMPOSER-7).
+  composer: null,
 };
 
 /**

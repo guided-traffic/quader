@@ -1,0 +1,123 @@
+package composer
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/composer/composertest"
+	"github.com/guided-traffic/quader/internal/formats/composer/rows"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+)
+
+// twin is the in-memory twin of the data port: the version rows in the order of their uploads and the published events.
+type twin struct {
+	mu        sync.Mutex
+	versions  []rows.Version
+	published []rows.Published
+}
+
+var _ Store = (*twin)(nil)
+
+func newTwin() *twin { return &twin{} }
+
+func (t *twin) find(repoID int64, name, normalized string) int {
+	return slices.IndexFunc(t.versions, func(v rows.Version) bool {
+		return v.RepoID == repoID && v.Name == name && v.Normalized == normalized
+	})
+}
+
+func (t *twin) Version(_ context.Context, _ formats.Tx, repoID int64, name, normalized string) (rows.Version, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i := t.find(repoID, name, normalized); i >= 0 {
+		return t.versions[i], true, nil
+	}
+	return rows.Version{}, false, nil
+}
+
+func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	v.State, v.PublishedAt = rows.StateLive, time.Now().UTC().Truncate(time.Microsecond)
+	if i := t.find(v.RepoID, v.Name, v.Normalized); i >= 0 {
+		if t.versions[i].State == rows.StateLive {
+			return fmt.Errorf("twin: %s %s is live", v.Name, v.Normalized)
+		}
+		t.versions = slices.Delete(t.versions, i, i+1)
+	}
+	t.versions = append(t.versions, v)
+	return nil
+}
+
+func (t *twin) Entries(_ context.Context, repoID int64, name string, visit func(*rows.Version) error) error {
+	t.mu.Lock()
+	var live []rows.Version
+	for _, v := range t.versions {
+		if v.RepoID == repoID && v.Name == name && v.State == rows.StateLive {
+			live = append(live, v)
+		}
+	}
+	t.mu.Unlock()
+	slices.SortStableFunc(live, func(a, b rows.Version) int { return bytes.Compare(b.SortKey, a.SortKey) })
+	for i := range live {
+		if err := visit(&live[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limit int) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for i := len(t.versions) - 1; i >= 0 && len(out) < limit; i-- {
+		if v := t.versions[i]; v.RepoID == repoID && v.Name == name && v.State == rows.StateLive {
+			out = append(out, v.Version)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.published = append(t.published, p)
+	return nil
+}
+
+// proceedResolver lets every first version through the shadowing check.
+type proceedResolver struct{ formattest.Resolver }
+
+func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	return formats.ShadowOutcome{Proceed: true}, nil
+}
+
+// hostOptions is a fresh host over the twin and a resolver that lets every upload through.
+func hostOptions() formattest.HostOptions {
+	return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+}
+
+// send sends a request of the format's routes.
+func send(h *formattest.Host, method, p string, body []byte, opts ...func(*http.Request)) (*formattest.Response, error) {
+	return h.Serve(context.Background(), method, p, bytes.NewReader(body), false, append([]func(*http.Request){func(r *http.Request) {
+		r.ContentLength = int64(len(body))
+	}}, opts...)...)
+}
+
+// stored is a seed step: the upload of the archive of s as version v, which must store it.
+func stored(s composertest.Spec, v string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		r, err := send(h, http.MethodPut, composertest.Path(s.Name, v), composertest.Archive(s))
+		if err == nil && r.Code != http.StatusCreated {
+			err = fmt.Errorf("upload %s %s: %d %s", s.Name, v, r.Code, r.Body.String())
+		}
+		return err
+	}
+}

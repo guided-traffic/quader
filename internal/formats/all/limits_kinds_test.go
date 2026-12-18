@@ -275,6 +275,17 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"cargo.owners.remove": formats.Admin,
 			"cargo.me":            formats.Computed,
 		},
+		// An archive never changes under its path (R-COMPOSER-011); packages.json and a package's documents are rendered from the
+		// repository's rows; the advisories are asked by POST and answered at the request (formats/composer.md R-COMPOSER-002).
+		"composer": {
+			"composer.root.get":        formats.Computed,
+			"composer.metadata.get":    formats.Computed,
+			"composer.archive.get":     formats.Download,
+			"composer.archive.put":     formats.Upload,
+			"composer.dist.get":        formats.Download,
+			"composer.advisories.post": formats.Volatile,
+			"composer.advisories.get":  formats.Volatile,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

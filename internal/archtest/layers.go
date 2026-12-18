@@ -295,10 +295,11 @@ func layerTable() []layerRule {
 		{"internal/formats/cargo/semver", layerLeaf},
 		{"internal/formats/cargo/index", layerLeaf},
 		{"internal/formats/cargo/crate", layerLeaf},
-		// The Composer rule libraries import only errs, internal/formats/untrusted, the standard library and each other: package names
-		// (names), versions and constraints after composer/semver (semver), the metadata minifier (minify), composer.json found in the
-		// zip (archive) and a local's entry read from it (entry). Leaves so that the format (edge), its data port and its vulnerability
-		// adapter read a name, a version and a constraint one way (formats/composer.md R-COMPOSER-003 to R-COMPOSER-005, R-COMPOSER-010).
+		// The Composer rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey (semver alone, for the
+		// sort key), the standard library and each other: package names (names), versions and constraints after composer/semver
+		// (semver), the metadata minifier (minify), composer.json found in the zip (archive) and a local's entry read from it (entry).
+		// Leaves so that the format (edge), its data port and its vulnerability adapter read a name, a version and a constraint one way
+		// (formats/composer.md R-COMPOSER-003 to R-COMPOSER-005, R-COMPOSER-010).
 		{"internal/formats/composer/names", layerLeaf},
 		{"internal/formats/composer/semver", layerLeaf},
 		{"internal/formats/composer/minify", layerLeaf},

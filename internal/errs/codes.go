@@ -1278,6 +1278,15 @@ const (
 	// CodeComposerInvalidArchive: composer_invalid_archive (Unprocessable), an archive whose composer.json Composer's rule does not
 	// find, or a composer.json that is no JSON object within its bounds or whose member Composer's loader refuses (R-COMPOSER-010).
 	CodeComposerInvalidArchive = "composer_invalid_archive"
+	// CodeComposerArchiveMismatch: composer_archive_mismatch (Unprocessable), an upload whose composer.json names another package or
+	// another normalized version than the path it is uploaded to (R-COMPOSER-009).
+	CodeComposerArchiveMismatch = "composer_archive_mismatch"
+	// CodeComposerVersionExists: composer_version_exists (Conflict), an upload of a normalized version the package holds with other
+	// bytes (R-COMPOSER-011, Q-COMPOSER-14).
+	CodeComposerVersionExists = "composer_version_exists"
+	// CodeComposerTooManyVersions: composer_too_many_versions (Conflict), an upload of a new version to a package that holds 20,000,
+	// the most one metadata document lists (R-COMPOSER-005).
+	CodeComposerTooManyVersions = "composer_too_many_versions"
 )
 
 // Codes of the RubyGems format's rule libraries (formats/rubygems.md R-GEMS-003, R-GEMS-004). The format answers each as one line of
@@ -1907,6 +1916,9 @@ var registry = []CodeInfo{
 	{CodeComposerInvalidVersion, Unprocessable, "Invalid Composer version", "The version is not one Composer normalizes (1.2.0, v1.2, 1.0.0-beta.1, 1.2.3-p1, 2026.12.18, dev-main, 2.x-dev), or it or its normalized form is longer than 256 bytes. Nothing was stored."},
 	{CodeComposerInvalidConstraint, Unprocessable, "Invalid Composer version constraint", "The version constraint is not one Composer reads (^1.2, ~1.2.0, >=1.0 <2.0, 1.0 - 2.0, 1.* || 2.*), or is longer than 1,024 bytes or has more than 64 alternatives. The detail names the part Composer does not read."},
 	{CodeComposerInvalidArchive, Unprocessable, "Invalid Composer archive", "The archive is no zip Quader reads, holds no composer.json at its root or in its only top-level directory, or its composer.json is no JSON object of at most 1 MiB or has a member Composer refuses. The detail names the member and Composer's reason. Nothing was stored."},
+	{CodeComposerArchiveMismatch, Unprocessable, "Composer archive does not match its path", "The composer.json of the archive names another package than the path it is uploaded to, or a version that does not normalize to the path's. The detail names both. Upload the archive at <name>/<version>.zip of its own package and version. Nothing was stored."},
+	{CodeComposerVersionExists, Conflict, "Composer version exists", "The package holds this version with an archive of other bytes; 1.2.0 and v1.2.0 are one version. A stored version is never replaced, since every composer.lock that installs it pins its shasum: upload a new version."},
+	{CodeComposerTooManyVersions, Conflict, "Too many Composer versions", "The package holds 20,000 versions, the most its metadata document lists. Delete versions it no longer needs, or upload under a new package name. Nothing was stored."},
 	{CodeRubyGemsInvalidName, Unprocessable, "Invalid gem name", "A gem name has ASCII letters, digits, ., - and _ only, holds a letter, does not start with ., - or _, and has at most 128 characters. Nothing was stored."},
 	{CodeRubyGemsInvalidVersion, Unprocessable, "Invalid gem version", "A gem version starts with a digit and has parts of ASCII letters and digits separated by dots, a - read as .pre., as Gem::Version reads it, and at most 128 characters, without blanks. Nothing was stored."},
 	{CodeRubyGemsInvalidRequirement, Unprocessable, "Invalid gem requirement", "A requirement is one of =, !=, >, <, >=, <= or ~> (= when none is given) and a gem version. The detail names the dependency. Nothing was stored."},

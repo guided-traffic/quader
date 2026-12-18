@@ -114,6 +114,10 @@ export function notScannedText(format: string | null | undefined): string {
       // A crate version is matched against OSV's crates.io (formats/cargo.md R-CARGO-024): the sentence below stands only where the
       // installation does not import it.
       break;
+    case 'composer':
+      // A Composer version is matched against OSV's Packagist once the format declares it (formats/composer.md R-COMPOSER-026, package
+      // COMPOSER-6): until then the sentence below.
+      break;
     default:
       unnamedFormat(f);
   }

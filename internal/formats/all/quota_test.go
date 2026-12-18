@@ -26,6 +26,8 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		"conda": 507, // problem details; conda, mamba and pixi print the status, curl the detail (formats/conda.md R-CONDA-002)
 		"rpm":   507, // one line of text; dnf prints the status, curl the text (formats/rpm.md R-RPM-014)
 		"cargo": 507, // Cargo's error list; cargo prints the status and the detail (formats/cargo.md R-CARGO-008)
+		// {"error": …}; Composer prints the status line and the body's first 200 bytes (formats/composer.md R-COMPOSER-008)
+		"composer": 507,
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

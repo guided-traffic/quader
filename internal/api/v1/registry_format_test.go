@@ -150,11 +150,12 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// (formats/go.md R-GO-020); a Maven version is matched by its `groupId:artifactId` (formats/maven.md R-MVN-023); an apk version is
 	// matched by "<branch>/<origin>" (formats/alpine.md R-APK-023); a Conda package has no advisory source
 	// (formats/conda.md Q-CONDA-19); an RPM version of a remote of Rocky Linux or AlmaLinux is matched by
-	// "<major>/<name>" (formats/rpm.md R-RPM-027); a crate is matched by its canonical name (formats/cargo.md R-CARGO-024).
+	// "<major>/<name>" (formats/rpm.md R-RPM-027); a crate is matched by its canonical name (formats/cargo.md R-CARGO-024); a Composer
+	// package is matched against advisories only from COMPOSER-6 (formats/composer.md R-COMPOSER-021).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
 		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": true, "conda": false, "rpm": true,
-		"cargo": true,
+		"cargo": true, "composer": false,
 	}
 	seen := 0
 	for _, f := range body.Formats {

@@ -9,7 +9,7 @@
 // a "$" without the D flag also matches before a final newline, and a possessive quantifier, which Go's regexp does not have, stands
 // where giving characters back could not change the match.
 //
-// It is a leaf: it imports errs and the standard library only.
+// It is a leaf: it imports errs, internal/formats/versionkey (the sort key, key.go) and the standard library only.
 package semver
 
 import (

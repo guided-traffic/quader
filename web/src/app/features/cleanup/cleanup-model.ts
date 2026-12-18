@@ -71,6 +71,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // SemVer 2 has pre-releases (formats/cargo.md R-CARGO-005) and one release line read as npm's, a major of 0 included
   // (formats/cargo.md R-CARGO-024, Q-CARGO-58).
   cargo: { versioned: true, lines: true, prereleases: true },
+  // Composer's stabilities RC, beta, alpha and dev are pre-releases (formats/composer.md R-COMPOSER-004); the release line comes with
+  // the view data (formats/composer.md R-COMPOSER-026, package COMPOSER-7).
+  composer: { versioned: true, lines: false, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

@@ -264,7 +264,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>129 codes</summary>
+<summary>131 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -294,6 +294,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
 | `ci_provider_token_only` | **Connect with a token.** The provider connection has no app registration: paste a token with read access instead. |
 | `cleanup_run_active` | **Cleanup run active.** A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it. |
+| `composer_too_many_versions` | **Too many Composer versions.** The package holds 20,000 versions, the most its metadata document lists. Delete versions it no longer needs, or upload under a new package name. Nothing was stored. |
+| `composer_version_exists` | **Composer version exists.** The package holds this version with an archive of other bytes; 1.2.0 and v1.2.0 are one version. A stored version is never replaced, since every composer.lock that installs it pins its shasum: upload a new version. |
 | `conda_file_exists` | **Conda file exists.** The channel holds this file with other bytes, or has it in the trash. A published file never changes, since a lock file pins its sha256: publish the change with a new build number, or delete or restore the stored file. |
 | `conflict` | **Conflict.** The request conflicts with the current state of the resource. |
 | `connect_required` | **Connect the account.** This sign-in holds no access to the account at the provider, or the provider no longer accepts it: connect the account again (startUrl), or paste a token where the connection has no app. |
@@ -465,7 +467,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>62 codes</summary>
+<summary>63 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -477,6 +479,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `apk_name_mismatch` | **apk file name mismatch.** An apk package is uploaded to \<path\>/\<arch\>/\<name\>-\<version\>.apk, its file name the name and version its .PKGINFO or package info names. Nothing was stored. |
 | `apk_package_invalid` | **Invalid apk package.** The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed. |
 | `ci_provider_token_rejected` | **Token rejected by the provider.** The provider did not accept the token: it is unknown, expired or lacks read access to the user's account. |
+| `composer_archive_mismatch` | **Composer archive does not match its path.** The composer.json of the archive names another package than the path it is uploaded to, or a version that does not normalize to the path's. The detail names both. Upload the archive at \<name\>/\<version\>.zip of its own package and version. Nothing was stored. |
 | `composer_invalid_archive` | **Invalid Composer archive.** The archive is no zip Quader reads, holds no composer.json at its root or in its only top-level directory, or its composer.json is no JSON object of at most 1 MiB or has a member Composer refuses. The detail names the member and Composer's reason. Nothing was stored. |
 | `composer_invalid_constraint` | **Invalid Composer version constraint.** The version constraint is not one Composer reads (^1.2, ~1.2.0, \>=1.0 \<2.0, 1.0 - 2.0, 1.\* \|\| 2.\*), or is longer than 1,024 bytes or has more than 64 alternatives. The detail names the part Composer does not read. |
 | `composer_invalid_name` | **Invalid Composer package name.** A package name is \<vendor\>/\<package\> in lower case: letters, digits and the separators Composer allows (one of \_ . - between words, -- too in the package part), at most 214 bytes, not ending in .json, and neither part a reserved device name (nul, con, prn, aux, com1 to com9, lpt1 to lpt9). A name with an upper-case letter is refused with the name Composer suggests. Nothing was stored. |

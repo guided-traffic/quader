@@ -22,6 +22,7 @@ import (
 	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
 	cargodata "github.com/guided-traffic/quader/internal/formatdata/cargo"
 	clamavdata "github.com/guided-traffic/quader/internal/formatdata/clamav"
+	composerdata "github.com/guided-traffic/quader/internal/formatdata/composer"
 	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
@@ -43,6 +44,7 @@ import (
 	cargoformat "github.com/guided-traffic/quader/internal/formats/cargo"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	clamavformat "github.com/guided-traffic/quader/internal/formats/clamav"
+	composerformat "github.com/guided-traffic/quader/internal/formats/composer"
 	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
@@ -332,6 +334,9 @@ var _ condaformat.Store = (*condadata.Store)(nil)
 // The same for the Cargo data port.
 var _ cargoformat.Store = (*cargodata.Store)(nil)
 
+// The same for the Composer data port.
+var _ composerformat.Store = (*composerdata.Store)(nil)
+
 // The same for the RPM data port, the keys the key files serve and the generations an endpoint with exposure rules filters.
 var (
 	_ rpmformat.Store        = (*rpmdata.Store)(nil)
@@ -577,7 +582,12 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 	if err != nil {
 		return nil, fmt.Errorf("formats: cargo data port: %w", err)
 	}
-	return map[formats.ID]any{mavenformat.ID: maven, cargoformat.ID: cargo}, nil
+	// An upload is recorded as package.published in its transaction (formats/composer.md R-COMPOSER-009).
+	composer, err := composerdata.New(composerdata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	if err != nil {
+		return nil, fmt.Errorf("formats: composer data port: %w", err)
+	}
+	return map[formats.ID]any{mavenformat.ID: maven, cargoformat.ID: cargo, composerformat.ID: composer}, nil
 }
 
 // bindFormatPorts binds the ports and checks them against the formats: a format that

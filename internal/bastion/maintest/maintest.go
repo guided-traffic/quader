@@ -365,7 +365,10 @@ func Formats() iface.HandshakeFormats {
 	rpm.ErrorShape = iface.ErrorShapeText
 	cargo := plain("cargo")
 	cargo.ErrorShape = iface.ErrorShapeGalaxy
-	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, plain("conda"), plain("deb"), gomod, helm, hf, maven, npm, nuget, oci, ollama, pypi, rpm, terraform}
+	composer := plain("composer")
+	composer.ErrorShape = iface.ErrorShapeNPM
+	composer.ReadWithBody = []iface.BodyRoute{{Method: http.MethodPost, Path: "/api/composer/{project}/{repo}/api/security-advisories"}}
+	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, composer, plain("conda"), plain("deb"), gomod, helm, hf, maven, npm, nuget, oci, ollama, pypi, rpm, terraform}
 }
 
 // SetDelay makes every request wait before it is answered.

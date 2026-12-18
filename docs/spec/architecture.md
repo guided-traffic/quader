@@ -782,6 +782,7 @@ quader/
 │   │   ├── untrusted/           # resource limits and bounded readers for untrusted content (R-ARCH-028; leaf layer, Q-VULN-23)
 │   │   ├── chartarchive/        # what the formats oci and helm read of a Helm chart: the files at its archive's root, its image list, its provenance (leaf layer, Q-ARCH-1195, Q-ARCH-1210)
 │   │   ├── cargo/               # Cargo registries: the sparse index, the publish, yank, search, delete and copy (formats/cargo.md); names/ semver/ index/ crate/ Cargo's rules: names, versions and requirements, the publish and its line, the .crate, rows/ the data port's row types (leaf layer)
+│   │   ├── composer/            # Composer repositories: packages.json, the two metadata documents rendered from rows, the archives and their upload (formats/composer.md); names/ semver/ minify/ archive/ entry/ Composer's rules: names, versions and constraints, the minifier, composer.json in the zip and the entry, rows/ the data port's row types (leaf layer), composertest/ the archives of the tests
 │   │   ├── formattest/          # conformance kit, in-memory Host (Q-ARCH-216)
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
@@ -827,6 +828,7 @@ quader/
 │   ├── remotecuration/          # the curation of a remote repository: the vocabulary and the ports, the rules, the catalogue's engine, the queue, the requests, the retention (remote-curation.md)
 │   ├── formatdata/              # store ports of the formats, implemented over the generated queries (Q-ARCH-193)
 │   │   ├── cargo/               # cargo_versions, a row per crate version with its index line, its yank, the publish's facts and the tombstone of a removed one (formats/cargo.md R-CARGO-006, R-CARGO-011)
+│   │   ├── composer/            # composer_versions, a row per version with its entry, its archive's SHA-1 and SHA-256 and its sort key (formats/composer.md R-COMPOSER-005, R-COMPOSER-009, R-COMPOSER-011)
 │   │   ├── conda/               # conda_records, a row per package file, conda_shards, a name's shard per subdir, and conda_index_revisions (formats/conda.md R-CONDA-005, R-CONDA-010)
 │   │   ├── go/                  # gomod_versions, a row per module version with its two h1: hashes, its facts and the tombstone of a deleted one (formats/go.md R-GO-007)
 │   │   ├── helm/                # helm_versions, a row per chart version and the tombstone of a deleted one, and helm_index_revisions (formats/helm.md R-HELM-006, R-HELM-010)

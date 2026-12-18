@@ -1,7 +1,8 @@
 # Composer repositories
 
 Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); the leaves of
-COMPOSER-1 are built (R-COMPOSER-004, and R-COMPOSER-003, R-COMPOSER-005 and R-COMPOSER-010 in part), the rest is not. Every requirement
+COMPOSER-1 and the class `local` of COMPOSER-2 are built (R-COMPOSER-004, R-COMPOSER-007 to R-COMPOSER-010, and R-COMPOSER-001 to
+R-COMPOSER-003, R-COMPOSER-005, R-COMPOSER-006, R-COMPOSER-011 and R-COMPOSER-028 in part), the rest is not. Every requirement
 names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it (`COMPOSER-<n>`); no package changes the
 platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at
 `40bb012f8` (2026-12-18).
@@ -92,7 +93,11 @@ the requirement names.
 ### R-COMPOSER-001 · The Composer format and its descriptor
 Priority: **P2** · Covers: PKG-COMPOSER-001
 
-Status: **Not built** (packages COMPOSER-2 to COMPOSER-8).
+Status: **Partly built** (COMPOSER-2: the format registered with the class `local`, the display name, `protocolBasePath`, the subject
+`name`, claims and the ownership check, the raw deploy and the screen's upload (`RawDeployer`, `ScreenPublisher`), the store port and
+`FetchLeadFile`, [format.go](../../../internal/formats/composer/format.go), kit `TestR_COMPOSER_001_Conformance` for the class `local`;
+the classes `remote` and `virtual`, the presets, the probe path, the ecosystem, the checksum algorithm, the deprecation subject and the
+runtime come with COMPOSER-3 to COMPOSER-8).
 
 - **The format** `composer` (Q-COMPOSER-1): repositories of the classes `local`, `remote` and `virtual`, served at
   `/api/composer/<p>/<r>/`, for Composer 2 (Q-COMPOSER-2). Composer 1's provider files are neither served nor read; a Composer 1 client
@@ -115,8 +120,10 @@ Acceptance criteria:
 ### R-COMPOSER-002 · The repository URL, `packages.json` and the routes below it
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Not built** (package COMPOSER-2 declares every route; COMPOSER-4, COMPOSER-6 and COMPOSER-8 fill the remote's, the advisories'
-and the virtual's).
+Status: **Partly built** (COMPOSER-2: every route declared, [routes.go](../../../internal/formats/composer/routes.go), `packages.json`
+of a local, [root.go](../../../internal/formats/composer/root.go), and the archive's routes; the remote's archives and the advisories
+answer `404` until COMPOSER-4 and COMPOSER-6, and the root document names no `api-url` until then; integration `composerlocal`.
+COMPOSER-4 and COMPOSER-8 fill the remote's and the virtual's).
 
 | Route below `<repo>/` | Method | Answer |
 |---|---|---|
@@ -124,7 +131,7 @@ and the virtual's).
 | `p2/<name>.json`, `p2/<name>~dev.json` | `GET`, `HEAD` | A package's metadata document of its tagged or its dev versions (R-COMPOSER-005) |
 | `<name>/<version>.zip` | `GET`, `HEAD`; `PUT` | A local version's archive (R-COMPOSER-006); its upload (R-COMPOSER-009) |
 | `dist/<name>/<token>.<type>` | `GET`, `HEAD` | A remote version's archive (R-COMPOSER-006, R-COMPOSER-016) |
-| `api/security-advisories/` | `POST`; `GET` with `packages[]=` in the query | The advisories of the names asked (R-COMPOSER-021) |
+| `api/security-advisories` | `POST`; `GET` with `packages[]=` in the query | The advisories of the names asked (R-COMPOSER-021, Q-COMPOSER-34) |
 
 - **The root document** (Q-COMPOSER-5) is JSON:
 
@@ -132,7 +139,7 @@ and the virtual's).
 {
   "packages": [],
   "metadata-url": "https://quader.example.com/api/composer/acme/composer-all/p2/%package%.json",
-  "security-advisories": {"metadata": false, "api-url": "https://quader.example.com/api/composer/acme/composer-all/api/security-advisories/"},
+  "security-advisories": {"metadata": false, "api-url": "https://quader.example.com/api/composer/acme/composer-all/api/security-advisories"},
   "filter": {"metadata": true, "lists": {"malware": {"enabled": true}}}
 }
 ```
@@ -159,7 +166,8 @@ Priority: **P2** · Covers: PKG-COMPOSER-002
 
 Status: **Partly built** (COMPOSER-1: the rule, the platform packages and the bound,
 [names.go](../../../internal/formats/composer/names/names.go), `422 composer_invalid_name`, unit `TestR_COMPOSER_003_*`; COMPOSER-2: the
-refusal at an upload, the lower-case path).
+refusal at an upload, the lower-case path of the documents and the archives, kit `TestR_COMPOSER_001_Conformance`; COMPOSER-4: a
+remote's names).
 
 - **Composer's rule** (Q-COMPOSER-7): `<vendor>/<package>` matching
   `^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$`, at most 214 bytes [I: the bound of an npm name, which Packagist does
@@ -209,8 +217,11 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-COMPOSER-002, PKG-COMPOSER-006
 
 Status: **Partly built** (COMPOSER-1: the minifier and the expander, one entry at a time and bounded,
-[minify.go](../../../internal/formats/composer/minify/minify.go), unit `TestR_COMPOSER_005_*`; the documents are COMPOSER-2's, and
-COMPOSER-4 and COMPOSER-8 render the remote's and the virtual's).
+[minify.go](../../../internal/formats/composer/minify/minify.go), unit `TestR_COMPOSER_005_*`; COMPOSER-2: a local's two documents
+rendered from the rows through the rendition cache, gzip, `Last-Modified` and `304`, the bound of 20,000 versions at an upload,
+[documents.go](../../../internal/formats/composer/documents.go), [dates.go](../../../internal/formats/composer/dates.go), unit
+`TestR_COMPOSER_005_*` of the format, integration `composerlocal`; `abandoned` is COMPOSER-3's, and COMPOSER-4 and COMPOSER-8 render the
+remote's and the virtual's).
 
 - **Two documents per package**: `p2/<name>.json` lists the versions whose stability is not `dev`, `p2/<name>~dev.json` the `dev`
   ones (`dev-<branch>`, `<n>.x-dev`), each `{"minified": "composer/2.0", "packages": {"<name>": [ … ]}}`, the newest version first, as
@@ -247,7 +258,9 @@ Acceptance criteria:
 ### R-COMPOSER-006 · The `dist` entry and Quader's archive addresses
 Priority: **P2** · Covers: PKG-COMPOSER-006, PKG-COMPOSER-007
 
-Status: **Not built** (package COMPOSER-2; COMPOSER-4 the remote's).
+Status: **Partly built** (COMPOSER-2: a local's `dist` and its archive, [dist.go](../../../internal/formats/composer/dist.go),
+[handlers_local.go](../../../internal/formats/composer/handlers_local.go), integration `composerlocal`; COMPOSER-4 the remote's, with the
+unit test of its tokens).
 
 - **Every `dist` a client reads names Quader** (Q-COMPOSER-6; the owner's rule that no answer sends a client outside Quader for an
   artifact's bytes, [decisions.md](../../projektplan/decisions.md)):
@@ -262,8 +275,10 @@ Status: **Not built** (package COMPOSER-2; COMPOSER-4 the remote's).
   remote's token changes with the upstream's `reference`, so a moved dev branch gets a new URL (R-COMPOSER-016).
 - **`composer.lock` keeps the URL** [V-run]: a lock written through the virtual repository installs through it; the repository's address
   is part of every lock, as Packagist's `api.github.com` addresses are part of a lock written against Packagist.
-- `GET` of an archive answers `application/zip` (a `tar` `application/x-tar`) with `Content-Length`, a strong `ETag` of the SHA-256 and
-  `Content-Disposition: attachment; filename="<vendor>-<package>-<version>.<type>"` (`/` written `-`).
+- `GET` of an archive answers `application/zip` (a `tar` `application/x-tar`) with `Content-Length`, a strong `ETag` of the SHA-256,
+  `Cache-Control: private, max-age=31536000, immutable` and the core's `Content-Disposition` of every file,
+  `attachment; filename*=UTF-8''<version>.<type>`: the path's last segment, which the core sets and a
+  format does not (R-ARCH-007, [storage.md](../storage.md) R-STOR-012).
 
 Acceptance criteria:
 
@@ -274,7 +289,8 @@ Acceptance criteria:
 ### R-COMPOSER-007 · Credentials and the `401`
 Priority: **P2** · Covers: PKG-COMPOSER-003
 
-Status: **Not built** (package COMPOSER-2).
+Status: **Built** (COMPOSER-2): both credentials and the challenge are the platform's on every route of the format, the `401` in the
+body of R-COMPOSER-008, [errors.go](../../../internal/formats/composer/errors.go); integration `composerlocal`.
 
 - **Two forms, both the platform's** (Q-COMPOSER-10): `Authorization: Basic base64(<any user>:<token>)` (Composer's `http-basic`) and
   `Authorization: Bearer <token>` (Composer's `bearer`), read by the authentication stage as on every route (R-AUTH-001); a password is
@@ -296,7 +312,9 @@ Acceptance criteria:
 ### R-COMPOSER-008 · Errors in Composer's form
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Not built** (package COMPOSER-2).
+Status: **Built** (COMPOSER-2): [errors.go](../../../internal/formats/composer/errors.go), the codes `composer_archive_mismatch`,
+`composer_version_exists` and `composer_too_many_versions`; unit `TestR_COMPOSER_008_EachStatusAnswersInComposersShape`, integration
+`composerlocal`.
 
 - **Shape** (Q-COMPOSER-9): an error on a Composer route answers `Content-Type: application/json` and `{"error": "<detail>", "code":
   "<code>"}`, the body of the Bastion's shape `npm` ([bastion.go](../../../internal/formats/catalog/bastion.go) `ShapeNPM` [V]); Composer
@@ -317,7 +335,11 @@ Acceptance criteria:
 ### R-COMPOSER-009 · Uploading a version
 Priority: **P2** · Covers: PKG-COMPOSER-005
 
-Status: **Not built** (package COMPOSER-2).
+Status: **Built** for the class `local` (COMPOSER-2): [upload.go](../../../internal/formats/composer/upload.go),
+[hooks.go](../../../internal/formats/composer/hooks.go), the table `composer_versions` (migration 00312) and its data port
+[store.go](../../../internal/formatdata/composer/store.go); integration `composerlocal`. The screen's dialog with its version field is
+COMPOSER-9's (R-COMPOSER-025); the `405` of an upload to a remote is proven with the class `remote` (COMPOSER-4), and the upload through
+a virtual repository with COMPOSER-8.
 
 Composer has no publish command (the catalogue). A version gets into a local repository by its archive (Q-COMPOSER-11):
 
@@ -345,10 +367,10 @@ Acceptance criteria:
 ### R-COMPOSER-010 · What is read of an archive
 Priority: **P2** · Covers: PKG-COMPOSER-005, PKG-COMPOSER-006
 
-Status: **Partly built** (COMPOSER-1: the read, [archive.go](../../../internal/formats/composer/archive/archive.go),
+Status: **Built** (COMPOSER-1: the read, [archive.go](../../../internal/formats/composer/archive/archive.go),
 [entry.go](../../../internal/formats/composer/entry/entry.go), [check.go](../../../internal/formats/composer/entry/check.go),
 [phpext.go](../../../internal/formats/composer/entry/phpext.go), `422 composer_invalid_archive`, unit `TestR_COMPOSER_010_*`; COMPOSER-2:
-the upload that reads it).
+the upload that reads it, [upload.go](../../../internal/formats/composer/upload.go), integration `composerlocal`).
 
 - **A zip only** (Q-COMPOSER-12), read with the untrusted reader (`NewZip` of [zip.go](../../../internal/formats/untrusted/zip.go) [V],
   R-ARCH-028): no two spellings of one name, no links, no encryption, store and deflate only, the entry count and sizes within its bounds.
@@ -381,10 +403,13 @@ Acceptance criteria:
 ### R-COMPOSER-011 · A version is uploaded once
 Priority: **P2** · Covers: PKG-COMPOSER-005
 
-Status: **Not built** (package COMPOSER-2; the tombstone COMPOSER-3).
+Status: **Partly built** (COMPOSER-2: a version once, the repeat and `1.2.0` against `v1.2.0`, checked before the archive is stored and
+again under the package's lock, [upload.go](../../../internal/formats/composer/upload.go),
+[hooks.go](../../../internal/formats/composer/hooks.go); integration `composerlocal`; the tombstone COMPOSER-3).
 
 - **Once** (Q-COMPOSER-14): an upload of a normalized version the package holds answers `200` with the stored `dist` when its bytes are the
-  stored archive's (a CI job that runs twice), else `409 version_exists`. `1.2.0` and `v1.2.0` are one version.
+  stored archive's (a CI job that runs twice), else `409 composer_version_exists`. `1.2.0` and `v1.2.0` are one version: an upload of
+  `v1.2.0` with the stored bytes answers `200` with the stored version's `dist`, and stores nothing at its own path.
 - **A tombstone** keeps a deleted version's SHA-256 (R-STOR-019): its upload again answers `409` unless the bytes are the deleted
   archive's, which restores nothing and answers `409` naming the trash can (R-COMPOSER-013).
 - Every `composer.lock` that recorded a version's `shasum` stays true.
@@ -668,7 +693,7 @@ Acceptance criteria:
 ### R-COMPOSER-021 · Security advisories answered by Quader
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package COMPOSER-6; COMPOSER-2 declares the route).
+Status: **Not built** (package COMPOSER-6; COMPOSER-2 declares the route, which answers `404`, and the Bastion's body route).
 
 Composer asks the repository for the advisories of every package it resolves and, by default, leaves out every version an advisory
 affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V-run]. Quader answers from its own advisory data
@@ -677,7 +702,7 @@ affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V
 - **The setting** `composer.securityAdvisories`, a member of every class: `local` or `off`. A document that sets none is `local` while the
   installation's `vulnerabilities.enabled` (R-VULN-025) is `true` and the OSV source is not `off`, else `off`. An explicit `local` while
   `vulnerabilities.enabled` is `false` answers as `off`.
-- **The root document** carries `"security-advisories": {"metadata": false, "api-url": "<repo>/api/security-advisories/"}` while the mode
+- **The root document** carries `"security-advisories": {"metadata": false, "api-url": "<repo>/api/security-advisories"}` while the mode
   is `local` and the `Packagist` data is `complete`; otherwise it carries none, and a direct request answers `404` for `off` and `503
   vulnerability_data_unavailable` while the data is not complete (as NuGet's R-VULN-018).
 - **The request**: `POST` with form fields `packages[]=<name>` (Composer's, at most 500 names [V-doc]) or `GET` with the same query; at most
@@ -870,7 +895,9 @@ Acceptance criteria:
 ### R-COMPOSER-028 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages COMPOSER-2 and COMPOSER-3).
+Status: **Partly built** (COMPOSER-2: the Bastion's facts, [bastion.go](../../../internal/formats/composer/bastion.go), the archives
+immutable, the declaration of no signature, [signatures.go](../../../internal/formats/composer/signatures.go), kit
+`TestR_COMPOSER_001_Conformance`; R-SIG-044's receipt attestation COMPOSER-3).
 
 - **Signatures** (R-SIG-022): the format declares none. Neither Packagist nor Composer knows a signature of a package; Composer checks a
   `dist` against its `shasum`, which is no signature. R-SIG-002's row is made with this page. `Attests` "every archive": Quader's receipt
@@ -889,7 +916,8 @@ Acceptance criteria:
 ### R-COMPOSER-029 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Partly built** (each package lands its own cases; COMPOSER-2: the kit, the unit tests of the format and integration
+`composerlocal` for R-COMPOSER-002 to R-COMPOSER-011, about 4 s).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -907,8 +935,9 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
   token in `COMPOSER_AUTH` as Bearer and `preferred-install: source`; `composer.lock` names the virtual's `dist` URLs and the stored
   archives' SHA-1 for both packages, and `vendor/` holds both; `composer install` again from the lock with an empty cache; (2) the same
   install with a revoked token: Composer stops non-interactively on Quader's `401`.
-- The set is `composer`; it runs on a push only when Composer's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which
-  matches no tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-composer`. Its client image is the official
+- The set is `composer`; it runs on a push only when Composer's own files change (the word rule of `.github/scripts/e2e-legs.sh`), and in
+  the nightly as `format-composer`. Until the set exists (COMPOSER-10), a change of `internal/formats/composer/` or
+  `internal/formatdata/composer/` renders Composer's screens as a format without a leg does. Its client image is the official
   Composer image pinned by digest,
   `docker.io/library/composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646` [V-live], 78,955,719
   bytes compressed for amd64 [V-live] and 218 MB unpacked for arm64 [V-run], with the forwarder of every client image
@@ -1424,6 +1453,22 @@ which takes "tomorrow", and checks neither `autoload-dev` nor `archive`, whose w
 | (c) Every link name by Composer's name rule | One rule for all names | Refuses packages Composer and Packagist read, whose links name `Acme/Lib` |
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-010.
+
+### Q-COMPOSER-34 · The advisories' address has no trailing slash
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: the page named the advisories' route `api/security-advisories/`, Packagist's spelling. A Bastion forwards a read with a body
+only on a route its format declares, and a declared route is matched by whole segments, none of them empty
+([bastion.md](../bastion.md) R-BAS-095, `BodyRoute` of [bastion.go](../../../internal/formats/catalog/bastion.go) [V]): a trailing slash
+is an empty segment, and the catalog refuses the format's facts. Composer posts to the root document's `api-url` as written [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The route is `api/security-advisories` and the root document names it so (chosen) | The Bastion's rule as it is; Composer reads any `api-url` | Another spelling than Packagist's |
+| (b) The Bastion's body routes accept a trailing slash | Packagist's spelling | A change of the Bastion's interface for one spelling |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-002, R-COMPOSER-021.
 
 ## What this does not cover
 

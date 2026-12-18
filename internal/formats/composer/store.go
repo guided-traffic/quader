@@ -1,0 +1,44 @@
+package composer
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/composer/rows"
+)
+
+// Store is the format's data port (Q-ARCH-193): the table composer_versions, implemented by internal/formatdata/composer and bound by
+// the composition root. The storage hook writes through it in the item's transaction; the upload, the documents and the package view
+// read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
+type Store interface {
+	// Version reads the row of a version by the package's name and the normalized version, in any state; found is false for a version
+	// the repository never took.
+	Version(ctx context.Context, tx formats.Tx, repoID int64, name, normalized string) (v rows.Version, found bool, err error)
+	// PutVersion records a stored version as live in tx. The repository never took the version: the hook checked it under the package's
+	// lock, so no row of it, live or removed, is there.
+	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
+	// Entries calls visit with each live version of a package, the newest first by the sort key, one row at a time (R-COMPOSER-005): a
+	// document is rendered while the rows are read, never with all of them in memory. An error of visit ends the read and is returned.
+	Entries(ctx context.Context, repoID int64, name string, visit func(*rows.Version) error) error
+	// StoredVersions lists at most limit live versions of a package as written, the newest upload first.
+	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// RecordPublished records package.published of an upload in tx.
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+}
+
+// portOf asserts the data port a hook or a handler was handed.
+func portOf(data any) (Store, error) {
+	if st, ok := data.(Store); ok && st != nil {
+		return st, nil
+	}
+	return nil, errs.E(errs.Internal, errs.CodeInternal, "composer: the data port is not bound")
+}
+
+// hostPort is the data port of the host a handler or the view runs on.
+func hostPort(h formats.DataPorts) (Store, error) {
+	if h == nil {
+		return portOf(nil)
+	}
+	return portOf(h.FormatData(ID))
+}
