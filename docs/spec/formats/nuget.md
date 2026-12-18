@@ -3,9 +3,10 @@
 Status: built, except R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-025's reindex re-parses a local repository's
 packages, and a remote's cached packages are not re-parsed by its decision (Q-NUGET-182, H-2891); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built. NuGet v2 (R-NUGET-040 to R-NUGET-052, Q-NUGET-216 to Q-NUGET-232, H-4195 to
-H-4203) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built (NV2-1, R-NUGET-040 to R-NUGET-042
-partly), R-NUGET-048's kinds and what R-NUGET-049 stores are built (NV2-3), and a remote of a v2 upstream is built (NV2-4, R-NUGET-045 in
-part); the rest is not: every requirement names the package of
+H-4203) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built (NV2-1), R-NUGET-048's kinds and
+what R-NUGET-049 stores are built (NV2-3), the v2 feed of a local repository is built (NV2-2: R-NUGET-040, R-NUGET-042 to
+R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), and a remote of a v2 upstream is built (NV2-4,
+R-NUGET-045 in part); the rest is not: every requirement names the package of
 [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
 `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
@@ -66,7 +67,7 @@ named outside its project is written `<projectKey>/<repoKey>` (`web/nuget-local`
 Priority: **MVP** · Covers: PKG-NUGET-001, PKG-NUGET-002, PKG-NUGET-003, REPO-005
 
 Quader MUST offer the format `nuget` for all three repository classes of INV-5. Every NuGet
-repository speaks the NuGet v3 protocol at `<feed>` and the NuGet v2 protocol at `<v2feed>` (R-NUGET-040, P2; not built, NV2-2), both
+repository speaks the NuGet v3 protocol at `<feed>` and the NuGet v2 protocol at `<v2feed>` (R-NUGET-040, P2; built for a local repository, NV2-2), both
 for the same packages; there is no per-repository protocol switch
 ([Q-NUGET-216](#q-nuget-216--nuget-v2-is-a-second-protocol-of-the-format-nuget-not-a-format-of-its-own)).
 
@@ -117,8 +118,8 @@ acceptance suite draws that round trip all the same (R-NUGET-012).
 - Any other path under `/api/nuget/<projectKey>/<repoKey>/` MUST answer 404 with code `nuget_unknown_path`
   and a message naming the repository's v3 service index URL and its v2 feed URL. This covers a path below neither root (the
   repository's base address itself, `FindPackagesById()` or `api/v2/…` directly below it) and every v2 path R-NUGET-040 does not
-  serve. The code `nuget_v2_unsupported` and its message are removed (not built, NV2-2: today every path outside `<feed>/` answers
-  `nuget_v2_unsupported`, [match.go](../../../internal/formats/nuget/match.go), [errors.go](../../../internal/formats/nuget/errors.go)).
+  serve. The code `nuget_v2_unsupported` and its message are removed (`Match` of [match.go](../../../internal/formats/nuget/match.go),
+  `unknownPathMessage` of [errors.go](../../../internal/formats/nuget/errors.go)).
 - An unknown project or repository key answers 404, and so does a project the caller cannot see, exactly like a
   missing repository; `/api/nuget/<projectKey>` alone (one segment after the format) answers 404, and a `%` in the
   project or repository segment is refused ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-002).
@@ -135,7 +136,8 @@ Acceptance criteria:
 - `curl -sf -u x:$TOKEN <feed>/index.json`, `<feed>/` and `<feed>` return byte-identical bodies
   with status 200.
 - `curl -i "<base>/api/nuget/web/nuget-local/FindPackagesById()?id='Acme.Widgets'"` returns 404 `nuget_unknown_path` whose
-  body contains `<base>/api/nuget/web/nuget-local/v3/index.json` and `<base>/api/nuget/web/nuget-local/v2` (not built, NV2-2).
+  body contains `<base>/api/nuget/web/nuget-local/v3/index.json` and `<base>/api/nuget/web/nuget-local/v2`
+  (`TestR_NUGET_001_AnUnknownPathAnswersWithBothRootsOfTheAddressedRepository`).
 - `curl -i <base>/api/nuget/web/nope/v3/index.json`, the same for a project that does not exist
   (`<base>/api/nuget/nope/nuget-local/v3/index.json`) and `curl -i <base>/api/nuget/web` each return 404.
 - Every `@id` in the service index of `nuget-local`, `nuget-org` and `nuget-all` starts with that
@@ -1251,12 +1253,13 @@ Credential selection and validation are owned by
 R-AUTH-033); 401, 403 and 404 decisions by [authorization.md](../authorization.md) (R-AUTHZ-016).
 NuGet contributes:
 
-- **API-key endpoints.** `PUT <feed>/package`, `DELETE` and `POST <feed>/package/{id}/{version}`
-  and `PUT <feed>/symbolpackage`. Only there is `X-NuGet-ApiKey` examined, first, with the rule of
+- **API-key endpoints.** `PUT <feed>/package`, `DELETE` and `POST <feed>/package/{id}/{version}`,
+  `PUT <feed>/symbolpackage`, and the v2 feed's push and delete, `PUT <v2feed>/`, `PUT <v2feed>/package/` and
+  `DELETE <v2feed>/<id>/<version>` (R-NUGET-043). Only there is `X-NuGet-ApiKey` examined, first, with the rule of
   R-AUTH-033: a well-formed token as the whole value or after the last `:` (the
   `<username>:<secret>` convention of older client setup templates) is the credential; any other
   value (a placeholder such as `az` that some CI snippets pass) is ignored and the
-  `Authorization` header applies. The four routes declare it (`Route.APIKey`), and the
+  `Authorization` header applies. These routes declare it (`Route.APIKey`), and the
   authentication stage learns the declaration from the dispatcher's match of the request
   ([identity-and-authentication.md](../identity-and-authentication.md) Q-AUTH-186).
 - **Basic and Bearer.** `Authorization: Basic` with any username and a Quader token as password,
@@ -2466,10 +2469,12 @@ Event catalog, schema and metric conventions are owned by
 
 - Handler names for the HTTP metrics: `nuget.index`, `nuget.flatcontainer`, `nuget.registration`,
   `nuget.search`, `nuget.autocomplete`, `nuget.push`, `nuget.delete`, `nuget.relist`,
-  `nuget.symbolpush`, `nuget.symbols`, `nuget.vulnerabilities`. A resource with several operations
+  `nuget.symbolpush`, `nuget.symbols`, `nuget.vulnerabilities`, `nuget.v2`. A resource with several operations
   names its routes by the handler name and, after a dot, the operation: `nuget.flatcontainer.index`,
   `nuget.flatcontainer.nupkg`, `nuget.flatcontainer.nuspec`, `nuget.flatcontainer.embedded`,
-  `nuget.registration.index`, `nuget.registration.page`, `nuget.registration.leaf`. The route name
+  `nuget.registration.index`, `nuget.registration.page`, `nuget.registration.leaf`; the v2 feed's routes are `nuget.v2.service`,
+  `nuget.v2.metadata`, `nuget.v2.entry`, `nuget.v2.findpackagesbyid`, `nuget.v2.search`, `nuget.v2.packages`, `nuget.v2.download`,
+  `nuget.v2.push` and `nuget.v2.delete` (R-NUGET-040). The route name
   is the handler label of the request log and of `quader_http_requests_total` (Q-NUGET-30).
 - Format metrics (# example names; a repository label's value is the qualified name `<projectKey>/<repoKey>`):
   `quader_nuget_virtual_member_skipped_total{repo,reason}`,
@@ -3145,10 +3150,13 @@ Acceptance criteria:
 ### R-NUGET-040 · The NuGet v2 feed of a repository
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Partly built** (NV2-1: the service document and `$metadata`, `ServiceDocument` and `MetadataDocument` of
+Status: **Built for a local repository** (NV2-1: the service document and `$metadata`, `ServiceDocument` and `MetadataDocument` of
 [metadata.go](../../../internal/formats/nuget/odata/metadata.go), and the addresses of a document,
-[write.go](../../../internal/formats/nuget/odata/write.go); not built: the routes and the handlers (NV2-2 of
-[nuget2-plan.md](../../projektplan/plans/nuget2-plan.md))).
+[write.go](../../../internal/formats/nuget/odata/write.go); NV2-2: every route of the table in
+[routes.go](../../../internal/formats/nuget/routes.go) and [match.go](../../../internal/formats/nuget/match.go), the handlers of
+[handlers_v2.go](../../../internal/formats/nuget/handlers_v2.go); the service document, `$metadata` and the download serve every
+class. Not built: the queries of a remote and a virtual repository, which answer 501 `nuget_not_implemented` until NV2-5 of
+[nuget2-plan.md](../../projektplan/plans/nuget2-plan.md)).
 
 Every NuGet repository of every class answers the NuGet v2 protocol (OData over Atom, the protocol of NuGet 2.x, which Microsoft leaves
 undocumented) at `<v2feed>` beside v3 at `<feed>`, for one set of packages: a version pushed through either root is read through both
@@ -3170,14 +3178,15 @@ seen sending on 2026-12-18 against a stand-in feed that logged every request [V-
 | Search | `/Search()` | GET, HEAD | `dotnet package search`, Chocolatey CLI's search, PSResourceGet's wildcard, tag and command searches, PowerShellGet's wildcard | R-NUGET-042 |
 | List | `/Packages()` and `/Packages` | GET, HEAD | Chocolatey CLI's `--exact`, `info`, `outdated` and `upgrade` (`$filter=(tolower(Id) eq '<id>') and IsLatestVersion`), its search when `$metadata` failed; NuGet.Client's list | R-NUGET-042 |
 | Download | `/package/<id>/<version>` | GET, HEAD | every client: PSResourceGet builds it, the others read it from the entry | R-NUGET-044 |
-| Push | `/` and `/package/` | PUT | `/`: nuget.exe 7.9.0, `dotnet nuget push`, Chocolatey CLI; `/package/`: PSResourceGet and PowerShellGet, whose publish location is `<v2feed>/package` | R-NUGET-043 |
+| Push | `/` and `/package/`, each also without its trailing slash | PUT | `/`: nuget.exe 7.9.0, `dotnet nuget push`, Chocolatey CLI; `/package/`: PSResourceGet and PowerShellGet, whose publish location is `<v2feed>/package` | R-NUGET-043 |
 | Delete | `/<id>/<version>` | DELETE | `dotnet nuget delete`, `nuget delete` | R-NUGET-043 |
 
 - **Everything else answers 404** `nuget_unknown_path` (R-NUGET-001): `GetUpdates()` (no client of R-NUGET-052 sends it: the Chocolatey
   CLI's `outdated` reads `Packages()` per ID [V-run], NuGet.Client 7.9.1 builds no such request [V-doc]), `api/v2/…` below the feed,
   which PowerShellGet 2.2.5 probes once at registration and whose 404 it ignores [V-run], the `/$count` paths (the Chocolatey CLI's
   library counts a search only for a caller of `GenericRunner.Count`, which no command of a run sent [V-doc, V-run]; PSResourceGet
-  reads `$inlinecount`), a relist, which no v2 client sends, and v1.
+  reads `$inlinecount`), and v1. A relist, which no v2 client sends, is a `POST` to the delete's address and answers 405 with
+  `Allow: DELETE`, as every method a v2 resource does not take answers 405 with the methods it does (R-NUGET-001).
 - **The service document** is `<service xml:base="<v2feed>/">` with the workspace `Default` and the one collection `Packages`, as the
   PowerShell Gallery's [V-live]; **`$metadata`** is the EDMX of the entity `V2FeedPackage` with exactly the properties of R-NUGET-041
   and the functions `Search` and `FindPackagesById`. The Chocolatey CLI reads `$metadata` before a search and, when it cannot, falls
@@ -3186,7 +3195,7 @@ seen sending on 2026-12-18 against a stand-in feed that logged every request [V-
   `application/atom+xml; charset=utf-8`, the service document and `$metadata` `application/xml; charset=utf-8`.
 - **IDs and versions**: an ID in a path or a query compares without case (R-NUGET-003); a version is any spelling that normalizes to the
   stored one (`0.1`, `0.1.0`, `0.1.0.0`). The answers write the ID in its declared casing.
-- **Errors** are R-NUGET-002's: the status and one line of text; a `401` carries `WWW-Authenticate: Basic realm="Quader"`
+- **Errors** are R-NUGET-002's: the status and one line of text; a `401` carries `WWW-Authenticate: Basic realm="quader"`
   (R-NUGET-050).
 - **Addresses**: every URL in a v2 document is absolute, built from `<base>` and the addressed repository's `<v2feed>` (R-NUGET-001):
   `xml:base`, an entry's `id`, `content src` and `edit-media`, and the `next` link. No upstream address and no member's address appears
@@ -3194,8 +3203,11 @@ seen sending on 2026-12-18 against a stand-in feed that logged every request [V-
 
 Acceptance criteria:
 
-- Unit (`nuget`, milliseconds): every row of the table matches its route and every other path below `/api/nuget/<p>/<r>/` answers 404
-  `nuget_unknown_path` naming both roots (`TestR_NUGET_040_TheV2Routes`).
+- Unit (`nuget`, milliseconds): every row of the table matches its route, a method a resource does not take answers 405, and every
+  other path below `/api/nuget/<p>/<r>/` answers 404 `nuget_unknown_path` (`TestR_NUGET_040_TheV2Routes`) naming both roots
+  (`TestR_NUGET_001_AnUnknownPathAnswersWithBothRootsOfTheAddressedRepository`); the service document and `$metadata` with their
+  validator (`TestR_NUGET_040_TheServiceDocumentAndTheMetadataAreServedWithAValidator`); a remote's and a virtual's query answers 501
+  (`TestR_NUGET_040_ARemoteOrVirtualQueryIsNotServedYet`).
 - Unit (`nuget/odata`, milliseconds, golden documents of 350 bytes and 3.5 KB): the service document and `$metadata` parse as
   NuGet.Client reads them and name what the table and R-NUGET-041 name (`TestR_NUGET_040_TheServiceDocumentAndTheMetadata`).
 - Integration (`nuget`, a local repository, under 2 s): a version pushed through `<feed>/package` is in `<v2feed>/FindPackagesById()`
@@ -3204,10 +3216,13 @@ Acceptance criteria:
 ### R-NUGET-041 · An entry of a v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Partly built** (NV2-1: the entry and the feed, `Entry`, `EntryOf`, `Dependencies`, `LatestOf` and `Feed` of
+Status: **Built** but `LastEdited` (NV2-1: the entry and the feed, `Entry`, `EntryOf`, `Dependencies`, `LatestOf` and `Feed` of
 [write.go](../../../internal/formats/nuget/odata/write.go), the properties' one table in
-[metadata.go](../../../internal/formats/nuget/odata/metadata.go); not built: an entry filled from a local repository's rows (NV2-2),
-`Owners` and the Chocolatey elements, which the metadata object does not hold yet (NV2-3)).
+[metadata.go](../../../internal/formats/nuget/odata/metadata.go); NV2-2: an entry filled from a local repository's rows, `page` of
+[v2_store.go](../../../internal/formats/nuget/v2_store.go) over `NuGetV2Entries` of
+[nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql), with `Owners` and the Chocolatey elements of the metadata object
+(NV2-3). Not built: `LastEdited`, which no column holds, so it is written `m:null` and `LastUpdated` is the publish time; a remote's
+entries, NV2-4 and NV2-5).
 
 A version is one Atom `entry` whose `m:properties` are rendered from what Quader stores of it (`nuget_version` and its `metadata`,
 R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties are the ones the clients read: NuGet.Client 7.9.1's
@@ -3228,7 +3243,7 @@ R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties 
 | `IsPrerelease` | whether the version has a release label |
 | `IsLatestVersion`, `IsAbsoluteLatestVersion` | whether it is the highest listed version without a release label, the highest listed version, of the versions the request may see (R-NUGET-042's `semVerLevel`) |
 | `Listed` | as R-NUGET-007 sets it |
-| `DownloadCount`, `VersionDownloadCount` | the ID's and the version's download counts in this repository |
+| `DownloadCount`, `VersionDownloadCount` | the ID's download count in this repository, the sum over the versions the request may read, and the version's |
 | `PackageHash`, `PackageHashAlgorithm`, `PackageSize` | the SHA-512 of the stored `.nupkg` in base64 (the blob's `sha512`, [00002_storage_core.sql](../../../internal/meta/postgres/migrations/00002_storage_core.sql)), `SHA512`, its size; `m:null` for a remote's version not cached yet whose upstream named none (R-NUGET-045) |
 | `GalleryDetailsUrl` | the version's page in Quader's UI |
 | `PackageSourceUrl`, `ProjectSourceUrl`, `DocsUrl`, `BugTrackerUrl`, `MailingListUrl` | the Chocolatey elements of the `.nuspec` (R-NUGET-049) |
@@ -3255,9 +3270,11 @@ Acceptance criteria:
 ### R-NUGET-042 · The queries a v2 feed answers
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Partly built** (NV2-1: the parser, `ParseQuery`, `ParseFilter`, `ParseKey`, `NextLink` and `Order` of
-[query.go](../../../internal/formats/nuget/odata/query.go) and [filter.go](../../../internal/formats/nuget/odata/filter.go); not built:
-the answers from a local repository's rows (NV2-2)).
+Status: **Built for a local repository** (NV2-1: the parser, `ParseQuery`, `ParseFilter`, `ParseKey`, `NextLink` and `Order` of
+[query.go](../../../internal/formats/nuget/odata/query.go) and [filter.go](../../../internal/formats/nuget/odata/filter.go); NV2-2: the
+answers from a local repository's rows, [v2_store.go](../../../internal/formats/nuget/v2_store.go) over `NuGetV2VersionsOf` and
+`NuGetV2VersionsAfter` of [nuget_v2.sql](../../../internal/meta/postgres/queries/nuget_v2.sql); not built: a remote's and a virtual's
+answers, NV2-5).
 
 A v2 query is read by a parser of exactly the forms the clients send
 ([Q-NUGET-220](#q-nuget-220--a-v2-query-is-read-by-a-parser-of-the-forms-the-clients-send-any-other-form-answers-400)) and answered
@@ -3298,12 +3315,24 @@ What the parser reads:
 - **What answers**: `FindPackagesById` an ID's versions, the unlisted ones included, as `Packages(Id,Version)` one version listed or
   not; `Search()` and `Packages()` the listed versions only. An unknown ID is a feed without entries and `m:count` 0, an unknown version
   404 ([Q-NUGET-222](#q-nuget-222--an-unknown-id-is-an-empty-feed-an-unknown-version-404)): PSResourceGet 1.2.0 then says "could not be
-  found" [V-run], NuGet.Client fails on a 404 of `FindPackagesById` [V-doc].
+  found" [V-run], NuGet.Client fails on a 404 of `FindPackagesById` [V-doc]. `Packages(Id,Version)` answers its version whatever its
+  SemVer level, since the function reads no `semVerLevel`; every other function shows a SemVer 2 version only with `semVerLevel` 2.0.0,
+  and `Search()` a pre-release only with `includePrerelease`.
+- **How a local repository answers**: the query never reaches the store as text. The store reads the versions of the IDs the request
+  can name (the key's ID, `id`, an `Id eq` of the outermost conjunction of `$filter`, the IDs R-NUGET-010's search finds for the words
+  of `searchTerm`, or every ID of the repository 500 at a time), and each version is decided on in Go: the read scope of the decision
+  point with the repository's patterns and the endpoint's exposure rules (R-AUTHZ-016, R-NUGET-034), so an ID the caller reads nothing
+  of answers as an unknown ID; the function; a `tag:<t>` against the version's tags, equal without case; and the `$filter`. A search
+  finds an ID by its latest version the request may see under `includePrerelease` and `semVerLevel`, as R-NUGET-010 decides, and then
+  answers its versions. A `searchTerm` is held to R-NUGET-010's bounds (1,024 bytes, 16 terms; 400 `malformed_request` beyond them), and a request that would look at more than
+  200,000 packages and versions answers 400 `malformed_request` and never a partial count (Q-NUGET-76). Only the entries of the page are then read
+  whole.
 - **Pages** ([Q-NUGET-221](#q-nuget-221--a-v2-answer-holds-up-to-6000-entries-when-the-client-names-the-number-and-100-when-it-does-not)):
   `$top` is honoured up to 6,000 (PSResourceGet asks for 6,000 and pages by `$skip` itself, reading `m:count` [V-doc]); without
   `$top` an answer holds 100 entries and, when more follow, a `<link rel="next">` with the next `$skip`, which every NuGet.Client
   follows [V-doc]; with `$top` the client pages itself and no link is written. The
-  answer is ordered stably (the order asked, then ID and version), so a page boundary loses and repeats no entry.
+  answer is ordered stably (the order asked, then ID and version; without `$orderby` the search's rank, then the ID, then the versions
+  newest first), so a page boundary loses and repeats no entry.
 
 Acceptance criteria:
 
@@ -3313,22 +3342,34 @@ Acceptance criteria:
   (`TestR_NUGET_042_TheBounds`); the next link and the orders (`TestR_NUGET_042_TheNextLinkAndTheOrder`).
 - Fuzz (`nuget/odata`, `FuzzQuery`): no panic, only `nuget_v2_query_unsupported`, and every query read is written anew to a text read
   back to the same query; a leg of `fuzz-nuget` for 30 minutes on the closing dispatch, its seeds in the unit run.
-- Integration (`nuget`, a local repository with three IDs of a few versions, under 2 s): each request of the table answers the entries
-  it should, `$top=2` pages with a `next` link that a second request follows to the end, `$inlinecount` counts
+- Unit (`nuget`, milliseconds, seven versions of three IDs and 101 versions of one, in memory): each function's versions, order, latest
+  flags and `$filter` over the forms of the table (`TestR_NUGET_042_TheAnswersOfALocalRepository`), the entry
+  (`TestR_NUGET_041_AnEntryOfALocalVersion`), one version by its key (`TestR_NUGET_042_OneVersionByItsKey`), the read scope
+  (`TestR_NUGET_042_WhatTheCallerMayNotReadIsNotThere`), the next link of an answer without `$top` followed to the end
+  (`TestR_NUGET_042_AnAnswerWithoutTopPagesByANextLink`), the bounds of `searchTerm`
+  (`TestR_NUGET_042_ASearchTermBeyondTheSearchBoundsIs400`) and HEAD (`TestR_NUGET_042_HeadAnswersTheHeadersOfTheGet`); the kit's
+  check 35 reads `FindPackagesById` on an endpoint whose rule hides a version (`TestR_ARCH_010_Conformance`).
+- Integration (`nuget`, a local repository with three IDs of a few versions, under 3 s): each request of the table answers the entries
+  it should, with the literal prefixes `d:` and `m:` and no white space between elements; `$top=2` pages by `$skip` to the end with
+  `m:count` and no `next` link, as PSResourceGet pages (the next link of an answer without `$top` needs 101 versions and is the unit
+  test's); an unknown version 404, an option no client sends 400 and a function no client sends 404
   (`TestR_NUGET_042_TheQueriesOnALocalRepository`).
 
 ### R-NUGET-043 · Push and delete through the v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Not built** (NV2-2).
+Status: **Built for a local repository** (NV2-2: the routes `nuget.v2.push` and `nuget.v2.delete` of
+[routes.go](../../../internal/formats/nuget/routes.go) on the handlers of v3's push and delete; a remote's and a virtual's by the same
+handlers, not tested through v2, NV2-5).
 
-- **Push** is `PUT <v2feed>/` or `PUT <v2feed>/package/`, a `multipart/form-data` body whose file part is the `.nupkg` (every client
+- **Push** is `PUT <v2feed>/` or `PUT <v2feed>/package/` (each also without its trailing slash), a `multipart/form-data` body whose file part is the `.nupkg` (every client
   names it `package`, file name `package.nupkg`, type `application/octet-stream`, sent with `Transfer-Encoding: chunked` [V-run]),
   ingested as R-NUGET-006 ingests a v3 push: the same checks, ownership, claims, the same answers (`201`; `409` for a version that
   exists, Q-NUGET-6). A `.snupkg` is not pushed through v2. NuGet.Client appends `/api/v2/package/` only to a source without a path
   [V-doc], which `<v2feed>` never is.
 - **Delete** is `DELETE <v2feed>/<id>/<version>` (`dotnet nuget delete` and `nuget delete` with a v2 source [V-run]), with the meaning
-  of R-NUGET-007's protocol delete: an unlist unless the repository's `deleteMode` is `delete` (Q-NUGET-1). Relist is not served on v2.
+  of R-NUGET-007's protocol delete: an unlist unless the repository's `deleteMode` is `delete` (Q-NUGET-1). Relist is not served on v2:
+  a `POST` to the address answers 405 with `Allow: DELETE`.
 - **The credential** is the token in `X-NuGet-ApiKey`, which every client sends on a push and a delete [V-run], or Basic as on v3
   (R-NUGET-012, R-NUGET-050); a wrong key answers 401, which the Chocolatey CLI retries four times and reports as "Invalid credentials
   specified." [V-run].
@@ -3337,14 +3378,15 @@ Status: **Not built** (NV2-2).
 Acceptance criteria:
 
 - Integration (`nuget`, a local repository, a 2 KiB package built in the test, under 1 s): a push to each path is stored and listed, a
-  second push of the version answers 409, a push with a wrong key 401, a delete unlists and with `deleteMode: delete` deletes
-  (`TestR_NUGET_043_PushAndDeleteThroughV2`).
+  second push of the version with other bytes answers 409, a push with a wrong key 401, a delete unlists and with `deleteMode: delete`
+  deletes, a relist 405 (`TestR_NUGET_043_PushAndDeleteThroughV2`); the kit's check 9 raises the revision on a push to each address and
+  an unlist through v2 (`TestR_ARCH_010_Conformance`).
 
 ### R-NUGET-044 · Download through the v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
 
-Status: **Not built** (NV2-2; a remote's by NV2-5). The fetch of a version a remote has not cached from a v2 upstream, which a remote's
-route will use, is built (NV2-4, R-NUGET-045).
+Status: **Built for a local repository** (NV2-2: the route `nuget.v2.download` on the flat container's handler, which serves a remote
+and a virtual repository as it serves v3; a remote of a v2 upstream by NV2-4, the remote's and the virtual's v2 cases by NV2-5).
 
 `GET` and `HEAD <v2feed>/package/<id>/<version>` answer the version's `.nupkg` as R-NUGET-008 answers it from the flat container: the
 same stored item, the same headers, the same download count and the same refusals (permissions, a held, blocked or quarantined
@@ -3354,8 +3396,9 @@ R-NUGET-045 says; a virtual answers it from the member whose entry it served (R-
 
 Acceptance criteria:
 
-- Integration (`nuget`, under 1 s): the bytes and the download count of one version through `<v2feed>/package/…` in two casings and two
-  spellings of the version, equal to the flat container's (`TestR_NUGET_044_DownloadThroughV2`).
+- Integration (`nuget`, under 2 s): the bytes and the download count of one version through `<v2feed>/package/…` in two casings and two
+  spellings of the version, equal to the flat container's, and the count of the downloads through both feeds in the entry
+  (`TestR_NUGET_044_DownloadThroughV2`); the kit's checks 16 and 19 on the route (`TestR_ARCH_010_Conformance`).
 
 ### R-NUGET-045 · A remote whose upstream speaks v2, and v2 through every remote
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
@@ -3597,7 +3640,8 @@ Acceptance criteria:
 ### R-NUGET-050 · Credentials of the v2 clients
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Not built** (NV2-2; the client cases by NV2-8).
+Status: **Built** (NV2-2: the challenge of `WriteError` in [errors.go](../../../internal/formats/nuget/errors.go) and the API-key routes
+of R-NUGET-043; the client cases by NV2-8).
 
 - A read accepts what R-NUGET-012 accepts. Every v2 client sends a read first without a credential and repeats it with Basic only
   after a 401 that carries `WWW-Authenticate: Basic` [V-run: PSResourceGet 1.2.0 with `-Credential`, the Chocolatey CLI 2.8.0 with
@@ -7550,7 +7594,7 @@ nothing of it to renew. **Applied in the spec:** R-NUGET-036.
 ### Q-NUGET-216 · NuGet v2 is a second protocol of the format nuget, not a format of its own
 
 Status: **Decided by the development agent** on 2026-12-18 for the owner's list of the next formats (NuGet v2 first); it stands until
-the owner objects. **Not built** (NV2-1, NV2-2).
+the owner objects. **Built** (NV2-1, NV2-2).
 
 Context: PowerShell's clients and the Chocolatey CLI read and publish `.nupkg` files with NuGet's v2 protocol; the packages are the
 format's packages (a `.nuspec`, the same IDs and versions, the same signatures), and NuGet.Client, which all of them use for a push
@@ -7568,7 +7612,7 @@ has. **Applied in the spec:** R-NUGET-001, R-NUGET-040.
 
 ### Q-NUGET-217 · The v2 feed is the repository's address followed by v2
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-2).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-2: `V2FeedSegment` of [paths.go](../../../internal/formats/nuget/paths.go)).
 
 Context: PSResourceGet 1.2.0 and 1.3.1 decide a repository's protocol by the end of its URL: `/v2` is v2, `/index.json` v3, `/nuget` a
 NuGet server, anything else "unknown", for which it finds nothing (`GetRepoAPIVersion` [V-doc]); a parameter `-ApiVersion` exists.
@@ -7630,7 +7674,7 @@ relies on. **Applied in the spec:** R-NUGET-042, the security notes.
 
 ### Q-NUGET-221 · A v2 answer holds up to 6,000 entries when the client names the number and 100 when it does not
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-1, NV2-2).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-1, NV2-2).
 
 Context: PSResourceGet asks for `$top=6000` or `$top=100` with `$inlinecount=allpages` and pages by `$skip` itself, reading `m:count`
 [V-doc]; PowerShellGet asks for 40 a page by `$skip` [V-run]; NuGet.Client asks for none on `FindPackagesById` and follows `next`
@@ -7646,7 +7690,7 @@ links [V-doc]. The PowerShell Gallery answers 100 a page with a `$skip` link, Ch
 
 ### Q-NUGET-222 · An unknown ID is an empty feed, an unknown version 404
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-2).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-2).
 
 Context: NuGet.Client reads `FindPackagesById` with `ignoreNotFounds: false`, so a 404 there fails a restore; it treats a 404 of
 `Packages(Id,Version)` as no package [V-doc]. PSResourceGet reads an empty feed with `m:count` 0 as "could not be found" [V-run]. The
@@ -7661,7 +7705,7 @@ PowerShell Gallery and nuget.org answer an unknown ID with an empty feed [V-live
 
 ### Q-NUGET-223 · What no client sends is not served
 
-Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Not built** (NV2-2).
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-2); a relist is a `POST` to the address of the delete and answers 405 `Allow: DELETE`, the answer of every method a resource does not take, not 404.
 
 Context: v2 servers also answered `GetUpdates()`, the `/$count` paths, v1 paths, `$expand`, a relist on the v2 path and the feed at
 `api/v2/` below a base. None of the clients of R-NUGET-052 sends one in a run: the Chocolatey CLI 2.8.0's `outdated` reads `Packages()` per ID [V-run],

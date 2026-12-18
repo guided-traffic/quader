@@ -23,7 +23,7 @@ import (
 // rows raises packages.rev_seq of the affected package.
 func nugetChanges(f *Format) []formattest.ChangeCase {
 	const id = "acme.widgets"
-	push := func(version string) func(h *formattest.Host) error {
+	pushTo := func(path, version string) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
 			pkg, err := makeNupkg("Acme.Widgets", version)
 			if err != nil {
@@ -33,13 +33,14 @@ func nugetChanges(f *Format) []formattest.ChangeCase {
 			if err != nil {
 				return err
 			}
-			r, err := h.Serve(context.Background(), http.MethodPut, "v3/package", body, false, func(r *http.Request) { r.Header.Set("Content-Type", ct) })
+			r, err := h.Serve(context.Background(), http.MethodPut, path, body, false, func(r *http.Request) { r.Header.Set("Content-Type", ct) })
 			if err == nil && r.Code != http.StatusCreated {
-				err = fmt.Errorf("push %s: status %d: %s", version, r.Code, r.Body.String())
+				err = fmt.Errorf("push %s to %s: status %d: %s", version, path, r.Code, r.Body.String())
 			}
 			return err
 		}
 	}
+	push := func(version string) func(h *formattest.Host) error { return pushTo("v3/package", version) }
 	serve := func(method, path string, want int) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
 			r, err := h.Serve(context.Background(), method, path, nil, false)
@@ -94,6 +95,9 @@ func nugetChanges(f *Format) []formattest.ChangeCase {
 	}
 	return []formattest.ChangeCase{
 		{Name: "a first push (OnCommit)", Package: id, Do: do(push("1.0.0"))},
+		{Name: "a push through the v2 feed (OnCommit)", Package: id, Seed: push("1.0.0"), Do: do(pushTo("v2/", "1.1.0"))},
+		{Name: "a push through the v2 feed's package address (OnCommit)", Package: id, Do: do(pushTo("v2/package/", "1.0.0"))},
+		{Name: "an unlist through the v2 feed (DELETE in unlist mode)", Package: id, Seed: push("1.0.0"), Do: do(serve(http.MethodDelete, "v2/"+id+"/1.0.0", http.StatusNoContent))},
 		{Name: "a later version (OnCommit)", Package: id, Seed: push("1.0.0"), Do: do(push("1.1.0"))},
 		{Name: "an unlist (DELETE in unlist mode)", Package: id, Seed: push("1.0.0"), Do: do(serve(http.MethodDelete, "v3/package/"+id+"/1.0.0", http.StatusNoContent))},
 		{Name: "a symbol push (OnCommit)", Package: id, Seed: push("1.0.0"), Do: do(symbols("1.0.0"))},
@@ -232,6 +236,17 @@ func conformance(f *Format) formattest.Fixture {
 			{Name: "vulnerability page", Path: feed("vulnerabilities/quader.json")},
 			{Name: "autocomplete", Path: feed("autocomplete")},
 			{Name: "symbols", Path: feed("symbols/acme.widgets.pdb/0123456789abcdef0123456789abcdefFFFFFFFF/acme.widgets.pdb"), Seed: seedSymbols},
+			// The v2 feed of the same packages (R-NUGET-040, R-NUGET-042, R-NUGET-044).
+			{Name: "v2 service document", Path: "v2"},
+			{Name: "v2 service document with a slash", Path: "v2/"},
+			{Name: "v2 metadata", Path: "v2/$metadata"},
+			{Name: "v2 versions of an ID", Path: "v2/FindPackagesById()?id='acme.widgets'", Seed: seedWidgets},
+			{Name: "v2 versions of an ID in another casing", Path: "v2/FindPackagesById?id='Acme.Widgets'&semVerLevel=2.0.0", Seed: seedWidgets},
+			{Name: "v2 one version", Path: "v2/Packages(Id='acme.widgets',Version='1.2.3')", Seed: seedWidgets},
+			{Name: "v2 search", Path: "v2/Search()?$filter=IsLatestVersion&searchTerm='widgets'&$inlinecount=allpages", Seed: seedWidgets},
+			{Name: "v2 list", Path: "v2/Packages()?$filter=IsLatestVersion", Seed: seedWidgets},
+			{Name: "v2 list without parentheses", Path: "v2/Packages", Seed: seedWidgets},
+			{Name: "v2 package", Path: "v2/package/acme.widgets/1.2.3", Seed: seedWidgets},
 		},
 		Changes: nugetChanges(f),
 		// Check 31 (R-STOR-019): a version with its .nuspec and its symbol package; the View fixture's versions hold no files.
@@ -251,7 +266,7 @@ func conformance(f *Format) formattest.Fixture {
 			Documents: []string{
 				"v3/flatcontainer/view.sample/index.json", "v3/registration/view.sample/index.json",
 				"v3/registration-gz/view.sample/index.json", "v3/registration-semver2/view.sample/index.json",
-				"v3/registration-semver2/view.sample/page/1.0.0/2.0.0.json",
+				"v3/registration-semver2/view.sample/page/1.0.0/2.0.0.json", "v2/FindPackagesById()?id='view.sample'&semVerLevel=2.0.0",
 			},
 			Hidden: "1.10.0",
 			// Check 35's remote case beside the Delivery fixture's, whose refused 2.0.0 is the upper bound a registration page's

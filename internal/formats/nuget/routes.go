@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
 )
 
 // The names of the routes (R-NUGET-028): the handler name of the metrics and the request
@@ -26,10 +27,21 @@ const (
 	routeRelist            = "nuget.relist"
 	routeSymbolPush        = "nuget.symbolpush"
 	routeSymbols           = "nuget.symbols"
+
+	// The v2 feed (R-NUGET-040): the handler name nuget.v2, the resource after a dot.
+	routeV2Service  = "nuget.v2.service"
+	routeV2Metadata = "nuget.v2.metadata"
+	routeV2Entry    = "nuget.v2.entry"
+	routeV2FindByID = "nuget.v2.findpackagesbyid"
+	routeV2Search   = "nuget.v2.search"
+	routeV2Packages = "nuget.v2.packages"
+	routeV2Download = "nuget.v2.download"
+	routeV2Push     = "nuget.v2.push"
+	routeV2Delete   = "nuget.v2.delete"
 )
 
-// buildRoutes is the whole endpoint map of R-NUGET-001, written once with the name of every
-// handler, each in a file of its own (handlers_<topic>.go).
+// buildRoutes is the whole endpoint map of R-NUGET-001 and R-NUGET-040, written once with the
+// name of every handler, each in a file of its own (handlers_<topic>.go).
 //
 // A route name is the handler name of R-NUGET-028 ("nuget.index", "nuget.flatcontainer", …)
 // and, after a dot, the operation: "nuget.flatcontainer.nupkg". The request log and the
@@ -129,6 +141,29 @@ func (f *Format) buildRoutes() []formats.Route {
 		// The symbol server (R-NUGET-021, P1): the key is <file>/<index>/<file>.
 		route(routeSymbols, http.MethodGet, "/v3/symbols/{key...}", formats.Download, read,
 			matchSymbolKey, []string{"v3/symbols/acme.widgets.pdb/0123456789abcdef0123456789abcdefFFFFFFFF/acme.widgets.pdb"}, f.handleSymbols),
+
+		// The v2 feed of the same packages (R-NUGET-040, P2): its two documents are the same for every caller, its queries volatile
+		// (handlers_v2.go); the download, the push and the delete are the handlers of v3.
+		route(routeV2Service, http.MethodGet, "/v2[/]", formats.Computed, read,
+			matchV2Root, []string{"v2", "v2/"}, f.handleV2Service),
+		route(routeV2Metadata, http.MethodGet, "/v2/$metadata", formats.Computed, read,
+			matchV2Resource("$metadata"), []string{"v2/$metadata"}, f.handleV2Metadata),
+		route(routeV2Entry, http.MethodGet, "/v2/Packages(Id='{id}',Version='{version}')", formats.Volatile, read,
+			matchV2Key, []string{"v2/Packages(Id='" + pkg + "',Version='" + ver + "')", "v2/Packages(Id='Acme.Widgets',Version='1.2.3.0')"},
+			f.handleV2(odata.PackageByKey)),
+		route(routeV2FindByID, http.MethodGet, "/v2/FindPackagesById[()]", formats.Volatile, read,
+			matchV2Resource("FindPackagesById()", "FindPackagesById"), []string{"v2/FindPackagesById()", "v2/FindPackagesById"},
+			f.handleV2(odata.FindPackagesByID)),
+		route(routeV2Search, http.MethodGet, "/v2/Search()", formats.Volatile, read,
+			matchV2Resource("Search()"), []string{"v2/Search()"}, f.handleV2(odata.Search)),
+		route(routeV2Packages, http.MethodGet, "/v2/Packages[()]", formats.Volatile, read,
+			matchV2Resource("Packages()", "Packages"), []string{"v2/Packages()", "v2/Packages"}, f.handleV2(odata.Packages)),
+		route(routeV2Download, http.MethodGet, "/v2/package/{id}/{version}", formats.Download, read,
+			matchV2Download, []string{"v2/package/" + pkg + "/" + ver, "v2/package/Acme.Widgets/1.2.3.0"}, f.handleNupkg),
+		route(routeV2Push, http.MethodPut, "/v2[/][package[/]]", formats.Upload, deploy,
+			matchV2Push, []string{"v2", "v2/", "v2/package", "v2/package/"}, f.handlePush),
+		route(routeV2Delete, http.MethodDelete, "/v2/{id}/{version}", formats.Delete, del,
+			matchV2Delete, []string{"v2/" + pkg + "/" + ver, "v2/Acme.Widgets/1.2.3.0"}, f.handleDelete),
 	}
 }
 

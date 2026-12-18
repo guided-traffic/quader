@@ -101,8 +101,8 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		text = p.Title
 	}
 	switch {
-	case p.Code == errs.CodeNuGetV2Unsupported:
-		text = v2Message(r)
+	case p.Code == errs.CodeNuGetUnknownPath:
+		text = unknownPathMessage(r)
 	case e.Kind == errs.MethodNotAllowed && e.Extensions["repositoryClass"] == "remote" && r.Method != http.MethodGet && r.Method != http.MethodHead:
 		text = "This is a remote repository: it caches an upstream feed and takes no pushes. Push to a local repository, or to a virtual repository that has one as its deployment target."
 	}
@@ -150,17 +150,19 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// v2Message is the text of the 404 of a path that is no v3 resource: it names the absolute
-// URL of the service index of the repository the client addressed, the one a client uses as
-// its source (R-NUGET-001). The URL comes from the refusal the dispatcher attached
-// (Q-ARCH-263); a refusal that happened before the repository was known cannot link.
-func v2Message(r *http.Request) string {
-	const text = "NuGet v2 is not supported; this repository serves the NuGet v3 protocol"
+// unknownPathMessage is the text of the 404 of a path that is no resource of either feed: it
+// names the absolute URLs of the v3 service index and of the v2 feed of the repository the
+// client addressed, one of which a client uses as its source (R-NUGET-001). The URLs come from
+// the refusal the dispatcher attached (Q-ARCH-263); a refusal that happened before the
+// repository was known cannot link.
+func unknownPathMessage(r *http.Request) string {
+	const text = "No NuGet resource has this path. Use the v3 service index or the v2 feed of the repository as the package source"
 	ref, ok := formats.RefusalFrom(r)
 	if !ok {
-		return text + " at the service index of the repository (<base>/api/nuget/<projectKey>/<repoKey>/v3/index.json)."
+		return text + ": <base>/api/nuget/<projectKey>/<repoKey>/" + FeedSegment + "/" + indexFile + " or <base>/api/nuget/<projectKey>/<repoKey>/" +
+			V2FeedSegment + "."
 	}
-	return text + ". Use its service index as the package source: " + ref.Registry() + FeedSegment + "/" + indexFile
+	return text + ": " + ref.Registry() + FeedSegment + "/" + indexFile + " or " + ref.Registry() + V2FeedSegment
 }
 
 // oneLine keeps a body to one line: a detail that carries a line break would end the
@@ -183,7 +185,7 @@ func retryAfterSeconds(d time.Duration) string {
 	return strconv.FormatInt(s, 10)
 }
 
-// notImplemented is the answer of a v3 operation this build does not serve yet: 501, so a
+// notImplemented is the answer of an operation this build does not serve yet: 501, so a
 // client reads a failure of the server and not a missing package.
 func notImplemented(what string) error {
 	return errs.E(errs.NotImplemented, errs.CodeNuGetNotImplemented, "The NuGet operation "+what+" is not served by this build of Quader yet.")

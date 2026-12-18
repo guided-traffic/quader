@@ -78,6 +78,10 @@ type Store struct {
 	// rule 1), which the database store derives from the ownership rows and the claims.
 	Verified map[int64]map[string]bool
 
+	// Downloads answers the download count of a version by its id to the reads of the v2 feed (v2.go), which the database store
+	// reads from item_download_stats of the version's .nupkg (R-STOR-015).
+	Downloads map[int64]int64
+
 	// Published, Tombstones, Promoted and Listings log what was written, in order. A write
 	// of a transaction that was rolled back is not in them.
 	Published  []rows.VersionInput

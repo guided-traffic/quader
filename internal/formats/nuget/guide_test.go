@@ -153,7 +153,7 @@ func TestR_UI_049_TheNuGetTroubleshootingCodesAreQuaders(t *testing.T) {
 		}
 	}
 	// The codes of the protocol surface of this format are in the table.
-	for _, code := range []string{errs.CodeNuGetInvalidPackage, errs.CodeNuGetInvalidID, errs.CodeNuGetInvalidVersion, errs.CodeNuGetV2Unsupported, errs.CodeNuGetNotImplemented} {
+	for _, code := range []string{errs.CodeNuGetInvalidPackage, errs.CodeNuGetInvalidID, errs.CodeNuGetInvalidVersion, errs.CodeNuGetUnknownPath, errs.CodeNuGetV2QueryUnsupported, errs.CodeNuGetNotImplemented} {
 		if !strings.Contains(text, "`"+code+"`") {
 			t.Errorf("the table lacks %s", code)
 		}

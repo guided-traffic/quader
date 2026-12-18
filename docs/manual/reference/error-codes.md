@@ -234,7 +234,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `not_a_token` | **Not a token.** The request is not authenticated by a token. |
 | `not_cached_offline` | **Not cached while offline.** The remote repository is offline (its own mode or the global switch) and the path is not in its cache; Quader sends no request. A 404, not a 5xx, because the operator decided the item is not available here. |
 | `not_found` | **Not found.** The resource does not exist or is not visible to the caller. |
-| `nuget_v2_unsupported` | **NuGet path not served.** The path is no NuGet v3 resource of the repository. NuGet v2 (OData) is not served; the message names the repository's v3 service index, which a client uses as its source URL. |
+| `nuget_unknown_path` | **NuGet path not served.** The path is no resource of the repository's NuGet v3 feed or v2 feed. The message names the v3 service index and the v2 feed of the repository, one of which a client uses as its source URL. |
 | `oci_blob_unknown` | **OCI blob unknown.** No blob with this digest is stored under this image name of the repository. |
 | `oci_manifest_unknown` | **OCI manifest unknown.** No manifest or tag of this name and reference is stored in the repository. |
 | `oci_name_unknown` | **OCI repository or image name unknown.** The repository does not exist, is not an OCI repository, or the caller may not see it; the answer is the same for all three. |

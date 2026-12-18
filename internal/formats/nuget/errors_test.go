@@ -121,20 +121,22 @@ func TestR_SIG_068_TheChecksOfADownloadReachNuGetsClientsAsAWarning(t *testing.T
 	}
 }
 
-// TestR_NUGET_001_AV2PathAnswersWithTheServiceIndexOfTheAddressedRepository: the 404 of a
-// path that is no v3 resource names the absolute URL of the service index, built from the
-// refusal the dispatcher attached (Q-ARCH-263), so the message is the repository the client
-// addressed and never a guess.
-func TestR_NUGET_001_AV2PathAnswersWithTheServiceIndexOfTheAddressedRepository(t *testing.T) {
-	v2 := errs.E(errs.NotFound, errs.CodeNuGetV2Unsupported, "No NuGet v3 resource has this path.")
-	r := httptest.NewRequest(http.MethodGet, "https://quader.example.com/api/nuget/it/nuget-local/FindPackagesById()?id='Acme.Widgets'", nil)
+// TestR_NUGET_001_AnUnknownPathAnswersWithBothRootsOfTheAddressedRepository: the 404 of a
+// path that is no resource of either feed names the absolute URLs of the v3 service index and
+// the v2 feed, built from the refusal the dispatcher attached (Q-ARCH-263), so the message is
+// the repository the client addressed and never a guess.
+func TestR_NUGET_001_AnUnknownPathAnswersWithBothRootsOfTheAddressedRepository(t *testing.T) {
+	unknown := errs.E(errs.NotFound, errs.CodeNuGetUnknownPath, "No NuGet resource has this path.")
+	r := httptest.NewRequest(http.MethodGet, "https://quader.example.com/api/nuget/it/nuget-local/GetUpdates()", nil)
 	r = formats.WithRefusal(r, formats.Refusal{Format: ID, Name: qr("nuget-local"), BaseURL: "https://quader.example.com"})
-	w := render(http.MethodGet, r, v2)
+	w := render(http.MethodGet, r, unknown)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("status = %d", w.Code)
 	}
 	body := w.Body.String()
-	if !strings.HasPrefix(body, "nuget_v2_unsupported: ") || !strings.Contains(body, "https://quader.example.com/api/nuget/it/nuget-local/v3/index.json") {
+	if !strings.HasPrefix(body, "nuget_unknown_path: ") ||
+		!strings.Contains(body, "https://quader.example.com/api/nuget/it/nuget-local/v3/index.json") ||
+		!strings.Contains(body, "https://quader.example.com/api/nuget/it/nuget-local/v2") {
 		t.Errorf("body = %q", body)
 	}
 	if strings.ContainsAny(body, "\r\n") {
@@ -143,13 +145,14 @@ func TestR_NUGET_001_AV2PathAnswersWithTheServiceIndexOfTheAddressedRepository(t
 
 	t.Run("the cache view of a remote repository", func(t *testing.T) {
 		r := formats.WithRefusal(httptest.NewRequest(http.MethodGet, "/x", nil), formats.Refusal{Format: ID, Name: qr("nuget-org~cache"), BaseURL: "https://quader.example.com"})
-		if body := render(http.MethodGet, r, v2).Body.String(); !strings.Contains(body, "/api/nuget/it/nuget-org~cache/v3/index.json") {
+		body := render(http.MethodGet, r, unknown).Body.String()
+		if !strings.Contains(body, "/api/nuget/it/nuget-org~cache/v3/index.json") || !strings.Contains(body, "/api/nuget/it/nuget-org~cache/v2") {
 			t.Errorf("body = %q", body)
 		}
 	})
 	t.Run("a refusal that happened before the repository was known cannot link", func(t *testing.T) {
-		w := render(http.MethodGet, nil, v2)
-		if w.Code != http.StatusNotFound || !strings.HasPrefix(w.Body.String(), "nuget_v2_unsupported: ") || strings.Contains(w.Body.String(), "https://") {
+		w := render(http.MethodGet, nil, unknown)
+		if w.Code != http.StatusNotFound || !strings.HasPrefix(w.Body.String(), "nuget_unknown_path: ") || strings.Contains(w.Body.String(), "https://") {
 			t.Errorf("status %d, body %q", w.Code, w.Body.String())
 		}
 	})

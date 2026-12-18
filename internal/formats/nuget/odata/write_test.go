@@ -120,13 +120,15 @@ func sampleFeed(t *testing.T) Feed {
 			Listed: true, IsSemver2: true, PublishedAt: published,
 		},
 		Metadata: []byte(`{"title":"Acme Tool","summary":"Installs <the> tool","description":"A tool & more\r\nOn two lines",` +
-			`"releaseNotes":"Fixed \"quotes\" and 'apostrophes'","copyright":"(c) Acme","language":"en-US","authors":"Acme, Inc.",` +
+			`"releaseNotes":"Fixed \"quotes\" and 'apostrophes'","copyright":"(c) Acme","language":"en-US","authors":"Acme, Inc.","owners":"acme-team",` +
 			`"tags":["chocolatey","admin","PSModule"],"projectUrl":"https://acme.example/tool","iconUrl":"https://acme.example/icon.png",` +
 			`"licenseUrl":"https://licenses.nuget.org/MIT","license":{"type":"expression","value":"MIT"},"icon":"icon.png",` +
 			`"embeddedWithinLimits":{"icon":true},"requireLicenseAcceptance":true,"developmentDependency":true,"minClientVersion":"2.8",` +
 			`"dependencyGroups":[{"dependencies":[{"id":"chocolatey-core.extension","version":"1.3.3"}]},` +
 			`{"targetFramework":"net8.0","dependencies":[{"id":"Acme.Lib","version":"[1.0, 2.0)"},{"id":"Acme.Any"}]},` +
-			`{"targetFramework":".NETStandard2.0"}]}`),
+			`{"targetFramework":".NETStandard2.0"}],"packageSourceUrl":"https://github.com/acme/tool-pkg",` +
+			`"projectSourceUrl":"https://github.com/acme/tool","docsUrl":"https://acme.example/docs","bugTrackerUrl":"https://acme.example/issues",` +
+			`"mailingListUrl":"https://acme.example/list"}`),
 	}, Links{Feed: "https://quader.example.com/api/nuget/acme/ps-all/v3/", Page: "https://quader.example.com/ui/acme/ps-all/acme.tool/1.2.3"})
 	if err != nil {
 		t.Fatal(err)
@@ -134,9 +136,6 @@ func sampleFeed(t *testing.T) Feed {
 	// What the caller sets beside the row.
 	full.IsLatestVersion, full.IsAbsoluteLatestVersion, full.DownloadCount = true, true, 41
 	full.PackageHash, full.PackageSize = "PGauQH1KFoc9mL7ib9rdIT+DEHKeDwP3vuyAum6n/cu06ZOZYyooxW75Rx8LFLjIloLO2+gDb8a4/lRwPqTSmQ==", 2048
-	full.Owners = "acme-team"
-	full.PackageSourceURL, full.ProjectSourceURL = "https://github.com/acme/tool-pkg", "https://github.com/acme/tool"
-	full.DocsURL, full.BugTrackerURL, full.MailingListURL = "https://acme.example/docs", "https://acme.example/issues", "https://acme.example/list"
 	full.LastEdited = published.Add(time.Hour)
 
 	unlisted, err := EntryOf(rows.RegistrationVersion{

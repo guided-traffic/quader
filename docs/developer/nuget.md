@@ -17,15 +17,16 @@ imports the format contract and the leaf packages below, and reaches its tables 
 |---|---|
 | [format.go](../../internal/formats/nuget/format.go) | `Format`, `Descriptor` (the catalog facts: the classes `local`, `remote` and `virtual`, Q-NUGET-28, Q-NUGET-56; the upstream, the 300 s and 1800 s periods, `ChecksumRequireUnsupported`, `NotifyAreas`, `DataPort`), `Inspect` (reads a package for the roads around the push route, Q-NUGET-38) |
 | [routes.go](../../internal/formats/nuget/routes.go) | The route table of R-NUGET-001, written once; the route names (`nuget.flatcontainer.nupkg`, Q-NUGET-30); `op`, which records `X-NuGet-Session-Id` |
-| [match.go](../../internal/formats/nuget/match.go) | The matchers of the protocol paths, `Match` (the 404 `nuget_v2_unsupported`, the normalization of the ID, the version and the file name), the package-name rule `names` |
+| [match.go](../../internal/formats/nuget/match.go) | The matchers of the protocol paths of both feeds, `Match` (the 404 `nuget_unknown_path`, the normalization of the ID, the version and the file name), the package-name rule `names` |
 | [paths.go](../../internal/formats/nuget/paths.go) | The canonical paths (`NupkgPath`, `NuspecPath`, `PackageDocumentPath`), `Classify`, `CanonicalPath` (route to canonical path), the routing name of a symbol key |
 | [index.go](../../internal/formats/nuget/index.go) | `ServiceIndex` (the document), `handleIndex`, the weak ETag and `If-None-Match` |
-| [errors.go](../../internal/formats/nuget/errors.go) | `WriteError`: the one-line `text/plain` body `<code>: <message>`, the Basic challenge, `Retry-After` capped at 30 s, the message of the v2 404 |
+| [errors.go](../../internal/formats/nuget/errors.go) | `WriteError`: the one-line `text/plain` body `<code>: <message>`, the Basic challenge, `Retry-After` capped at 30 s, the message of the 404 of an unknown path, which names both roots (`unknownPathMessage`) |
 | [settings.go](../../internal/formats/nuget/settings.go), [settings.schema.json](../../internal/formats/nuget/settings.schema.json) | The `nuget` member of a repository document: `deleteMode`, `forwardSearch`, `vulnerabilityInfo`; `settingsOf` |
 | [vuln_documents.go](../../internal/formats/nuget/vuln_documents.go) | The vulnerability information of Quader's own data (R-VULN-018): the documents `v3/vulnerabilities/index.json` and `quader.json`, the mode and its default (`vulnInfoModeOf`), whether the service index lists the resource (`vulnListing`, an input of `indexETag`), the weak ETags, the page rendering and the NuGet intervals; [developer/vulnerabilities.md](vulnerabilities.md#d--client-audits-r-vuln-017-r-vuln-018) |
 | [vuln_upstream.go](../../internal/formats/nuget/vuln_upstream.go) | Mode `upstream` (R-NUGET-023): the listing of a remote (its stored service index) and of a virtual repository (`vulnMembers`), the index and the pages a remote serves from its cache, the canonical page path by digest (`vulnPagePath`, Q-NUGET-190), the virtual repository's renamed concatenation of at most 16 pages (`concatVulnIndexes`, Q-NUGET-191) |
 | [bind.go](../../internal/formats/nuget/bind.go) | `Bind`: the `nuget` section of the configuration per Host; `archiveLimits` maps `nuget.archive` onto `nupkg.Limits` |
-| [store.go](../../internal/formats/nuget/store.go) | The data port interface `Store`; the block `>>> M3 nuget-read` holds the reads of the document and search packages |
+| [store.go](../../internal/formats/nuget/store.go) | The data port interface `Store`; the block `>>> M3 nuget-read` holds the reads of the document and search packages, the block `>>> NuGet v2` the two reads of the v2 feed (`V2Versions`, `V2Entries`) |
+| [handlers_v2.go](../../internal/formats/nuget/handlers_v2.go), [v2_store.go](../../internal/formats/nuget/v2_store.go) | The v2 feed ([below](#nuget-v2-the-feed-and-its-odata-leaf)): the service document, `$metadata` and the queries' handler; a local repository's answer from the store's rows |
 | [view.go](../../internal/formats/nuget/view.go) | The `ViewAdapter` of the package screens: `Compare`, `Describe`, `Find`, `Withheld`, `Stored`, and `viewPort`, the part of the data port it reads (Q-NUGET-48) |
 | [setup.go](../../internal/formats/nuget/setup.go) | `clients` (dotnet, nuget, visual-studio) and `SetupTemplates` (Q-NUGET-49) |
 | [guide.go](../../internal/formats/nuget/guide.go), [guide/](../../internal/formats/nuget/guide) | `Guide` and its Markdown templates, one file per section (Q-NUGET-50) |
@@ -33,7 +34,7 @@ imports the format contract and the leaf packages below, and reaches its tables 
 | [remote.go](../../internal/formats/nuget/remote.go), [remote_fill.go](../../internal/formats/nuget/remote_fill.go), [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go) | The remote class ([below](#the-remote-class)) |
 | [handlers_symbols_serve.go](../../internal/formats/nuget/handlers_symbols_serve.go) | The symbol server (R-NUGET-021, R-NUGET-022): the key and the `SymbolChecksum` header, `SymbolCachePath` (a remote's cache path per set of checksums, Q-NUGET-176), the local, remote and virtual answers, `symbolMiss` (a symbol server's 403 to a request without checksums is a 404) |
 | [handlers_embedded.go](../../internal/formats/nuget/handlers_embedded.go) | The icon, the license and the README of a version, read out of the stored `.nupkg` ([the embedded files](#the-embedded-files)) |
-| [nugettest](../../internal/formats/nuget/nugettest/store.go), [view.go](../../internal/formats/nuget/nugettest/view.go) | The in-memory twin of the port, for the conformance kit and unit tests; it records the versions `InsertVersion` is handed and answers the view reads over them, its find over the repositories `BindRepo` or kit check 15's `BindView` named |
+| [nugettest](../../internal/formats/nuget/nugettest/store.go), [view.go](../../internal/formats/nuget/nugettest/view.go), [v2.go](../../internal/formats/nuget/nugettest/v2.go) | The in-memory twin of the port, for the conformance kit and unit tests; it records the versions `InsertVersion` is handed and answers the view reads over them, its find over the repositories `BindRepo` or kit check 15's `BindView` named, and the v2 reads with the download counts of `Downloads` |
 
 ### Two kinds of path
 
@@ -60,14 +61,21 @@ Names are the handler names of R-NUGET-028; paths are relative to `/api/nuget/<p
 | `nuget.relist` | POST `v3/package/{id}/{version}` | admin, deploy, API key |
 | `nuget.symbolpush` | PUT `v3/symbolpackage`, `v3/symbolpackage/` | upload, deploy, API key |
 | `nuget.symbols` | GET `v3/symbols/{key...}` | download, read |
+| `nuget.v2.service`, `nuget.v2.metadata` | GET `v2`, `v2/`; `v2/$metadata` | computed, read |
+| `nuget.v2.entry` | GET `v2/Packages(Id='{id}',Version='{version}')` | volatile, read |
+| `nuget.v2.findpackagesbyid`, `nuget.v2.search`, `nuget.v2.packages` | GET `v2/FindPackagesById[()]`, `v2/Search()`, `v2/Packages[()]` | volatile, read |
+| `nuget.v2.download` | GET `v2/package/{id}/{version}` (the flat container's handler) | download, read |
+| `nuget.v2.push` | PUT `v2`, `v2/`, `v2/package`, `v2/package/` (the v3 push's handler) | upload, deploy, API key |
+| `nuget.v2.delete` | DELETE `v2/{id}/{version}` (the v3 delete's handler) | delete, delete, API key |
 
 The two publish routes take one trailing slash (`matchPublish`): the .NET SDK sends `PUT <feed>/v3/package/` for the index entry `<feed>/v3/package` ([Q-NUGET-66](../spec/formats/nuget.md#q-nuget-66--the-publish-resources-accept-a-trailing-slash)).
 Every other route keeps the strict match, in which a trailing slash is a refusal.
 
 `Match` normalizes what the path names: the ID is validated with the upstream rule and lowercased, the version resolved to its URL form, and a file name must be the ID and
 version of the directories above it (`{id}.{version}.nupkg`, `{id}.nuspec`) in any casing and spelling. An ID, version or file that cannot exist answers 404 `not_found`
-(a client that probes a source for an ID it does not hold must not fail its restore); a path no route accepts answers 404 `nuget_v2_unsupported` with the absolute URL of the
-service index of the addressed repository, from `formats.RefusalFrom`. The routes of the vulnerability information (remote and virtual repositories) are added with the
+(a client that probes a source for an ID it does not hold must not fail its restore); a path no route accepts answers 404 `nuget_unknown_path` with the absolute URLs of the
+service index and the v2 feed of the addressed repository, from `formats.RefusalFrom`. `v2/{id}/{version}` matches only an ID and a version, so PowerShellGet's
+probe `v2/api/v2` is a 404 and not the 405 of the delete's address. The routes of the vulnerability information (remote and virtual repositories) are added with the
 classes that serve them.
 
 ### Adding a handler
@@ -188,7 +196,7 @@ They import only [internal/errs](../../internal/errs), the standard library and 
 | [internal/formats/nuget/nupkg](../../internal/formats/nuget/nupkg) | `Open` and `Inspect` over an `io.ReaderAt`: the central directory scanned by hand (ZIP64 included; no end-record signature may follow the record the scan reads), every local header name compared, the name rules, the one `.nuspec` at the root; `directory.readBy` holds `archive/zip` to the scan, entry by entry, data offsets included; only the central directory, the local headers and the `.nuspec` are read (R-NUGET-005, Q-NUGET-23, Q-NUGET-24, Q-NUGET-89) |
 | [internal/formats/nuget/nuspec](../../internal/formats/nuget/nuspec) | `Parse` of the `.nuspec`: UTF-8 and UTF-16 with BOM, no DOCTYPE, no entity expansion, namespace and repeated-element rules (Q-NUGET-25); Chocolatey's five addresses kept only as absolute `http` or `https` URLs of at most 4 KiB (`webAddress`, R-NUGET-049) |
 | [internal/formats/nuget/rows](../../internal/formats/nuget/rows) | the plain values of the data port, a leaf by the rule "`formats/<id>/rows`" |
-| [internal/formats/nuget/odata](../../internal/formats/nuget/odata) | NuGet v2 ([below](#nuget-v2-the-odata-leaf)): `ParseQuery` and `ParseFilter` of the forms the clients send, `Query.Encode` and `NextLink`, `ParseKey`; the writer `ServiceDocument`, `MetadataDocument`, `Feed`, `EntryDocument`, `EntryOf`, `LatestOf`; code `nuget_v2_query_unsupported`; [read.go](../../internal/formats/nuget/odata/read.go): `ReadService` and `ReadFeed`, the bounded reader of an upstream's service document and feed page (strict XML, no DTD, `MaxReadDepth`, `MaxEntryProperties`; R-NUGET-045); the standard library alone |
+| [internal/formats/nuget/odata](../../internal/formats/nuget/odata) | NuGet v2 ([below](#nuget-v2-the-feed-and-its-odata-leaf)): `ParseQuery` and `ParseFilter` of the forms the clients send, `Query.Encode` and `NextLink`, `ParseKey`; the writer `ServiceDocument`, `MetadataDocument`, `Feed`, `EntryDocument`, `EntryOf`, `LatestOf`; code `nuget_v2_query_unsupported`; [read.go](../../internal/formats/nuget/odata/read.go): `ReadService` and `ReadFeed`, the bounded reader of an upstream's service document and feed page (strict XML, no DTD, `MaxReadDepth`, `MaxEntryProperties`; R-NUGET-045); the standard library alone |
 
 Every refusal of `nupkg` and `nuspec` is a 400 `*errs.Error` with code `nuget_invalid_package`; the rule that fired is the error's cause,
 so `errors.Is` works with the `Err*` values and `nupkg.IsRefusal(err)` identifies them. A cancelled context returns its own error. The
@@ -227,19 +235,39 @@ one under `version/` and the one under `pki/` are kept regression inputs. The cl
 targets as its own leg for 30 minutes (job `fuzz-nuget`, [releasing.md](releasing.md#ci)); a push or a pull request runs none of them, and
 the unit run runs their seeds as tests.
 
-## NuGet v2: the OData leaf
+## NuGet v2: the feed and its OData leaf
 
-[internal/formats/nuget/odata](../../internal/formats/nuget/odata) reads and writes the v2 protocol of R-NUGET-040 to R-NUGET-042; the
-routes and handlers that use it are not built yet ([nuget2-plan.md](../projektplan/plans/nuget2-plan.md)).
+The v2 feed of R-NUGET-040 lives at `<v2feed>` = `<repository>/v2`, beside v3, for the same packages. The download, the push and the
+delete are the v3 handlers on v2 routes; the service document, `$metadata` and the queries are
+[handlers_v2.go](../../internal/formats/nuget/handlers_v2.go). A query is parsed by the leaf below and answered by the class of the
+repository (`v2AnswererOf`): a local repository by [v2_store.go](../../internal/formats/nuget/v2_store.go); a remote's and a virtual's
+answer 501 until NV2-5 adds their answerers in files of their own ([nuget2-plan.md](../projektplan/plans/nuget2-plan.md)).
 
 ```mermaid
 flowchart LR
-  Q["?$filter=Id eq 'X' and IsLatestVersion&id='X'"] --> P["ParseQuery: Query, Filter<br/>(400 nuget_v2_query_unsupported)"]
-  P --> M["Filter.Match(Row) on the rows"]
-  M --> W["EntryOf + Feed.Bytes<br/>m:count, entries, next link"]
-  P --> E["Query.Encode / NextLink:<br/>the query written anew"]
-  E --> W
+  Q["GET v2/FindPackagesById()?id='X'&$filter=…"] --> P["odata.ParseQuery<br/>(400 nuget_v2_query_unsupported)"]
+  P --> I["IDs: the key, id, Filter.ID,<br/>R-NUGET-010's search, or every ID"]
+  I --> V["Store.V2Versions<br/>(500 IDs a read)"]
+  V --> D["per version: read scope, patterns, view;<br/>LatestOf; the function; Filter.Match"]
+  D --> O["order, $skip/$top"]
+  O --> E["Store.V2Entries of the page<br/>EntryOf + hash, size, counts"]
+  E --> W["Feed.Bytes / EntryDocument<br/>m:count, next link"]
 ```
+
+The store reads two things (`NuGetV2VersionsOf`, `NuGetV2VersionsAfter` and `NuGetV2Entries` of
+[nuget_v2.sql](../../internal/meta/postgres/queries/nuget_v2.sql), [formatdata/nuget/v2.go](../../internal/formatdata/nuget/v2.go)):
+the versions of named IDs, or of the next 500 IDs in ID order, with the texts a `$filter` compares and each version's download count;
+and, for the page alone, each version's row with its metadata and the SHA-512 and size of its `.nupkg`. Everything else is Go: who may
+read a version is the read scope the v3 search asks (`ReadScope`, with the repository's patterns and the endpoint's view), so an ID the
+caller reads nothing of answers as an unknown ID; one budget of 200,000 packages and versions per request (`maxSearchScan`) turns a
+larger walk into a 400.
+
+**Tests:** `go test ./internal/formats/nuget/ -run 'V2|NUGET_04'` (the routes, the answers over the twin, the read scope, the next link
+of 101 versions); the kit's content and change cases (`TestR_ARCH_010_Conformance`, check 35 reads `FindPackagesById` on an endpoint
+whose rule hides a version); `make integration-run ARGS="./test/integration/nuget/ -run 'NUGET_04|NUGET_050'"` reads a local
+repository through the stack ([v2_local_test.go](../../test/integration/nuget/v2_local_test.go)).
+
+The leaf [internal/formats/nuget/odata](../../internal/formats/nuget/odata) reads and writes the protocol:
 
 | File | Responsibility |
 |---|---|

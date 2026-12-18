@@ -133,4 +133,19 @@ type Store interface {
 	FlatIndex(ctx context.Context, repoID int64, lowerID string) (rows.FlatIndex, error)
 
 	// <<< M3 fix wave FX-L
+
+	// >>> NuGet v2
+
+	// V2Versions reads, outside a transaction and in one statement, the versions a v2 answer
+	// selects from (R-NUGET-042): every stored version of the IDs q names or, when it names
+	// none, of the first q.Limit IDs after q.After that hold a version, ascending by ID and sort
+	// key, with the texts a $filter compares and the download count of each version.
+	V2Versions(ctx context.Context, q rows.V2Query) ([]rows.V2Version, error)
+	// V2Entries reads, outside a transaction and in one statement, what the v2 entries of the
+	// versions by id are written from (R-NUGET-041): each version's row with its metadata, its
+	// download count, and the SHA-512 and the size of its stored .nupkg. A version that is no
+	// longer stored is left out.
+	V2Entries(ctx context.Context, repoID int64, versionIDs []int64) ([]rows.V2Entry, error)
+
+	// <<< NuGet v2
 }

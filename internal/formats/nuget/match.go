@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/nuget/id"
+	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
 )
 
 // The matchers of the routes. They match the shape of an escaped protocol path and nothing
@@ -178,11 +179,98 @@ func matchSymbolKey(escaped string) (formats.Params, bool) {
 	return formats.Params{"key": strings.Join(d[2:], "/")}, true
 }
 
+// The matchers of the v2 feed (R-NUGET-040). Its resources are named in OData's syntax
+// ("FindPackagesById()", "Packages(Id='a',Version='1.0.0')"), compared after the segment is
+// decoded, since a client may escape a quote or a parenthesis.
+
+// v2Segments returns the decoded segments below the v2 root "v2" when the path has tail of
+// them.
+func v2Segments(escaped string, tail int) ([]string, bool) {
+	_, d, ok := segments(escaped)
+	if !ok || len(d) != 1+tail || d[0] != V2FeedSegment {
+		return nil, false
+	}
+	return d[1:], true
+}
+
+// matchV2Root matches the v2 root at its two spellings, "v2" and "v2/", the address of the
+// service document (R-NUGET-040). The text is compared before it is decoded, as matchIndex
+// compares it.
+func matchV2Root(escaped string) (formats.Params, bool) {
+	switch strings.TrimPrefix(escaped, "/") {
+	case V2FeedSegment, V2FeedSegment + "/":
+		return formats.Params{}, true
+	}
+	return nil, false
+}
+
+// matchV2Resource matches "v2/{name}" for one of the names a resource is spelt with.
+func matchV2Resource(names ...string) func(string) (formats.Params, bool) {
+	return func(escaped string) (formats.Params, bool) {
+		t, ok := v2Segments(escaped, 1)
+		if !ok || !slices.Contains(names, t[0]) {
+			return nil, false
+		}
+		return formats.Params{}, true
+	}
+}
+
+// matchV2Key matches "v2/Packages(Id='{id}',Version='{version}')", the address of one version.
+func matchV2Key(escaped string) (formats.Params, bool) {
+	t, ok := v2Segments(escaped, 1)
+	if !ok {
+		return nil, false
+	}
+	pkgID, ver, ok := odata.ParseKey(t[0])
+	if !ok {
+		return nil, false
+	}
+	return formats.Params{"id": pkgID, "version": ver}, true
+}
+
+// matchV2Push matches the two push addresses of the v2 feed, "v2/" and "v2/package/", each
+// with and without its trailing slash, as matchPublish takes a v3 publish resource
+// (R-NUGET-043).
+func matchV2Push(escaped string) (formats.Params, bool) {
+	switch strings.TrimSuffix(strings.TrimPrefix(escaped, "/"), "/") {
+	case V2FeedSegment, V2FeedSegment + "/" + resPackage:
+		return formats.Params{}, true
+	}
+	return nil, false
+}
+
+// matchV2Download matches "v2/package/{id}/{version}" (R-NUGET-044).
+func matchV2Download(escaped string) (formats.Params, bool) {
+	t, ok := v2Segments(escaped, 3)
+	if !ok || t[0] != resPackage {
+		return nil, false
+	}
+	return formats.Params{"id": t[1], "version": t[2]}, true
+}
+
+// matchV2Delete matches "v2/{id}/{version}" (R-NUGET-043) for an ID and a version only: the
+// address has the shape of any two segments, and a path of that shape that names no version
+// ("v2/api/v2", which PowerShellGet probes once at registration) is no resource and answers
+// 404, where a matcher of the shape alone would answer it 405.
+func matchV2Delete(escaped string) (formats.Params, bool) {
+	t, ok := v2Segments(escaped, 2)
+	if !ok {
+		return nil, false
+	}
+	if _, ok := lowerID(t[0]); !ok {
+		return nil, false
+	}
+	if _, ok := urlForm(t[1]); !ok {
+		return nil, false
+	}
+	return formats.Params{"id": t[0], "version": t[1]}, true
+}
+
 // Match resolves the escaped path to a route and normalizes what the path names. A path no
-// route accepts is the 404 of R-NUGET-001 with the code nuget_v2_unsupported, whatever its
-// shape: the v2 request shapes ($metadata, FindPackagesById(), Packages(), api/v2/…) a client
-// sends when its source URL does not end in .json, but also a mistyped v3 URL, and the
-// refusal names the service index to use (WriteError).
+// route accepts is the 404 of R-NUGET-001 with the code nuget_unknown_path, whatever its
+// shape: a path below neither root, a request of v2 that R-NUGET-040 does not serve
+// (GetUpdates(), $count, api/v2/…), a mistyped URL; the refusal names the v3 service index
+// and the v2 feed (WriteError).
 //
 // The ID of the path is validated and lowercased, the version resolved to its URL form and
 // a file name checked against both (R-NUGET-003, R-NUGET-008). A name that cannot be an ID or
@@ -193,7 +281,7 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 	r, p, err := formats.MatchRoutes(f.routes, method, escapedPath)
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Kind == errs.NotFound && e.Code == errs.CodeNotFound {
-			return nil, nil, errs.E(errs.NotFound, errs.CodeNuGetV2Unsupported, "No NuGet v3 resource has this path.")
+			return nil, nil, errs.E(errs.NotFound, errs.CodeNuGetUnknownPath, "No NuGet resource has this path.")
 		}
 		return nil, nil, err
 	}

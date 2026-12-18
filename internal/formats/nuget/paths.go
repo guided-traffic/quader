@@ -19,9 +19,13 @@ import (
 // storage layout, R-NUGET-015 descriptors). Classify, PackageDocumentPath and the helpers
 // below speak canonical paths.
 
-// FeedSegment is the first segment of every protocol resource: the v3 root of a
+// FeedSegment is the first segment of every protocol resource of NuGet v3: the v3 root of a
 // repository, <base>/api/nuget/<projectKey>/<repoKey>/v3 (R-NUGET-001).
 const FeedSegment = "v3"
+
+// V2FeedSegment is the first segment of every resource of the NuGet v2 feed: <v2feed>,
+// <base>/api/nuget/<projectKey>/<repoKey>/v2 (R-NUGET-040, Q-NUGET-217).
+const V2FeedSegment = "v2"
 
 // The resources below the feed root, as the first segment after it (R-NUGET-001).
 const (
@@ -241,14 +245,15 @@ func classifyVersionFile(info formats.PathInfo, ver string, rest []string) forma
 
 // CanonicalPath returns the canonical path of the stored thing a matched read route
 // addresses (R-NUGET-015): the package document for the version list, the item for a
-// package, a .nuspec or an embedded file, the cache entry of the registration documents
-// of an ID, the symbol file for a key. ok is false for a route that addresses no stored
-// path: the service index, search, and every write.
+// package (of the flat container or of the v2 feed, R-NUGET-044), a .nuspec or an embedded
+// file, the cache entry of the registration documents of an ID, the symbol file for a key. ok
+// is false for a route that addresses no stored path: the service index, search, the v2 feed's
+// documents and queries, and every write.
 func CanonicalPath(route string, p formats.Params) (string, bool) {
 	switch route {
 	case routeFlatIndex:
 		return PackageDocumentPath(p["id"]), true
-	case routeNupkg:
+	case routeNupkg, routeV2Download:
 		return NupkgPath(p["id"], p["version"]), true
 	case routeNuspec:
 		return NuspecPath(p["id"], p["version"]), true

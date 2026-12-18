@@ -106,26 +106,26 @@ func TestR_NUGET_001_MatchResolvesEveryRoute(t *testing.T) {
 }
 
 // TestR_NUGET_001_APathThatNamesNothingIsA404 splits the two 404s of Match: a path no route
-// accepts is the nuget_v2_unsupported of R-NUGET-001, a path of a route that cannot hold
+// accepts is the nuget_unknown_path of R-NUGET-001, a path of a route that cannot hold
 // what it names (an ID or a version that is none, a file of another package) is the plain
 // not_found of a package that does not exist.
 func TestR_NUGET_001_APathThatNamesNothingIsA404(t *testing.T) {
 	f := New()
-	v2 := []string{
+	unknown := []string{
 		"", "FindPackagesById()", "$metadata", "Packages()", "Search()", "api/v2/package", "Packages(Id='Acme.Widgets',Version='1.2.3')",
 		"v3/unknown", "v3/flatcontainer", "v3/flatcontainer/acme.widgets", "v3/flatcontainer/acme.widgets/1.2.3", "v3/flatcontainer/acme.widgets/1.2.3/notes.txt",
 		"v3/index.json/extra", "v3/search/more", "v3/registration/acme.widgets", "v4/index.json", "v3//index.json",
 	}
-	for _, p := range v2 {
-		t.Run("R-NUGET-001 v2 "+p, func(t *testing.T) {
+	for _, p := range unknown {
+		t.Run("R-NUGET-001 unknown "+p, func(t *testing.T) {
 			_, _, err := f.Match(http.MethodGet, p)
 			e, ok := errs.As(err)
-			if !ok || e.Kind != errs.NotFound || e.Code != errs.CodeNuGetV2Unsupported {
+			if !ok || e.Kind != errs.NotFound || e.Code != errs.CodeNuGetUnknownPath {
 				// a path with an empty segment is refused as no path at all, which is as good a refusal
 				if ok && e.Code == errs.CodeInvalidPath {
 					return
 				}
-				t.Fatalf("Match(%q) = %v, want 404 nuget_v2_unsupported", p, err)
+				t.Fatalf("Match(%q) = %v, want 404 nuget_unknown_path", p, err)
 			}
 		})
 	}
@@ -210,7 +210,7 @@ func TestR_NUGET_001_TraversalNeverMatches(t *testing.T) {
 // write goes to its deployment target (R-NUGET-019). The action each route is decided with is check 13 of the kit
 // (TestR_ARCH_010_Conformance).
 func TestR_NUGET_001_EveryWriteIsAnAPIKeyRouteOfTheLocalClass(t *testing.T) {
-	wantWrites := []string{routePush, routeDelete, routeRelist, routeSymbolPush}
+	wantWrites := []string{routePush, routeDelete, routeRelist, routeSymbolPush, routeV2Push, routeV2Delete}
 	writes := 0
 	for _, r := range New().Routes() {
 		write := r.Action != formats.ActionRead
@@ -239,7 +239,7 @@ func TestR_NUGET_001_EveryWriteIsAnAPIKeyRouteOfTheLocalClass(t *testing.T) {
 func TestR_NUGET_028_RouteNamesAreTheHandlerNames(t *testing.T) {
 	handlers := []string{
 		"nuget.index", "nuget.flatcontainer", "nuget.registration", "nuget.search", "nuget.autocomplete",
-		"nuget.push", "nuget.delete", "nuget.relist", "nuget.symbolpush", "nuget.symbols", "nuget.vulnerabilities",
+		"nuget.push", "nuget.delete", "nuget.relist", "nuget.symbolpush", "nuget.symbols", "nuget.vulnerabilities", "nuget.v2",
 	}
 	seen := map[string]bool{}
 	for _, r := range New().Routes() {
@@ -272,6 +272,7 @@ func TestR_NUGET_001_CanonicalPathOfARoute(t *testing.T) {
 		{"v3/flatcontainer/acme.widgets/1.2.3/icon", "acme.widgets/1.2.3/.embedded/icon"},
 		{"v3/registration-gz/acme.widgets/1.2.3.json", "acme.widgets/.registration/index.json"},
 		{"v3/symbols/a.pdb/ABC/a.pdb", ".symbols/a.pdb/abc/a.pdb"},
+		{"v2/package/Acme.Widgets/1.2.3.0", "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg"},
 	}
 	for _, c := range cases {
 		r, p, err := f.Match(http.MethodGet, c.path)
@@ -286,7 +287,7 @@ func TestR_NUGET_001_CanonicalPathOfARoute(t *testing.T) {
 			t.Errorf("Classify(%q) has no kind", got)
 		}
 	}
-	for _, p := range []string{"v3/index.json", "v3/search"} {
+	for _, p := range []string{"v3/index.json", "v3/search", "v2", "v2/$metadata", "v2/FindPackagesById()", "v2/Packages(Id='a',Version='1.0.0')"} {
 		r, params, err := f.Match(http.MethodGet, p)
 		if err != nil {
 			t.Fatal(err)

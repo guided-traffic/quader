@@ -87,11 +87,11 @@ type Links struct {
 	Feed, Page string
 }
 
-// EntryOf builds the entry of a stored version from its row (R-NUGET-041): the .nuspec's facts of its metadata object, the
-// version's forms, its listing, its publish time and its download count, the icon and the licence addressed as the registration
-// addresses them (R-NUGET-009, R-NUGET-024, Q-NUGET-199). The caller sets what the row does not hold: the latest flags
-// ([LatestOf]), the ID's download count, the package's hash and size, and the time of the last unlist or relist. The .nuspec's
-// owners and Chocolatey's five addresses (R-NUGET-049) are not in the metadata object yet and stay empty.
+// EntryOf builds the entry of a stored version from its row (R-NUGET-041): the .nuspec's facts of its metadata object, its owners
+// and Chocolatey's five addresses among them (R-NUGET-049), the version's forms, its listing, its publish time and its download
+// count, the icon and the licence addressed as the registration addresses them (R-NUGET-009, R-NUGET-024, Q-NUGET-199). The caller
+// sets what the row does not hold: the latest flags ([LatestOf]), the ID's download count, the package's hash and size, and the
+// time of the last unlist or relist.
 func EntryOf(v rows.RegistrationVersion, l Links) (Entry, error) {
 	ver, err := version.Parse(v.FullVersion)
 	if err != nil {
@@ -107,11 +107,13 @@ func EntryOf(v rows.RegistrationVersion, l Links) (Entry, error) {
 	e := Entry{
 		ID: v.DeclaredID, Version: ver.FullNormalized(), NormalizedVersion: ver.Normalized(),
 		Title: m.Title, Description: m.Description, Summary: m.Summary, ReleaseNotes: m.ReleaseNotes, Copyright: m.Copyright,
-		Language: m.Language, Authors: m.Authors, Tags: m.Tags, ProjectURL: m.ProjectURL, IconURL: m.IconURL,
+		Language: m.Language, Authors: m.Authors, Owners: m.Owners, Tags: m.Tags, ProjectURL: m.ProjectURL, IconURL: m.IconURL,
 		RequireLicenseAcceptance: m.RequireLicenseAcceptance, DevelopmentDependency: m.DevelopmentDependency,
 		MinClientVersion: m.MinClientVersion, Dependencies: Dependencies(m.DependencyGroups),
 		Published: v.PublishedAt, Created: v.PublishedAt, Listed: v.Listed, IsPrerelease: ver.IsPrerelease(),
 		VersionDownloadCount: v.Downloads, GalleryDetailsURL: l.Page,
+		PackageSourceURL: m.PackageSourceURL, ProjectSourceURL: m.ProjectSourceURL, DocsURL: m.DocsURL, BugTrackerURL: m.BugTrackerURL,
+		MailingListURL: m.MailingListURL,
 	}
 	if rows.LinkedOf(v.Metadata).Icon != "" {
 		e.IconURL = rows.EmbeddedURL(l.Feed, lowerID, v.LowerVersion, "icon")

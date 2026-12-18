@@ -8,6 +8,7 @@ A NuGet client prints its own error numbers and often only the status of the ans
 |---|---|---|---|
 | 400 | `nuget_invalid_package` | The file is not a package Quader accepts: not a ZIP archive, a repeated or missing `.nuspec` at its root, an entry name or limit the archive rules refuse | Build the package again with `dotnet pack` or `nuget pack`; the message names the rule |
 | 400 | `nuget_invalid_id` | The package ID breaks Quader's rules for the repository. A local repository takes ASCII letters, digits and `_` in segments separated by a single `.` or `-`, at most 100 characters | Choose another ID |
+| 400 | `nuget_v2_query_unsupported` | A query of the NuGet v2 feed holds a part Quader does not read: a function, property, operator or parameter that no NuGet, PowerShell or Chocolatey client sends, a `$top` above 6,000, or a `$filter` longer than 4 KiB or nested deeper than 32 parentheses. The message names the part | Use the client's own commands; a script that builds its own query keeps to the forms these clients send |
 | 400 | `nuget_invalid_version` | The version is not a NuGet version Quader accepts: one to four numeric parts with an optional pre-release label and build metadata, at most 255 characters | Correct the version in the project |
 | 401 | `credentials_required` | The request carries no credential, and the repository is not open to anonymous readers | Set `{{.TokenEnvVar}}` in the environment the client runs in; check that the source of the `nuget.config` has a credential of its own; for a push pass `--api-key` |
 | 401 | `invalid_token` | The token is malformed, unknown, expired or revoked; Quader does not say which | Create a new token |
@@ -18,7 +19,7 @@ A NuGet client prints its own error numbers and often only the status of the ans
 | 403 | `populate_not_permitted` | You may read the remote repository but not bring new packages into its cache, and the package is not cached yet | Ask for the permission to fill the cache, or have the package restored once by an account that holds it |
 | 403 | `endpoint_read_only` | A write on an endpoint with exposure rules | Push through the default endpoint |
 | 404 | `not_found` | The ID, the version or the file does not exist here or is hidden from you: it was deleted, or withdrawn upstream before Quader cached it, a namespace claim keeps the name from the remote members and the claiming local repository lacks it, it lives in a member you cannot read, or an exposure rule hides it | Check the ID and the address; ask whoever manages the repository whether you may read it |
-| 404 | `nuget_v2_unsupported` | The address is no NuGet v3 resource: NuGet v2 is not served. The message names the service index of the repository | Use `{{.RegistryURL}}v3/index.json` as the source |
+| 404 | `nuget_unknown_path` | The address is no resource of the repository's NuGet v3 feed or v2 feed. The message names the service index and the v2 feed of the repository | Use `{{.RegistryURL}}v3/index.json` as the source, or `{{.RegistryURL}}v2` for a client that speaks NuGet v2 (PowerShell, Chocolatey) |
 | 404 | `repository_not_found` | The repository key in the address does not exist, or the repository is not a NuGet repository | Correct the address; the client setup page shows it |
 | 404 | `repository_disabled` | The repository is disabled | Ask an administrator |
 | 404 | `not_cached_offline` | The remote repository is offline and the package is not in its cache | Wait until it is online again, or use another repository |
@@ -29,7 +30,7 @@ A NuGet client prints its own error numbers and often only the status of the ans
 | 409 | `nuget_version_reserved` | After a restore of Quader, this version number is reserved for the package that had been pushed before the restore; other bytes are refused | Push a new version, or ask the administrator for the package that was lost |
 | 413 | `payload_too_large` | The package is larger than the upload limit of the installation | Make the package smaller; ask an administrator about the limit |
 | 429 | `rate_limited` | Too many requests on this endpoint, or too many rejected credentials from your address | Wait for the period of `Retry-After`; fix the token if your client keeps sending a wrong one |
-| 501 | `nuget_not_implemented` | An operation of the NuGet v3 protocol that this build of Quader does not serve | Use another operation, or ask an administrator which release serves it |
+| 501 | `nuget_not_implemented` | An operation of the NuGet protocol that this build of Quader does not serve yet, such as a query of the v2 feed of a remote or virtual repository | Use another operation or the v3 feed, or ask an administrator which release serves it |
 | 502 | `upstream_unreachable` | The remote repository could not connect to its upstream, and the package is not cached | Retry; tell an administrator if it persists |
 | 502 | `upstream_error` | The upstream answered with a server error, and the package is not cached | Retry later |
 | 502 | `upstream_auth_failed` | The upstream refused the remote repository's own credential | An administrator fixes the upstream credential of the remote repository |
