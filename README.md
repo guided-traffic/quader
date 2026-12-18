@@ -48,7 +48,7 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Registry | Clients | Status |
 |---|---|---|
 | npm | npm, pnpm, Yarn, Yarn Classic | ✅ local · remote · virtual |
-| NuGet | `dotnet`, nuget.exe, Visual Studio | ✅ local · remote · virtual |
+| NuGet (v3 and v2) | `dotnet`, nuget.exe, Visual Studio, PSResourceGet, PowerShellGet, `choco` | ✅ local · remote · virtual |
 | OCI: container images and Helm charts | Docker (with Buildx), Podman, Kubernetes, Helm | ✅ local · remote · virtual |
 | Debian and Ubuntu (APT) | `apt`, `apt-get` | ✅ local · remote · virtual |
 | Ansible Galaxy: collections and roles | `ansible-galaxy` | ✅ local · remote · virtual |
@@ -67,11 +67,11 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Alpine Linux and OpenWrt (apk) | `apk` | ✅ local · remote · virtual |
 | Conda | `conda`, `mamba`, `micromamba`, `pixi` | ✅ local · remote · virtual |
 | Cargo | `cargo` | ✅ local · remote · virtual |
-| NuGet v2 (Chocolatey, PowerShell) | `choco`, PowerShellGet | 🗓️ later |
+| PHP Composer | `composer` | ✅ local (remote and virtual 🗓️ later) |
+| RubyGems | `gem`, Bundler | ✅ local (remote and virtual 🗓️ later) |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |
-| RubyGems | `gem`, Bundler | 🗓️ later |
 | PHP Composer | `composer` | 🗓️ later |
 | Conan | `conan` | 🗓️ later |
 | Dart and Flutter pub | `dart pub`, `flutter pub` | 🗓️ later |

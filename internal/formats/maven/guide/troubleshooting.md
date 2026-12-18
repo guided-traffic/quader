@@ -2,7 +2,7 @@ Quader answers a refusal on Maven's addresses with one line of text, `<code>: <d
 
 | Status | Code | Why | What to do |
 |---|---|---|---|
-| 400 | `invalid_path` | The path is outside the Maven 2 layout, or a checksum file or `maven-metadata.xml` was sent through `/files/` | Deploy with Maven or Gradle to the repository's URL |
+| 400 | `invalid_path` | The path is outside the Maven 2 layout, or a checksum file or `maven-metadata.xml` was sent through `/files/` | Deploy with your build tool to the repository's URL |
 | 400 | `invalid_version` | The version folder is no Maven version | Use a version of letters, digits, `.` and `-` |
 | 400 | `invalid_pom` | The POM is no project's XML, gives an element of its identity twice, or names a coordinate by a `${…}` the POM alone does not resolve | Name the coordinates in the POM, or in its `<properties>` |
 | 400 | `version_policy` | The repository takes releases only, or snapshots only | Deploy the other kind to another repository |
