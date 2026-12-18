@@ -254,6 +254,7 @@ import {
   openedAndSections,
   ownerMenus,
   policyStates,
+  indexWarningPolicy,
   virtualOnlyPolicy,
   delegateStates,
   managerNamed,
@@ -6609,6 +6610,9 @@ export const screens: readonly Screen[] = [
   { id: 'policy-new', path: `${P}/policies/new`, kinds: owners },
   // A policy of the virtual repository alone is offered no patterns (Q-AUTHZ-452, renders/states.ts virtualOnlyPolicy).
   { id: 'policy-new-virtual-only', path: `${P}/policies/new`, kinds: ['power'], walk: virtualOnlyPolicy, de: true },
+  // A package include over the Debian repository: the preview warns that APT, dnf and apk get no index (R-AUTHZ-045,
+  // renders/states.ts indexWarningPolicy).
+  { id: 'policy-index-warning', path: editorPaths.policy, kinds: ['power'], walk: indexWarningPolicy, de: true, only: narrowAndWide },
   { id: 'project-service-accounts', path: `${P}/service-accounts`, kinds: owners },
   { id: 'project-service-account', path: `${P}/service-accounts/${projectServiceAccount}`, kinds: owners, de: ['admin'], walk: technicalTokens },
   // The project's Owner as an external user issues no technical token and reads why (Q-AUTHZ-428, renders/external-owner.ts).

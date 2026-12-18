@@ -14775,6 +14775,28 @@ endpoint cannot serve a distribution's mirror (Q-RPM-92 (c)).
 **Spec:** [spec/endpoints.md](spec/endpoints.md) R-EP-012, R-EP-018, Q-EP-115; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-029,
 Q-RPM-92, Q-RPM-93; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-724 · The format catalog says which formats' clients need an index of the whole repository
+
+**Status:** Decided by the development agent on 2026-12-18, in the rework of package NAME-INDEX
+([Q-AUTHZ-458](spec/authorization.md#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index)). An
+addition: `ContractVersion` stays where it stands.
+
+**Context.** A reader whose read of a Debian, RPM or apk repository depends on the package is refused the signed index of the whole
+repository (Q-AUTHZ-457), and its clients install nothing. The validation of a policy should say so, and authorization names no format:
+it reads what a format is from the catalog.
+
+**Decision.** `catalog.Facts.WholeIndex`: true for a format whose clients install nothing without a signed index of the whole repository
+that the format does not filter by name. `deb`, `rpm` and `apk` set it; `Register` refuses it on a format without package names
+(`checkNoPackageDocument`). The policy validation's `hidesIndex` reads it for R-AUTHZ-045.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. A format that filters its documents of many names
+(`formats.PathInfo.NameFiltered`, ADR-319) leaves it false; a test of `internal/formats/all` holds the list. No migration, no API field.
+
+**Alternatives considered.** The three format IDs in authorization: a fourth such format would be missed. Deriving it from
+`NoPackageDocument`: Conda has no document per package and filters its indexes by name.
+
+**Spec:** [spec/authorization.md](spec/authorization.md) R-AUTHZ-045, Q-AUTHZ-457, Q-AUTHZ-458.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15881,10 +15903,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-188 questions on [spec/authorization.md](spec/authorization.md).
+189 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 188 questions</summary>
+<summary>Q-AUTHZ: 189 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16075,7 +16097,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-454](spec/authorization.md#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread) | The assistant's usage per user is read with usage:read | Decided by the development agent on 2026-12-16 | (a) `usage:read` | — |
 | [Q-AUTHZ-455](spec/authorization.md#q-authz-455--a-repository-level-coordinate-matches-a-resource-set-whatever-its-patterns) | A repository-level coordinate matches a resource set whatever its patterns | Decided by the development agent on 2026-12-18 | (a) The sentence follows the code: a repository-level coordinate matches every resource set; a coordinate that is not repository-level and carries no package name matches none with a package pattern (Q-AUTHZ-160) | — |
 | [Q-AUTHZ-456](spec/authorization.md#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name) | A virtual's member is decided anywhere in it for a document the format filters by name | Decided by the development agent on 2026-12-18 | (a) The format's `Classify` marks the path (`formats.PathInfo.NameFiltered`); the plan's and the explanation's descriptor carry it (`virtual.Descriptor.NameFiltered`), and `memberCoordinate` drops the path where the coordinate names no package; the format filters by name | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
-| [Q-AUTHZ-457](spec/authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package) | A signed index of a whole repository stays refused to a caller whose read depends on the package | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
+| [Q-AUTHZ-457](spec/authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package) | A signed index of a whole repository stays refused to a caller whose read depends on the package | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream), [ADR-724](#adr-724--the-format-catalog-says-which-formats-clients-need-an-index-of-the-whole-repository) |
+| [Q-AUTHZ-458](spec/authorization.md#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index) | The warning of a package pattern that leaves a client without its index | Decided by the development agent on 2026-12-18 | (a). | [ADR-724](#adr-724--the-format-catalog-says-which-formats-clients-need-an-index-of-the-whole-repository) |
 
 </details>
 

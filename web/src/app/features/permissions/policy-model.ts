@@ -236,11 +236,13 @@ export function diffPolicy(before: PermissionPolicyInput, after: PermissionPolic
   return out;
 }
 
-/** The warning codes of R-AUTHZ-021 as sentences. */
+/** The warning codes of R-AUTHZ-021 and R-AUTHZ-045 as sentences. */
 export function warningText(code: string): string {
   switch (code) {
     case 'path_patterns_on_package_format':
       return $localize`:@@policy.warning.path-patterns:Path patterns on a package format: a path pattern can admit a file but not its package metadata. Prefer package-name patterns.`;
+    case 'package_patterns_hide_index':
+      return $localize`:@@policy.warning.package-patterns-hide-index:Package patterns leave APT, dnf and apk without the index of a Debian, RPM or Alpine repository, so they install nothing from it: give such readers a repository they read whole, or for RPM an endpoint whose exposure rules select the packages.`;
     case 'selector_matches_nothing':
       return $localize`:@@policy.warning.matches-nothing:A repository selector matches no repository yet.`;
     default:

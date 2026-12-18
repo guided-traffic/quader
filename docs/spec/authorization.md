@@ -2478,7 +2478,7 @@ Representation:
   that restricts a covered repository whose packages have no path, with the repository named on the problem (Q-AUTHZ-343);
   for a project policy also `principal_outside_project` (R-AUTHZ-026). Warnings do not block saving:
   `path_patterns_on_package_format` (any path pattern, include or exclude, over a repository of a format with package
-  names, R-AUTHZ-005) and `selector_matches_nothing`.
+  names, R-AUTHZ-005), `selector_matches_nothing` and `package_patterns_hide_index` (R-AUTHZ-045).
 - The declarative bootstrap file (configuration as code, P1,
   [operations-and-observability.md](operations-and-observability.md)) uses the same
   representation.
@@ -3996,6 +3996,39 @@ Acceptance criteria:
 - Unit ([link_test.go](../../internal/authz/link_test.go), milliseconds): `TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy` (a
   creator who may deploy opens the file, through a Bastion as well; without `deploy`, disabled, unknown, a service account or a CI mapping
   that may deploy: nothing; the creator's subject carries no request's ceiling).
+
+### R-AUTHZ-045 · A policy that narrows a Debian, RPM or apk repository by package says that its clients get no index
+Priority: **P1** · Covers: quader-only
+
+A reader whose read of a Debian, RPM or apk repository depends on the package reads the packages' files but no index of the
+repository, and APT, dnf and apk install nothing without one (Q-AUTHZ-457). The validation of a policy (R-AUTHZ-021) says so with
+the warning `package_patterns_hide_index` when all of these hold ([Q-AUTHZ-458](#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index)):
+
+- the policy holds a package pattern, include or exclude: an exclude alone refuses the index too, a path in no package (Q-AUTHZ-160);
+- an entry holds `read`, also through a preset;
+- a selector covers a local or remote repository of a format whose clients need a signed index of the whole repository
+  (`catalog.Facts.WholeIndex`: Debian, RPM, apk). A virtual repository is decided on its members, whose own policies are warned.
+
+The warning does not block saving. The policy editor and the Terraform provider say it in one sentence: the clients get no index, and
+what serves such readers is a repository they read whole or, for RPM, an endpoint whose exposure selects the packages (R-EP-018;
+RPM's R-RPM-029). A format that filters its documents of many names by name (Helm, Conda, Cargo, an Ansible remote, Q-AUTHZ-456) is not
+warned. A token scope and a CI mapping's inline grant that name packages are not warned
+([permissions.md](../security/permissions.md) H-4174).
+
+*Built on 2026-12-18 (package NAME-INDEX):* `hidesIndex` in [validate.go](../../internal/authz/validate.go), the fact in
+[catalog.go](../../internal/formats/catalog/catalog.go), the sentence in
+[policy-model.ts](../../web/src/app/features/permissions/policy-model.ts) and [policy.go](../../internal/tfprovider/policy.go).
+
+Acceptance criteria:
+
+- Unit ([index_warning_test.go](../../internal/authz/index_warning_test.go), milliseconds):
+  `TestR_AUTHZ_045_APackagePatternThatHidesAWholeIndexIsWarned` (an include, an exclude alone, a preset, a class selector warn; no
+  package pattern, `deploy` alone, a format without a whole index and a virtual repository of the format do not).
+- Unit ([whole_index_test.go](../../internal/formats/all/whole_index_test.go), milliseconds):
+  `TestR_AUTHZ_045_TheFormatsWhoseClientsNeedAWholeIndex` (exactly `apk`, `deb` and `rpm` set the fact).
+- Web unit ([policy-editor.spec.ts](../../web/src/app/features/permissions/policy-editor.spec.ts)): the preview shows the sentence.
+- Integration `authz` (`TestR_AUTHZ_021_ValidationAndPermissions`): validate-policy over a Debian repository answers the warning with a
+  package include and none without.
 
 ## Worked examples
 
@@ -8909,14 +8942,35 @@ formats/alpine.md R-APK-006).
 
 **Choice:** (a). The ways for an operator to serve such a caller are a repository it reads whole (the packages it may use in a local
 repository of their own, or a virtual repository whose members it reads whole, Q-DEB-19 and formats/rpm.md Q-RPM-67), or for RPM an
-endpoint whose exposure rules select the packages, once RPM's metadata are built per endpoint (formats/rpm.md R-RPM-029, R-EP-018).
-Debian has no exposure adapter (formats/debian.md Q-DEB-26), and apk's rules by name build no index per endpoint (formats/alpine.md
-Q-APK-29). **Applied in the spec:** H-4174 of [permissions.md](../security/permissions.md) narrowed to these three formats. Tests, each
+endpoint whose exposure selects the packages (R-EP-018; RPM's R-RPM-029). Debian has no exposure adapter (formats/debian.md Q-DEB-26),
+and apk's rules by name build no index per endpoint (formats/alpine.md Q-APK-29). **Applied in the spec:** H-4174 of
+[permissions.md](../security/permissions.md) narrowed to these three formats; the policy API warns of such a policy (R-AUTHZ-045,
+Q-AUTHZ-458). Tests, each
 a reader of one package: `TestR_AUTHZ_007_DebActionMap` (integration `deblocal`), `404` for `InRelease`, `Release`, `Release.gpg` and
 `Packages.gz`; `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot` (`rpmlocal`), `404` for `repomd.xml` and
 `repomd.xml.asc`; `TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (`apklocal`), `404` for
 `APKINDEX.tar.gz` and `Packages.adb`; each naming no package, and the package the reader may read served.
 
+
+### Q-AUTHZ-458 · The warning of a package pattern that leaves a client without its index
+
+Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX, R-AUTHZ-045) — selected from the options below; it
+stands until the owner objects. Q-AUTHZ-457 keeps a signed index of a whole repository from a caller whose read depends on the package,
+so a policy with a package pattern over a Debian, RPM or apk repository gives its readers files that no client finds. What fires the
+warning, and what it tells the administrator?
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Per policy: any package pattern, an entry that reads, a local or remote repository of a format with `catalog.Facts.WholeIndex`; the sentence names a repository read whole and, for RPM, an endpoint (chosen)** | Fires exactly where the policy's own read hides the index; an exclude alone fails closed for the index as an include does (Q-AUTHZ-160); the format says it in its facts, so authorization names no format | A reader who reads the repository whole through another policy is warned for nothing |
+| (b) A package include only | The common case | An exclude-only policy hides the index without a word |
+| (c) Refuse the policy (`422`) | Nobody saves it | A grant of some packages' files is still a grant someone may want (a download by its address); warnings of R-AUTHZ-021 never block |
+| (d) Decide over every grant of each principal | No false alarm | The validation reads one policy; the other grants change apart from it, and Explain access answers per caller (R-UI-028) |
+| (e) Point every format at an endpoint | One sentence for all | Debian has no exposure adapter (formats/debian.md Q-DEB-26) and apk's rules build no index per endpoint (formats/alpine.md Q-APK-29): the advice would fail for two of three |
+
+**Choice:** (a). The fact `catalog.Facts.WholeIndex` is set by `deb`, `rpm` and `apk` ([decisions.md](../decisions.md) ADR-724). A
+virtual repository is left out: its members decide its content, and a pattern on a policy of the virtual alone is refused
+(Q-AUTHZ-452). **Applied in the spec:** R-AUTHZ-045, R-AUTHZ-021's list of warnings, H-4174 of
+[permissions.md](../security/permissions.md).
 ## What this does not cover
 
 ### H-21 · A generic repository has no reservation, and a reservation is per repository

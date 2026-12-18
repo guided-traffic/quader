@@ -35006,9 +35006,18 @@
         <target>Pfadmuster bei einem Paketformat: Ein Pfadmuster kann eine Datei zulassen, aber nicht die Metadaten ihres Pakets. Bevorzugen Sie Paketnamen-Muster.</target>
       </segment>
     </unit>
-    <unit id="policy.warning.matches-nothing">
+    <unit id="policy.warning.package-patterns-hide-index">
       <notes>
         <note category="location">src/app/features/permissions/policy-model.ts:245</note>
+      </notes>
+      <segment>
+        <source>Package patterns leave APT, dnf and apk without the index of a Debian, RPM or Alpine repository, so they install nothing from it: give such readers a repository they read whole, or for RPM an endpoint whose exposure rules select the packages.</source>
+        <target>Mit Paketmustern erhalten APT, dnf und apk keinen Index eines Debian-, RPM- oder Alpine-Repositorys und installieren daraus nichts: Geben Sie solchen Lesern ein Repository, das sie ganz lesen, oder für RPM einen Endpunkt, dessen Freigaberegeln die Pakete auswählen.</target>
+      </segment>
+    </unit>
+    <unit id="policy.warning.matches-nothing">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-model.ts:247</note>
       </notes>
       <segment>
         <source>A repository selector matches no repository yet.</source>

@@ -69,8 +69,10 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PackageNames:     true,
 			// PackageDocumentPath reports ok false for every name, so a path pattern narrows no package (Q-AUTHZ-343).
 			NoPackageDocument: "an apk repository has no document per package: the index of a directory lists every package of it",
-			PriorityMembers:   true,
-			PinsAndClaims:     true,
+			// apk reads the signed APKINDEX of the whole directory before any package (Q-AUTHZ-457).
+			WholeIndex:      true,
+			PriorityMembers: true,
+			PinsAndClaims:   true,
 			// A local package name keeps remotes away from it: a write passes the ownership check with the name as the package
 			// (R-APK-019).
 			OwnershipDefault: catalog.OwnershipEnforce,

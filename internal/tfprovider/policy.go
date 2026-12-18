@@ -324,6 +324,9 @@ func policyWarningText(code string) string {
 		return "A repository selector of the policy matches no repository of the project now; it grants on the repositories it matches later."
 	case "path_patterns_on_package_format":
 		return "A selected repository's format names packages, not paths; the path patterns decide its documents and files apart."
+	case "package_patterns_hide_index":
+		return "Package patterns leave APT, dnf and apk without the index of a Debian, RPM or Alpine repository, so they install nothing " +
+			"from it: give such readers a repository they read whole, or for RPM an endpoint whose exposure rules select the packages."
 	}
 	return "The policy was saved."
 }

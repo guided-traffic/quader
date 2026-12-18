@@ -881,6 +881,26 @@ export async function* virtualOnlyPolicy(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The project's policy narrowed to the main project's Debian repository by a package include (R-AUTHZ-045): the server's validation
+ * warns that APT, dnf and apk get no index of it, and the preview, opened where it folds, says what serves such readers. Nothing is
+ * saved.
+ */
+export async function* indexWarningPolicy(page: Page): AsyncGenerator<string> {
+  const main = page.locator('main');
+  await openEverySection(page, main);
+  await main.locator('textarea[name="repositories"]').fill(cachedSources.debCache);
+  await main.locator('textarea[name="packagesInclude"]').fill('acme-*');
+  const toggle = main.locator('.preview-toggle');
+  if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click();
+  }
+  const warning = main.locator('.preview .material-icons.warn');
+  await expect(warning).toBeVisible();
+  await warning.scrollIntoViewIfNeeded();
+  yield 'index-warning';
+}
+
+/**
  * The Owner names a manager (R-AUTHZ-025): manage ticked in the entry of the plain user, with the help of the actions above the entries
  * that says manage in a project's policy also manages who is in it. Nothing is saved.
  */

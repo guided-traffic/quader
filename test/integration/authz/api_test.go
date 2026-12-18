@@ -62,6 +62,7 @@ func newAPI(t *testing.T, o stack.Options) *apiFixture {
 	e.Repo("npm-internal", "local", "npm")
 	e.Repo("npm-team-a", "local", "npm")
 	e.Repo("generic-local", "local", "generic")
+	e.Repo("deb-internal", "local", "deb")
 	o.Validator = f.val
 	f.a, f.b, f.c = e.NewReplica("web-a", o), e.NewReplica("web-b", o), e.NewReplica("web-c", o)
 	f.cl = stack.NewCluster(f.a, f.b, f.c)
@@ -246,7 +247,8 @@ func TestR_AUTHZ_021_PolicyLifecycleOverHTTP(t *testing.T) {
 }
 
 // TestR_AUTHZ_021_ValidationAndPermissions covers the 422 codes through the API,
-// validate-policy, and the capabilities of the operations.
+// validate-policy with the warning of a package pattern over a Debian repository (R-AUTHZ-045), and the capabilities of the
+// operations.
 func TestR_AUTHZ_021_ValidationAndPermissions(t *testing.T) {
 	f := newAPI(t, stack.Options{})
 	me := f.admin.Name
@@ -294,6 +296,22 @@ func TestR_AUTHZ_021_ValidationAndPermissions(t *testing.T) {
 		only := f.cl.Do(me, "POST", "/api/v1/authz/validate-policy", map[string]any{"name": "v", "resources": map[string]any{"repositories": []string{"*/nothing-*"}}})
 		if got := fmt.Sprint(only.JSON(t)["warnings"]); got != "[selector_matches_nothing]" {
 			t.Fatalf("warnings = %s", got)
+		}
+		// A package pattern that narrows the read of a Debian repository warns that APT gets no index (R-AUTHZ-045); without one the
+		// index is readable and nothing is said.
+		deb := func(include ...string) string {
+			r := f.cl.Do(me, "POST", "/api/v1/authz/validate-policy", map[string]any{
+				"name": "v", "resources": map[string]any{"repositories": []string{"it/deb-internal"}, "packages": map[string]any{"include": include}},
+				"entries": []any{entry("group:team-web", "read")},
+			})
+			wantStatus(t, r, 200, "")
+			return fmt.Sprint(r.JSON(t)["warnings"])
+		}
+		if got := deb("acme-*"); got != "[package_patterns_hide_index]" {
+			t.Errorf("a package include on a Debian repository: warnings = %s", got)
+		}
+		if got := deb(); got != "[]" {
+			t.Errorf("no package pattern on a Debian repository: warnings = %s", got)
 		}
 	})
 	t.Run("R-AUTHZ-010 the operations need their capability", func(t *testing.T) {

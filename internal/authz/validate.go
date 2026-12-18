@@ -758,7 +758,33 @@ func warningsFor(rp *resolvedPolicy, all []repository.Repository, reg *catalog.R
 			}
 		}
 	}
+	if hidesIndex(rp, covered, reg) {
+		warnings = append(warnings, WarnPackagePatternsHideIndex)
+	}
 	return warnings, covers, covered
+}
+
+// hidesIndex reports whether the policy narrows a read by package on a repository whose clients need an index of the whole repository
+// (R-AUTHZ-045): a package pattern, include or exclude, since either fails closed for the index, a path in no package (Q-AUTHZ-160); an
+// entry that reads; and a local or remote repository covered whose format says its clients need such an index (catalog.Facts.WholeIndex,
+// Q-AUTHZ-457). A virtual repository is decided on its members, whose own policies are warned.
+func hidesIndex(rp *resolvedPolicy, covered []repository.Repository, reg *catalog.Registry) bool {
+	if len(rp.in.Resources.Packages.Include)+len(rp.in.Resources.Packages.Exclude) == 0 {
+		return false
+	}
+	reads := false
+	for _, e := range rp.entries {
+		reads = reads || e.actions.Has(Read)
+	}
+	if !reads {
+		return false
+	}
+	for _, r := range covered {
+		if e, _ := reg.Lookup(r.Format); e.WholeIndex && r.Class != repository.Virtual {
+			return true
+		}
+	}
+	return false
 }
 
 // journalSelector, journalEntry and journalState are the access-bearing state of

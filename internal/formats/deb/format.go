@@ -169,8 +169,10 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// PackageDocumentPath reports ok false for every name (R-DEB-001, Q-REPO-270), so a path pattern narrows no package
 			// (Q-AUTHZ-343).
 			NoPackageDocument: "an APT archive has no document per package",
-			PriorityMembers:   true,
-			PinsAndClaims:     true,
+			// APT reads the signed InRelease of the whole suite before any package (Q-AUTHZ-457).
+			WholeIndex:      true,
+			PriorityMembers: true,
+			PinsAndClaims:   true,
 			// Writes pass the ownership check with the binary package name as the package (R-DEB-004).
 			OwnershipDefault: catalog.OwnershipEnforce,
 			SettingsSchema:   settingsSchema,

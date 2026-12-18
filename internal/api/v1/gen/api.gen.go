@@ -24131,7 +24131,7 @@ type PermissionExplanationDecision string
 // PermissionExplanationStatus The status a request for the actions would get; 404 where the refusal hides the repository (R-AUTHZ-016).
 type PermissionExplanationStatus int
 
-// PermissionPolicy A permission policy (R-AUTHZ-021). `inert` is true when no selector is left (a key selector goes with its repository); the policy stays and grants nothing. `warnings` are `path_patterns_on_package_format`, and `selector_matches_nothing`; a move that would leave a key selector of a project policy behind is refused with `409 repository_in_use`. `version` is the ETag source.
+// PermissionPolicy A permission policy (R-AUTHZ-021). `inert` is true when no selector is left (a key selector goes with its repository); the policy stays and grants nothing. `warnings` are `path_patterns_on_package_format`, `selector_matches_nothing` and `package_patterns_hide_index` (R-AUTHZ-045, a package pattern that narrows the read of a Debian, RPM or apk repository, whose clients then get no index); a move that would leave a key selector of a project policy behind is refused with `409 repository_in_use`. `version` is the ETag source.
 type PermissionPolicy struct {
 	CreatedAt time.Time `json:"createdAt"`
 
@@ -24264,8 +24264,10 @@ type PolicyValidation struct {
 	Valid bool `json:"valid"`
 
 	// VirtualOnly True when every selector names only virtual repositories (a key of a virtual repository, or `@any-virtual`). Their content is decided on their members, so the policy takes no package or path pattern (`virtual_patterns_not_applicable`, Q-AUTHZ-452). Known while the policy has other problems too; false while no selector names a repository.
-	VirtualOnly bool     `json:"virtualOnly"`
-	Warnings    []string `json:"warnings"`
+	VirtualOnly bool `json:"virtualOnly"`
+
+	// Warnings The warnings of R-AUTHZ-021, as on a stored policy (`PermissionPolicy`); they do not block saving.
+	Warnings []string `json:"warnings"`
 }
 
 // PoolFacts defines model for PoolFacts.

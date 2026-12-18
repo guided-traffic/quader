@@ -664,14 +664,15 @@ and the scans in which Go decides rows share one budget of 200,000 packages.
 
 Component: the read of a signed document of a whole repository: Debian's `dists/`, RPM's `repodata/`, apk's `APKINDEX.tar.gz` and
 `Packages.adb` (R-AUTHZ-005, Q-AUTHZ-160, [Q-AUTHZ-457](../spec/authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package)).
-Subject: a caller whose grant on such a repository carries a package include. Live: the handler authorizes the document's path, which
+Subject: a caller whose grant on such a repository carries a package pattern, include or exclude. Live: the handler authorizes the document's path, which
 names no package, so the read is `404` though the caller may download the packages it names; through a virtual repository the merged
 index needs read without package restriction on every member (formats/debian.md Q-DEB-19, formats/rpm.md Q-RPM-67). It fails closed: no
-name the caller may not read is shown, and no view is signed per caller. What makes it real: a policy with a package include on a
-repository of those formats, whose clients need the index to install anything; no warning says so when such a policy is saved
-(R-AUTHZ-021 warns of path patterns on a package format only). What serves such a caller is a repository it reads whole; an endpoint's
-exposure rules narrow no Debian or RPM metadata (formats/debian.md Q-DEB-26, formats/rpm.md R-RPM-029), and apk's rules by name build
-no index per endpoint (formats/alpine.md Q-APK-29). Helm's index and an Ansible remote's API root, role lookup and role search are
+name the caller may not read is shown, and no view is signed per caller. What makes it real: a grant with a package pattern on a
+repository of those formats, whose clients need the index to install anything. A policy is saved with the warning
+`package_patterns_hide_index` ([R-AUTHZ-045](../spec/authorization.md#r-authz-045--a-policy-that-narrows-a-debian-rpm-or-apk-repository-by-package-says-that-its-clients-get-no-index));
+a token scope and a CI mapping's inline grant that name packages are saved without one. What serves such a caller is a repository it
+reads whole, or for RPM an endpoint whose exposure selects the packages (R-EP-018; formats/rpm.md R-RPM-029); Debian has no exposure
+adapter (formats/debian.md Q-DEB-26), and apk's rules by name build no index per endpoint (formats/alpine.md Q-APK-29). Helm's index and an Ansible remote's API root, role lookup and role search are
 filtered by name for such a caller ([formats/helm.md](../spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts)
 Q-HELM-43, [formats/ansible.md](../spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) Q-ANS-168).
 

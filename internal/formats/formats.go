@@ -1385,10 +1385,14 @@ func Descriptors() []Descriptor {
 }
 
 // checkNoPackageDocument refuses the reason why a format's packages have no document on a format without package names
-// (catalog.Facts.NoPackageDocument, Q-AUTHZ-343): the writers of grants would refuse path patterns on a format that has no packages.
+// (catalog.Facts.NoPackageDocument, Q-AUTHZ-343): the writers of grants would refuse path patterns on a format that has no packages. It
+// refuses catalog.Facts.WholeIndex there too: the policy API's warning of a package pattern (R-AUTHZ-045) needs packages to name.
 func checkNoPackageDocument(_ Format, d Descriptor) error {
 	if d.NoPackageDocument != "" && !d.PackageNames {
 		return fmt.Errorf("%q says why its packages have no document and has no package names", d.ID)
+	}
+	if d.WholeIndex && !d.PackageNames {
+		return fmt.Errorf("%q says its clients need an index of the whole repository and has no package names", d.ID)
 	}
 	return nil
 }

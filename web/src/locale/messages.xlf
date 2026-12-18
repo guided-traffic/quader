@@ -31177,9 +31177,17 @@
         <source>Path patterns on a package format: a path pattern can admit a file but not its package metadata. Prefer package-name patterns.</source>
       </segment>
     </unit>
-    <unit id="policy.warning.matches-nothing">
+    <unit id="policy.warning.package-patterns-hide-index">
       <notes>
         <note category="location">src/app/features/permissions/policy-model.ts:245</note>
+      </notes>
+      <segment>
+        <source>Package patterns leave APT, dnf and apk without the index of a Debian, RPM or Alpine repository, so they install nothing from it: give such readers a repository they read whole, or for RPM an endpoint whose exposure rules select the packages.</source>
+      </segment>
+    </unit>
+    <unit id="policy.warning.matches-nothing">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-model.ts:247</note>
       </notes>
       <segment>
         <source>A repository selector matches no repository yet.</source>

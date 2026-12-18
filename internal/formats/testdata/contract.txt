@@ -1290,6 +1290,7 @@ catalog.Facts: field SourceAccess bool
 catalog.Facts: field SystemOnly bool
 catalog.Facts: field Unlistable bool
 catalog.Facts: field UpstreamPresets []UpstreamPreset
+catalog.Facts: field WholeIndex bool
 catalog.Facts: field Wiki bool
 catalog.Facts: method BoundPrefixes() []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)

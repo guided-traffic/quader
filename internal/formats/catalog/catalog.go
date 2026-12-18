@@ -212,6 +212,12 @@ type Facts struct {
 	// of the format (Q-AUTHZ-343), and the sentence of the refusal carries this reason. Empty: every package has a document.
 	// Register refuses it on a format without package names; the kit's check 10 holds PackageDocumentPath to it.
 	NoPackageDocument string
+	// WholeIndex is true for a format whose clients install nothing without a signed index of the whole repository, which the format
+	// does not filter by name (authorization.md Q-AUTHZ-457): Debian's dists/, RPM's repodata/, apk's APKINDEX. A caller whose read of
+	// a repository of the format depends on the package reads no such index, so the policy API warns of a package pattern that narrows
+	// the read of one (R-AUTHZ-045). False for a format whose clients read a document per package, or whose documents of many names
+	// are filtered by name (formats.PathInfo.NameFiltered, Q-AUTHZ-456). Register refuses it on a format without package names.
+	WholeIndex bool
 	// PriorityMembers and PinsAndClaims say whether the format supports priority
 	// members (R-REPO-022), pin rules and namespace claims (R-REPO-023).
 	PriorityMembers bool

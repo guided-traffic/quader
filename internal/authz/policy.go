@@ -94,10 +94,12 @@ type Policy struct {
 	ManagedBy *managed.Marker `json:"managedBy,omitempty"`
 }
 
-// Warnings of R-AUTHZ-021; they do not block saving.
+// Warnings of R-AUTHZ-021; they do not block saving. WarnPackagePatternsHideIndex is R-AUTHZ-045's: a package pattern narrows the
+// read of a repository whose clients need an index of the whole repository, which such a reader is refused (Q-AUTHZ-457).
 const (
 	WarnPathPatternsOnPackageFormat = "path_patterns_on_package_format"
 	WarnSelectorMatchesNothing      = "selector_matches_nothing"
+	WarnPackagePatternsHideIndex    = "package_patterns_hide_index"
 )
 
 // Report is the answer of the validate-policy operation (R-AUTHZ-021): the

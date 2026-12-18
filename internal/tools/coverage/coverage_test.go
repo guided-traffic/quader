@@ -344,8 +344,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// specified beside it, all P2, not built (the owner, 2026-12-17): 1776 + 26 + 25 + 27.
 		// 1855 since RPM through a Bastion has its own requirement (R-BAS-141, P2).
 		// 1856 since the repository list stays a table longer and its cards are compact (R-UI-292, one MVP requirement).
-		if len(m.Reqs) != 1856 || count[prioMVP] != 754 || count[prioP1] != 840 || count[prioP2] != 261 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1856 (754, 840, 261)",
+		// 1857 since a policy that narrows a Debian, RPM or apk repository by package says that its clients get no index
+		// (R-AUTHZ-045, one P1 requirement).
+		if len(m.Reqs) != 1857 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 261 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1857 (754, 841, 261)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

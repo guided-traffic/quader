@@ -112,8 +112,10 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PackageNames:     true,
 			// PackageDocumentPath reports ok false for every name, so a path pattern narrows no package (Q-AUTHZ-343).
 			NoPackageDocument: "an RPM repository has no document per package: the metadata of a root list every package of it",
-			PriorityMembers:   true,
-			PinsAndClaims:     true,
+			// dnf reads the signed repomd.xml of the whole root before any package (Q-AUTHZ-457).
+			WholeIndex:      true,
+			PriorityMembers: true,
+			PinsAndClaims:   true,
 			// A local package name keeps remotes away from it: a write passes the ownership check with the header's name as the package
 			// (R-RPM-001).
 			OwnershipDefault: catalog.OwnershipEnforce,

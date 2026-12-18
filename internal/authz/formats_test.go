@@ -52,8 +52,8 @@ func testRegistry() *catalog.Registry {
 	// one that no exposure rule narrows, and a database-like one an exposure rule narrows by paths alone, as ClamAV's.
 	r.Register(catalog.Entry{
 		Facts: catalog.Facts{
-			ID: "apt", Classes: []catalog.Class{catalog.Local}, Layout: "apt", PatternSubject: catalog.SubjectName, PackageNames: true,
-			NoPackageDocument: "an APT archive has no document per package",
+			ID: "apt", Classes: []catalog.Class{catalog.Local, catalog.Virtual}, Layout: "apt", PatternSubject: catalog.SubjectName,
+			PackageNames: true, NoPackageDocument: "an APT archive has no document per package", WholeIndex: true,
 		},
 		Names:           exactNames{},
 		DocumentPath:    noDocumentPath,

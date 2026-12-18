@@ -4875,7 +4875,7 @@ left-outs, and `num_pages` and `next` were the upstream's: totals of hits the ca
 
 | Option | For | Against |
 |---|---|---|
-| **(a) `Classify` marks the three paths `NameFiltered`; a caller whose read depends on the package is decided on the repository, its fetches ask the populate check anywhere; its page counts the roles it lists, `num_pages` is the page asked and `next` is none (chosen)** | The mechanism of Conda, Cargo and Helm (Q-AUTHZ-456); the root names nothing and the lookup and search are filtered already; no count of a hidden role reaches the caller | Such a caller's client sees one page per request and follows no link past it; a fill of the three documents is asked anywhere |
+| **(a) `Classify` marks the three paths `NameFiltered`; a caller whose read depends on the package is decided on the repository, its fetches ask the populate check anywhere; its page counts the roles it lists, `num_pages` is the page asked and `next` is none (chosen)** | The mechanism of Conda, Cargo and Helm (Q-AUTHZ-456); the root names nothing and the lookup and search are filtered already; no count of a hidden role reaches the caller | Such a caller's client sees one page per request and follows no link past it; a fill of the three documents is asked anywhere (H-4183) |
 | (b) Mark the search alone, as the gap first named | Smallest change | The client reads the root first: the search stays unusable, and so does every install through a remote |
 | (c) Keep the upstream's `count` and links | Paging as the upstream pages | Tells the caller how many roles it may not read the upstream holds |
 
@@ -5178,3 +5178,17 @@ surfaces that the handlers register themselves into. A handler added later that 
 search that returns a description from the documentation) and is not registered is not gated, and nothing fails. Live today for none of the routes and operations of
 the format (the list is complete as of this specification); what makes it real is a later change to the format or to the generic package operations. Check 15 of the format kit (R-ARCH-010) narrows it for the routes: it serves every content case again for a caller who reads the artifacts and not the wiki and fails when a README text of the fixture is in an answer, so a new route that leaks the README text is found; it proves nothing for documentation text that is no sample of the fixture, and not for a management operation. The gate itself,
 its levels and their enforcement are R-AUTHZ-034's and appear on [permissions.md](../../security/permissions.md).
+
+### H-4183 · A caller with `read` of some roles and `deploy` of others fills a frozen Ansible remote's API root, role lookup and role search
+
+Component: the populate check of an Ansible remote's API root, role lookup and role search (R-ANS-003, R-ANS-056,
+[Q-ANS-168](#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search)),
+directly and as a member of a virtual. Subject: a caller who may read some roles or collections of a remote whose `cacheFillAction` is
+`deploy`, and deploy only others. Live since NAME-INDEX. `namesRead` asks these three fetches with `formats.Request.WithRepositoryFill`
+for such a caller, and the engine's populate check of a path in no package is then decided anywhere in the repository
+(`populate.on` of [remote.go](../../../internal/formathost/remote.go)), for `Metadata` (the root and the lookup, kept for their period)
+and `Query` (the search, kept per replica for its TTL) alike: the remote asks the upstream though no one role has both. What it is served
+stays the roles it reads, and a role's archive is decided on its role. What makes it real: a frozen mirror with `deploy` granted by name
+to other roles than `read`. The same gap of Helm is [helm.md](helm.md#h-4180--a-caller-with-read-of-some-charts-and-deploy-of-others-fills-a-frozen-helm-remotes-index)
+H-4180, of Conda [conda.md](conda.md#h-4166--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-conda-remotes-indexes)
+H-4166.

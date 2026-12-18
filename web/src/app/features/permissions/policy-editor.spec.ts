@@ -218,6 +218,32 @@ describe('Policy editor (R-UI-027)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
+  it('R-AUTHZ-045 the preview says that package patterns leave APT, dnf and apk without an index, and what serves such readers', async () => {
+    const { fixture, root } = await renderScreen(PolicyEditor, {
+      setup: (api) => {
+        (api(PolicyApi) as FakePolicyApi).validation = () => ({
+          valid: true,
+          errors: [],
+          warnings: ['package_patterns_hide_index'],
+          covers: ['debian-internal'],
+          virtualOnly: false,
+        });
+      },
+    });
+    await answerOf(
+      fixture,
+      () => {
+        typeInto(root, 'Name', 'acme-readers');
+        typeAndLeave(root, 'Repository selectors', 'debian-internal');
+      },
+      PREVIEW_DEBOUNCE_MS,
+    );
+    expect(text(root.querySelector('.preview ul.problems li')!)).toBe(
+      'warning Package patterns leave APT, dnf and apk without the index of a Debian, RPM or Alpine repository, so they install nothing from it: give such readers a repository they read whole, or for RPM an endpoint whose exposure rules select the packages.',
+    );
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
   it('R-UI-027 shows validation problems next to the field and refuses to save before the API does', async () => {
     const { fixture, root, get } = await renderScreen(PolicyEditor, {
       setup: (api) => {
