@@ -14712,6 +14712,34 @@ and two distributions' packages never verify.
 **Spec:** [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-017, R-RPM-030, Q-RPM-89, Q-RPM-90; [spec/signatures.md](spec/signatures.md)
 R-SIG-006, Q-SIG-517.
 
+### ADR-721 · A record's upstream CVEs are stored beside its aliases and never group it
+
+**Status:** Decided by the development agent on 2026-12-18, building package VULN-REL
+([Q-VULN-391](spec/vulnerability-scanning.md#q-vuln-391--a-records-upstream-cves-join-the-catalog-and-the-scores-its-related-ones-do-not),
+[Q-VULN-392](spec/vulnerability-scanning.md#q-vuln-392--the-upstream-cves-are-a-column-of-the-record-written-at-import)).
+
+**Context.** "Known exploited" and the EPSS score of a finding were read for the identifier and the aliases of its advisory's group.
+The distributions' records (Debian, Alpine, Rocky Linux, AlmaLinux) name their CVEs in OSV's `upstream`, not in `aliases`: 103,826
+records of 2026-12-18 whose findings could never carry the flag or a score.
+
+**Decision.** `vuln_advisory.upstream` (migration 00309) holds the CVE identifiers of a record's `upstream[]` that are not among its
+aliases, written at import (`osv.Record.Upstream`); `related[]` is not read. `VulnKEVCandidates`, `VulnKEVApply`, the EPSS laterals and
+the findings' filter `advisory` read the column beside `aliases`; the closure of the alias groups does not. The advisory API answers it
+as `upstream` and the finding's page shows it in the row **CVEs**. The adapter version of every ecosystem is 2, so the next run imports
+each ecosystem in full and fills the column.
+
+**Consequences.** An auditor reads the flag of a distribution's finding as the claim of its own record: a CVE the record names upstream
+is a CVE its affected versions carry. Advisories that name the same CVE stay distinct advisories with findings of their own, each
+flagged. The partial index `vuln_advisory_known_exploited` and the GIN index `vuln_advisory_upstream` keep the catalog's run on lookups.
+Rocky Linux's 26 records that name their CVEs in `related` only carry no flag (H-4177 of [spec/formats/rpm.md](spec/formats/rpm.md)).
+
+**Alternatives considered.** `upstream` into `aliases`: 11,157 of Debian's records would form one alias group, one vulnerability with one
+finding. `related` as well: 203 records of the language ecosystems name another vulnerability's CVE there, a false "known exploited".
+`related` for Rocky Linux only: a rule per source for a slip of the source's data.
+
+**Spec:** [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-003, R-VULN-006, R-VULN-008, R-VULN-020, R-VULN-022,
+R-VULN-030, Q-VULN-391, Q-VULN-392; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-027.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -21428,10 +21456,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-251 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+253 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 251 questions</summary>
+<summary>Q-VULN: 253 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21686,6 +21714,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-384](spec/vulnerability-scanning.md#q-vuln-384--the-commit-hook-writes-the-claimed-name-matches-with-its-reads-and-takes-them-back-where-the-claims-rule-decides-otherwise) | The commit hook writes the claimed-name matches with its reads, and takes them back where the claims rule decides otherwise | Decided by the development agent on 2026-12-16 | (a). | — |
 | [Q-VULN-386](spec/vulnerability-scanning.md#q-vuln-386--a-format-names-several-ecosystems-and-each-repository-is-matched-in-the-one-of-its-upstream) | A format names several ecosystems, and each repository is matched in the one of its upstream | Decided by the development agent on 2026-12-18 | (a), [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository). | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
 | [Q-VULN-387](spec/vulnerability-scanning.md#q-vuln-387--a-repository-its-upstream-moves-out-of-an-ecosystem-resolves-its-findings-there) | A repository its upstream moves out of an ecosystem resolves its findings there | Decided by the development agent on 2026-12-18 | (a). | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
+| [Q-VULN-391](spec/vulnerability-scanning.md#q-vuln-391--a-records-upstream-cves-join-the-catalog-and-the-scores-its-related-ones-do-not) | A record's upstream CVEs join the catalog and the scores, its related ones do not | Decided by the development agent on 2026-12-18 | (a). | [ADR-721](#adr-721--a-records-upstream-cves-are-stored-beside-its-aliases-and-never-group-it) |
+| [Q-VULN-392](spec/vulnerability-scanning.md#q-vuln-392--the-upstream-cves-are-a-column-of-the-record-written-at-import) | The upstream CVEs are a column of the record, written at import | Decided by the development agent on 2026-12-18 | (b), with the adapter version of every ecosystem raised to 2 so the next run imports each in full (Q-VULN-63), and no backfill. | [ADR-721](#adr-721--a-records-upstream-cves-are-stored-beside-its-aliases-and-never-group-it) |
 
 </details>
 <!-- coverage-gen:end decisions -->

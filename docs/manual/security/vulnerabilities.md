@@ -34,7 +34,7 @@ Select **Vulnerabilities** in a project's side bar.
 
 Filters, sort and the trend's period stand in the address: a link shows the same list.
 
-A finding's page shows its history and the advisory: aliases, CVSS vector, affected ranges, references, the source and its licence,
+A finding's page shows its history and the advisory: aliases, CVEs, CVSS vector, affected ranges, references, source and licence,
 rendered so that nothing in it runs. **Where else is it used?** lists its findings you may read. An advisory you read
 no finding of opens only if you read every repository.
 

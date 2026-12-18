@@ -1057,8 +1057,10 @@ Built (2026-12-18, package RPM-9): the format names both ecosystems and a remote
 [keys.go](../../../internal/vuln/evaluate/keys.go); a miss reads the `<EVR>` from the remote's rows (Q-RPM-83); both ecosystems are
 imported with their attribution (Q-RPM-84). Unit `TestR_RPM_027_*` against two trimmed real records, integration
 `TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` and the archives of
-`TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`. A record of Rocky Linux or AlmaLinux carries no KEV or EPSS flag
-(H-4158), and a version the remote's rows do not list is not checked before its fetch (H-4159).
+`TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`. Both ecosystems name a record's CVEs in `upstream`, which the
+known-exploited flag and the EPSS score read ([vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-391); a record of Rocky
+Linux that names them in `related` only carries neither (H-4177), and a version the remote's rows do not list is not checked before its
+fetch (H-4159).
 
 - **Ecosystems.** OSV publishes advisories of the ecosystems `Rocky Linux` and `AlmaLinux` that name binary packages and a release
   (`Rocky Linux:9`, `AlmaLinux:10`), with `<EVR>` versions (Rocky Linux with the epoch, AlmaLinux without) [V-live]; OSV has no
@@ -2729,13 +2731,6 @@ the upstream signs them. What makes it real: an upstream that signs its metadata
 reader may change the snippet's line to `repo_gpgcheck=1`. What would end it: the remote's form asking for the upstream's
 keys where the connection test finds a `repomd.xml.asc`.
 
-### H-4158 · A record of Rocky Linux or AlmaLinux carries no KEV or EPSS flag
-
-Component: the joins of the known-exploited catalogue and of EPSS (R-VULN-003). Subject: every finding of an RPM remote. Both join on a
-record's `aliases`; Rocky Linux's and AlmaLinux's records name their CVEs in `upstream` and `related` [V-live], so a finding of theirs is
-never flagged as exploited and has no EPSS score. Live since RPM-9. What makes it real: a triage that sorts by KEV or EPSS. What would end
-it: the import reading `upstream` and `related` as the CVEs a record joins on.
-
 ### H-4159 · A version a remote's rows do not list is not checked before its fetch
 
 Component: the miss of an RPM remote (Q-RPM-83). Subject: a package fetched before the remote's parse lists it (the first fetch of a root,
@@ -2749,3 +2744,12 @@ Component: endpoint exposure (R-RPM-029, R-EP-018). Subject: an endpoint with ru
 metadata a client reads are signed by the repository's key over the whole tree, and a remote's are its upstream's, so a filtered list
 needs metadata built and signed per endpoint. Live since RPM-9 left it. What makes it real: an endpoint that should offer a subset of
 the packages. What would end it: an index build per endpoint's rules, signed with the repository's key, as Debian's.
+
+### H-4177 · A record of Rocky Linux that names its CVEs in `related` only carries no KEV or EPSS flag
+
+Component: the import of the advisories ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-006, Q-VULN-391). Subject: the
+findings of a remote of Rocky Linux whose advisory is one of the 26 records (RLSA-2024:10218 to RLSA-2025:1443 on 2026-12-18) that name
+the CVEs they fix in `related` and none in `upstream`. `related` is not read, since the language ecosystems name other vulnerabilities
+there, so such a finding is never flagged as exploited, has no EPSS score and is not found by its CVE. Live since RPM-9, dormant on
+2026-12-18: none of their CVEs was in the catalog [V]. What makes it real: the catalog listing one of them. What would end it: Rocky
+Linux's export naming them in `upstream`, as its other 5,372 records do; the next full sync reads them then, with no change of Quader.

@@ -60,7 +60,7 @@ It is a project's [Vulnerabilities report](vulnerabilities.md#the-report) over e
 | Part | On the dashboard |
 |---|---|
 | Counts and trend | Follow only the **Project**, **Repository** and **Format** filters; the line above them says which projects they cover. The search and the other filters narrow the list alone |
-| Search | A whole identifier (`CVE-2021-23337`, `GHSA-…`, `MAL-…`) finds its findings and those of every advisory naming it as an alias, fast at any size. Other text matches name, identifier, alias or summary, slower on large installations |
+| Search | A whole identifier (`CVE-2021-23337`, `GHSA-…`, `MAL-…`) finds its findings and those of every advisory naming it as an alias or among the CVEs it fixes, fast at any size. Other text matches name, identifier, alias or summary, slower on large installations |
 | **Repository** column | The project part of a name narrows the list to that project |
 | **Export CSV** | Adds a `project` column |
 

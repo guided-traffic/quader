@@ -960,6 +960,14 @@ check's deferral never lands over a commit that followed its read.
 R-SIG-006: the scheme `apk-rsa` (a v2 apk package's RSA signature, [formats/alpine.md](../spec/formats/alpine.md) R-APK-024) in
 `signature_objects`' `CHECK`.
 
+## The upstream CVEs of an advisory (00309)
+
+[00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006
+([Q-VULN-392](../spec/vulnerability-scanning.md#q-vuln-392--the-upstream-cves-are-a-column-of-the-record-written-at-import)):
+`vuln_advisory.upstream` (`text[]`, the CVEs of a record's `upstream[]` that are no alias), its GIN index without a pending list, and the
+partial index `vuln_advisory_known_exploited` of the flagged records. No backfill: `match.AdapterVersion` is 2 for every ecosystem, so the
+next run imports each in full.
+
 ## Named outbound proxies (00262)
 
 [00262_outbound_proxies](../../internal/meta/postgres/migrations/00262_outbound_proxies.sql) is an expand step of R-REPO-037: the table
