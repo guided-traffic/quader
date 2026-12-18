@@ -109,7 +109,7 @@ export class RotateDialog {
     </div>
 
     @if (secret(); as s) {
-      <quader-token-secret [value]="s.token" [description]="s.description" (closed)="secret.set(null)" />
+      <quader-token-secret [value]="s.token" [description]="s.description" [warnings]="s.warnings" (closed)="secret.set(null)" />
     }
 
     @if (formOpen()) {

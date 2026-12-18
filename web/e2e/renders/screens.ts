@@ -255,6 +255,8 @@ import {
   ownerMenus,
   policyStates,
   indexWarningPolicy,
+  indexWarningMapping,
+  indexWarningToken,
   virtualOnlyPolicy,
   delegateStates,
   managerNamed,
@@ -6567,6 +6569,9 @@ export const screens: readonly Screen[] = [
   { id: 'profile-ollama-keys-empty', path: '/ui/user-settings/ollama-keys', kinds: ['plain'], de: true },
   // The plain user holds a token (setup.ts): its revoke-all, last on the page behind Advanced.
   { id: 'profile-tokens-advanced', path: '/ui/user-settings/tokens', kinds: ['plain'], de: true, walk: advancedOpen },
+  // A token that reads the Debian repository by package: beside its value, the warning that APT, dnf and apk get no index through it
+  // (R-AUTHZ-045, renders/states.ts indexWarningToken).
+  { id: 'profile-tokens-index-warning', path: '/ui/user-settings/tokens', kinds: ['power'], walk: indexWarningToken, de: true, only: narrowAndWide },
   // A tooltip open over the token's Rotate (Q-UI-1065): the one screen that shows the bubble.
   { id: 'profile-tokens-tooltip', path: '/ui/user-settings/tokens', kinds: ['plain'], walk: tooltipOpen, de: true },
   // The mode, the language, the time format and the shortcuts (R-UI-029, R-API-021).
@@ -7268,6 +7273,9 @@ export const screens: readonly Screen[] = [
     states: overlays('dialog', 'picked'),
   },
   { id: 'project-ci-test', path: `${P}/ci/test`, kinds: ['power'] },
+  // An inline grant over the Debian repository by package: the save's answer warns that APT, dnf and apk get no index (R-AUTHZ-045,
+  // renders/states.ts indexWarningMapping).
+  { id: 'project-ci-mapping-index-warning', path: editorPaths.projectMapping, kinds: ['power'], walk: indexWarningMapping, de: true, only: narrowAndWide },
   {
     id: 'project-ci-mapping',
     path: editorPaths.projectMapping,

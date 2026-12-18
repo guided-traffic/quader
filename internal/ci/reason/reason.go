@@ -123,6 +123,10 @@ const (
 	// WarnProvisioningWithoutEnvironment: a provisioning choice pins no environment on an issuer whose CI system names one, so
 	// every job of its branch provisions when it asks for admin (R-CI-040, Q-CI-122).
 	WarnProvisioningWithoutEnvironment Reason = "provisioning_without_environment"
+	// WarnPackagePatternsHideIndex: an inline grant narrows by package the read of a Debian, RPM or apk repository, whose clients then
+	// get no index (authorization.md R-AUTHZ-045, Q-AUTHZ-459). The management API adds it to a save's answer: the decision point knows
+	// the repositories the selectors cover, the save rules do not.
+	WarnPackagePatternsHideIndex Reason = "package_patterns_hide_index"
 )
 
 // The save rules of the grant kinds derived from the job's subject (R-CI-024, Q-CI-99 to Q-CI-103).

@@ -669,9 +669,10 @@ Subject: a caller whose grant on such a repository carries a package pattern, in
 names no package, so the read is `404` though the caller may download the packages it names; through a virtual repository the merged
 index needs read without package restriction on every member (formats/debian.md Q-DEB-19, formats/rpm.md Q-RPM-67). It fails closed: no
 name the caller may not read is shown, and no view is signed per caller. What makes it real: a grant with a package pattern on a
-repository of those formats, whose clients need the index to install anything. A policy is saved with the warning
-`package_patterns_hide_index` ([R-AUTHZ-045](../spec/authorization.md#r-authz-045--a-policy-that-narrows-a-debian-rpm-or-apk-repository-by-package-says-that-its-clients-get-no-index));
-a token scope and a CI mapping's inline grant that name packages are saved without one. What serves such a caller is a repository it
+repository of those formats, whose clients need the index to install anything. A policy, a token scope and a CI mapping's inline grant
+are saved with the warning `package_patterns_hide_index` ([R-AUTHZ-045](../spec/authorization.md#r-authz-045--a-grant-that-narrows-a-debian-rpm-or-apk-repository-by-package-says-that-its-clients-get-no-index));
+a token's warning arrives with the token, whose scope no longer changes (Q-AUTHZ-459). Without one stay a command-line login's token,
+whose approver narrows a requested scope, and a CI inline grant whose repository is a template, known only at the exchange. What serves such a caller is a repository it
 reads whole, or for RPM an endpoint whose exposure selects the packages (R-EP-018; formats/rpm.md R-RPM-029); Debian has no exposure
 adapter (formats/debian.md Q-DEB-26), and apk's rules by name build no index per endpoint (formats/alpine.md Q-APK-29). Helm's index and an Ansible remote's API root, role lookup and role search are
 filtered by name for such a caller ([formats/helm.md](../spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts)

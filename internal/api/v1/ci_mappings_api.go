@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/managed"
@@ -239,6 +241,34 @@ type ciMappingOut struct {
 	ManagedBy *gen.ManagedBy `json:"managedBy,omitempty"`
 }
 
+// savedMappingOut is the answer of a save: mappingOut with the save's warnings and, after them, package_patterns_hide_index for
+// each inline grant that narrows by package the read of a repository whose clients need an index of the whole repository
+// (R-AUTHZ-045, Q-AUTHZ-459), as the policy's validation decides it. The selectors are read in the project of a project mapping,
+// else in the instance context, over the installed index; a template covers nothing here.
+func (s *Server) savedMappingOut(res ci.MappingResult) ciMappingOut {
+	warnings := slices.Clone(res.Warnings)
+	if e := s.o.Authz.Engine; e != nil {
+		in := qname.Context{Project: res.Mapping.Project}
+		for i, g := range res.Mapping.Grants.Inline {
+			if g.Packages == nil {
+				continue
+			}
+			actions := make([]string, len(g.Actions))
+			for j, a := range g.Actions {
+				actions[j] = string(a)
+			}
+			if e.HidesIndex(in, g.Repositories, authz.PatternLists{Include: g.Packages.Include, Exclude: g.Packages.Exclude}, actions) {
+				warnings = append(warnings, claims.Warning{
+					Code: reason.WarnPackagePatternsHideIndex, Pointer: "/grants/inline/" + strconv.Itoa(i) + "/packages",
+					Detail: "the grant narrows by package the read of a Debian, RPM or apk repository: APT, dnf and apk get no index of it " +
+						"and install nothing from it; let the grant read such a repository whole",
+				})
+			}
+		}
+	}
+	return mappingOut(res.Mapping, warnings, true)
+}
+
 func mappingOut(m ci.Mapping, warnings []claims.Warning, saved bool) ciMappingOut {
 	out := ciMappingOut{
 		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: m.Enabled,
@@ -382,7 +412,7 @@ func (s *Server) mappingCreate(r *http.Request, create func(ctx context.Context,
 		if err != nil {
 			return Outcome{}, err
 		}
-		out := mappingOut(res.Mapping, res.Warnings, true)
+		out := s.savedMappingOut(res)
 		// The create has not committed: its marker is read in its transaction (R-TFP-013).
 		if out.ManagedBy, err = markerInTx(ctx, tx, managed.CIMapping(res.Mapping.ID)); err != nil {
 			return Outcome{}, err
@@ -435,7 +465,7 @@ func (s *Server) writeMapping(w http.ResponseWriter, r *http.Request, m ci.Mappi
 
 // writeMappingSave answers the save of a mapping with its marker, read after the commit (R-TFP-013).
 func (s *Server) writeMappingSave(w http.ResponseWriter, r *http.Request, res ci.MappingResult) {
-	out := mappingOut(res.Mapping, res.Warnings, true)
+	out := s.savedMappingOut(res)
 	out.ManagedBy = s.markerAfterWrite(r, managed.CIMapping(res.Mapping.ID))
 	SetETag(w, res.Mapping.Version, "")
 	writeJSON(w, r, http.StatusOK, out)

@@ -53,7 +53,7 @@ type FormFor = { readonly kind: 'token' } | { readonly kind: 'secret'; readonly 
     }
 
     @if (secret(); as s) {
-      <quader-token-secret [value]="s.token" [description]="s.name" (closed)="secret.set(null)" />
+      <quader-token-secret [value]="s.token" [description]="s.name" [warnings]="s.warnings" (closed)="secret.set(null)" />
     }
 
     @if (form(); as f) {
@@ -326,7 +326,7 @@ export class TechnicalTokens {
     const key = newIdempotencyKey();
     await this.act(async () => {
       const rotated = await this.tokensApi.rotate(current.id, choice.overlapSeconds, key);
-      this.secret.set({ ...t, token: rotated.token, secretId: rotated.id });
+      this.secret.set({ ...t, token: rotated.token, secretId: rotated.id, warnings: rotated.warnings });
     });
   }
 

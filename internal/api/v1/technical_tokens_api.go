@@ -457,6 +457,7 @@ func (s *Server) issueTechnical(w http.ResponseWriter, r *http.Request, body []b
 			out := gen.TechnicalTokenCreated{
 				Id: rec.Id, Name: rec.Name, Description: rec.Description, Account: rec.Account, State: gen.TechnicalTokenCreatedState(rec.State),
 				Secrets: rec.Secrets, Limit: rec.Limit, CreatedAt: rec.CreatedAt, CreatedBy: rec.CreatedBy, Token: created.Secret, SecretId: uuidOf(created.Record.ID),
+				Warnings: s.scopeWarnings(created.Record.Scope),
 			}
 			return Outcome{
 				Status: http.StatusCreated, Body: out, SecretID: created.Record.ID,

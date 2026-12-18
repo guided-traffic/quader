@@ -152,10 +152,21 @@ func orValidation(code string) string {
 
 func TestR_CI_010_TheWarningsOfASave(t *testing.T) {
 	e := newEnv(t, options{valkey: true})
+	// The Debian repository exists before the replica starts, so the decision point's index holds it for package_patterns_hide_index.
+	e.stack.Repository("deb-internal", "local", "deb", "{}")
 	a := e.web("web-a")
 	e.issuer(t, a, "gitlab-main", false)
 	e.stack.Repository("npm-internal", "local", "npm", "{}")
 	path := mappingsOf("gitlab-main")
+
+	t.Run("R-AUTHZ-045 an inline grant that reads a Debian repository by package warns package_patterns_hide_index", func(t *testing.T) {
+		e := e.at(t)
+		r := e.do(a, "POST", path, mapping("apt", 6, all(eq("project_id", "4242")), grants(inline("it/deb-internal", []string{"acme-*"}, "read"))))
+		wantStatus(t, r, 201, "")
+		if !contains(warningCodes(t, r), "package_patterns_hide_index") {
+			t.Errorf("warnings = %v", warningCodes(t, r))
+		}
+	})
 
 	t.Run("R-CI-010 a private issuer's mapping without a pin warns unpinned_condition", func(t *testing.T) {
 		e := e.at(t)

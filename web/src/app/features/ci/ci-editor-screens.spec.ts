@@ -230,6 +230,21 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(warnings).not.toContain('Add a pipeline_source condition');
   });
 
+  it('R-AUTHZ-045 a save whose inline grant reads a Debian repository by package says that its clients get no index', async () => {
+    const { root, fixture } = await renderScreen(MappingEditor, {
+      inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' },
+      setup: (get) => {
+        ci(get).mappings = [sampleMapping({ grants: { policies: [], groups: [], inline: [{ repositories: ['deb-internal'], packages: { include: ['acme-*'] }, actions: ['read'] }] } })];
+      },
+    });
+    typeInto(root, 'Description', 'Reads the Debian packages of acme');
+    await answerOf(fixture, () => buttonByText(root, 'Save mapping').click());
+    const warnings = text(root.querySelector('quader-ci-warnings')!);
+    expect(warnings).toContain('An inline grant reads a Debian, RPM or Alpine repository by package: APT, dnf and apk get no index of it');
+    expect(warnings).toContain('/grants/inline/0/packages');
+    expect(warnings).not.toContain('the grant narrows by package');
+  });
+
   it('R-CI-013 explicit ownership none on a writing grant warns before the save (shared_ownership)', async () => {
     const { root, fixture } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
     const owner = [...root.querySelectorAll('quader-select-field')].find((f) => text(f).includes('Ownership of package names'))!.querySelector('select') as HTMLSelectElement;

@@ -3204,7 +3204,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-AUTHZ-041 | The built-in project `upstream` in the permission model | MVP | [authorization.md](../spec/authorization.md) |
 | R-AUTHZ-043 | A Bastion's distribution is a ceiling of every decision through it | P1 | [authorization.md](../spec/authorization.md) |
 | R-AUTHZ-044 | The link subject reads one file | P1 | [authorization.md](../spec/authorization.md) |
-| R-AUTHZ-045 | A policy that narrows a Debian, RPM or apk repository by package says that its clients get no index | P1 | [authorization.md](../spec/authorization.md) |
+| R-AUTHZ-045 | A grant that narrows a Debian, RPM or apk repository by package says that its clients get no index | P1 | [authorization.md](../spec/authorization.md) |
 | R-BAK-004 | Table registry and export classes | MVP | [backup-and-restore.md](../spec/backup-and-restore.md) |
 | R-BAK-007 | Garbage-collection hold | MVP | [backup-and-restore.md](../spec/backup-and-restore.md) |
 | R-BAK-022 | State a restore rebuilds or invalidates | MVP | [backup-and-restore.md](../spec/backup-and-restore.md) |

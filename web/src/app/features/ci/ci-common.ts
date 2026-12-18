@@ -31,6 +31,8 @@ export function ciWarningText(w: CiWarning): string {
       return $localize`:@@ci.warning.derived-read-only:The service accounts and the groups from a claim give this mapping read only: its condition fails a rule a mapping that writes has to meet. Pin the project and require a protected ref to let them write.`;
     case 'provisioning_without_environment':
       return $localize`:@@ci.warning.provisioning-without-environment:The choice pins no environment (${names}:claim:): every job of the branch provisions when it asks for admin. Pin the deployment job's environment, whose approval the CI system can require.`;
+    case 'package_patterns_hide_index':
+      return $localize`:@@ci.warning.package-patterns-hide-index:An inline grant reads a Debian, RPM or Alpine repository by package: APT, dnf and apk get no index of it and install nothing from it. Let the grant read such a repository whole.`;
   }
 }
 

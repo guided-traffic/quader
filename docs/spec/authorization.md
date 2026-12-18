@@ -4001,38 +4001,60 @@ Acceptance criteria:
   creator who may deploy opens the file, through a Bastion as well; without `deploy`, disabled, unknown, a service account or a CI mapping
   that may deploy: nothing; the creator's subject carries no request's ceiling).
 
-### R-AUTHZ-045 · A policy that narrows a Debian, RPM or apk repository by package says that its clients get no index
+### R-AUTHZ-045 · A grant that narrows a Debian, RPM or apk repository by package says that its clients get no index
 Priority: **P1** · Covers: quader-only
 
 A reader whose read of a Debian, RPM or apk repository depends on the package reads the packages' files but no index of the
-repository, and APT, dnf and apk install nothing without one (Q-AUTHZ-457). The validation of a policy (R-AUTHZ-021) says so with
-the warning `package_patterns_hide_index` when all of these hold ([Q-AUTHZ-458](#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index)):
+repository, and APT, dnf and apk install nothing without one (Q-AUTHZ-457). Every writer of a grant that names packages says so with
+the warning `package_patterns_hide_index`, from one rule (`hidesIndex`, [Q-AUTHZ-458](#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index)),
+when all of these hold for the grant:
 
-- the policy holds a package pattern, include or exclude: an exclude alone refuses the index too, a path in no package (Q-AUTHZ-160);
-- an entry holds `read`, also through a preset;
+- it holds a package pattern, include or exclude: an exclude alone refuses the index too, a path in no package (Q-AUTHZ-160);
+- its actions hold `read`, also through a preset;
 - a selector covers a local or remote repository of a format whose clients need a signed index of the whole repository
-  (`catalog.Facts.WholeIndex`: Debian, RPM, apk). A virtual repository is decided on its members, whose own policies are warned.
+  (`catalog.Facts.WholeIndex`: Debian, RPM, apk). A virtual repository is decided on its members, whose own grants are warned.
 
-The warning does not block saving. The policy editor and the Terraform provider say it in one sentence: the clients get no index, and
-what serves such readers is a repository they read whole or, for RPM, an endpoint whose exposure selects the packages (R-EP-018;
-RPM's R-RPM-029). A format that filters its documents of many names by name (Helm, Conda, Cargo, an Ansible remote, Q-AUTHZ-456) is not
-warned. A token scope and a CI mapping's inline grant that name packages are not warned
-([permissions.md](../security/permissions.md) H-4174).
+| Grant | Where the warning stands | Covered repositories |
+|---|---|---|
+| A policy | `warnings` of the validation and of a save (R-AUTHZ-021); the policy editor's preview | its selectors' coverage |
+| A token scope's element | `warnings` of the answer of a token's create or rotation, at `/scope/repositories/<i>` ([Q-AUTHZ-459](#q-authz-459--a-token-scopes-warnings-arrive-with-the-token)); beside the value shown once | the decision point's index, instance context |
+| A CI mapping's inline grant | `warnings` of the answer of a save (R-CI-010), at `/grants/inline/<i>/packages`, after the save's own; the mapping editor's warnings | the decision point's index, in the project of a project mapping; a template covers nothing before the exchange |
+
+The warning never blocks. Each screen and the Terraform provider (a policy by its code, a CI mapping by the server's sentence) say in one
+sentence that the clients get no index and what serves such readers: a repository they read whole or, for RPM, an endpoint whose
+exposure selects the packages (R-EP-018; RPM's R-RPM-029). A format that filters its documents of many names by name (Helm, Conda,
+Cargo, an Ansible remote, Q-AUTHZ-456) is not warned.
 
 *Built on 2026-12-18 (package NAME-INDEX):* `hidesIndex` in [validate.go](../../internal/authz/validate.go), the fact in
 [catalog.go](../../internal/formats/catalog/catalog.go), the sentence in
 [policy-model.ts](../../web/src/app/features/permissions/policy-model.ts) and [policy.go](../../internal/tfprovider/policy.go).
+*Built on 2026-12-18 (package NAME-WARN):* the rule moved to [index_warning.go](../../internal/authz/index_warning.go) with
+`Engine.HidesIndex` for a grant named by selector text; `scopeWarnings` in [tokens_api.go](../../internal/api/v1/tokens_api.go) and
+`savedMappingOut` in [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go); the sentences in
+[token-secret.ts](../../web/src/app/shared/access/token-secret.ts) and [ci-common.ts](../../web/src/app/features/ci/ci-common.ts).
 
 Acceptance criteria:
 
 - Unit ([index_warning_test.go](../../internal/authz/index_warning_test.go), milliseconds):
   `TestR_AUTHZ_045_APackagePatternThatHidesAWholeIndexIsWarned` (an include, an exclude alone, a preset, a class selector warn; no
   package pattern, `deploy` alone, a format without a whole index and a virtual repository of the format do not).
+- Unit ([index_warning_test.go](../../internal/authz/index_warning_test.go), milliseconds):
+  `TestR_AUTHZ_045_ATokenScopeAndACIInlineGrantThatHideAWholeIndexAreWarned` (the decision point's answer: an include, an exclude
+  alone, a preset, a format selector, a bare key in its project; not without a pattern, for `deploy` alone, another format, a virtual
+  repository, a template, a bare key in the instance context).
+- Unit ([index_warning_test.go](../../internal/api/v1/index_warning_test.go), milliseconds):
+  `TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning` (the token's answer at the element; the
+  mapping's answer after the save's warnings, at the grant).
 - Unit ([whole_index_test.go](../../internal/formats/all/whole_index_test.go), milliseconds):
   `TestR_AUTHZ_045_TheFormatsWhoseClientsNeedAWholeIndex` (exactly `apk`, `deb` and `rpm` set the fact).
-- Web unit ([policy-editor.spec.ts](../../web/src/app/features/permissions/policy-editor.spec.ts)): the preview shows the sentence.
+- Web unit ([policy-editor.spec.ts](../../web/src/app/features/permissions/policy-editor.spec.ts),
+  [profile.spec.ts](../../web/src/app/features/profile/profile.spec.ts),
+  [ci-editor-screens.spec.ts](../../web/src/app/features/ci/ci-editor-screens.spec.ts)): the policy's preview, the token's value and
+  the mapping's saved warnings show the sentence.
 - Integration `authz` (`TestR_AUTHZ_021_ValidationAndPermissions`): validate-policy over a Debian repository answers the warning with a
   package include and none without.
+- Integration `ci` (`TestR_CI_010_TheWarningsOfASave`): a mapping whose inline grant reads a Debian repository by package is saved with
+  the warning.
 
 ## Worked examples
 
@@ -8999,6 +9021,27 @@ read anything of the repository may read them, as the repository-level coordinat
 lookup names its module and stays decided on it; a caller with no grant of the repository reads none of the three. **Applied in the
 spec:** R-AUTHZ-005; [formats/go.md](formats/go.md) R-GO-014.
 
+
+### Q-AUTHZ-459 · A token scope's warnings arrive with the token
+
+Status: **Decided by the development agent on 2026-12-18** (package NAME-WARN, R-AUTHZ-045) — selected from the options below; it
+stands until the owner objects. A token scope and a CI mapping's inline grant name packages as a policy does, but a token had no
+warnings at all and its scope cannot change after the create. Where does a token's `package_patterns_hide_index` stand, and how do
+both writers reach the policy's rule?
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `warnings` on the answer of a create and a rotation (`TokenCreated`, `TechnicalTokenCreated`), each `{code, pointer, detail}`; the rule asked of the decision point's index by the token and CI handlers, beside the path pattern checks of Q-AUTHZ-343 (chosen)** | One answer for the screen, a script and every token-making route; no endpoint of its own; the handlers already read the index for the scope's path patterns | The token exists when the warning is read: one that is wrong is revoked and made again |
+| (b) A dry run of a scope (`POST /api/v1/tokens/validate-scope`) the form asks while it is filled | The warning before the token | An endpoint and a debounced request for one rule the create runs anyway; a script that creates a token still learns nothing |
+| (c) Refuse the scope (`400 invalid_scope`) | No such token | A grant of some packages' files is still one someone may want (a download by its address); a warning never blocks (R-AUTHZ-021) |
+| (d) A copy of the rule in the token service and the CI save rules | No dependency on the decision point | Two rules to keep equal; neither knows the repositories a selector covers |
+
+**Choice:** (a). The rule is `hidesIndex` once ([index_warning.go](../../internal/authz/index_warning.go)); `Engine.HidesIndex` reads
+a selector text in its context over the replica's index, and a policy asks it over its validation's coverage. A scope that names a
+repository whole in another element is still warned at the element that narrows: per grant, as a policy is warned per policy
+(Q-AUTHZ-458). The answer names no repository, only the element. An Ollama key, whose client reads models only, and a command-line
+login, whose approver narrows a requested scope, carry no warnings. **Applied in the spec:** R-AUTHZ-045, the API's `TokenWarning` and
+`CiWarning`, H-4174 of [permissions.md](../security/permissions.md).
 ## What this does not cover
 
 ### H-21 · A generic repository has no reservation, and a reservation is per repository

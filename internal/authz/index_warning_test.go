@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -57,6 +58,45 @@ func TestR_AUTHZ_045_APackagePatternThatHidesAWholeIndexIsWarned(t *testing.T) {
 			}
 			if got := slices.Contains(r.Warnings, WarnPackagePatternsHideIndex); got != tc.want {
 				t.Fatalf("warnings %v, want package_patterns_hide_index %v", r.Warnings, tc.want)
+			}
+		})
+	}
+}
+
+// TestR_AUTHZ_045_ATokenScopeAndACIInlineGrantThatHideAWholeIndexAreWarned: the decision point answers the rule of the policy's
+// warning for a grant named by selector text, a token scope's element and a CI mapping's inline grant (Q-AUTHZ-459), over the
+// repositories of its index: an include, an exclude alone, a preset that holds read, a format selector and a bare key in its project's
+// context hide the index. No package pattern, deploy alone, a format without a whole index, a virtual repository of the format, a
+// template, which covers nothing before the exchange, and a bare key in the instance context do not. Unit, a fixture of three
+// repositories, milliseconds.
+func TestR_AUTHZ_045_ATokenScopeAndACIInlineGrantThatHideAWholeIndexAreWarned(t *testing.T) {
+	e := newTestEngine(t, newFixture().repo("apt-local", "local", "apt", "").repo("npm-local", "local", "npm", "").
+		repo("apt-all", "virtual", "apt", `{"virtual":{"members":["apt-local"]}}`), nil)
+	apt := []string{inst("apt-local")}
+	acme := PatternLists{Include: []string{"acme-*"}}
+	for _, tc := range []struct {
+		name      string
+		in        qname.Context
+		selectors []string
+		packages  PatternLists
+		actions   []string
+		want      bool
+	}{
+		{"an include that reads", instanceContext, apt, acme, []string{"read"}, true},
+		{"an exclude alone", instanceContext, apt, PatternLists{Exclude: []string{"secret-*"}}, []string{"read", "deploy"}, true},
+		{"a preset that holds read", instanceContext, apt, acme, []string{"write"}, true},
+		{"a selector by format", instanceContext, []string{"@any-local:apt"}, acme, []string{"read"}, true},
+		{"a bare key in its project", projectContext("it"), []string{"apt-local"}, acme, []string{"read"}, true},
+		{"no package pattern", instanceContext, apt, PatternLists{}, []string{"read"}, false},
+		{"deploy alone", instanceContext, apt, acme, []string{"deploy"}, false},
+		{"a format without a whole index", instanceContext, []string{inst("npm-local")}, acme, []string{"read"}, false},
+		{"a virtual repository of the format", instanceContext, []string{inst("apt-all")}, acme, []string{"read"}, false},
+		{"a repositories template", instanceContext, []string{"it/{{ ref }}-local"}, acme, []string{"read"}, false},
+		{"a bare key in the instance context", instanceContext, []string{"apt-local"}, acme, []string{"read"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := e.HidesIndex(tc.in, tc.selectors, tc.packages, tc.actions); got != tc.want {
+				t.Fatalf("HidesIndex = %v, want %v", got, tc.want)
 			}
 		})
 	}

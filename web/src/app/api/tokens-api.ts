@@ -13,6 +13,7 @@ import { Schema } from './types';
 
 export type Token = Schema<'Token'>;
 export type TokenCreated = Schema<'TokenCreated'>;
+export type TokenWarning = Schema<'TokenWarning'>;
 export type TokenScope = Schema<'TokenScope'>;
 export type TokenScopeGrant = Schema<'TokenScopeGrant'>;
 export type CreateTokenRequest = Schema<'CreateTokenRequest'>;

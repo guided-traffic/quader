@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -171,7 +172,7 @@ func toCreated(c token.Created) gen.TokenCreated {
 	out := gen.TokenCreated{
 		Id: uuidOf(r.ID), Type: gen.TokenCreatedType(r.Type), Token: c.Secret, Hint: r.Hint, Owner: toOwner(r.Owner),
 		Description: r.Description, Scope: toScope(r.Scope), CreatedAt: utc(r.CreatedAt), ExpiresAt: optTime(deref1(r.ExpiresAt)),
-		SelfRotatable: r.SelfRotatable,
+		SelfRotatable: r.SelfRotatable, Warnings: []gen.TokenWarning{},
 	}
 	if r.RotatedFrom != "" {
 		u := uuidOf(r.RotatedFrom)
@@ -291,6 +292,29 @@ func (s *Server) refusePathPatterns(raw []byte) error {
 	return nil
 }
 
+// indexHiddenDetail is the English sentence of a token's package_patterns_hide_index (R-AUTHZ-045) for a reader of the API.
+const indexHiddenDetail = "The element narrows by package the read of a Debian, RPM or apk repository: APT, dnf and apk get no index of it " +
+	"through this token and install nothing from it; a token that reads such a repository whole serves them."
+
+// scopeWarnings are the findings of a token's scope that do not refuse the token (Q-AUTHZ-459): package_patterns_hide_index at each
+// element that narrows by package the read of a repository whose clients need an index of the whole repository (R-AUTHZ-045), as
+// the policy's validation decides it. The selectors are read in the instance context over the installed index. Empty, never nil.
+func (s *Server) scopeWarnings(sc scope.Scope) []gen.TokenWarning {
+	out := []gen.TokenWarning{}
+	if s.o.Authz.Engine == nil {
+		return out
+	}
+	for i, g := range sc.Repositories {
+		packages := authz.PatternLists{Include: g.Packages.Include, Exclude: g.Packages.Exclude}
+		if s.o.Authz.Engine.HidesIndex(qname.Context{}, g.Repositories, packages, g.Actions) {
+			out = append(out, gen.TokenWarning{
+				Code: gen.TokenWarningCodePackagePatternsHideIndex, Pointer: "/scope/repositories/" + strconv.Itoa(i), Detail: indexHiddenDetail,
+			})
+		}
+	}
+	return out
+}
+
 // tokenIssued is the answer to a replay of a create whose value was not stored.
 func tokenIssued(id string) error {
 	return errs.E(errs.Conflict, errs.CodeTokenAlreadyIssued,
@@ -307,8 +331,10 @@ func (s *Server) issue(w http.ResponseWriter, r *http.Request, body []byte, run 
 			if err != nil {
 				return Outcome{}, identityErr(err)
 			}
+			out := toCreated(created)
+			out.Warnings = s.scopeWarnings(created.Record.Scope)
 			return Outcome{
-				Status: http.StatusCreated, Body: toCreated(created), SecretID: created.Record.ID,
+				Status: http.StatusCreated, Body: out, SecretID: created.Record.ID,
 				Header: map[string]string{"Location": location(r, "/api/v1/tokens/"+created.Record.ID)},
 			}, nil
 		},

@@ -1,11 +1,21 @@
 import { Component, ElementRef, afterNextRender, inject, input, output, signal } from '@angular/core';
 import { Notifier } from '../../core/notifier';
+import { TokenWarning } from '../../api/tokens-api';
+
+/** A finding of the token's scope that did not refuse it (authorization.md Q-AUTHZ-459), in the screen's words. */
+export function tokenWarningText(w: TokenWarning): string {
+  switch (w.code) {
+    case 'package_patterns_hide_index':
+      return $localize`:@@token-secret.package-patterns-hide-index:The scope reads a Debian, RPM or Alpine repository by package: APT, dnf and apk get no index of it through this token and install nothing from it. For them, create a token that reads such a repository whole.`;
+  }
+}
 
 /**
  * Shows a created or rotated token value once (R-UI-029, R-UI-043). The value arrives as an
  * input from the owning component, which keeps it in a signal of its own; nothing here stores
  * it. It is a password input with a reveal toggle, `autocomplete="off"` and `spellcheck="false"`;
- * copying happens on an explicit click only. The owner clears the value when `closed` fires.
+ * copying happens on an explicit click only. The owner clears the value when `closed` fires. The findings of the token's scope that
+ * did not refuse it (`warnings` of the create's answer, Q-AUTHZ-459) stand below the value.
  */
 @Component({
   selector: 'quader-token-secret',
@@ -44,6 +54,12 @@ import { Notifier } from '../../core/notifier';
         </button>
         <button class="btn btn-confirm" type="button" (click)="copy()" i18n="@@token-secret.copy">Copy</button>
       </div>
+      @for (w of warnings(); track $index) {
+        <p class="note">
+          <span class="material-icons" aria-hidden="true">warning</span>
+          <span>{{ text(w) }}</span>
+        </p>
+      }
       <button class="btn btn-tertiary" type="button" (click)="closed.emit()" i18n="@@token-secret.done">
         I have copied it
       </button>
@@ -69,6 +85,17 @@ import { Notifier } from '../../core/notifier';
     }
     .description {
       margin-block: 0 var(--quader-space-3);
+    }
+    /* A finding of the scope: the icon stands on the middle of its first line (R-UI-175), the sentence wraps beside it. */
+    .note {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-2);
+      margin-block: 0 var(--quader-space-3);
+    }
+    .note .material-icons {
+      flex: none;
+      color: var(--quader-status-warn);
     }
     .value {
       display: flex;
@@ -100,7 +127,11 @@ import { Notifier } from '../../core/notifier';
 export class TokenSecret {
   readonly value = input.required<string>();
   readonly description = input('');
+  /** The findings of the token's scope that did not refuse it. */
+  readonly warnings = input<readonly TokenWarning[]>([]);
   readonly closed = output<void>();
+
+  protected readonly text = tokenWarningText;
 
   protected readonly revealed = signal(false);
   private readonly notifier = inject(Notifier);

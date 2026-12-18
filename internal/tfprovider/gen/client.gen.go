@@ -196,6 +196,7 @@ func (e CiTriggeringUserIfUnknown) Valid() bool {
 const (
 	DerivedGrantsReadOnly           CiWarningCode = "derived_grants_read_only"
 	MutableUserClaim                CiWarningCode = "mutable_user_claim"
+	PackagePatternsHideIndex        CiWarningCode = "package_patterns_hide_index"
 	ProvisioningWithoutEnvironment  CiWarningCode = "provisioning_without_environment"
 	RepositoryTemplateUnconstrained CiWarningCode = "repository_template_unconstrained"
 	ScopePolicyGrantsNotChecked     CiWarningCode = "scope_policy_grants_not_checked"
@@ -213,6 +214,8 @@ func (e CiWarningCode) Valid() bool {
 	case DerivedGrantsReadOnly:
 		return true
 	case MutableUserClaim:
+		return true
+	case PackagePatternsHideIndex:
 		return true
 	case ProvisioningWithoutEnvironment:
 		return true
@@ -1669,7 +1672,7 @@ type CiTriggeringUser struct {
 // CiTriggeringUserIfUnknown What a job whose user is not found gets: `deny` no contribution of this mapping, `mapping_only` the mapping's grant without the bound. A read shows the resolved value.
 type CiTriggeringUserIfUnknown string
 
-// CiWarning A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API.
+// CiWarning A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. `package_patterns_hide_index` (R-AUTHZ-045): the inline grant at `pointer` narrows by package a read of a Debian, RPM or apk repository, whose clients then get no index.
 type CiWarning struct {
 	Code   CiWarningCode `json:"code"`
 	Detail string        `json:"detail"`

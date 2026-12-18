@@ -263,8 +263,15 @@ Validation answers 422 with the code of the **first** problem and every problem 
 | `role_not_allowed`, `unknown_role` | R-AUTHZ-010 |
 
 Warnings (`path_patterns_on_package_format`, `selector_matches_nothing`, `anonymous_populates_remote`, and
-`package_patterns_hide_index` of `hidesIndex`, a package pattern over a format with `catalog.Facts.WholeIndex`, R-AUTHZ-045) are computed
-from the repository list and returned with `Create`, `Update`, `Get` and `Validate`.
+`package_patterns_hide_index`, R-AUTHZ-045) are computed from the repository list and returned with `Create`, `Update`, `Get` and
+`Validate`. `package_patterns_hide_index` is one rule for three writers, `hidesIndex` in
+[index_warning.go](../../internal/authz/index_warning.go):
+
+| Writer | Asks | Covered repositories |
+|---|---|---|
+| A policy | `policyHidesIndex` in `warningsFor` | the validation's repository list |
+| A token scope's element | `Engine.HidesIndex` from `scopeWarnings` ([tokens_api.go](../../internal/api/v1/tokens_api.go)) | the replica's index, instance context |
+| A CI mapping's inline grant | `Engine.HidesIndex` from `savedMappingOut` ([ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go)) | the replica's index, the mapping's project |
 
 Every write does, in one transaction: the row changes, `Changes.Notify("authz", …)` with a payload that names the type and
 the ID of the object (never a grant), and the audit event. `authz.policy.updated`, `.deleted` and `authz.role.unbound` carry a

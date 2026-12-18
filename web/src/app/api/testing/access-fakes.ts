@@ -47,6 +47,7 @@ import {
   Token,
   TokenCreated,
   TokenFilters,
+  TokenWarning,
   TokensApi,
 } from '../tokens-api';
 import {
@@ -637,6 +638,8 @@ export class FakeIdentityApi extends IdentityApi {
 export class FakeTokensApi extends TokensApi {
   readonly calls: string[] = [];
   readonly keys: string[] = [];
+  /** The findings of the scope a create answers with (Q-AUTHZ-459). */
+  warnings: TokenWarning[] = [];
   pageSize = 50;
   tokenList: Token[] = [
     sampleToken(),
@@ -702,6 +705,7 @@ export class FakeTokensApi extends TokensApi {
       createdAt: '2026-10-29T10:00:00Z',
       expiresAt: null,
       selfRotatable: false,
+      warnings: this.warnings,
     };
   }
 
@@ -769,8 +773,11 @@ export class FakeTechnicalTokensApi extends TechnicalTokensApi {
     }
   }
 
+  /** The findings of the scope a create answers with (Q-AUTHZ-459). */
+  warnings: TokenWarning[] = [];
+
   private created(t: TechnicalToken): TechnicalTokenCreated {
-    return { ...t, token: SECRET_VALUE.replace('qdr_pat_', 'qdr_sat_'), secretId: t.secrets[0]?.id ?? t.id };
+    return { ...t, token: SECRET_VALUE.replace('qdr_pat_', 'qdr_sat_'), secretId: t.secrets[0]?.id ?? t.id, warnings: this.warnings };
   }
 
   /** The account of the last list, for assertions. */

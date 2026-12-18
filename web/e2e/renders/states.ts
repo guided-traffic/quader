@@ -966,6 +966,96 @@ export async function* mappingStates(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A mapping of a project's CI with an inline grant that reads the project's Debian repository by package (R-AUTHZ-045, Q-AUTHZ-459):
+ * the save's answer warns that APT, dnf and apk get no index of it, said in the screen's words under the form. The save is answered in
+ * the browser with the stored mapping, the sent members and the warning: nothing is written.
+ */
+export async function* indexWarningMapping(page: Page): AsyncGenerator<string> {
+  await page.route('**/api/v1/projects/*/ci/mappings/**', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const sent = route.request().postDataJSON() as Schema<'CiMappingInput'>;
+    const res = await route.fetch({ method: 'GET', postData: undefined });
+    const stored = await read<'CiMapping'>(res);
+    await answer<'CiMapping'>(
+      route,
+      {
+        ...stored,
+        description: sent.description ?? stored.description,
+        grants: { ...stored.grants, inline: sent.grants.inline ?? [] },
+        version: stored.version + 1,
+        warnings: [
+          {
+            code: 'package_patterns_hide_index',
+            pointer: '/grants/inline/0/packages',
+            detail: 'the grant narrows by package the read of a Debian, RPM or apk repository: APT, dnf and apk get no index of it and install nothing from it; let the grant read such a repository whole',
+          },
+        ],
+      },
+      { response: res, headers: { ETag: `"${stored.version + 1}"` } },
+    );
+  });
+  await descriptionChanged(page);
+  await page.locator('main section[aria-labelledby="ci-m-grants"] > button.btn-default').click();
+  const grant = page.locator('main .inline-grant').first();
+  await grant.locator('textarea[name="repositories-0"]').fill(cachedSources.debCache);
+  await grant.locator('textarea[name="include-0"]').fill('acme-*');
+  await page.locator('main form button.btn-confirm[type="submit"]').click();
+  const warnings = page.locator('main quader-ci-warnings section');
+  await expect(warnings).toBeVisible();
+  await warnings.scrollIntoViewIfNeeded();
+  yield 'index-warning';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/**
+ * A personal token whose scope reads the project's Debian repository by package (R-AUTHZ-045, Q-AUTHZ-459): the value shown once, and
+ * below it the warning of the create's answer that APT, dnf and apk get no index through the token. The create is answered in the
+ * browser: no token is made.
+ */
+export async function* indexWarningToken(page: Page): AsyncGenerator<string> {
+  await page.route('**/api/v1/tokens', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const sent = route.request().postDataJSON() as Schema<'CreateTokenRequest'>;
+    await answer<'TokenCreated'>(
+      route,
+      {
+        id: '9c1e0000-0000-4000-8000-0000000000c1',
+        type: 'pat',
+        token: 'qdr_pat_' + 'Zx7Kq2Lm9Rt4Vb8Nc3Hw6Jy1Pd5Sf0Ga',
+        hint: 'qdr_pat_Zx7K',
+        owner: { kind: 'user', name: kinds.power },
+        description: sent.description,
+        scope: sent.scope ?? { inherit: true },
+        createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        selfRotatable: false,
+        rotatedFrom: null,
+        warnings: [
+          {
+            code: 'package_patterns_hide_index',
+            pointer: '/scope/repositories/0',
+            detail: 'The element narrows by package the read of a Debian, RPM or apk repository: APT, dnf and apk get no index of it through this token and install nothing from it; a token that reads such a repository whole serves them.',
+          },
+        ],
+      },
+      { status: 201 },
+    );
+  });
+  const main = page.locator('main');
+  await main.locator('button.btn-confirm').first().click();
+  const form = main.locator('quader-token-form');
+  await form.locator('input[name="description"]').fill('apt on the build hosts');
+  await form.locator('input[type="radio"][name="scope"]').last().check();
+  await form.locator('textarea[name="repositories"]').fill(`${mainProject}/${cachedSources.debCache}`);
+  await form.locator('textarea[name="packages"]').fill('acme-*');
+  await form.locator('button.btn-confirm[type="submit"]').click();
+  const secret = main.locator('quader-token-secret');
+  await expect(secret.locator('.note')).toBeVisible();
+  yield 'index-warning';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/**
  * An exposure rule's change saved and refused by the server (R-EP-017, R-UI-041): the question of what changes confirmed, then the
  * summary of the problems above the form. Taken after the walk's `advanced`.
  */

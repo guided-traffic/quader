@@ -67,7 +67,7 @@ func (s *Server) PutCiEveryJob(w http.ResponseWriter, r *http.Request, issuer st
 		w.Header().Set("Location", everyJobHref(r, issuer))
 	}
 	SetETag(w, res.Mapping.Version, "")
-	writeJSON(w, r, status, mappingOut(res.Mapping, res.Warnings, true))
+	writeJSON(w, r, status, s.savedMappingOut(res))
 }
 
 // DeleteCiEveryJob implements DELETE /api/v1/ci/issuers/{issuer}/every-job.

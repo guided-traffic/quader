@@ -15996,10 +15996,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-190 questions on [spec/authorization.md](spec/authorization.md).
+191 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 190 questions</summary>
+<summary>Q-AUTHZ: 191 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16192,6 +16192,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-456](spec/authorization.md#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name) | A virtual's member is decided anywhere in it for a document the format filters by name | Decided by the development agent on 2026-12-18 | (a) The format's `Classify` marks the path (`formats.PathInfo.NameFiltered`); the plan's and the explanation's descriptor carry it (`virtual.Descriptor.NameFiltered`), and `memberCoordinate` drops the path where the coordinate names no package; the format filters by name | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-AUTHZ-457](spec/authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package) | A signed index of a whole repository stays refused to a caller whose read depends on the package | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream), [ADR-724](#adr-724--the-format-catalog-says-which-formats-clients-need-an-index-of-the-whole-repository) |
 | [Q-AUTHZ-458](spec/authorization.md#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index) | The warning of a package pattern that leaves a client without its index | Decided by the development agent on 2026-12-18 | (a). | [ADR-724](#adr-724--the-format-catalog-says-which-formats-clients-need-an-index-of-the-whole-repository) |
+| [Q-AUTHZ-459](spec/authorization.md#q-authz-459--a-token-scopes-warnings-arrive-with-the-token) | A token scope's warnings arrive with the token | Decided by the development agent on 2026-12-18 | (a). | — |
 | [Q-AUTHZ-460](spec/authorization.md#q-authz-460--a-path-that-names-nothing-the-repository-holds-matches-every-grant-of-the-repository) | A path that names nothing the repository holds matches every grant of the repository | Decided by the development agent on 2026-12-18 | (a) The grants decide a path the format declares in `catalog.Exposure.RepositoryPaths` as the repository-level coordinate, as an endpoint's rules do | [ADR-726](#adr-726--the-format-contract-gains-the-paths-an-endpoint-decides-on-the-repository) |
 
 </details>

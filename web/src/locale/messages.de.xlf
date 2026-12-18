@@ -11327,9 +11327,18 @@
         <target>Die Auswahl legt keine Umgebung fest (<ph id="0" equiv="claim" disp="names"/>): Jeder Job des Branches provisioniert, wenn er admin anfordert. Legen Sie die Umgebung des Deployment-Jobs fest, deren Freigabe das CI-System verlangen kann.</target>
       </segment>
     </unit>
+    <unit id="ci.warning.package-patterns-hide-index">
+      <notes>
+        <note category="location">src/app/features/ci/ci-common.ts:35</note>
+      </notes>
+      <segment>
+        <source>An inline grant reads a Debian, RPM or Alpine repository by package: APT, dnf and apk get no index of it and install nothing from it. Let the grant read such a repository whole.</source>
+        <target>Eine Inline-Berechtigung liest ein Debian-, RPM- oder Alpine-Repository nach Paketen: APT, dnf und apk erhalten keinen Index davon und installieren daraus nichts. Lassen Sie die Berechtigung ein solches Repository ganz lesen.</target>
+      </segment>
+    </unit>
     <unit id="ci.claim-group.not-allowed">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:44</note>
+        <note category="location">src/app/features/ci/ci-common.ts:46</note>
       </notes>
       <segment>
         <source>no allowed pattern matches it</source>
@@ -11338,7 +11347,7 @@
     </unit>
     <unit id="ci.claim-group.invalid-name">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:46</note>
+        <note category="location">src/app/features/ci/ci-common.ts:48</note>
       </notes>
       <segment>
         <source>no group can have this name</source>
@@ -11347,7 +11356,7 @@
     </unit>
     <unit id="ci.claim-group.no-such-group">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:48</note>
+        <note category="location">src/app/features/ci/ci-common.ts:50</note>
       </notes>
       <segment>
         <source>no group has this name</source>
@@ -11356,7 +11365,7 @@
     </unit>
     <unit id="ci.claim-group.over-limit">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:50</note>
+        <note category="location">src/app/features/ci/ci-common.ts:52</note>
       </notes>
       <segment>
         <source>a mapping adds at most 64 groups of a claim</source>
@@ -11365,7 +11374,7 @@
     </unit>
     <unit id="ci.claim-group.public-issuer">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:52</note>
+        <note category="location">src/app/features/ci/ci-common.ts:54</note>
       </notes>
       <segment>
         <source>the issuer is public, where a claim proves no membership</source>
@@ -11374,7 +11383,7 @@
     </unit>
     <unit id="ci.keys.error.egress">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:66</note>
+        <note category="location">src/app/features/ci/ci-common.ts:68</note>
       </notes>
       <segment>
         <source>This installation does not allow connections to the issuer&apos;s address.</source>
@@ -11383,7 +11392,7 @@
     </unit>
     <unit id="ci.keys.error.timeout">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:68</note>
+        <note category="location">src/app/features/ci/ci-common.ts:70</note>
       </notes>
       <segment>
         <source>The issuer did not answer in time.</source>
@@ -11392,7 +11401,7 @@
     </unit>
     <unit id="ci.keys.error.connection">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:70</note>
+        <note category="location">src/app/features/ci/ci-common.ts:72</note>
       </notes>
       <segment>
         <source>The connection to the issuer failed.</source>
@@ -11401,7 +11410,7 @@
     </unit>
     <unit id="ci.keys.error.tls">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:72</note>
+        <note category="location">src/app/features/ci/ci-common.ts:74</note>
       </notes>
       <segment>
         <source>The issuer&apos;s certificate is not trusted by this installation.</source>
@@ -11410,7 +11419,7 @@
     </unit>
     <unit id="ci.keys.error.trust-store">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:74</note>
+        <note category="location">src/app/features/ci/ci-common.ts:76</note>
       </notes>
       <segment>
         <source>The certificates this installation trusts could not be read.</source>
@@ -11419,7 +11428,7 @@
     </unit>
     <unit id="ci.keys.error.redirects">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:76</note>
+        <note category="location">src/app/features/ci/ci-common.ts:78</note>
       </notes>
       <segment>
         <source>The issuer redirected too many times.</source>
@@ -11428,7 +11437,7 @@
     </unit>
     <unit id="ci.keys.error.insecure-redirect">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:78</note>
+        <note category="location">src/app/features/ci/ci-common.ts:80</note>
       </notes>
       <segment>
         <source>The issuer redirected from https to plain http, which is not followed.</source>
@@ -11437,7 +11446,7 @@
     </unit>
     <unit id="ci.keys.error.status-code">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:81</note>
+        <note category="location">src/app/features/ci/ci-common.ts:83</note>
       </notes>
       <segment>
         <source>The issuer answered with the error status <ph id="0" equiv="status" disp="status"/>.</source>
@@ -11446,7 +11455,7 @@
     </unit>
     <unit id="ci.keys.error.status">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:82</note>
+        <note category="location">src/app/features/ci/ci-common.ts:84</note>
       </notes>
       <segment>
         <source>The issuer answered with an error status.</source>
@@ -11455,7 +11464,7 @@
     </unit>
     <unit id="ci.keys.error.too-large">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:84</note>
+        <note category="location">src/app/features/ci/ci-common.ts:86</note>
       </notes>
       <segment>
         <source>The issuer&apos;s answer is larger than allowed.</source>
@@ -11464,7 +11473,7 @@
     </unit>
     <unit id="ci.keys.error.invalid">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:86</note>
+        <note category="location">src/app/features/ci/ci-common.ts:88</note>
       </notes>
       <segment>
         <source>The issuer&apos;s answer cannot be read.</source>
@@ -11473,7 +11482,7 @@
     </unit>
     <unit id="ci.keys.error.issuer-mismatch">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:88</note>
+        <note category="location">src/app/features/ci/ci-common.ts:90</note>
       </notes>
       <segment>
         <source>The issuer&apos;s discovery document names another issuer.</source>
@@ -11482,7 +11491,7 @@
     </unit>
     <unit id="ci.keys.error.algorithms">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:90</note>
+        <note category="location">src/app/features/ci/ci-common.ts:92</note>
       </notes>
       <segment>
         <source>The issuer offers none of the signing algorithms allowed here.</source>
@@ -11491,7 +11500,7 @@
     </unit>
     <unit id="ci.keys.error.no-keys">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:92</note>
+        <note category="location">src/app/features/ci/ci-common.ts:94</note>
       </notes>
       <segment>
         <source>The issuer&apos;s key set holds no key that can be used.</source>
@@ -11500,7 +11509,7 @@
     </unit>
     <unit id="ci.keys.error.url">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:94</note>
+        <note category="location">src/app/features/ci/ci-common.ts:96</note>
       </notes>
       <segment>
         <source>The address of the issuer&apos;s keys is not valid.</source>
@@ -11509,7 +11518,7 @@
     </unit>
     <unit id="ci.keys.error.other">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:96</note>
+        <note category="location">src/app/features/ci/ci-common.ts:98</note>
       </notes>
       <segment>
         <source>Fetching the keys failed.</source>
@@ -11518,7 +11527,7 @@
     </unit>
     <unit id="ci.note.unconfirmed-identity">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:125</note>
+        <note category="location">src/app/features/ci/ci-common.ts:127</note>
       </notes>
       <segment>
         <source>The CI system names no repository or branch: every pipeline that may use this identity can publish.</source>
@@ -11527,7 +11536,7 @@
     </unit>
     <unit id="ci.note.unconfirmed-branch">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:126</note>
+        <note category="location">src/app/features/ci/ci-common.ts:128</note>
       </notes>
       <segment>
         <source>The CI system does not confirm that this branch is protected: everyone who can push to it can publish.</source>
@@ -11536,7 +11545,7 @@
     </unit>
     <unit id="ci.warnings.title">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:215</note>
+        <note category="location">src/app/features/ci/ci-common.ts:217</note>
       </notes>
       <segment>
         <source>Saved, with warnings</source>
@@ -11545,7 +11554,7 @@
     </unit>
     <unit id="ci.mappings.external">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:230</note>
+        <note category="location">src/app/features/ci/ci-common.ts:232</note>
       </notes>
       <segment>
         <source>As an external user you write no CI mappings: the token a mapping of your organization&apos;s own CI gives reads every internal repository. An Owner or an administrator who is not external writes them.</source>
@@ -89608,9 +89617,18 @@
         <target>Wählen Sie mindestens eine Aktion.</target>
       </segment>
     </unit>
+    <unit id="token-secret.package-patterns-hide-index">
+      <notes>
+        <note category="location">src/app/shared/access/token-secret.ts:9</note>
+      </notes>
+      <segment>
+        <source>The scope reads a Debian, RPM or Alpine repository by package: APT, dnf and apk get no index of it through this token and install nothing from it. For them, create a token that reads such a repository whole.</source>
+        <target>Der Geltungsbereich liest ein Debian-, RPM- oder Alpine-Repository nach Paketen: APT, dnf und apk erhalten über dieses Token keinen Index davon und installieren daraus nichts. Erstellen Sie für sie ein Token, das ein solches Repository ganz liest.</target>
+      </segment>
+    </unit>
     <unit id="token-secret.heading">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:15,17</note>
+        <note category="location">src/app/shared/access/token-secret.ts:25,27</note>
       </notes>
       <segment>
         <source>Your new token</source>
@@ -89619,7 +89637,7 @@
     </unit>
     <unit id="token-secret.warning">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:19,21</note>
+        <note category="location">src/app/shared/access/token-secret.ts:29,31</note>
       </notes>
       <segment>
         <source> Copy the token now. It is shown only once and cannot be retrieved again. </source>
@@ -89628,7 +89646,7 @@
     </unit>
     <unit id="token-secret.label">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:24,26</note>
+        <note category="location">src/app/shared/access/token-secret.ts:34,36</note>
       </notes>
       <segment>
         <source>Token value</source>
@@ -89637,7 +89655,7 @@
     </unit>
     <unit id="token-secret.hide">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:40,41</note>
+        <note category="location">src/app/shared/access/token-secret.ts:50,51</note>
       </notes>
       <segment>
         <source>Hide</source>
@@ -89646,7 +89664,7 @@
     </unit>
     <unit id="token-secret.show">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:42,44</note>
+        <note category="location">src/app/shared/access/token-secret.ts:52,54</note>
       </notes>
       <segment>
         <source>Show</source>
@@ -89655,7 +89673,7 @@
     </unit>
     <unit id="token-secret.copy">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:45,47</note>
+        <note category="location">src/app/shared/access/token-secret.ts:55,57</note>
       </notes>
       <segment>
         <source>Copy</source>
@@ -89664,7 +89682,7 @@
     </unit>
     <unit id="token-secret.done">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:48,50</note>
+        <note category="location">src/app/shared/access/token-secret.ts:64,66</note>
       </notes>
       <segment>
         <source> I have copied it </source>
@@ -89673,7 +89691,7 @@
     </unit>
     <unit id="token-secret.copied">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:116</note>
+        <note category="location">src/app/shared/access/token-secret.ts:147</note>
       </notes>
       <segment>
         <source>Token copied to the clipboard.</source>
@@ -89682,7 +89700,7 @@
     </unit>
     <unit id="token-secret.copy-failed">
       <notes>
-        <note category="location">src/app/shared/access/token-secret.ts:119</note>
+        <note category="location">src/app/shared/access/token-secret.ts:150</note>
       </notes>
       <segment>
         <source>The token could not be copied. Show it and copy it by hand.</source>

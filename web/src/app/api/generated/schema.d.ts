@@ -16905,10 +16905,10 @@ export interface components {
         CiMappingList: {
             items: components["schemas"]["CiMapping"][];
         };
-        /** @description A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. */
+        /** @description A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. `package_patterns_hide_index` (R-AUTHZ-045): the inline grant at `pointer` narrows by package a read of a Debian, RPM or apk repository, whose clients then get no index. */
         CiWarning: {
             /** @enum {string} */
-            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "scope_policy_grants_not_checked" | "derived_grants_read_only" | "provisioning_without_environment";
+            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "scope_policy_grants_not_checked" | "derived_grants_read_only" | "provisioning_without_environment" | "package_patterns_hide_index";
             pointer?: string;
             /** @description The claims or the scope items the sentence names: the issuer's pin claims (`unpinned_condition`), the claim (`mutable_user_claim`, `unguarded_template_claim`), the scope items no policy was read for (`scope_policy_grants_not_checked`); absent for the other codes. */
             names?: string[];
@@ -17689,6 +17689,8 @@ export interface components {
             token: string;
             /** Format: uuid */
             secretId: string;
+            /** @description The findings of the secret's scope that do not refuse it. */
+            warnings: components["schemas"]["TokenWarning"][];
         };
         TokenScopePatterns: {
             include?: string[];
@@ -17841,7 +17843,8 @@ export interface components {
          *       "createdAt": "2026-10-28T10:00:00Z",
          *       "expiresAt": "2026-11-27T10:00:00Z",
          *       "selfRotatable": false,
-         *       "rotatedFrom": null
+         *       "rotatedFrom": null,
+         *       "warnings": []
          *     }
          */
         TokenCreated: {
@@ -17865,6 +17868,16 @@ export interface components {
              * @description The predecessor of a rotation; `null` for a new token.
              */
             rotatedFrom?: string | null;
+            /** @description The findings of the scope that do not refuse the token, for a create and a rotation alike. */
+            warnings: components["schemas"]["TokenWarning"][];
+        };
+        /** @description A finding of a token's scope that does not refuse the token (authorization.md Q-AUTHZ-459). A client matches on `code`; the screen says it in its own language, and `detail` is the English sentence for a reader of the API. `package_patterns_hide_index` (R-AUTHZ-045): the element at `pointer` narrows by package a read of a Debian, RPM or apk repository, whose clients then get no index through the token. */
+        TokenWarning: {
+            /** @enum {string} */
+            code: "package_patterns_hide_index";
+            /** @description The scope's element, `/scope/repositories/<index>`. */
+            pointer: string;
+            detail: string;
         };
         /**
          * @example {

@@ -304,6 +304,25 @@ describe('Personal tokens (R-UI-029)', () => {
     expect(root.innerHTML).not.toContain(SECRET_VALUE);
   });
 
+  it('R-AUTHZ-045 a token whose scope reads a Debian repository by package shows beside its value that its clients get no index', async () => {
+    const { fixture, root } = await renderScreen(ProfileTokens, {
+      setup: (get) => {
+        (get(TokensApi) as FakeTokensApi).warnings = [
+          { code: 'package_patterns_hide_index', pointer: '/scope/repositories/0', detail: 'the API sentence' },
+        ];
+      },
+    });
+    buttonByText(root, 'Create token').click();
+    await settle(fixture);
+    typeInto(root.querySelector('quader-token-form')!, 'Description', 'apt mirror');
+    buttonByText(root.querySelector('quader-token-form')!, 'Create token').click();
+    await settle(fixture);
+    const secret = text(root.querySelector('quader-token-secret')!);
+    expect(secret).toContain('The scope reads a Debian, RPM or Alpine repository by package: APT, dnf and apk get no index of it');
+    expect(secret).not.toContain('the API sentence');
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
   it('R-UI-029 R-AUTH-024 an administrator chooses administrator rights, and the default stays without them', async () => {
     const { fixture, root, get } = await renderScreen(ProfileTokens);
     buttonByText(root, 'Create token').click();

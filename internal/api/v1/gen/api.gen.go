@@ -1755,43 +1755,46 @@ func (e CiViewRepositoryFactVisibility) Valid() bool {
 
 // Defines values for CiWarningCode.
 const (
-	DerivedGrantsReadOnly           CiWarningCode = "derived_grants_read_only"
-	MutableUserClaim                CiWarningCode = "mutable_user_claim"
-	ProvisioningWithoutEnvironment  CiWarningCode = "provisioning_without_environment"
-	RepositoryTemplateUnconstrained CiWarningCode = "repository_template_unconstrained"
-	ScopePolicyGrantsNotChecked     CiWarningCode = "scope_policy_grants_not_checked"
-	SharedOwnership                 CiWarningCode = "shared_ownership"
-	SubPattern                      CiWarningCode = "sub_pattern"
-	UnguardedTemplateClaim          CiWarningCode = "unguarded_template_claim"
-	UnpinnedCondition               CiWarningCode = "unpinned_condition"
-	UnprotectedRefsAllowed          CiWarningCode = "unprotected_refs_allowed"
-	WriteWithoutEventCondition      CiWarningCode = "write_without_event_condition"
+	CiWarningCodeDerivedGrantsReadOnly           CiWarningCode = "derived_grants_read_only"
+	CiWarningCodeMutableUserClaim                CiWarningCode = "mutable_user_claim"
+	CiWarningCodePackagePatternsHideIndex        CiWarningCode = "package_patterns_hide_index"
+	CiWarningCodeProvisioningWithoutEnvironment  CiWarningCode = "provisioning_without_environment"
+	CiWarningCodeRepositoryTemplateUnconstrained CiWarningCode = "repository_template_unconstrained"
+	CiWarningCodeScopePolicyGrantsNotChecked     CiWarningCode = "scope_policy_grants_not_checked"
+	CiWarningCodeSharedOwnership                 CiWarningCode = "shared_ownership"
+	CiWarningCodeSubPattern                      CiWarningCode = "sub_pattern"
+	CiWarningCodeUnguardedTemplateClaim          CiWarningCode = "unguarded_template_claim"
+	CiWarningCodeUnpinnedCondition               CiWarningCode = "unpinned_condition"
+	CiWarningCodeUnprotectedRefsAllowed          CiWarningCode = "unprotected_refs_allowed"
+	CiWarningCodeWriteWithoutEventCondition      CiWarningCode = "write_without_event_condition"
 )
 
 // Valid indicates whether the value is a known member of the CiWarningCode enum.
 func (e CiWarningCode) Valid() bool {
 	switch e {
-	case DerivedGrantsReadOnly:
+	case CiWarningCodeDerivedGrantsReadOnly:
 		return true
-	case MutableUserClaim:
+	case CiWarningCodeMutableUserClaim:
 		return true
-	case ProvisioningWithoutEnvironment:
+	case CiWarningCodePackagePatternsHideIndex:
 		return true
-	case RepositoryTemplateUnconstrained:
+	case CiWarningCodeProvisioningWithoutEnvironment:
 		return true
-	case ScopePolicyGrantsNotChecked:
+	case CiWarningCodeRepositoryTemplateUnconstrained:
 		return true
-	case SharedOwnership:
+	case CiWarningCodeScopePolicyGrantsNotChecked:
 		return true
-	case SubPattern:
+	case CiWarningCodeSharedOwnership:
 		return true
-	case UnguardedTemplateClaim:
+	case CiWarningCodeSubPattern:
 		return true
-	case UnpinnedCondition:
+	case CiWarningCodeUnguardedTemplateClaim:
 		return true
-	case UnprotectedRefsAllowed:
+	case CiWarningCodeUnpinnedCondition:
 		return true
-	case WriteWithoutEventCondition:
+	case CiWarningCodeUnprotectedRefsAllowed:
+		return true
+	case CiWarningCodeWriteWithoutEventCondition:
 		return true
 	default:
 		return false
@@ -9751,6 +9754,21 @@ func (e TokenSuggestionType) Valid() bool {
 	}
 }
 
+// Defines values for TokenWarningCode.
+const (
+	TokenWarningCodePackagePatternsHideIndex TokenWarningCode = "package_patterns_hide_index"
+)
+
+// Valid indicates whether the value is a known member of the TokenWarningCode enum.
+func (e TokenWarningCode) Valid() bool {
+	switch e {
+	case TokenWarningCodePackagePatternsHideIndex:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrashEntryKind.
 const (
 	TrashEntryKindFile TrashEntryKind = "file"
@@ -17376,7 +17394,7 @@ type CiViewRepositoryList struct {
 	NextCursor *string            `json:"nextCursor"`
 }
 
-// CiWarning A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API.
+// CiWarning A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. `package_patterns_hide_index` (R-AUTHZ-045): the inline grant at `pointer` narrows by package a read of a Debian, RPM or apk repository, whose clients then get no index.
 type CiWarning struct {
 	Code   CiWarningCode `json:"code"`
 	Detail string        `json:"detail"`
@@ -29114,6 +29132,9 @@ type TechnicalTokenCreated struct {
 
 	// Token The secret. Shown once.
 	Token string `json:"token"`
+
+	// Warnings The findings of the secret's scope that do not refuse it.
+	Warnings []TokenWarning `json:"warnings"`
 }
 
 // TechnicalTokenCreatedState defines model for TechnicalTokenCreated.State.
@@ -29509,6 +29530,9 @@ type TokenCreated struct {
 	// Token The secret. Shown once.
 	Token string           `json:"token"`
 	Type  TokenCreatedType `json:"type"`
+
+	// Warnings The findings of the scope that do not refuse the token, for a create and a rotation alike.
+	Warnings []TokenWarning `json:"warnings"`
 }
 
 // TokenCreatedType defines model for TokenCreated.Type.
@@ -29599,6 +29623,18 @@ type TokenSuggestions struct {
 	// More Another matching token was left out.
 	More bool `json:"more"`
 }
+
+// TokenWarning A finding of a token's scope that does not refuse the token (authorization.md Q-AUTHZ-459). A client matches on `code`; the screen says it in its own language, and `detail` is the English sentence for a reader of the API. `package_patterns_hide_index` (R-AUTHZ-045): the element at `pointer` narrows by package a read of a Debian, RPM or apk repository, whose clients then get no index through the token.
+type TokenWarning struct {
+	Code   TokenWarningCode `json:"code"`
+	Detail string           `json:"detail"`
+
+	// Pointer The scope's element, `/scope/repositories/<index>`.
+	Pointer string `json:"pointer"`
+}
+
+// TokenWarningCode defines model for TokenWarning.Code.
+type TokenWarningCode string
 
 // TrashEntry One trashed file (storage.md R-STOR-023).
 type TrashEntry struct {

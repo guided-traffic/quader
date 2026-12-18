@@ -21,8 +21,8 @@ sequenceDiagram
   J->>Q: DELETE /api/v1/tokens/current
 ```
 
-Quader grants the token from verified facts about the job: repository, branch, its protection, how the run started. The CI
-system stores no secret. The job's side: [CI jobs](ci-jobs.md). The token also reads **Public** repositories; **Internal** ones
+Quader grants the token from verified facts about the job: repository, branch, protection, trigger. The CI system stores no
+secret. The job's side: [CI jobs](ci-jobs.md). The token also reads **Public** repositories; **Internal** ones
 only from your organization's own CI.
 
 ## Before you start
@@ -44,6 +44,7 @@ only from your organization's own CI.
   both read at use. Saving a mapping adds its entry to each listed policy with `read`; widen it there to let the mapping write,
   within the rules below (`409 mappings_widened`).
 - A project's mapping names its project's repositories by bare key (`@any` is all of them), its project's policies, no groups.
+- A grant reading a Debian, RPM or Alpine repository by package warns: APT, `dnf` and `apk` get no index.
 - A Maintainer's mapping grants only what the Maintainer holds itself (`outside_own_rights`); **Created by** names its author.
 
 **Conditions** combine `all`, `any` and `not` over leaves with `equals`, `in`, `glob`, `regex` or `present`. A leaf names a claim
@@ -74,9 +75,9 @@ The claims a pin and a write rule read, which the condition builder suggests:
 | Azure DevOps via Entra | — (the service principal `oid`) | `tid` | — | — |
 | Kubernetes | — (path `kubernetes.io` › `serviceaccount` › `uid`) | path `kubernetes.io` › `namespace` | — | — |
 
-**Pick from GitHub…** (or GitLab, Bitbucket, Forgejo) fills these pins, searching with your account connected in **User settings ›
-Connected accounts**: choose the group, then repository, branch and environment; a step left empty means every one. The pick
-replaces the condition. Jenkins, CircleCI, Buildkite, Azure DevOps and Kubernetes have no picker.
+**Pick from GitHub…** (or GitLab, Bitbucket, Forgejo) fills these pins through your account connected in **User settings ›
+Connected accounts**: choose group, repository, branch and environment; an empty step means every one. The pick replaces the
+condition. Jenkins, CircleCI, Buildkite, Azure DevOps and Kubernetes have no picker.
 
 ![A Bitbucket issuer's mapping that publishes: its condition pins repositoryUuid and branchName, and the note says the branch is not confirmed as protected](../shots/ci-mapping-unconfirmed.light.png)
 
@@ -127,7 +128,7 @@ no owner is never taken over: a `manage` holder adds the owner first.
 
 ## Give a group read access
 
-A read mapping at a higher priority number catches every other pipeline of a group, pinned on its ID (the IDs are examples):
+A read mapping at a higher number catches a group's other pipelines, pinned on its ID (example IDs):
 
 | Who reads | Condition |
 |---|---|
@@ -141,7 +142,7 @@ the mappings say.
 
 ## Let every job of an instance read
 
-**Who:** holders of `ci:write`, on an issuer with **Public issuer** off
+**Who:** holders of `ci:write`
 
 Every valid job of an instance reads repositories named once, without a mapping per project:
 

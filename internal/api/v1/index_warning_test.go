@@ -1,0 +1,98 @@
+package v1
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/ci"
+	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/reason"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// wholeIndexSource is the decision point's snapshot of two repositories of the project it: one of a format whose clients need an
+// index of the whole repository, as Debian's, and one of a format whose clients do not.
+type wholeIndexSource struct{}
+
+func (wholeIndexSource) Snapshot(context.Context) (*authz.Snapshot, error) {
+	repo := func(id int64, key, format string) q.AuthzBuildRepositoriesRow {
+		return q.AuthzBuildRepositoriesRow{
+			ID: id, Key: key, Class: "local", Format: format, ProjectID: "p1", ProjectKey: "it",
+			VisibilityArtifacts: "private", VisibilityWiki: "private",
+		}
+	}
+	return &authz.Snapshot{Started: time.Now(), Repositories: []q.AuthzBuildRepositoriesRow{
+		repo(1, "apt-local", "aptfmt"), repo(2, "files-local", "pathfmt"),
+	}}, nil
+}
+
+func (wholeIndexSource) Epochs(context.Context) (authz.Label, error) { return authz.Label{}, nil }
+
+// wholeIndexServer is the API over a real decision point whose index holds the two repositories of wholeIndexSource.
+func wholeIndexServer(t *testing.T) *Server {
+	t.Helper()
+	reg := catalog.NewRegistry()
+	reg.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "aptfmt", Classes: []catalog.Class{catalog.Local}, Layout: "aptfmt", PatternSubject: catalog.SubjectName, PackageNames: true,
+		NoPackageDocument: "an APT archive has no document per package", WholeIndex: true,
+	}, Names: identityNames{}})
+	reg.Register(catalog.Entry{Facts: catalog.Facts{ID: "pathfmt", Classes: []catalog.Class{catalog.Local}, Layout: "pathfmt", PatternSubject: catalog.SubjectPath}})
+	e, err := authz.New(authz.Options{
+		Source: wholeIndexSource{}, Changes: noChanges{}, Formats: reg,
+		Config: config.Authz{Cache: config.AuthzCache{MaxStaleness: 10 * time.Second}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return New(Options{Authz: AuthzServices{Engine: e}})
+}
+
+// TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning: the answer of a token's create carries
+// package_patterns_hide_index at each scope element that narrows by package the read of a repository whose clients need a whole
+// index (Q-AUTHZ-459), and the answer of a CI mapping's save carries it after the save's own warnings at each such inline grant,
+// its selectors read in the mapping's project. Elements and grants that read the repository whole, read another format or name
+// paths are not warned; a scope without any answers an empty list. Unit, a decision point of two repositories, milliseconds.
+func TestR_AUTHZ_045_ATokenAndACIMappingThatHideAWholeIndexAreAnsweredWithTheWarning(t *testing.T) {
+	s := wholeIndexServer(t)
+	read := []string{"read"}
+	t.Run("R-AUTH-024 a token scope", func(t *testing.T) {
+		got := s.scopeWarnings(scope.Scope{Repositories: []scope.Grant{
+			{Repositories: []string{"it/apt-local"}, Actions: read},
+			{Repositories: []string{"it/files-local"}, Packages: scope.Patterns{Include: []string{"acme-*"}}, Actions: read},
+			{Repositories: []string{"it/*"}, Packages: scope.Patterns{Exclude: []string{"secret-*"}}, Actions: read},
+		}})
+		if len(got) != 1 || got[0].Code != gen.TokenWarningCodePackagePatternsHideIndex || got[0].Pointer != "/scope/repositories/2" || got[0].Detail == "" {
+			t.Fatalf("warnings %+v, want one at /scope/repositories/2", got)
+		}
+		if got := s.scopeWarnings(scope.Default()); got == nil || len(got) != 0 {
+			t.Fatalf("an inheriting scope: %#v, want an empty list", got)
+		}
+	})
+	t.Run("R-CI-013 a CI mapping's inline grants", func(t *testing.T) {
+		own := claims.Warning{Code: reason.WarnUnpinnedCondition, Pointer: "/match", Detail: "x"}
+		res := ci.MappingResult{Mapping: ci.Mapping{Project: "it", Grants: claims.Spec{Inline: []claims.InlineGrant{
+			{Repositories: []string{"apt-local"}, Paths: &claims.PatternSet{Include: []string{"**"}}, Actions: []claims.Action{claims.Read}},
+			{Repositories: []string{"apt-local"}, Packages: &claims.PatternSet{Include: []string{"acme-*"}}, Actions: []claims.Action{claims.Read}},
+			{Repositories: []string{"files-local"}, Packages: &claims.PatternSet{Include: []string{"acme-*"}}, Actions: []claims.Action{claims.Read}},
+		}}}, Warnings: []claims.Warning{own}}
+		out := s.savedMappingOut(res)
+		if out.Warnings == nil || len(*out.Warnings) != 2 {
+			t.Fatalf("warnings %+v", out.Warnings)
+		}
+		if w := (*out.Warnings)[1]; (*out.Warnings)[0].Code != own.Code || w.Code != reason.WarnPackagePatternsHideIndex || w.Pointer != "/grants/inline/1/packages" {
+			t.Fatalf("warnings %+v, want the save's, then package_patterns_hide_index at /grants/inline/1/packages", *out.Warnings)
+		}
+		if len(res.Warnings) != 1 {
+			t.Fatalf("the save's warnings were changed: %+v", res.Warnings)
+		}
+	})
+}

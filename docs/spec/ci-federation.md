@@ -1339,9 +1339,12 @@ Warnings (returned in the save response's `warnings` array with their `code`; th
   R-CI-011;
 - `derived_grants_read_only`: the mapping names service accounts or claim groups (R-CI-024) and would not pass the write rules
   above if a listed group gave it `deploy`, so the exchange caps what those principals give to `read`
-  ([Q-CI-100](#q-ci-100--grants-of-service-accounts-and-claim-groups-write-only-where-the-mapping-could)).
+  ([Q-CI-100](#q-ci-100--grants-of-service-accounts-and-claim-groups-write-only-where-the-mapping-could));
+- `package_patterns_hide_index`: an inline grant that reads a Debian, RPM or apk repository by package, whose clients then get no
+  index ([authorization.md](authorization.md) R-AUTHZ-045); the management API adds it after the others, at
+  `/grants/inline/<i>/packages`, from the decision point's index.
 
-These nine codes are the whole list; the reason names live in `internal/ci/reason`.
+These ten codes are the whole list; the reason names live in `internal/ci/reason`.
 
 **Acceptance criteria**
 

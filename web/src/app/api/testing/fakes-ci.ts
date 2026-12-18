@@ -522,6 +522,11 @@ export class FakeCiApi extends CiApi {
   testFailures: Record<string, string> = {};
   /** The service accounts a mapping may name (R-CI-024, Q-CI-101); another name is `unknown_service_account`. */
   serviceAccountNames: readonly string[] = ['deploy-bot', 'web/publisher'];
+  /**
+   * The repositories whose clients need an index of the whole repository (Debian, RPM, apk), by the selector a grant names them with:
+   * an inline grant that reads one by package saves with package_patterns_hide_index (authorization.md R-AUTHZ-045).
+   */
+  wholeIndexRepositories: readonly string[] = ['deb-internal'];
   /** The issuer of each configured login provider (Q-CI-103); one not listed is `unknown_login_provider`. */
   loginIssuers: Record<string, string> = { corp: 'https://gitlab.example.com' };
   /** The groups that exist, for the dry run's claim groups (Q-CI-108). */
@@ -727,6 +732,10 @@ export class FakeCiApi extends CiApi {
       if (row.repositories.some((r) => /^\{\{[^}]*\}\}$/.test(r.trim()))) throw invalid(`/grants/inline/${i}/repositories`, 'template_unanchored');
       if (row.ownership === 'none' && row.actions.some((a) => WRITES.has(a))) {
         warnings.push({ code: 'shared_ownership', pointer: `/grants/inline/${i}/ownership`, detail: 'Every project this mapping matches co-owns the package names it claims.' });
+      }
+      const narrows = (row.packages?.include?.length ?? 0) + (row.packages?.exclude?.length ?? 0) > 0;
+      if (narrows && row.actions.includes('read') && row.repositories.some((r) => this.wholeIndexRepositories.includes(r))) {
+        warnings.push({ code: 'package_patterns_hide_index', pointer: `/grants/inline/${i}/packages`, detail: 'the grant narrows by package the read of a Debian, RPM or apk repository' });
       }
     });
     const writes = inline.some((r) => r.actions.some((a) => WRITES.has(a)));

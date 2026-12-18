@@ -38815,7 +38815,8 @@ components:
       description: >-
         A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the
         screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a
-        reader of the API.
+        reader of the API. `package_patterns_hide_index` (R-AUTHZ-045): the inline grant at `pointer` narrows by package a read of a
+        Debian, RPM or apk repository, whose clients then get no index.
       properties:
         code:
           type: string
@@ -38831,6 +38832,7 @@ components:
             - scope_policy_grants_not_checked
             - derived_grants_read_only
             - provisioning_without_environment
+            - package_patterns_hide_index
         pointer: {type: string, maxLength: 1024}
         names:
           type: array
@@ -39685,7 +39687,7 @@ components:
       description: |
         The technical token with the secret a create or a new secret issued: `token` is the value, shown in this answer only (sent
         with `Cache-Control: no-store`), and `secretId` its token ID.
-      required: [id, name, description, account, state, secrets, limit, createdAt, createdBy, token, secretId]
+      required: [id, name, description, account, state, secrets, limit, createdAt, createdBy, token, secretId, warnings]
       properties:
         id:
           type: string
@@ -39719,6 +39721,11 @@ components:
         secretId:
           type: string
           format: uuid
+        warnings:
+          type: array
+          description: The findings of the secret's scope that do not refuse it.
+          items:
+            $ref: "#/components/schemas/TokenWarning"
     TokenScopePatterns:
       type: object
       properties:
@@ -39922,7 +39929,7 @@ components:
       type: object
       description: |
         A token with its value. The value is in this answer only; the answer is sent with `Cache-Control: no-store`.
-      required: [id, type, token, hint, owner, description, scope, createdAt, expiresAt, selfRotatable]
+      required: [id, type, token, hint, owner, description, scope, createdAt, expiresAt, selfRotatable, warnings]
       properties:
         id:
           type: string
@@ -39954,6 +39961,11 @@ components:
           type: [string, "null"]
           format: uuid
           description: The predecessor of a rotation; `null` for a new token.
+        warnings:
+          type: array
+          description: The findings of the scope that do not refuse the token, for a create and a rotation alike.
+          items:
+            $ref: "#/components/schemas/TokenWarning"
       example:
         id: 0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e11
         type: pat
@@ -39966,6 +39978,22 @@ components:
         expiresAt: "2026-11-27T10:00:00Z"
         selfRotatable: false
         rotatedFrom: null
+        warnings: []
+    TokenWarning:
+      type: object
+      additionalProperties: false
+      required: [code, pointer, detail]
+      description: >-
+        A finding of a token's scope that does not refuse the token (authorization.md Q-AUTHZ-459). A client matches on `code`; the
+        screen says it in its own language, and `detail` is the English sentence for a reader of the API.
+        `package_patterns_hide_index` (R-AUTHZ-045): the element at `pointer` narrows by package a read of a Debian, RPM or apk
+        repository, whose clients then get no index through the token.
+      properties:
+        code:
+          type: string
+          enum: [package_patterns_hide_index]
+        pointer: {type: string, maxLength: 1024, description: "The scope's element, `/scope/repositories/<index>`."}
+        detail: {type: string, maxLength: 1024}
     CreateOllamaKeyRequest:
       type: object
       required: [publicKey, description]
