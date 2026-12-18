@@ -2306,6 +2306,8 @@ const (
 	CopyCodeAnsibleVersionTombstoned  CopyCode = "ansible_version_tombstoned"
 	CopyCodeCargoNameTaken            CopyCode = "cargo_name_taken"
 	CopyCodeCargoVersionExists        CopyCode = "cargo_version_exists"
+	CopyCodeComposerTooManyVersions   CopyCode = "composer_too_many_versions"
+	CopyCodeComposerVersionExists     CopyCode = "composer_version_exists"
 	CopyCodeConflict                  CopyCode = "conflict"
 	CopyCodeCopyNotSupported          CopyCode = "copy_not_supported"
 	CopyCodeDebDistributionRequired   CopyCode = "deb_distribution_required"
@@ -2371,6 +2373,10 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeCargoNameTaken:
 		return true
 	case CopyCodeCargoVersionExists:
+		return true
+	case CopyCodeComposerTooManyVersions:
+		return true
+	case CopyCodeComposerVersionExists:
 		return true
 	case CopyCodeConflict:
 		return true
@@ -22991,8 +22997,9 @@ type PackageDeprecationAlternateInput struct {
 	Range *string `json:"range,omitempty"`
 }
 
-// PackageDeprecationInput A deprecation to set (R-API-085). The format refuses with `422` what its protocol cannot carry: `version` for Ansible Galaxy,
-// `reasons` and `alternatePackage` for npm, Ansible Galaxy and Helm, `message` for Helm.
+// PackageDeprecationInput A deprecation to set (R-API-085). The format refuses with `422` what its protocol cannot carry: `version` for Ansible Galaxy
+// and Composer, `reasons` and `alternatePackage` for npm, Ansible Galaxy and Helm, `message` for Helm and Composer, `reasons` and
+// an `alternatePackage` range for Composer.
 type PackageDeprecationInput struct {
 	// AlternatePackage NuGet only, the package to use instead.
 	AlternatePackage *PackageDeprecationAlternateInput `json:"alternatePackage,omitempty"`

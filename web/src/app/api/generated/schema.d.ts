@@ -8155,14 +8155,16 @@ export interface paths {
          * Deprecate a version or a package
          * @description Marks a version or a whole package of a local repository deprecated, with a message, or changes the message (R-API-085). The
          *     format decides what it deprecates and what its protocol carries: npm, NuGet and Helm deprecate one version (`version` is
-         *     required), an Ansible Galaxy collection is deprecated as a whole (`version` is refused). npm carries a message only (at most 1,024
+         *     required), an Ansible Galaxy collection and a Composer package are deprecated as a whole (`version` is refused). npm carries a message only (at most 1,024
          *     characters, required); NuGet carries `reasons` (`Legacy`, `CriticalBugs`, `Other`, at least one), an optional message and an
          *     optional `alternatePackage` (its range `*` when none is given); Ansible Galaxy carries the flag, and the message is shown on
          *     Quader's screens only, since the collection document has no member for it; Helm carries the flag alone (no message), and a
-         *     version whose `Chart.yaml` says `deprecated: true` cannot be cleared. A member the format cannot carry answers `422`
-         *     with the reason. The format serves the result to its clients at once: npm's package document (`versions[v].deprecated`),
-         *     NuGet's registration and search (`deprecation`), the collection document and the search of Ansible Galaxy (`deprecated`),
-         *     the version's entry of Helm's `index.yaml` (`deprecated`).
+         *     version whose `Chart.yaml` says `deprecated: true` cannot be cleared; Composer carries the flag and an optional
+         *     `alternatePackage` without a range, the package to use instead, and no message or reasons. A member the format cannot carry
+         *     answers `422` with the reason. The format serves the result to its clients at once: npm's package document
+         *     (`versions[v].deprecated`), NuGet's registration and search (`deprecation`), the collection document and the search of Ansible
+         *     Galaxy (`deprecated`), the version's entry of Helm's `index.yaml` (`deprecated`), every version's entry of Composer's two
+         *     documents (`abandoned`).
          *
          *     Needs `deploy` on the package in the repository, and for npm the ownership of the name (R-AUTHZ-018), decided by the format
          *     as a protocol write of its own is; a caller who may not is refused with `403` whether or not the package exists (R-AUTHZ-016),
@@ -8176,8 +8178,8 @@ export interface paths {
         post?: never;
         /**
          * Undo the deprecation of a version or a package
-         * @description Clears the deprecation of a version (npm, NuGet, Helm: `version` is required) or of a whole package (Ansible Galaxy: `version`
-         *     is refused) of a local repository (R-API-085), decided and recorded as setting it is. A version or a package that is not
+         * @description Clears the deprecation of a version (npm, NuGet, Helm: `version` is required) or of a whole package (Ansible Galaxy, Composer:
+         *     `version` is refused) of a local repository (R-API-085), decided and recorded as setting it is. A version or a package that is not
          *     deprecated answers `204` as well and changes nothing; a Helm version whose `Chart.yaml` says `deprecated: true` answers `422`.
          */
         delete: operations["clearPackageDeprecation"];
@@ -14810,7 +14812,7 @@ export interface components {
          *     sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
          * @enum {string}
          */
-        CopyCode: "exists" | "type_conflict" | "not_admitted" | "forbidden" | "quota_exceeded" | "source_gone" | "shadows_remote_package" | "shadow_check_unavailable" | "generated_item" | "not_in_a_version" | "kept_in_source" | "package_owned_by_other_owner" | "name_reserved" | "conflict" | "not_found" | "rename_not_supported" | "copy_not_supported" | "invalid_name" | "invalid_version" | "ansible_invalid_version" | "ansible_version_exists" | "ansible_version_tombstoned" | "cargo_name_taken" | "cargo_version_exists" | "deb_distribution_required" | "deb_filename_conflict" | "deb_version_exists" | "deb_withheld" | "go_not_cached" | "go_path_confused" | "go_version_exists" | "helm_name_confused" | "helm_provenance_exists" | "helm_provenance_unavailable" | "helm_version_exists" | "maven_file_exists" | "npm_invalid_name" | "npm_version_exists" | "npm_version_unpublished" | "nuget_symbol_package_exists" | "nuget_version_deleted" | "nuget_version_exists" | "nuget_version_reserved" | "oci_manifest_unknown" | "oci_name_invalid" | "oci_not_cached" | "oci_referenced" | "oci_tag_invalid" | "oci_unsupported" | "ollama_manifest_unknown" | "ollama_not_cached" | "ollama_referenced" | "pypi_file_exists" | "pypi_page_stale" | "terraform_version_deleted" | "terraform_version_exists";
+        CopyCode: "exists" | "type_conflict" | "not_admitted" | "forbidden" | "quota_exceeded" | "source_gone" | "shadows_remote_package" | "shadow_check_unavailable" | "generated_item" | "not_in_a_version" | "kept_in_source" | "package_owned_by_other_owner" | "name_reserved" | "conflict" | "not_found" | "rename_not_supported" | "copy_not_supported" | "invalid_name" | "invalid_version" | "ansible_invalid_version" | "ansible_version_exists" | "ansible_version_tombstoned" | "cargo_name_taken" | "cargo_version_exists" | "composer_too_many_versions" | "composer_version_exists" | "deb_distribution_required" | "deb_filename_conflict" | "deb_version_exists" | "deb_withheld" | "go_not_cached" | "go_path_confused" | "go_version_exists" | "helm_name_confused" | "helm_provenance_exists" | "helm_provenance_unavailable" | "helm_version_exists" | "maven_file_exists" | "npm_invalid_name" | "npm_version_exists" | "npm_version_unpublished" | "nuget_symbol_package_exists" | "nuget_version_deleted" | "nuget_version_exists" | "nuget_version_reserved" | "oci_manifest_unknown" | "oci_name_invalid" | "oci_not_cached" | "oci_referenced" | "oci_tag_invalid" | "oci_unsupported" | "ollama_manifest_unknown" | "ollama_not_cached" | "ollama_referenced" | "pypi_file_exists" | "pypi_page_stale" | "terraform_version_deleted" | "terraform_version_exists";
         /** @description The outcome of one item of a copy or a move that did not simply succeed. */
         CopyMessage: {
             /** @enum {string} */
@@ -20985,8 +20987,9 @@ export interface components {
             packageId?: string;
         };
         /**
-         * @description A deprecation to set (R-API-085). The format refuses with `422` what its protocol cannot carry: `version` for Ansible Galaxy,
-         *     `reasons` and `alternatePackage` for npm, Ansible Galaxy and Helm, `message` for Helm.
+         * @description A deprecation to set (R-API-085). The format refuses with `422` what its protocol cannot carry: `version` for Ansible Galaxy
+         *     and Composer, `reasons` and `alternatePackage` for npm, Ansible Galaxy and Helm, `message` for Helm and Composer, `reasons` and
+         *     an `alternatePackage` range for Composer.
          */
         PackageDeprecationInput: {
             /** @description The version, required for npm, NuGet and Helm. */

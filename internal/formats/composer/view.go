@@ -5,11 +5,13 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 )
 
 // The package screens of the format (R-COMPOSER-025): a version row is keyed by its version as uploaded and ordered by Composer's order
-// of the normalized versions (R-COMPOSER-004). The package's facts, its dependencies and its readme are package COMPOSER-7's.
+// of the normalized versions (R-COMPOSER-004), and a version of an abandoned package is deprecated (R-COMPOSER-012). The package's facts,
+// its dependencies and its readme are package COMPOSER-7's.
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -57,11 +59,36 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 	return nil, nil
 }
 
-// Describe adds nothing to the platform's rows until the view data of package COMPOSER-7: the abandoned mark comes with COMPOSER-3.
-func (viewAdapter) Describe(_ context.Context, _ formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+// Describe marks the versions of an abandoned package deprecated, with the package to use instead (R-COMPOSER-012, R-API-085); the rest of
+// the view data is package COMPOSER-7's.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, fields formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	for _, v := range vs {
 		out[v.ID] = formats.ViewData{}
+	}
+	if !fields.Has(formats.ViewSummary) || len(vs) == 0 {
+		return out, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[rows.PackageKey]bool{}
+	var keys []rows.PackageKey
+	for _, v := range vs {
+		if k := (rows.PackageKey{RepoID: v.Repo.ID, Name: v.Package}); v.Repo.Class == formats.Local && !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	marks, err := st.AbandonedOf(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range vs {
+		if a, ok := marks[rows.PackageKey{RepoID: v.Repo.ID, Name: v.Package}]; ok {
+			out[v.ID] = formats.ViewData{Deprecation: heldDeprecation(a)}
+		}
 	}
 	return out, nil
 }

@@ -4,8 +4,9 @@
 // packages.json and the routes through the dispatcher (R-COMPOSER-002), a package's two documents rendered from PostgreSQL's rows with
 // gzip, Last-Modified and 304 (R-COMPOSER-005), the dist of an uploaded version and its archive (R-COMPOSER-006), the two credentials
 // Composer sends and the public repository (R-COMPOSER-007), an error's body as Composer prints it (R-COMPOSER-008), the upload by PUT
-// and through /files/ with its refusals (R-COMPOSER-009) and a version uploaded once (R-COMPOSER-011). The readers, the renderer, the
-// date rule and every status's body are the unit tests' and the kit's. Archives of a few hundred bytes built in the test.
+// and through /files/ with its refusals (R-COMPOSER-009), a version uploaded once and its tombstone (R-COMPOSER-011), the abandoned mark
+// (R-COMPOSER-012) and the delete, restore, copy and move (R-COMPOSER-013). The readers, the renderer, the date rule and every status's
+// body are the unit tests' and the kit's. Archives of a few hundred bytes built in the test.
 package composerlocal
 
 import (
@@ -31,6 +32,7 @@ const (
 	project = testenv.DefaultProject
 	repo    = "composer-local"
 	public  = "composer-public"
+	release = "composer-release"
 	base    = "/api/composer/" + project + "/" + repo + "/"
 	files   = "/files/" + project + "/" + repo + "/"
 )
@@ -43,28 +45,31 @@ const (
 	bearer
 )
 
-// env is one installation with a private and a public local Composer repository and two people: alice may read and deploy, carol may
-// only read.
+// env is one installation with a private, a public and a release local Composer repository and three people: alice may read, deploy and
+// delete, carol may only read, ops administers the instance (the trash can's restore).
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC string
+	tokA, tokC, admin string
 }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "composerlocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
-	alice, carol := st.User("alice"), st.User("carol")
+	alice, carol, ops := st.User("alice"), st.User("carol"), st.User("ops")
 	st.Repository(repo, "local", "composer", "")
 	st.Repository(public, "local", "composer", "")
+	st.Repository(release, "local", "composer", "")
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
-	st.Policy("composer-writers", []string{"read", "deploy"}, []string{repo, public}, alice)
-	st.Policy("composer-readers", []string{"read"}, []string{repo, public}, carol)
+	st.Policy("composer-writers", []string{"read", "deploy", "delete"}, []string{repo, public, release}, alice)
+	st.Policy("composer-readers", []string{"read"}, []string{repo, public, release}, carol)
+	st.Bind("admin", ops)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
+	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
 	return e
 }

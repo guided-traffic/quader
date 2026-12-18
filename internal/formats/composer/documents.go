@@ -133,10 +133,15 @@ func stampKey(rq *formats.Request, base, variant string) string {
 }
 
 // renderDocument renders a package's document of the versions want (R-COMPOSER-005): {"minified": "composer/2.0", "packages":
-// {"<name>": [ … ]}}, the entries in the store's order, the newest first, each minified against the one before. The rows are read one at
-// a time; the document is bounded by maxDocumentBytes.
+// {"<name>": [ … ]}}, the entries in the store's order, the newest first, each minified against the one before, and each with the
+// package's abandoned mark while it stands (R-COMPOSER-012). The rows are read one at a time; the document is bounded by
+// maxDocumentBytes.
 func renderDocument(ctx context.Context, st Store, repoID int64, name string, want []string, repo string, lim untrusted.Limits) ([]byte, error) {
 	quoted, err := json.Marshal(name)
+	if err != nil {
+		return nil, err
+	}
+	abandoned, err := abandonedMember(ctx, st, repoID, name)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +158,7 @@ func renderDocument(ctx context.Context, st Store, repoID int64, name string, wa
 			if !wanted[v.Version] {
 				return nil
 			}
-			e, err := entryOf(v, repo, lim)
+			e, err := entryOf(v, repo, abandoned, lim)
 			if err != nil {
 				return err
 			}
@@ -174,10 +179,23 @@ func renderDocument(ctx context.Context, st Store, repoID int64, name string, wa
 	return append(buf, "]}}"...), nil
 }
 
+// abandonedMember is the value of the member abandoned of every entry of a package (R-COMPOSER-012): true, or the package to use instead
+// as a string; nil for a package that is not abandoned.
+func abandonedMember(ctx context.Context, st Store, repoID int64, name string) (json.RawMessage, error) {
+	a, found, err := st.Abandoned(ctx, nil, repoID, name)
+	switch {
+	case err != nil || !found:
+		return nil, err
+	case a.Replacement == "":
+		return json.RawMessage("true"), nil
+	}
+	return json.Marshal(a.Replacement)
+}
+
 // entryOf is a version's entry (R-COMPOSER-005, Q-COMPOSER-15): name, version and version_normalized, the members of composer.json the
-// row keeps in their order, time where composer.json names none (the second the upload was stored), published-time and the dist of
-// R-COMPOSER-006.
-func entryOf(v *rows.Version, repo string, lim untrusted.Limits) (minify.Entry, error) {
+// row keeps in their order, time where composer.json names none (the second the upload was stored), published-time, abandoned where the
+// package is (R-COMPOSER-012) and the dist of R-COMPOSER-006.
+func entryOf(v *rows.Version, repo string, abandoned json.RawMessage, lim untrusted.Limits) (minify.Entry, error) {
 	members, err := minify.ParseEntry(v.Entry, lim)
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The stored entry of "+v.Name+" "+v.Version+" does not read.", errs.WithCause(err))
@@ -194,8 +212,11 @@ func entryOf(v *rows.Version, repo string, lim untrusted.Limits) (minify.Entry, 
 	if _, ok := members.Get("time"); !ok {
 		e = append(e, minify.Member{Key: "time", Value: published})
 	}
-	return append(e, minify.Member{Key: "published-time", Value: published},
-		minify.Member{Key: "dist", Value: localDist(repo, v.Name, v.Version, v.SHA1).json()}), nil
+	e = append(e, minify.Member{Key: "published-time", Value: published})
+	if abandoned != nil {
+		e = append(e, minify.Member{Key: "abandoned", Value: abandoned})
+	}
+	return append(e, minify.Member{Key: "dist", Value: localDist(repo, v.Name, v.Version, v.SHA1).json()}), nil
 }
 
 // timeText writes a time as Packagist writes time and published-time: RFC 3339 to the second, in UTC with the offset +00:00.

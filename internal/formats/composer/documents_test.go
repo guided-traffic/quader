@@ -91,7 +91,7 @@ func TestR_COMPOSER_005_TheRendererListsTheVersionsNewestFirstMinified(t *testin
 				row = r
 			}
 		}
-		want, err := entryOf(&row, testRepo, lim)
+		want, err := entryOf(&row, testRepo, nil, lim)
 		if err != nil {
 			t.Fatal(err)
 		}

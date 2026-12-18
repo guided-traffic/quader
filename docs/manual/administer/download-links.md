@@ -14,7 +14,7 @@ A download goes by link only when all of these hold:
 
 | Condition | Why |
 |---|---|
-| The format's every client checks every byte against a digest it knew before: OCI blobs, Ansible Galaxy archives and Terraform provider zips | npm, NuGet, Debian and generic files, Terraform modules and a provider's `SHA256SUMS` always stream; **Details** lists what the running version reaches |
+| The format's every client checks every byte against a digest it knew before: OCI blobs, Ansible Galaxy archives, Terraform provider zips, Cargo crates and the archives of a local Composer repository | npm, NuGet, Debian and generic files, Terraform modules and a provider's `SHA256SUMS` always stream; **Details** lists what the running version reaches |
 | The file is at least the **Minimum size** | Small files gain nothing |
 | A `GET` of the whole file: no `HEAD`, no range, nothing under `/files/` | A conditional request Quader can answer itself (`304`, `412`) gets no link |
 | Neither the addressed repository nor the member holding the file opted out | [Below](#a-repositorys-opt-out) |

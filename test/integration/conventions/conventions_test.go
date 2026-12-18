@@ -80,6 +80,9 @@ var (
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).
 		"apk_index_dirs",
 		"authz_policy_selector", "cleanup_rules",
+		// The abandoned packages of a local Composer repository, which no retired well-known upstream (a remote) has
+		// (formats/composer.md R-COMPOSER-012, migration 00314).
+		"composer_abandoned",
 		// The versions of a local Composer repository, which no retired well-known upstream (a remote) has until COMPOSER-4 stores a
 		// remote's versions (formats/composer.md R-COMPOSER-009, migration 00312).
 		"composer_versions", "endpoint_exposure_rule", "limit_assignment", "limit_ceiling",

@@ -11,6 +11,131 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const composerAbandoned = `-- name: ComposerAbandoned :many
+SELECT COALESCE(replacement, '')::text AS replacement, COALESCE(abandoned_by, '')::text AS abandoned_by
+  FROM composer_abandoned
+ WHERE repo_id = $1::bigint AND name = $2::text
+`
+
+type ComposerAbandonedParams struct {
+	RepoID int64
+	Name   string
+}
+
+type ComposerAbandonedRow struct {
+	Replacement string
+	AbandonedBy string
+}
+
+// The abandoned mark of a package of a repository (R-COMPOSER-012); no row when it is not abandoned.
+func (q *Queries) ComposerAbandoned(ctx context.Context, arg ComposerAbandonedParams) ([]ComposerAbandonedRow, error) {
+	rows, err := q.db.Query(ctx, composerAbandoned, arg.RepoID, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ComposerAbandonedRow{}
+	for rows.Next() {
+		var i ComposerAbandonedRow
+		if err := rows.Scan(&i.Replacement, &i.AbandonedBy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const composerAbandonedOf = `-- name: ComposerAbandonedOf :many
+SELECT a.repo_id, a.name, COALESCE(a.replacement, '')::text AS replacement
+  FROM composer_abandoned a
+  JOIN (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name) k
+    ON k.repo_id = a.repo_id AND k.name = a.name
+`
+
+type ComposerAbandonedOfParams struct {
+	RepoIds []int64
+	Names   []string
+}
+
+type ComposerAbandonedOfRow struct {
+	RepoID      int64
+	Name        string
+	Replacement string
+}
+
+// The abandoned marks of the packages named by the pairs of repo_ids and names: the deprecation of the package screens' versions.
+func (q *Queries) ComposerAbandonedOf(ctx context.Context, arg ComposerAbandonedOfParams) ([]ComposerAbandonedOfRow, error) {
+	rows, err := q.db.Query(ctx, composerAbandonedOf, arg.RepoIds, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ComposerAbandonedOfRow{}
+	for rows.Next() {
+		var i ComposerAbandonedOfRow
+		if err := rows.Scan(&i.RepoID, &i.Name, &i.Replacement); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const composerClearAbandoned = `-- name: ComposerClearAbandoned :execrows
+DELETE FROM composer_abandoned WHERE repo_id = $1::bigint AND name = $2::text
+`
+
+type ComposerClearAbandonedParams struct {
+	RepoID int64
+	Name   string
+}
+
+// Clears the abandoned mark of a package; the count says whether it was abandoned.
+func (q *Queries) ComposerClearAbandoned(ctx context.Context, arg ComposerClearAbandonedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, composerClearAbandoned, arg.RepoID, arg.Name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const composerCopyVersion = `-- name: ComposerCopyVersion :execrows
+INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, published_at)
+SELECT $1::bigint, s.name, s.version_normalized, s.version, s.sort_key, s.sha1, s.sha256, s.entry, s.published_at
+FROM composer_versions s
+WHERE s.repo_id = $2::bigint AND s.name = $3::text
+  AND s.version_normalized = $4::text AND s.state = 'live'
+`
+
+type ComposerCopyVersionParams struct {
+	ToRepoID          int64
+	FromRepoID        int64
+	Name              string
+	VersionNormalized string
+}
+
+// Records a version a copy stored in the target repository (R-COMPOSER-013, Q-COMPOSER-35): the source's live row with its entry, its
+// digests and its dates, under the target. The format checked under the package's lock that the target never took the version, so no
+// row of it is there; no row is written when the source holds no live row of the version.
+func (q *Queries) ComposerCopyVersion(ctx context.Context, arg ComposerCopyVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, composerCopyVersion,
+		arg.ToRepoID,
+		arg.FromRepoID,
+		arg.Name,
+		arg.VersionNormalized,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const composerEntries = `-- name: ComposerEntries :many
 SELECT version_normalized, version, sort_key, sha1, sha256, entry, published_at
 FROM composer_versions
@@ -96,6 +221,87 @@ func (q *Queries) ComposerPutVersion(ctx context.Context, arg ComposerPutVersion
 	return err
 }
 
+const composerRemoveVersion = `-- name: ComposerRemoveVersion :execrows
+UPDATE composer_versions
+   SET state = $1::text, removed_at = COALESCE(removed_at, now())
+ WHERE repo_id = $2::bigint AND name = $3::text
+   AND version_normalized = $4::text AND state <> 'deleted'
+`
+
+type ComposerRemoveVersionParams struct {
+	State             string
+	RepoID            int64
+	Name              string
+	VersionNormalized string
+}
+
+// Moves a version's row to the trash or to its tombstone (R-COMPOSER-013): the documents leave it out, its SHA-256 stays
+// (R-COMPOSER-011). A row that is a tombstone already stays one.
+func (q *Queries) ComposerRemoveVersion(ctx context.Context, arg ComposerRemoveVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, composerRemoveVersion,
+		arg.State,
+		arg.RepoID,
+		arg.Name,
+		arg.VersionNormalized,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const composerRestoreVersion = `-- name: ComposerRestoreVersion :execrows
+UPDATE composer_versions
+   SET state = 'live', removed_at = NULL, changed_at = now()
+ WHERE repo_id = $1::bigint AND name = $2::text
+   AND version_normalized = $3::text AND state = 'trashed'
+`
+
+type ComposerRestoreVersionParams struct {
+	RepoID            int64
+	Name              string
+	VersionNormalized string
+}
+
+// Brings a version's row back from the trash unchanged (R-COMPOSER-013): its entry, its digests and its published-time.
+func (q *Queries) ComposerRestoreVersion(ctx context.Context, arg ComposerRestoreVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, composerRestoreVersion, arg.RepoID, arg.Name, arg.VersionNormalized)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const composerSetAbandoned = `-- name: ComposerSetAbandoned :execrows
+INSERT INTO composer_abandoned (repo_id, name, replacement, abandoned_by)
+VALUES ($1::bigint, $2::text, NULLIF($3::text, ''), NULLIF($4::text, ''))
+ON CONFLICT (repo_id, name) DO UPDATE
+   SET replacement = EXCLUDED.replacement, abandoned_by = EXCLUDED.abandoned_by, abandoned_at = now()
+ WHERE composer_abandoned.replacement IS DISTINCT FROM EXCLUDED.replacement
+`
+
+type ComposerSetAbandonedParams struct {
+	RepoID      int64
+	Name        string
+	Replacement string
+	AbandonedBy string
+}
+
+// Marks a package abandoned, or changes its replacement; a row that names that replacement already is not touched, so the count says
+// whether anything changed.
+func (q *Queries) ComposerSetAbandoned(ctx context.Context, arg ComposerSetAbandonedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, composerSetAbandoned,
+		arg.RepoID,
+		arg.Name,
+		arg.Replacement,
+		arg.AbandonedBy,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const composerStoredVersions = `-- name: ComposerStoredVersions :many
 SELECT version
 FROM composer_versions
@@ -156,8 +362,9 @@ type ComposerVersionRow struct {
 }
 
 // The statements of the Composer data port (internal/formatdata/composer; formats/composer.md R-COMPOSER-005, R-COMPOSER-009,
-// R-COMPOSER-011): the row of a version an upload writes, the check of a version, the live versions of a package in Composer's order for
-// its documents and its stored versions for the screens. The normalized version, the sort key and the entry are built by the format.
+// R-COMPOSER-011 to R-COMPOSER-013): the row of a version an upload or a copy writes, the check of a version, its removal and restore,
+// the live versions of a package in Composer's order for its documents and its stored versions for the screens, and the abandoned
+// packages. The normalized version, the sort key and the entry are built by the format.
 // The row of a version by its normalized form, whatever its state.
 func (q *Queries) ComposerVersion(ctx context.Context, arg ComposerVersionParams) ([]ComposerVersionRow, error) {
 	rows, err := q.db.Query(ctx, composerVersion, arg.RepoID, arg.Name, arg.VersionNormalized)
@@ -180,6 +387,45 @@ func (q *Queries) ComposerVersion(ctx context.Context, arg ComposerVersionParams
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const composerViewAbandoned = `-- name: ComposerViewAbandoned :many
+SELECT pv.id AS version_id
+  FROM composer_abandoned a
+  JOIN repositories r ON r.id = a.repo_id
+  JOIN project p ON p.id = r.project_id
+  JOIN packages pk ON pk.repo_id = a.repo_id AND pk.name = a.name
+  JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+ WHERE (p.key || '/' || r.key) = ANY($1::text[])
+ ORDER BY pv.id
+ LIMIT $2::int
+`
+
+type ComposerViewAbandonedParams struct {
+	Repos    []string
+	RowLimit int32
+}
+
+// The generic versions of the repositories (by key) whose package is abandoned (R-COMPOSER-012), at most row_limit: the package list's
+// filter deprecated (R-API-085).
+func (q *Queries) ComposerViewAbandoned(ctx context.Context, arg ComposerViewAbandonedParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, composerViewAbandoned, arg.Repos, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var version_id int64
+		if err := rows.Scan(&version_id); err != nil {
+			return nil, err
+		}
+		items = append(items, version_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

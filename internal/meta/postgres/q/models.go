@@ -992,6 +992,14 @@ type ClusterEpoch struct {
 	ChangedAt pgtype.Timestamptz
 }
 
+type ComposerAbandoned struct {
+	RepoID      int64
+	Name        string
+	Replacement pgtype.Text
+	AbandonedBy pgtype.Text
+	AbandonedAt pgtype.Timestamptz
+}
+
 type ComposerVersion struct {
 	RepoID            int64
 	Name              string

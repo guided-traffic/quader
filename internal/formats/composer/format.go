@@ -53,7 +53,7 @@ func New() *Format {
 
 // Descriptor returns the catalog entry of R-COMPOSER-001 for the class local: the classes remote and virtual, their presets, the probe
 // path, the advisories' ecosystem and setting, the checksum algorithm and the download unit come with their packages (COMPOSER-4,
-// COMPOSER-6, COMPOSER-8).
+// COMPOSER-6, COMPOSER-8). A copy into a local repository writes the version's row (copy.go, R-COMPOSER-013).
 func (f *Format) Descriptor() formats.Descriptor {
 	return formats.Descriptor{
 		Facts: catalog.Facts{
@@ -78,9 +78,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// The archive is the version; a resolution reads the documents and no archive, and such a read is no fetch (R-COMPOSER-001).
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
-		// A copy writes the version's row in the target: package COMPOSER-3 (R-COMPOSER-013).
-		NoCopy: "a copy of a Composer version writes its row with its entry into the target, which comes with package COMPOSER-3 " +
-			"(formats/composer.md R-COMPOSER-013)",
 	}
 }
 

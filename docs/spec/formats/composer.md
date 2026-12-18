@@ -1,8 +1,9 @@
 # Composer repositories
 
 Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); the leaves of
-COMPOSER-1 and the class `local` of COMPOSER-2 are built (R-COMPOSER-004, R-COMPOSER-007 to R-COMPOSER-010, and R-COMPOSER-001 to
-R-COMPOSER-003, R-COMPOSER-005, R-COMPOSER-006, R-COMPOSER-011 and R-COMPOSER-028 in part), the rest is not. Every requirement
+COMPOSER-1, the class `local` of COMPOSER-2 and its deprecation, delete, copy and attestation of COMPOSER-3 are built (R-COMPOSER-004,
+R-COMPOSER-007 to R-COMPOSER-011, R-COMPOSER-028, and R-COMPOSER-001 to R-COMPOSER-003, R-COMPOSER-005, R-COMPOSER-006, R-COMPOSER-012
+and R-COMPOSER-013 in part), the rest is not. Every requirement
 names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it (`COMPOSER-<n>`); no package changes the
 platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at
 `40bb012f8` (2026-12-18).
@@ -220,7 +221,7 @@ Status: **Partly built** (COMPOSER-1: the minifier and the expander, one entry a
 [minify.go](../../../internal/formats/composer/minify/minify.go), unit `TestR_COMPOSER_005_*`; COMPOSER-2: a local's two documents
 rendered from the rows through the rendition cache, gzip, `Last-Modified` and `304`, the bound of 20,000 versions at an upload,
 [documents.go](../../../internal/formats/composer/documents.go), [dates.go](../../../internal/formats/composer/dates.go), unit
-`TestR_COMPOSER_005_*` of the format, integration `composerlocal`; `abandoned` is COMPOSER-3's, and COMPOSER-4 and COMPOSER-8 render the
+`TestR_COMPOSER_005_*` of the format, integration `composerlocal`; COMPOSER-3: a local's `abandoned`; COMPOSER-4 and COMPOSER-8 render the
 remote's and the virtual's).
 
 - **Two documents per package**: `p2/<name>.json` lists the versions whose stability is not `dev`, `p2/<name>~dev.json` the `dev`
@@ -259,8 +260,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-COMPOSER-006, PKG-COMPOSER-007
 
 Status: **Partly built** (COMPOSER-2: a local's `dist` and its archive, [dist.go](../../../internal/formats/composer/dist.go),
-[handlers_local.go](../../../internal/formats/composer/handlers_local.go), integration `composerlocal`; COMPOSER-4 the remote's, with the
-unit test of its tokens).
+[handlers_local.go](../../../internal/formats/composer/handlers_local.go), integration `composerlocal`; COMPOSER-3: the archive's route fact
+for a signed link, `ClientDigest` of [routes.go](../../../internal/formats/composer/routes.go), R-STOR-071's row; COMPOSER-4 the remote's,
+with the unit test of its tokens).
 
 - **Every `dist` a client reads names Quader** (Q-COMPOSER-6; the owner's rule that no answer sends a client outside Quader for an
   artifact's bytes, [decisions.md](../../projektplan/decisions.md)):
@@ -279,6 +281,9 @@ unit test of its tokens).
   `Cache-Control: private, max-age=31536000, immutable` and the core's `Content-Disposition` of every file,
   `attachment; filename*=UTF-8''<version>.<type>`: the path's last segment, which the core sets and a
   format does not (R-ARCH-007, [storage.md](../storage.md) R-STOR-012).
+- **A signed link** (R-STOR-071) may answer a local's archive at another origin: Composer checks the bytes against the `dist`'s `shasum`
+  and follows a redirect itself, dropping `Authorization` at another origin [V: `FileDownloader` and
+  `AuthHelper::stripCredentialHeadersOnRedirect` of Composer 2.11.4]. The `dist` route of a remote declares nothing until COMPOSER-4.
 
 Acceptance criteria:
 
@@ -403,15 +408,18 @@ Acceptance criteria:
 ### R-COMPOSER-011 · A version is uploaded once
 Priority: **P2** · Covers: PKG-COMPOSER-005
 
-Status: **Partly built** (COMPOSER-2: a version once, the repeat and `1.2.0` against `v1.2.0`, checked before the archive is stored and
+Status: **Built** (COMPOSER-2: a version once, the repeat and `1.2.0` against `v1.2.0`, checked before the archive is stored and
 again under the package's lock, [upload.go](../../../internal/formats/composer/upload.go),
-[hooks.go](../../../internal/formats/composer/hooks.go); integration `composerlocal`; the tombstone COMPOSER-3).
+[hooks.go](../../../internal/formats/composer/hooks.go); COMPOSER-3: the trashed version and the tombstone, `admitVersion` of
+[upload.go](../../../internal/formats/composer/upload.go), also for a copy's target; unit
+`TestR_COMPOSER_011_ATrashedOrDeletedVersionIsUploadedOnce`, integration `composerlocal`).
 
 - **Once** (Q-COMPOSER-14): an upload of a normalized version the package holds answers `200` with the stored `dist` when its bytes are the
   stored archive's (a CI job that runs twice), else `409 composer_version_exists`. `1.2.0` and `v1.2.0` are one version: an upload of
   `v1.2.0` with the stored bytes answers `200` with the stored version's `dist`, and stores nothing at its own path.
 - **A tombstone** keeps a deleted version's SHA-256 (R-STOR-019): its upload again answers `409` unless the bytes are the deleted
-  archive's, which restores nothing and answers `409` naming the trash can (R-COMPOSER-013).
+  archive's, which restores nothing and answers `409` naming the trash can (R-COMPOSER-013). A version in the trash can answers `409`
+  naming the trash can for any bytes. Each is `composer_version_exists`, and a copy or move into the repository is refused with it.
 - Every `composer.lock` that recorded a version's `shasum` stays true.
 
 Acceptance criteria:
@@ -422,12 +430,17 @@ Acceptance criteria:
 ### R-COMPOSER-012 · Abandoned packages
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package COMPOSER-3).
+Status: **Partly built** (COMPOSER-3: a local's, [deprecate.go](../../../internal/formats/composer/deprecate.go), the table
+`composer_abandoned` (migration 00314), rendered by [documents.go](../../../internal/formats/composer/documents.go); unit
+`TestR_COMPOSER_012_*`, integration `composerlocal`; COMPOSER-4 the remote's).
 
 - **Composer's `abandoned`** (`true`, or the name of the package to use instead) is the platform's deprecation of a package (R-API-085,
   Q-COMPOSER-16): the `Deprecator` of [deprecation.go](../../../internal/formats/deprecation.go) [V] with the subject `package`, no reasons,
   the alternate package as `abandoned`'s name, no message (Composer's metadata carries none). Set and cleared by the management operation
-  of R-API-085 with `deploy` on the package.
+  of R-API-085 with `deploy` on the package. A version, a range, a message, reasons, an alternate version or the package itself as its
+  replacement answer `422 validation_failed`; a name the repository does not hold `404`. The audit event is `package.metadata_changed`.
+- **Shown** in the API's package list and filter (`deprecated=true`) and on each version (`deprecation` with `alternatePackage`), as every
+  format's deprecation.
 - **Rendered** into every version's entry of both documents while it stands; Composer's `composer audit` fails on abandoned packages by
   default (`audit.abandoned: fail` [V-doc]) and `policy.abandoned` can block them.
 - **A remote** shows the upstream's `abandoned` as the version's deprecation (`DeprecationFinder`, R-API-085) and passes it in its entries
@@ -441,12 +454,17 @@ Acceptance criteria:
 ### R-COMPOSER-013 · Deleting, restoring, copying and moving a version
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package COMPOSER-3).
+Status: **Partly built** (COMPOSER-3: a local's, [delete.go](../../../internal/formats/composer/delete.go),
+[copy.go](../../../internal/formats/composer/copy.go): the version row follows its archive in the transaction that removes, restores or
+copies it; kit `TestR_COMPOSER_001_Conformance` (revision and copy checks), integration `composerlocal`; COMPOSER-4 a remote's stored
+version as a copy's source).
 
 - **Delete** moves the archive and the version row to the trash can (R-STOR-019); the documents leave the version out from the next
   revision. **Restore** brings both back unchanged (the same `dist`, `reference` and `shasum`).
-- **Copy and move** (R-STOR-015) take the version row with its entry and the archive; into a local the address becomes
-  `<name>/<version>.zip` of the target with the same SHA-1 `reference`. A remote's stored version copied into a local keeps its entry but
+- **Copy and move** (R-STOR-015) take the version row with its entry, its dates (Q-COMPOSER-35) and the archive; into a local the address
+  becomes `<name>/<version>.zip` of the target with the same SHA-1 `reference`. A move leaves a tombstone in the source, so the version
+  cannot be moved back there. The target's checks are an upload's: its claim, the bound of 20,000 versions
+  (`composer_too_many_versions`) and R-COMPOSER-011's once (`composer_version_exists`); the audit event names `copiedFrom`. A remote's stored version copied into a local keeps its entry but
   for `dist`, which the local writes (a promotion of what a remote fetched).
 - A delete of the last version leaves the name answered `404`.
 
@@ -895,9 +913,10 @@ Acceptance criteria:
 ### R-COMPOSER-028 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (COMPOSER-2: the Bastion's facts, [bastion.go](../../../internal/formats/composer/bastion.go), the archives
-immutable, the declaration of no signature, [signatures.go](../../../internal/formats/composer/signatures.go), kit
-`TestR_COMPOSER_001_Conformance`; R-SIG-044's receipt attestation COMPOSER-3).
+Status: **Built** (COMPOSER-2: the Bastion's facts, [bastion.go](../../../internal/formats/composer/bastion.go), the archives
+immutable; COMPOSER-3: the declaration of no signature with the receipt attestation of every archive,
+[signatures.go](../../../internal/formats/composer/signatures.go), R-SIG-044's and R-SIG-063's rows; kit
+`TestR_COMPOSER_001_Conformance`).
 
 - **Signatures** (R-SIG-022): the format declares none. Neither Packagist nor Composer knows a signature of a package; Composer checks a
   `dist` against its `shasum`, which is no signature. R-SIG-002's row is made with this page. `Attests` "every archive": Quader's receipt
@@ -909,7 +928,7 @@ immutable, the declaration of no signature, [signatures.go](../../../internal/fo
 
 Acceptance criteria:
 
-- Kit: the signature declaration and the Bastion facts.
+- Kit: the signature declaration, the attestation's subjects, no gate, and the Bastion facts.
 
 ## Tests
 
@@ -917,7 +936,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Partly built** (each package lands its own cases; COMPOSER-2: the kit, the unit tests of the format and integration
-`composerlocal` for R-COMPOSER-002 to R-COMPOSER-011, about 4 s).
+`composerlocal` for R-COMPOSER-002 to R-COMPOSER-011, about 4 s; COMPOSER-3: R-COMPOSER-011 to R-COMPOSER-013 in `composerlocal`, 2.8 s
+measured, archives of 300 to 400 bytes).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1469,6 +1489,20 @@ is an empty segment, and the catalog refuses the format's facts. Composer posts 
 | (b) The Bastion's body routes accept a trailing slash | Packagist's spelling | A change of the Bastion's interface for one spelling |
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-002, R-COMPOSER-021.
+
+### Q-COMPOSER-35 · A copy keeps the version's dates
+
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Context: a version's entry carries `time` and `published-time` (R-COMPOSER-005); a copy or move (R-STOR-015) stores the version in a second
+repository. Composer orders nothing by these dates; `composer outdated` and the screens show them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The target's row keeps the source's entry and dates, the audit event names `copiedFrom` (chosen) | A promoted version is the same release in every repository; one `composer.lock` reads the same entry through either | When it reached the target is read in the audit log, not in the entry |
+| (b) The target's `published-time` is the copy's second | The entry says when the target got it | The same version shows two release dates; a promotion looks like a new release |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-013.
 
 ## What this does not cover
 

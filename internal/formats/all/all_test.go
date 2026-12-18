@@ -273,9 +273,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"rpm": nil,
 		// A .crate: Cargo checks it against the cksum of its index line (formats/cargo.md R-CARGO-002).
 		"cargo": {"cargo.crate.get"},
-		// Composer checks an archive against the shasum of its dist (formats/composer.md R-COMPOSER-006); the row of R-STOR-071 is package
-		// COMPOSER-3's, and no route declares the check until then.
-		"composer": nil,
+		// A local's archive: Composer checks it against the shasum of its dist; a remote's archive declares nothing, since a
+		// version-control host's dist names no shasum (formats/composer.md R-COMPOSER-006, Q-COMPOSER-21).
+		"composer": {"composer.archive.get"},
 		// Bundler checks a .gem against the checksum of its info line; the route declares it with the signed link's row (formats/rubygems.md
 		// R-GEMS-002, package GEMS-5).
 		"rubygems": nil,

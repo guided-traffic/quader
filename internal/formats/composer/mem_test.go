@@ -15,11 +15,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// twin is the in-memory twin of the data port: the version rows in the order of their uploads and the published events.
+// twin is the in-memory twin of the data port: the version rows in the order of their uploads, the published events and the abandoned
+// marks with their metadata_changed events.
 type twin struct {
 	mu        sync.Mutex
 	versions  []rows.Version
 	published []rows.Published
+	abandoned map[rows.PackageKey]rows.Abandoned
+	changes   []string
 }
 
 var _ Store = (*twin)(nil)
@@ -91,6 +94,88 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	t.published = append(t.published, p)
 	return nil
 }
+
+func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, name, normalized, state string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(repoID, name, normalized)
+	if i < 0 || t.versions[i].State == rows.StateDeleted {
+		return false, nil
+	}
+	t.versions[i].State = state
+	return true, nil
+}
+
+func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, repoID int64, name, normalized string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(repoID, name, normalized)
+	if i < 0 || t.versions[i].State != rows.StateTrashed {
+		return false, nil
+	}
+	t.versions[i].State = rows.StateLive
+	return true, nil
+}
+
+func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepo, toRepo int64, name, normalized string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.find(fromRepo, name, normalized)
+	if i < 0 || t.versions[i].State != rows.StateLive {
+		return false, nil
+	}
+	if t.find(toRepo, name, normalized) >= 0 {
+		return false, fmt.Errorf("twin: %s %s is in repository %d", name, normalized, toRepo)
+	}
+	v := t.versions[i]
+	v.RepoID = toRepo
+	t.versions = append(t.versions, v)
+	return true, nil
+}
+
+func (t *twin) Abandoned(_ context.Context, _ formats.Tx, repoID int64, name string) (rows.Abandoned, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	a, ok := t.abandoned[rows.PackageKey{RepoID: repoID, Name: name}]
+	return a, ok, nil
+}
+
+func (t *twin) SetAbandoned(_ context.Context, _ formats.Tx, repoID int64, _, name string, a *rows.Abandoned, _ string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := rows.PackageKey{RepoID: repoID, Name: name}
+	held, ok := t.abandoned[k]
+	switch {
+	case a == nil && !ok, a != nil && ok && held.Replacement == a.Replacement:
+		return false, nil
+	case a == nil:
+		delete(t.abandoned, k)
+		t.changes = append(t.changes, "undeprecate "+name)
+	default:
+		if t.abandoned == nil {
+			t.abandoned = map[rows.PackageKey]rows.Abandoned{}
+		}
+		t.abandoned[k] = *a
+		t.changes = append(t.changes, "deprecate "+name+" "+a.Replacement)
+	}
+	return true, nil
+}
+
+func (t *twin) AbandonedOf(_ context.Context, keys []rows.PackageKey) (map[rows.PackageKey]rows.Abandoned, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[rows.PackageKey]rows.Abandoned{}
+	for _, k := range keys {
+		if a, ok := t.abandoned[k]; ok {
+			out[k] = a
+		}
+	}
+	return out, nil
+}
+
+// ViewAbandoned is the PostgreSQL port's join of the abandoned marks with the platform's versions, which the twin does not hold: the
+// unit tests read Describe and the documents, the integration tier the package list's filter.
+func (t *twin) ViewAbandoned(context.Context, []string, int) ([]int64, error) { return nil, nil }
 
 // proceedResolver lets every first version through the shadowing check.
 type proceedResolver struct{ formattest.Resolver }

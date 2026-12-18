@@ -283,21 +283,35 @@ func repeated(o outcome, row rows.Version, base string) outcome {
 	return outcome{name: o.name, version: row.Version, dist: localDist(base, o.name, row.Version, row.SHA1), repeat: true}
 }
 
-// admissible applies R-COMPOSER-011 to the archive a of a version before an upload stores it: a version the repository never took
+// admit applies R-COMPOSER-011 to the archive a of a version before an upload or a copy stores it: a version the repository never took
 // passes; a live one with the same bytes is a repeat, returned with its row; a live one with other bytes, one in the trash and a
-// tombstone are 409.
+// tombstone are 409, the tombstone of the same bytes naming the trash can, from which alone a deleted version comes back
+// (R-COMPOSER-013).
 func (a *archived) admit(ctx context.Context, st Store, tx formats.Tx, repoID int64) (repeat bool, row rows.Version, err error) {
-	row, found, err := st.Version(ctx, tx, repoID, a.name, a.normalized)
+	return admitVersion(ctx, st, tx, repoID, a.name, a.normalized, a.sha256)
+}
+
+// admitVersion is admit for the version normalized of name with an archive of the SHA-256 sum.
+func admitVersion(ctx context.Context, st Store, tx formats.Tx, repoID int64, name, normalized string, sum [32]byte) (bool, rows.Version, error) {
+	row, found, err := st.Version(ctx, tx, repoID, name, normalized)
 	switch {
 	case err != nil || !found:
 		return false, rows.Version{}, err
-	case row.State == rows.StateLive && row.SHA256 == a.sha256:
+	case row.State == rows.StateLive && row.SHA256 == sum:
 		return true, row, nil
 	case row.State == rows.StateLive:
-		return false, rows.Version{}, versionExists(a.name, row.Version)
+		return false, rows.Version{}, versionExists(name, row.Version)
+	case row.State == rows.StateTrashed:
+		return false, rows.Version{}, errs.E(errs.Conflict, errs.CodeComposerVersionExists,
+			name+" "+row.Version+" is in the trash can; a version is uploaded once. Restore it from the trash can, or upload a new version.")
+	case row.SHA256 == sum:
+		return false, rows.Version{}, errs.E(errs.Conflict, errs.CodeComposerVersionExists,
+			name+" "+row.Version+" was deleted with this archive, and an upload restores nothing: a deleted version comes back only from "+
+				"the trash can while it holds it. Upload a new version.")
 	}
 	return false, rows.Version{}, errs.E(errs.Conflict, errs.CodeComposerVersionExists,
-		a.name+" "+row.Version+" was stored and is in the trash or deleted; a version is uploaded once. Restore it, or upload a new version.")
+		name+" "+row.Version+" was deleted, and a version is uploaded once: every composer.lock that pinned it names the deleted "+
+			"archive's shasum. Upload a new version.")
 }
 
 func versionExists(name, v string) error {

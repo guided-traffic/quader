@@ -1,6 +1,7 @@
 // Package composer is the data port of the Composer format (Q-ARCH-193, formats/composer.md R-COMPOSER-005, R-COMPOSER-009,
-// R-COMPOSER-011): the statements on composer_versions (internal/meta/postgres/queries/composer.sql, migration 00312) behind the Store
-// interface that internal/formats/composer declares, and the event package.published of an upload. The format runs no SQL; this package
+// R-COMPOSER-011 to R-COMPOSER-013): the statements on composer_versions and composer_abandoned (internal/meta/postgres/queries/composer.sql,
+// migrations 00312 and 00314) behind the Store interface that internal/formats/composer declares, the event package.published of an
+// upload or a copy and package.metadata_changed of an abandoned mark. The format runs no SQL; this package
 // holds it, and the composition root binds one value per replica. The values that cross it are those of internal/formats/composer/rows,
 // a leaf.
 package composer
@@ -19,13 +20,14 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The table is data (R-BAK-004): a restore brings back the versions' rows with their items, so that the documents list what the
-// restored items hold and a version stays taken across a restore (R-COMPOSER-011).
+// The tables are data (R-BAK-004): a restore brings back the versions' rows with their items, so that the documents list what the
+// restored items hold and a version stays taken across a restore (R-COMPOSER-011), and the packages' abandoned marks (R-COMPOSER-012).
 //
 // A table registered twice panics at start-up, so the registration lives here and nowhere else. This package is linked by the
 // composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
 func init() {
 	tables.Register("composer_versions", tables.Data, tables.Options{})
+	tables.Register("composer_abandoned", tables.Data, tables.Options{})
 }
 
 // Options configure [New].
@@ -156,7 +158,7 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	}
 	details := audit.Published{
 		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)}, Format: "composer",
-		Unit: in.Name,
+		Unit: in.Name, CopiedFrom: in.CopiedFrom,
 	}
 	details.Guards(in.Claim, in.ShadowUndetermined)
 	raw, err := details.Data()
@@ -178,6 +180,115 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		return err
 	}
 	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in.RepoKey, in.Name, in.Actor, raw))
+}
+
+// RemoveVersion implements the port.
+func (s *Store) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64, name, normalized, state string) (bool, error) {
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.ComposerRemoveVersion(ctx, q.ComposerRemoveVersionParams{State: state, RepoID: repoID, Name: name, VersionNormalized: normalized})
+		return err
+	})
+	return n > 0, err
+}
+
+// RestoreVersion implements the port.
+func (s *Store) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, name, normalized string) (bool, error) {
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.ComposerRestoreVersion(ctx, q.ComposerRestoreVersionParams{RepoID: repoID, Name: name, VersionNormalized: normalized})
+		return err
+	})
+	return n > 0, err
+}
+
+// CopyVersion implements the port.
+func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, fromRepo, toRepo int64, name, normalized string) (bool, error) {
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.ComposerCopyVersion(ctx, q.ComposerCopyVersionParams{ToRepoID: toRepo, FromRepoID: fromRepo, Name: name, VersionNormalized: normalized})
+		return err
+	})
+	return n > 0, err
+}
+
+// Abandoned implements the port.
+func (s *Store) Abandoned(ctx context.Context, tx meta.Tx, repoID int64, name string) (rows.Abandoned, bool, error) {
+	var out rows.Abandoned
+	found := false
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.Abandoned{}, false
+		rs, err := qs.ComposerAbandoned(ctx, q.ComposerAbandonedParams{RepoID: repoID, Name: name})
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		out, found = rows.Abandoned{Replacement: rs[0].Replacement, By: rs[0].AbandonedBy}, true
+		return nil
+	})
+	return out, found, err
+}
+
+// SetAbandoned implements the port: package.metadata_changed with the change deprecate or undeprecate, the package and no version, and
+// the replacement as alternatePackage where there is one (operations-and-observability.md, R-API-085).
+func (s *Store) SetAbandoned(ctx context.Context, tx meta.Tx, repoID int64, repoKey, name string, a *rows.Abandoned, actor string) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	details := map[string]any{"package": name, "change": audit.ChangeUndeprecate}
+	var n int64
+	if a == nil {
+		n, err = qs.ComposerClearAbandoned(ctx, q.ComposerClearAbandonedParams{RepoID: repoID, Name: name})
+	} else {
+		details["change"] = audit.ChangeDeprecate
+		if a.Replacement != "" {
+			details["alternatePackage"] = map[string]any{"name": a.Replacement}
+		}
+		n, err = qs.ComposerSetAbandoned(ctx, q.ComposerSetAbandonedParams{
+			RepoID: repoID, Name: name, Replacement: a.Replacement, AbandonedBy: a.By,
+		})
+	}
+	if err != nil || n == 0 {
+		return false, err
+	}
+	if s.o.Recorder == nil {
+		return true, nil
+	}
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, repoKey, name, actor, raw))
+}
+
+// AbandonedOf implements the port.
+func (s *Store) AbandonedOf(ctx context.Context, keys []rows.PackageKey) (map[rows.PackageKey]rows.Abandoned, error) {
+	out := map[rows.PackageKey]rows.Abandoned{}
+	if len(keys) == 0 {
+		return out, nil
+	}
+	p := q.ComposerAbandonedOfParams{RepoIds: make([]int64, len(keys)), Names: make([]string, len(keys))}
+	for i, k := range keys {
+		p.RepoIds[i], p.Names[i] = k.RepoID, k.Name
+	}
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.ComposerAbandonedOf(ctx, p)
+		for _, r := range rs {
+			out[rows.PackageKey{RepoID: r.RepoID, Name: r.Name}] = rows.Abandoned{Replacement: r.Replacement}
+		}
+		return err
+	})
+	return out, err
+}
+
+// ViewAbandoned implements the port.
+func (s *Store) ViewAbandoned(ctx context.Context, repos []string, limit int) ([]int64, error) {
+	var out []int64
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.ComposerViewAbandoned(ctx, q.ComposerViewAbandonedParams{Repos: repos, RowLimit: int32(min(max(limit, 0), 1<<20))}) //nolint:gosec // bounded above
+		return err
+	})
+	return out, err
 }
 
 func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details []byte) audit.Event {

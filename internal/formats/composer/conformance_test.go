@@ -11,8 +11,9 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-COMPOSER-001, R-COMPOSER-002): an upload goes through its route into the
-// in-memory twin of the data port and is read back through the package's documents and the archive. The class remote joins with package
-// COMPOSER-4, the class virtual with COMPOSER-8, the deletion with COMPOSER-3, the view's facts with COMPOSER-7.
+// in-memory twin of the data port and is read back through the package's documents and the archive; a removal, a restore and a copy
+// keep the rows in step (R-COMPOSER-013). The class remote joins with package COMPOSER-4, the class virtual with COMPOSER-8, the view's
+// facts with COMPOSER-7.
 func conformance() formattest.Fixture {
 	hello := composertest.Spec{Name: "acme/hello", Description: "Says hello."}
 	other := composertest.Spec{Name: "acme/other"}
@@ -30,6 +31,17 @@ func conformance() formattest.Fixture {
 		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
 	}
 	held := seed(stored(hello, "1.0.0"), stored(hello, "v1.1.0-beta.1"))
+	// remove removes files as the item store does, for a reason: "delete", "trash" (R-COMPOSER-013).
+	remove := func(reason string, paths ...string) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			rq, err := h.NewRequest(ctx, http.MethodGet, paths[0], nil)
+			if err != nil {
+				return err
+			}
+			return h.Remove(ctx, rq, reason, paths...)
+		}
+	}
+	archive := "acme/hello/1.0.0.zip"
 	versions := []string{"0.1.0", "1.0.0-alpha1", "1.0.0-beta.2", "1.0.0-RC1", "1.0.0", "v1.0.1", "2.0.0.0"}
 	return formattest.Fixture{
 		Host: hostOptions,
@@ -78,9 +90,16 @@ func conformance() formattest.Fixture {
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version (OnCommit)", Package: "acme/hello", Do: do(stored(hello, "1.0.0"))},
 			{Name: "a second version (OnCommit)", Package: "acme/hello", Seed: stored(hello, "1.0.0"), Do: do(stored(hello, "1.1.0"))},
+			{Name: "the deletion of a version (OnItemsRemoved)", Package: "acme/hello", Seed: held, Do: remove("delete", archive)},
+			{Name: "a version to the trash (OnItemsRemoved)", Package: "acme/hello", Seed: held, Do: remove("trash", archive)},
+			{
+				Name: "the restore of a version from the trash (OnItemsRestored)", Package: "acme/hello",
+				Seed: seed(held, func(h *formattest.Host) error { return remove("trash", archive)(context.Background(), h) }),
+				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, archive) },
+			},
 		},
-		NoRevision: map[string]string{
-			"OnItemsRemoved": "the deletion of a version is package COMPOSER-3's (formats/composer.md R-COMPOSER-013)",
+		GateCases: []formattest.GateCase{
+			{Name: "an archive is attested and judged by no gate", Seed: held, Path: archive, Want: formats.GateNone, Attested: true},
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme/hello", Prereleases: []string{"1.0.0-alpha1", "1.0.0-beta.2", "1.0.0-RC1"},

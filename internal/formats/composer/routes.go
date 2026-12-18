@@ -178,6 +178,18 @@ func matchAdvisories(escaped string) (formats.Params, bool) {
 	return formats.Params{}, strings.TrimPrefix(escaped, "/") == pathAdvisories
 }
 
+// archiveClientDigest declares that Composer checks a local version's archive against the shasum of its dist entry, so that the route may
+// hand a download to a signed link of the object store (R-COMPOSER-006, storage.md R-STOR-071, the format's row there). A remote's
+// archive (routeDist) declares nothing: a version-control host's dist names no shasum until Quader stores the archive (Q-COMPOSER-21).
+var archiveClientDigest = formats.ClientDigest{
+	Checks:  true,
+	Against: "the shasum of the version's dist entry, the archive's SHA-1, which a local's dist always names",
+	Evidence: `Composer compares the SHA-1 of every downloaded archive with a non-empty dist shasum and refuses it ("The checksum ` +
+		`verification of the file failed", src/Composer/Downloader/FileDownloader.php of Composer 2.11.4), follows a redirect itself ` +
+		"and drops Authorization and Cookie when it leaves the origin (AuthHelper::stripCredentialHeadersOnRedirect, in CurlDownloader " +
+		"and RemoteFilesystem), sending only the new origin's own credentials (formats/composer.md R-COMPOSER-006)",
+}
+
 func (f *Format) buildRoutes() []formats.Route {
 	const read, deploy = formats.ActionRead, formats.ActionDeploy
 	archives := []string{"acme/hello/1.0.0.zip", "acme/hello/v2.1.0-beta.1.zip", "p2/x/1.0.0.zip", "dist/acme/1.0.0.zip"}
@@ -194,7 +206,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeArchive, Method: http.MethodGet, Template: "/{vendor}/{package}/{version}.zip", Action: read, Kind: formats.Download,
-			Examples: archives, Match: matchArchive, PackageParam: paramName, Handler: f.handleArchive,
+			Examples: archives, Match: matchArchive, PackageParam: paramName, ClientDigest: archiveClientDigest, Handler: f.handleArchive,
 		},
 		{
 			Name: routeUpload, Method: http.MethodPut, Template: "/{vendor}/{package}/{version}.zip", Action: deploy, Kind: formats.Upload,

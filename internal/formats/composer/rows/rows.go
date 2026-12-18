@@ -1,5 +1,5 @@
 // Package rows holds the values that cross the Composer format's data port (formats/composer.md R-COMPOSER-005, R-COMPOSER-009,
-// R-COMPOSER-011): the format (internal/formats/composer) and its data port (internal/formatdata/composer) both import it, and it imports
+// R-COMPOSER-011 to R-COMPOSER-013): the format (internal/formats/composer) and its data port (internal/formatdata/composer) both import it, and it imports
 // nothing of either. It is a leaf.
 package rows
 
@@ -37,8 +37,8 @@ type Version struct {
 	PublishedAt time.Time
 }
 
-// Published is the event package.published of an upload: the version, its archive, and for a first version what the claim and the
-// shadowing check decided (audit.PublishGuards, R-REPO-048).
+// Published is the event package.published of an upload or a copy: the version, its archive, and for a first version what the claim
+// and the shadowing check decided (audit.PublishGuards, R-REPO-048).
 type Published struct {
 	RepoKey, Name, Version, Path string
 	SHA256                       [32]byte
@@ -47,6 +47,8 @@ type Published struct {
 	Actor string
 	// Claim is the auto claim's outcome of a first version, "" for a later one.
 	Claim string
+	// CopiedFrom is the source repository (<project>/<key>) of a version a copy stored, "" for an upload (R-COMPOSER-013).
+	CopiedFrom string
 	// ShadowUndetermined says that the shadowing check of a first version could not ask every remote member.
 	ShadowUndetermined bool
 	// Shadowed are the virtual repositories and remote members whose name the first version shadows on the strength of manage.
@@ -55,3 +57,17 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member that serves the name a first version shadows (R-REPO-048).
 type ShadowPair struct{ Virtual, Remote string }
+
+// Abandoned is a package's abandoned mark (R-COMPOSER-012): Composer's abandoned, the platform's deprecation of the whole package.
+type Abandoned struct {
+	// Replacement is the package to use instead, in lower case; "" for abandoned without one (Composer's abandoned: true).
+	Replacement string
+	// By is the id of the principal who set it.
+	By string
+}
+
+// PackageKey names a package of a repository.
+type PackageKey struct {
+	RepoID int64
+	Name   string
+}
