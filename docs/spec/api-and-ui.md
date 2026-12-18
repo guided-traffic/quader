@@ -43790,6 +43790,27 @@ Context: `refusedKeysReason` is the server's English sentence (Q-API-612); the f
 
 **Choice:** (a). The set's form refuses such a key in each of its three fields alike. **Applied in the spec:** R-UI-086.
 
+### Q-UI-2376 · settle of the renders ends its quiet only when no timer of the page is due soon
+
+Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
+objects. Built: `settle` of [settle.ts](../../web/e2e/renders/settle.ts); the case "settle waits for a timer of a chain that a starved
+page runs late" of [requests.spec.ts](../../web/e2e/renders/requests.spec.ts) (Chromium, Firefox and WebKit, about 3 s each).
+
+Context: `settle` ends after 400 ms without a call begun or open, counted by the test's clock. In CI run 50170593259 its case of a
+chain of twenty calls, each 100 ms after the answer before, ended after 15 of them in Firefox: a look of `settle` waits for the page's
+thread, and on a loaded runner the page was starved, so a timer that the chain set between two calls ran late, or was set late, after a
+look that found no call begun and none open, while the 400 ms had passed. A page that starves its thread twice for 700 ms reproduces it:
+the old `settle` ended there in 10 of 10 runs in each of the three engines.
+
+| Option | For | Against |
+|---|---|---|
+| (a) After the 400 ms, wait on while a timer of the document is due within 500 ms (`SOON_MS`) or overdue, or an idle callback waits; what it begins is waited for as any call (chosen) | The rule the frames' wait of `settleAct` already has; no threshold of the runner's speed | A page whose timer repeats faster than every 500 ms never ends its quiet and is taken after 15 s; the app's fastest poll is 3 s |
+| (b) Count the quiet only from a look that came back quickly | The quiet would be the page's own time | "Quickly" is a threshold a loaded runner moves; a timer set after the look is still not seen |
+| (c) A longer quiet | One number | Every wait of every picture pays it, and a long enough starvation still beats it |
+
+**Choice:** (a). **Applied in the spec:** none; [build-and-test.md](../developer/build-and-test.md#a-timer-a-starved-page-runs-late)
+describes it.
+
 ## What this does not cover
 
 ### H-4090 · The roles of a list shown as cards are measured in Chromium only

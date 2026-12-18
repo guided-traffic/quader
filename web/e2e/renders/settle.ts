@@ -4,11 +4,16 @@ import { isHeld } from './routes';
 
 /**
  * Waits until the screen stands still: the document loaded, the app's first navigation ended (its spinner of the first paint,
- * `.quader-boot`, gone), no finite animation running and no call of the app's API open for 400 ms after both (at most 15 s: a screen
- * that polls never gets there and is taken as it is), the fonts loaded and every finite animation finished. It looks every 100 ms; on
- * a page that watches its calls (watchCalls of requests.ts) a call that began since the last look counts as open, also one answered
- * before it. The renders (render.spec.ts) and the documentation's screenshots (docs-shots.spec.ts) take their pictures of a screen that
- * stands still.
+ * `.quader-boot`, gone), no finite animation running and no call of the app's API open for 400 ms after both, and then no timer of the
+ * document due within SOON_MS and no idle callback waiting (at most 15 s: a screen that polls never gets there and is taken as it is),
+ * the fonts loaded and every finite animation finished. It looks every 100 ms; on a page that watches its calls (watchCalls of
+ * requests.ts) a call that began since the last look counts as open, also one answered before it. The renders (render.spec.ts) and the
+ * documentation's screenshots (docs-shots.spec.ts) take their pictures of a screen that stands still.
+ *
+ * The 400 ms pass by the test's clock, also while the page is starved and its look waits: a timer a chain of calls set between two of
+ * them ran late, or was set late, after a look that found no call begun and none open, and the wait ended 5 calls before the chain did
+ * (CI run 50170593259 in Firefox; requests.spec.ts starves its page twice). So a timer due soon, or overdue, holds the quiet's end, as
+ * it holds the frames' wait of `settleAct`; what it begins is waited for as any call.
  *
  * A running animation ends before the quiet begins, so what its end begins (a dialog that loads once it stands) falls into the quiet
  * and is waited for. Asked only after the quiet, a fade of 1 s outlasted it and the call its end began was open when the wait ended
@@ -32,7 +37,7 @@ export async function settle(page: Page): Promise<void> {
   let quietSince = start;
   // The calls the page's document began, as watchCalls counts them in the page: a call answered between two looks is open at
   // neither, and a chain of calls 100 ms apart ended the quiet after the sixth of eight (requests.spec.ts).
-  let begun = (await page.evaluate(look).catch(() => null))?.begun;
+  let begun = (await page.evaluate(look, SOON_MS).catch(() => null))?.begun;
   // Why the last look was not quiet, and whether the quiet was reached.
   let why = '';
   let still = false;
@@ -41,7 +46,7 @@ export async function settle(page: Page): Promise<void> {
     // A call a walk holds open to picture a load (R-UI-217) is not waited for, nor is the first paint while one is held (the walk of the
     // boot holds the session's read to picture it). A held call begins once, and is waited for as open by neither count.
     const held = [...pending].some((r) => isHeld(r));
-    const seen = await page.evaluate(look).catch(() => null);
+    const seen = await page.evaluate(look, SOON_MS).catch(() => null);
     const booting = !held && (seen === null || seen.booting);
     const began = seen !== null && seen.begun !== begun;
     const animating = seen !== null && seen.animating;
@@ -59,6 +64,10 @@ export async function settle(page: Page): Promise<void> {
         .filter((w) => w !== '')
         .join('; ');
     } else if (Date.now() - quietSince >= 400) {
+      if (seen !== null && seen.timer) {
+        why = 'a timer is due';
+        continue;
+      }
       still = true;
       break;
     }
@@ -72,7 +81,7 @@ export async function settle(page: Page): Promise<void> {
 
 /**
  * How far ahead a timer counts as one that may still begin a call `settle` would wait for: its quiet of 400 ms and the 100 ms between
- * its looks.
+ * its looks. `settle` itself ends its quiet only once no timer is due within it.
  */
 export const SOON_MS = 500;
 
@@ -241,14 +250,18 @@ export function debug(line: string): void {
 }
 
 /**
- * What `settle` reads at each look (run in the page): whether the first paint shows, whether a finite animation runs, and the calls the
- * page's document began, as callsBegun of requests.ts counts them (undefined on a page that does not watch them).
+ * What `settle` reads at each look (run in the page): whether the first paint shows, whether a finite animation runs, the calls the
+ * page's document began, as callsBegun of requests.ts counts them (undefined on a page that does not watch them), and whether a timer
+ * of the document is due within `soon` ms, or overdue, or an idle callback waits (false on a page that does not watch them).
  */
-function look(): { booting: boolean; animating: boolean; begun: number | undefined } {
+function look(soon: number): { booting: boolean; animating: boolean; begun: number | undefined; timer: boolean } {
+  const watched = (window as unknown as { __renders?: Watched }).__renders;
+  const now = performance.now();
   return {
     booting: document.querySelector('.quader-boot') !== null,
     animating: document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity),
-    begun: (window as unknown as { __renders?: { begun: number } }).__renders?.begun,
+    begun: watched?.begun,
+    timer: watched !== undefined && (watched.idle.size > 0 || [...watched.timers.values()].some((due) => due - now <= soon)),
   };
 }
 

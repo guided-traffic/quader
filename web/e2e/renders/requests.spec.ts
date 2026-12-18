@@ -131,6 +131,14 @@ const loads: Record<string, string> = {
   // Begins twenty calls, each 100 ms after the answer before it: one look of settle in 100 ms finds few of them open.
   twenty: `const next = (n) => fetch('/api/fast').then((r) => r.text()).then(() => { out.textContent = String(n);
     if (n < 20) setTimeout(() => next(n + 1), 100); }); next(1);`,
+  // Begins five calls and starves the page's thread twice for 700 ms, 300 ms after an answer, when a look of settle has seen its call
+  // begin (a loaded runner starves the browser so): after the second answer, while the timer of the third call waits, which then runs
+  // 600 ms late; after the third answer, before the page sets the timer of the fourth call, due 250 ms after the page is free again.
+  starved: `const busy = () => { const end = performance.now() + 700; while (performance.now() < end); };
+    const next = (n) => fetch('/api/fast').then((r) => r.text()).then(() => { out.textContent = String(n);
+      if (n === 2) { setTimeout(() => next(3), 400); setTimeout(busy, 300); }
+      if (n === 3) setTimeout(() => { busy(); setTimeout(() => next(4), 250); }, 300);
+      if (n === 1 || n === 4) setTimeout(() => next(n + 1), 250); }); next(1);`,
   // Loads its view's module, which arrives after 300 ms and begins its call, as the app's first navigation does.
   module: `import('/module.js?' + Date.now());`,
   // Fades in for 1 s, longer than settle's quiet of 400 ms, and begins a call answered after 200 ms once the fade has ended.
@@ -447,6 +455,16 @@ test('settle waits for every call of a chain, also one answered between two of i
   await page.goto(`${base}/load/twenty`);
   await settle(page);
   await expect(page.locator('#out')).toHaveText('20', { timeout: 1 });
+});
+
+// A timer a chain sets between two calls is due within settle's quiet, but a starved page runs it late: the look that waited for the
+// page found no call begun and none open, and the quiet had passed by the test's clock. A timer due within SOON_MS holds the quiet's
+// end (CI run 50170593259 in Firefox: 15 of 20 calls of the chain above had run).
+test('settle waits for a timer of a chain that a starved page runs late', async ({ context }) => {
+  const page = await watchedPage(context);
+  await page.goto(`${base}/load/starved`);
+  await settle(page);
+  await expect(page.locator('#out')).toHaveText('5', { timeout: 1 });
 });
 
 // A fade of 1 s outlasts settle's quiet of 400 ms: it ends before the quiet begins, so the call its end begins falls into the quiet

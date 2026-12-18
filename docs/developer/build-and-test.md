@@ -817,6 +817,39 @@ The longer chain costs time. Seconds of the case, 30 runs in each engine one aft
 
 About 3.7 s of case time more, about 2 s of the job `UI layout checks (fixtures and dialog states)` with its two workers (derived).
 
+#### A timer a starved page runs late
+
+The case of the chain of twenty calls ended after 15 of them once more, in Firefox (CI run 50170593259). The quiet of `settle` passes by
+the test's clock, and each look waits for the page's thread: on a loaded runner the page was starved, so a timer the chain set between
+two calls ran late, or was set late, after a look that found no call begun and none open, while the 400 ms had passed. Since then the
+quiet ends only when no timer of the document is due within `SOON_MS` (500 ms) or overdue and no idle callback waits, as the frames'
+wait of `settleAct` asks; what the timer begins is waited for as any call
+([Q-UI-2376](../spec/api-and-ui.md#q-ui-2376--settle-of-the-renders-ends-its-quiet-only-when-no-timer-of-the-page-is-due-soon)).
+
+```mermaid
+flowchart LR
+  look["look every 100 ms"] -->|"call began or open,<br/>first paint, animation"| reset["quiet from now"]
+  look -->|"400 ms quiet"| timer{"timer due within 500 ms,<br/>overdue, or idle callback?"}
+  timer -->|yes| look
+  timer -->|no| still["fonts, finite animations:<br/>the screen stands still"]
+```
+
+The case "settle waits for a timer of a chain that a starved page runs late" (`/load/starved` of `requests.spec.ts`) starves its page
+twice for 700 ms, each 300 ms after an answer, when a look has seen that call begin: once while the next call's timer waits, which then
+runs 600 ms late, and once before the page sets the next call's timer. Runs of the case on
+the development machine:
+
+| Engine | Old `settle` | New | New, beside a render pass of every screen (a load of 20 to 36), mean |
+|---|---|---|---|
+| Chromium | ended early in 10 of 10 | passed 10 of 10 | passed 30 of 30, 3.4 s |
+| Firefox | ended early in 10 of 10 | passed 10 of 10 | passed 30 of 30, 4.4 s |
+| WebKit | ended early in 10 of 10 | passed 10 of 10 | passed 30 of 30, 3.6 s |
+
+The case of the twenty calls passed 30 of 30 in each engine beside it. The new case adds about 11 s of case time, about 6 s of the job
+`UI layout checks (fixtures and dialog states)` with its two workers (derived). In the narrow renders of every screen with the new
+`settle` (390 px: 6,445 pictures in English, 4,493 in German) no wait ran out its 15 s: the logs name no `settle: … after 15 s`. The app
+polls every 3 s at the fastest, so a poll's timer holds a wait at most until it has run.
+
 #### The tests of the CI scripts
 
 `internal/tools/ciworkflows` ran its scripts against git repositories of its own and paid for the processes, not for what it checked
