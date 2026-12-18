@@ -9,36 +9,38 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 **Resume here.** The session of 2026-12-17 ended at about 23:10; the next one started at 23:20 the same night ("mach bitte bei
 docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mode. Item 8's new registries and the UI fixes:
 
-- **Landed:** chain 6 (UI-8, HELM-P under the name HELM-PRESET, CARGO-9, APK-8; v0.338.0), chain 7 (RPM-11, CONDA-11; v0.339.0),
-  chain 8 (RPM-12 and APK-10, the e2e sets `rpm` and `apk`, whose first CI legs passed in 7.2 and 6.7 minutes; FIX-2; v0.339.1) and
-  chain 9 (CONDA-12: conda's creation flows, `refusedKeys` in `GET /api/v1/formats`, the version page, the clients; RPM-9: several
-  ecosystems per format and an ecosystem per repository, ADR-714, Rocky Linux and AlmaLinux matched against their advisories, RPM's
-  version lines).
-- **Built, not landed (chain 10, stacked in `.claude/worktrees/landing` as `landing-chain10` on chain 9):** FIX-4 (three commits): a
-  conda version's shared depends once and only what each build adds (Q-CONDA-66, superseding Q-CONDA-64's depends), RPM's publish
-  example named for the chosen folder (Q-RPM-80), a test that every format refusing repository keys has its reason in the form's
-  languages. APK-6 (three commits): Alpine packages matched against Alpine's advisories in one ecosystem `Alpine` keyed
-  `<branch>/<origin>` (Q-APK-65), the remote index's origin (migration 00307, Q-APK-66), OpenWrt remotes unscanned with a sentence;
-  H-4162, H-4163 open.
-- **In work (builders):** FIX-3 in `.claude/worktrees/fix-3` (on `a55bd0584`: `settle` and a timer between two calls, the check
-  `sideways` naming a clipped element, a check of a stacked card's frame, Hugging Face's `private` from the anonymous read); APK-7 in
-  `.claude/worktrees/apk-7` (on chain 9's `f6fb79d33`: apk's signatures, the scheme `apkrsa`, the anchor `alpine-keys`; also the status
-  badge's signature column for apk, APK-6's open point); CONDA-14 in `.claude/worktrees/conda-14` (on chain 9's `7c54eb7fa`: H-4111, a
-  name-scoped caller makes a remote fetch and is served filtered, the owner's word of 2026-12-17).
-- **Next:** RPM-13; CONDA-13; CARGO-10. Then, from RPM-9's and RPM-12's reports: the import reading a record's `upstream` and `related`
-  as the CVEs KEV and EPSS join on (H-4158, small, the platform's); RPM's endpoint exposure as an index built and signed per endpoint
-  (R-RPM-029, H-4160, a package of its own); an RPM remote's form asking for the upstream's keys where the connection test finds a
-  `repomd.xml.asc` (H-4152). A UI fix still takes the next free slot. Into the next batch of findings:
-  `TestR_APK_006_..._TheIndexesFollowTheRowsAndTheKeys` asserts one build of two uploads without measuring that both came within
-  `apk.index_delay` (2 s); chain 7's gate met a second generation beside a load of 35, and the rerun passed.
-- **Next free identifiers:** ADR-717, Q-UI-2377, H-4168, migration 00308, Q-REPO-678, Q-ARCH-1353, Q-API-614, Q-RPM-87, Q-APK-73,
-  Q-CONDA-71, Q-CARGO-68, Q-VULN-391, Q-SIG-515, Q-HELM-43. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363, Q-REPO-672
-  (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11), Q-REPO-674,
-  H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10), ADR-713, H-4156,
-  H-4157 (CONDA-12), Q-RPM-85, Q-RPM-86, Q-VULN-388, Q-ARCH-1351, Q-ARCH-1352, Q-REPO-676, Q-API-613 (RPM-9), Q-CONDA-67, Q-RPM-81,
-  Q-UI-2372, Q-UI-2373 (FIX-4), Q-APK-67, Q-APK-68, Q-VULN-389, Q-VULN-390, ADR-715 (APK-6). Given out: Q-UI-2374 to Q-UI-2376,
-  H-4161 (FIX-3); Q-APK-69 to Q-APK-72, Q-SIG-512 to Q-SIG-514, H-4164, H-4165, ADR-716 (APK-7); Q-CONDA-68 to Q-CONDA-70,
-  Q-REPO-677, H-4166, H-4167 (CONDA-14).
+- **Landed:** chain 6 (UI-8, HELM-P under the name HELM-PRESET, CARGO-9, APK-8; v0.338.0), chain 7 (RPM-11, CONDA-11; v0.339.0), chain
+  8 (RPM-12 and APK-10, the e2e sets `rpm` and `apk`; FIX-2; v0.339.1), chain 9 (CONDA-12, RPM-9; v0.340.0, which the owner's
+  installation runs) and chain 10 (FIX-4: a conda version's shared depends once, RPM's publish example named for the folder,
+  Q-CONDA-66, Q-RPM-80; APK-6: Alpine's advisories in the ecosystem `Alpine`, Q-APK-65, migration 00307, H-4162, H-4163).
+- **Built, not landed (chain 11, stacked in `.claude/worktrees/landing2` as `landing-chain11` on chain 10):** APK-7 (apk's signatures,
+  the scheme `apk-rsa` with SHA-1 by Q-SIG-512 and H-4164, the anchor `alpine-keys`, the anchor bound 32 by Q-SIG-513, migration
+  00308; H-4165), CONDA-14 (a name-scoped caller makes a Conda remote fetch an index or shard and is served it filtered, Q-CONDA-68,
+  ADR-319 extended, H-4111 closed, H-4166; R-AUTHZ-005's sentence corrected by Q-AUTHZ-455), RPM-13 (RPM's rows on the developer and
+  security pages, H-4168; the lists of presets, remote formats, path-less formats and scanned formats made whole). Its gate runs once
+  chain 10's Semantic Release has passed.
+- **In work (builders):** FIX-3 in `.claude/worktrees/fix-3` (render harness: `settle` waits for a late timer, `sideways` names the
+  clipped element, the check `card-overflow`, Hugging Face's `private` from the anonymous read with an endpoint's door, ADR-709
+  amended; Q-UI-2374 to Q-UI-2376; sent back to rebase onto chain 11's APK-7 and to fix H-4161, the Signatures card head, before it
+  lands); CONDA-13 in `.claude/worktrees/conda-13` (the e2e set `conda`, port 8130, on kind); CARGO-10 in `.claude/worktrees/cargo-10`
+  (the e2e set `cargo`, port 8131; it waits for the kind cluster until CONDA-13's is gone, see §3).
+- **Next:** SIG-UK: the remotes' upstream keys of RPM and apk into the signature trust as Debian's are (`SignatureUpstreamKeys`), and
+  shipped anchors for the keys of the presets `rocky`, `almalinux` and `centos-stream` (H-4168, H-4165). CONDA-VN: a Conda virtual
+  over a remote for a name-scoped caller, whose member read is decided on the index path (`MemberUsableOn` in `virtual/engine.go`),
+  first a `condavirtual` case that shows today's behaviour (CONDA-14's builder, not verified). Then: the import reading a record's
+  `upstream` and `related` as the CVEs KEV and EPSS join on (H-4158); RPM's endpoint exposure (R-RPM-029, H-4160); an RPM remote's
+  form asking for the upstream's keys where the connection test finds a `repomd.xml.asc` (H-4152). A UI fix still takes the next free
+  slot; one kind cluster at a time. Into the next batch of findings: `TestR_APK_006_..._TheIndexesFollowTheRowsAndTheKeys` asserts one
+  build of two uploads without measuring that both came within `apk.index_delay` (2 s).
+- **Next free identifiers:** ADR-719, Q-UI-2377, H-4173, migration 00309, Q-REPO-678, Q-ARCH-1355, Q-API-614, Q-RPM-88, Q-APK-73,
+  Q-CONDA-74, Q-CARGO-71, Q-VULN-391, Q-SIG-515, Q-HELM-43, Q-AUTHZ-456. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
+  Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
+  Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
+  ADR-713, H-4156, H-4157 (CONDA-12), Q-RPM-85, Q-RPM-86, Q-VULN-388, Q-ARCH-1351, Q-ARCH-1352, Q-REPO-676, Q-API-613 (RPM-9),
+  Q-CONDA-67, Q-RPM-81, Q-UI-2372, Q-UI-2373 (FIX-4), Q-APK-67, Q-APK-68, Q-VULN-389, Q-VULN-390, ADR-715 (APK-6), Q-SIG-514, Q-APK-69
+  to Q-APK-72, ADR-716 (APK-7), Q-CONDA-69, Q-CONDA-70, Q-REPO-677, H-4167 (CONDA-14), Q-RPM-87 (RPM-13). Given out: Q-CONDA-71 to
+  Q-CONDA-73, H-4169, H-4170, Q-ARCH-1353, ADR-717 (CONDA-13); Q-CARGO-68 to Q-CARGO-70, H-4171, H-4172, Q-ARCH-1354, ADR-718
+  (CARGO-10).
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1017,6 +1019,13 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
    as before; only the sweep over all of them waits.
 ## 2 · Open work
 
+- **What APK-7, CONDA-14 and RPM-13 left** (their builders, 2026-12-18; landing with chain 11):
+  - APK-7: a package of an apk remote reads "Signed · signer not trusted" until an administrator adds an anchor (H-4165, SIG-UK in
+    §1); that state has no integration case, and the v3 fixture's signature block is spliced in by the test, not made by `apk`.
+  - CONDA-14: H-4166 accepted as documented (a caller who reads some names and may deploy others fills a remote's indexes on a remote
+    whose `cacheFillAction` is `deploy`); the virtual's name-scoped member is CONDA-VN in §1.
+  - RPM-13: H-4168 open (SIG-UK in §1); whether CentOS Stream signs its packages with the key of its metadata is not checked.
+
 - **What CONDA-12, FIX-4 and APK-6 left** (their builders, 2026-12-18):
   - CONDA-12: a new format with refused keys shows the server's English reason until `refusedKeyText` has its case (FIX-4 made it a
     test); the "Not checked" mark of a remote's unlisted file has no end-to-end case from a real remote (accepted: the property is
@@ -1209,6 +1218,17 @@ docs/projektplan/open.md weiter, unter „Resume here“") and runs in night mod
   restore partly from the main installation (`TestBastion_R_BAS_049_ColdAndWarmCache/volume`, "a path the npm clients filled over
   HTTP/1.1 reached another replica over HTTP/2 (R-BAS-033)", and `RoutingByPath`), while the bucket Bastion passed; green on the four
   runs before, and chain 5 changed no Bastion code. Both reruns passed: one red run each.
+- **Two kind clusters at once do not fit (2026-12-18, chain 10's gate):** `vulnapi` failed twice with the stack's own symptoms
+  (`TestR_VULN_020_TheFirstPageAtScale` 5,062 ms past the 5 s bound, then `TestR_VULN_020_Scatter` `authz_stale`; object-store probes
+  and the change-log poll timing out) while CONDA-13's and CARGO-10's kind clusters ran beside it. Measured in the Docker VM: 16 GiB,
+  the two clusters about 4 GiB each, swap full (40 kB free), memory pressure "full" 16 % over five minutes. With CARGO-10's cluster
+  deleted (6.2 GiB available) `vulnapi` passed. Since then e2e builders take the kind cluster one at a time. The same gate's
+  `renders-de` met a 503 `database_timeout` on `finding-dismiss` in the same stall (rerun passed), and its first integration run named
+  the areas without `./test/integration/…/`, the lander's slip.
+- **Chain 9's run (50214025505, 019a8674b, 2026-12-18):** every job passed; Semantic Release published v0.340.0, which the owner's
+  installation ran at about 05:30.
+- **Chain 8's run (50206809753, ec2a1f92a, 2026-12-18):** every job passed, the new legs `e2e (rpm)` in 7.2 and `e2e (apk)` in 6.7
+  minutes; Semantic Release published v0.339.1.
 - **Chain 9's gate (2026-12-18):** `coverage-links` failed: at the stacking of RPM-9 the lander resolved four conflicts of
   `docs/decisions.md` as index rows unseen, and one was ADR-714's hand-written section; restored before the push (APK-6's builder found
   the five dangling links). Since then each conflict there is read, and the headings of each picked version are compared with the
