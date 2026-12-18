@@ -15735,10 +15735,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-185 questions on [spec/authorization.md](spec/authorization.md).
+186 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 185 questions</summary>
+<summary>Q-AUTHZ: 186 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15927,6 +15927,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-451](spec/authorization.md#q-authz-451--a-group-is-explained-for-an-external-member-where-it-marks-its-members-external) | A group is explained for an external member where it marks its members external | Decided by the development agent on 2026-12-14 | (a) The resolver reads the group's switch and the subject is external where it is on | — |
 | [Q-AUTHZ-452](spec/authorization.md#q-authz-452--a-policy-of-virtual-repositories-alone-takes-no-package-or-path-pattern) | A policy of virtual repositories alone takes no package or path pattern | Decided by the development agent on 2026-12-16 | (a) Refuse: 422 `virtual_patterns_not_applicable` at each pattern list | — |
 | [Q-AUTHZ-454](spec/authorization.md#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread) | The assistant's usage per user is read with usage:read | Decided by the development agent on 2026-12-16 | (a) `usage:read` | — |
+| [Q-AUTHZ-455](spec/authorization.md#q-authz-455--a-repository-level-coordinate-matches-a-resource-set-whatever-its-patterns) | A repository-level coordinate matches a resource set whatever its patterns | Decided by the development agent on 2026-12-18 | (a) The sentence follows the code: a repository-level coordinate matches every resource set; a coordinate that is not repository-level and carries no package name matches none with a package pattern (Q-AUTHZ-160) | — |
 
 </details>
 

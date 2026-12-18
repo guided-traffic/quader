@@ -839,9 +839,12 @@ Each dimension has an `include` and an `exclude` list. Matching rules:
 - An omitted or empty `include` list leaves the dimension unrestricted: it matches coordinates with
   or without a value in that dimension, unless the value matches an `exclude` pattern.
 - A non-empty `include` list requires the coordinate to have a value in that dimension that matches
-  at least one include pattern and no exclude pattern. A coordinate without a package name (a raw
-  file outside any package, a repository-level operation) therefore never matches a resource set
-  whose `packages.include` is non-empty.
+  at least one include pattern and no exclude pattern. A coordinate that is not repository-level and
+  carries no package name (a raw file outside any package) therefore never matches a resource set
+  whose `packages.include` is non-empty. A repository-level coordinate, without package and path, asks
+  "anywhere in this repository" and matches every resource set of a grant whose selectors cover the
+  repository, whatever its patterns
+  ([Q-AUTHZ-455](#q-authz-455--a-repository-level-coordinate-matches-a-resource-set-whatever-its-patterns)).
 - On a format with package names, a coordinate that is not repository-level and carries no package
   name (a path the format places in no package, such as an npm scope folder) does not match a
   `packages` dimension that holds any pattern, include or exclude: nothing shows that it lies outside
@@ -8831,6 +8834,26 @@ many tokens and when last: personal data about a person's work, as the download 
 
 **Choice:** (a). **Applied in the spec:** R-AGENT-009, the table of R-AUTHZ-040's capabilities above.
 Code: `x-quader-permission` of `listAgentUsage` in [api/openapi.yaml](../../api/openapi.yaml).
+
+### Q-AUTHZ-455 · A repository-level coordinate matches a resource set whatever its patterns
+
+Status: **Decided by the development agent on 2026-12-18** (package CONDA-14) — selected from the options below; it stands until the
+owner objects. R-AUTHZ-005 said that a repository-level operation never matches a resource set whose `packages.include` is non-empty,
+while `resourceSet.matches` of [pattern.go](../../internal/authz/pattern.go) answers every repository-level coordinate with a match, the
+check without package and path asks "anywhere in this repository"
+([Q-API-549](api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)), and a Conda remote's populate
+check of a document of every name is asked so ([formats/conda.md](formats/conda.md)
+[Q-CONDA-68](formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The sentence follows the code: a repository-level coordinate matches every resource set; a coordinate that is not repository-level and carries no package name matches none with a package pattern (Q-AUTHZ-160) (chosen) | "Anywhere in this repository" is one question for every caller; a grant narrowed by name can still be asked whether it acts somewhere in the repository | What the decision point, the UI's checks and the populate check of R-AUTHZ-008 already do | A repository-level allow says nothing about which package; every content decision names one |
+| (b) The code follows the sentence | A grant with a package include allows nothing at the repository level | A pattern always narrows | `POST /authz/check` without package and path and a name-scoped caller's fill of a Conda remote would all refuse a caller who acts in the repository |
+
+**Choice:** (a). **Applied in the spec:** R-AUTHZ-005's matching rules. Test:
+`TestR_AUTHZ_008_AFillOfADocumentOfEveryNameIsDecidedForTheCallerAnywhereInTheRepository` of
+[populate_listing_test.go](../../internal/authz/populate_listing_test.go): a grant with the package include `acme-*` is refused at an
+index's path and allowed at the repository level.
 
 ## What this does not cover
 
