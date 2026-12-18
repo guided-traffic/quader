@@ -5491,12 +5491,75 @@ make e2e SET=conda                # the stub, the pod and every TestR_CONDA_025_
 CI runs `conda` as the job `e2e (conda)` of Test and Release on every change of conda's own files, and as `format-conda` in lane 2 of the
 nightly; it does not hold Semantic Release back.
 
+## The Cargo tests
+
+The Cargo format ([R-CARGO-021](../spec/formats/cargo.md#r-cargo-021--cargo), [R-CARGO-027](../spec/formats/cargo.md#r-cargo-027--test-suites-and-their-cost))
+has a set of its own, `cargo`, with one client pod of the official Rust image: cargo and rustc of the pin's release. One installation holds
+`cargo-local`, `cargo-remote` (a remote of the counting Cargo registry test upstream [test/cargostub](../../test/cargostub), its files'
+and web API's hosts as extra hosts without the credential) and `cargo-all`, a virtual one over both whose deploy target is the local one; a
+service account reads and deploys on `cargo-*`. Each case has a `CARGO_HOME` and a crate directory of its own below `/tmp/quader-cargo/`
+in the pod and runs the snippets `client-setup` renders for `cargo-all` unchanged, the token in `QUADER_TOKEN` from standard input, so the
+set fails when a snippet does.
+
+`deploy/dev/e2e.sh` (marker `CARGO-10 cargo`, switch `QUADER_E2E_CARGOSTUB=1` of the set) builds the stub (`make cargo-stub-image`), loads
+it into kind and starts it from [deploy/dev/cargostub.yaml](../../deploy/dev/cargostub.yaml): one pod behind three Services on 443,
+`cargostub` (the index), `cargostub-static` (the `.crate` files, crates.io's `dl` form) and `cargostub-api` (the web API), each name of
+the dev CA's certificate. `NewE2E` of [e2e.go](../../test/cargostub/e2e.go) serves the registry `crates` with one crate,
+`quader_e2e_remote` 1.0.0, whose `lib.rs` is one line; `config.json` names the configured hosts without a port. The stub has no control
+API: the set reads nothing back from it.
+
+```mermaid
+flowchart LR
+  C["cargo 1.100.1<br/>CARGO_HOME per case"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  E --> V["cargo-all (virtual)<br/>registry cargo-all, replaces crates-io"]
+  V -- "member, deploy target" --> L["cargo-local<br/>quader_e2e_local (cargo publish)"]
+  V -- "member" --> R["cargo-remote"]
+  R -- "config.json, index" --> S["cargostub"]
+  R -- ".crate" --> D["cargostub-static"]
+```
+
+| Part | What it is |
+|---|---|
+| pin | `E2E_CARGOCLIENTS_IMAGE`, `rust:<release>-slim-trixie` by digest. Renovate moves tag and digest with Rust's releases; the smoke test compares `cargo --version` and `rustc --version` with the tag |
+| image | `make cargo-clients-image` runs [build.sh](../../test/e2e/cargoclients/build.sh): the forwarder of the npm clients for `linux/<arch>` and the [entrypoint](../../test/e2e/cargoclients/entrypoint.sh) on the base, nothing installed. `quader-e2e-cargoclients-rust:<tag>`, 877 MB on `linux/arm64`, a test image, never pushed |
+| reach and trust | `CARGO_HTTP_CAINFO` names the dev CA of the ConfigMap `quader-e2e-cargo-ca`, the one CA Cargo trusts; the entrypoint refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
+| pod | [deploy/dev/cargo-clients.yaml](../../deploy/dev/cargo-clients.yaml), rendered by `e2e.sh` (`named_clients_up cargo`): `quader-e2e-cargo-rust` in the namespace `quader-e2e-cargo` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp`; Cargo writes only below its `CARGO_HOME` and the crate's directory |
+| tests | [cargo_test.go](../../test/e2e/cargo_test.go): `cargoTry` and `cargoMust` (a script through `kubectl exec`), `cargoCase` (a case's empty directory and `CARGO_HOME`), `newCargoEnv` (the account, the three repositories, `config.json` of the virtual answered `200` by every replica, the snippets), `cargoLock` (the sources and checksums of `Cargo.lock`) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_CARGO_021_CargoClients` | cargo and rustc are the release the pin names; cargo reaches the edge with the certificate verified and stops on Quader's `401` with `auth-required` |
+| `TestR_CARGO_021_CargoCases`, case 1 | the login snippet's `cargo login`; `cargo publish --registry cargo-all` of a crate whose `Cargo.toml` starts with the publish snippet, and the line in the virtual's index when it returns; `cargo add` by the install snippet and of the stub's crate through the replacement; `cargo run` prints both; `Cargo.lock` names `sparse+<the virtual's URL>` and crates.io's index with the checksums of Quader's lines; `cargo yank`, the line `yanked`, and `cargo build --locked` from an empty cache |
+| case 2 | a revoked token in `CARGO_REGISTRIES_CARGO_ALL_TOKEN`, as CI gives it ([Q-CARGO-68](../spec/formats/cargo.md#q-cargo-68--the-e2e-cases-give-cargo-the-token-both-ways-the-setup-does)): `cargo add` fails and prints Quader's detail `The token is not valid.` |
+| `TestR_CARGO_021_R_STOR_071_CargoChecksALink` | R-STOR-071's case ([below](#the-signed-links-cases)): `cargo fetch` of a fresh crate of `cargo-links` through a link, then the altered object refused with `failed to verify the checksum` |
+
+Measured locally on `linux/arm64` on 2026-12-18 (`make e2e SET=cargo` on the worktree's own cluster, beside other sessions' runs at a
+load average of about 30) [V]: the go test of the set 10.2 s: `TestR_CARGO_021_CargoClients` 1.1 s, `TestR_CARGO_021_CargoCases` 5.9 s
+(the installation and `config.json` on every replica about 2.4 s; case 1 2.7 s with its publish, two compiles of the consumer and the yank;
+case 2 0.8 s), `TestR_CARGO_021_R_STOR_071_CargoChecksALink` 2.8 s. The whole step 58 s on a running cluster with the images built, 1 min
+56 s on a new cluster, where the client image of 877 MB is loaded into the control-plane node first (about 45 s). Data: two crates of one
+line under 1 KB and the stub's crate of about 300 bytes.
+
+What the classes, the merge, the frame, the identities and every refusal do is tested once, in process, at the integration tier
+([test/integration/cargolocal](../../test/integration/cargolocal), [cargoremote](../../test/integration/cargoremote),
+[cargovirtual](../../test/integration/cargovirtual)); the set shows only what Cargo does with Quader's answers.
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=cargo-clients        # build the client image, start the pod, run TestR_CARGO_021_CargoClients (the pod stays up)
+make e2e SET=cargo-clients-down   # remove the pod and its namespace
+make e2e SET=cargo                # the stub, the pod and every TestR_CARGO_021_...
+```
+
+CI runs `cargo` as the job `e2e (cargo)` of Test and Release on every change of Cargo's own files, and as `format-cargo` in lane 3 of the
+nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,
 R-STOR-074; [download-links.md](download-links.md)): `TestOCI_R_STOR_071_ClientsCheckALink` in `oci` (Docker and Podman),
-`TestAnsible_R_STOR_071_ClientsCheckALink` in `ansible` (both ansible-core images) and `TestTerraform_R_STOR_071_ClientsCheckALink` in
-`terraform` (its three clients, a provider zip). npm has none: its case showed Yarn 4 installing an
+`TestAnsible_R_STOR_071_ClientsCheckALink` in `ansible` (both ansible-core images), `TestTerraform_R_STOR_071_ClientsCheckALink` in
+`terraform` (its three clients, a provider zip) and `TestR_CARGO_021_R_STOR_071_CargoChecksALink` in `cargo` (a `.crate`). npm has none: its case showed Yarn 4 installing an
 altered tarball, and npm's tarball route declares nothing since
 ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)). Each publishes a fresh one-file artifact of kilobytes, marks its blob `clean` with a statement (the
 case is about the clients' check, not the scanner), switches the delivery on with `driver links on` (off again when the test ends), waits
@@ -5509,7 +5572,8 @@ which would abort on the digest as well. The harness is [links_env_test.go](../.
 profile's store at its endpoint `https://quader-s3.quader.svc:9000`, whose certificate is issued by the dev CA they trust.
 
 Run once on 2026-11-22 on a kind cluster of their own: the OCI case 36 s (Docker and Podman pulled through links and refused the altered
-layer), the Ansible case 54 s (both images installed through a link and refused the altered archive on its hash). The Terraform case was
+layer), the Ansible case 54 s (both images installed through a link and refused the altered archive on its hash). The Cargo case ran on
+2026-12-18 in 2.8 s: Cargo 1.100.1 fetched a `.crate` through a link and refused the altered one ("failed to verify the checksum"). The Terraform case was
 written on 2026-12-14 and not run before it landed; about 6 to 10 s are estimated from the set's measured `init` of 0.2 to 0.3 s. To run one case alone,
 name it: `QUADER_E2E_RUN='^TestOCI_R_STOR_071_ClientsCheckALink$' make e2e SET=oci`.
 

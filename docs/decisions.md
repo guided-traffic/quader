@@ -16559,10 +16559,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-67 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+68 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 67 questions</summary>
+<summary>Q-CARGO: 68 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16633,6 +16633,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-65](spec/formats/cargo.md#q-cargo-65--ci-writes-the-jobs-whole-configtoml-and-gives-the-token-by-cargos-variable) | CI writes the job's whole config.toml and gives the token by Cargo's variable | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) The guide's lines write `${CARGO_HOME:-$HOME/.cargo}/config.toml` whole and set the variable from the CI's secret | — |
 | [Q-CARGO-66](spec/formats/cargo.md#q-cargo-66--the-block-crate-holds-what-only-a-crate-has-its-checksum-a-detail-with-a-copy-action) | The block Crate holds what only a crate has, its checksum a detail with a copy action | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) **Crate** in the details with the crate's own facts and the `cksum` with its copy action, wrapped anywhere; **Features** under it, each with what it enables or "Enables nothing"; `links` labelled **Native library** | — |
 | [Q-CARGO-67](spec/formats/cargo.md#q-cargo-67--auth-required-follows-the-anonymous-read-of-the-repository) | `auth-required` follows the anonymous read of the repository | Decided by the development agent on 2026-12-18 (FIX-2) | (a) `false` exactly when the decision point lets an anonymous caller read the repository, asked through `Host.ReadableAnonymously` | [ADR-709](#adr-709--the-host-answers-whether-a-caller-without-a-credential-may-read-the-repository) |
+| [Q-CARGO-68](spec/formats/cargo.md#q-cargo-68--the-e2e-cases-give-cargo-the-token-both-ways-the-setup-does) | The e2e cases give Cargo the token both ways the setup does | Decided by the development agent on 2026-12-18 (CARGO-10) | (a) Case 1 runs the snippets as `client-setup` renders them, `cargo login` included; case 2 gives the revoked token by `CARGO_REGISTRIES_CARGO_ALL_TOKEN` | — |
 
 </details>
 

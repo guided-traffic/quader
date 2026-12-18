@@ -4,7 +4,7 @@ Status: the leaves (package CARGO-2 of [cargo-plan.md](../projektplan/plans/carg
 the format with its class `local` (CARGO-3), its delete, restore, copy, move and receipt attestation (CARGO-4) and the class `remote`
 with its preset, probe and lookup (CARGO-5), its hint, search, mirror and shadowing check (CARGO-6), the view data, the advisories, the
 dependencies, the cleanup's lines and the exposure (CARGO-7), the class `virtual` (CARGO-8) and the setup, the guide and the screens
-(CARGO-9) are built. The e2e set (CARGO-10) is not. The requirements are in
+(CARGO-9) and the e2e set `cargo` (CARGO-10) are built. The requirements are in
 [spec/formats/cargo.md](../spec/formats/cargo.md).
 
 ## The local class
@@ -210,6 +210,9 @@ flowchart LR
 description, a crate's dependent; the delete, the restore, the tombstone, the copy and the move ([delete_test.go](../../test/integration/cargolocal/delete_test.go)) | about 8 to 11 for the area (7.6 s measured at CARGO-7), of which about 5 the first stack | publish bodies of 600 to 900 bytes |
 | Integration | [test/integration/cargoremote](../../test/integration/cargoremote) over the counting stub [test/cargostub](../../test/cargostub/stub.go) (index, files and search on three hosts, a registry with `auth-required`): an index file and `config.json` asked once, a `.crate` once from the `dl` host, a mismatch, a held-back version and a missing line, a `404` remembered, a `500`, a held line, a yank upstream, the search, the token, `ignore` refused, the purge; an unreadable line, the deletion of a crate with `_`, a mirror pass, the shadowing check over `acme-core` ([catalogue_test.go](../../test/integration/cargoremote/catalogue_test.go)) | about 9 for the area, of which about 5 the stack | crates of about 300 bytes |
 | Integration | [test/integration/cargovirtual](../../test/integration/cargovirtual): two locals and a remote of the stub; a crate of the three from the first member that has each version and its `.crate`, a caller who may not fill the remote, the first member's spelling, a publish, a yank and an unyank through the virtual into its target, `405` without one, the shadowing check over `core-kit`, the search | 5 to 11 for the area, of which the eight cases 1.5 | crates of about 300 bytes |
+| Unit, the stub in the cluster | [stub_test.go](../../test/cargostub/stub_test.go): `NewE2E` behind Services on 443 names its configured hosts without a port in `config.json` and serves its crate's line and `.crate` | about 0.2 | a crate of about 300 bytes |
+| e2e, set `cargo` | [cargo_test.go](../../test/e2e/cargo_test.go): the client pod's release and edge; publish, build, lock, yank and a locked build through `cargo-all`; a revoked token; a `.crate` through a signed link and its altered bytes refused ([the Cargo tests](e2e.md#the-cargo-tests)) | go test about 10, the step about 60 on a running cluster | crates of one line, under 1 KB |
 
-Run the integration areas with `make integration-run ARGS="./test/integration/cargolocal/ ./test/integration/cargoremote/ ./test/integration/cargovirtual/"`. The format has no e2e leg before CARGO-10;
-it is listed in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh) as a format without one.
+Run the integration areas with `make integration-run ARGS="./test/integration/cargolocal/ ./test/integration/cargoremote/ ./test/integration/cargovirtual/"`,
+the e2e set with `make e2e SET=cargo` on a running `make dev-up`. CI runs the set as `e2e (cargo)` when Cargo's own files change
+([e2e-legs.sh](../../.github/scripts/e2e-legs.sh)) and as `format-cargo` in lane 3 of the nightly.

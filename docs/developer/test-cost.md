@@ -1562,16 +1562,16 @@ measured: the four moved tests and the longer wrong-digest test on a runner.
 The budget a new format's phase states its own numbers against (CLAUDE.md, "Say what it costs"): the five formats with clients today,
 read once from the records of the pipeline. A format's phase writes its row here; a tier above today's largest says why.
 
-| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | RPM | apk | conda | Source |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | 14.6 | 21 | 15 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
-| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | 0.28 | 0.5 | 2.0 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
-| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | 58 [I] | 46 | 13 to 22 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
-| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 10 [I] | 9 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
-| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | not counted | – | not counted | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
-| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | not counted | – | not counted | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
-| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | 133,082 | – | 112,120 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
-| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 11 [I] | 10 [I] | 10 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | RPM | apk | conda | Cargo | Source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | 14.6 | 21 | 15 | 13.8 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
+| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | 0.28 | 0.5 | 2.0 | 0.45 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
+| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | 58 [I] | 46 | 13 to 22 | 26 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 10 [I] | 9 [I] | 9 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | not counted | – | not counted | – | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
+| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | not counted | – | not counted | – | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
+| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | 133,082 | – | 112,120 | – | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 11 [I] | 10 [I] | 10 [I] | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
 
 The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
 marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
@@ -1626,6 +1626,14 @@ this change's run at a load average of 40 took 42.3, 95.8 and 9.8 s), and the pa
 nightly set are derived [I] until a run on `main` writes their own; locally the set's step took 65 and 103 s on a running cluster
 ([section 53](#53-what-the-conda-formats-e2e-leg-adds-conda-13-2026-12-18)). Its render tests were not counted: the worktree had no
 `web/node_modules` for `playwright test --list`.
+
+The Cargo column (CARGO-10, 2026-12-18) is not in the mean either, measured on the development machine (`darwin/arm64`, beside other
+sessions' runs at a load average above 30) [V]: the unit seconds of `go test -race -cover ./internal/formats/cargo/... ./internal/formatdata/cargo`
+(the format 6.0, its leaves 6.4, the data port 1.5), the kit's run of `TestR_CARGO_001_Conformance`, and the areas `cargolocal` 7.6 s,
+`cargoremote` 8.6 s and `cargovirtual` 5.1 to 11.1 s as [formats/cargo.md](../spec/formats/cargo.md#r-cargo-027--test-suites-and-their-cost)
+records them (26 with the longer). Its leg and its nightly set are `format-pypi`'s, the leg of the same shape with one client image,
+until a run on `main` writes their own ([section 54](#54-what-the-cargo-formats-e2e-leg-adds-cargo-10-2026-12-18)). Its render rows are
+not counted here.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
 seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
@@ -2752,3 +2760,24 @@ With 25 formats the cost stays a constant of the format's own: one leg started b
 and one job in the nightly's lane that ended first. The packages of the stub and of the set carry `info/paths.json` (`condatest.Spec.Paths`),
 about 130 bytes each; every other test's packages are unchanged, byte for byte. Not measured: the leg on an amd64 runner, where pixi's
 `x86_64` archive is unpacked.
+
+## 54. What the Cargo format's e2e leg adds (CARGO-10, 2026-12-18)
+
+The format's leg with one client image (cargo and rustc of the official Rust image), the Cargo registry test upstream in the cluster and
+the nightly's `format-cargo`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`,
+beside other sessions' runs at a load average of 21 to 60) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/cargostub` | `TestTheE2EStubNamesItsConfiguredHosts`: `NewE2E` behind Services on 443 names its hosts without a port in `config.json`, serves its crate's line with the `.crate`'s SHA-256 and the `.crate` on the files' host | the package 0.24 s [V] | a crate of about 300 bytes | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; four push cases (Cargo's stub, e2e test, clients and manifests start `cargo`; its files of the shared packages start `cargo`; its pin starts `cargo`) and one screens case; its job and its minutes in the lanes | the package 33 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| e2e, set `cargo` | `TestR_CARGO_021_CargoClients` (the pin's release, the edge), `TestR_CARGO_021_CargoCases` (publish, build, lock, yank and a locked build; a revoked token), `TestR_CARGO_021_R_STOR_071_CargoChecksALink` (a link and its altered bytes) | go test 10.2 s (the smoke test 1.1 s; the installation about 2.4 s; the cases 2.7 and 0.8 s; the link case 2.8 s); the step 58 s on a running cluster with the images built, 1 min 56 s on a new cluster, the client image loaded into it first [V] | crates of one line under 1 KB: one published from the pod, one from the test for the link, the stub's of about 300 bytes | no other leg: `e2e (cargo)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 4 min 42 s on a new cluster [V]; in CI about 9 runner minutes [I: `e2e (pypi)`'s 7.2 minutes, the leg of the same shape with one client image, and a pull of 338 MB on a miss of the image cache] | the client image of 877 MB unpacked | a push that changes the format: about 9 runner minutes [I] |
+| Client image | `quader-e2e-cargoclients-rust`: the official image by digest with the forwarder and the entrypoint, nothing installed | 6.5 s to build with the base present, about 45 s to load into a new cluster's node [V]; in CI only when the key of the set `cargo` changes [I] | 877 MB on `linux/arm64` [V], 338 MB compressed for amd64 | the job `clients images`, row `cargo`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-cargostub`: the stub as its own process | 2 to 8 s to build and load [V], built by `e2e.sh` in the leg | 9.3 MB | `e2e (cargo)` only |
+| Nightly, `format-cargo` | the same leg in lane 3 after `format-rpm`: lane 3 ended at 189 minutes, lane 2 at about 199 with `format-conda` (Q-ARCH-545) | 9 min [I] in `nightlyMinutes` (`format-pypi`'s) | as above | lane 3: 189 to 198 minutes, still below lane 1's 260 |
+
+With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
+and one job in the nightly's lane that ended first. Every case runs in a `CARGO_HOME` of its own, so no case reads another's registry
+cache; the crates are built from one line of `lib.rs`, and the only compile of size is the consumer's three crates. Not measured: the leg
+on an amd64 runner.

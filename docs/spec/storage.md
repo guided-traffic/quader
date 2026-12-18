@@ -1926,7 +1926,8 @@ object was altered, so `npm.tarball.get` declares nothing
 ([Q-STOR-354](#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)). Changed on
 2026-12-14 by FC-26: a Terraform provider's zip got a route of its own, `terraform.provider.zip`, which declares
 ([formats/terraform.md](formats/terraform.md#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest) Q-TF-86).
-Changed on 2026-12-17 by CARGO-4: `cargo.crate.get` declares ([formats/cargo.md](formats/cargo.md) Q-CARGO-42).*
+Changed on 2026-12-17 by CARGO-4: `cargo.crate.get` declares ([formats/cargo.md](formats/cargo.md) Q-CARGO-42); CARGO-10's case showed the
+client on 2026-12-18.*
 
 - **The contract's addition** ([ADR-243](../decisions.md#adr-243--a-route-declares-whether-its-clients-check-a-digest-and-kit-check-20-holds-it);
   [Q-STOR-286](#q-stor-286--the-declaration-is-a-field-of-the-route)). `formats.Route` gains `ClientDigest`; the Go block of
@@ -1975,7 +1976,7 @@ What each format declares (the clients' behaviour read on 2026-11-22 in their so
 | generic | (no routes; `/files/`) | never | | `curl` checks nothing; `/files/` is never a link (R-STOR-070) | |
 | Terraform | `terraform.provider.zip` | checks | `shasum` of the download answer and the zip's line of the signed `SHA256SUMS` | both clients compare the zip with `shasum` and with its line of `SHA256SUMS` ([formats/terraform.md](formats/terraform.md) R-TF-007) | the first run of `TestTerraform_R_STOR_071_ClientsCheckALink` in the leg `terraform` (Terraform 1.5.7, the newest Terraform, the newest OpenTofu): written with the declaration on 2026-12-14, not run before it landed |
 | Terraform | `terraform.module.archive`, `terraform.provider.file` | does not check | | a module: Terraform and OpenTofu record no hash of a module, so nothing compares it; `SHA256SUMS` and its signatures: no digest the clients know before covers them | |
-| Cargo | `cargo.crate.get` | checks | the `cksum` of the version's line in the index file | Cargo compares every downloaded `.crate` with the `cksum` ("failed to verify the checksum", `src/cargo/sources/registry/download.rs` of Cargo 0.101.0) and follows a redirect to another host without `Authorization` ([formats/cargo.md](formats/cargo.md) Q-CARGO-42) | the e2e set `cargo` of CARGO-10: declared on 2026-12-17 before the client ran against a link |
+| Cargo | `cargo.crate.get` | checks | the `cksum` of the version's line in the index file | Cargo compares every downloaded `.crate` with the `cksum` ("failed to verify the checksum", `src/cargo/sources/registry/download.rs` of Cargo 0.101.0) and follows a redirect to another host without `Authorization` ([formats/cargo.md](formats/cargo.md) Q-CARGO-42) | none: Cargo 1.100.1 fetched a `.crate` through a link and refused an altered one in the case of 2026-12-18 (`TestR_CARGO_021_R_STOR_071_CargoChecksALink`, the set `cargo`) |
 | ClamAV definitions | `clamav.container.get`, `clamav.signature.get` | cannot declare: the routes are `Metadata` | | `freshclam` was not researched | |
 
 Acceptance criteria:

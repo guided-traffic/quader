@@ -4,7 +4,8 @@ Status: specified on 2026-12-17 for block D's Cargo row; the format with its cla
 R-CARGO-014 and R-CARGO-026 for a local repository, R-CARGO-001 in part; the class `remote` (CARGO-5, CARGO-6): R-CARGO-015 to
 R-CARGO-018; the class `virtual` (CARGO-8): R-CARGO-019, R-CARGO-020 and the virtual's search of R-CARGO-014; the view data, the
 advisories, the dependencies, the cleanup's lines and the exposure (CARGO-7): R-CARGO-024, R-CARGO-025 and R-CARGO-023's data; the
-setup, the guide and the screens (CARGO-9): R-CARGO-022 and R-CARGO-023; the e2e set is not. Every requirement names the package of
+setup, the guide and the screens (CARGO-9): R-CARGO-022 and R-CARGO-023; the e2e set `cargo` (CARGO-10): R-CARGO-021 and R-CARGO-027.
+Every requirement names the package of
 [cargo-plan.md](../../projektplan/plans/cargo-plan.md) that builds it (`CARGO-<n>`); one package changes the platform (CARGO-1, a bare
 token on Cargo's routes), and the plan's table says why. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
@@ -361,12 +362,13 @@ Acceptance criteria:
 ### R-CARGO-009 · Credentials and `auth-required`
 Priority: **P2** · Covers: PKG-CARGO-004, PKG-CARGO-005
 
-Status: **Partly built** (CARGO-1: the scheme `formats.AuthSchemeBare` of `Route.AuthScheme`, the stage's reading of it in
+Status: **Built** (CARGO-1: the scheme `formats.AuthSchemeBare` of `Route.AuthScheme`, the stage's reading of it in
 `credentialHeader` of [stage.go](../../../internal/auth/stage.go) and the Bastion's in `parseCredential` of
 [credential.go](../../../internal/bastion/engine/credential.go), unit `TestR_CARGO_009_*` and
 `TestR_BAS_019_ABareTokenIsReadOnCargosPathsOnly`, which holds that `cargo` alone declares the scheme; CARGO-3: every route declares it
 in [routes.go](../../../internal/formats/cargo/routes.go), `auth-required` in [config.go](../../../internal/formats/cargo/config.go),
-integration `cargolocal`; not built: the e2e case (CARGO-10)).
+integration `cargolocal`; CARGO-10: Cargo's bare token after the `401` of `config.json`, kept by `cargo login` and given by
+`CARGO_REGISTRIES_<NAME>_TOKEN`, in the e2e set `cargo` ([cargo_test.go](../../../test/e2e/cargo_test.go)).
 
 - **A bare token** (Q-CARGO-5): on every Cargo route, `Authorization: <token>` without a scheme is a Quader token, with the checks of a
   `Bearer` token (syntax, checksum, lookup, type, binding, scope) and the method `cargo_token`. The route declares the scheme
@@ -457,8 +459,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CARGO-008
 
 Status: **Partly built** (CARGO-3: [yank.go](../../../internal/formats/cargo/yank.go), the `Yanker` held by the kit's fixture, the
-version's details marked by `Describe` of [view.go](../../../internal/formats/cargo/view.go); integration `cargolocal` on the line; not
-built: the remote's recorded yank (CARGO-5) and the e2e case (CARGO-10)).
+version's details marked by `Describe` of [view.go](../../../internal/formats/cargo/view.go); integration `cargolocal` on the line;
+CARGO-10: `cargo yank` and a locked build of the yanked version in the e2e set `cargo`; not built: the remote's recorded yank (CARGO-5)).
 
 - **One operation** (Q-CARGO-12): `cargo yank` and the platform's operation of yanked versions ([api-and-ui.md](../api-and-ui.md)
   R-API-085) both run the format's `Yanker` ([yank.go](../../../internal/formats/yank.go) [V]) on a version of a local repository, by a
@@ -790,7 +792,9 @@ Acceptance criteria:
 ### R-CARGO-021 · Cargo
 Priority: **P2** · Covers: PKG-CARGO-004, PKG-CARGO-014
 
-Status: **Not built** (package CARGO-10 proves each difference on the kind cluster).
+Status: **Built** (CARGO-10: the e2e set `cargo`, [cargo_test.go](../../../test/e2e/cargo_test.go), the client image
+[test/e2e/cargoclients](../../../test/e2e/cargoclients), the stub in the cluster [cmd/cargostub](../../../test/cargostub/cmd/cargostub);
+Cargo 1 among the format's clients in [setup.go](../../../internal/formats/cargo/setup.go)). Search and unyank are the integration tier's.
 
 | Client | Reads | Writes | Its own difference |
 |---|---|---|---|
@@ -966,7 +970,8 @@ Acceptance criteria:
 ### R-CARGO-027 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Built** (each package its own tier's cases; CARGO-10 the e2e set `cargo`, the leg `e2e (cargo)` and the nightly's
+`format-cargo`).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -976,19 +981,24 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `cargolocal` | R-CARGO-002 to R-CARGO-014, R-CARGO-023's data, R-CARGO-024's dependent, R-CARGO-025 | publish bodies of 300 to 900 bytes built in the test | about 6 to 8 (measured 7.6 s for the area with CARGO-7's three cases) [V-run] |
 | Integration `cargoremote` | R-CARGO-014 to R-CARGO-018 | the counting stub `test/cargostub` with crates of two files and about 300 bytes, its `dl` on a second host | about 9, of which about 5 the stack (measured 8.6 s for the area); CARGO-6's four cases 1.4 [V-run] |
 | Integration `cargovirtual` | R-CARGO-014, R-CARGO-019, R-CARGO-020 | the same; three publishes and four further crates on the stub | 5 to 11 for the area (measured 5.1 s and 11.1 s), most of it the stack; the eight cases 1.5 [V-run] |
-| e2e `e2e (cargo)` | two cases, one per thing Cargo does differently (R-CARGO-021) | the image `rust:1.100.1-slim-trixie`; two crates of one line; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
+| e2e `e2e (cargo)` | two cases, one per thing Cargo does differently (R-CARGO-021), and R-STOR-071's case of a link | the image `rust:1.100.1-slim-trixie`; three crates of one line built in the pod and the test; the stub as upstream | go test 10.2 (the smoke test 1.1, the installation about 2.4, the cases 2.7 and 0.8, the link case 2.8); the step 58 on a running cluster, 116 on a new one [V-run]; the leg about 9 runner-minutes [I] |
 
-- **The e2e cases** (Q-CARGO-28), in the client image with `CARGO_HOME` in the test's directory, `CARGO_HTTP_CAINFO` naming the stack's
-  CA, a registry `quader` over the virtual repository (a local as deploy target and a remote of the stub) that also replaces crates-io, and
-  the token as a bare `CARGO_REGISTRIES_QUADER_TOKEN`: (1) `cargo publish --registry quader` of a crate of one line; `cargo build` of a
-  consumer that depends on it with `registry = "quader"` and on the stub's crate through the replacement; the `Cargo.lock` sources and
-  checksums equal the lines Quader serves; `cargo yank --registry quader` of the published version and `cargo build --locked` again;
-  (2) the same build with a revoked token: Cargo fails and prints Quader's detail of the `401`.
-- The set is `cargo`; it runs on a push only when Cargo's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which matches no
-  tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-cargo`. Its client image is the official Rust image
-  pinned by digest, `docker.io/library/rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578`
-  [V-live], 329,308,755 bytes compressed for amd64 [V-live] and 838 MB unpacked for arm64 [V-run], with the forwarder of every client
-  image (`test/e2e/cargoclients`, the set `cargo` of `.github/scripts/client-images.sh`).
+- **The e2e cases** (Q-CARGO-28, Q-CARGO-68), in the client pod with a `CARGO_HOME` of each case's own below `/tmp`, `CARGO_HTTP_CAINFO`
+  naming the stack's CA, and the registry `cargo-all` (Q-CARGO-62) over the virtual repository (a local as deploy target and a remote of the
+  stub) that also replaces crates-io, configured by the snippets `client-setup` renders: (1) the login snippet's `cargo login`; `cargo
+  publish --registry cargo-all` of a crate of one line whose `Cargo.toml` starts with the publish snippet; `cargo add` of it by the install
+  snippet and of the stub's crate through the replacement, and `cargo run` of the consumer prints both; the `Cargo.lock` sources and
+  checksums equal the lines Quader serves; `cargo yank --registry cargo-all` of the published version and `cargo build --locked` from an
+  empty cache; (2) a revoked token in `CARGO_REGISTRIES_CARGO_ALL_TOKEN`, as CI gives it (Q-CARGO-65): Cargo fails and prints Quader's
+  detail of the `401`. R-STOR-071's case (Q-CARGO-42): `cargo fetch` of a fresh crate of a local repository through a `307` to a link of
+  the object store, and after the object was altered in the bucket Cargo refuses it on the line's `cksum`.
+- The set is `cargo`; it runs on a push only when Cargo's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which takes
+  Cargo's own files of the shared packages and no other format's [V]), and in the nightly as `format-cargo`. Its client image is the
+  official Rust image pinned by digest, `docker.io/library/rust:1.100.1-slim-trixie@sha256:996ea1f6b13cbc7c6af06cca5e109a178aadc9717bfcd58ca64240f9bbc15e7c`
+  [V-live, 2026-12-18], 338,237,799 bytes compressed for amd64 and 298,633,521 for arm64 [V-live], 877 MB unpacked for arm64 [V-run], with
+  the forwarder of every client image (`test/e2e/cargoclients`, the set `cargo` of `.github/scripts/client-images.sh`). The pod runs as a
+  user without privileges under the Pod Security level `restricted`: Cargo writes nothing outside its `CARGO_HOME` and the crate's
+  directory.
 
 ## Changes to other pages
 
@@ -1979,6 +1989,22 @@ then sent none. An anonymous read is also narrowed by the endpoint's exposure an
 | (c) Always `true` on a virtual repository | Simple | An all-public virtual needs a credential provider on every machine for nothing |
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-003, R-CARGO-019.
+
+### Q-CARGO-68 · The e2e cases give Cargo the token both ways the setup does
+
+Status: **Decided by the development agent** on 2026-12-18 (CARGO-10) — selected from the options below; it stands until the owner objects.
+
+Context: Q-CARGO-28 gave both cases the token as a bare `CARGO_REGISTRIES_QUADER_TOKEN` of a registry `quader`. Since then the registry is
+named after the repository key (Q-CARGO-62), the configure snippet logs in with `cargo login` on standard input (Q-CARGO-21), and the guide's
+CI lines give the token by Cargo's variable (Q-CARGO-65). Each is a path a user takes, and only Cargo shows that it works.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Case 1 runs the snippets as `client-setup` renders them, `cargo login` included; case 2 gives the revoked token by `CARGO_REGISTRIES_CARGO_ALL_TOKEN` (chosen) | Both ways a token reaches Cargo run with the real client, in the two cases that were there; a snippet that stops working fails the set | Case 2's refusal is shown for the variable only |
+| (b) The variable in both cases, as Q-CARGO-28 wrote | One way | The login snippet, the plain path, never runs with Cargo |
+| (c) The login snippet in both cases | The plain path twice | CI's variable never runs with Cargo |
+
+**Choice:** (a). **Applied in the spec:** R-CARGO-027.
 
 ## What this does not cover
 
