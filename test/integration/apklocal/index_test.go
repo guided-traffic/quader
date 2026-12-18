@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
@@ -38,6 +39,16 @@ func (e *env) dirSeq(dir string) int64 {
 	e.t.Helper()
 	return e.st.Number(`SELECT COALESCE(max(d.change_seq), 0) FROM apk_index_dirs d JOIN repositories r ON r.id = d.repo_id
 		WHERE r.key = $1 AND d.dir = $2`, repo, dir)
+}
+
+// indexDelay is apk.index_delay as the stack's replicas read it from their environment.
+func (e *env) indexDelay() time.Duration {
+	e.t.Helper()
+	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return loaded.Config.Apk.IndexDelay
 }
 
 // unit is a directory as the shared index state answers it (R-API-090).
@@ -162,12 +173,13 @@ func names[T any](pkgs []T, name func(T) string) []string {
 }
 
 // TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys: a v2 and a v3 package uploaded together are listed by
-// one build, the v2 one by both indexes and the v3 one by Packages.adb alone, and both indexes verify with the listed key in Go's
-// crypto/rsa; a reader of one package reads its file but no index; the key list asks for read; a reindex rebuilds a directory whose
-// generated items are gone; a next key co-signs both indexes, each verifying with either key; on an endpoint whose rule exposes libfoo
-// below 2 both indexes of a directory list libfoo 1.0-r0 alone and verify with each key, the hidden files answer 404 (R-APK-025); a
-// delete drops a package and the last one the directory's indexes (R-APK-006 to R-APK-012). One installation, two packages of 0.6 and
-// 4.8 KB and three of about 575 bytes, two RSA keys of 4096 bits.
+// one build (the case is skipped, after its other checks, when the uploads took apk.index_delay or longer), the v2 one by both indexes
+// and the v3 one by Packages.adb alone, and both indexes verify with the listed key in Go's crypto/rsa; a reader of one package reads its
+// file but no index; the key list asks for read; a reindex rebuilds a directory whose generated items are gone; a next key co-signs both
+// indexes, each verifying with either key; on an endpoint whose rule exposes libfoo below 2 both indexes of a directory list libfoo
+// 1.0-r0 alone and verify with each key, the hidden files answer 404 (R-APK-025); a delete drops a package and the last one the
+// directory's indexes (R-APK-006 to R-APK-012). One installation, two packages of 0.6 and 4.8 KB and three of about 575 bytes, two RSA
+// keys of 4096 bits.
 func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys(t *testing.T) {
 	e := newEnv(t)
 	e.primaryKey()
@@ -179,8 +191,13 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 
 	t.Run("two uploads are one build of both indexes, signed by the listed key", func(t *testing.T) {
 		e := e.at(t)
+		// The build waits apk.index_delay after the directory's first change (R-APK-009): the two uploads are one build only when the
+		// second commits within it. From the first request's start to the second's answer bounds the time between their commits.
+		delay := e.indexDelay()
+		start := time.Now()
 		status(t, e.put(e.tokA, indexDir+"/libfoo-1.0-r0.apk", v2pkg), http.StatusCreated, "")
 		up := e.put(e.tokA, indexDir+"/464xlat-13.apk", v3pkg)
+		apart := time.Since(start)
 		status(t, up, http.StatusCreated, "")
 		var answer struct {
 			Directory string
@@ -190,8 +207,11 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 			t.Errorf("the upload answers %s, want the directory and its change_seq %d", up.Body, e.dirSeq(indexDir))
 		}
 		u := e.waitDir(indexDir)
-		if u.Generation != 1 || u.State != "current" || len(u.SignedBy) != 1 || u.Apk == nil || u.Apk.Packages != 2 {
-			t.Errorf("the directory's state %+v, want the first generation, current, one signer, two packages (R-APK-022)", u)
+		if u.State != "current" || len(u.SignedBy) != 1 || u.Apk == nil || u.Apk.Packages != 2 {
+			t.Errorf("the directory's state %+v, want current, one signer, two packages (R-APK-022)", u)
+		}
+		if apart < delay && u.Generation != 1 {
+			t.Errorf("the uploads, %v apart within apk.index_delay %v, made generation %d, want one build", apart, delay, u.Generation)
 		}
 		keyNames, pubs := e.keys()
 		if len(keyNames) != 1 || !strings.HasPrefix(keyNames[0], repo+"-") || !strings.HasSuffix(keyNames[0], ".rsa.pub") {
@@ -224,6 +244,9 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 		}
 		status(t, e.get(e.tokN, indexDir+"/libfoo-1.0-r0.apk"), http.StatusOK, "")
 		status(t, e.get(e.tokN, indexDir+"/464xlat-13.apk"), http.StatusNotFound, "")
+		if apart >= delay {
+			t.Skipf("the uploads took %v, not within apk.index_delay %v: this run does not show that they are one build", apart, delay)
+		}
 	})
 
 	t.Run("the keys ask for read", func(t *testing.T) {
