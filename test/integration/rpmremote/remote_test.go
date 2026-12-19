@@ -326,7 +326,8 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 	})
 
 	t.Run("R-CUR-007 a first lookup names the root a read of the index takes, whose run parses the primary once", func(t *testing.T) {
-		e := e.at(t).alone()
+		e := e.at(t)
+		e = e.alone()
 		e.readIndex(libfoo.Name)
 	})
 }
