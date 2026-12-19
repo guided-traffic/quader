@@ -442,13 +442,16 @@ Acceptance criteria:
 ### R-HF-007 · Every file is verified
 Priority: **P2** · Covers: PKG-HF-007
 
-Status: **Built** (HF-12): [inspect.go](../../../internal/formats/huggingface/inspect.go); unit `TestR_HF_007_AFileThatIsNotTheListingsIsNotStored`.
+Status: **Built** (HF-12): [inspect.go](../../../internal/formats/huggingface/inspect.go); unit `TestR_HF_007_AFileThatIsNotTheListingsIsNotStored`
+(the gate's SHA-256 and the git blob check, of a model's files and a dataset's, R-HF-042), the kit's check 28 (a planned LFS file held to
+its SHA-256).
 The fill inspection reads the listing from the replica's cache (Q-HF-18); a listing the cache no longer holds refuses the fill as
 retryable (502 `upstream_failed`). Integration `TestR_HF_007_AFileWithOneWrongByteIsNeverStored` (HF-3); `require` is not applicable
 (HF-3, unit `TestR_HF_007_NoChecksumPolicyButTheDefaultApplies`).
 
 - An LFS file is verified against the SHA-256 of its listing entry, as a strong announced digest (R-REPO-041): a mismatch stores nothing,
-  cuts the leader's client before the withheld tail and answers its followers 502 `upstream_integrity_mismatch`.
+  cuts the leader's client before the withheld tail and answers its followers 502 `upstream_integrity_mismatch`. A file the Hub keeps in
+  Xet is listed with that `lfs.oid` beside its `xetHash` [V-live 2026-12-19: every weights file of `openai-community/gpt2`'s tree].
 - A git file is verified against its git blob SHA-1 (`SHA-1("blob <size>\0" ‖ content)`) by the format's fill inspection
   (`InspectFill`), with the same outcome on a mismatch.
 - `integrity.checksumPolicy` is `verify-if-available`: every file is verified whatever it says

@@ -249,40 +249,65 @@ func TestR_HF_007_NoChecksumPolicyButTheDefaultApplies(t *testing.T) {
 	}
 }
 
-// TestR_HF_007_AFileThatIsNotTheListingsIsNotStored: the fill inspection holds a git file to the git blob digest and every file to the
-// size the commit's listing names, and refuses a different file with upstream_integrity_mismatch; a listing no longer at hand refuses as
-// retryable (R-HF-007). Unit tier, microseconds; files of a few dozen bytes.
+// TestR_HF_007_AFileThatIsNotTheListingsIsNotStored: the gate announces for an LFS file the SHA-256 its commit's listing names, the
+// digest of the bytes the engine holds the download to, and none for a file in git; the fill inspection holds a git file to the git
+// blob digest and every file to the size the listing names, and refuses a different file with upstream_integrity_mismatch; a listing no
+// longer at hand refuses as retryable (R-HF-007). A dataset's files are held as a model's (R-HF-042). Unit tier, microseconds; files of
+// a few dozen bytes.
 func TestR_HF_007_AFileThatIsNotTheListingsIsNotStored(t *testing.T) {
-	h := remoteHost(upstream(), formattest.HostOptions{})
-	resp, err := h.Serve(context.Background(), http.MethodGet, "api/models/"+testModel+"/tree/"+refusedCommit, nil, false)
-	if err != nil || resp.Code != http.StatusOK {
-		t.Fatalf("the tree that puts the listing in the cache: %v %d", err, resp.Code)
-	}
-	rc := formats.RemoteContext{Repo: h.Repo(), Data: h.FormatData(ID)}
-	files := commitFiles(refusedCommit)
-	inspect := func(path string, data []byte) error {
-		_, err := remoteAdapter{}.InspectFill(context.Background(), rc, formats.Path{Path: FilePath(testModel, refusedCommit, path)}, formattest.Spool(data))
-		return err
-	}
-	if err := inspect(files[0].path, files[0].data); err != nil {
-		t.Errorf("the listing's file: %v", err)
-	}
-	if err := inspect(files[2].path, files[2].data); err != nil {
-		t.Errorf("the listing's LFS file: %v", err)
-	}
-	tampered := append([]byte(nil), files[0].data...)
-	tampered[0] = '['
-	for name, data := range map[string][]byte{"other bytes": tampered, "another size": append(tampered, ' ')} {
-		var e *errs.Error
-		if err := inspect(files[0].path, data); !errors.As(err, &e) || e.Code != errs.CodeUpstreamIntegrityMismatch {
-			t.Errorf("%s: %v, want %s", name, err, errs.CodeUpstreamIntegrityMismatch)
-		}
-	}
-	other := formats.RemoteContext{Repo: h.Repo(), Data: &memStore{}}
-	_, err = remoteAdapter{}.InspectFill(context.Background(), other, formats.Path{Path: FilePath(testModel, keptCommit, "config.json")}, formattest.Spool(files[0].data))
-	var e *errs.Error
-	if !errors.As(err, &e) || e.Kind != errs.UpstreamFailed || e.Code == errs.CodeUpstreamIntegrityMismatch {
-		t.Errorf("a listing not at hand: %v", err)
+	for _, c := range []struct{ pkg, git, lfs string }{
+		{testModel, "config.json", "model.gguf"},
+		{testDataset, "data/train.csv", "data/train.parquet"},
+	} {
+		t.Run(c.pkg, func(t *testing.T) {
+			h := remoteHost(upstream(), formattest.HostOptions{})
+			files := map[string][]byte{}
+			for _, f := range hubFiles(c.pkg, refusedCommit) {
+				files[f.path] = f.data
+			}
+			gate := func(file string) formats.Digests {
+				t.Helper()
+				rq, err := h.NewRequest(t.Context(), http.MethodGet, c.pkg+"/resolve/"+refusedCommit+"/"+file, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				d, err := remoteAdapter{}.BeforeArtifact(t.Context(), h, rq, formats.Path{Path: FilePath(c.pkg, refusedCommit, file)})
+				if err != nil {
+					t.Fatalf("the gate of %s: %v", file, err)
+				}
+				return d
+			}
+			if d, want := gate(c.lfs), sha256.Sum256(files[c.lfs]); string(d.SHA256) != string(want[:]) || d.SHA512 != nil || d.SHA1 != nil {
+				t.Errorf("the gate of the LFS file announces %x %x %x, want the SHA-256 %x of its bytes", d.SHA256, d.SHA512, d.SHA1, want)
+			}
+			if d := gate(c.git); d.SHA256 != nil || d.SHA512 != nil || d.SHA1 != nil {
+				t.Errorf("the gate of the file in git announces %x %x %x, want none: its git blob SHA-1 is no digest of its bytes", d.SHA256, d.SHA512, d.SHA1)
+			}
+			rc := formats.RemoteContext{Repo: h.Repo(), Data: h.FormatData(ID)}
+			inspect := func(path string, data []byte) error {
+				_, err := remoteAdapter{}.InspectFill(t.Context(), rc, formats.Path{Path: FilePath(c.pkg, refusedCommit, path)}, formattest.Spool(data))
+				return err
+			}
+			for _, f := range []string{c.git, c.lfs} {
+				if err := inspect(f, files[f]); err != nil {
+					t.Errorf("the listing's %s: %v", f, err)
+				}
+			}
+			tampered := append([]byte(nil), files[c.git]...)
+			tampered[0] ^= 1
+			for name, data := range map[string][]byte{"other bytes": tampered, "another size": append(tampered, ' ')} {
+				var e *errs.Error
+				if err := inspect(c.git, data); !errors.As(err, &e) || e.Code != errs.CodeUpstreamIntegrityMismatch {
+					t.Errorf("%s: %v, want %s", name, err, errs.CodeUpstreamIntegrityMismatch)
+				}
+			}
+			other := formats.RemoteContext{Repo: h.Repo(), Data: &memStore{}}
+			_, err := remoteAdapter{}.InspectFill(t.Context(), other, formats.Path{Path: FilePath(c.pkg, keptCommit, c.git)}, formattest.Spool(files[c.git]))
+			var e *errs.Error
+			if !errors.As(err, &e) || e.Kind != errs.UpstreamFailed || e.Code == errs.CodeUpstreamIntegrityMismatch {
+				t.Errorf("a listing not at hand: %v", err)
+			}
+		})
 	}
 }
 

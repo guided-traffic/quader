@@ -20,7 +20,8 @@ import (
 
 // The fixture's upstream: one model of two commits, each of four files of a few bytes. Of each commit, config.json and tokenizer.json
 // match the default downloadFiles, so the plan of a commit is two files and the kit's check of a probe of the version sees one that
-// leaves a file out (R-REPO-065); README.md is in git as well, model.gguf in LFS. A local repository's seeds write the first three.
+// leaves a file out (R-REPO-065); README.md is in git as well, model.gguf and tokenizer.json in LFS. A local repository's seeds write the
+// first three.
 
 const (
 	hubURL    = "https://huggingface.co/"
@@ -95,13 +96,14 @@ func refsDocOf(main, tag string) []byte {
 		`"tags":[{"name":"v1.0","ref":"refs/tags/v1.0","targetCommit":"` + tag + `"}],"converts":[]}`)
 }
 
-// hubFiles are the files of a commit on the fixture's Hub: commitFiles and tokenizer.json, the second file of a probe's plan; a dataset's
-// are datasetFiles.
+// hubFiles are the files of a commit on the fixture's Hub: commitFiles and tokenizer.json, the second file of a probe's plan, in LFS as a
+// large tokenizer is on the Hub, so that the kit's check 28 holds a planned file to the SHA-256 its listing names (R-HF-007); a
+// dataset's are datasetFiles.
 func hubFiles(pkg, commit string) []testFile {
 	if nameOf(pkg).typ == typeDataset {
 		return datasetFiles(commit)
 	}
-	return append(commitFiles(commit), testFile{path: "tokenizer.json", data: []byte(`{"version":"1.0","commit":"` + commit[:8] + `"}`)})
+	return append(commitFiles(commit), testFile{path: "tokenizer.json", data: []byte(`{"version":"1.0","commit":"` + commit[:8] + `"}`), lfs: true})
 }
 
 // datasetFiles are the files of a commit of the fixture's dataset: a card, a CSV file in git and a Parquet file in LFS, each naming the
