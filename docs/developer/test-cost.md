@@ -2952,3 +2952,19 @@ README's text, and is copied into a local repository with it (formats/npm.md Q-N
 | Integration, `npm` | `TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument`, extended by CARD-FOLLOW (the page of the version without its row borrows a local publish's README and facts) and by NPM-COPY (the copy without the row refused, the README stored in the remote's row, a copy into a local repository read by a reader of that repository alone: its page, its README and its package document) | 4.30 s alone with CARD-FOLLOW's part (CARD-FOLLOW's figure); 5.9 s on the base and 9.0 s with the fix, alone, each with NPM-COPY's steps [V]; the area 220.2 s [V] | the cached tarball of about 1 KB, published once and copied twice | the shard of `npm`: about a second [I], no stack start of its own |
 
 The two copies and the reads share the test's installation, so the area gains no stack. With 25 formats the cost stays npm's own.
+
+## 63. What a copy refused for a source without its row adds (COPY-WORDS, 2026-12-19)
+
+A copy of a remote's npm version or Debian file whose description has not written its row queues that description again; a PyPI or
+Ansible Galaxy source without its row is refused without a promise (formats/npm.md Q-NPM-132). Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm` | `TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow`: a remote's and a local source | 40 ms | one tarball of bytes | the job `unit tests`: nothing measurable |
+| Unit, `internal/formatdata/npm`, `internal/formatdata/deb` | `TestR_NPM_050_…` and `TestR_DEB_037_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn`: the job, its key, and no job from a queue without a transaction of its own | under 5 ms each | none | nothing measurable |
+| Unit, `internal/formats/deb` | a case of `TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused`, the sentences and the queueing of `TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths` | under 5 ms | a generated package of about a kilobyte | nothing measurable |
+| Unit, `internal/formats/pypi`, `internal/formats/ansible` | `TestR_PYPI_012_AFileTheSourceHoldsNoLiveRowOfIsNotCopied`, a case of `TestR_ANS_012_ACopyIsRefusedWhatAPublishOfItsArchiveIsRefused` | under 5 ms each | an archive of a few hundred bytes | nothing measurable |
+
+No integration case: each hop is shown at the unit tier, and `*jobs.Queue` is held to the queue the ports need at compile time. With 25
+formats the cost stays each format's own.
