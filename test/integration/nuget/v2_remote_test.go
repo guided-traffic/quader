@@ -3,7 +3,11 @@
 package nuget
 
 import (
+	"archive/zip"
+	"bytes"
 	"crypto/sha512"
+	"encoding/json"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -210,4 +214,119 @@ func TestR_NUGET_035_AGuardedLookupOfAV2IDReadsThePagesTheRemoteHolds(t *testing
 	lookup(nil)
 	e.st.MustPutDeliveryRule(rep, e.tokAdmin, rRemote, testenv.PackageRule(id, "block"))
 	lookup("guarded")
+}
+
+// TestR_NUGET_045_AV2RemoteIsSeenAsHoldingWhatItHolds: what a remote of the stub's v2 feed cached is seen as a v3 remote's is. Its fill
+// queues no nuget-remote-describe, whose registration a v2 upstream does not have (R-NUGET-036); the .nuspec of the cached version is the
+// one inside its .nupkg, and a version not cached is a 404 that fetches nothing (Q-NUGET-256); a person's screen of the version renews the
+// feed's five stored pages past their period in the background and shows the mark of the version the upstream withdrew (Q-NUGET-257,
+// R-REPO-079). Two replicas, the stub's five pages of 40 tiny entries and one package of a few hundred bytes; a few seconds.
+func TestR_NUGET_045_AV2RemoteIsSeenAsHoldingWhatItHolds(t *testing.T) {
+	e := newRemoteEnv(t, remoteOptions{V2: true, SignIn: true})
+	viewer := e.st.User("viewer")
+	e.st.Policy("nuget-viewers", []string{"read"}, []string{rRemote}, viewer)
+	browser := e.st.BrowserSession(testenv.Person{ID: viewer.ID}).Headers()
+	rep := e.start(1)[0]
+	api := e.st.Start(t, testenv.ReplicaOptions{Name: "api-renew", Role: "api"})
+	id := strings.ToLower(nugetstub.ManyVersionsID)
+	pages := (nugetstub.ManyVersions + nugetstub.V2PageSize - 1) / nugetstub.V2PageSize
+
+	if l := e.get(rep, rRemote, "v3/flatcontainer/"+id+"/index.json"); l.Status != 200 || e.stub.Counts().V2Feeds(id) != pages {
+		t.Fatalf("version list: %d, %d feed requests, want %d", l.Status, e.stub.Counts().V2Feeds(id), pages)
+	}
+	pkg, _ := nugetstub.Default().Get(nugetstub.ManyVersionsID)
+	nupkgBytes := nugetstub.Nupkg(pkg, pkg.Versions[0])
+	if a := e.get(rep, rRemote, nupkgPath(id, "1.0.0")); a.Status != 200 || !bytes.Equal(a.Body, nupkgBytes) {
+		t.Fatalf("package: %d %.300s", a.Status, a.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-remote-describe'`); n != 0 {
+		t.Errorf("%d jobs nuget-remote-describe after a fill from a v2 upstream, want none", n)
+	}
+
+	t.Run("the .nuspec of the cached version is the package's, of a version not cached a 404", func(t *testing.T) {
+		e := e.at(t)
+		spec := "v3/flatcontainer/" + id + "/1.0.0/" + id + ".nuspec"
+		a := e.get(rep, rRemote, spec)
+		if want := nuspecOf(t, nupkgBytes); a.Status != 200 || !bytes.Equal(a.Body, want) || a.Header.Get("Content-Type") != "application/xml" {
+			t.Fatalf("the .nuspec of the cached version: %d %q %.300s", a.Status, a.Header.Get("Content-Type"), a.Body)
+		}
+		if h := e.st.Do(rep, "HEAD", "/api/nuget/it/"+rRemote+"/"+spec, e.tokReader, nil); h.Status != 200 || len(h.Body) != 0 {
+			t.Errorf("HEAD of the .nuspec: %d, %d bytes", h.Status, len(h.Body))
+		}
+		if c := e.get(rep, rRemote, spec, "If-None-Match", a.Header.Get("ETag")); c.Status != 304 {
+			t.Errorf("the .nuspec with its validator: %d, want 304", c.Status)
+		}
+		before := e.stub.Counts().V2Packages(id)
+		if m := e.get(rep, rRemote, "v3/flatcontainer/"+id+"/1.1.0/"+id+".nuspec"); m.Status != 404 {
+			t.Errorf("the .nuspec of a version not cached: %d %.300s, want 404", m.Status, m.Body)
+		}
+		if got := e.stub.Counts().V2Packages(id); got != before {
+			t.Errorf("the .nuspec of a version not cached fetched %d packages", got-before)
+		}
+	})
+
+	t.Run("a screen renews the feed's stored pages and shows the version the upstream withdrew", func(t *testing.T) {
+		e := e.at(t)
+		var pkgID string
+		testenv.WaitFor(t, "the package in the packages API", 10*time.Second, func() bool {
+			a := e.st.Do(api, "GET", "/api/v1/packages/lookup?format=nuget&name="+id, e.tokReader, nil)
+			pkgID, _ = a.JSON(t)["id"].(string)
+			return a.Status == 200 && pkgID != ""
+		})
+		version := func() (refreshing, gone bool) {
+			a := e.st.Do(api, "GET", "/api/v1/packages/"+pkgID+"/versions/1.0.0", "", nil, browser...)
+			var d struct {
+				Refreshing   bool            `json:"refreshing"`
+				UpstreamGone json.RawMessage `json:"upstreamGone"`
+			}
+			if a.Status != 200 || json.Unmarshal(a.Body, &d) != nil {
+				t.Fatalf("the version: %d %.300s", a.Status, a.Body)
+			}
+			return d.Refreshing, len(d.UpstreamGone) > 0 && string(d.UpstreamGone) != "null"
+		}
+		if refreshing, gone := version(); refreshing || gone {
+			t.Fatalf("a version whose pages are within their period: refreshing %v, gone %v, want neither", refreshing, gone)
+		}
+		if err := e.stub.Drop(nugetstub.ManyVersionsID, "1.0.0"); err != nil {
+			t.Fatal(err)
+		}
+		e.st.Exec(`UPDATE remote_cache_entries c SET expires_at = now() - interval '1 second' FROM repositories r
+			WHERE r.id = c.repo_id AND r.key = $1 AND c.path LIKE $2`, rRemote, id+"/.v2/%")
+		e.stub.Reset()
+		if refreshing, gone := version(); !refreshing || gone {
+			t.Fatalf("the first read of a version whose pages are past their period: refreshing %v, gone %v, want refreshing", refreshing, gone)
+		}
+		testenv.WaitFor(t, "the mark the renewal brought, read in place", 10*time.Second, func() bool {
+			_, gone := version()
+			return gone
+		})
+		if got := e.stub.Counts().V2Feeds(id); got != pages {
+			t.Errorf("%d feed requests of the renewal, want %d (one per stored page): %s", got, pages, e.stub.Counts().Summary())
+		}
+	})
+}
+
+// nuspecOf is the .nuspec at the root of a package.
+func nuspecOf(t *testing.T, nupkg []byte) []byte {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(nupkg), int64(len(nupkg)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range zr.File {
+		if !strings.Contains(f.Name, "/") && strings.HasSuffix(strings.ToLower(f.Name), ".nuspec") {
+			rc, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rc.Close()
+			b, err := io.ReadAll(rc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return b
+		}
+	}
+	t.Fatal("the package holds no .nuspec")
+	return nil
 }

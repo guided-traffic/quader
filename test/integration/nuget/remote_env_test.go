@@ -65,6 +65,8 @@ type remoteOptions struct {
 	Env []string
 	// V2 points the remote at the upstream's NuGet v2 feed, /api/v2/, in place of its service index (R-NUGET-045).
 	V2 bool
+	// SignIn lists the stack's login provider, so a test can read with a browser's session (testenv.StackOptions.SignIn).
+	SignIn bool
 }
 
 func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
@@ -91,7 +93,7 @@ func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
 	if err := os.WriteFile(ca, ss.CAPEM, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "nugetr", Valkey: o.Valkey, Env: append([]string{
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "nugetr", Valkey: o.Valkey, SignIn: o.SignIn, Env: append([]string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(ca) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32","::1/128"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
