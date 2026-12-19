@@ -5318,7 +5318,7 @@ spec:** R-CUR-007, R-CUR-008; [formats/helm.md](formats/helm.md) R-HELM-014.
 ### Q-CUR-297 · A first lookup on a remote whose indexes Quader reads reads the index it needs
 
 Status: **Decided by the development agent on 2026-12-19** (package INDEX-ON-DEMAND) — it stands until the owner objects. Built:
-`PackageInfo.FirstIndex` ([catalogue.go](../../internal/mirror/discover/catalogue.go)), the extension `index` of `notIndexed` and the
+`PackageInfo.NextIndex` ([catalogue.go](../../internal/mirror/discover/catalogue.go); it was `FirstIndex` until Q-CUR-301), the extension `index` of `notIndexed` and the
 miss that is never kept (`readsSoon`) in the engine ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)),
 `formats.IndexReader` of RPM ([read_index.go](../../internal/formats/rpm/read_index.go), `ReadRemoteRoot` of
 [remote_parse.go](../../internal/formatdata/rpm/remote_parse.go)) and apk ([read_index.go](../../internal/formats/apk/read_index.go)),

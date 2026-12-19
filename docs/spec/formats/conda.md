@@ -156,13 +156,15 @@ format's (R-ARCH-005):
 
 | Method and path | Route | Classes | Kind | Answer |
 |---|---|---|---|---|
-| `GET`, `HEAD` `<subdir>/repodata_shards.msgpack.zst` | `conda.shards.get` | all | `Computed` (local, virtual), `Metadata` (remote) | the shard index (R-CONDA-006) |
-| `GET`, `HEAD` `<subdir>/<hex>.msgpack.zst` | `conda.shard.get` | all | `Computed` (local: a row of `conda_shards`, Q-CONDA-35; remote: an item the engine fetches, Q-CONDA-42) | one shard, immutable |
-| `GET`, `HEAD` `<subdir>/repodata.json`, `<subdir>/repodata.json.zst` | `conda.repodata.get` | all | `Computed` (local), `Metadata` (remote), `Computed` or built (virtual) | the classic index (R-CONDA-007) |
+| `GET`, `HEAD` `<subdir>/repodata_shards.msgpack.zst` | `conda.shards.get` | all | `Computed` | the shard index (R-CONDA-006): rendered on a local and a virtual, fetched on a remote |
+| `GET`, `HEAD` `<subdir>/<hex>.msgpack.zst` | `conda.shard.get` | all | `Computed` | one shard, immutable: a row of `conda_shards` on a local (Q-CONDA-35), an item the engine fetches on a remote (Q-CONDA-42) |
+| `GET`, `HEAD` `<subdir>/repodata.json`, `<subdir>/repodata.json.zst` | `conda.repodata.get` | all | `Computed` | the classic index (R-CONDA-007): rendered on a local, fetched on a remote, rendered or built on a virtual |
 | `GET`, `HEAD` `<subdir>/<file>` | `conda.file.get` | all | `Download` | a package file |
 | `PUT` `<subdir>/<file>` | `conda.file.put` | local (virtual: CONDA-10) | `Upload` | a file's publish (R-CONDA-008) |
 | `GET`, `HEAD` `terms.json` | `conda.terms.get` | remote | `Metadata` | the upstream's channel terms as it serves them (R-CONDA-013) |
 
+- A route has one kind for every class, as [routes.go](../../../internal/formats/conda/routes.go) declares it [V]; how a class answers
+  stands in the last column.
 - `<repo>` takes the URL with or without a last slash. A `<subdir>` that is no subdir of CEP-26 is no route. Any other path answers `404`,
   `current_repodata.json`, `repodata.json.bz2`, `repodata.jlap`, `channeldata.json` and `notices.json` included (Q-CONDA-3); a method a
   route does not take answers `405` with `Allow`.

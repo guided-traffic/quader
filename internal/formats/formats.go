@@ -68,6 +68,9 @@ import (
 // Version 23 is the protocol /files/ (architecture.md Q-ARCH-1172, ADR-410): a format whose protocol is /files/ may declare routes, of
 // a file's GET for its classes remote and virtual alone, which the raw handler hands over; and a format without package names that has
 // the class remote declares no catalogue and no version canon, which Register refuses for it.
+// Version 24 is the document that names an artifact (repositories-and-proxy.md Q-REPO-570, ADR-447):
+// DocumentNamedArtifacts.NamedByDocument(p) bool becomes NamingDocument(p) (Path, bool), so the format names the document, its package's
+// or the repository's one (Helm's index.yaml).
 // Version 25 is the catalogue's notes as codes (remote-curation.md Q-CUR-281, ADR-585): discover.SearchPage.Note goes, since a search
 // page says it was cut by Truncated and the screen writes the sentence; npm and NuGet set it no more.
 // Version 26 is the cleanup's protections of a page (storage.md Q-STOR-829, ADR-681): [CleanupProtector.CleanupProtected] takes the

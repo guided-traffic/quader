@@ -1563,8 +1563,9 @@ package formats
 // (ADR-325), version 21 the checksum sidecars' (ADR-336). Version 22 is the declared length of an upload session (ADR-407, storage.md
 // R-STOR-117): UploadSessions.Start takes the length the client announced at the start. Version 23 is the protocol /files/ (ADR-410,
 // Q-ARCH-1172, repositories-and-proxy.md Q-REPO-545): a format whose protocol is /files/ may declare routes, a file's GET of its remote
-// and virtual classes, and a remote format without package names declares no catalogue and no version canon. Version 25 is the
-// catalogue's notes as codes (ADR-585, remote-curation.md Q-CUR-281): discover.SearchPage.Note goes. Version 26 is the cleanup's
+// and virtual classes, and a remote format without package names declares no catalogue and no version canon. Version 24 is the
+// document that names an artifact (ADR-447, repositories-and-proxy.md Q-REPO-570): DocumentNamedArtifacts.NamedByDocument becomes
+// NamingDocument, which names the document, its package's or the repository's one. Version 25 is the catalogue's notes as codes (ADR-585, remote-curation.md Q-CUR-281): discover.SearchPage.Note goes. Version 26 is the cleanup's
 // protections of a page (ADR-681, storage.md Q-STOR-829): CleanupProtector.CleanupProtected takes the packages of a page and answers by
 // package. Version 27 is the route's authorization scheme (ADR-693, identity-and-authentication.md R-AUTH-001): Route.AuthScheme
 // replaces the flag TokenScheme and names the form a route reads besides Bearer and Basic. Version 28 is the next index a miss names
