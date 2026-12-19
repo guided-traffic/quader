@@ -214,7 +214,7 @@ web-lint: ## ESLint, the type check of web/e2e (the renders' answers against the
 	cd web && npm run lint
 
 .PHONY: web-test
-web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the tests of the render selection and the renders' egress check in web/ (after web-ci); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
+web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the tests of the render selection, the renders' egress check and the count of Vitest's workers in web/ (after web-ci; the workers follow the run's memory, WEB_TEST_MEMORY where a container cannot see it); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
 	cd web && npm test && npm run test:lint
 
 .PHONY: web-i18n

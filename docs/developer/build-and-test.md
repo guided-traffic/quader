@@ -285,6 +285,36 @@ one per core of the node; `TestEveryJobThatRunsACappedTargetLiftsTheCap` ([local
 job that runs `make` or the integration runner without it, and `TestTheMakefileCapsTheCoresUnlessLifted` holds what `make cores`
 prints (milliseconds and about a second).
 
+### The web tests' memory
+
+`make web-test` (and `npm test`) and `make ui-states` start as many Vitest workers as three quarters of the memory the run may use
+holds, never more than the cores less one: [test-workers.mjs](../../web/scripts/test-workers.mjs), read by
+[vitest.config.mts](../../web/vitest.config.mts) and [vitest.states.config.mts](../../web/vitest.states.config.mts). A run prints the
+count and where its memory came from; `VITEST_MAX_WORKERS=<n>` overrides the count for one run.
+
+| The memory a run may use | Where it applies |
+|---|---|
+| `WEB_TEST_MEMORY` (`10Gi`) | the jobs `web` and `ui-layout-fixtures`: a runner pod's limit sits on the pod's cgroup, above the runner's container, which does not see it |
+| the least `memory.max` from the process's cgroup (v2) up to the root it sees | a container with a limit of its own |
+| the machine's memory | everywhere else |
+
+The spec files of a worker share it (`isolate: false`), and a worker keeps growing with every file it runs, so fewer workers save
+less than their share. The unit tests on Linux in a cgroup, resident anonymous memory, 2026-12-19, beside other builders' runs (a
+load of 25 to 45 on 20 cores, so the times are rough):
+
+| Workers | Peak of the run | Vitest's own time |
+|---|---|---|
+| 2 | 5.0 GB | 214 s |
+| 3 | 6.1 GB | 119 s |
+| 4 | 7.8 GB | 81 s |
+| 8, the pipeline's count until then | killed at an 8 GiB limit; the pod's 10 GiB lost the runner of run 50418944804 | – |
+
+So a unit-test run costs 2.25 GiB and 1.5 GiB a worker: 3 workers in a 10 GiB pod, the cores less one (19) on the development
+machine. The dialog states cost 3 GiB and 0.25 GiB a page of their one Chromium, at most 8 pages (as fast as 12). Both costs are
+written in `test-workers.mjs`; `TestEveryJobThatRunsVitestStatesItsMemory`
+([vitestmemory_test.go](../../internal/tools/ciworkflows/vitestmemory_test.go), milliseconds) fails on a self-hosted job that starts
+Vitest without `WEB_TEST_MEMORY` and on a workflow that sets `VITEST_MAX_WORKERS`.
+
 ### Tests that hold on a loaded host
 
 On 2026-11-23 four builders' gates beside each other took the development machine to a load of 30 to 130, and the tests below failed by

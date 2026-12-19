@@ -4,6 +4,7 @@ import { Xliff2TranslationParser } from '@angular/localize/tools';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, type ViteUserConfig } from 'vitest/config';
 import { CHROMIUM_TEXT } from './e2e/renders/paths.ts';
+import { DIALOG_STATES, testWorkers } from './scripts/test-workers.mjs';
 
 /** The languages the states are measured in: the source's, and German, whose longer words break lines the English ones fit (Q-UI-1141). */
 export type StatesLocale = 'en' | 'de';
@@ -46,7 +47,8 @@ function german(): { translations: Record<string, string>; words: Record<string,
  * `*.states.spec.ts` in headless Chromium, the one of the locked Playwright version (no second browser), with text set without
  * hinting as the renders set it (CHROMIUM_TEXT, Q-UI-1045), in the light scheme and UTC, in English, or in German with the German
  * texts loaded before the first spec (the configuration `de` of the target, vitest.states.de.config.mts). The builder's own
- * `browsers` option builds its provider without launch arguments, so the browser is configured here.
+ * `browsers` option builds its provider without launch arguments, so the browser is configured here. Its pages are as many as the
+ * memory the run may use holds, at most 8 (scripts/test-workers.mjs).
  */
 export function statesConfig(locale: StatesLocale): ViteUserConfig {
   const texts = locale === 'de' ? german() : { translations: {}, words: {} };
@@ -56,6 +58,7 @@ export function statesConfig(locale: StatesLocale): ViteUserConfig {
       fs: { allow: [resolve(import.meta.dirname, '..', '.out')] },
     },
     test: {
+      maxWorkers: testWorkers(DIALOG_STATES),
       browser: {
         enabled: true,
         headless: true,

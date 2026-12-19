@@ -117,6 +117,7 @@
           "options": {
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
+            "runnerConfig": "vitest.config.mts",
             "reporters": ["default", ["junit", { "outputFile": "../.out/test-web.xml" }]],
             "buildTarget": "::development",
             "coverageInclude": ["src/app/**/*.ts"],

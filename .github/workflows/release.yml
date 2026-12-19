@@ -68,10 +68,10 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   # The runner pods have no CPU limit, so every tool would see the node's 32 cores and start that many threads on a node that other
-  # jobs share; the time bounds of the tests would then measure the node. Owner, 2026-11-10: limit the tools, not the pods.
+  # jobs share; the time bounds of the tests would then measure the node. Owner, 2026-11-10: limit the tools, not the pods. Vitest's
+  # workers follow the memory a run may use (web/scripts/test-workers.mjs, WEB_TEST_MEMORY of the jobs that run it).
   GOMAXPROCS: "8"
   NG_BUILD_MAX_WORKERS: "8"
-  VITEST_MAX_WORKERS: "8"
   # The cap of the cores of local gates (LOCAL_CORES of the Makefile and test/integration/run.sh) is lifted: a job keeps the
   # settings above (docs/developer/build-and-test.md, "The cap of the cores").
   LOCAL_CORES: ""
@@ -591,6 +591,10 @@ jobs:
     name: web (Angular)
     runs-on: self-hosted
     timeout-minutes: 30
+    env:
+      # The small pod's memory limit, which sits on the pod's cgroup, above the runner's container, where Vitest cannot see it: the
+      # workers of the web's tests follow it (web/scripts/test-workers.mjs, docs/developer/build-and-test.md#the-web-tests-memory).
+      WEB_TEST_MEMORY: 10Gi
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -683,6 +687,10 @@ jobs:
     name: UI layout checks (fixtures and dialog states)
     runs-on: self-hosted
     timeout-minutes: 30
+    env:
+      # The small pod's memory limit, which sits on the pod's cgroup, above the runner's container, where Vitest cannot see it: the
+      # workers of the web's tests follow it (web/scripts/test-workers.mjs, docs/developer/build-and-test.md#the-web-tests-memory).
+      WEB_TEST_MEMORY: 10Gi
     steps:
       - name: Checkout
         uses: actions/checkout@v7
