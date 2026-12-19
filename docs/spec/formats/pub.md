@@ -1499,26 +1499,6 @@ the caller may read and on the endpoint's address in `archive_url`.
 
 **Choice:** (a). **Applied in the spec:** R-PUB-007, R-PUB-008.
 
-### Q-PUB-50 · An archive's files are bounded by pub.dev's 256 MiB
-
-Status: **Decided by the development agent** on 2026-12-19 in building package PUB-4-FIX — selected from the options below; it stands
-until the owner objects. Built: `MaxUnpackedBytes` of [archive.go](../../../internal/formats/pub/archive/archive.go); test
-`TestR_PUB_004_TheFilesAreBounded`.
-
-Context: R-PUB-004 bounded the archive at 100 MiB as sent and left what it inflates to at R-ARCH-028's 2 GiB. pub.dev refuses an
-archive whose gzip stream inflates to more than 256 MiB, every inflated byte counted, the bytes after the tar's end included
-(`maxUncompressedSize` of `summarizePackageArchive` and `scanArchiveSurface` in `pkg/pub_package_reader`, which `app/lib/package/backend.dart`
-leaves at its default; read on 2026-12-19 in `dart-lang/pub-dev` at `95314cb73`). The kit's gzip of 512 MiB of zeros showed the cost of
-the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
-
-| Option | For | Against |
-|---|---|---|
-| (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers (chosen) | Quader inflates no more for a package than pub.dev accepts; a bomb of any shape costs at most about 277 MiB of inflation, not 2 GiB | An archive whose headers, not files, take it past 256 MiB is accepted where pub.dev refuses it |
-| (b) R-ARCH-028's 2 GiB | Nothing to set | Eight times what any package pub.dev holds can inflate to |
-| (c) The inflated stream at most 256 MiB, counted as pub.dev counts it | pub.dev's rule to the byte | A cap of its own in the shared reader beside `StreamBytes`, for the headers of a package |
-
-**Choice:** (a). **Applied in the spec:** R-PUB-004.
-
 ### Q-PUB-41 · A remote's archive Quader does not read is stored as it came, without a version's row
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
@@ -1569,6 +1549,26 @@ a version after the remote stored it, and may drop it later; a retracted version
 **Choice:** (a). **Applied in the spec:** R-PUB-015.
 
 ## What this does not cover
+
+### Q-PUB-50 · An archive's files are bounded by pub.dev's 256 MiB
+
+Status: **Decided by the development agent** on 2026-12-19 in building package PUB-4-FIX — selected from the options below; it stands
+until the owner objects. Built: `MaxUnpackedBytes` of [archive.go](../../../internal/formats/pub/archive/archive.go); test
+`TestR_PUB_004_TheFilesAreBounded`.
+
+Context: R-PUB-004 bounded the archive at 100 MiB as sent and left what it inflates to at R-ARCH-028's 2 GiB. pub.dev refuses an
+archive whose gzip stream inflates to more than 256 MiB, every inflated byte counted, the bytes after the tar's end included
+(`maxUncompressedSize` of `summarizePackageArchive` and `scanArchiveSurface` in `pkg/pub_package_reader`, which `app/lib/package/backend.dart`
+leaves at its default; read on 2026-12-19 in `dart-lang/pub-dev` at `95314cb73`). The kit's gzip of 512 MiB of zeros showed the cost of
+the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers (chosen) | Quader inflates no more for a package than pub.dev accepts; a bomb of any shape costs at most about 277 MiB of inflation, not 2 GiB | An archive whose headers, not files, take it past 256 MiB is accepted where pub.dev refuses it |
+| (b) R-ARCH-028's 2 GiB | Nothing to set | Eight times what any package pub.dev holds can inflate to |
+| (c) The inflated stream at most 256 MiB, counted as pub.dev counts it | pub.dev's rule to the byte | A cap of its own in the shared reader beside `StreamBytes`, for the headers of a package |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-004.
 
 ### H-4320 · An upstream without the package `meta` fails the connection test
 

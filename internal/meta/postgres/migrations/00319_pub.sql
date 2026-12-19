@@ -3,8 +3,9 @@
 -- The tables of the pub format (formats/pub.md R-PUB-003, R-PUB-007, R-PUB-009, R-PUB-010, R-PUB-012, R-PUB-013). They carry no blob
 -- reference (storage.md R-STOR-003 rule 1); the items do. They are written by the storage hook in the transaction that writes an archive.
 --
--- pub_packages is a package name a local repository took, keyed by the name as the format folds it to lower case (name_fold), so that a
--- second spelling of a name meets the row it collides with (Q-PUB-5): name is the spelling the repository holds. discontinued and
+-- pub_packages is a package name a repository holds, a local's by a publish and a remote's by its listing's fill (Q-PUB-43), keyed by
+-- the name as the format folds it to lower case (name_fold), so that a second spelling of a name meets the row it collides with
+-- (Q-PUB-5): name is the spelling the repository holds. discontinued and
 -- replaced_by are the package's discontinuation, which its listing carries as isDiscontinued and replacedBy (R-PUB-012); they stay
 -- when the package's last version goes, so that a new version keeps the mark (R-PUB-013).
 CREATE TABLE pub_packages (
