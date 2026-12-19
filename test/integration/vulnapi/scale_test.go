@@ -228,16 +228,23 @@ func withoutIdentityLoads(c testenv.RequestCost) testenv.RequestCost {
 
 // findingsReadByAnIndex is the most rows of the 100,000 findings of the scale tests a list reads by an index: a hundredth of them.
 // The page or the matches it returns, and what the plan of the moment passes around them, stay below it (51 for a page of 50; 1 to
-// 33 for a package prefix's 11, by the statistics of the run); a list that walks another index or the table reads tens of thousands.
+// 33 for a package prefix's 11, by the statistics of the run; 40 for an advisory's 20, their IDs and then their rows); a list that
+// walks another index or the table reads tens of thousands.
 const findingsReadByAnIndex = 1000
 
-// listPlan is what the findings list of the request with the ID read of vuln_finding and the most loops one of its subplans ran:
-// the request's VulnFindingsList planned again with the values the replica sent it with (testenv.Stack.RowsRead).
+// listPlan is what the findings list of the request with the ID read of vuln_finding and the most loops one of its subplans ran.
 func (e *env) listPlan(rt *testenv.RequestTransactions, id string) (rows, loops float64) {
 	e.t.Helper()
-	st, ok := rt.Ran(id, "VulnFindingsList")
+	return e.plan(rt, id, "VulnFindingsList")
+}
+
+// plan is what the first statement with the name that the request with the ID ran read of vuln_finding and the most loops one of
+// its subplans ran: the statement planned again with the values the replica sent it with (testenv.Stack.RowsRead).
+func (e *env) plan(rt *testenv.RequestTransactions, id, name string) (rows, loops float64) {
+	e.t.Helper()
+	st, ok := rt.Ran(id, name)
 	if !ok {
-		e.t.Fatalf("request %s ran no VulnFindingsList: %s", id, describeCost(rt.Of(id)))
+		e.t.Fatalf("request %s ran no %s: %s", id, name, describeCost(rt.Of(id)))
 	}
 	return e.st.RowsRead(st.SQL, st.Args...)["vuln_finding"], e.st.SubPlanLoops(st.SQL, st.Args...)
 }

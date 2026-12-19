@@ -134,13 +134,18 @@ WITH base AS NOT MATERIALIZED (
      AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_fold, sqlc.arg(package_prefix)::text))
      AND (cardinality(sqlc.arg(versions)::text[]) = 0 OR f.version = ANY(sqlc.arg(versions)::text[]))
      AND (sqlc.arg(ecosystem)::text = '' OR f.ecosystem = sqlc.arg(ecosystem)::text)
-     AND (sqlc.arg(advisory)::text = '' OR (f.ecosystem, f.advisory_id) IN (
-          SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
-           WHERE a.id = sqlc.arg(advisory)::text OR a.aliases @> ARRAY[sqlc.arg(advisory)::text] OR a.upstream @> ARRAY[sqlc.arg(advisory)::text]
-          UNION
-          SELECT v.ecosystem, v.advisory_id FROM vuln_finding v
-           WHERE v.advisory_id = sqlc.arg(advisory)::text
-             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = sqlc.arg(advisory)::text OR n.aliases @> ARRAY[sqlc.arg(advisory)::text])))
+     -- A search by advisory (Q-VULN-393): the IDs of the findings of the groups the identifier names, and of those that carry it when
+     -- no record names it, read from the advisory rows through vuln_finding_advisory and vuln_finding_advisory_key. The planner takes
+     -- `id = ANY` of an array it cannot see for ten rows, so every sort reads these findings by the primary key and sorts them.
+     AND (sqlc.arg(advisory)::text = '' OR f.id = ANY(ARRAY(
+          SELECT v.id FROM vuln_finding v
+           WHERE (v.ecosystem, v.advisory_id) IN (
+                  SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
+                   WHERE a.id = sqlc.arg(advisory)::text OR a.aliases @> ARRAY[sqlc.arg(advisory)::text] OR a.upstream @> ARRAY[sqlc.arg(advisory)::text])
+          UNION ALL
+          SELECT w.id FROM vuln_finding w
+           WHERE (w.advisory_id COLLATE "C") = sqlc.arg(advisory)::text
+             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = sqlc.arg(advisory)::text OR n.aliases @> ARRAY[sqlc.arg(advisory)::text]))))
      AND (cardinality(sqlc.arg(severities)::text[]) = 0 OR f.severity = ANY(sqlc.arg(severities)::text[]))
      AND ((cardinality(sqlc.arg(statuses)::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY(sqlc.arg(statuses)::text[]))
      AND (sqlc.arg(kind)::text = '' OR f.kind = sqlc.arg(kind)::text)
@@ -310,13 +315,18 @@ SELECT count(*)::bigint AS n
      AND (sqlc.arg(package_prefix)::text = '' OR starts_with(f.package_fold, sqlc.arg(package_prefix)::text))
      AND (cardinality(sqlc.arg(versions)::text[]) = 0 OR f.version = ANY(sqlc.arg(versions)::text[]))
      AND (sqlc.arg(ecosystem)::text = '' OR f.ecosystem = sqlc.arg(ecosystem)::text)
-     AND (sqlc.arg(advisory)::text = '' OR (f.ecosystem, f.advisory_id) IN (
-          SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
-           WHERE a.id = sqlc.arg(advisory)::text OR a.aliases @> ARRAY[sqlc.arg(advisory)::text] OR a.upstream @> ARRAY[sqlc.arg(advisory)::text]
-          UNION
-          SELECT v.ecosystem, v.advisory_id FROM vuln_finding v
-           WHERE v.advisory_id = sqlc.arg(advisory)::text
-             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = sqlc.arg(advisory)::text OR n.aliases @> ARRAY[sqlc.arg(advisory)::text])))
+     -- A search by advisory (Q-VULN-393): the IDs of the findings of the groups the identifier names, and of those that carry it when
+     -- no record names it, read from the advisory rows through vuln_finding_advisory and vuln_finding_advisory_key. The planner takes
+     -- `id = ANY` of an array it cannot see for ten rows, so every sort reads these findings by the primary key and sorts them.
+     AND (sqlc.arg(advisory)::text = '' OR f.id = ANY(ARRAY(
+          SELECT v.id FROM vuln_finding v
+           WHERE (v.ecosystem, v.advisory_id) IN (
+                  SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
+                   WHERE a.id = sqlc.arg(advisory)::text OR a.aliases @> ARRAY[sqlc.arg(advisory)::text] OR a.upstream @> ARRAY[sqlc.arg(advisory)::text])
+          UNION ALL
+          SELECT w.id FROM vuln_finding w
+           WHERE (w.advisory_id COLLATE "C") = sqlc.arg(advisory)::text
+             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = sqlc.arg(advisory)::text OR n.aliases @> ARRAY[sqlc.arg(advisory)::text]))))
      AND (cardinality(sqlc.arg(severities)::text[]) = 0 OR f.severity = ANY(sqlc.arg(severities)::text[]))
      AND ((cardinality(sqlc.arg(statuses)::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY(sqlc.arg(statuses)::text[]))
      AND (sqlc.arg(kind)::text = '' OR f.kind = sqlc.arg(kind)::text)

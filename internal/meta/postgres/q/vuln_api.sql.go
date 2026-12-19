@@ -536,13 +536,18 @@ SELECT count(*)::bigint AS n
      AND ($12::text = '' OR starts_with(f.package_fold, $12::text))
      AND (cardinality($13::text[]) = 0 OR f.version = ANY($13::text[]))
      AND ($14::text = '' OR f.ecosystem = $14::text)
-     AND ($15::text = '' OR (f.ecosystem, f.advisory_id) IN (
-          SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
-           WHERE a.id = $15::text OR a.aliases @> ARRAY[$15::text] OR a.upstream @> ARRAY[$15::text]
-          UNION
-          SELECT v.ecosystem, v.advisory_id FROM vuln_finding v
-           WHERE v.advisory_id = $15::text
-             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = $15::text OR n.aliases @> ARRAY[$15::text])))
+     -- A search by advisory (Q-VULN-393): the IDs of the findings of the groups the identifier names, and of those that carry it when
+     -- no record names it, read from the advisory rows through vuln_finding_advisory and vuln_finding_advisory_key. The planner takes
+     -- ` + "`" + `id = ANY` + "`" + ` of an array it cannot see for ten rows, so every sort reads these findings by the primary key and sorts them.
+     AND ($15::text = '' OR f.id = ANY(ARRAY(
+          SELECT v.id FROM vuln_finding v
+           WHERE (v.ecosystem, v.advisory_id) IN (
+                  SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
+                   WHERE a.id = $15::text OR a.aliases @> ARRAY[$15::text] OR a.upstream @> ARRAY[$15::text])
+          UNION ALL
+          SELECT w.id FROM vuln_finding w
+           WHERE (w.advisory_id COLLATE "C") = $15::text
+             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = $15::text OR n.aliases @> ARRAY[$15::text]))))
      AND (cardinality($16::text[]) = 0 OR f.severity = ANY($16::text[]))
      AND ((cardinality($17::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY($17::text[]))
      AND ($18::text = '' OR f.kind = $18::text)
@@ -694,13 +699,18 @@ WITH base AS NOT MATERIALIZED (
      AND ($15::text = '' OR starts_with(f.package_fold, $15::text))
      AND (cardinality($16::text[]) = 0 OR f.version = ANY($16::text[]))
      AND ($17::text = '' OR f.ecosystem = $17::text)
-     AND ($18::text = '' OR (f.ecosystem, f.advisory_id) IN (
-          SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
-           WHERE a.id = $18::text OR a.aliases @> ARRAY[$18::text] OR a.upstream @> ARRAY[$18::text]
-          UNION
-          SELECT v.ecosystem, v.advisory_id FROM vuln_finding v
-           WHERE v.advisory_id = $18::text
-             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = $18::text OR n.aliases @> ARRAY[$18::text])))
+     -- A search by advisory (Q-VULN-393): the IDs of the findings of the groups the identifier names, and of those that carry it when
+     -- no record names it, read from the advisory rows through vuln_finding_advisory and vuln_finding_advisory_key. The planner takes
+     -- ` + "`" + `id = ANY` + "`" + ` of an array it cannot see for ten rows, so every sort reads these findings by the primary key and sorts them.
+     AND ($18::text = '' OR f.id = ANY(ARRAY(
+          SELECT v.id FROM vuln_finding v
+           WHERE (v.ecosystem, v.advisory_id) IN (
+                  SELECT a.ecosystem, a.canonical_id FROM vuln_advisory a
+                   WHERE a.id = $18::text OR a.aliases @> ARRAY[$18::text] OR a.upstream @> ARRAY[$18::text])
+          UNION ALL
+          SELECT w.id FROM vuln_finding w
+           WHERE (w.advisory_id COLLATE "C") = $18::text
+             AND NOT EXISTS (SELECT 1 FROM vuln_advisory n WHERE n.id = $18::text OR n.aliases @> ARRAY[$18::text]))))
      AND (cardinality($19::text[]) = 0 OR f.severity = ANY($19::text[]))
      AND ((cardinality($20::text[]) = 0 AND f.status <> 'resolved') OR f.status = ANY($20::text[]))
      AND ($21::text = '' OR f.kind = $21::text)

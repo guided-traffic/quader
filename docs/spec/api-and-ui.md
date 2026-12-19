@@ -10157,7 +10157,7 @@ the list), the first ("Option A").
 - **The search** of the list's head, "Search by advisory, alias, package or summary", takes the question "do I have CVE-X?" in
   one step ([Q-UI-623](#q-ui-623--a-whole-advisory-identifier-in-the-search-is-the-advisory-filter-any-other-text-the-text-search)):
   a whole advisory identifier is the `advisory` filter in its canonical spelling (the findings of that advisory and of every
-  advisory that names it as an alias, through the index of Q-VULN-111), any other text is `q` (a part of the package name, the
+  advisory that names it as an alias, read from the advisory rows, Q-VULN-393), any other text is `q` (a part of the package name, the
   identifier, an alias or the summary, in any case; R-VULN-020). The field shows the identifier, and no chip repeats it. The
   advisory page's link to all of its findings lands there too.
 - **The drawer** holds **Project** first, the projects the caller sees as a list to tick, each with its mark and name
@@ -26546,7 +26546,8 @@ answers "do I have CVE-X?" **decided by the development agent** — selected fro
 owner objects.
 
 Context: the form's **Advisory ID** sent `advisory`, which finds the findings of an advisory by its identifier or any alias, exactly,
-and starts at the advisory rows (Q-VULN-111: 23 to 54 ms at 100,000 findings, where the walk over the sort index took 1.47 s). The
+and stays fast at scale (Q-VULN-111: 23 to 54 ms at 100,000 findings, where a lookup per finding took 1.47 s; it reads only the
+advisory's findings since Q-VULN-393). The
 list's search sends `q`, which matches a part of the package name, the identifier, the summary and, in the statement since before this
 change, every alias of the advisory, in any case (`VulnFindingsList` in
 [vuln_api.sql](../../internal/meta/postgres/queries/vuln_api.sql); the API's description said only "the package name, the advisory

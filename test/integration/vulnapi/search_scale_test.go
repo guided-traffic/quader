@@ -5,6 +5,7 @@ package vulnapi
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,10 +17,10 @@ import (
 // TestR_VULN_028_TheSearchesOfTheDashboardAtScale: 100,000 findings in two projects, 5,000 advisories each with an alias; the
 // dashboard's searches (Q-UI-130): by alias, by canonical identifier, by package, by package prefix, by project, and the aggregate view
 // over a project. Per change the list statement of each, planned again with the values the replica sent (listPlan), runs a subplan
-// at most once per row of the page, and a search by package or package prefix reads its findings by their index (Q-HA-511). A search
-// by advisory reads every finding today, its advisory side one hashed subplan (Q-ARCH-1394): its rows are logged, not bounded. The V-7 target (300 ms, the median of five requests) is a target of the reference
-// environment, enforced with the switch of testenv.PerfGate (Q-ARCH-1394): the alias search's median was 327 ms against it once at a
-// load average of 37.
+// at most once per row of the page, and a search by advisory, package or package prefix reads its findings by an index (Q-VULN-393,
+// Q-HA-511); so does the export's count of a search by advisory. The V-7 target (300 ms, the median of five requests) is a target of
+// the reference environment, enforced with the switch of testenv.PerfGate (Q-ARCH-1394): the alias search's median was 327 ms against
+// it once at a load average of 37.
 func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	e := newEnvWith(t, func(st *testenv.Stack) {
 		st.Repository("shop/shop-npm", "local", "npm", `{}`)
@@ -54,14 +55,16 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 		items      int  // the items of the page; -1 for the summary, which is no list
 		indexed    bool // the list reads its findings by the filter's index
 	}{
-		{"alias", list + q("advisory", "CVE-2099-17", "limit", "50"), 20, false},
-		{"canonical", list + q("advisory", "GHSA-scale-17", "limit", "50"), 20, false},
-		{"alias and project", list + q("advisory", "CVE-2099-17", "project", "shop", "limit", "50"), 20, false},
-		{"alias and another project", list + q("advisory", "CVE-2099-17", "project", "it", "limit", "50"), 0, false},
-		{"alias sorted by detected", list + q("advisory", "CVE-2099-17", "sort", "-detectedAt", "limit", "50"), 20, false},
-		{"unknown identifier", list + q("advisory", "CVE-1999-0000", "limit", "50"), 0, false},
+		{"alias", list + q("advisory", "CVE-2099-17", "limit", "50"), 20, true},
+		{"canonical", list + q("advisory", "GHSA-scale-17", "limit", "50"), 20, true},
+		{"alias and project", list + q("advisory", "CVE-2099-17", "project", "shop", "limit", "50"), 20, true},
+		{"alias and another project", list + q("advisory", "CVE-2099-17", "project", "it", "limit", "50"), 0, true},
+		{"alias sorted by detected", list + q("advisory", "CVE-2099-17", "sort", "-detectedAt", "limit", "50"), 20, true},
+		{"unknown identifier", list + q("advisory", "CVE-1999-0000", "limit", "50"), 0, true},
 		{"package", list + q("package", "pkg-4711", "limit", "50"), 1, true},
 		{"package prefix", list + q("packagePrefix", "pkg-4711", "limit", "50"), 11, true},
+		// Sorted by -severity the project's first page passes the other project's 25,000 critical findings (25,051 rows read): the
+		// seed gives shop only high and low ones. Its rows are logged, not bounded.
 		{"project", list + q("project", "shop", "limit", "50"), 50, false},
 		{"project sorted by detected", list + q("project", "shop", "sort", "-detectedAt", "limit", "50"), 50, false},
 		{"summary of a project", "/api/v1/vulnerabilities/summary" + q("project", "shop"), -1, false},
@@ -97,5 +100,15 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 			t.Logf("%s: %s (median of %d)", c.name, median, n)
 		}
 		testenv.CheckTail(t, fmt.Sprintf("%s: the median of %d (V-7)", c.name, n), median, 300*time.Millisecond)
+	}
+	// The export counts what it would stream before it streams (VulnFindingsCount), with the list's filter.
+	a := e.get(web, "/api/v1/vulnerabilities/findings/export"+q("advisory", "CVE-2099-17"), e.tokOlga)
+	if rows := strings.Count(string(a.Body), "\n") - 1; a.Status != 200 || rows != 20 {
+		t.Fatalf("export of the alias: %d, %d rows\n%s", a.Status, rows, a.Body)
+	}
+	read, loops := e.plan(rt, a.Header.Get("X-Request-Id"), "VulnFindingsCount")
+	t.Logf("export of the alias: the count read %.0f rows of vuln_finding, a subplan ran at most %.0f times", read, loops)
+	if read > findingsReadByAnIndex || loops > 1 {
+		t.Errorf("the export's count of the alias read %.0f rows of vuln_finding, a subplan ran %.0f times: want at most %d and once", read, loops, findingsReadByAnIndex)
 	}
 }
