@@ -13,13 +13,15 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
-// What a remote records of a .gem it stores (R-GEMS-015 to R-GEMS-017): the gem read as a push's is (InspectFill), then in the fill's
-// transaction the version with the .gem linked, its properties, and the file's row with its specification and its line as the upstream's
-// info wrote it, so that the screens, the cleanup rules and the held lines of info see a remote's files as a local's. A .gem whose gem the
+// What a remote records of a .gem it stores (R-GEMS-015 to R-GEMS-017, R-GEMS-025): the gem read as a push's is (InspectFill), then in the
+// fill's transaction the version with the .gem linked, its properties, the file's row with its specification and its line as the
+// upstream's info wrote it, and what the version declares (its dependencies and its Ruby, from the specifications of its live files), so
+// that the screens, the cleanup rules, the held lines of info and the version's dependencies see a remote's files as a local's. A .gem whose gem the
 // upstream's info did not list is recorded with the line its specification gives and the property gem.unchecked (R-GEMS-017). No event is
 // recorded and nothing is claimed: no one in Quader published anything. A .rz is kept as a file of no version.
 //
-//	.gem fill ─▶ InspectFill: gemfile.Read, the path its specification's ─▶ OnCommit: the package, the version, the properties, the row
+//	.gem fill ─▶ InspectFill: gemfile.Read, the path its specification's ─▶ OnCommit: the package, the version, the properties, the row,
+//	                                                                                  the version's facts
 
 // propUnchecked marks a remote's .gem that nothing held to a checksum before it was stored (R-GEMS-017).
 const propUnchecked = "gem.unchecked"
@@ -98,7 +100,8 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	if err := joinFilled(ctx, c, pkg, live, version); err != nil {
+	vid, err := joinFilled(ctx, c, pkg, live, version)
+	if err != nil {
 		return err
 	}
 	_, at, err := c.Packages.BumpRevision(ctx, pkg)
@@ -124,18 +127,22 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
 		return err
 	}
-	return st.PutFile(ctx, tx, row)
+	if err := st.PutFile(ctx, tx, row); err != nil {
+		return err
+	}
+	// What the version declares is what its live files declare together, read from the specifications the fills kept: no request to the
+	// upstream beyond the .gem's own (R-GEMS-025).
+	return st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, names.Fold(name), version)
 }
 
-// joinFilled links the .gem to the live version of its string, or creates the version with the .gem as its lead.
-func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string) error {
+// joinFilled links the .gem to the live version of its string, or creates the version with the .gem as its lead. It returns the version.
+func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string) (formats.VersionID, error) {
 	for _, v := range live {
 		if v.Version == version {
-			return c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+			return v.ID, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
 		}
 	}
-	_, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item, CreatedBy: c.Actor})
-	return err
+	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item, CreatedBy: c.Actor})
 }
 
 // upstreamLine is the file's line in the info file the remote stores of its gem, as the upstream wrote it; listed is false when it stores

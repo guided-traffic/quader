@@ -7,11 +7,14 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/rubygemsstub"
 )
@@ -77,6 +80,32 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 		}
 		if g, rz := e.requests(rubygemsstub.KindGem, "acme-1.0.0.gem"), e.requests(rubygemsstub.KindRZ, "acme-1.0.0.gemspec.rz"); g != 1 || rz != 1 {
 			t.Errorf("the .gem asked %d times and the .rz %d times, want once each", g, rz)
+		}
+	})
+
+	// R-GEMS-025: a .gem's fill writes what its version declares as a push does, from the specification the fill read: the rows of
+	// its runtime dependency and its Ruby, and the version's page names the dependency. One gem of a few kilobytes, no request beyond
+	// its info and its .gem.
+	t.Run("a .gem's fill writes its version's dependencies and Ruby", func(t *testing.T) {
+		e := e.at(t)
+		e.stub.Publish("linked", rubygemsstub.Version{Version: "1.0.0", Body: gemtest.Gem(gemtest.Spec{
+			Name: "linked", Version: "1.0.0", RequiredRuby: []string{">= 3.2"}, Deps: []gemtest.Dep{{Name: "rack", Req: []string{"~> 3.0"}}},
+		})})
+		status(t, e.get(remote, gemPath("linked", "1.0.0")), http.StatusOK, "the .gem of linked")
+		of := func(table, cols string) string {
+			return e.st.Text(`SELECT coalesce(string_agg(`+cols+`, '; '), '') FROM `+table+` x JOIN package_versions pv ON pv.id = x.version_id
+				JOIN packages p ON p.id = pv.package_id WHERE p.repo_id = $1 AND p.name = 'linked'`, e.repoID(remote))
+		}
+		if got := of("package_dependencies", `x.name || ' ' || x.kind || ' ' || x.range`); got != "rack runtime ~> 3.0" {
+			t.Errorf("the dependencies of linked 1.0.0: %q", got)
+		}
+		if got := of("package_runtimes", `x.product || ' ' || x.declared`); got != "ruby >= 3.2" {
+			t.Errorf("the runtimes of linked 1.0.0: %q", got)
+		}
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("rubygems", "linked"))+"/versions/1.0.0", e.admin, nil)
+		status(t, a, http.StatusOK, "the page of linked 1.0.0")
+		if want := `"dependencies":[{"name":"rack","requirement":"~\u003e 3.0","type":"runtime"}]`; !strings.Contains(string(a.Body), want) {
+			t.Errorf("the page of linked 1.0.0 lacks %s: %.600s", want, a.Body)
 		}
 	})
 

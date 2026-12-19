@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
@@ -288,5 +290,45 @@ func TestR_GEMS_020_ARemoteWithRulesServesItsBuild(t *testing.T) {
 	}
 	if r, _ := send(h, http.MethodGet, fileSpecs, nil); r.Code != http.StatusOK {
 		t.Errorf("specs: %d", r.Code)
+	}
+}
+
+// TestR_GEMS_025_ARemotesFillWritesWhatTheVersionDeclares: the fill of a .gem writes its version's facts as a push does, from the
+// specification the fill read and kept: the runtime dependency and the Ruby it needs, and not the development dependency.
+func TestR_GEMS_025_ARemotesFillWritesWhatTheVersionDeclares(t *testing.T) {
+	spec := gemtest.Spec{Name: kitGem, Version: "4.0.0", RequiredRuby: []string{">= 3.2"}, Deps: []gemtest.Dep{
+		{Name: "rack", Req: []string{">= 2.0"}}, {Name: "rspec", Req: []string{"~> 3.0"}, Development: true},
+	}}
+	h := remoteHost(kitRemote(kitKept))
+	tw := h.FormatData(ID).(*twin)
+	gem := gemtest.Gem(spec)
+	p := formats.Path{Path: gemtest.Path(spec)}
+	ins, err := remoteAdapter{f: New()}.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(gem))
+	if err != nil || ins == nil {
+		t.Fatalf("inspect: %v %v", ins, err)
+	}
+	if _, err := h.Fill(context.Background(), p, mediaGem, gem, ins); err != nil {
+		t.Fatal(err)
+	}
+	var written []twinVersion
+	for _, v := range tw.versions {
+		written = append(written, v)
+	}
+	if want := (twinVersion{repoID: h.Ref().ID, fold: names.Fold(kitGem), version: spec.Version}); len(written) != 1 || written[0] != want {
+		t.Fatalf("the facts written: %+v, want those of %+v", written, want)
+	}
+	// The facts are read from the kept specification (formatdata/rubygems' PutVersionFacts), so it holds what the .gem declares.
+	var kept gemfile.Spec
+	if len(tw.files) != 1 {
+		t.Fatalf("files: %+v", tw.files)
+	}
+	if err := json.Unmarshal(tw.files[0].Spec, &kept); err != nil {
+		t.Fatal(err)
+	}
+	if deps := kept.Runtime(); len(deps) != 1 || deps[0].Name != "rack" || deps[0].Requirement.String() != ">= 2.0" {
+		t.Errorf("runtime dependencies %+v, want rack >= 2.0 alone", deps)
+	}
+	if kept.RequiredRuby.String() != ">= 3.2" {
+		t.Errorf("required Ruby %q, want >= 3.2", kept.RequiredRuby.String())
 	}
 }

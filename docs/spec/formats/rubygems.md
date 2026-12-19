@@ -944,16 +944,16 @@ Acceptance criteria:
 ### R-GEMS-025 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Built** for the class `local` (GEMS-8): [vulnerability.go](../../../internal/formats/rubygems/vulnerability.go),
-[dependencies.go](../../../internal/formats/rubygems/dependencies.go), [cleanup.go](../../../internal/formats/rubygems/cleanup.go), the
-facts of [facts.go](../../../internal/formatdata/rubygems/facts.go), the product `ruby` of
+Status: **Built** (GEMS-8 for the class `local`; a remote's fill, 2026-12-19, package SPEC-FOLLOW):
+[vulnerability.go](../../../internal/formats/rubygems/vulnerability.go), [dependencies.go](../../../internal/formats/rubygems/dependencies.go),
+[cleanup.go](../../../internal/formats/rubygems/cleanup.go), the facts of [facts.go](../../../internal/formatdata/rubygems/facts.go), written
+by a push and by a remote's fill (`commitFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go)), the product `ruby` of
 [runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_GEMS_025_*`, `TestR_VULN_038_AGemVersionDeclaresTheRubyOfItsFiles`,
-the kit's ranges and lines, integration `rubygemslocal`. Not built for a remote (GEMS-6): its fill writes no dependencies and no
-runtime of a version (`commitFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go) calls no `PutVersionFacts`).
+the kit's ranges and lines, integration `rubygemslocal` and `rubygemsremote`.
 
 ```mermaid
 flowchart LR
-  push["push, delete, restore, copy"] --> spec["rubygems_files.spec<br/>one per platform"]
+  push["push, a remote's fill,<br/>delete, restore, copy"] --> spec["rubygems_files.spec<br/>one per platform"]
   spec --> facts["PutVersionFacts"]
   facts --> deps["package_dependencies<br/>runtime requirements"] --> used["Used by (R-API-086)"]
   facts --> rt["package_runtimes<br/>ruby: required_ruby_version"] --> grade["grade C at best (R-VULN-038)"]
@@ -967,7 +967,8 @@ flowchart LR
   grammar against endoflife.date's release lines (R-VULN-056). A version needs what its files need together; one with a file for any Ruby
   declares none.
 - **Dependencies** (`DependencyRanges`): a version's runtime dependencies with their requirements, from the specifications of its live
-  files, each once; a requirement holds for a pre-release only where it names one (`Gem::Requirement#prerelease?`).
+  files, each once; a requirement holds for a pre-release only where it names one (`Gem::Requirement#prerelease?`). A remote reads them from
+  the specification of the `.gem` its fill read, with no request beyond the `.gem`'s own.
 - **Cleanup** (`VersionLiner`): one line per gem name, major, minor and patch the first three numbers of the release; a version's files of
   all platforms age together; a pre-release counts in its release's line.
 - **Quotas and malware**: every `.gem` counts and passes the malware gate as a whole (R-MAL-013); the gate's refusal of a push answers
@@ -975,8 +976,10 @@ flowchart LR
 
 Acceptance criteria:
 
-- Unit (`rubygems`): the range of a record against versions with letters and trailing zeros; the kit's ranges and lines.
-- Integration (`rubygemslocal`): an endpoint with a range (R-EP-018).
+- Unit (`rubygems`): the range of a record against versions with letters and trailing zeros; the kit's ranges and lines; a remote's fill
+  writes the facts of its version.
+- Integration (`rubygemslocal`): an endpoint with a range (R-EP-018). Integration (`rubygemsremote`): a fetched `.gem` with one dependency
+  writes its rows of `package_dependencies` and `package_runtimes`, and its version's page names the dependency.
 
 ### R-GEMS-026 · Endpoint exposure
 Priority: **P2** · Covers: PKG-GEMS-016

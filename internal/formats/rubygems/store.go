@@ -40,8 +40,8 @@ type Store interface {
 	// text in any case (R-API-062).
 	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
 	// PutVersionFacts writes in tx the rows of what a package version declares (package_dependencies, package_runtimes), read from the
-	// kept specifications of its live files: at the commit of a .gem, a removal that leaves the version a file, a restore and a copy
-	// (R-GEMS-025).
+	// kept specifications of its live files: at the commit of a .gem (a push's or a remote's fill), a removal that leaves the version a
+	// file, a restore and a copy (R-GEMS-025).
 	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID, repoID int64, fold, version string) error
 	// StoredVersions lists at most limit versions of a gem with a live file, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, fold string, limit int) ([]string, error)
