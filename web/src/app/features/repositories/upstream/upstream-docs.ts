@@ -13,6 +13,7 @@ import { PackageTags } from '../../../views/packages/package-tags';
 import { DependencyList, VersionLinks } from '../../../views/packages/version-facts';
 import { DependencyEntry, DependencyGroup, MetadataLink, deprecationReasonText } from '../../../views/packages/version-metadata';
 import { PackageReadmeView } from '../../../views/packages/package-readme';
+import { MODEL_FORMAT, isDataset } from '../../../views/packages/model-commit';
 import { aroundValue } from '../../../shared/value-list';
 import { UpstreamActions } from './upstream-actions';
 import { catalogueState, clockAfter } from './upstream-words';
@@ -201,18 +202,25 @@ export class UpstreamDocs {
   });
   protected readonly deprecation = computed(() => this.about()?.deprecation ?? null);
   protected readonly reasons = computed(() => (this.deprecation()?.reasons ?? []).map(deprecationReasonText).join('; '));
-  /** A model's README is its model card (formats/huggingface.md R-HF-018), and its heading says so. */
+  /** A model's README is its model card, a dataset's its dataset card (formats/huggingface.md R-HF-018, R-HF-049), and its heading says so. */
   protected readonly readmeHeading = computed(() =>
-    this.format() === 'huggingface' ? $localize`:@@pkg.model-card:Model card` : $localize`:@@upstream.docs.readme:README`,
+    this.format() !== MODEL_FORMAT
+      ? $localize`:@@upstream.docs.readme:README`
+      : isDataset(this.format(), this.name())
+        ? $localize`:@@pkg.dataset-card:Dataset card`
+        : $localize`:@@pkg.model-card:Model card`,
   );
   /**
-   * What the tab says where it shows no README: a model has no README but its model card, which the heading names, so the sentence
-   * names the card and the model, the card being the default branch's (formats/huggingface.md R-HF-018, Q-HF-125).
+   * What the tab says where it shows no README: a model has no README but its model card, a dataset its dataset card, which the heading
+   * names, so the sentence names the card and the package, the card being the default branch's (formats/huggingface.md R-HF-018,
+   * R-HF-049, Q-HF-125).
    */
   protected readonly noReadme = computed(() =>
-    this.format() === 'huggingface'
-      ? $localize`:@@upstream.docs.no-model-card:This model has no model card to show.`
-      : $localize`:@@pkg.readme.none:This version has no README to show.`,
+    this.format() !== MODEL_FORMAT
+      ? $localize`:@@pkg.readme.none:This version has no README to show.`
+      : isDataset(this.format(), this.name())
+        ? $localize`:@@upstream.docs.no-dataset-card:This dataset has no dataset card to show.`
+        : $localize`:@@upstream.docs.no-model-card:This model has no model card to show.`,
   );
   /** The sentence around the host the upstream keeps the README on, which stands as a value of its own (Q-UI-1213). */
   protected readonly unreachable = computed(() =>

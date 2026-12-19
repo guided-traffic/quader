@@ -83,7 +83,7 @@ import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, upstreamSignature } from './terraform';
 import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
 import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
-import { localModel, model, modelCommits } from './models';
+import { dataset, datasetCommits, localModel, model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
@@ -127,7 +127,7 @@ import {
   assistantFillsUser,
 } from './assistant-fills';
 import { assistantSavesIssuer, assistantSavesServiceAccount } from './assistant-saves';
-import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
+import { badgeHead, clientHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { fileMove, folderCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
@@ -862,9 +862,10 @@ async function* gemUpload(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * Upload files of a Hugging Face repository (formats/huggingface.md R-HF-037): the seed's local model repository (models.ts localModel),
- * whose toolbar offers Upload files; the dialog with a model's ID, the branch main in its field and three files chosen, and the commit named
- * by its branch (the walk answers the upload token and the format's calls, so the seed's repository stays as it is).
+ * Upload files of a Hugging Face repository (formats/huggingface.md R-HF-037, R-HF-049): the seed's local model repository (models.ts
+ * localModel), whose toolbar offers Upload files; the dialog with Model chosen, a model's ID, the branch main in its field and three files
+ * chosen; the same with Dataset chosen and a dataset's ID; and the model's commit named by its branch (the walk answers the upload token
+ * and the format's calls, so the seed's repository stays as it is).
  */
 async function* hfUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
@@ -874,12 +875,26 @@ async function* hfUpload(page: Page): AsyncGenerator<string> {
   const dialog = page.locator('quader-huggingface-upload-dialog');
   await expect(dialog.locator('.target')).toBeVisible();
   await dialog.locator('#hf-upload-model').fill('acme/support-chat-1b');
-  await dialog.locator('[data-testid="hf-upload-chooser"]').setInputFiles([
+  const modelFiles = [
     { name: 'config.json', mimeType: 'application/json', buffer: Buffer.from('{"model_type":"llama","hidden_size":2048}\n') },
     { name: 'README.md', mimeType: 'text/markdown', buffer: Buffer.from('# Support chat 1B\n') },
     { name: 'tokenizer.json', mimeType: 'application/json', buffer: Buffer.from('{"version":"1.0"}\n') },
-  ]);
+  ];
+  await dialog.locator('[data-testid="hf-upload-chooser"]').setInputFiles(modelFiles);
   yield 'upload';
+  const kind = dialog.locator('[data-testid="hf-upload-kind"] button');
+  await kind.nth(1).click();
+  await dialog.locator('#hf-upload-model').fill('acme/support-tickets');
+  await dialog.locator('[data-testid="hf-upload-chooser"]').setInputFiles([
+    { name: 'README.md', mimeType: 'text/markdown', buffer: Buffer.from('# Support tickets\n') },
+    { name: 'train.csv', mimeType: 'text/csv', buffer: Buffer.from('text,team\nWhere is my parcel?,delivery\n') },
+    { name: 'test.csv', mimeType: 'text/csv', buffer: Buffer.from('text,team\nI was charged twice.,billing\n') },
+  ]);
+  await expect(kind.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  yield 'dataset';
+  await kind.nth(0).click();
+  await dialog.locator('#hf-upload-model').fill('acme/support-chat-1b');
+  await dialog.locator('[data-testid="hf-upload-chooser"]').setInputFiles(modelFiles);
   const at = '2026-12-14T09:41:07Z';
   const tokens = '**/api/v1/projects/*/repositories/*/upload-tokens';
   const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a9';
@@ -5488,6 +5503,8 @@ const versionList = 'quader-data-table.versions-table';
 const hfModel = { format: 'huggingface', name: model.id, key: model.key } as const;
 /** The model of the local Hugging Face repository (models.ts seedLocalModel). */
 const hfLocal = { format: 'huggingface', name: localModel.id } as const;
+/** The dataset of the Hugging Face remote (models.ts), its package name `datasets/<org>/<name>`. */
+const hfDataset = { format: 'huggingface', name: `datasets/${dataset.id}` } as const;
 /**
  * The search results' packages and documentation, which say where each hit is in one column (R-UI-098): tables from 1,024 px with the
  * side bar pinned, the packages with the format after the name and the time under the version (Option e, as `packageList`).
@@ -6119,6 +6136,12 @@ export const screens: readonly Screen[] = [
   // A commit's model card, the tab it opens on, with the licence, the base model and the task of its front matter on the facts line
   // (R-HF-018, R-HF-019); the model's page above shows the card of the commit main names.
   { id: 'package-version-huggingface-card', path: ver(O, hfModel, modelCommits.main), kinds: ['plain'], de: true },
+  // A dataset of the remote (formats/huggingface.md R-HF-049, models.ts): its commits, the convert's named "parquet conversion" and main's
+  // earlier one "formerly main", and the card of main; main's commit on its dataset card with the licence, the tasks and the rows, and its
+  // commands (hf download --repo-type dataset); the convert's commit, its hash in Details.
+  { id: 'package-huggingface-dataset', path: pkg(O, hfDataset), kinds: ['plain'], tables: versionList, de: true },
+  { id: 'package-version-huggingface-dataset-card', path: ver(O, hfDataset, datasetCommits.main), kinds: ['plain'], walk: clientHead('datasets'), de: true },
+  { id: 'package-version-huggingface-dataset-convert', path: `${ver(O, hfDataset, datasetCommits.convert)}?tab=details`, kinds: ['plain'], de: true },
   // A local model (formats/huggingface.md R-HF-037, models.ts seedLocalModel): its three commits named by their branches and tags or by
   // their summary, and the commit opened by each kind of name.
   { id: 'package-huggingface-local', path: pkg(O, hfLocal), kinds: ['plain'], tables: versionList, walk: hfLocalCommits, de: true },
@@ -6815,6 +6838,11 @@ export const screens: readonly Screen[] = [
   // A local and a virtual one (formats/huggingface.md R-HF-037): hf upload into it, and hf download, through the virtual too.
   { id: 'setup-huggingface-local', path: `${O}/repositories/${localModel.key}/setup`, kinds: ['power'], de: true },
   { id: 'setup-huggingface-virtual', path: `${O}/repositories/${localModel.virtual}/setup`, kinds: ['power'], de: true },
+  // The client datasets in each class (formats/huggingface.md R-HF-050): load_dataset with a dataset of the Hub, and of acme with
+  // push_to_hub where the repository takes uploads.
+  { id: 'setup-huggingface-datasets', path: `${O}/repositories/${hfModel.key}/setup?client=datasets`, kinds: ['power'], de: true },
+  { id: 'setup-huggingface-datasets-local', path: `${O}/repositories/${localModel.key}/setup?client=datasets`, kinds: ['power'], de: true },
+  { id: 'setup-huggingface-datasets-virtual', path: `${O}/repositories/${localModel.virtual}/setup?client=datasets`, kinds: ['power'] },
   // An Ollama repository bound to no host: the value an administrator adds; then as a bound host answers, with its guide (R-OLL-019).
   { id: 'setup-pypi-local', path: `${O}/repositories/${pypiRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-pypi-remote', path: `${P}/repositories/${pypiRepos.cache}/setup`, kinds: ['power'] },

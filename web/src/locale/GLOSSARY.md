@@ -55,6 +55,7 @@ found with a second word gets an entry there and its row here.
 | command-line login, command-line tool; approve, deny (a login, R-UI-004) | Kommandozeilen-Anmeldung, Kommandozeilen-Werkzeug; genehmigen, ablehnen |
 | session | Sitzung |
 | files (of a repository), raw files | Dateien, Rohdateien |
+| a Hugging Face dataset, its dataset card (formats/huggingface.md R-HF-049) | Dataset (das Dataset, plural Datasets), Dataset-Karte; never "Datensatz", which is a record |
 | download address | Download-Adresse |
 | principal | Prinzipal |
 | credential (what a request signs in with: a password, a token, a certificate) | Zugangsdaten (plural; never "Anmeldedaten" or "Berechtigungsnachweis") |

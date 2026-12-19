@@ -80,7 +80,7 @@ export function notScannedText(format: string | null | undefined): string {
     case 'terraform':
       return $localize`:@@repo.content.no-scanning.terraform:Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.`;
     case 'huggingface':
-      return $localize`:@@repo.content.no-scanning.huggingface:Models are not checked for vulnerabilities: no public advisory source lists models by commit.`;
+      return $localize`:@@repo.content.no-scanning.huggingface:Models and datasets are not checked for vulnerabilities: no public advisory source lists them by commit.`;
     case 'ollama':
       return $localize`:@@repo.content.no-scanning.ollama:Models are not checked for vulnerabilities: no public advisory source lists models by tag.`;
     case 'helm':
@@ -207,22 +207,26 @@ export function contentShapeOf(format: string, repositoryClass = ''): ContentSha
     };
   }
   if (format === 'huggingface') {
-    // A Hugging Face repository holds models, and a version is a commit (formats/huggingface.md R-HF-002): a remote fills as clients
-    // fetch, a local or a virtual one by hf upload or the screen's Upload files (R-HF-037).
-    const fill = remote ? fetched : $localize`:@@repo.content.hf.fill:Upload a model with hf upload or Upload files; Set up client shows how.`;
+    // A Hugging Face repository holds models and datasets, and a version is a commit (formats/huggingface.md R-HF-002, R-HF-049): a
+    // remote fills as clients fetch, a local or a virtual one by hf upload or the screen's Upload files (R-HF-037).
+    const fill = remote
+      ? fetched
+      : $localize`:@@repo.content.hf.fill-both:Upload a model or a dataset with hf upload or Upload files; Set up client shows how.`;
     return {
       ...contentShapeOf('', repositoryClass),
-      itemsLabel: $localize`:@@repo.content.hf.items:Models`,
-      itemLabel: $localize`:@@repo.content.hf.item:Model`,
+      itemsLabel: $localize`:@@repo.content.hf.items-both:Models and datasets`,
+      itemLabel: $localize`:@@repo.content.hf.item-either:Model or dataset`,
       versionsLabel: $localize`:@@repo.content.hf.versions:Commits`,
       versionLabel: $localize`:@@repo.content.hf.version:Commit`,
-      filterLabel: $localize`:@@repo.content.hf.filter:Filter models`,
+      filterLabel: $localize`:@@repo.content.hf.filter-both:Filter models and datasets`,
       emptyText: remote
-        ? $localize`:@@repo.content.hf.empty:This repository has cached no models yet.`
-        : $localize`:@@repo.content.ollama.empty:This repository holds no models yet.`,
+        ? $localize`:@@repo.content.hf.empty-both:This repository has cached no models or datasets yet.`
+        : $localize`:@@repo.content.hf.empty-local-both:This repository holds no models or datasets yet.`,
       fillText: fill,
-      othersFillText: remote ? fill : $localize`:@@repo.content.hf.fill-others:Members who may deploy to it upload models with hf upload.`,
-      emptyFilteredText: $localize`:@@repo.content.hf.empty-filtered:No model matches the filter.`,
+      othersFillText: remote
+        ? fill
+        : $localize`:@@repo.content.hf.fill-others-both:Members who may deploy to it upload models and datasets with hf upload.`,
+      emptyFilteredText: $localize`:@@repo.content.hf.empty-filtered-either:No model or dataset matches the filter.`,
       publishedLabel: remote ? $localize`:@@repo.content.oci.fetched:Fetched` : $localize`:@@repo.content.published:Published`,
       commandVerb: $localize`:@@repo.content.files.verb:Download`,
       notScannedText: notScannedText(format),

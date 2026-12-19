@@ -135,6 +135,16 @@ describe('An upstream package before a version is stored (R-CUR-028)', () => {
     expect(text(closed.root.querySelector('[data-testid="upstream-no-readme"]')!)).toBe('This model has no model card to show.');
   });
 
+  it("R-CUR-028 R-HF-049 a dataset without a card says so under the heading Dataset card, in the card's words", async () => {
+    const dataset = await open('/projects/web/repositories/npmjs/upstream?name=datasets%2Facme%2Ftickets', (c) => {
+      c.packages['datasets/acme/tickets'] = upstreamPackage({ name: 'datasets/acme/tickets', readme: true, about: upstreamAbout() });
+      c.readmes['datasets/acme/tickets'] = { version: '4.17.21', state: 'none', host: null, until: null, readme: null };
+    }, 'huggingface');
+    const section = dataset.root.querySelector<HTMLElement>('[data-testid="upstream-readme"]')!;
+    expect(text(section.querySelector('h3')!)).toMatch(/^Dataset card/);
+    expect(text(section.querySelector('[data-testid="upstream-no-readme"]')!)).toBe('This dataset has no dataset card to show.');
+  });
+
   it('R-CUR-028 a README on a host the repository does not reach, a rate limit and a failure are said in place; the versions show', async () => {
     const far = await open(LOOKUP, (c) => {
       c.packages['lodash'] = upstreamPackage({ readme: true, about: upstreamAbout() });

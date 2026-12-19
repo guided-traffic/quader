@@ -3,7 +3,7 @@ import { ClientSetupReads } from '../../../api/package-reads';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { ApiError } from '../../../api/problem';
 import { VulnerabilitiesApi } from '../../../api/vulnerabilities-api';
-import { FakeClientSetupReads, FakePackagesApi, OCI_PACKAGE, modelFixture, ociFixture, ociImagesFixture } from '../../../api/testing/fakes-packages';
+import { FakeClientSetupReads, FakePackagesApi, OCI_PACKAGE, datasetFixture, modelFixture, ociFixture, ociImagesFixture } from '../../../api/testing/fakes-packages';
 import { ANSIBLE_FORMAT, DEB_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, GO_FORMAT, HELM_FORMAT, HUGGINGFACE_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeFilesApi } from '../../../api/testing/fakes-catalog';
 import { FakeVulnerabilitiesApi, sampleEndOfLife, sampleGrade } from '../../../api/testing/fakes-vulnerabilities';
@@ -347,6 +347,19 @@ describe('Repository content page', () => {
     const sizes = [...r.root.querySelectorAll('quader-repository-item-versions .size-line')].map((s) => text(s));
     expect(sizes).toContain('1.9 GiB of 5.4 GiB');
     expect(sizes).toContain('5.4 GiB');
+  });
+
+  it('R-HF-049 a Hugging Face repository lists its models and datasets under words of both, a dataset by its package name', async () => {
+    const r = await open(HF_REPO, ({ catalog, packages }) => {
+      catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT, HUGGINGFACE_FORMAT];
+      modelFixture(packages);
+      datasetFixture(packages);
+    });
+    expect(text(r.root.querySelector('quader-repository-tabs a.tab-link[aria-current="page"]')!)).toBe('Models and datasets');
+    expect(r.root.querySelector('quader-data-table caption')?.textContent).toContain('Models and datasets');
+    expect(text(r.root.querySelector('thead th')!)).toMatch(/^Model or dataset/);
+    const names = [...r.root.querySelectorAll('tbody .name-cell a')].map((a) => text(a));
+    expect(names).toEqual(expect.arrayContaining(['acme/tiny-llm', 'datasets/acme/tickets']));
   });
 
   it('R-UI-052 a tag\'s Pull opens the commands of that tag, a tab per client, and the image row\'s Pull those of its latest tag', async () => {

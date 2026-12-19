@@ -47,12 +47,12 @@ function api(answer: (url: string, body: string) => unknown) {
   return { api: TestBed.runInInjectionContext(() => new HttpHuggingFaceApi()), calls, post, del };
 }
 
-describe("The screens' upload of files to a Hugging Face model (R-HF-037)", () => {
+describe("The screens' upload of files to a Hugging Face model or dataset (R-HF-037, R-HF-049)", () => {
   it('R-HF-037 creates the model, asks preupload and commits a small file inside the commit, with the token, and revokes it', async () => {
     const t = api((url) =>
       url.includes('/preupload/') ? { files: [{ path: 'config.json', uploadMode: 'regular', shouldIgnore: false }] } : url.includes('/commit/') ? { commitOid: commit } : {},
     );
-    const r = await t.api.upload('acme/hf-local', { model: 'acme/tiny', branch: 'main', summary: 'First upload', files: [{ path: 'config.json', file: new Blob(['{}']) }] });
+    const r = await t.api.upload('acme/hf-local', { kind: 'model', model: 'acme/tiny', branch: 'main', summary: 'First upload', files: [{ path: 'config.json', file: new Blob(['{}']) }] });
     expect(r).toEqual({ commit });
     expect(t.calls.map((c) => c.url)).toEqual([`${base}api/repos/create`, `${base}api/models/acme/tiny/preupload/main`, `${base}api/models/acme/tiny/commit/main`]);
     expect(JSON.parse(t.calls[0]!.body)).toEqual({ name: 'tiny', organization: 'acme', type: 'model' });
@@ -85,7 +85,7 @@ describe("The screens' upload of files to a Hugging Face model (R-HF-037)", () =
     const hashing: (string | null)[] = [];
     const r = await t.api.upload(
       'acme/hf-local',
-      { model: 'acme/tiny', branch: 'feature/x', files: [{ path: 'model.bin', file: bin }] },
+      { kind: 'model', model: 'acme/tiny', branch: 'feature/x', files: [{ path: 'model.bin', file: bin }] },
       { onProgress: (loaded, total) => seen.push([loaded, total]), onHashing: (path) => hashing.push(path) },
     );
     expect(hashing).toEqual(['model.bin', null]);
@@ -114,12 +114,29 @@ describe("The screens' upload of files to a Hugging Face model (R-HF-037)", () =
     expect(JSON.parse(t.calls[8]!.body.trimEnd().split('\n')[1]!)).toEqual({ key: 'lfsFile', value: { path: 'model.bin', algo: 'sha256', oid, size: 6 } });
   });
 
+  it('R-HF-049 creates a dataset with its type and sends its calls and its LFS objects below the dataset\'s addresses', async () => {
+    const t = api((url) => {
+      if (url.includes('/preupload/')) return { files: [{ path: 'train.parquet', uploadMode: 'lfs' }] };
+      if (url.endsWith('/batch')) return { objects: [] };
+      return url.includes('/commit/') ? { commitOid: commit } : {};
+    });
+    const r = await t.api.upload('acme/hf-local', { kind: 'dataset', model: 'acme/tickets', branch: 'main', files: [{ path: 'train.parquet', file: new Blob(['PAR1']) }] });
+    expect(r).toEqual({ commit });
+    expect(JSON.parse(t.calls[0]!.body)).toEqual({ name: 'tickets', organization: 'acme', type: 'dataset' });
+    expect(t.calls.map((c) => c.url)).toEqual([
+      `${base}api/repos/create`,
+      `${base}api/datasets/acme/tickets/preupload/main`,
+      `${base}datasets/acme/tickets.git/info/lfs/objects/batch`,
+      `${base}api/datasets/acme/tickets/commit/main`,
+    ]);
+  });
+
   it('R-HF-037 a refusal is the answer, and the token is revoked', async () => {
     const forbidden = new ApiError(403, { code: 'forbidden', status: 403 }, 'r-2');
     const t = api(() => {
       throw forbidden;
     });
-    await expect(t.api.upload('acme/hf-local', { model: 'acme/tiny', branch: 'main', files: [{ path: 'a', file: new Blob(['a']) }] })).rejects.toBe(forbidden);
+    await expect(t.api.upload('acme/hf-local', { kind: 'model', model: 'acme/tiny', branch: 'main', files: [{ path: 'a', file: new Blob(['a']) }] })).rejects.toBe(forbidden);
     expect(t.del).toHaveBeenCalledOnce();
   });
 

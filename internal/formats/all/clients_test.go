@@ -22,7 +22,7 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"ansible":     {"ansible-galaxy"},
 		"clamav":      {"freshclam"},
 		"terraform":   {"terraform", "tofu"},
-		"huggingface": {"hf", "llama.cpp"},
+		"huggingface": {"hf", "datasets", "llama.cpp"}, // datasets loads and pushes a dataset (formats/huggingface.md R-HF-050)
 		"ollama":      {"ollama"},
 		"pypi":        {"pip", "uv", "poetry"},    // pip with Twine is one client (formats/pypi.md R-PYPI-020, Q-PYPI-35)
 		"helm":        {"helm", "helm-push"},      // curl's upload is a publish snippet of helm (formats/helm.md R-HELM-020)

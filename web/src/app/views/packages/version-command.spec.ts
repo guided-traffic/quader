@@ -139,6 +139,13 @@ describe('What the head of a version page offers a client', () => {
     expect(versionCommandFacts({ ...v, format: 'oci', metadata: { kind: 'wasm', digest } }, false)).toMatchObject({ kind: 'wasm', digest: null });
   });
 
+  it("R-HF-050 a Hugging Face dataset's commands name it by its Hub ID with the kind dataset; a model's by its name and no kind", async () => {
+    const v = await version();
+    const dataset = { ...v, format: 'huggingface', name: 'datasets/acme/tickets', metadata: {} };
+    expect(versionCommandFacts(dataset, false)).toMatchObject({ name: 'acme/tickets', kind: 'dataset', packaging: null, digest: null });
+    expect(versionCommandFacts({ ...dataset, name: 'acme/tiny-llm' }, false)).toMatchObject({ name: 'acme/tiny-llm', kind: null });
+  });
+
   it('a format without clients offers nothing', async () => {
     expect(versionCommand('cocoapods', await version(), false)).toEqual({ kind: 'none' });
   });

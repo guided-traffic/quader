@@ -13,6 +13,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { TabGroup, TabPage } from '../../shared/ui/tabs';
 import { ClientChoice, clientsOfKind } from '../../features/setup/clients';
+import { hubKind } from './model-commit';
 import { ClientCommand, commandRead } from './client-command';
 import { CommandReads } from './command-reads';
 import { DESTINATIONS, Destination, destinationLabel, mainDestinationLabel, onDestination, sameDestination } from './destinations';
@@ -529,7 +530,8 @@ export class ClientCommandMenu {
   protected readonly resolvedCommand = computed(() => this.resolved()?.command ?? null);
   /** The name the clients install the version by: a role's `role/<id>` where `resolve` says so, the given name otherwise. */
   protected readonly commandName = computed(() => this.resolved()?.name ?? this.name());
-  protected readonly commandKind = computed(() => (this.resolve() ? (this.resolved()?.kind ?? null) : this.kind()));
+  /** The kind of package the clients are for: the resolved one, a Hugging Face dataset's from its name while it is read (Q-HF-152), or the given one. */
+  protected readonly commandKind = computed(() => (this.resolve() ? (this.resolved()?.kind ?? hubKind(this.format(), this.name())) : this.kind()));
   protected readonly commandPackaging = computed(() => (this.resolve() ? (this.resolved()?.packaging ?? null) : this.packaging()));
   protected readonly commandDigest = computed(() => (this.resolve() ? (this.resolved()?.digest ?? null) : this.digest()));
   /** The repository the panel starts at and the ones it offers: the resolved menu's, or the given ones. */

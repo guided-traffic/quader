@@ -151,6 +151,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-conda', screen: 'setup-conda-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'setup-rubygems', screen: 'setup-rubygems-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'new-huggingface', screen: 'new-huggingface-remote', kind: 'power', state: 'upstream-details', region: 'main quader-upstream-settings', height: 940 },
+  // A dataset's commit (docs/manual/formats/hugging-face.md#datasets): its dataset card, the licence, the tasks and the rows on the facts line.
+  { id: 'huggingface-dataset', screen: 'package-version-huggingface-dataset-card', kind: 'plain', state: '', region: 'main', height: 900, maskNumbers: true },
   // A generic remote's upstream whose folder the test was refused with 404: the result offers to try a file (formats/generic.md R-GENERIC-031).
   { id: 'new-generic-remote', screen: 'new-generic-remote', kind: 'power', state: 'test-folder-refused', region: 'main quader-upstream-settings', height: 1240 },
   // A Terraform remote's keys for module sources in Upstream details (formats/terraform.md R-TF-017): host keys and an S3 key typed.

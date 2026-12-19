@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, OCI_PACKAGE, ansibleFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformModuleFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, OCI_PACKAGE, ansibleFixture, datasetFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformModuleFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -2100,6 +2100,36 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
       ['Branches and tags', 'formerly main'],
       ['Committed', expect.stringContaining('07.11.2026')],
     ]);
+  });
+});
+
+describe("A Hugging Face dataset's commit page (formats/huggingface.md R-HF-049)", () => {
+  it('R-HF-049 R-HF-047 a commit opens on its dataset card, with the licence, the tasks and the rows on the facts line', async () => {
+    const r = await open({ format: 'huggingface', version: 'd'.repeat(40) }, (fake) => datasetFixture(fake), 'datasets/acme/tickets');
+    expect(text(r.root.querySelector('[role="tab"][aria-selected="true"]')!)).toBe('Dataset card');
+    expect(text(r.root.querySelector('quader-package-readme')!)).toContain('Support tickets for tests.');
+    expect(text(r.root.querySelector('.facts-line')!)).toContain('cc-by-4.0');
+    expect(text(r.root.querySelector('[data-testid="dataset-tasks"]')!)).toBe('Tasks text-classification, question-answering');
+    expect(text(r.root.querySelector('[data-testid="dataset-rows"]')!)).toBe('Rows 10K–100K');
+    expect(r.root.querySelector('[data-testid="model-task"]')).toBeNull();
+    await expectAccessible(r.root);
+  });
+
+  it("R-HF-049 R-UI-283 the convert's commit is named by its convert, its hash a fact of Details; a commit without a card says so in the card's words", async () => {
+    const commit = 'e'.repeat(40);
+    const r = await open({ format: 'huggingface', version: commit, tab: 'details' }, (fake) => datasetFixture(fake), 'datasets/acme/tickets');
+    expect(text(r.root.querySelector('quader-page-header h1')!)).toBe('datasets/acme/tickets parquet conversion');
+    const facts = r.root.querySelector('[data-testid="commit-facts"]')!;
+    expect(facts.closest('[data-detail]')).not.toBeNull();
+    expect(text(facts)).toContain(commit);
+    expect(r.root.querySelector('[data-testid="dataset-rows"]')).toBeNull();
+
+    const none = await open({ format: 'huggingface', version: 'd'.repeat(40) }, (fake) => {
+      datasetFixture(fake);
+      fake.versionList.find((v) => v.version === 'd'.repeat(40))!.readme = null;
+    }, 'datasets/acme/tickets');
+    await set(none, { tab: 'readme' });
+    expect(text(none.root.querySelector('[data-testid="no-readme"]')!)).toBe('This commit has no dataset card to show.');
   });
 });
 

@@ -1,0 +1,54 @@
+- main:
+  - heading "datasets/acme/support-tickets main" [level=<n>]
+  - text: Hugging Face
+  - 'button "<digest>: Download"'
+  - button "Badge"
+  - region "Facts of this version":
+    - paragraph:
+      - text: ·
+      - button "Grade N/A · Vulnerabilities not scanned"
+      - text: "Models and datasets are not checked for vulnerabilities: no public advisory source lists them by commit. · Malware scan"
+      - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+      - text: · Fetched <time> ·
+      - time: <time>
+      - text: · <n> <unit> · Last download <time> ·
+      - time: <time>
+      - text: · <n> downloads · cc-by-<n> · Tasks text-classification, question-answering · Rows <n>K–<n>K
+  - tablist:
+    - tab "Dataset card" [selected]
+    - tab "Files"
+    - tab "Signatures"
+    - tab "Details"
+    - tab "Vulnerabilities"
+  - tabpanel "Dataset card":
+    - heading "support-tickets" [level=<n>]
+    - paragraph: The first message of a support chat and the team that resolved it, in English and German, to train a model that sends a chat to the right team.
+    - heading "Splits" [level=<n>]
+    - table:
+      - rowgroup:
+        - row "Split Rows":
+          - columnheader "Split"
+          - columnheader "Rows"
+      - rowgroup:
+        - row "train <n>":
+          - cell "train"
+          - cell "<n>"
+        - row "test <n>":
+          - cell "test"
+          - cell "<n>"
+    - heading "Use" [level=<n>]
+    - code: from datasets import load_dataset tickets = load_dataset("acme/support-tickets") print(tickets["train"][<n>])
+  - tabpanel "Files"
+  - tabpanel "Signatures"
+  - tabpanel "Details"
+  - tabpanel "Vulnerabilities"
+  - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':
+    - /url: https://guided-traffic.com
+  - navigation "Legal information":
+    - list:
+      - listitem:
+        - link "Imprint":
+          - /url: /ui/legal/imprint
+      - listitem:
+        - link "Privacy notice":
+          - /url: /ui/legal/privacy

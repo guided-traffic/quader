@@ -19017,10 +19017,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-111 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+112 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 111 questions</summary>
+<summary>Q-HF: 112 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19134,6 +19134,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-149](spec/formats/huggingface.md#q-hf-149--the-e2e-set-reads-datasets-with-hf-and-hffilesystem-and-datasets-is-replayed-at-the-integration-tier) | The e2e set reads datasets with `hf` and `HfFileSystem`, and `datasets` is replayed at the integration tier | Decided by the development agent on 2026-12-19 | (a) `hf download` and `hf upload --repo-type dataset` and an `HfFileSystem` range in the image as it is; `load_dataset`'s requests, recorded on 2026-12-19, replayed in `huggingfaceremote` | — |
 | [Q-HF-150](spec/formats/huggingface.md#q-hf-150--the-upload-dialog-asks-for-a-model-or-a-dataset-with-model-chosen) | The upload dialog asks for a model or a dataset, with Model chosen | Decided by the development agent on 2026-12-19 | (a) A choice of **Model** and **Dataset** before the ID, **Model** chosen | — |
 | [Q-HF-151](spec/formats/huggingface.md#q-hf-151--a-search-page-asks-each-kind-for-half-of-it) | A search page asks each kind for half of it | Decided by the development agent on 2026-12-19 | (a) While both go on, each kind asks for half the page, the models the larger half; the other asks for the whole page once one has ended | — |
+| [Q-HF-152](spec/formats/huggingface.md#q-hf-152--a-datasets-commands-name-it-by-its-hub-id-and-the-kind-dataset) | A dataset's commands name it by its Hub ID and the kind `dataset` | Decided by the development agent on 2026-12-19 | (a) The web asks with the Hub ID and the kind `dataset`, which it reads from the name (Q-HF-145); the format's install templates of that kind write `hf download --repo-type dataset` and `load_dataset`, and the web offers `hf` and `datasets` | — |
 | [Q-HF-182](spec/formats/huggingface.md#q-hf-182--a-clients-path-reads-as-the-document-the-request-is-decided-on) | A client's path reads as the document the request is decided on | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | the format states the mapping as `formats.StoredPather`, and the fixture's `Canonical` goes. | — |
 
 </details>

@@ -71,6 +71,15 @@ describe('Snippet words', () => {
     expect(clientsOf('oci').map((c) => c.id)).toEqual(['docker', 'podman', 'helm', 'docker-model', 'modctl', 'kit', 'wkg', 'oras']);
   });
 
+  it("R-HF-050 a dataset's commands are hf's and datasets', a model's hf's and llama.cpp's; the setup offers all three", () => {
+    const ids = (kind: string | null) => clientsOfKind('huggingface', kind).map((c) => c.id);
+    expect(ids('dataset')).toEqual(['hf', 'datasets']);
+    expect(ids(null)).toEqual(['hf', 'llama.cpp']);
+    expect(clientsOf('huggingface').map((c) => c.id)).toEqual(['hf', 'datasets', 'llama.cpp']);
+    // The Python of datasets is no install form of a shell; a version's snippet stands without a caption (R-UI-121).
+    expect(snippetText('datasets.install.dataset')?.caption).toBeNull();
+  });
+
   it("R-OCI-053 R-OCI-054 a build cache's commands are Buildx's, a WebAssembly component's wkg's and ORAS's", () => {
     const ids = (kind: string) => clientsOfKind('oci', kind).map((c) => c.id);
     expect(ids('build-cache')).toEqual(['docker']);

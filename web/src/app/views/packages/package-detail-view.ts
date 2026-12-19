@@ -54,7 +54,7 @@ import { StatusBadgeMenu } from './status-badge-menu';
 import { BadgeHolder } from './status-badges';
 import { versionCommandReads } from './version-command';
 import { MODEL_DOWNLOADING, PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
-import { HeldSize, MODEL_FORMAT, committedColumn } from './model-commit';
+import { HeldSize, MODEL_FORMAT, committedColumn, isDataset } from './model-commit';
 import { commitParts, latestName } from './commit-name';
 import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
 import { imageHashes, imageTitle } from '../../shared/commit-tag';
@@ -176,6 +176,10 @@ export class PackageDetailView {
    * words say commits.
    */
   protected readonly model = computed(() => this.format() === MODEL_FORMAT);
+  /** A Hugging Face dataset, whose card is its dataset card (formats/huggingface.md R-HF-049): its name begins with `datasets/`. */
+  protected readonly dataset = computed(() => isDataset(this.format(), this.name()));
+  /** The heading of a Hugging Face package's card: its dataset card or its model card. */
+  protected readonly cardHeading = computed(() => (this.dataset() ? $localize`:@@pkg.dataset-card:Dataset card` : $localize`:@@pkg.model-card:Model card`));
   /**
    * The query of the version list: the format's order, a ClamAV database's states, a commit's refs and size, a gem's platforms
    * (formats/rubygems.md R-GEMS-024), an image's list by content.

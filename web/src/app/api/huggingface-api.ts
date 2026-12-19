@@ -4,20 +4,25 @@ import { ApiError } from './problem';
 import { ScreenPublish, TransferOptions, UploadTransfer } from './upload-transfer';
 
 /*
- * The screens' upload of files to a Hugging Face model (formats/huggingface.md R-HF-037, Q-HF-113): one commit of the chosen files on a
- * branch, through the format's own write routes as huggingface_hub drives them, with the caller's upload token of five minutes.
+ * The screens' upload of files to a Hugging Face model or dataset (formats/huggingface.md R-HF-037, R-HF-049, Q-HF-113, Q-HF-150): one
+ * commit of the chosen files on a branch, through the format's own write routes as huggingface_hub drives them, with the caller's upload
+ * token of five minutes. A dataset's routes are a model's with the type's prefix (R-HF-042): api/datasets/{id}/…, datasets/{id}.git/….
  *
- *   create (409 kept) ──▶ branch (409 kept) ──▶ preupload ──▶ LFS batch, PUT, completion, verify ──▶ commit (NDJSON)
+ *   create {type} (409 kept) ──▶ branch (409 kept) ──▶ preupload ──▶ LFS batch, PUT, completion, verify ──▶ commit (NDJSON)
  */
 
-/** A file of the commit: its path in the model and its bytes. */
+/** A file of the commit: its path in the model or dataset and its bytes. */
 export interface ModelFile {
   readonly path: string;
   readonly file: Blob;
 }
 
-/** What one upload asks: the model as `<org>/<name>`, the branch and the files; the summary names the commit. */
+/** What a commit's files are: a model's or a dataset's (Q-HF-150). */
+export type HubKind = 'model' | 'dataset';
+
+/** What one upload asks: its kind, the model or dataset as `<org>/<name>`, the branch and the files; the summary names the commit. */
 export interface ModelUpload {
+  readonly kind: HubKind;
   readonly model: string;
   readonly branch: string;
   readonly files: readonly ModelFile[];
@@ -44,8 +49,8 @@ export const DEFAULT_SUMMARY = 'Upload files';
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpHuggingFaceApi) })
 export abstract class HuggingFaceApi {
   /**
-   * One commit of the files on the branch (R-HF-037): `POST …/upload-tokens` issues the caller's token for this repository; the model is
-   * created (an existing one is kept), a branch other than `main` is created from `main` (an existing one is kept), preupload names how
+   * One commit of the files on the branch (R-HF-037, R-HF-049): `POST …/upload-tokens` issues the caller's token for this repository; the
+   * model or dataset is created with its type (an existing one is kept), a branch other than `main` is created from `main` (an existing one is kept), preupload names how
    * each file travels, a file by LFS is hashed in slices, sent and verified, and the commit names every file. The progress counts a file by
    * LFS twice, once hashed and once sent; nothing holds a whole file in memory but one of the commit's own, at most 10 MB. The token is revoked once the upload
    * answered, failed or was cancelled, and is never shown, logged, stored or put into an address. A refusal rejects with its `ApiError`.
@@ -61,18 +66,21 @@ export class HttpHuggingFaceApi extends HuggingFaceApi {
   override async upload(ref: string, upload: ModelUpload, options: ModelUploadOptions = {}): Promise<ModelCommit> {
     const issued = await this.tokens.issue(ref);
     const call = new Calls(this.transfer, issued.publishPath, issued.token, options.signal);
-    const model = upload.model;
+    // A dataset's addresses put the type's prefix before its ID (R-HF-042): api/datasets/{id}/… and datasets/{id}.git/….
+    const dataset = upload.kind === 'dataset';
+    const api = `${dataset ? 'api/datasets' : 'api/models'}/${upload.model}`;
+    const model = dataset ? `datasets/${upload.model}` : upload.model;
     const rev = encodeURIComponent(upload.branch);
     try {
-      const [organization = '', name = ''] = model.split('/');
-      await keepConflict(call.json(`api/repos/create`, { name, organization, type: 'model' }));
-      if (upload.branch !== 'main') await keepConflict(call.json(`api/models/${model}/branch/${rev}`, {}));
+      const [organization = '', name = ''] = upload.model.split('/');
+      await keepConflict(call.json(`api/repos/create`, { name, organization, type: upload.kind }));
+      if (upload.branch !== 'main') await keepConflict(call.json(`${api}/branch/${rev}`, {}));
 
       const modes = new Map<string, string>();
       for (let i = 0; i < upload.files.length; i += PREUPLOAD_CHUNK) {
         const chunk = upload.files.slice(i, i + PREUPLOAD_CHUNK);
         const files = await Promise.all(chunk.map(async (f) => ({ path: f.path, size: f.file.size, sample: base64Of(await bytesOf(f.file.slice(0, SAMPLE_BYTES))) })));
-        const answer = (await call.json(`api/models/${model}/preupload/${rev}`, { files })) as PreuploadAnswer | null;
+        const answer = (await call.json(`${api}/preupload/${rev}`, { files })) as PreuploadAnswer | null;
         for (const f of answer?.files ?? []) if (!f.shouldIgnore) modes.set(f.path, f.uploadMode);
       }
 
@@ -94,7 +102,7 @@ export class HttpHuggingFaceApi extends HuggingFaceApi {
         sent += f.file.size;
         onProgress(0);
       }
-      const answer = await call.send<{ commitOid?: string }>(`api/models/${model}/commit/${rev}`, new Blob([lines.join('\n') + '\n']), 'application/x-ndjson');
+      const answer = await call.send<{ commitOid?: string }>(`${api}/commit/${rev}`, new Blob([lines.join('\n') + '\n']), 'application/x-ndjson');
       return { commit: answer?.commitOid ?? '' };
     } finally {
       // The token served one upload: it is revoked once it answered, failed or was cancelled (Q-ANS-140).
@@ -123,7 +131,7 @@ class Calls {
   }
 
   /**
-   * Sends one file by LFS (R-HF-028): it is hashed in slices, the batch names where, the bytes go there whole or in its parts with the
+   * Sends one file by LFS (R-HF-028) to the model or dataset `model` (a dataset's as `datasets/<id>`): it is hashed in slices, the batch names where, the bytes go there whole or in its parts with the
    * upload grant, each a slice of the file, a completion assembles the parts, and verify confirms the object. `onProgress` counts the bytes
    * hashed, then the file's size and the bytes sent; `hashed` is called once the hash is done. Answers the file's SHA-256.
    */

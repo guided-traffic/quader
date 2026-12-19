@@ -191,6 +191,22 @@ export async function* formsHead(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
 }
 
+/**
+ * The version's head (versionHead), then its command panel on a client's tab other than the first, as a Hugging Face dataset's on
+ * datasets with its script (formats/huggingface.md R-HF-050): `install-<client>`.
+ */
+export function clientHead(client: string): (page: Page) => AsyncGenerator<string> {
+  return async function* (page: Page) {
+    yield* versionHead(page);
+    await openCommand(page);
+    const panel = page.locator('.client-command-panel');
+    await panel.getByRole('tab', { name: client, exact: true }).click();
+    await expect(panel.getByRole('tabpanel', { name: client, exact: true }).locator('quader-code-window')).toBeVisible();
+    yield `install-${client}`;
+    await page.keyboard.press('Escape');
+  };
+}
+
 /** A head of thirty versions: as it opens, the switch's list bounded at ten with its link to all of them, and the command panel. */
 export function manyVersionsHead(onlyPrereleases = false): (page: Page) => AsyncGenerator<string> {
   return async function* (page: Page) {

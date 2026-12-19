@@ -2997,3 +2997,19 @@ The refusal of section 63 answers `not_described_yet` (formats/npm.md Q-NPM-133)
 | Render | the screen `copy-npm-not-described` (power user, every width, both schemes, also in German): two states of one dialog, both answers given in the browser | 15.8 s in the English pass, 5.8 s in the German one | no copy runs; the seed's cached npm version | one part of the layout legs: about 16 s |
 
 With 25 formats the cost stays the same: the code is one for every format whose remote describes in the background.
+
+## 63. What the screens and the setup of Hugging Face datasets add (HFDS-6, 2026-12-19)
+
+A dataset's pages, its commands and the client `datasets`, the upload dialog's choice of kind, and the renders' dataset. Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_049_ADatasetsConvertRefNamesItsCommit`, `TestR_HF_050_TheSnippetsOfDatasetsInEveryClass` (four classes and access cases, the guide of each) | under 5 ms each; the package 0.37 s [V] | strings | the job `unit tests`: nothing measurable |
+| Unit, `internal/api/v1` | `TestR_HF_050_ADatasetsVersionIsInstalledByItsIDAndItsKind`; `TestR_HF_013_TheSnippetsHFTokenIsTheTokenInTheHubsSpelling` runs its shells for `datasets` too | under 5 ms; the second 1.00 to 1.42 s with three clients, a third of it the new client's [I] | strings | the job `unit tests`: about 0.4 s [I] |
+| Web unit | 12 tests in `model-commit.spec.ts`, `commit-name.spec.ts`, `package-detail.spec.ts`, `package-version.spec.ts`, `upstream-docs.spec.ts`, `repository-content.spec.ts`, `huggingface-upload-dialog.spec.ts`, `huggingface-api.spec.ts`, `clients.spec.ts`, `version-command.spec.ts` | 0.25 s together, the dataset's page 91 ms the longest [V, `.out/test-web.xml`] | the fake's dataset `datasets/acme/tickets` of three commits | the job `web`: nothing measurable |
+| Renders | `package-huggingface-dataset`, `package-version-huggingface-dataset-card` (with the panel's tab `datasets`), `package-version-huggingface-dataset-convert`, `setup-huggingface-datasets` of each class, the state `dataset` of `repository-huggingface-upload`; the manual's shot `huggingface-dataset` | 6 screens, 12 states, 72 pictures; 22 s of render tests and 2.8 s for the shot [V]; about 27 s in the job `ui-layout` at 0.378 s a picture (section 3.5) [I]; the German pass 5 of the screens | the stub Hub's dataset `acme/support-tickets` (two commits on `main`, the convert ref; files of a few bytes to 32 KiB held, about 73 KiB together, the listed train file of 5.9 MiB not fetched), seeded through the remote | on a change of the format's screens and in the nightly; nothing on a push that leaves them alone |
+
+The seed's dataset was not timed apart from the run [not measured]; it fetches three revisions, their trees and the files it holds over
+loopback [I: under a second]. `huggingfacelocal` ran green after the change (26.1 s) [V]. With 25 formats the cost stays the format's own:
+no other format's leg or render runs these.

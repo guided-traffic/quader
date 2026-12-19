@@ -24,7 +24,8 @@ export interface ClientChoice {
  * one source format, so they are one client (R-DEB-029). Ansible Galaxy offers ansible-galaxy (R-ANS-025). A generic repository
  * offers curl, wget and PowerShell's Invoke-WebRequest, the clients a file is downloaded and uploaded with (R-GENERIC-017). Terraform
  * offers Terraform and OpenTofu (formats/terraform.md R-TF-001). Hugging Face offers hf with the Python library huggingface_hub it is
- * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013). Ollama offers its own CLI, which pulls
+ * built on, the library datasets, which loads and pushes a dataset (R-HF-050), and llama.cpp, which downloads a GGUF model itself
+ * (formats/huggingface.md R-HF-013; a model's commands offer hf and llama.cpp, a dataset's hf and datasets). Ollama offers its own CLI, which pulls
  * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001). PyPI offers pip with Twine, uv and Poetry
  * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers the go command, whose
  * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers Maven, and Gradle and sbt, which read and publish through the
@@ -72,6 +73,7 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   huggingface: [
     { id: 'hf', label: 'hf and huggingface_hub', tab: 'hf' },
+    { id: 'datasets', label: 'datasets', tab: 'datasets' },
     { id: 'llama.cpp', label: 'llama.cpp', tab: 'llama.cpp' },
   ],
   ollama: [{ id: 'ollama', label: 'Ollama', tab: 'Ollama' }],
@@ -139,10 +141,12 @@ export function clientLabel(format: string, id: string, served: string): string 
  * installed by Helm alone; a model by the clients that read its packaging (`modelPackaging`): a Docker model by Model Runner, a ModelPack by
  * Model Runner and modctl, a ModelKit by kit; a build cache by Buildx of the Docker CLI (R-OCI-053); a WebAssembly component or module by
  * wkg and ORAS (R-OCI-054); another artifact (ORAS's file, a signature, an SBOM, an attestation) by ORAS; an image, or an artifact whose
- * kind is not known, by the Docker CLI and Podman. Every other format's clients are its own.
+ * kind is not known, by the Docker CLI and Podman. A Hugging Face dataset (the kind `dataset`, formats/huggingface.md Q-HF-152) is read by
+ * hf and datasets, a model by hf and llama.cpp. Every other format's clients are its own.
  */
 export function clientsOfKind(format: string, kind: string | null, packaging: string | null = null): readonly ClientChoice[] {
   const all = clientsOf(format);
+  if (format === 'huggingface') return all.filter((c) => c.id === 'hf' || c.id === (kind === 'dataset' ? 'datasets' : 'llama.cpp'));
   if (format === 'nuget') {
     // A .NET tool and a template package are installed by the .NET CLI alone, an MSBuild project SDK is named in a project file or a
     // file-based app (formats/nuget.md R-NUGET-037, Q-UI-1360): nuget.exe and Visual Studio offer no form of what they cannot install.
@@ -319,6 +323,12 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'ansible-galaxy.install.role':
     case 'hf.install':
     case 'hf.install.local':
+    case 'hf.install.dataset':
+    case 'hf.install.dataset.local':
+    case 'datasets.install':
+    case 'datasets.install.local':
+    case 'datasets.install.dataset':
+    case 'datasets.install.dataset.local':
     case 'llama.cpp.install':
     case 'llama.cpp.install.local':
     case 'pip.install':
@@ -511,6 +521,14 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     // The upload of a local or a virtual repository (formats/huggingface.md R-HF-037): one commit, by Xet or by LFS, neither with a setting.
     case 'hf.publish':
       return text($localize`:@@setup.caption.hf-publish:One commit on main; the first upload creates the model. Files go by LFS instead of Xet with HF_HUB_DISABLE_XET=1.`);
+    // The client datasets (formats/huggingface.md R-HF-050): the same variables as hf, and push_to_hub in Python, which reads the token
+    // from the environment Python runs in; its load is an install, which the window says.
+    case 'datasets.configure.env':
+      return text($localize`:@@setup.caption.datasets-env:datasets reads the address and the token from these variables; set them before Python starts.`);
+    case 'datasets.publish.token':
+      return text($localize`:@@setup.caption.datasets-token:\`push_to_hub\` reads the token from the environment Python runs in.`, null, true);
+    case 'datasets.publish':
+      return text($localize`:@@setup.caption.datasets-push:In Python: one commit of the dataset's Parquet files on main; the first push creates the dataset.`);
     case 'llama.cpp.configure.env':
       return text($localize`:@@setup.caption.llama-cpp-env:llama.cpp reads the address and the token from these variables; put them in your shell's profile.`);
     // The token of the bound host (formats/terraform.md R-TF-009, R-TF-012): the variable of each shell, or the credentials block a shell

@@ -712,6 +712,7 @@ export const HUGGINGFACE_FORMAT: FormatDescriptor = {
   namespaces: null,
   clients: [
     { id: 'hf', displayName: 'hf and huggingface_hub' },
+    { id: 'datasets', displayName: 'datasets' },
     { id: 'llama.cpp', displayName: 'llama.cpp' },
   ],
   protocolBasePath: '/api/huggingface/{project}/{key}/',

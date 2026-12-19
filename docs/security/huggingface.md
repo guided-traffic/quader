@@ -10,7 +10,8 @@ virtual with its writes on the deployment target and the shadowing check of the 
 ([R-HF-035](../spec/formats/huggingface.md#r-hf-035--the-class-virtual), FC-18); and the Xet write token and the CAS write routes, a
 shard's files reassembled into held sessions (FC-15). A local dataset is written by the same routes since package HFDS-3
 ([R-HF-045](../spec/formats/huggingface.md#r-hf-045--a-local-dataset-is-created-committed-and-removed-as-a-model)): what this page says
-of a model holds for a dataset, bound by its own package name (below). The
+of a model holds for a dataset, bound by its own package name (below); the screens' **Upload files** writes one by the same routes, with
+the same token of five minutes, since package HFDS-6 ([R-HF-049](../spec/formats/huggingface.md#r-hf-049--screens-of-a-dataset)). The
 remote class's read path is built; its notes are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
 Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
@@ -184,6 +185,10 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.
+- [H-4300](../spec/formats/huggingface.md#h-4300--load_dataset-sends-the-readers-token-to-datasets-server-and-quaders-host): the setup's
+  `HF_TOKEN` reaches `datasets-server.` and Quader's host when `load_dataset` reads `main`; the guide's troubleshooting says so.
+- [H-4301](../spec/formats/huggingface.md#h-4301--hf-datasets-parquet-sends-the-readers-quader-token-to-the-hubs-viewer): the setup's
+  `HF_TOKEN` reaches the Hub's viewer when `hf datasets parquet` runs; the guide's troubleshooting says so.
 
 ### H-3518 · An upload URL works for whoever holds it until its session ends
 

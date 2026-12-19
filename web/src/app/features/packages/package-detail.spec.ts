@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ApiError } from '../../api/problem';
 import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
-import { DEB_PACKAGE, FakePackagesApi, MODEL_PACKAGE, ansibleDocsFixture, ansibleFixture, debFixture, modelFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
+import { DATASET_PACKAGE, DEB_PACKAGE, FakePackagesApi, MODEL_PACKAGE, ansibleDocsFixture, ansibleFixture, datasetFixture, debFixture, modelFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
 import { FakeRemoteDownloadsApi, downloadRow } from '../../api/testing/fakes-remote-downloads';
 import { RemoteDownloadsApi } from '../../api/remote-downloads-api';
 import { LIVE_FAST_MS } from '../../core/live-refresh';
@@ -478,6 +478,29 @@ describe('The package page: its versions (R-UI-110)', () => {
       '28188 Files removed',
     ]);
     expect(r.fake.versionFilters.at(-1)).toMatchObject({ include: ['state'] });
+    await expectAccessible(r.root);
+  });
+});
+
+describe("A Hugging Face dataset's page (formats/huggingface.md R-HF-049)", () => {
+  it("R-HF-049 R-UI-283 a dataset's commits are named by their refs, its convert's by the convert; its card is the dataset card", async () => {
+    const r = await renderScreen(
+      PackageDetail,
+      inProject({
+        inputs: { format: 'huggingface', name: 'datasets/acme/tickets' },
+        setup: (get) => {
+          datasetFixture(get(PackagesApi) as FakePackagesApi);
+          (get(RepositoriesApi) as FakeRepositoriesApi).repositories.push({ key: 'hf-remote', project: 'web', class: 'remote', format: 'huggingface', description: '' });
+        },
+      }),
+    );
+    const names = [...r.root.querySelectorAll('.versions-table tbody th[scope="row"] a')].map((a) => text(a));
+    expect(names).toEqual(['parquet conversion', 'main', 'formerly main']);
+    expect(text(r.root.querySelector('.versions-table')!)).not.toMatch(/[0-9a-f]{12}/);
+    const card = r.root.querySelector('.pkg-readme')!;
+    expect(text(card.querySelector('h2')!)).toBe('Dataset card of main');
+    expect(text(card.querySelector('quader-package-readme')!)).toContain('Support tickets for tests.');
+    expect((r.get(PackagesApi) as FakePackagesApi).readmeCalls).toEqual([`${DATASET_PACKAGE.id}@${'d'.repeat(40)}`]);
     await expectAccessible(r.root);
   });
 });

@@ -139,8 +139,8 @@ function guideTitles(): Readonly<Record<string, string>> {
     'huggingface.what': $localize`:@@guide.title.huggingface.what:What this repository is`,
     'huggingface.configure': $localize`:@@guide.title.huggingface.configure:Point the clients at Quader`,
     'huggingface.authenticate': $localize`:@@guide.title.huggingface.authenticate:Sign the clients in`,
-    'huggingface.install': $localize`:@@guide.title.huggingface.install:Download a model`,
-    'huggingface.publish': $localize`:@@guide.title.huggingface.publish:Upload a model`,
+    'huggingface.install': $localize`:@@guide.title.huggingface.install:Download a model or a dataset`,
+    'huggingface.publish': $localize`:@@guide.title.huggingface.publish:Upload a model or a dataset`,
     'huggingface.troubleshooting': $localize`:@@guide.title.huggingface.troubleshooting:Troubleshooting`,
     // ollama
     'ollama.what': $localize`:@@guide.title.ollama.what:What this repository is`,

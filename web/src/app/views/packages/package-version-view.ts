@@ -114,7 +114,7 @@ import {
   VERSION_PROPERTIES,
   VersionPropertiesInputs,
 } from '../acts';
-import { MODEL_FORMAT } from './model-commit';
+import { MODEL_FORMAT, isDataset, rowsText } from './model-commit';
 import { commitName, refsOf, summaryOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact } from '../../shared/ui/hash-details';
 import { commitTagFact, commitTagName, commitTagsOf, isCommitTag, splitCommitTags } from '../../shared/commit-tag';
@@ -529,8 +529,13 @@ export class PackageVersionView {
     // says so (Q-UI-1245).
     const gradedFirst = this.grade() !== null && this.grade()?.grade !== 'N/A';
     // A role's README tab is there before its README is: it says why there is none yet (R-ANS-056). A model's README is its model card,
-    // and its tab says so (formats/huggingface.md R-HF-018).
-    const readmeLabel = d?.format === MODEL_FORMAT ? $localize`:@@pkg.tab.model-card:Model card` : $localize`:@@pkg.tab.readme:README`;
+    // a dataset's its dataset card, and its tab says so (formats/huggingface.md R-HF-018, R-HF-049).
+    const readmeLabel =
+      d?.format !== MODEL_FORMAT
+        ? $localize`:@@pkg.tab.readme:README`
+        : isDataset(d.format, d.name)
+          ? $localize`:@@pkg.tab.dataset-card:Dataset card`
+          : $localize`:@@pkg.tab.model-card:Model card`;
     const readme: TabEntry[] = this.readmeTab() !== 'none' ? [{ id: 'readme', label: readmeLabel }] : [];
     // An Ollama tag opens on what a person reads of its model, or on the models of its list (formats/ollama.md R-OLL-018).
     const ollama = this.ollama();
@@ -670,13 +675,15 @@ export class PackageVersionView {
     return d ? commitName(refsOf(d.metadata), this.committedAt(), d.publishedAt, summaryOf(d.metadata)) : null;
   });
   /**
-   * What the README tab says where it shows none: a model's tab is its model card, so the sentence names the card and the commit
-   * (formats/huggingface.md R-HF-018, Q-HF-125).
+   * What the README tab says where it shows none: a model's tab is its model card, a dataset's its dataset card, so the sentence names the
+   * card and the commit (formats/huggingface.md R-HF-018, R-HF-049, Q-HF-125).
    */
   protected readonly noReadme = computed(() =>
-    this.format() === MODEL_FORMAT
-      ? $localize`:@@pkg.readme.no-model-card:This commit has no model card to show.`
-      : $localize`:@@pkg.readme.none:This version has no README to show.`,
+    this.format() !== MODEL_FORMAT
+      ? $localize`:@@pkg.readme.none:This version has no README to show.`
+      : isDataset(this.format(), this.detail()?.name ?? this.name())
+        ? $localize`:@@pkg.readme.no-dataset-card:This commit has no dataset card to show.`
+        : $localize`:@@pkg.readme.no-model-card:This commit has no model card to show.`,
   );
   /** The whole hash of the model's commit the page shows, a fact of its Details with its copy action; null for another format. */
   protected readonly commit = computed(() => (this.format() === MODEL_FORMAT ? this.shown() : null));
@@ -1123,15 +1130,17 @@ export class PackageVersionView {
     return labeled !== '' ? [labeled] : [];
   });
   /**
-   * A model's base models and task from its card's front matter, facts of the facts line beside the licence (formats/huggingface.md
-   * R-HF-019); null for another format and a commit whose card names neither.
+   * A model's base models and task, a dataset's tasks and rows, from its card's front matter: facts of the facts line beside the licence
+   * (formats/huggingface.md R-HF-019, R-HF-047, R-HF-049); null for another format and a commit whose card names none.
    */
   protected readonly modelFacts = computed(() => {
     const d = this.detail();
     if (d?.format !== MODEL_FORMAT) return null;
     const baseModels = strings(d.metadata['baseModels']);
     const task = typeof d.metadata['task'] === 'string' ? d.metadata['task'] : '';
-    return baseModels.length > 0 || task !== '' ? { baseModels, task } : null;
+    const tasks = strings(d.metadata['tasks']);
+    const rows = rowsText(d.metadata['sizeCategory']) ?? '';
+    return baseModels.length > 0 || task !== '' || tasks.length > 0 || rows !== '' ? { baseModels, task, tasks, rows } : null;
   });
   /**
    * The other tags of the image's digest that are names (R-OCI-041), each a link to its page; a tag that is a hash names nothing

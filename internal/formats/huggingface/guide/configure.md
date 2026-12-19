@@ -1,6 +1,6 @@
-Set the variables of the snippet in the environment the client runs in: `HF_ENDPOINT` for `hf`, `huggingface_hub` and everything built on it, `MODEL_ENDPOINT` for llama.cpp. Both clients take the address with or without a trailing slash.
+Set the variables of the snippet in the environment the client runs in: `HF_ENDPOINT` for `hf`, `huggingface_hub`, `datasets` and everything built on them, `MODEL_ENDPOINT` for llama.cpp. Write `HF_ENDPOINT` without a trailing slash, as the snippet does: `datasets` would keep it and ask for its files below a double slash.
 
-In Python, set the variable before `huggingface_hub` is imported; it reads it once, when it is loaded:
+In Python, set the variable before `huggingface_hub` or `datasets` is imported; each reads it once, when it is loaded:
 
 ```python
 import os

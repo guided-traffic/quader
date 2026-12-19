@@ -31,8 +31,22 @@ function timed(sentence: string, time: string, at: string): CommitName {
 
 const plain = (name: string): CommitName => ({ before: name, time: '', at: '', after: '' });
 
+/** The branch of the Hub's converter of a dataset (formats/huggingface.md Q-HF-142): `refs/convert/parquet`. */
+const CONVERT = 'refs/convert/';
+
 /**
- * A commit's name: the branches and tags that resolve to it now ("main, v1.0"); else the ref it was stored through, which names another
+ * A ref as a person names it (formats/huggingface.md R-HF-049): a convert ref by its convert, "parquet conversion" for
+ * `refs/convert/parquet`; every other ref by its name.
+ */
+export function refName(name: string): string {
+  return name.startsWith(CONVERT) && name.length > CONVERT.length
+    ? $localize`:@@pkg.commit.convert:${name.slice(CONVERT.length)}:convert: conversion`
+    : name;
+}
+
+/**
+ * A commit's name: the branches and tags that resolve to it now ("main, v1.0"; a dataset's convert ref by its convert, "parquet
+ * conversion"); else the ref it was stored through, which names another
  * commit now ("formerly main"); else its summary and its date ("Upload files, 03.12.2026 10:00", a local commit, R-HF-037); else the
  * upstream's date of the commit ("Commit of 03.12.2026 10:00"); else when the remote stored it. A date is written in the reader's form of
  * a time, to the minute.
@@ -43,10 +57,10 @@ export function commitParts(
   storedAt: string | null | undefined,
   summary?: string | null,
 ): CommitName {
-  const current = (refs ?? []).filter((r) => r.kind !== 'former').map((r) => r.name);
+  const current = (refs ?? []).filter((r) => r.kind !== 'former').map((r) => refName(r.name));
   if (current.length > 0) return plain(current.join(', '));
   const former = (refs ?? []).find((r) => r.kind === 'former');
-  if (former) return plain($localize`:@@pkg.commit.formerly:formerly ${former.name}:ref:`);
+  if (former) return plain($localize`:@@pkg.commit.formerly:formerly ${refName(former.name)}:ref:`);
   const committed = formatTime(committedAt, { part: 'stamp' });
   const said = summary?.trim() ?? '';
   // A sentence holds the mark where its time stands; `dated` and `stored` are the names a translation shows for it.

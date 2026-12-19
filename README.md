@@ -20,7 +20,7 @@ tested, and not yet stable.
 
 ## ✨ Features
 
-- 📦 **Twenty formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), RPM packages, Alpine and OpenWrt packages (apk), Conda packages, Rust crates (Cargo), PHP packages (Composer), Ruby gems (RubyGems), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face and Ollama models, generic files, ClamAV signatures.
+- 📦 **Twenty formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), RPM packages, Alpine and OpenWrt packages (apk), Conda packages, Rust crates (Cargo), PHP packages (Composer), Ruby gems (RubyGems), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face models and datasets, Ollama models, generic files, ClamAV signatures.
 - 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
 - 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
 - 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
@@ -55,7 +55,7 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Generic files | `curl`, any HTTP client | ✅ local · remote · virtual |
 | ClamAV signatures | `freshclam` | ✅ local |
 | Terraform and OpenTofu: modules and providers | `terraform`, `tofu` | ✅ local · remote · virtual |
-| Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | ✅ local · remote · virtual |
+| Hugging Face models and datasets | `hf`, `datasets`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | ✅ local · remote · virtual |
 | Ollama models | `ollama` | ✅ local · remote · virtual |
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | ✅ in the OCI format: local · remote · virtual |
 | WebAssembly components and modules on OCI | `wkg` | ✅ in the OCI format: local · remote · virtual |
@@ -83,7 +83,6 @@ Every registry Quader serves today and every one planned. Every format is also s
 | CocoaPods | `pod` | 🗓️ later |
 | Bower | `bower` | 🗓️ later |
 | Opkg | `opkg` | 🗓️ later |
-| Hugging Face datasets | `datasets`, `huggingface_hub` | 🗓️ later |
 | VS Code compatible extension galleries | VS Code, Cursor, Kiro, Windsurf | 🗓️ later |
 | JetBrains IDE plugins | JetBrains IDEs | 🗓️ later |
 | AI agent plugins | Claude Code, Cursor, Codex, VS Code | 🗓️ later |

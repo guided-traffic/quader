@@ -671,6 +671,66 @@ export function modelFixture(fake: FakePackagesApi): void {
   );
 }
 
+/** The Hugging Face dataset `acme/tickets`, the package `datasets/acme/tickets` (formats/huggingface.md R-HF-049): a remote's commits. */
+export const DATASET_PACKAGE: PackageSummary = {
+  ...MODEL_PACKAGE,
+  id: 'pkg_01JBQ9DATASETHF',
+  name: 'datasets/acme/tickets',
+  latestVersion: 'd'.repeat(40),
+  latestRefs: [{ name: 'main', kind: 'branch' }],
+  latestCommittedAt: '2026-11-07T09:30:00.000Z',
+};
+
+/** A commit of `datasets/acme/tickets` as the view adapter describes it: its refs and its listing, every file held. */
+function datasetVersion(commit: string, refs: readonly { name: string; kind: string }[], listing: readonly string[], publishedAt: string, committedAt: string): FakeVersion {
+  const prefix = `datasets/acme/tickets/${commit}/`;
+  const entries = listing.map((path, i) => ({ path, sizeBytes: 800 + i, digest: sha(0xd00 + i), digestKind: 'sha256' }));
+  const files = entries.map((f) => ({
+    path: prefix + f.path,
+    sizeBytes: f.sizeBytes,
+    storedAt: '2026-10-20T09:12:44.512Z',
+    sha256: f.digest,
+    sha1: sha1Of(f.digest),
+    downloadUrl: `${BASE}/api/huggingface/web/hf-remote/datasets/acme/tickets/resolve/${commit}/${f.path}`,
+    contentUrl: `/api/v1/projects/web/repositories/hf-remote/content/${prefix}${f.path}`,
+  }));
+  return {
+    ...modelVersion(commit, refs, [], publishedAt, committedAt),
+    packageId: DATASET_PACKAGE.id,
+    name: DATASET_PACKAGE.name,
+    sizeBytes: files.reduce((n, f) => n + f.sizeBytes, 0),
+    metadata: { refs, committedAt, declaredSizeBytes: files.reduce((n, f) => n + f.sizeBytes, 0), filePrefix: prefix, files: entries, fileCount: entries.length },
+    files,
+  };
+}
+
+/**
+ * Adds the dataset `datasets/acme/tickets` with three commits (formats/huggingface.md R-HF-047, R-HF-049): `dddd…`, which `main` resolves
+ * to, with its dataset card, whose front matter names the licence, two tasks and the size category `10K<n<100K`; `eeee…`, the Hub's
+ * Parquet conversion `refs/convert/parquet`; and `ffff…`, stored through `main` before `main` moved on.
+ */
+export function datasetFixture(fake: FakePackagesApi): void {
+  fake.packages.push(structuredClone(DATASET_PACKAGE));
+  const main = datasetVersion('d'.repeat(40), [{ name: 'main', kind: 'branch' }], ['README.md', 'data/train.csv', 'data/test.csv'], '2026-11-08T00:00:00.000Z', '2026-11-07T09:30:00.000Z');
+  fake.versionList.push(
+    {
+      ...main,
+      metadata: { ...main.metadata, tasks: ['text-classification', 'question-answering'], sizeCategory: '10K<n<100K' },
+      licenses: ['cc-by-4.0'],
+      hasReadme: true,
+      readme: { contentType: 'text/markdown', html: '<h1>tickets</h1>\n<p>Support tickets for tests.</p>', truncated: false, externalImagesBlocked: 0 },
+    },
+    datasetVersion(
+      'e'.repeat(40),
+      [{ name: 'refs/convert/parquet', kind: 'branch' }],
+      ['default/train/0000.parquet', 'default/test/0000.parquet'],
+      '2026-11-08T00:00:00.000Z',
+      '2026-11-07T10:00:00.000Z',
+    ),
+    datasetVersion('f'.repeat(40), [{ name: 'main', kind: 'former' }], ['README.md', 'data/train.csv'], '2026-11-02T00:00:00.000Z', '2026-11-01T16:00:00.000Z'),
+  );
+}
+
 /** Adds the Debian package `hello` with `2.10-3` (full control data, two architectures, one coordinate) and `2.9-1` (a bare version). */
 export function debFixture(fake: FakePackagesApi): void {
   fake.packages.push(structuredClone(DEB_PACKAGE));

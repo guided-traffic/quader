@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
-import { createServer } from 'node:http';
+import { ServerResponse, createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { APIRequestContext, APIResponse } from '@playwright/test';
 import { edge } from './paths';
@@ -15,6 +15,13 @@ import { edge } from './paths';
  *              its card shows the one of its two images the remote holds, and the other's alternative text (R-HF-018)
  *   quantized  a branch of four files, every one held, one of them a GGUF file in LFS
  *   v1.0       a tag of three files, every one held
+ *
+ * The same remote reads a dataset of the stub (formats/huggingface.md R-HF-047, R-HF-049), the package datasets/acme/support-tickets:
+ *
+ *   main                  the newest commit: its dataset card (a licence, two tasks, the rows), held, and its two splits in Parquet,
+ *                         one of them held
+ *   formerly main         the commit main named before it moved on: stored through main, every file held
+ *   parquet conversion    the Hub's convert ref refs/convert/parquet: the splits as the Hub converted them, every one held
  */
 
 /** The model's ID, its remote, and the project that holds the remote. */
@@ -251,6 +258,7 @@ function listing(files: readonly StubFile[]): unknown[] {
 /** Starts the stub of the Hub on {@link hubPort}; the caller closes it. */
 function startHub(): Promise<{ close: () => Promise<void> }> {
   const base = `/api/models/${model.id}`;
+  const datasetBase = `/api/datasets/${dataset.id}`;
   const info = (c: (typeof commits)[number]) => ({
     _id: '6750e1',
     id: model.id,
@@ -266,6 +274,7 @@ function startHub(): Promise<{ close: () => Promise<void> }> {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
     };
     if (path === base) return json(info(commits[0]!));
+    if (path === datasetBase || path.startsWith(`${datasetBase}/`) || path.startsWith(`/datasets/${dataset.id}/resolve/`)) return serveDataset(path, json, res);
     // Another model is unknown to the Hub, which answers 401 RepoNotFound: the shadowing check of the local model's create (seedLocalModel)
     // reads it as a model the remote does not serve (formats/huggingface.md R-HF-022).
     if (path.startsWith('/api/models/') && path !== base && !path.startsWith(`${base}/`)) {
@@ -329,6 +338,7 @@ export async function seedModels(ctx: APIRequestContext, project: string, token:
       for (const path of c.held) await get(`${model.id}/resolve/${commitOf(c.ref)}/${path}`, `${path} of ${model.id} at ${c.ref}`);
     }
     await get(`api/models/${model.id}/refs`, `the refs of ${model.id}`);
+    await seedDataset(get);
   } finally {
     await hub.close();
   }
@@ -341,6 +351,148 @@ export const modelCommits = {
   tag: commitOf('v1.0'),
   former: commitOf('preview'),
   pinned: commitOf('pinned'),
+} as const;
+
+/** The dataset of the stub (formats/huggingface.md R-HF-049): its ID, read through the model's remote. */
+export const dataset = { id: 'acme/support-tickets', key: model.key } as const;
+
+/** The dataset card (R-HF-047): a front matter whose licence, tasks and size category the version page shows, and a body. */
+const datasetCard = (rows: string, train: string, test: string): string =>
+  [
+    '---',
+    'license: cc-by-4.0',
+    'task_categories:',
+    '- text-classification',
+    '- question-answering',
+    'language:',
+    '- en',
+    '- de',
+    'size_categories:',
+    `- ${rows}`,
+    'pretty_name: Support tickets',
+    '---',
+    '',
+    '# support-tickets',
+    '',
+    'The first message of a support chat and the team that resolved it, in English and German, to train a model that sends a chat to the right team.',
+    '',
+    '## Splits',
+    '',
+    '| Split | Rows |',
+    '|---|---|',
+    `| train | ${train} |`,
+    `| test | ${test} |`,
+    '',
+    '## Use',
+    '',
+    '```python',
+    'from datasets import load_dataset',
+    '',
+    'tickets = load_dataset("acme/support-tickets")',
+    'print(tickets["train"][0])',
+    '```',
+    '',
+  ].join('\n');
+const parquetAttributes = '*.parquet filter=lfs diff=lfs merge=lfs -text\n';
+
+/**
+ * The dataset's commits by their names: `main`; `earlier`, the commit main named before it moved on (Q-HF-42); the convert ref, which
+ * the refs list among the converts. `modified` is the upstream's date of the commit.
+ */
+const datasetRevisions: readonly { readonly name: string; readonly files: readonly StubFile[]; readonly held: readonly string[]; readonly modified: string }[] = [
+  {
+    name: 'earlier',
+    files: [text('.gitattributes', parquetAttributes), text('README.md', datasetCard('1K<n<10K', '8,120', '902')), small('data/train-00000-of-00001.parquet', 16_384)],
+    held: ['.gitattributes', 'README.md', 'data/train-00000-of-00001.parquet'],
+    modified: '2026-11-18T11:00:00.000Z',
+  },
+  {
+    name: 'main',
+    files: [
+      text('.gitattributes', parquetAttributes),
+      text('README.md', datasetCard('10K<n<100K', '43,389', '4,821')),
+      large('data/train-00000-of-00001.parquet', 6_204_118),
+      small('data/test-00000-of-00001.parquet', 32_768),
+    ],
+    held: ['.gitattributes', 'README.md', 'data/test-00000-of-00001.parquet'],
+    modified: '2026-12-02T14:10:00.000Z',
+  },
+  {
+    name: 'refs/convert/parquet',
+    files: [small('default/train/0000.parquet', 20_480), small('default/test/0000.parquet', 4_096)],
+    held: ['default/train/0000.parquet', 'default/test/0000.parquet'],
+    modified: '2026-12-02T14:40:00.000Z',
+  },
+];
+const datasetCommitOf = (name: string): string => createHash('sha1').update(`support-tickets ${name}`).digest('hex');
+const datasetRevision = (name: string) => datasetRevisions.find((x) => x.name === name)!;
+/** The commit the branch main names at the stub now: `earlier` until the seed has stored it, then `main`. */
+let datasetMain = 'earlier';
+
+/** The stub's answers for the dataset: its info at main and at a revision, its refs, a commit's listing and a file of a commit. */
+function serveDataset(path: string, json: (body: unknown) => void, res: ServerResponse): void {
+  const base = `/api/datasets/${dataset.id}`;
+  const info = (c: (typeof datasetRevisions)[number]) => ({
+    _id: '6750e2',
+    id: dataset.id,
+    author: 'acme',
+    sha: datasetCommitOf(c.name),
+    lastModified: c.modified,
+    private: false,
+    gated: false,
+    disabled: false,
+  });
+  if (path === base) return json(info(datasetRevision(datasetMain)));
+  if (path.startsWith(`${base}/revision/`)) {
+    const rev = path.slice(`${base}/revision/`.length);
+    const c = rev === 'main' ? datasetRevision(datasetMain) : datasetRevisions.find((x) => x.name === rev || datasetCommitOf(x.name) === rev);
+    return c ? json(info(c)) : void res.writeHead(404).end();
+  }
+  if (path === `${base}/refs`) {
+    return json({
+      branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: datasetCommitOf(datasetMain) }],
+      tags: [],
+      converts: [{ name: 'parquet', ref: 'refs/convert/parquet', targetCommit: datasetCommitOf('refs/convert/parquet') }],
+    });
+  }
+  if (path.startsWith(`${base}/tree/`)) {
+    const c = datasetRevisions.find((x) => datasetCommitOf(x.name) === path.slice(`${base}/tree/`.length));
+    return c ? json(listing(c.files)) : void res.writeHead(404).end();
+  }
+  const resolve = /^\/datasets\/(.+?\/.+?)\/resolve\/([0-9a-f]{40})\/(.+)$/.exec(path);
+  const file = resolve ? datasetRevisions.find((x) => datasetCommitOf(x.name) === resolve[2])?.files.find((f) => f.path === resolve[3]) : undefined;
+  if (file?.content) {
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': file.content.length, 'X-Repo-Commit': resolve![2] }).end(file.content);
+    return;
+  }
+  res.writeHead(404, { 'Content-Type': 'application/json', 'X-Error-Code': 'EntryNotFound' }).end('{"error":"Entry not found"}');
+}
+
+/**
+ * Stores the dataset's commits in the remote as clients fetch them: the info while main names `earlier`, which the remote keeps for its
+ * cache period; then main moves on, and a client fetches the new commit by its hash, one the convert ref, and the refs last, which name
+ * the new commit main (so `earlier` is "formerly main"). Each commit's listing and the files it holds follow its info.
+ */
+async function seedDataset(get: (path: string, what: string) => Promise<void>): Promise<void> {
+  const api = `api/datasets/${dataset.id}`;
+  datasetMain = 'earlier';
+  for (const name of ['earlier', 'main', 'refs/convert/parquet']) {
+    const c = datasetRevision(name);
+    const at = datasetCommitOf(name);
+    if (name === 'earlier') await get(api, `the info of ${dataset.id} while main names its earlier commit`);
+    else await get(`${api}/revision/${encodeURIComponent(name === 'main' ? at : name)}`, `the info of ${dataset.id} at ${name}`);
+    await get(`${api}/tree/${at}?recursive=true`, `the listing of ${dataset.id} at ${name}`);
+    for (const path of c.held) await get(`datasets/${dataset.id}/resolve/${at}/${path}`, `${path} of ${dataset.id} at ${name}`);
+    datasetMain = 'main';
+  }
+  await get(`${api}/refs`, `the refs of ${dataset.id}`);
+}
+
+/** The dataset's commits as the screens open them: main's, the convert's and the one main named before. */
+export const datasetCommits = {
+  main: datasetCommitOf('main'),
+  former: datasetCommitOf('earlier'),
+  convert: datasetCommitOf('refs/convert/parquet'),
 } as const;
 
 /*

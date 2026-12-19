@@ -262,9 +262,10 @@
   } @else if (readme.hasValue() && readme.value(); as r) {
     <section class="pkg-readme" aria-labelledby="pkg-readme-heading">
       @if (modelCard()) {
-        <!-- A model's card, of its latest commit, which the heading names as Latest does, never by a hash (R-HF-018, Q-HF-56). -->
+        <!-- A model's or a dataset's card, of its latest commit, which the heading names as Latest does, never by a hash (R-HF-018,
+             R-HF-049, Q-HF-56). -->
         <h2 id="pkg-readme-heading">
-          <ng-container i18n="@@pkg.model-card">Model card</ng-container>&ngsp;<span class="muted"
+          {{ cardHeading() }}&ngsp;<span class="muted"
             ><ng-container i18n="@@pkg.readme-of">of</ng-container>&ngsp;<span translate="no">{{ latestShown()?.name }}</span></span
           >
         </h2>

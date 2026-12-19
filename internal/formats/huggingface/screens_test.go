@@ -220,6 +220,38 @@ func TestR_HF_014_ACommitNoRefNamesAnyMoreIsNamedByTheRefItWasStoredThrough(t *t
 	}
 }
 
+// TestR_HF_049_ADatasetsConvertRefNamesItsCommit: a dataset's refs name its Parquet conversion among the converts; the screens name the
+// convert's commit by the ref a client asks for, refs/convert/parquet, as a branch, which the web words as the convert (Q-HF-142), and a
+// revision's info at that ref agrees; a refs document without a ref of a convert gives its name below refs/convert/. Unit tier,
+// milliseconds; documents of a few hundred bytes.
+func TestR_HF_049_ADatasetsConvertRefNamesItsCommit(t *testing.T) {
+	const dataset = "datasets/t/tickets"
+	hour, minute := time.Now().Add(-time.Hour), time.Now().Add(-time.Minute)
+	refs := `{"branches":[{"name":"main","ref":"refs/heads/main","targetCommit":"` + screenMain + `"}],"tags":[],` +
+		`"converts":[{"name":"parquet","ref":"refs/convert/parquet","targetCommit":"` + screenRelease + `"},` +
+		`{"name":"duckdb","targetCommit":"` + screenTag + `"}]}`
+	st := &memStore{docs: []rows.Document{
+		{Path: RefsPath(dataset), ValidatedAt: hour, Body: []byte(refs)},
+		{Path: RevisionInfoPath(dataset, "refs/convert/parquet"), ValidatedAt: minute, Body: modelInfoDoc("t/tickets", screenRelease)},
+	}}
+	repo := formats.RepoRef{ID: 7, Class: formats.Remote, Format: ID}
+	vs := []formats.ViewVersion{
+		{ID: 1, Repo: repo, Package: dataset, Version: screenMain},
+		{ID: 2, Repo: repo, Package: dataset, Version: screenRelease},
+		{ID: 3, Repo: repo, Package: dataset, Version: screenTag},
+	}
+	got, err := Format{}.View().Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := func(name string) []map[string]any { return []map[string]any{{"name": name, "kind": refBranch}} }
+	for id, want := range map[formats.VersionID][]map[string]any{1: ref("main"), 2: ref("refs/convert/parquet"), 3: ref("refs/convert/duckdb")} {
+		if md := got[id].Metadata; !reflect.DeepEqual(md["refs"], want) {
+			t.Errorf("version %d: refs %v, want %v", id, md["refs"], want)
+		}
+	}
+}
+
 // TestR_HF_014_AModelsLatestCommitIsTheOneItsDefaultBranchNames: the hook of the package view names a model's latest commit
 // (Q-HF-53): the commit main names by the newest stored document that names it, then the stored commit with the newest upstream date,
 // and nothing where neither is recorded, so the order of the versions stands; a local repository's model the commit its branch main

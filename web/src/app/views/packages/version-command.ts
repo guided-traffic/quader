@@ -8,6 +8,7 @@ import { CLAMAV_KEY, isSystemRepositoryName, systemClientSentence, upstreamKeyOf
 import { clientsOf } from '../../features/setup/clients';
 import { roleFacts } from './ansible-role';
 import { CLAMAV_FORMAT } from './clamav-definitions';
+import { hubId, hubKind } from './model-commit';
 import { ValueText, joinValueTexts, valueText } from '../../shared/value-list';
 
 /** The qualified name of the repository of ClamAV's definitions (R-REPO-075). */
@@ -155,7 +156,8 @@ export function withoutBlocked(command: VersionCommand, version: PackageVersion,
 /**
  * What a client is offered for one version, the head's rule in one place (R-UI-111, R-UI-269, Q-UI-1634): the command (a menu through
  * the repositories a client can take it from, the note why none can, or ClamAV's Set up client), the name the clients install it by (a
- * role's `role/<id>`, Q-ANS-114, the version's name otherwise), its kind (`metadata.kind`: an OCI artifact's, a NuGet package's), a
+ * role's `role/<id>`, Q-ANS-114, a Hugging Face dataset's Hub ID, the version's name otherwise), its kind (`metadata.kind`: an OCI
+ * artifact's, a NuGet package's; `dataset` for a Hugging Face dataset), a
  * model's packaging (`metadata.modelPackaging`, whose clients the panel offers, formats/oci.md R-OCI-050; null for anything that is no
  * model) and an image's digest (`metadata.digest`, the panel's pull by digest, R-OCI-041; null for any other kind).
  */
@@ -170,12 +172,13 @@ export interface VersionCommandFacts {
 /** The facts of `version`'s command, as the head of its page and the panel of a list's row decide them. */
 export function versionCommandFacts(version: PackageVersion, clamavClosed: boolean): VersionCommandFacts {
   const k = version.metadata['kind'];
-  const kind = typeof k === 'string' ? k : null;
+  // A Hugging Face dataset is installed by its Hub ID with the kind dataset, both read from its name (formats/huggingface.md Q-HF-152).
+  const kind = typeof k === 'string' ? k : hubKind(version.format, version.name);
   const d = version.metadata['digest'];
   const p = version.metadata['modelPackaging'];
   return {
     command: versionCommand(version.format, version, clamavClosed),
-    name: roleFacts(version)?.packageName || version.name,
+    name: roleFacts(version)?.packageName || hubId(version.format, version.name),
     kind,
     packaging: kind === 'model' && typeof p === 'string' ? p : null,
     digest: kind === 'image' && typeof d === 'string' && d.startsWith('sha256:') ? d : null,

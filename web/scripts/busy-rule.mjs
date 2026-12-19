@@ -45,6 +45,11 @@ export const allowed = [
     why: 'Start is held while nothing waits; the files go through the upload client of R-UI-012, and each row shows its progress',
   },
   {
+    file: 'src/app/features/repositories/content/huggingface-upload-dialog.ts',
+    tag: 'kind.set(',
+    why: 'Model and Dataset are held while the files upload; the upload is the act, and its button shows the spinner',
+  },
+  {
     file: 'src/app/features/repositories/repository-signing-keys.ts',
     tag: 'importing.set(',
     why: 'Import opens the form in place; its submit is the act and carries quaderBusy',

@@ -59,7 +59,7 @@ function inFolder(path: string, size: number): File {
   return f;
 }
 
-describe('Upload files of a Hugging Face repository (R-HF-037)', () => {
+describe('Upload files of a Hugging Face repository (R-HF-037, R-HF-049)', () => {
   it('R-HF-037 commits a folder on main and links the commit, which its branch names', async () => {
     const d = await open();
     expect(d.root.querySelector<HTMLInputElement>('#hf-upload-branch')!.value).toBe('main');
@@ -72,6 +72,7 @@ describe('Upload files of a Hugging Face repository (R-HF-037)', () => {
     expect(d.api.calls).toEqual([
       {
         ref: 'research/hf-local',
+        kind: 'model',
         model: 'research/tiny-llama',
         branch: 'main',
         summary: 'Upload files',
@@ -88,6 +89,27 @@ describe('Upload files of a Hugging Face repository (R-HF-037)', () => {
     expect(link.getAttribute('href')).toBe('/projects/research/packages/huggingface/research/tiny-llama@4f1c9e2ab37d05c8e6f1a2b3c4d5e6f708192a3b');
     link.click();
     expect(d.close).toHaveBeenCalledWith(true);
+    await expectAccessible(d.root);
+  });
+
+  it('R-HF-049 asks whether the files are a model or a dataset, Model chosen, and links a dataset\'s commit', async () => {
+    const d = await open();
+    const kind = d.root.querySelector('[data-testid="hf-upload-kind"]')!;
+    const pressed = (): string[] => [...kind.querySelectorAll('button[aria-pressed="true"]')].map((b) => text(b));
+    expect(pressed()).toEqual(['Model']);
+    expect(text(d.root.querySelector('label[for="hf-upload-model"]')!)).toBe('ID');
+    buttonOf(kind, 'Dataset').click();
+    await settle(d.fixture);
+    expect(pressed()).toEqual(['Dataset']);
+    expect(text(d.root.querySelector('#hf-upload-model-hint')!)).toBe("The dataset's ID, organization/name. A dataset that does not exist yet is created.");
+    expect(text(d.root.querySelector('#hf-upload-summary-hint')!)).toBe("The commit's message in the dataset's history.");
+    await d.type('hf-upload-model', 'research/tickets');
+    await d.pick('hf-upload-chooser', [new File(['a,b'], 'train.csv')]);
+    await d.upload();
+    expect(d.api.calls.map((c) => [c.kind, c.model])).toEqual([['dataset', 'research/tickets']]);
+    // A dataset's package is datasets/<org>/<name> (Q-HF-145): its commit's page is below that name.
+    const link = d.root.querySelector<HTMLAnchorElement>('a.btn-confirm')!;
+    expect(link.getAttribute('href')).toBe('/projects/research/packages/huggingface/datasets/research/tickets@4f1c9e2ab37d05c8e6f1a2b3c4d5e6f708192a3b');
     await expectAccessible(d.root);
   });
 

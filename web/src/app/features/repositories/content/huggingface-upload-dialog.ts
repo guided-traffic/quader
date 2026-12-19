@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { DEFAULT_SUMMARY, HuggingFaceApi, ModelFile } from '../../../api/huggingface-api';
+import { DEFAULT_SUMMARY, HubKind, HuggingFaceApi, ModelFile } from '../../../api/huggingface-api';
 import { ApiError } from '../../../api/problem';
 import { splitRef } from '../../../api/repositories-api';
 import { asFailure } from '../../../core/http/failure';
@@ -19,15 +19,16 @@ export interface HuggingFaceUploadData {
 /** Where the dialog stands: files to choose, their bytes on their way, the commit, or a refusal. */
 type Phase = 'choose' | 'sending' | 'done' | 'refused';
 
-/** A model's ID as huggingface_hub writes it: `<org>/<name>`. */
+/** A model's or a dataset's ID as huggingface_hub writes it: `<org>/<name>`. */
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** How many of the chosen files the dialog names; the rest it counts. */
 const LISTED = 8;
 
 /**
- * Upload files of a Hugging Face repository (formats/huggingface.md R-HF-037, Q-HF-113, Q-UI-2124): one commit of the chosen files on a
- * branch, `main` in the field. Files are chosen with a button or dropped, and a folder is chosen whole: its files keep their paths below
- * it. The model is created on its first upload, a branch other than `main` from `main`. The screen sends the files as `hf upload` does
+ * Upload files of a Hugging Face repository (formats/huggingface.md R-HF-037, R-HF-049, Q-HF-113, Q-HF-150, Q-UI-2124): one commit of the
+ * chosen files on a branch, `main` in the field. The files are a model's or a dataset's, **Model** chosen. Files are chosen with a button or
+ * dropped, and a folder is chosen whole: its files keep their paths below it. The model or the dataset is created on its first upload, a
+ * branch other than `main` from `main`. The screen sends the files as `hf upload` does
  * (`huggingface-api.ts`); the server runs every check of a commit. The answer is the result: the commit, named by its branch, with a link to
  * its page, where its hash stands in the details (R-UI-283). A refusal is the error notice with every fact of the answer (R-UI-216), and
  * the files stay chosen. The frame is Go's (`go-upload-dialog.ts`).
@@ -52,7 +53,32 @@ const LISTED = 8;
         </p>
       } @else {
         <div class="field">
-          <label class="field-label" for="hf-upload-model" i18n="@@hf.upload.model">Model</label>
+          <span class="field-label" id="hf-upload-kind" i18n="@@hf.upload.kind">Kind</span>
+          <div class="segmented" role="group" aria-labelledby="hf-upload-kind" data-testid="hf-upload-kind">
+            <button
+              class="btn btn-default"
+              type="button"
+              [disabled]="running()"
+              [attr.aria-pressed]="kind() === 'model'"
+              (click)="kind.set('model')"
+              i18n="@@hf.upload.kind.model"
+            >
+              Model
+            </button>
+            <button
+              class="btn btn-default"
+              type="button"
+              [disabled]="running()"
+              [attr.aria-pressed]="kind() === 'dataset'"
+              (click)="kind.set('dataset')"
+              i18n="@@hf.upload.kind.dataset"
+            >
+              Dataset
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="hf-upload-model" i18n="@@hf.upload.id">ID</label>
           <input
             id="hf-upload-model"
             class="text-input field-w-name"
@@ -65,9 +91,15 @@ const LISTED = 8;
             [attr.aria-invalid]="modelInvalid() ? 'true' : null"
             aria-describedby="hf-upload-model-hint"
           />
-          <span class="hint" id="hf-upload-model-hint" i18n="@@hf.upload.model-hint"
-            >The model's ID, organization/name. A model that does not exist yet is created.</span
-          >
+          @if (kind() === 'dataset') {
+            <span class="hint" id="hf-upload-model-hint" i18n="@@hf.upload.dataset-hint"
+              >The dataset's ID, organization/name. A dataset that does not exist yet is created.</span
+            >
+          } @else {
+            <span class="hint" id="hf-upload-model-hint" i18n="@@hf.upload.model-hint"
+              >The model's ID, organization/name. A model that does not exist yet is created.</span
+            >
+          }
         </div>
         <div class="field">
           <label class="field-label" for="hf-upload-branch" i18n="@@hf.upload.branch">Branch</label>
@@ -96,7 +128,11 @@ const LISTED = 8;
             (ngModelChange)="summary.set($event)"
             aria-describedby="hf-upload-summary-hint"
           />
-          <span class="hint" id="hf-upload-summary-hint" i18n="@@hf.upload.summary-hint">The commit's message in the model's history.</span>
+          @if (kind() === 'dataset') {
+            <span class="hint" id="hf-upload-summary-hint" i18n="@@hf.upload.dataset-summary-hint">The commit's message in the dataset's history.</span>
+          } @else {
+            <span class="hint" id="hf-upload-summary-hint" i18n="@@hf.upload.summary-hint">The commit's message in the model's history.</span>
+          }
         </div>
         <div
           class="drop"
@@ -196,6 +232,9 @@ const LISTED = 8;
     .target {
       overflow-wrap: anywhere;
     }
+    .segmented {
+      align-self: flex-start;
+    }
     /* The buttons stand on the first line of the files' names, which may wrap (the layout check's on-line rule). */
     .drop {
       display: flex;
@@ -256,6 +295,8 @@ export class HuggingFaceUploadDialog {
   private readonly ref = inject<DialogRef<boolean, HuggingFaceUploadDialog>>(DialogRef);
   private readonly api = inject(HuggingFaceApi);
 
+  /** What the files are: a model's, or a dataset's (Q-HF-150). */
+  protected readonly kind = signal<HubKind>('model');
   protected readonly model = signal('');
   protected readonly branch = signal('main');
   protected readonly summary = signal(DEFAULT_SUMMARY);
@@ -328,9 +369,10 @@ export class HuggingFaceUploadDialog {
     this.abort?.abort();
   }
 
-  /** The commit's page in the repository's project (R-HF-037, R-UI-111). */
+  /** The commit's page in the repository's project (R-HF-037, R-UI-111); a dataset's package is `datasets/<org>/<name>` (R-HF-049). */
   protected commitLink(): string[] {
-    return versionCommands(splitRef(this.data.repository).project, 'huggingface', this.model().trim(), this.commit());
+    const id = this.model().trim();
+    return versionCommands(splitRef(this.data.repository).project, 'huggingface', this.kind() === 'dataset' ? `datasets/${id}` : id, this.commit());
   }
 
   private progress(loaded: number, total: number): void {
@@ -348,7 +390,7 @@ export class HuggingFaceUploadDialog {
     try {
       const r = await this.api.upload(
         this.data.repository,
-        { model: this.model().trim(), branch: this.branch().trim(), summary: this.summary(), files },
+        { kind: this.kind(), model: this.model().trim(), branch: this.branch().trim(), summary: this.summary(), files },
         { signal: this.abort.signal, onProgress: (loaded, total) => this.progress(loaded, total), onHashing: (path) => this.hashing.set(path) },
       );
       this.commit.set(r.commit);

@@ -199,7 +199,7 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
     case 'rubygemsSearch':
       return $localize`:@@upstream.hint.rubygems-search:Search for a gem's name or a word of its summary, for example nokogiri; a gem's exact name is found first.`;
     case 'huggingFace':
-      return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's ID, its organization or its name, for example Qwen2.5; open a model by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct.`;
+      return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's or a dataset's ID, for example Qwen2.5 or imdb; open one by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct or datasets/stanfordnlp/imdb.`;
     case 'condaIndex':
       return $localize`:@@upstream.hint.conda-index:Search for a word of a package's name, for example numpy; Quader searches the indexes it has read.`;
     case 'rpmIndex':

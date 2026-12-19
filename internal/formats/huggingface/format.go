@@ -37,9 +37,11 @@ const ID formats.ID = "huggingface"
 // Layout is the name of the format's one layout.
 const Layout = "huggingface"
 
-// The clients (R-HF-001, R-HF-013): huggingface_hub and everything built on it through its CLI hf, and llama.cpp's -hf.
+// The clients (R-HF-001, R-HF-013, R-HF-050): huggingface_hub and everything built on it through its CLI hf, the library datasets, which
+// reads a dataset with load_dataset, and llama.cpp's -hf.
 const (
 	ClientHF       = "hf"
+	ClientDatasets = "datasets"
 	ClientLlamaCpp = "llama.cpp"
 )
 
@@ -170,6 +172,7 @@ func (Format) Descriptor() formats.Descriptor {
 		Names:           names{},
 		Clients: []formats.Client{
 			{ID: ClientHF, DisplayName: "hf and huggingface_hub"},
+			{ID: ClientDatasets, DisplayName: "datasets"},
 			{ID: ClientLlamaCpp, DisplayName: "llama.cpp"},
 		},
 		PropertyPrefix: "huggingface.",

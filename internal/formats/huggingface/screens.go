@@ -18,9 +18,9 @@ import (
 // branches and tags that resolve to it now, the size its listing declares, and with the version's own page its files.
 //
 // The branches and tags come from three kinds of stored document, the newest confirmation of a name winning: the refs (llama.cpp reads
-// them), the model info of a revision a client named (huggingface_hub reads the model info at its revision), and the model info of the
-// default branch, which is main on the Hub. A name that only a revision's model info names is a "revision": the stored documents do not
-// say whether it is a branch or a tag.
+// them; a dataset's converts are branches there), the model info of a revision a client named (huggingface_hub reads the model info at its
+// revision), and the model info of the default branch, which is main on the Hub. A name that only a revision's model info names is a
+// "revision": the stored documents do not say whether it is a branch or a tag.
 
 // The kinds of a ref on the screens.
 const (
@@ -244,6 +244,13 @@ func refsFrom(docs []rows.Document) []screenRef {
 				kinds[t.Name] = refTag
 				put(screenRef{name: t.Name, kind: refTag, commit: commitText(t.TargetCommit), at: d.ValidatedAt})
 			}
+			// A convert ref is a branch of the Hub's converter, named as a client asks for it (refs/convert/parquet, Q-HF-142); the
+			// screens name its commit by the convert (R-HF-049).
+			for _, c := range r.Converts {
+				name := convertRefName(c)
+				kinds[name] = refBranch
+				put(screenRef{name: name, kind: refBranch, commit: commitText(c.TargetCommit), at: d.ValidatedAt})
+			}
 		case kindModelInfo, kindRevisionInfo:
 			if s.commit != "" {
 				continue // the model info at a commit names no ref
@@ -267,6 +274,14 @@ func refsFrom(docs []rows.Document) []screenRef {
 		out = append(out, r)
 	}
 	return out
+}
+
+// convertRefName is the name of a convert of the refs as a client asks for it: its ref, refs/convert/{name} where the upstream wrote none.
+func convertRefName(c refEntry) string {
+	if c.Ref != "" {
+		return c.Ref
+	}
+	return "refs/convert/" + c.Name
 }
 
 // origin is what a commit's version records when the remote stores its first file (R-HF-014, Q-HF-42): the ref through which it was

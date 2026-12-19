@@ -7,5 +7,5 @@
 hf auth login --token "hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"
 ```
 {{end}}
-{{if ne .Class "local"}}A gated or private model of the Hub is read with the account the remote is configured with; the clients need no Hub token of their own for it.
+{{if ne .Class "local"}}A gated or private model or dataset of the Hub is read with the account the remote is configured with; the clients need no Hub token of their own for it.
 {{end}}
