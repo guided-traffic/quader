@@ -185,11 +185,11 @@ Tests and what they cost (each run once):
 | Test | Tier | Run time | Data |
 |---|---|---|---|
 | `TestR_CUR_008_TheCatalogueEngine` (`internal/remotecuration/catalogue`) | unit | milliseconds | none (a fake format and upstream) |
-| kit check 22 of npm, NuGet, OCI (five cases), Debian, Ansible Galaxy (two cases) and the test format | unit | milliseconds per format | recorded answers in each format's `testdata/catalogue/`: npm 11 KB, NuGet 56 KB, OCI 43 KB, Debian 41 KB, Ansible 14 KB |
+| kit check 22 of npm, NuGet, OCI (five cases), Debian, Ansible Galaxy (two cases) and the test format | unit | milliseconds per format | recorded answers in each format's `testdata/catalogue/`: npm 11 KB, NuGet 109 KB (three cases: nuget.org, a v3 feed without search, the PowerShell Gallery's v2 feed), OCI 43 KB, Debian 41 KB, Ansible 14 KB |
 | `TestR_OCI_038_DockerHubsSearchFallsBackWhenItsAnswerIsNotAPage` (`internal/formats/oci`) | unit | milliseconds | answers of a few bytes |
 | `TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder`, `TestR_SIG_024_AttachmentTagsAreNoVersionsOfTheUpstreamCatalogue` (`internal/formats/oci`): Docker Hub and Quay read whole up to five pages and sorted by the tag order, the tags list above that, no attachment tag from any source (Q-CUR-180, Q-OCI-268) | unit | milliseconds | canned answers of a few hundred bytes |
 | `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues` (`internal/api/v1`) | unit | microseconds on the shared parse | none |
-| "the hint under the search field is the German sentence for its code in the German build" (`remote-upstream.spec.ts`) | Vitest | milliseconds | the German translation file's 14 hint units |
+| "the hint under the search field is the German sentence for its code in the German build" (`remote-upstream.spec.ts`) | Vitest | milliseconds | the German translation file's 21 hint units |
 | `TestR_CUR_007_ALevelTheRegistryDoesNotHaveIsUnknown` (`internal/formats/oci`), `TestR_CUR_007_AGalaxyNamespaceItDoesNotHaveIsUnknown` (`internal/formats/ansible`), `TestR_CUR_007_ADebianLevelTheUpstreamDoesNotHaveIsUnknown` (`internal/formats/deb`), the case's unknown level of kit check 22 (Docker Hub, Quay, GitLab, npm, the Galaxy, Debian), `TestR_CUR_007_AnUnknownLevelIsKeptAndAPageWithEntriesIsKnown` (the engine), `TestR_CUR_009_AnUnknownLevelNamesTheUpstream` (the API) | unit | milliseconds each | recorded answers of a few hundred bytes each, and Debian's `InRelease` of 32 KB (Q-CUR-165) |
 | `TestR_DEB_036_TheParseKeepsWhatTheCatalogueSearches` (`internal/formatdata/deb`) | unit | milliseconds | the Debian fixture's 8 KB |
 | `TestR_CUR_007_RegisterRefusesARemoteFormatWithoutACatalogue` (the adapter's case) | unit | milliseconds | none |
@@ -238,7 +238,7 @@ flowchart LR
 | File | What |
 |---|---|
 | [discover/typed.go](../../internal/mirror/discover/typed.go) | `LookupReader`, `Typed`, `Copied` (`Command`, `SitePage`), `Pinned`: the shell words, a prompt, `sudo`, flags, joined commands and a site page's address, the same for every format |
-| `catalogue_read.go` of each format but NuGet and Ollama | the format's `lookupTexts` (its clients' commands, its sites' pages) and `ReadLookup`: the name's own forms (a tag or a `==` version, a default namespace, a build file's line), the case it folds, the shape error |
+| `catalogue_read.go` of each format but Ollama | the format's `lookupTexts` (its clients' commands, its sites' pages) and `ReadLookup`: the name's own forms (a tag or a `==` version, a default namespace, a build file's line), the case it folds, the shape error |
 | `Read`, `Package`, `notIndexed` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go) | the reading before the guard; the asked version as the first page's filter; `Versions` takes a package's name and reads no copied text |
 | `PackageInfo.Indexed`, `IndexesRead`, `FirstIndex`, `ErrDocumentRefused` of [discover/catalogue.go](../../internal/mirror/discover/catalogue.go) | a miss of Debian, RPM and apk (Q-CUR-287) and the level a first read takes (Q-CUR-297), which `notIndexed` answers as `index`; `readsSoon` keeps no such miss; a document refused with 401 or 403 (Q-CUR-294, wrapped by [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go)) |
 | `read_index.go` of [deb](../../internal/formats/deb/read_index.go), [rpm](../../internal/formats/rpm/read_index.go), [apk](../../internal/formats/apk/read_index.go) | `formats.IndexReader` and `firstIndex`, the level a first lookup names (Q-CUR-298) |
@@ -257,7 +257,7 @@ answered.
 |---|---|---|---|
 | `TestR_CUR_029_ALookupReadsACopiedCommandOrPageAsTheNameItHolds` (`internal/mirror/discover`) | unit | under 1 ms | strings of a made-up tool |
 | `TestR_CUR_029_ALookupIsReadBeforeTheGuardAndShowsTheVersionItNames`, `TestR_CUR_007_ANameNoIndexListsIsNotCalledAbsentFromTheUpstream` (`internal/remotecuration/catalogue`) | unit | milliseconds | a fake format and upstream |
-| one `TestR_CUR_029_…Reads…` per format with a reader (14) | unit | under 1 ms each | strings |
+| one `TestR_CUR_029_…Reads…` per format with a reader (15) | unit | under 1 ms each | strings |
 | `TestR_CUR_007_AnNpmLookupOfANameInUpperCaseFindsTheLowerCasePackage` | unit | milliseconds | `left-pad.json`, 4.9 KB, already in the fixture |
 | `TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead` | unit | milliseconds | `gradle-shadow-metadata.xml`, 1.7 KB, captured 2026-12-18 |
 | `TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex` | unit | milliseconds | an index of a few hundred bytes built in the test |

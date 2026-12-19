@@ -70,7 +70,7 @@ Back to **Everything except what is blocked**, the allow rules stay.
 |---|---|
 | The line at the top | Names the mode; **Change** opens **Delivery**, **Rules** with their number opens the rule list |
 | **Search the upstream** | Searches where the registry can (npm, NuGet, Ansible Galaxy, Docker Hub, Quay); a Debian remote searches the indexes Quader read, **Names only** matches names alone |
-| **Look up by exact name** | Opens one package by its name, a pasted install command or its page (not on NuGet): the only way on ghcr.io and GitLab and for a package a search withholds |
+| **Look up by exact name** | Opens one package by its name, a pasted install command or its page: the only way on ghcr.io and GitLab and for a package a search withholds |
 | Levels | A Debian remote's suites and components; type an npm scope or a Docker Hub namespace to open it |
 | A package's row | Newest version, state (**Delivered**, **Allowed**, **Blocked**, **Not allowed**, **Requested**) and **Stored** |
 | An opened package | Its versions, newest first, 100 at a time: published, size, state, the deciding rule, the cache's state and the verdicts |

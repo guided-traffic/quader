@@ -199,7 +199,7 @@ func TestR_NUGET_045_AV2SearchOfARemoteIsPassedThroughWithItsPagingHidden(t *tes
 	asked := up.params()
 	if len(asked) != 2 || asked[0].Get("$skip") != "1" || asked[0].Get("$top") != "3" || asked[1].Get("$skip") != "3" || asked[1].Get("$top") != "1" ||
 		asked[0].Get("$filter") != "IsLatestVersion" || asked[0].Get("searchTerm") != "'acme'" || asked[0].Get("$inlinecount") != "allpages" ||
-		asked[0].Has("targetFramework") {
+		asked[0].Get("targetFramework") != "''" {
 		t.Errorf("asked the upstream %v", asked)
 	}
 	if body := r.Body.String(); strings.Contains(body, "up.test") || strings.Contains(body, "skiptoken") || doc.entries[0]["DownloadCount"] != "7" ||

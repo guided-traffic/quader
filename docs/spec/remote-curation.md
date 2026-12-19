@@ -466,7 +466,7 @@ Priority: **P1** · Covers: ART-044
 
   | Capability | Meaning |
   |---|---|
-  | `search: upstream` | the upstream answers a text query (npm `-/v1/search`, NuGet's search resource, the Galaxy's keyword search, a preset's registry API); `searchWindow` is the deepest hit it reaches, `searchHint` the code of what a person can type and find |
+  | `search: upstream` | the upstream answers a text query (npm `-/v1/search`, NuGet's search resource or a v2 feed's `Search()`, the Galaxy's keyword search, a preset's registry API); `searchWindow` is the deepest hit it reaches, `searchHint` the code of what a person can type and find |
   | `search: index` | Quader answers a text query over an index it holds of the upstream (Debian's `Packages` and `Translation-en` of the suites read) |
   | `search: none` | no text search; `searchHint` the code of why and of what to enter instead |
   | `levels: [<kind>…]` | the levels above a package, outermost first (`scope`; `namespace`; `suite`, `component`, `architecture`), each listable; empty with `levelsReason` |
@@ -651,7 +651,7 @@ Priority: **P1** · Covers: ART-044
   | A name the ecosystem completes (a Go package's path, a provider type without a namespace, a Galaxy role) | the format completes it as its client does | [Q-CUR-291](#q-cur-291--a-go-packages-path-finds-its-module), [Q-CUR-292](#q-cur-292--a-terraform-provider-type-alone-is-hashicorps), [Q-CUR-293](#q-cur-293--a-galaxy-role-is-found-by-its-name) |
 
   A format added later implements `discover.LookupReader` with its own clients' commands and its sites' pages; kit check 22 reads a
-  case's name and its malformed name through it. NuGet does not read copied text yet ([H-4262](#h-4262--a-nuget-lookup-does-not-read-a-copied-command)).
+  case's name and its malformed name through it.
 - **One notion of discovery.** The mirror's `discover.Lister` stays what discovers every name for a pass; the catalogue lists a level,
   answers a query and reads one package. A format implements both in the same remote adapter and reuses its calls: npm's scope listing
   reads the key range its feed reads on the replication host it declares in `MirrorHosts`; NuGet's search reads the search resource its
@@ -2503,7 +2503,7 @@ flowchart LR
   | RPM | `dnf install`, `dnf in`, `dnf info`, `dnf download`, `yum install`, `yum info`, `microdnf install`, `zypper install`, `zypper in` | `packages.fedoraproject.org/pkgs/<src>/<name>` |
   | apk | `apk add`, `apk info`, `apk fetch`, `apk search` | `pkgs.alpinelinux.org/package/<branch>/<repo>/<arch>/<name>`; `name=version` |
   | Conda | `conda`, `mamba`, `micromamba` `install` and `create`, `conda search`, `pixi add`, `pixi global install` | `anaconda.org/<channel>/<name>`, `prefix.dev/channels/<channel>/packages/<name>`; a match spec `channel::name=version` |
-  | NuGet | not read yet ([H-4262](#h-4262--a-nuget-lookup-does-not-read-a-copied-command)) | |
+  | NuGet | `dotnet add package`, `dotnet package add`, `paket add`, `nuget install`, `[NuGet\]Install-Package`; PowerShell's `Install-Module`, `Install-PSResource`, `Save-Module` and their kin; `choco install`, `upgrade`, `info`, `download` | `nuget.org/packages/<id>[/<version>]`, `powershellgallery.com/packages/…`, `community.chocolatey.org/packages/…`, each gallery's `api/v2/package/…`; a `PackageReference`, `PackageVersion` or `packages.config` line, `#r "nuget: …"`, `#:package <id>@<version>`, Cake's `#addin`/`#tool nuget:?package=…` |
 
 - **Not found and no shape** ([Q-CUR-276](#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request)): a name of
   no shape the format reads answers `400 validation_failed` with the field error `/name`, whose detail names the shapes with an example
@@ -3893,6 +3893,7 @@ word in the name, its Provides or its short description; a suite whose indexes a
 | `npmNoSearch` | npm, a registry without the search route | This registry offers no search; enter a package's exact name, for example express. | Diese Registry bietet keine Suche; geben Sie den genauen Namen eines Pakets ein, z. B. express. |
 | `nugetSearch` | NuGet | Search for a package ID or a word of the description, for example Serilog; id:, owner: and tags: narrow the search. | Suchen Sie nach einer Paket-ID oder einem Wort aus der Beschreibung, z. B. Serilog; id:, owner: und tags: grenzen die Suche ein. |
 | `nugetNoSearch` | NuGet, a service index without a search resource | This NuGet upstream offers no search; enter a package's exact ID, for example Serilog. | Dieser NuGet-Upstream bietet keine Suche; geben Sie die genaue ID eines Pakets ein, z. B. Serilog. |
+| `nugetV2Search` | NuGet, a v2 feed's `Search()` ([formats/nuget.md](formats/nuget.md) Q-NUGET-253) | Search for a package ID or a word of the description, for example git. | Suchen Sie nach einer Paket-ID oder einem Wort aus der Beschreibung, z. B. git. |
 | `galaxy` | Ansible Galaxy | Search for a namespace, a collection name, a tag or a word of the description, for example docker. | Suchen Sie nach einem Namespace, einem Collection-Namen, einem Tag oder einem Wort aus der Beschreibung, z. B. docker. |
 | `galaxyNoSearch` | Ansible Galaxy without the keyword search | This Galaxy offers no search; open a namespace or enter a collection's exact name, for example community.general. | Diese Galaxy bietet keine Suche; öffnen Sie einen Namespace oder geben Sie den genauen Namen einer Collection ein, z. B. community.general. |
 | `aptIndex` | Debian | Search for words of a package's name or short description, for example nginx; Quader searches only the suites whose index it has read. | Suchen Sie nach Wörtern aus dem Namen oder der Kurzbeschreibung eines Pakets, z. B. nginx; Quader durchsucht nur die Suites, deren Index es gelesen hat. |
@@ -5075,7 +5076,7 @@ Context: the text's "Ask for it at" link was built on the response base URL, whi
 Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
 `LookupReader`, `Typed`, `Copied` of [typed.go](../../internal/mirror/discover/typed.go), `Read` and `Package` of the engine
 ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)), `catalogue_read.go` of every format with package names but
-NuGet and Ollama, kit check 22 ([checks_catalogue.go](../../internal/formats/formattest/checks_catalogue.go)).
+Ollama, kit check 22 ([checks_catalogue.go](../../internal/formats/formattest/checks_catalogue.go)).
 
 Context: the measurement of 2026-12-18 (R-CUR-007) typed what each provider's page offers to copy. Of 156 lookups, every install
 command (`docker pull nginx`, `npm install @angular/core`, `pip install requests`, `cargo add serde`, `dnf install htop`), every page's
@@ -6112,8 +6113,7 @@ more expensively than its plan.
 - The conditions of a curation policy and their wizard (SEC-009 to SEC-011), curation across sites (SEC-040, REPL-061).
 - Rules of a local or a virtual repository.
 - PyPI and every other format that does not exist (R-CUR-023).
-  [H-4260](#h-4260--an-rpm-or-apk-remote-reads-for-a-lookup-only-the-index-of-its-first-root-or-directory) and
-  [H-4262](#h-4262--a-nuget-lookup-does-not-read-a-copied-command): what a first lookup still cannot find (R-CUR-007);
+- [H-4260](#h-4260--an-rpm-or-apk-remote-reads-for-a-lookup-only-the-index-of-its-first-root-or-directory): what a first lookup still cannot find (R-CUR-007);
   [H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call) and
   [H-4265](../security/remote-curation.md#h-4265--a-read-of-the-index-that-fails-is-started-again-by-the-next-lookup-a-person-asks) on the
   security page.
@@ -6129,16 +6129,6 @@ for either format, as neither lists levels. A URL of no preset that is not a roo
 level `.`, whose read fails with the upstream's `404`. A reader without the right to populate is told how an index is read and waits for
 a client, as before. What makes it real: a package of AppStream or of Alpine's `community` looked up first. The way out is a listing of
 the roots and directories the remote has read and the ones its preset names, with **Read the index** beside each, as Debian's levels.
-
-### H-4262 · A NuGet lookup does not read a copied command
-
-Component: NuGet's catalogue (R-CUR-007, R-CUR-029). Subject: a person who pastes what nuget.org offers to copy. Live. The measurement of
-2026-12-18 found `Newtonsoft.Json` and `newtonsoft.json` (86 versions) and `Serilog`, and `404` for `dotnet add package Newtonsoft.Json`,
-`Install-Package Newtonsoft.Json`, `<PackageReference Include="Newtonsoft.Json" Version="13.0.3" />` and
-`https://www.nuget.org/packages/Newtonsoft.Json/13.0.3`. The package LOOKUP-AUDIT did not change `internal/formats/nuget`. The way out is
-a `discover.LookupReader` of NuGet's: `dotnet add package <id> [--version v]`, `Install-Package <id> [-Version v]`, `nuget install <id>
-[-Version v]`, `paket add <id>`, a `PackageReference` or `PackageVersion` line, and `nuget.org/packages/<id>[/<version>]`, with the case
-NuGet's IDs fold. What makes it real: every lookup that starts from nuget.org's page.
 
 ### H-2022 · A switch's row shows the server's answer for at most 30 s while the catalogue lags
 

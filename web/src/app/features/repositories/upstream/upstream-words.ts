@@ -180,6 +180,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.nuget-search:Search for a package ID or a word of the description, for example Serilog; id:, owner: and tags: narrow the search.`;
     case 'nugetNoSearch':
       return $localize`:@@upstream.hint.nuget-no-search:This NuGet upstream offers no search; enter a package's exact ID, for example Serilog.`;
+    case 'nugetV2Search':
+      return $localize`:@@upstream.hint.nuget-v2-search:Search for a package ID or a word of the description, for example git.`;
     case 'galaxy':
       return $localize`:@@upstream.hint.galaxy:Search for a namespace, a collection name, a tag or a word of the description, for example docker.`;
     case 'galaxyNoSearch':

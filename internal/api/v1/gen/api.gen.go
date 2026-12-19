@@ -9999,6 +9999,7 @@ const (
 	UpstreamCatalogueSearchHintNpmRegistry          UpstreamCatalogueSearchHint = "npmRegistry"
 	UpstreamCatalogueSearchHintNugetNoSearch        UpstreamCatalogueSearchHint = "nugetNoSearch"
 	UpstreamCatalogueSearchHintNugetSearch          UpstreamCatalogueSearchHint = "nugetSearch"
+	UpstreamCatalogueSearchHintNugetV2Search        UpstreamCatalogueSearchHint = "nugetV2Search"
 	UpstreamCatalogueSearchHintOciRegistry          UpstreamCatalogueSearchHint = "ociRegistry"
 	UpstreamCatalogueSearchHintQuay                 UpstreamCatalogueSearchHint = "quay"
 	UpstreamCatalogueSearchHintRpmIndex             UpstreamCatalogueSearchHint = "rpmIndex"
@@ -10042,6 +10043,8 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintNugetNoSearch:
 		return true
 	case UpstreamCatalogueSearchHintNugetSearch:
+		return true
+	case UpstreamCatalogueSearchHintNugetV2Search:
 		return true
 	case UpstreamCatalogueSearchHintOciRegistry:
 		return true
@@ -29916,8 +29919,8 @@ type UpstreamCatalogue struct {
 	// and find where the upstream or Quader's index searches, or why there is no search and what to enter instead. `dockerHub`,
 	// `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
 	// `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
-	// `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-	// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
+	// `npmNoSearch` npm's; `nugetSearch`, `nugetNoSearch` and `nugetV2Search` (a v2 feed's `Search()`) NuGet's; `galaxy` and
+	// `galaxyNoSearch` Ansible Galaxy's; `aptIndex` Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
 	// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
 	// remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
 	// names (formats/cargo.md R-CARGO-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
@@ -29949,8 +29952,8 @@ type UpstreamCatalogueSearch string
 // and find where the upstream or Quader's index searches, or why there is no search and what to enter instead. `dockerHub`,
 // `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
 // `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
-// `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
+// `npmNoSearch` npm's; `nugetSearch`, `nugetNoSearch` and `nugetV2Search` (a v2 feed's `Search()`) NuGet's; `galaxy` and
+// `galaxyNoSearch` Ansible Galaxy's; `aptIndex` Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
 // (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
 // remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
 // names (formats/cargo.md R-CARGO-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an

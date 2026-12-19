@@ -73,6 +73,16 @@ Restoring needs read, pushing and relisting deploy, unlisting and deleting delet
 
 Visual Studio and the package page show the icon, licence and README a package embeds; a remote has them for the versions it cached. Autocomplete completes package IDs as you type in Visual Studio's package manager and lists the versions of an ID; it finds a word anywhere in an ID and ranks exact and leading matches first. Search and autocomplete forgive a typo in a text of one word of four letters or more (`newtonsfot` finds `Newtonsoft.Json`) and list such a match last.
 
+## Search the upstream
+
+A remote's tab **Upstream** searches nuget.org with its field syntax (`id:`, `tags:`), the PowerShell Gallery and Chocolatey by ID or description. **Look up by exact name** takes what a gallery offers to copy; a version named filters the list:
+
+| Gallery | Example |
+|---|---|
+| nuget.org | `dotnet add package Newtonsoft.Json --version 13.0.3` |
+| PowerShell Gallery | `Install-Module -Name Az -RequiredVersion 13.0.0` |
+| Chocolatey | `choco install git --version=2.47.1`, the package page's address |
+
 ## Debug with symbols
 
 Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg` builds it. Within seconds the repository's symbol server serves its PDBs: add `<base URL>/api/nuget/<project>/<repository>/v3/symbols/` as a symbol location: `dotnet-symbol --authenticated-server-path <token> <address>` for a private repository, `--server-path <address>` for one anyone may read. Visual Studio (**Tools › Options › Debugging › Symbols**) and WinDbg take the address too, but have not been tried with Quader, and how they send a token is not known. The version's page names the address. A symbol package whose PDB Quader cannot read is logged and its symbols answer 404. Once the cause is gone (a newer Quader, a larger worker spool), **Read all packages again** tries it again (below; `POST …/reindex` in the [API](../reference/api.md#repositories)).

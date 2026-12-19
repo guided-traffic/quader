@@ -266,7 +266,7 @@ func searchWords(s string) (words, tags []string) {
 
 // Encode writes the query anew from what was read, in one order, each value escaped: the text a next link carries and an
 // upstream is sent (R-NUGET-042, the security notes). A part that is read and ignored ($select) is left out, and so is a value
-// that says what its absence says. ParseQuery reads the text back to the same query.
+// that says what its absence says, but for Search()'s targetFramework. ParseQuery reads the text back to the same query.
 func (q Query) Encode() string {
 	var b strings.Builder
 	add := func(key, value string) {
@@ -289,7 +289,9 @@ func (q Query) Encode() string {
 	if q.SearchTerm != "" {
 		add("searchTerm", quote(q.SearchTerm))
 	}
-	if q.TargetFramework != "" {
+	if q.TargetFramework != "" || q.Function == Search {
+		// Search() is always asked with its targetFramework, '' when none: a NuGet.Server-based feed (Chocolatey's) breaks off the
+		// answer where it writes the next link of a search that names none [V-live].
 		add("targetFramework", quote(q.TargetFramework))
 	}
 	if q.IncludePrerelease {

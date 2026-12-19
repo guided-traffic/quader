@@ -2936,15 +2936,32 @@ pre-releases):
 ### R-NUGET-035 · The upstream catalogue and the delivery rules of a NuGet remote
 Priority: **P1** · Covers: quader-only
 
+Status: **Built**. A v3 upstream through [catalogue.go](../../../internal/formats/nuget/catalogue.go), a v2 upstream (the
+PowerShell Gallery's, Chocolatey's) through [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go), the copied text of a
+lookup through [catalogue_read.go](../../../internal/formats/nuget/catalogue_read.go).
+
 What a NuGet remote answers to the catalogue and the rules of [remote-curation.md](../remote-curation.md) (R-CUR-003, R-CUR-007), from
-the protocol research of 2026-11-23:
+the protocol research of 2026-11-23 and, for a v2 upstream, the measurement of 2026-12-19:
+
+```mermaid
+flowchart LR
+  t[typed or copied text] -->|ReadLookup, Q-NUGET-251| id[lower-case ID<br/>and a named version]
+  id --> d{discovery}
+  d -->|v3| reg[registration index and pages<br/>flat container's version list]
+  d -->|v2| f0["{id}/.v2/0.xml<br/>FindPackagesById()"]
+  f0 -->|next link, Get, Q-NUGET-252| fn[page n]
+  q[search text] --> d2{discovery}
+  d2 -->|v3| sq[SearchQueryService]
+  d2 -->|v2| s2["Search()<br/>IsAbsoluteLatestVersion, Q-NUGET-253"]
+```
 
 | Capability | NuGet |
 |---|---|
-| Search | `upstream`: the service index's `SearchQueryService` (the resource R-NUGET-016 forwards to), with `q` as typed (the field syntax `id:`, `packageid:`, `owner:`, `tags:` passes), `prerelease=true`, `semVerLevel=2.0.0`, `take=50`; nuget.org caps `skip` at 3,000, so the window is 3,050 hits (`Truncated` beyond); unlisted packages never appear (the protocol's rule). An upstream without the resource has `search: none`. The hint under the search field ([Q-CUR-166](../remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)) is `nugetSearch`, or `nugetNoSearch` without the resource |
+| Search | `upstream`: the service index's `SearchQueryService` (the resource R-NUGET-016 forwards to), with `q` as typed (the field syntax `id:`, `packageid:`, `owner:`, `tags:` passes), `prerelease=true`, `semVerLevel=2.0.0`, `take=50`; nuget.org caps `skip` at 3,000, so the window is 3,050 hits (`Truncated` beyond); unlisted packages never appear (the protocol's rule). An upstream without the resource has `search: none`. A v2 upstream is searched through its `Search()`, one hit per package with its newest version, no window ([Q-NUGET-253](#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package)). The hint under the search field ([Q-CUR-166](../remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)) is `nugetSearch`, `nugetNoSearch` without the resource, `nugetV2Search` for a v2 upstream |
 | Levels | none: IDs are flat ("NuGet IDs have no levels; search for a prefix with `id:`."). Dotted prefixes and nuget.org's reserved prefixes are a naming rule, not a listing |
-| Lookup and versions | the registration index and its pages (`listed`, `published`, `deprecation`, `vulnerabilities`) with the flat container's version list, which names unlisted versions too (`unlisted` flag); the stored documents when the remote holds them |
-| Sizes | `unknown`: nuget.org's registrations carry no `packageSize`; only a catalog leaf does, one request per version, which the catalogue does not send |
+| Lookup and versions | the registration index and its pages (`listed`, `published`, `deprecation`, `vulnerabilities`) with the flat container's version list, which names unlisted versions too (`unlisted` flag); the stored documents when the remote holds them. A v2 upstream: every page of the ID's `FindPackagesById()` feed within Q-NUGET-237's bounds, unlisted versions flagged ([Q-NUGET-252](#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed)) |
+| What a lookup reads | the ID in any case, and what nuget.org, the PowerShell Gallery and Chocolatey offer to copy: the commands of `dotnet`, `nuget`, `paket`, PowerShell and `choco`, a project file's line, a script's directive and each gallery's package page; a version only where the text names one exactly ([Q-NUGET-251](#q-nuget-251--a-nuget-lookup-reads-what-the-three-galleries-offer-to-copy-on-every-remote)) |
+| Sizes | `unknown`: nuget.org's registrations carry no `packageSize`; only a catalog leaf does, one request per version, which the catalogue does not send. A v2 upstream: `known`, each entry's `d:PackageSize` |
 | Documentation ([R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) | the facts of the newest registration leaf the lookup reads (`licenseExpression`; `licenseUrl` as the licence's link, never NuGet's deprecation notice, [Q-NUGET-197](#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule); `projectUrl`; `tags`; the `dependencyGroups` per target framework; `deprecation` with its reasons, message and alternate package), and the README at the address `ReadmeUriTemplate/6.13.0` of the service index names (`{lower_id}`, `{lower_version}`; nuget.org's flat container `…/{id}/{version}/readme`): one request, at most 1 MiB, `404` a version without one; a feed that announces no template has none. The address is asked only on a host the repository reaches (the upstream's, an `extraHosts` entry; `formats.UnreachedHost`) |
 | Version canon | the URL form of R-NUGET-003, the identity of a version (`1.0` and `1.0.0.0` are `1.0.0`, `1.0.0-Beta` is `1.0.0-beta`), so a rule on `1.0.0` meets a request for `1.0` ([Q-CUR-3](../remote-curation.md#q-cur-3--one-rule-model-the-narrowest-decides-a-block-wins-at-equal-width-exact-versions-only)) |
 | One version's download | the `.nupkg` |
@@ -2962,7 +2979,14 @@ the protocol research of 2026-11-23:
 Acceptance criteria:
 
 - Unit (kit checks 22 and 23, milliseconds): the search with `skip` at the window's end, the package call over a registration of two pages;
-  a refused `2.0.0` is absent from the version list, the registration and the search.
+  a refused `2.0.0` is absent from the version list, the registration and the search. Built.
+- Unit (kit check 22, milliseconds, the PowerShell Gallery's answers for `platyps` captured on 2026-12-19 and cut to three entries,
+  52 KB): the search of a v2 upstream over two pages, the lookup and the absent ID. Built.
+- Unit (`nuget`, milliseconds, in-memory upstream, documents of a few hundred bytes): a v2 lookup over two pages by the next link,
+  unlisted and pre-release flags, sizes and the newest entry's facts, a missing ID and a next page the upstream lacks
+  (`TestR_NUGET_035_ALookupOnAV2UpstreamReadsEveryPageOfTheIDsFeed`); the v2 caps, the search's total with a real and with a page-only
+  `m:count`, a failing search (`TestR_NUGET_035_ASearchOfAV2UpstreamAsksItsSearchForTheNewestVersionOfEachPackage`); about 40 copied forms
+  and 5 texts of no shape (`TestR_CUR_029_ANuGetLookupReadsWhatTheGalleriesPagesOfferToCopy`). Built.
 - End-to-end (the leg `nuget`, about 10 s): with `version Acme.Core@1.1.0 allow`, a project referencing `Acme.Core` `[1.0,2.0)` restores
   1.1.0 from the stub's versions.
 
@@ -3473,7 +3497,9 @@ the hint `nuget_service_index_expected`, whose message names both forms. No sett
   PSReadLine 1.0.0.10 (2014) does not (H-4198).
 - A search: `Search()` and a `Packages()` query that fixes no ID are passed through to the upstream's `Search()` as R-NUGET-016 passes a
   v3 search through, re-written by Quader's own writer from the parsed query (never the client's text; a `Packages()` query asks with
-  `includePrerelease=true`, as its answer holds every version), with `$inlinecount=allpages`, and with the answer's entries rendered
+  `includePrerelease=true`, as its answer holds every version), with `$inlinecount=allpages` and `targetFramework=''` (Chocolatey's
+  `Search()` breaks its answer off, no longer XML, where it writes the next link of a search that names no `targetFramework`
+  [V-live], 2026-12-19), and with the answer's entries rendered
   anew (R-NUGET-041, `content src` the remote's own; the upstream's properties, counts, latest flags and SHA-512, for a cached version
   too, as a forwarded v3 hit carries the upstream's) and kept away as R-NUGET-016 keeps a v3 hit away. An upstream's `next` link or `$skiptoken` never reaches a
   client: the remote pages by its own `$skip`, and a page the upstream answers shorter than asked while it says more follow (its
@@ -8180,6 +8206,72 @@ finds nothing there (H-4196).
 
 **Choice:** (a). **Applied in the spec:** R-NUGET-048.
 
+### Q-NUGET-251 · A NuGet lookup reads what the three galleries offer to copy, on every remote
+
+Status: **Decided by the development agent** on 2026-12-19 (NUGET-READ); it stands until the owner objects. **Built:** `ReadLookup` of
+[catalogue_read.go](../../../internal/formats/nuget/catalogue_read.go) ([ADR-756](../../decisions.md#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search)). Test: `TestR_CUR_029_ANuGetLookupReadsWhatTheGalleriesPagesOfferToCopy`
+(unit).
+
+Context: the owner's complaint of 2026-12-18 that a lookup on any remote does not find what he looks for. Measured on 2026-12-19 [V-live]:
+on nuget.org, the bare ID in any case was found, every copied form (`dotnet add package`, `NuGet\Install-Package`, `<PackageReference>`,
+`paket add`, `#r "nuget: …"`, Cake's `#addin`, the page's address) answered `404 catalogue_not_found`. nuget.org's install box offers
+ten forms; the PowerShell Gallery's page `Install-Module -Name Az -RequiredVersion 13.0.0` and a download address; Chocolatey's
+`choco install git --version=2.47.1`, `choco upgrade` and `choco download`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One reader for every remote that reads the forms of all three galleries, a version only where the text names one exactly (chosen) | A command copied from any gallery finds its package on any remote, as R-CUR-029 asks; nothing depends on the preset | A remote of nuget.org reads `choco install`, which names an ID nuget.org may not have: the answer is then the upstream's own not-found |
+| (b) A reader per preset | Each remote reads only its gallery's forms | A remote of another v2 feed or a mirror of nuget.org reads nothing; the forms a remote reads would depend on a setting the person does not see |
+| (c) The bare ID only, as before | Nothing to build | The complaint stands |
+
+**Choice:** (a). A version range (`[1.0,2.0)`, `1.*`, `$(Var)`) names no version: the lookup answers the ID's first page. `[1.0.0]` is the
+exact version 1.0.0. PowerShell's `-Name` is read as the name, not as a valued flag, and `NuGet\` before `Install-Package` is taken off,
+as the Package Manager Console reads it. A text of no shape (a command without an ID, an ID with a space) answers `400
+validation_failed` at `/name` with the sentence that names the forms. **Applied in the spec:** R-NUGET-035,
+[remote-curation.md](../remote-curation.md) R-CUR-029.
+
+### Q-NUGET-252 · A lookup on a v2 upstream reads every page of the ID's feed
+
+Status: **Decided by the development agent** on 2026-12-19 (NUGET-READ); it stands until the owner objects. **Built:** `v2Package` and
+`v2CataloguePages` of [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go) ([ADR-756](../../decisions.md#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search)). Test:
+`TestR_NUGET_035_ALookupOnAV2UpstreamReadsEveryPageOfTheIDsFeed` (unit), kit check 22's case of the PowerShell Gallery.
+
+Context: the catalogue read the v3 version list, which a v2 upstream (the PowerShell Gallery, Chocolatey) does not have: every lookup there
+answered `404 not_found` (measured on 2026-12-19, `Az`, `PSReadLine`, `git`, `7zip.install`). The remote stores an ID's feed as pages
+`{lower_id}/.v2/<n>.xml`, the next page's address a URL-map row the fill of the page before writes (R-NUGET-045). The catalogue's upstream
+reads a document it does not hold without storing it and without that row, so page n ≥ 1 of a fresh remote has no address to read by.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first page as a document, stored or read through; every later page by a direct request to the next link it names, one budget for the ID (chosen) | A first lookup finds every version, on any v2 upstream, with the bounds of Q-NUGET-237; the first page is shared with a client's fill | Later pages are always asked of the upstream, never read from the store, and count against the catalogue's request budget (`Az`: 2 pages) |
+| (b) Every page as a document | Stored pages would be reused | A fresh remote has no URL-map row for page 1: the catalogue would need to write rows, which only a fill does |
+| (c) The first page only | One request | `Az`'s 140 and `git`'s 167 versions would show 100 and 40 |
+
+**Choice:** (a). A next link the upstream answers `404` or `410` for, or a feed past 1,024 pages, answers `502
+nuget_invalid_upstream_document`; listed is a `Published` after 1901, and an unlisted version shows no date. **Applied in the spec:**
+R-NUGET-035. The gap of a withheld lookup is [H-4266](#h-4266--a-guarded-lookup-of-a-v2-id-of-more-pages-answers-nothing-held).
+
+### Q-NUGET-253 · A v2 upstream is searched through its Search() for the newest version of each package
+
+Status: **Decided by the development agent** on 2026-12-19 (NUGET-READ); it stands until the owner objects. **Built:** `v2Search` and
+`v2CatalogueCaps` of [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go); `targetFramework=''` by `odata.Query.Encode` ([ADR-756](../../decisions.md#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search)).
+Test: `TestR_NUGET_035_ASearchOfAV2UpstreamAsksItsSearchForTheNewestVersionOfEachPackage` (unit), kit check 22.
+
+Context: a v2 remote's tab Upstream offered no search (`400 catalogue_not_offered`, measured 2026-12-19). Both galleries answer
+`Search()`. Measured on 2026-12-19 [V-live]: the PowerShell Gallery's `m:count` is the real total (`platyps` 7) and its search reads
+`tags:`; Chocolatey's `m:count` is the number of entries of the page, it reads no `tags:` (0 hits for `tags:git`), and it breaks its answer
+off, no longer XML, where it writes the next link of a search without `targetFramework`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Search()` with `$filter=IsAbsoluteLatestVersion`, `includePrerelease=true`, `targetFramework=''`, `$skip` and `$top`; the total only where `m:count` counts past the page, a page shorter than asked ends the search; no window (chosen) | One hit per package, as a v3 search answers; Chocolatey's page-only count never shows as a total; both galleries answer a deep `$skip` | A total is unknown on Chocolatey until its last page |
+| (b) `IsLatestVersion` without pre-releases | The clients' default | A package with pre-releases alone is not found |
+| (c) No search on a v2 upstream | Nothing to build | The tab Upstream of the PowerShell Gallery and Chocolatey stays a lookup by exact name |
+
+**Choice:** (a). The hint is `nugetV2Search` without field syntax ("Search for a package ID or a word of the description"), since
+Chocolatey reads no `tags:`; levels are none; sizes are `known` from `d:PackageSize`. **Applied in the spec:** R-NUGET-035, R-NUGET-045
+(`targetFramework=''` on a search passed through), [remote-curation.md](../remote-curation.md) Q-CUR-166's table.
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -8373,3 +8465,14 @@ next `$skip` are not shown. A client without `$top` follows the next link and mi
 galleries' `Search()` (their `FindPackagesById` answers 100 and 40 a page [V-live]). Live from NV2-5 on; real for a search whose
 answer holds more than 8 of the upstream's pages, a name pattern or a tag of the PowerShell Gallery with many modules; installing by
 name is not affected.
+
+### H-4266 · A guarded lookup of a v2 ID of more pages answers nothing held
+
+Stage: the lookup of the tab Upstream on a remote of a v2 upstream (R-NUGET-035, Q-NUGET-252). Subject: an ID whose feed has more than one
+page (the PowerShell Gallery from 100 versions, Chocolatey from 40) and that the search guard withholds, so the catalogue answers from what
+the remote holds (Q-CUR-280): the first page is read from the store, the next page is asked of the upstream by its next link, the guard
+refuses that request, and a refused call answers as if the remote held nothing of the ID, the versions it holds included. Later pages are
+also never read from the remote's stored copies, so every lookup of such an ID asks the upstream for them again. Not built: a read of page
+n ≥ 1 through the remote's URL-map row where the store holds it. Live from NUGET-READ on; real for a withheld ID of many versions on the
+PowerShell Gallery or Chocolatey (the person sees "not held" for an ID the remote has cached), and for the request budget of a remote whose
+people look up such IDs often.

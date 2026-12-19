@@ -61,6 +61,8 @@ const (
 	SearchHintNuGetSearch SearchHint = "nugetSearch"
 	// SearchHintNuGetNoSearch: the service index names no search resource; a package's exact ID (NuGet).
 	SearchHintNuGetNoSearch SearchHint = "nugetNoSearch"
+	// SearchHintNuGetV2Search: a package ID or a word of its description, through the Search() of a v2 feed (NuGet).
+	SearchHintNuGetV2Search SearchHint = "nugetV2Search"
 	// SearchHintGalaxy: a namespace, a collection name, a tag or a word of the description (Ansible Galaxy).
 	SearchHintGalaxy SearchHint = "galaxy"
 	// SearchHintGalaxyNoSearch: the Galaxy does not answer the keyword search (Ansible Galaxy).
@@ -88,7 +90,7 @@ const (
 func SearchHints() []SearchHint {
 	return []SearchHint{
 		SearchHintDockerHub, SearchHintDockerHubUnavailable, SearchHintQuay, SearchHintGHCR, SearchHintGitLab, SearchHintOCIRegistry,
-		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintGalaxy,
+		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintNuGetV2Search, SearchHintGalaxy,
 		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintCondaIndex, SearchHintApkIndex,
 		SearchHintCargoSearch, SearchHintRpmIndex, SearchHintNoSearch,
 	}

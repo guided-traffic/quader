@@ -110057,5 +110057,14 @@
         <target>Quader hat für dieses Nachschlagen den Paketindex von <ph id="0" equiv="level" disp="name"/> gelesen.</target>
       </segment>
     </unit>
+    <unit id="upstream.hint.nuget-v2-search">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:184</note>
+      </notes>
+      <segment>
+        <source>Search for a package ID or a word of the description, for example git.</source>
+        <target>Suchen Sie nach einer Paket-ID oder einem Wort aus der Beschreibung, z. B. git.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

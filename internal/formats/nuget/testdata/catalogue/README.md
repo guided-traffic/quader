@@ -18,3 +18,16 @@ Answers of 2026-11-26, the address the service index's `ReadmeUriTemplate/6.13.0
 |---|---|---|
 | `newtonsoft.json-13.0.4-readme.md` | `GET https://api.nuget.org/v3-flatcontainer/newtonsoft.json/13.0.4/readme` | 200, `binary/octet-stream`, the Markdown as it came; the fixture serves it at the address of Bson 1.0.3 |
 | (not kept) | `GET https://api.nuget.org/v3-flatcontainer/newtonsoft.json.bson/1.0.3/readme` | 404 `BlobNotFound` (XML): a version without a README |
+
+## A v2 upstream: the PowerShell Gallery (Q-NUGET-252, Q-NUGET-253)
+
+Answers of 2026-12-19, each cut to the entries named, for the fixture's third case:
+
+| File | Request | Kept |
+|---|---|---|
+| `platyps-feed.xml` | `GET https://www.powershellgallery.com/api/v2/FindPackagesById()?id='platyps'&semVerLevel=2.0.0` | the first 3 of 31 entries (0.1.0.200, 0.10.0, 0.10.1); the gallery named no next link |
+| `platyps-search-0.xml` | `GET https://www.powershellgallery.com/api/v2/Search()?$filter=IsAbsoluteLatestVersion&searchTerm='platyps'&includePrerelease=true&semVerLevel=2.0.0&$inlinecount=allpages&$top=4` | as it came: 4 entries, `m:count` 7 |
+| `platyps-search-4.xml` | the same with `$skip=4` | as it came: 3 entries |
+
+The searches were captured without `targetFramework=''`, which the catalogue sends since Chocolatey needs it; the gallery answers the same
+four IDs and count with it (checked once on 2026-12-19). The fixture serves them at the address with it.

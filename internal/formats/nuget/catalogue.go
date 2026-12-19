@@ -17,7 +17,8 @@ import (
 
 // The upstream catalogue of a NuGet remote (remote-curation.md R-CUR-007, formats/nuget.md R-NUGET-035): the service index's
 // SearchQueryService with the query as typed, and an ID's version list with its registration. IDs have no levels. Every request goes
-// through the upstream the catalogue lends, which stores nothing.
+// through the upstream the catalogue lends, which stores nothing. An upstream whose address answers a v2 service document is read
+// through its feed (catalogue_v2.go); the reading of a lookup's text is catalogue_read.go.
 
 var _ formats.Catalogue = remoteAdapter{}
 
@@ -36,6 +37,9 @@ func (remoteAdapter) CatalogueCaps(ctx context.Context, u discover.Upstream) (di
 	if err != nil {
 		return discover.CatalogueCaps{}, err
 	}
+	if d != nil && d.V2 {
+		return v2CatalogueCaps(), nil
+	}
 	if d == nil || d.Search == nil {
 		caps.Search, caps.SearchHint = discover.SearchNone, discover.SearchHintNuGetNoSearch
 		return caps, nil
@@ -53,6 +57,9 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	d, err := feedDiscovery(ctx, u)
 	if err != nil {
 		return discover.SearchPage{}, err
+	}
+	if d != nil && d.V2 {
+		return v2Search(ctx, u, q)
 	}
 	if d == nil || d.Search == nil {
 		return discover.SearchPage{}, discover.ErrNotOffered
@@ -145,11 +152,19 @@ type registrationFacts struct {
 }
 
 // Package implements [discover.Catalogue]: the version list of the ID, which names unlisted versions too, with what its registration
-// tells of each (listed, published, deprecation, vulnerabilities), newest first by NuGet's SemVer 2.0.0 precedence.
+// tells of each (listed, published, deprecation, vulnerabilities), newest first by NuGet's SemVer 2.0.0 precedence; of a v2 upstream,
+// the ID's feed.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	lower, ok := lowerID(name)
 	if !ok {
 		return discover.PackageInfo{}, nil
+	}
+	d, err := feedDiscovery(ctx, u)
+	if err != nil {
+		return discover.PackageInfo{}, err
+	}
+	if d != nil && d.V2 {
+		return v2Package(ctx, u, lower, rq)
 	}
 	doc, found, err := u.Document(ctx, PackageDocumentPath(lower), documentVariant)
 	if err != nil || !found {

@@ -15139,8 +15139,9 @@ the search guard had been asked about the whole text. And the formats whose upst
 - `discover.ErrDocumentRefused` marks a document the upstream refused with `401` or `403`, so that a format can answer without it
   (Q-CUR-294).
 
-**Consequences.** `internal/formats/testdata/contract.txt` records the types and fields. Fourteen formats implement the reader; NuGet and
-Ollama do not yet (NuGet's gap is H-4262 of [security/remote-curation.md](security/remote-curation.md)). A new format adds its commands
+**Consequences.** `internal/formats/testdata/contract.txt` records the types and fields. Fourteen formats implement the reader; NuGet
+followed with [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search), Ollama does not
+yet. A new format adds its commands
 and pages as a table. A copied command reaches the guard as the name it holds, so a blocked package cannot be looked up at the upstream by
 pasting its install command.
 
@@ -15250,6 +15251,43 @@ interface: every client would need each format's presets and settings.
 
 **Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-009, R-CUR-010, Q-CUR-297, Q-CUR-298;
 [spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2391.
+
+### ADR-756 · NuGet's catalogue reads a lookup's copied text and a v2 upstream's feed and search
+
+**Status:** Decided by the development agent on 2026-12-19 (package NUGET-READ), building
+[Q-NUGET-251](spec/formats/nuget.md#q-nuget-251--a-nuget-lookup-reads-what-the-three-galleries-offer-to-copy-on-every-remote),
+[Q-NUGET-252](spec/formats/nuget.md#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed) and
+[Q-NUGET-253](spec/formats/nuget.md#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package).
+An addition: `ContractVersion` stays where it stands.
+
+**Context.** A first lookup on a NuGet remote found the bare ID on nuget.org and nothing else: every copied command and page address
+answered `404 catalogue_not_found`, and on the PowerShell Gallery and Chocolatey, which speak NuGet v2 alone, even the bare ID answered
+`404 not_found`, because the catalogue read the v3 version list; their tab Upstream offered no search (34 lookups and 3 searches measured
+on 2026-12-19).
+
+**Decision.**
+
+- NuGet implements `discover.LookupReader` with one table for every remote: the commands of `dotnet`, `nuget`, `paket`, PowerShell and
+  `choco`, the three galleries' package pages and download addresses, and, read by the format itself, a project file's line, a script's
+  `#r`/`#:package` and Cake's directives.
+- The catalogue branches on the discovery it already reads: a v2 upstream's lookup reads the first page of `FindPackagesById()` as a
+  document and every later page by a request to its next link, under one budget of Q-NUGET-237's bounds; its search asks `Search()` for
+  the newest version of each package.
+- `discover` gains the hint `SearchHintNuGetV2Search` (`nugetV2Search`), which the screen says in its language.
+- `odata.Query.Encode` writes `targetFramework=''` on every `Search()`: Chocolatey breaks its answer off without it. This also repairs the
+  search a v2 remote passes through (R-NUGET-045).
+
+**Consequences.** A command copied from any of the three galleries finds its package on any NuGet remote, and a v2 remote's tab Upstream
+searches and lists versions with their sizes. Later pages of a v2 feed are always asked of the upstream: a lookup the search guard
+withholds answers nothing held for an ID of more pages (H-4266 of [spec/formats/nuget.md](spec/formats/nuget.md)). The contract's text
+records one constant more.
+
+**Alternatives considered.** A reader per preset: a remote's forms would depend on a setting the person does not see. Every v2 page as a
+stored document: page 1 of a fresh remote has no URL-map row, which only a fill writes. A v2 search with `IsLatestVersion`: a package
+with pre-releases alone would not be found.
+
+**Spec:** [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-035, R-NUGET-045, Q-NUGET-251, Q-NUGET-252, Q-NUGET-253;
+[spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-029, Q-CUR-166.
 
 ## Decisions by the development agent
 
@@ -17623,7 +17661,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |
@@ -19043,10 +19081,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-187 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+190 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 187 questions</summary>
+<summary>Q-NUGET: 190 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19230,13 +19268,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-234](spec/formats/nuget.md#q-nuget-234--a-filter-compares-text-without-case) | A $filter compares text without case | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) Every text compares without case: an ID by R-NUGET-003's rule, any other text by Unicode's lower case; `tolower()` changes nothing | — |
 | [Q-NUGET-235](spec/formats/nuget.md#q-nuget-235--a-dependencys-framework-is-written-as-the-nuspec-names-it) | A dependency's framework is written as the .nuspec names it | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) The framework as the `.nuspec` names it | — |
 | [Q-NUGET-236](spec/formats/nuget.md#q-nuget-236--an-entry-names-its-version-in-the-normalized-forms) | An entry names its version in the normalized forms | Decided by the development agent on 2026-12-18 while building NV2-1 | (a) `Version` the full normalized version, `NormalizedVersion` the normalized one | — |
-| [Q-NUGET-237](spec/formats/nuget.md#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages) | A v2 upstream's feed is read within 32,768 entries, 32 MiB and 1,024 pages | Decided by the development agent on 2026-12-18 (NV2-4) | (a) The entries and the bytes of every page together (32,768, 32 MiB), at most 1,024 pages, and a page without an entry ends the feed | — |
+| [Q-NUGET-237](spec/formats/nuget.md#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages) | A v2 upstream's feed is read within 32,768 entries, 32 MiB and 1,024 pages | Decided by the development agent on 2026-12-18 (NV2-4) | (a) The entries and the bytes of every page together (32,768, 32 MiB), at most 1,024 pages, and a page without an entry ends the feed | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
 | [Q-NUGET-238](spec/formats/nuget.md#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row) | A v2 entry's package address is judged by the hosts of the remote, as every URL-map row | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Record the address whatever its host; the engine refuses a host that is neither the origin nor an extra host | — |
 | [Q-NUGET-239](spec/formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed) | The shadowing probe of a v2 upstream reads the first page of the ID's feed | Decided by the development agent on 2026-12-18 (NV2-4) | (a) Ask the first page of the ID's feed and read it, up to 4 MiB: an entry of the ID served, a feed without an entry not served, every doubt undetermined | [ADR-731](#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
 | [Q-NUGET-240](spec/formats/nuget.md#q-nuget-240--a-v2-search-page-asks-the-upstream-at-most-8-times) | A v2 search page asks the upstream at most 8 times | Decided by the development agent on 2026-12-18 (NV2-5) | (a) Ask again from where the upstream's entries ended, at most 8 requests for one page | — |
 | [Q-NUGET-245](spec/formats/nuget.md#q-nuget-245--a-remote-matched-in-no-ecosystem-serves-none-of-quaders-nuget-advisories) | A remote matched in no ecosystem serves none of Quader's NuGet advisories | Decided by the development agent on 2026-12-18 (NV2-6), following Q-NUGET-230 | (a) Mode local is off on a remote the format matches in no ecosystem, whatever `nuget.vulnerabilityInfo` says | — |
 | [Q-NUGET-249](spec/formats/nuget.md#q-nuget-249--set-up-client-shows-the-v2-clients-forms-of-no-kind-a-librarys-page-offers-neither-client) | Set up client shows the v2 clients' forms of no kind; a library's page offers neither client | Decided by the development agent on 2026-12-18 (NV2-7) | (a) Each client has forms of no kind beside those of its kinds; the web's `clientsOfKind` offers a library's page the three .NET clients alone | — |
 | [Q-NUGET-250](spec/formats/nuget.md#q-nuget-250--a-version-pages-powershell-command-fits-whether-the-repository-asks-for-a-credential) | A version page's PowerShell command fits whether the repository asks for a credential | Decided by the development agent on 2026-12-18 (NV2-7) | (a) A field of the setup data that says whether the repository asks for a credential in every mode; the PowerShell forms branch on it | [ADR-749](#adr-749--the-setup-data-says-whether-the-repository-asks-for-a-credential-in-every-credential-mode) |
+| [Q-NUGET-251](spec/formats/nuget.md#q-nuget-251--a-nuget-lookup-reads-what-the-three-galleries-offer-to-copy-on-every-remote) | A NuGet lookup reads what the three galleries offer to copy, on every remote | Decided by the development agent on 2026-12-19 (NUGET-READ) | (a) One reader for every remote that reads the forms of all three galleries, a version only where the text names one exactly | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
+| [Q-NUGET-252](spec/formats/nuget.md#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed) | A lookup on a v2 upstream reads every page of the ID's feed | Decided by the development agent on 2026-12-19 (NUGET-READ) | (a) The first page as a document, stored or read through; every later page by a direct request to the next link it names, one budget for the ID | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
+| [Q-NUGET-253](spec/formats/nuget.md#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package) | A v2 upstream is searched through its Search() for the newest version of each package | Decided by the development agent on 2026-12-19 (NUGET-READ) | (a) `Search()` with `$filter=IsAbsoluteLatestVersion`, `includePrerelease=true`, `targetFramework=''`, `$skip` and `$top`; the total only where `m:count` counts past the page, a page shorter than asked ends the search; no window | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
 
 </details>
 

@@ -116,6 +116,7 @@ export interface DocPages {
     | 'debug-with-symbols'
     | 'powershell-and-chocolatey'
     | 'restore-push-and-maintain'
+    | 'search-the-upstream'
     | 'settings';
   'formats/container-images':
     | 'a-docker-engine-mirror-on-a-bound-host'
