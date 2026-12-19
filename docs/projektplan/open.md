@@ -81,8 +81,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   ADR-749; v0.352.0) and chain 25 (SBT-1: a Maven remote serves an sbt plugin's legacy file names, a local refuses them; COMPOSER-3:
   abandoned, delete, restore, copy and move of Composer versions, Q-COMPOSER-35, migration 00314; SBT-4: sbt's own setup tab and
   guide; LOOKUP-AUDIT: a first lookup on a remote finds what its upstream offers, a pasted install command or package page included,
-  156 lookups over 32 presets measured, Q-CUR-286 to Q-CUR-295, Q-UI-2389, Q-UI-2390, ADR-751, ADR-752, H-4259 to H-4262). The RPM,
-  apk, conda and Cargo plans are built whole.
+  156 lookups over 32 presets measured, Q-CUR-286 to Q-CUR-295, Q-UI-2389, Q-UI-2390, ADR-751, ADR-752, H-4259 to H-4262; released
+  with chain 26, its own run having lost a runner, §2) and chain 26 (OLL-LOOKUP's third commit: a cloud model's row offers no download
+  into the cache; GEMS-5: a local RubyGems repository deletes, restores, copies and moves its gems and checks their signatures as the
+  scheme `gem-x509`, Q-GEMS-39, Q-GEMS-40, migration 00315; GITLAB-TLS: a remote on macOS trusts an upstream the system trusts, also
+  when `SSL_CERT_FILE` names another bundle, Q-REPO-680, ADR-753, H-4263). The RPM, apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
@@ -90,8 +93,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **In work (builders):** what LOOKUP-AUDIT left of the owner's complaint (2026-12-18 evening, after an Ollama remote's lookup of
   `glm-5.4` said it had no such model: "Jedes mal wenn ich auf irgendeinen remote gehe und ihn das erste mal ausprobieren möchte, sagt
   er mir, er kann nicht finden wonach ich suche."; §2): HELM-INDEX (a Helm remote's lookup and search read the index once) and
-  INDEX-ON-DEMAND (a first lookup on a Debian, RPM or apk remote reads the index it needs); COMPOSER-4 (item 10). **Built, lands with
-  chain 26:** OLL-LOOKUP's third commit (a cloud model's row offers no "Download" into the cache), GEMS-5, GITLAB-TLS.
+  INDEX-ON-DEMAND (a first lookup on a Debian, RPM or apk remote reads the index it needs); COMPOSER-4 (item 10).
 - **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: planned, builders from the plans; item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   what the packages of item 8 left is in §2.
@@ -1101,7 +1103,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    to GEMS-11, 28 days) and [sbt-plan.md](plans/sbt-plan.md) (SBT-1 to SBT-5, 9 days). Landed with chain 20 (v0.348.0): GEMS-1, GEMS-2,
    COMPOSER-1, NV2-1; with chain 21 (v0.349.0): GEMS-3, NV2-3, NV2-4, SBT-2, SBT-3; with chain 22 (v0.350.0): NV2-2, COMPOSER-2;
    with chain 23 (v0.351.0): GEMS-4, NV2-5, NV2-6; with chain 24 (v0.352.0): NV2-7; with chain 25: SBT-1, COMPOSER-3, SBT-4. Built,
-   lands with chain 26: GEMS-5. In work: COMPOSER-4. The queue: each plan's schedule (NV2-8, COMPOSER-5 after -4, -6 and -7, GEMS-6
+   with chain 26: GEMS-5. In work: COMPOSER-4. The queue: each plan's schedule (NV2-8, COMPOSER-5 after -4, -6 and -7, GEMS-6
    and -8, SBT-5). Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
    nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (SBT-3 raises it; GEMS-2's
    interface is optional and left it at 27), the migration numbers.
@@ -1144,11 +1146,17 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     galleries' search page size is measured in NV2-8's run; above 8 upstream pages a client paging by `$skip` misses entries.
   - NV2-6 (chain 23): R-REPO-066's acceptance text in `repositories-and-proxy.md` says "16 today", stale before NV2-6. The guide
     `what-remote.md` shows only a v3 example (NV2-7). Gallery hosts match exactly; the builder recommends leaving it.
-  - GEMS-4 (chain 23): a deleted `.gem` is not handled yet (`OnItemsRemoved`, GEMS-5, next for RubyGems). The class is local only:
-    GEMS-6 and GEMS-9 edit `format.go` and `routes.go`; `view.go` exists for GEMS-8. Tombstones are never pruned. Its integration cases
-    (`test/integration/rubygemslocal/local_test.go`) were left out of its commit because the owner's global `~/.gitignore` ignores
-    `local_*`; the gate's lint found the helpers unused, the lander added the file (6.5 s, green), and the builder brief now has
-    builders check `git status --ignored`.
+  - GEMS-4 (chain 23): the class is local only: GEMS-6 and GEMS-9 edit `format.go` and `routes.go`; `view.go` exists for GEMS-8.
+    Its integration cases (`test/integration/rubygemslocal/local_test.go`) were left out of its commit because the owner's global
+    `~/.gitignore` ignores `local_*`; the gate's lint found the helpers unused, the lander added the file (6.5 s, green), and the
+    builder brief now has builders check `git status --ignored`.
+  - GEMS-5 (chain 26): tombstones of a deleted version are never pruned, in RubyGems as in the other formats that keep one; the
+    builder recommends one shared package for every format over a RubyGems-only pruning. `CopyCode` gained `rubygems_name_taken` and
+    `rubygems_version_exists`. The status words of `docs/spec/README.md`'s route table and spec index ("specified, not built") are
+    stale for nearly every format built since (Go, Helm, Ollama, RPM, apk, conda, Cargo, Composer, RubyGems among them): one docs pass
+    over both tables.
+  - GITLAB-TLS (chain 26): `x509sslcertoverrideplatform` is a GODEBUG setting Go drops in a later release (the builder names Go 1.31);
+    a build on macOS that inherits `SSL_CERT_FILE` then needs another answer (the release image runs on Linux and is not affected).
   - COMPOSER-3 (chain 25): an abandoned Composer package shows the banner's word "collection" and is not offered the deprecation
     action, because `package-version.ts` names the formats it offers it to (COMPOSER-9 adds both). The copy codes
     `composer_version_exists` and `composer_too_many_versions` joined `CopyCode` in the API.
@@ -1166,7 +1174,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   model's page; the shadowing check of Q-OLL-51 and H-3226 could read the same tag list, a follow-up package once the list has
   proved itself, a failed page read then being undetermined, never a refusal); LOOKUP-AUDIT tries every other format's presets with the names a person copies from the upstream's site or install
   command, one request each, and fixes what fails (NuGet measured only, its builders are in the files; chain 25). What it left, in the
-  order it is worked: GITLAB-TLS (built: the GitLab registry preset failed only on macOS, where Go 1.27 lets `SSL_CERT_FILE` replace
+  order it is worked: GITLAB-TLS (chain 26: the GitLab registry preset failed only on macOS, where Go 1.27 lets `SSL_CERT_FILE` replace
   the platform's trust store and the agents' environment names `/etc/ssl/cert.pem`; `go.mod` sets `x509sslcertoverrideplatform=0`;
   the Linux image trusts the chain), HELM-INDEX and INDEX-ON-DEMAND (in work), then NUGET-READ (NuGet reads a pasted
   `dotnet add package`, `Install-Package`, `<PackageReference>` or nuget.org address, H-4262), OCI-TAG-ORDER (Docker Hub's
@@ -1177,6 +1185,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Renovate never moved the runtime base image** (GITLAB-TLS's finding, 2026-12-19): `.github/workflows/renovate.yml` runs green every
   day, `RUNTIME_BASE_IMAGE` keeps its digest of 2026-10-29 and no Renovate pull request exists; its log lists lookup failures of the
   test fixtures' invented npm packages. A package of its own finds why (H-4263: the image's roots are only as fresh as that digest).
+- **Chain 25's CI** (run 50418944804): `web (Angular)` lost its runner in `make web-test` at 00:42Z, so Semantic Release was skipped
+  and chain 25 is released with chain 26. The kernel log of `k8s-runner-omega` shows a memory cgroup out-of-memory kill at the small
+  runner pod's limit of 10 GiB: eight Vitest workers of 0.7 to 1.4 GiB each and esbuild's 1 GiB; Runner.Worker was killed with them.
+  Vitest starts a worker per CPU it sees, and the pod sees the node's 32 CPUs (no CPU limit); 14 runs before had passed. A package of
+  its own (CI-WEB-OOM) bounds the workers of `make web-test` by the memory the job has, measured, so the job holds under its limit.
 - **Chain 20's CI** (run 50376736090): `e2e (bastion)`, `e2e (vuln)` and `e2e (nuget)` failed at the checkout (the runners could not
   reach github.com:443 at 20:07); run again: bastion and vuln green, nuget covered by chain 21's green run. `UI layout checks (screens, part 6 of 6)`: the walk of `files-signatures` clicked the
   section Signatures after a reload that had kept it open, and closed it; `e2e (access-long)`: the revocation case's nine requests
