@@ -57,6 +57,9 @@ type Package struct {
 	ID          string
 	Description string
 	Versions    []Version
+	// Module makes the package a PowerShell module, as the PowerShell Gallery serves one (nuget.md R-NUGET-052): the archive holds
+	// the module's manifest <ID>.psd1 and its script <ID>.psm1 instead of a library, and the .nuspec the tag PSModule.
+	Module bool
 }
 
 // Lower is the lowercase ID, the form every URL of the protocol uses.

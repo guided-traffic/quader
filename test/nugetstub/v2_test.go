@@ -1,9 +1,13 @@
 package nugetstub
 
 import (
+	"archive/zip"
+	"bytes"
 	"crypto/sha512"
 	"encoding/base64"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -92,5 +96,76 @@ func TestR_NUGET_045_TheStubsV2SearchCapsItsPages(t *testing.T) {
 	}
 	if c := f.counts().V2Searches(); c != 2 {
 		t.Errorf("counted %d searches, want 2", c)
+	}
+}
+
+// TestR_NUGET_052_TheStubServesAPowerShellModule: a version published as a module through the control API is an archive with the
+// module's manifest and script at its root and the tag PSModule, served through the v2 face; a module's version has no label, a
+// module takes no dependencies, a package stays what it was published as, and a search by tag finds the module alone. Milliseconds, two archives of about 1 KiB.
+func TestR_NUGET_052_TheStubServesAPowerShellModule(t *testing.T) {
+	f := newFixture(t, Config{ControlToken: "s3cret"})
+	auth := map[string]string{"Authorization": "Bearer s3cret"}
+	post := func(body string) int {
+		t.Helper()
+		return f.do(http.MethodPost, f.api+"/-/stub/publish", auth, strings.NewReader(body)).status
+	}
+	if s := post(`{"name":"Northwind.Tools","version":"1.2.0","module":true}`); s != http.StatusNoContent {
+		t.Fatalf("publish of a module: %d", s)
+	}
+	feed, err := odata.ReadFeed(f.get(f.api+"/api/v2/FindPackagesById()?id='Northwind.Tools'").body, 1<<20, 10)
+	if err != nil || len(feed.Entries) != 1 {
+		t.Fatalf("the module's feed: %v %+v", err, feed.Entries)
+	}
+	pkg := f.get(feed.Entries[0].ContentSrc)
+	zr, err := zip.NewReader(bytes.NewReader(pkg.body), int64(len(pkg.body)))
+	if pkg.status != http.StatusOK || err != nil {
+		t.Fatalf("the module's package: %d %v", pkg.status, err)
+	}
+	files := map[string]string{}
+	for _, zf := range zr.File {
+		rc, err := zf.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(rc)
+		_ = rc.Close()
+		files[zf.Name] = string(b)
+	}
+	fn := ModuleFunction("Northwind.Tools")
+	if fn != "Get-NorthwindTools" ||
+		!strings.Contains(files["Northwind.Tools.psd1"], "ModuleVersion = '1.2.0'") ||
+		!strings.Contains(files["Northwind.Tools.psd1"], "FunctionsToExport = @('"+fn+"')") ||
+		files["Northwind.Tools.psm1"] != "function "+fn+" { 'Northwind.Tools 1.2.0' }\n" ||
+		!strings.Contains(files["Northwind.Tools.nuspec"], "<tags>PSModule</tags>") {
+		t.Fatalf("the module's files: %q", files)
+	}
+	for name := range files {
+		if strings.HasPrefix(name, "lib/") {
+			t.Errorf("a module holds a library: %s", name)
+		}
+	}
+	if got := feed.Entries[0].Value("Tags"); got != "PSModule" {
+		t.Errorf("the module's entry has the tags %q", got)
+	}
+	// A search by tag answers the modules alone, as Find-PSResource -Tag asks for them.
+	for filter, want := range map[string]int{
+		"IsLatestVersion and substringof('PSModule', Tags) eq true":                                        1,
+		"IsLatestVersion and substringof('PSModule', Tags) eq true and substringof('other', Tags) eq true": 0,
+	} {
+		found, err := odata.ReadFeed(f.get(f.api+"/api/v2/Search()?$filter="+url.QueryEscape(filter)+"&searchTerm=''&$top=6000").body, 1<<20, 100)
+		if err != nil || len(found.Entries) != want || (want == 1 && found.Entries[0].Title != "Northwind.Tools") {
+			t.Errorf("a search with %s: %v %d entries, want %d", filter, err, len(found.Entries), want)
+		}
+	}
+
+	for body, want := range map[string]int{
+		`{"name":"Northwind.Tools","version":"2.0.0-beta.1","module":true}`:                                  http.StatusBadRequest,
+		`{"name":"Northwind.Other","version":"1.0.0","module":true,"dependencies":{"Contoso.Util":"2.0.0"}}`: http.StatusBadRequest,
+		`{"name":"Northwind.Tools","version":"1.3.0"}`:                                                       http.StatusBadRequest,
+		`{"name":"` + UtilID + `","version":"9.0.0","module":true}`:                                          http.StatusBadRequest,
+	} {
+		if s := post(body); s != want {
+			t.Errorf("%s: %d, want %d", body, s, want)
+		}
 	}
 }

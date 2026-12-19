@@ -180,6 +180,19 @@ var ErrUnknown = errors.New("no such package or version")
 // dependency ID to its range. The version must be in normalized form (major.minor.patch with an
 // optional lowercase prerelease label).
 func (s *Server) Publish(id, version string, deps map[string]string) error {
+	return s.publish(id, version, deps, false)
+}
+
+// PublishModule is Publish of a version of a PowerShell module (Package.Module): a package the stub does not know is created as a
+// module, and a known package must be one.
+func (s *Server) PublishModule(id, version string) error {
+	if strings.Contains(version, "-") {
+		return fmt.Errorf("version %q: a module's version is the manifest's ModuleVersion, which has no label", version)
+	}
+	return s.publish(id, version, nil, true)
+}
+
+func (s *Server) publish(id, version string, deps map[string]string, module bool) error {
 	if id == "" || strings.ContainsAny(id, "/\\ ") {
 		return fmt.Errorf("package ID %q: invalid", id)
 	}
@@ -190,7 +203,10 @@ func (s *Server) Publish(id, version string, deps map[string]string) error {
 	defer s.mu.Unlock()
 	p := s.writableLocked(id)
 	if p == nil {
-		p = &Package{ID: id, Description: "Package " + id + " published to the test upstream"}
+		p = &Package{ID: id, Description: "Package " + id + " published to the test upstream", Module: module}
+	}
+	if p.Module != module {
+		return fmt.Errorf("%s: a module is published as a module and a package as a package", id)
 	}
 	now := s.cfg.Now().UTC()
 	v := Version{Version: version, Published: now, Listed: true}

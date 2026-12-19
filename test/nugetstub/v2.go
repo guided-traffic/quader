@@ -4,6 +4,8 @@ import (
 	"encoding/xml"
 	"net/http"
 	"net/url"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -120,9 +122,44 @@ func (s *Server) v2FeedDoc(root, id, after string, badDigest bool) string {
 	return out.String()
 }
 
-// v2SearchDoc is a page of Search(): the newest version of every package that matches the searchTerm, from $skip on.
+// v2TagCondition is a condition of a Search() $filter on the tags, as PSResourceGet's Find-PSResource -Tag sends it:
+// substringof('<tag>', Tags) eq true. The stub reads no other part of a $filter.
+var v2TagCondition = regexp.MustCompile(`substringof\('([^']*)',\s*Tags\)`)
+
+// v2HasTags reports whether the tags of p hold every tag the $filter asks for. A module's only tag is PSModule; a package has none.
+func v2HasTags(p *Package, filter string) bool {
+	tags := ""
+	if p.Module {
+		tags = " psmodule "
+	}
+	for _, m := range v2TagCondition.FindAllStringSubmatch(filter, -1) {
+		if !strings.Contains(tags, strings.ToLower(m[1])) {
+			return false
+		}
+	}
+	return true
+}
+
+// v2IDs lists the corpus's IDs in their order, then the IDs only a publish added, sorted.
+func (s *Server) v2IDs() []string {
+	ids := s.cfg.Corpus.IDs()
+	s.mu.Lock()
+	var added []string
+	for k := range s.overlay {
+		if _, ok := s.cfg.Corpus.Get(k); !ok {
+			added = append(added, k)
+		}
+	}
+	s.mu.Unlock()
+	sort.Strings(added)
+	return append(ids, added...)
+}
+
+// v2SearchDoc is a page of Search(): the newest version of every package that matches the searchTerm and the tags of the $filter,
+// from $skip on.
 func (s *Server) v2SearchDoc(root string, q url.Values) string {
 	term := strings.ToLower(strings.TrimSpace(v2Quoted(q.Get("searchTerm"))))
+	filter := q.Get("$filter")
 	skip, _ := strconv.Atoi(q.Get("$skip"))
 	top, err := strconv.Atoi(q.Get("$top"))
 	if err != nil || top < 0 {
@@ -130,8 +167,8 @@ func (s *Server) v2SearchDoc(root string, q url.Values) string {
 	}
 	skip, top = max(skip, 0), min(top, V2PageSize)
 	var found []*Package
-	for _, k := range s.cfg.Corpus.IDs() {
-		if p, _, ok := s.view(k); ok && len(p.Versions) > 0 && matchesQuery(p, term, false) {
+	for _, k := range s.v2IDs() {
+		if p, _, ok := s.view(k); ok && len(p.Versions) > 0 && matchesQuery(p, term, false) && v2HasTags(p, filter) {
 			found = append(found, p)
 		}
 	}
@@ -150,6 +187,9 @@ func (s *Server) v2SearchDoc(root string, q url.Values) string {
 	}
 	if end > start && end < len(found) {
 		next := root + "Search?searchTerm='" + url.QueryEscape(term) + "'&$skip=" + strconv.Itoa(end)
+		if filter != "" {
+			next += "&$filter=" + url.QueryEscape(filter)
+		}
 		out.WriteString(`<link rel="next" href="` + esc(next) + `"/>`)
 	}
 	out.WriteString(`</feed>`)
@@ -166,6 +206,10 @@ func (s *Server) v2Entry(root string, p *Package, v Version, badDigest bool) str
 	if !v.Listed {
 		published = time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC) // how a v2 feed marks an unlisted version
 	}
+	tags := ""
+	if p.Module {
+		tags = `<d:Tags>PSModule</d:Tags>`
+	}
 	deps := make([]string, 0, len(v.Dependencies))
 	for _, d := range v.Dependencies {
 		deps = append(deps, d.ID+":"+d.Range+":")
@@ -174,7 +218,7 @@ func (s *Server) v2Entry(root string, p *Package, v Version, badDigest bool) str
 		`<title type="text">` + esc(p.ID) + `</title><updated>` + published.Format(time.RFC3339) + `</updated>` +
 		`<content type="application/zip" src="` + esc(root+"package/"+p.ID+"/"+v.Version) + `"/>` +
 		`<m:properties><d:Version>` + esc(v.Version) + `</d:Version><d:NormalizedVersion>` + esc(v.Version) + `</d:NormalizedVersion>` +
-		`<d:Description>` + esc(p.Description) + `</d:Description><d:Authors>Contoso</d:Authors>` +
+		`<d:Description>` + esc(p.Description) + `</d:Description><d:Authors>Contoso</d:Authors>` + tags +
 		`<d:Dependencies>` + esc(strings.Join(deps, "|")) + `</d:Dependencies>` +
 		`<d:Published m:type="Edm.DateTime">` + published.Format("2006-01-02T15:04:05.000") + `</d:Published>` +
 		`<d:PackageHash>` + hash + `</d:PackageHash><d:PackageHashAlgorithm>SHA512</d:PackageHashAlgorithm>` +
