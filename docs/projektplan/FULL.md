@@ -83,7 +83,8 @@ In the order of reach per unit of work:
   stored, Quader's permissions alone decide (Q-HF-15); Quader's own model check beside ClamAV (R-MAL-044); the model's pages with its
   commits, files and model card. Evidence: the integration area `huggingfaceremote`, the e2e set `huggingface` (`hf` and llama.cpp),
   the renders of the format. Ollama's view of the Hub is an Ollama remote's preset (L2, Q-HF-59); local and virtual repositories
-  and Xet are L3; datasets are deferred.
+  and Xet are L3; datasets are the format's second repository type, planned in
+  [huggingface-datasets-plan.md](plans/huggingface-datasets-plan.md) (Q-HF-137).
 - 🟢 **L2 · Ollama, a format of its own on the platform's registry services** ([formats/ollama.md](../spec/formats/ollama.md),
   specified 2026-12-11, built 2026-12-12): local, remote and virtual repositories; the remote's presets
   `registry.ollama.ai` and Hugging Face's GGUF view (hf.co builds an Ollama `/v2/` from GGUF repositories on the fly, and Quader passes it
@@ -101,7 +102,8 @@ In the order of reach per unit of work:
   to keep own fine-tunes: the upload API (preupload, the NDJSON commit, the LFS batch), the Xet write path, branches and tags,
   removal; the Xet read path of both classes lifts the 50 GB limit. Evidence: the integration areas `huggingfacelocal` and
   `huggingfacevirtual`, the e2e case `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual` (`hf upload` by
-  LFS and by Xet, a branch, a tag, a Xet download, a virtual), the renders of R-HF-037. Datasets stay deferred.
+  LFS and by Xet, a branch, a tag, a Xet download, a virtual), the renders of R-HF-037. Datasets are planned apart
+  ([huggingface-datasets-plan.md](plans/huggingface-datasets-plan.md)).
 - 🟢 **L4 · OCI model artifacts in the existing OCI format, no new format** ([formats/oci.md, "Model
   artifacts"](../spec/formats/oci.md#model-artifacts), specified 2026-12-11, built 2026-12-12):
   Docker Model Runner's own packaging (`application/vnd.docker.ai.*`), CNCF ModelPack (`vnd.cncf.model.*`; `modctl`'s releases still
@@ -281,18 +283,18 @@ all four columns green.
 
 | Registry | Spec page | Implementation | Integration tests | E2E tests |
 |---|---|---|---|---|
-| NuGet v2 (OData; also Chocolatey, PowerShell): a second protocol of the format `nuget` | 🟡 [formats/nuget.md](../spec/formats/nuget.md) R-NUGET-040 to R-NUGET-052, [nuget2-plan.md](plans/nuget2-plan.md) | ⚪ | ⚪ | ⚪ |
-| sbt (the Maven layout; a client of the format `maven`) | 🟡 [formats/maven.md](../spec/formats/maven.md) R-MVN-027 to R-MVN-031, [sbt-plan.md](plans/sbt-plan.md) | ⚪ | ⚪ | ⚪ |
+| NuGet v2 (OData; also Chocolatey, PowerShell): a second protocol of the format `nuget` | 🟢 [formats/nuget.md](../spec/formats/nuget.md) R-NUGET-040 to R-NUGET-052, [nuget2-plan.md](plans/nuget2-plan.md) | 🟢 local, remote, virtual ([nuget.md](../developer/nuget.md)) | 🟢 `nuget` | 🟢 set `nuget` (PowerShell and Chocolatey), CI job `e2e-nuget` ([e2e.md](../developer/e2e.md#the-nuget-tests)) |
+| sbt (the Maven layout; a client of the format `maven`) | 🟢 [formats/maven.md](../spec/formats/maven.md) R-MVN-027 to R-MVN-031, [sbt-plan.md](plans/sbt-plan.md) | 🟢 local, remote, virtual of the format `maven` ([maven.md](../developer/maven.md)) | 🟢 `mavenlocal`, `mavenremote` | 🟢 sbt's case in the set `maven`, CI job `e2e-maven` ([e2e.md](../developer/e2e.md#the-maven-tests)) |
 | Gradle (rest), Ivy: later, by the owner's choice of 2026-12-18 | ⚪ | ⚪ | ⚪ | ⚪ |
 | Eclipse P2 (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Model-serving containers, NVIDIA NIM (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Cargo (Rust) | 🟡 [formats/cargo.md](../spec/formats/cargo.md), [cargo-plan.md](plans/cargo-plan.md) | ⚪ | ⚪ | ⚪ |
-| RubyGems | 🟡 [formats/rubygems.md](../spec/formats/rubygems.md), [rubygems-plan.md](plans/rubygems-plan.md) | ⚪ | ⚪ | ⚪ |
+| Cargo (Rust) | 🟢 [formats/cargo.md](../spec/formats/cargo.md), [cargo-plan.md](plans/cargo-plan.md) | 🟢 local, remote, virtual ([cargo.md](../developer/cargo.md)); not built: R-CARGO-015's removal of a leading `sparse+` | 🟢 `cargolocal`, `cargoremote`, `cargovirtual` | 🟢 set `cargo`, CI job `e2e-cargo` ([e2e.md](../developer/e2e.md#the-cargo-tests)) |
+| RubyGems | 🟢 [formats/rubygems.md](../spec/formats/rubygems.md), [rubygems-plan.md](plans/rubygems-plan.md) | 🟢 local, remote, virtual ([rubygems.md](../developer/rubygems.md)) | 🟢 `rubygemslocal`, `rubygemsremote`, `rubygemsvirtual` | 🟢 set `rubygems`, CI job `e2e-rubygems` ([e2e.md](../developer/e2e.md#the-rubygems-tests)) |
 | Terraform / OpenTofu registry (modules, providers): moved to [block T](#t--terraform-for-provisioning-quader-before-block-l) | 🟡 | ⚪ | ⚪ | ⚪ |
-| PHP Composer | 🟡 [formats/composer.md](../spec/formats/composer.md), [composer-plan.md](plans/composer-plan.md) | ⚪ | ⚪ | ⚪ |
-| Conan (C/C++) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Conda | 🟡 [formats/conda.md](../spec/formats/conda.md), [conda-plan.md](plans/conda-plan.md) | ⚪ | ⚪ | ⚪ |
-| Dart / Flutter pub | ⚪ | ⚪ | ⚪ | ⚪ |
+| PHP Composer | 🟢 [formats/composer.md](../spec/formats/composer.md), [composer-plan.md](plans/composer-plan.md) | 🟢 local, remote, virtual ([composer.md](../developer/composer.md)) | 🟢 `composerlocal`, `composerremote`, `composervirtual` | 🟢 set `composer`, CI job `e2e-composer` ([e2e.md](../developer/e2e.md#the-composer-tests)) |
+| Conan (C/C++) | 🟡 [formats/conan.md](../spec/formats/conan.md), [conan-plan.md](plans/conan-plan.md) | ⚪ | ⚪ | ⚪ |
+| Conda | 🟢 [formats/conda.md](../spec/formats/conda.md), [conda-plan.md](plans/conda-plan.md) | 🟢 local, remote, virtual ([conda.md](../developer/conda.md)) | 🟢 `condalocal`, `condaremote`, `condavirtual` | 🟢 set `conda`, CI job `e2e-conda` ([e2e.md](../developer/e2e.md#the-conda-tests)) |
+| Dart / Flutter pub | 🟡 [formats/pub.md](../spec/formats/pub.md), [pub-plan.md](plans/pub-plan.md) | ⚪ | ⚪ | ⚪ |
 | Hex (Elixir) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Swift: later, by the owner's choice of 2026-12-18 (no central public registry to proxy) | ⚪ | ⚪ | ⚪ | ⚪ |
 | CRAN (R) | ⚪ | ⚪ | ⚪ | ⚪ |
@@ -302,10 +304,10 @@ all four columns green.
 | CocoaPods | ⚪ | ⚪ | ⚪ | ⚪ |
 | Bower | ⚪ | ⚪ | ⚪ | ⚪ |
 | Debian / APT repositories (Debian and Ubuntu; apt, apt-get) | 🟢 [formats/debian.md](../spec/formats/debian.md) | 🟢 local, remote (`pullThrough`, `mirror`), virtual ([deb.md](../developer/deb.md)) | 🟢 `deblocal`, `debkeys`, `debremote`, `debvirtual`, the Debian files of `mirror`, `querybudget`, `postgres`, `itempublish`; the conformance kit with no skip | 🟢 set `deb`, CI job `e2e-deb` ([e2e.md](../developer/e2e.md#the-debian-tests)) |
-| RPM | 🟡 [formats/rpm.md](../spec/formats/rpm.md), [rpm-plan.md](plans/rpm-plan.md) | ⚪ | ⚪ | ⚪ |
-| Alpine Linux and OpenWrt (apk) | 🟡 [formats/alpine.md](../spec/formats/alpine.md), [apk-plan.md](plans/apk-plan.md) | ⚪ | ⚪ | ⚪ |
+| RPM | 🟢 [formats/rpm.md](../spec/formats/rpm.md), [rpm-plan.md](plans/rpm-plan.md) | 🟢 local, remote, virtual ([rpm.md](../developer/rpm.md)) | 🟢 `rpmlocal`, `rpmremote`, `rpmvirtual` | 🟢 set `rpm`, CI job `e2e-rpm` ([e2e.md](../developer/e2e.md#the-rpm-tests)) |
+| Alpine Linux and OpenWrt (apk) | 🟢 [formats/alpine.md](../spec/formats/alpine.md), [apk-plan.md](plans/apk-plan.md) | 🟢 local, remote, virtual ([apk.md](../developer/apk.md)) | 🟢 `apklocal`, `apkremote`, `apkvirtual` | 🟢 set `apk`, CI job `e2e-apk` ([e2e.md](../developer/e2e.md#the-apk-tests)) |
 | Opkg (Yocto's ipk feeds; OpenWrt moved to apk with 25.12, so the owner's list of 2026-12-17 took Cargo in its place) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Hugging Face datasets (the Hub API of [block L](#l--local-llm-models-first-after-the-beta-features), repository type `dataset`) | ⚪ | ⚪ | ⚪ | ⚪ |
+| Hugging Face datasets (the Hub API of [block L](#l--local-llm-models-first-after-the-beta-features), the format's second repository type) | 🟡 [formats/huggingface.md](../spec/formats/huggingface.md) R-HF-040 to R-HF-051, [huggingface-datasets-plan.md](plans/huggingface-datasets-plan.md) | ⚪ | ⚪ | ⚪ |
 | VS Code compatible extension galleries: VS Code, Cursor, Kiro, Windsurf / Devin (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | JetBrains IDE plugins (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | AI agent plugins (Claude Code, Cursor, Codex, VS Code) | ⚪ | ⚪ | ⚪ | ⚪ |
