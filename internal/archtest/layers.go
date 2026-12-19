@@ -314,6 +314,11 @@ func layerTable() []layerRule {
 		{"internal/formats/rubygems/gemfile", layerLeaf},
 		{"internal/formats/rubygems/marshal", layerLeaf},
 		{"internal/formats/rubygems/index", layerLeaf},
+		// The pub rule libraries import only errs, internal/formats/versionkey (pubver alone, for the sort key), the standard library and
+		// each other: the client's name rule (names) and versions and constraints after pub_semver 2.2.0 (pubver). Leaves so that the
+		// format (edge), its data port and its vulnerability adapter read a name, a version and a constraint one way (formats/pub.md R-PUB-003).
+		{"internal/formats/pub/names", layerLeaf},
+		{"internal/formats/pub/pubver", layerLeaf},
 		// The pub readers of a package archive import only errs, workmem (pubspec, for the YAML tree's charge), internal/formats/untrusted
 		// (archive), go.yaml.in/yaml/v3 (pubspec alone, its node API), the standard library and each other: the pubspec as JSON by
 		// yaml 3.1.3's rules (pubspec) and the archive with its paths, links and texts (archive) (formats/pub.md R-PUB-004, Q-PUB-7).

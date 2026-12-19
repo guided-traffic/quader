@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>136 codes</summary>
+<summary>139 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -117,6 +117,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `principal_outside_project` | **Principal outside the project.** A service account of a project is granted only through the policies of its project and owns packages only in its project's repositories. |
 | `principal_outside_repository` | **Principal outside the repository.** A service account of a repository holds its rights on its repository at the account: no policy names it, and it owns packages only in its repository. |
 | `project_account_not_groupable` | **Project service account cannot join a group.** A service account of a project is no group member: a group's grants would reach the project's account. |
+| `pub_invalid_constraint` | **Invalid pub version constraint.** The version constraint is not one pub reads (any, ^1.2.3, 1.2.3, \>=1.0.0 \<2.0.0), or is longer than 1,024 bytes. The detail names the part pub does not read. |
+| `pub_invalid_name` | **Invalid pub package name.** A package name has ASCII letters, digits and \_ only, starts with a letter or \_, is no reserved word of Dart in any case (async, base, dynamic, extension, factory, get, show, static, sync, typedef and when are allowed, as dart pub allows them) and has at most 64 characters. Nothing was stored. |
+| `pub_invalid_version` | **Invalid pub version.** A version is MAJOR.MINOR.PATCH, then an optional -pre-release and +build metadata of dot-separated parts of ASCII letters, digits and -, as pub reads it (1.2.3, 2.0.0-dev.3, 1.0.0+2), and at most 128 bytes. Nothing was stored. |
 | `public_issuer_required` | **Public issuer required.** An issuer whose URL is public by construction (gitlab.com) is a public issuer. |
 | `repository_outside_project` | **Repository outside the project.** A project policy, a CI mapping of a project or a virtual repository of a project names a repository that is not in the project; a key that does not exist answers the same. |
 | `role_not_allowed` | **Role not allowed.** System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings. |

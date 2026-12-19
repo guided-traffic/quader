@@ -1,9 +1,10 @@
 # Dart and Flutter pub repositories
 
 Status: specified on 2026-12-19, the owner's order of the same day (after every other task, at low priority, the second of three new
-formats); of it, the readers of an archive are built (R-PUB-004, PUB-3). Every requirement names the package of
-[pub-plan.md](../../projektplan/plans/pub-plan.md) that builds it (`PUB-<n>`); one package changes the platform (PUB-1, a sixth error
-shape of the Bastion's own answers), and the plan's table says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
+formats); of it, the Bastion's error shape (R-PUB-023, PUB-1), the leaves of names and versions (R-PUB-003, PUB-2) and the readers of
+an archive (R-PUB-004, PUB-3) are built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that
+builds it (`PUB-<n>`); one package changes the platform (PUB-1, a sixth error shape of the Bastion's own answers), and the plan's table
+says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
 This page specifies how Quader serves Dart and Flutter packages: the format `pub` with the classes `local`, `remote` and `virtual`; the
 hosted pub repository specification version 2 that `dart pub` and `flutter pub` speak (the package listing `api/packages/<name>`, the
@@ -158,9 +159,12 @@ Acceptance criteria:
 ### R-PUB-003 · Names and versions
 Priority: **P2** · Covers: PKG-PUB-015
 
-Status: **Not built** (package PUB-2).
+Status: **Partly built** (PUB-2: the grammar, [names.go](../../../internal/formats/pub/names/names.go),
+[version.go](../../../internal/formats/pub/pubver/version.go), [constraint.go](../../../internal/formats/pub/pubver/constraint.go), unit
+`TestR_PUB_003_*`; the `409` of a second spelling and of an equal version is PUB-4's and PUB-5's).
 
-Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `internal/formats/pub/pubver` (Q-PUB-6).
+Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `internal/formats/pub/pubver` (Q-PUB-6). Each refusal is
+`400` with its code: `pub_invalid_name`, `pub_invalid_version`, `pub_invalid_constraint`.
 
 - **Names** follow the client's rules [V-doc]: `^[a-zA-Z_][a-zA-Z0-9_]*$`, not a Dart reserved word of pub's list compared in lower case
   (`reservedWords` of `utils.dart`, which leaves `async`, `base`, `dynamic`, `extension`, `factory`, `get` and a few more allowed), at most
@@ -168,13 +172,15 @@ Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `inter
   advisories with the exact spelling [V-doc]. **A local holds one spelling per name ignoring case**: a publish of `Acme_core` to a
   repository holding `acme_core` answers `409`. Upper case is accepted, as the client only warns about it.
 - **Versions** follow pub_semver 2.2.0 [V-doc]: `<major>.<minor>.<patch>`, then `-<pre-release>` and `+<build>`, each a dot-separated list
-  of identifiers. Ordering: the three numbers; a pre-release below its release; pre-release lists compared item by item, numbers below
-  strings; a version with build metadata **above** the same version without it, build lists compared alike (pub's order, not SemVer 2.0's,
-  which ignores build metadata). A version is identified by its text; two texts equal under pub_semver's equality (`1.0.0-01` and
-  `1.0.0-1`) are one version, so a local refuses the second with `409` (R-PUB-010).
+  of identifiers; an identifier Dart's `int.tryParse` reads (`01`, `0x10`, `-1`) is a number. Ordering: the three numbers; a pre-release
+  below its release; pre-release lists compared item by item, numbers below strings; a version with build metadata **above** the same
+  version without it, build lists compared alike (pub's order, not SemVer 2.0's, which ignores build metadata). A version is identified by
+  its text; two texts equal under pub_semver's equality (`1.0.0-01` and `1.0.0-1`) are one version, so a local refuses the second with
+  `409` (R-PUB-010). At most 128 bytes (Quader's bound, Q-PUB-37).
 - **Constraints** follow pub_semver: `any`, an exact version, `^<v>`, and `<`, `<=`, `>`, `>=` combined by a space; `^1.2.3` is
   `>=1.2.3 <2.0.0`, `^0.2.3` `>=0.2.3 <0.3.0`; an exclusive upper bound that is a release excludes its pre-releases unless the lower bound is
-  a pre-release of the same version. They are read for exposure ranges (R-PUB-022) and dependencies (R-PUB-021).
+  a pre-release of the same version. At most 1,024 bytes (Q-PUB-37). They are read for exposure ranges (R-PUB-022) and dependencies
+  (R-PUB-021).
 - **The latest version** (`latest` of a listing) is `Version.primary` over the versions not retracted: the highest release, else the
   highest pre-release.
 
@@ -1331,6 +1337,20 @@ separator and a `:` a drive or a stream [V-doc]. It skips a link that leaves the
 | (b) The client's rules on Linux alone | Nothing refused that a Linux client reads | An archive that stops a Windows client's resolution is stored and served |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-004.
+
+### Q-PUB-37 · Quader's bounds on a version and a constraint
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: pub_semver bounds neither a version nor a constraint; a version is a path segment, a stored key and part of every listing, a
+constraint is read from every pubspec's dependencies and from an exposure rule.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A version of at most 128 bytes, a constraint of at most 1,024, as Cargo's (chosen) | Each read costs a bounded parse; far above what `dart pub` and pub.dev write | Bounds pub does not have |
+| (b) No bound but the pubspec's 256 KiB | As pub | A version of kilobytes in a path, a key and every listing |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-003.
 
 ## What this does not cover
 

@@ -1331,8 +1331,16 @@ const (
 	CodeRubyGemsYankPlatform = "rubygems_yank_platform"
 )
 
-// Codes of the pub format's rule libraries (formats/pub.md R-PUB-004).
+// Codes of the pub format's rule libraries (formats/pub.md R-PUB-003, R-PUB-004). The format answers each in pub's own error shape,
+// which the client prints (R-PUB-005).
 const (
+	// CodePubInvalidName: pub_invalid_name (Invalid), a package name outside the client's rule or Quader's bound (R-PUB-003).
+	CodePubInvalidName = "pub_invalid_name"
+	// CodePubInvalidVersion: pub_invalid_version (Invalid), a version pub_semver does not read or beyond Quader's bound (R-PUB-003).
+	CodePubInvalidVersion = "pub_invalid_version"
+	// CodePubInvalidConstraint: pub_invalid_constraint (Invalid), a version constraint pub_semver does not read or beyond Quader's
+	// bound (R-PUB-003).
+	CodePubInvalidConstraint = "pub_invalid_constraint"
 	// CodePubInvalidArchive: pub_invalid_archive (Unprocessable), a package archive the reader refuses or whose pubspec.yaml crosses
 	// a bound or holds what yaml 3.1.3 refuses or JSON cannot hold (R-PUB-004).
 	CodePubInvalidArchive = "pub_invalid_archive"
@@ -1965,6 +1973,9 @@ var registry = []CodeInfo{
 	{CodeRubyGemsInvalidPush, Unprocessable, "Invalid gem push", "The push is not one Quader reads: a multipart form without one part gem, or an attestations part that is not a JSON array of at most 16 Sigstore bundles of at most 64 KiB each. Nothing was stored."},
 	{CodeRubyGemsDeployPath, Unprocessable, "Wrong path for the gem", "A .gem deployed through /files/ belongs at gems/<full>.gem of its own specification; the detail names the path. Nothing was stored."},
 	{CodeRubyGemsYankPlatform, Unprocessable, "Yank of one platform", "Quader yanks a version with all its platforms: a yank that names a platform is taken only for a version of that platform alone. Yank without --platform, or delete the one file."},
+	{CodePubInvalidName, Invalid, "Invalid pub package name", "A package name has ASCII letters, digits and _ only, starts with a letter or _, is no reserved word of Dart in any case (async, base, dynamic, extension, factory, get, show, static, sync, typedef and when are allowed, as dart pub allows them) and has at most 64 characters. Nothing was stored."},
+	{CodePubInvalidVersion, Invalid, "Invalid pub version", "A version is MAJOR.MINOR.PATCH, then an optional -pre-release and +build metadata of dot-separated parts of ASCII letters, digits and -, as pub reads it (1.2.3, 2.0.0-dev.3, 1.0.0+2), and at most 128 bytes. Nothing was stored."},
+	{CodePubInvalidConstraint, Invalid, "Invalid pub version constraint", "The version constraint is not one pub reads (any, ^1.2.3, 1.2.3, >=1.0.0 <2.0.0), or is longer than 1,024 bytes. The detail names the part pub does not read."},
 	{CodePubInvalidArchive, Unprocessable, "Invalid pub archive", "The package archive is not one Quader reads: not a gzip-compressed tar, a path used twice, outside the package or with \\ or :, a link that leaves the package, a hard link, more than 10,000 entries, or no pubspec.yaml at its root of at most 256 KiB that yaml 3.1.3 reads as one mapping with a name and a version as strings, within 100,000 nodes, a nesting of 32, an anchor used 64 times, scalars of 64 KiB and 1 MiB of JSON, without a key given twice or that is no string and without a number JSON cannot hold. The detail names the entry and the rule. Nothing was stored."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},

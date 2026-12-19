@@ -20250,10 +20250,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-36 questions on [spec/formats/pub.md](spec/formats/pub.md).
+37 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 36 questions</summary>
+<summary>Q-PUB: 37 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20293,6 +20293,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-34](spec/formats/pub.md#q-pub-34--readme-changelog-and-the-license-file-are-cut-at-512-kib-not-refused) | README, CHANGELOG and the license file are cut at 512 KiB, not refused | Decided by the development agent on 2026-12-19 | (a) Each kept up to 512 KiB and marked as cut beyond | — |
 | [Q-PUB-35](spec/formats/pub.md#q-pub-35--a-nodes-tag-is-read-from-the-source-where-the-yaml-module-and-yaml-313-differ-the-pubspec-is-refused) | A node's tag is read from the source; where the YAML module and yaml 3.1.3 differ, the pubspec is refused | Decided by the development agent on 2026-12-19 | (a) The tag read at the node's line and column by yaml 3.1.3's scanner rules; a tag it ends elsewhere, a `%TAG` handle and an escaped tag refused; the JSON bounded at 1 MiB, as aliases repeat what they stand for | — |
 | [Q-PUB-36](spec/formats/pub.md#q-pub-36--a-path-the-client-on-windows-reads-as-another-is-refused-and-so-is-every-hard-link) | A path the client on Windows reads as another is refused, and so is every hard link | Decided by the development agent on 2026-12-19 | (a) A name with `\` or `:` refused; a symbolic link inside the package kept; a hard link and a device refused, as `untrusted` does | — |
+| [Q-PUB-37](spec/formats/pub.md#q-pub-37--quaders-bounds-on-a-version-and-a-constraint) | Quader's bounds on a version and a constraint | Decided by the development agent on 2026-12-19 | (a) A version of at most 128 bytes, a constraint of at most 1,024, as Cargo's | — |
 
 </details>
 

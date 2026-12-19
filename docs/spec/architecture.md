@@ -487,6 +487,8 @@ Normative rules:
      files, the compact index's lines, [formats/rubygems.md](formats/rubygems.md) R-GEMS-003 to R-GEMS-006, Q-GEMS-4, Q-GEMS-5).
      The pub readers of a package archive are leaves by list entry: `formats/pub/pubspec` and `formats/pub/archive` (the pubspec as JSON by
      yaml 3.1.3's rules, the archive with its paths, links and texts, [formats/pub.md](formats/pub.md) R-PUB-004, Q-PUB-7).
+     The pub rule libraries `formats/pub/names` and `formats/pub/pubver` are leaves by list entry (the client's name rule, versions and
+     constraints after pub_semver 2.2.0, [formats/pub.md](formats/pub.md) R-PUB-003).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.
