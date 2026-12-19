@@ -49088,8 +49088,8 @@
         <note category="location">src/app/features/repositories/repository-class.ts:29</note>
       </notes>
       <segment>
-        <source>Who can read what the repository holds. Private: the project&apos;s members and whom a policy names. Internal: everyone signed in except external users. Public: anyone, also without signing in.</source>
-        <target>Wer lesen kann, was das Repository enthält. Privat: die Mitglieder des Projekts und wen eine Richtlinie nennt. Intern: alle Angemeldeten außer externen Benutzern. Öffentlich: jeder, auch ohne Anmeldung.</target>
+        <source>Who can read what the repository holds. Private: the project&apos;s members and whom a policy names. Internal: everyone signed in; external users only as members or through a policy. Public: anyone, also without signing in.</source>
+        <target>Wer lesen kann, was das Repository enthält. Privat: die Mitglieder des Projekts und wen eine Richtlinie nennt. Intern: alle Angemeldeten; externe Benutzer nur als Mitglieder oder über eine Richtlinie. Öffentlich: jeder, auch ohne Anmeldung.</target>
       </segment>
     </unit>
     <unit id="repo.col.class">
@@ -97671,8 +97671,8 @@
         <note category="location">src/app/shared/ui/visibility-icon.ts:44</note>
       </notes>
       <segment>
-        <source>Internal — everyone signed in can find it; external users cannot.</source>
-        <target>Intern — alle Angemeldeten finden es; externe Benutzer nicht.</target>
+        <source>Internal — everyone signed in can find it; external users only as members or through a policy.</source>
+        <target>Intern — alle Angemeldeten können es finden; externe Benutzer nur als Mitglieder oder über eine Richtlinie.</target>
       </segment>
     </unit>
     <unit id="visibility.meaning.project.public">
@@ -97707,8 +97707,8 @@
         <note category="location">src/app/shared/ui/visibility-icon.ts:55</note>
       </notes>
       <segment>
-        <source>Internal — everyone signed in can read it; external users cannot.</source>
-        <target>Intern — alle Angemeldeten lesen es; externe Benutzer nicht.</target>
+        <source>Internal — everyone signed in can read it; external users only as members or through a policy.</source>
+        <target>Intern — alle Angemeldeten können es lesen; externe Benutzer nur als Mitglieder oder über eine Richtlinie.</target>
       </segment>
     </unit>
     <unit id="visibility.meaning.repository.public">
@@ -97806,8 +97806,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:121</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, can find the project and read what its repositories make internal; external users cannot.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, finden das Projekt und lesen, was seine Repositories intern machen; externe Benutzer nicht.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, can find the project and read what its repositories make internal; external users only as members or through a policy.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, finden das Projekt und lesen, was seine Repositories intern machen; externe Benutzer nur als Mitglieder oder über eine Richtlinie.</target>
       </segment>
     </unit>
     <unit id="visibility.project.public">
@@ -97833,8 +97833,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:131</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, außer externen Benutzern.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included; external users only as members or through a policy.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation; externe Benutzer nur als Mitglieder oder über eine Richtlinie.</target>
       </segment>
     </unit>
     <unit id="visibility.artifacts.public">
@@ -97860,8 +97860,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:141</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, außer externen Benutzern.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included; external users only as members or through a policy.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation; externe Benutzer nur als Mitglieder oder über eine Richtlinie.</target>
       </segment>
     </unit>
     <unit id="visibility.wiki.public">
@@ -97887,8 +97887,8 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:153</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users, directly and through every virtual repository that lists it.</source>
-        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, außer externen Benutzern, direkt und über jedes virtuelle Repository, das sie aufnimmt.</target>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, directly and through every virtual repository that lists it; external users only where a global policy names them.</source>
+        <target>Alle Angemeldeten, auch Servicekonten und die Jobs des eigenen CI Ihrer Organisation, direkt und über jedes virtuelle Repository, das sie aufführt; externe Benutzer nur, wo eine globale Richtlinie sie nennt.</target>
       </segment>
     </unit>
     <unit id="visibility.upstream.public">

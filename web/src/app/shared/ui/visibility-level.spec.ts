@@ -109,7 +109,7 @@ describe('The visibility level control (R-UI-053, R-UI-055)', () => {
       // The tooltip describes the icon (Q-UI-2268): its name stays the level's, its description is the bubble's text.
       return document.getElementById(icon.getAttribute('aria-describedby')!)!.textContent!;
     };
-    expect(said('quader-visibility-icon:not([id])')).toBe('Internal — everyone signed in can read it; external users cannot.');
+    expect(said('quader-visibility-icon:not([id])')).toBe('Internal — everyone signed in can read it; external users only as members or through a policy.');
     expect(said('#project')).toBe('Private — only its members and the principals a policy names can find it.');
     expect(said('#repository')).toBe('Private — only members of the project and the principals a policy names can read it.');
     // A repository of the project upstream is a well-known registry, which has no members (R-AUTHZ-041).

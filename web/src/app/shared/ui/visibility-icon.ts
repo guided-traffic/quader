@@ -41,7 +41,7 @@ export function levelMeaning(level: VisibilityLevel, subject: VisibilityIconSubj
       case 'private':
         return $localize`:@@visibility.meaning.project.private:Private — only its members and the principals a policy names can find it.`;
       case 'internal':
-        return $localize`:@@visibility.meaning.project.internal:Internal — everyone signed in can find it; external users cannot.`;
+        return $localize`:@@visibility.meaning.project.internal:Internal — everyone signed in can find it; external users only as members or through a policy.`;
       case 'public':
         return $localize`:@@visibility.meaning.project.public:Public — anyone can find it, also without signing in.`;
     }
@@ -52,7 +52,7 @@ export function levelMeaning(level: VisibilityLevel, subject: VisibilityIconSubj
         ? $localize`:@@visibility.meaning.upstream.private:Private — only administrators and the principals a global policy names can read it.`
         : $localize`:@@visibility.meaning.repository.private:Private — only members of the project and the principals a policy names can read it.`;
     case 'internal':
-      return $localize`:@@visibility.meaning.repository.internal:Internal — everyone signed in can read it; external users cannot.`;
+      return $localize`:@@visibility.meaning.repository.internal:Internal — everyone signed in can read it; external users only as members or through a policy.`;
     case 'public':
       return $localize`:@@visibility.meaning.repository.public:Public — anyone can read it, also without signing in.`;
   }

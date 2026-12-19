@@ -75,7 +75,7 @@ On a narrow screen each registry is a card.
 | Level | Reads it, directly and through every virtual repository that lists it |
 |---|---|
 | **Private** | Administrators and whom a global policy names (`upstream/npmjs`, `upstream/*`) |
-| **Internal** (default) | Everyone signed in, service accounts and your organization's own CI jobs included, except external users |
+| **Internal** (default) | Everyone signed in, your own CI jobs included; external users only through a global policy |
 | **Public** | Anyone, without signing in, on your bandwidth and the registry's allowance |
 
 A team's own permissions do not reach a registry. Choosing **Public**, in a row or with **Set visibility of all**, asks first; raising a

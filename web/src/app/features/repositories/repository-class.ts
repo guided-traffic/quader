@@ -26,7 +26,7 @@ export function repositoryVisibilityColumn(): TableColumn {
   return {
     id: 'visibility',
     label: $localize`:@@projects.col.visibility:Visibility`,
-    help: $localize`:@@repo.help.visibility:Who can read what the repository holds. Private: the project's members and whom a policy names. Internal: everyone signed in except external users. Public: anyone, also without signing in.`,
+    help: $localize`:@@repo.help.visibility:Who can read what the repository holds. Private: the project's members and whom a policy names. Internal: everyone signed in; external users only as members or through a policy. Public: anyone, also without signing in.`,
     fact: true,
   };
 }

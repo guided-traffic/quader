@@ -42984,13 +42984,15 @@ Context: the level controls say each level in a sentence of up to two lines (Q-U
 admits depends on what it is the level of ([authorization.md](authorization.md) R-AUTHZ-030, R-AUTHZ-033, R-AUTHZ-041): a project's
 level decides who finds the project (`levelAdmits` of `projects_api.go`), its content is each repository's own level; a repository's
 level decides who reads it (`leveledBy` of `internal/authz/decide.go`); internal admits every signed-in subject but an external user
-(`Subject.Internal`); the project `upstream` has no members, so a registry's private level admits administrators and the principals a
+(`Subject.Internal`), who reads by a membership or a policy like any principal (R-AUTHZ-030: external users are not barred, only not
+admitted by the level; the owner, 2026-12-19: "Alle internen haben Zugriff, externe müssen separat hinzugefügt werden. Sie sind nicht
+per se verboten, nur nicht automatisch includiert"); the project `upstream` has no members, so a registry's private level admits administrators and the principals a
 global policy names.
 
 | Of | Private | Internal | Public |
 |---|---|---|---|
-| A project (`subject="project"`) | Private — only its members and the principals a policy names can find it. | Internal — everyone signed in can find it; external users cannot. | Public — anyone can find it, also without signing in. |
-| A repository (the default) | Private — only members of the project and the principals a policy names can read it. | Internal — everyone signed in can read it; external users cannot. | Public — anyone can read it, also without signing in. |
+| A project (`subject="project"`) | Private — only its members and the principals a policy names can find it. | Internal — everyone signed in can find it; external users only as members or through a policy. | Public — anyone can find it, also without signing in. |
+| A repository (the default) | Private — only members of the project and the principals a policy names can read it. | Internal — everyone signed in can read it; external users only as members or through a policy. | Public — anyone can read it, also without signing in. |
 | A well-known registry (`subject="upstream"`, or `project` is `upstream`) | Private — only administrators and the principals a global policy names can read it. | as a repository | as a repository |
 
 | Option for the screen reader | For | Against |

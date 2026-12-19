@@ -118,7 +118,7 @@ function sentence(subject: VisibilitySubject, level: VisibilityLevel): string {
         case 'private':
           return $localize`:@@visibility.project.private:Only members and the principals a policy names read the project's repositories.`;
         case 'internal':
-          return $localize`:@@visibility.project.internal:Everyone signed in, service accounts and your organization's own CI jobs included, can find the project and read what its repositories make internal; external users cannot.`;
+          return $localize`:@@visibility.project.internal:Everyone signed in, service accounts and your organization's own CI jobs included, can find the project and read what its repositories make internal; external users only as members or through a policy.`;
         case 'public':
           return $localize`:@@visibility.project.public:Anyone, also without signing in, can find the project and read what its repositories make public.`;
       }
@@ -128,7 +128,7 @@ function sentence(subject: VisibilitySubject, level: VisibilityLevel): string {
         case 'private':
           return $localize`:@@visibility.artifacts.private:Only members of the project and the principals a policy names.`;
         case 'internal':
-          return $localize`:@@visibility.artifacts.internal:Everyone signed in, service accounts and your organization's own CI jobs included, except external users.`;
+          return $localize`:@@visibility.artifacts.internal:Everyone signed in, service accounts and your organization's own CI jobs included; external users only as members or through a policy.`;
         case 'public':
           return $localize`:@@visibility.artifacts.public:Anyone, also without signing in.`;
       }
@@ -138,7 +138,7 @@ function sentence(subject: VisibilitySubject, level: VisibilityLevel): string {
         case 'private':
           return $localize`:@@visibility.wiki.private:Only members of the project and the principals a policy names.`;
         case 'internal':
-          return $localize`:@@visibility.wiki.internal:Everyone signed in, service accounts and your organization's own CI jobs included, except external users.`;
+          return $localize`:@@visibility.wiki.internal:Everyone signed in, service accounts and your organization's own CI jobs included; external users only as members or through a policy.`;
         case 'public':
           return $localize`:@@visibility.wiki.public:Anyone, also without signing in.`;
       }
@@ -150,7 +150,7 @@ function sentence(subject: VisibilitySubject, level: VisibilityLevel): string {
         case 'private':
           return $localize`:@@visibility.upstream.private:Only administrators and the principals a global policy names. Teams' virtual repositories skip a private registry.`;
         case 'internal':
-          return $localize`:@@visibility.upstream.internal:Everyone signed in, service accounts and your organization's own CI jobs included, except external users, directly and through every virtual repository that lists it.`;
+          return $localize`:@@visibility.upstream.internal:Everyone signed in, service accounts and your organization's own CI jobs included, directly and through every virtual repository that lists it; external users only where a global policy names them.`;
         case 'public':
           return $localize`:@@visibility.upstream.public:Anyone, also without signing in, on this installation's bandwidth and the registry's pull allowance.`;
       }

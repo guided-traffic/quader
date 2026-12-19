@@ -43725,7 +43725,7 @@
         <note category="location">src/app/features/repositories/repository-class.ts:29</note>
       </notes>
       <segment>
-        <source>Who can read what the repository holds. Private: the project&apos;s members and whom a policy names. Internal: everyone signed in except external users. Public: anyone, also without signing in.</source>
+        <source>Who can read what the repository holds. Private: the project&apos;s members and whom a policy names. Internal: everyone signed in; external users only as members or through a policy. Public: anyone, also without signing in.</source>
       </segment>
     </unit>
     <unit id="repo.col.class">
@@ -86963,7 +86963,7 @@
         <note category="location">src/app/shared/ui/visibility-icon.ts:44</note>
       </notes>
       <segment>
-        <source>Internal — everyone signed in can find it; external users cannot.</source>
+        <source>Internal — everyone signed in can find it; external users only as members or through a policy.</source>
       </segment>
     </unit>
     <unit id="visibility.meaning.project.public">
@@ -86995,7 +86995,7 @@
         <note category="location">src/app/shared/ui/visibility-icon.ts:55</note>
       </notes>
       <segment>
-        <source>Internal — everyone signed in can read it; external users cannot.</source>
+        <source>Internal — everyone signed in can read it; external users only as members or through a policy.</source>
       </segment>
     </unit>
     <unit id="visibility.meaning.repository.public">
@@ -87083,7 +87083,7 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:121</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, can find the project and read what its repositories make internal; external users cannot.</source>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, can find the project and read what its repositories make internal; external users only as members or through a policy.</source>
       </segment>
     </unit>
     <unit id="visibility.project.public">
@@ -87107,7 +87107,7 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:131</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users.</source>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included; external users only as members or through a policy.</source>
       </segment>
     </unit>
     <unit id="visibility.artifacts.public">
@@ -87131,7 +87131,7 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:141</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users.</source>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included; external users only as members or through a policy.</source>
       </segment>
     </unit>
     <unit id="visibility.wiki.public">
@@ -87155,7 +87155,7 @@
         <note category="location">src/app/shared/ui/visibility-level.ts:153</note>
       </notes>
       <segment>
-        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, except external users, directly and through every virtual repository that lists it.</source>
+        <source>Everyone signed in, service accounts and your organization&apos;s own CI jobs included, directly and through every virtual repository that lists it; external users only where a global policy names them.</source>
       </segment>
     </unit>
     <unit id="visibility.upstream.public">
