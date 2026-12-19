@@ -2862,7 +2862,7 @@ caches. The virtual's built index (H-4236) is brought up to date by the reindex 
 of a wait of up to `rubygems.virtual_index_interval`; the compact index answers showed no effect of the replicas (H-4218 is Composer's
 rendered documents). Not measured: the leg on an amd64 runner, its minutes in CI.
 
-## 57. What a Hugging Face dataset's names and routes add (HFDS-1, 2026-12-19)
+## 58. What a Hugging Face dataset's names and routes add (HFDS-1, 2026-12-19)
 
 A dataset's package `datasets/{id}`, its paths and the 25 twins of the model routes. Measured on the development machine
 (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
