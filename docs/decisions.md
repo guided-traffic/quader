@@ -18845,10 +18845,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-95 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+109 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 95 questions</summary>
+<summary>Q-HF: 109 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18947,6 +18947,20 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-134](spec/formats/huggingface.md#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only) | A remote that passes files through serves them over HTTP only | Decided by the development agent on 2026-12-16 | (a) Declare pass-through; such a remote names no Xet signal, and a reconstruction or a link of a file it does not store answers `422 not_applicable` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 | [Q-HF-135](spec/formats/huggingface.md#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own) | The screen hashes a file in slices with a SHA-256 of its own | Decided by the development agent on 2026-12-16 | (a) An incremental SHA-256 in TypeScript over slices of 64 MiB, on the page, yielding to the browser every 4 MiB | — |
 | [Q-HF-136](spec/formats/huggingface.md#q-hf-136--the-summarys-default-is-the-english-upload-files-whatever-the-readers-language) | The summary's default is the English "Upload files", whatever the reader's language | Decided by the development agent on 2026-12-16 | (a) `Upload files` in every language, with a hint that names it the commit's message in the model's history | — |
+| [Q-HF-137](spec/formats/huggingface.md#q-hf-137--a-dataset-is-a-second-repository-type-of-the-format-huggingface-on-this-page-and-at-the-same-endpoint) | A dataset is a second repository type of the format `huggingface`, on this page and at the same endpoint | Decided by the development agent on 2026-12-19 | (a) A second repository type of `huggingface`: one endpoint, one page with a section, twins of the routes | — |
+| [Q-HF-138](spec/formats/huggingface.md#q-hf-138--one-repository-serves-models-and-datasets-with-no-setting) | One repository serves models and datasets, with no setting | Decided by the development agent on 2026-12-19 | (a) Every repository serves both kinds; a pattern of a delivery rule or a permission on `datasets/**` restricts one | — |
+| [Q-HF-139](spec/formats/huggingface.md#q-hf-139--a-datasets-package-name-is-datasetsorgname) | A dataset's package name is `datasets/{org}/{name}` | Decided by the development agent on 2026-12-19 | (a) `datasets/{org}/{name}`, the path the Hub writes | — |
+| [Q-HF-140](spec/formats/huggingface.md#q-hf-140--a-datasets-routes-are-twins-of-the-models-with-names-of-their-own) | A dataset's routes are twins of the model's, with names of their own | Decided by the development agent on 2026-12-19 | (a) A twin of every route that names a model, at `api/datasets/…` and `datasets/…`, named `huggingface.dataset.*` | — |
+| [Q-HF-141](spec/formats/huggingface.md#q-hf-141--a-probe-of-a-datasets-info-downloads-its-card-alone) | A probe of a dataset's info downloads its card alone | Decided by the development agent on 2026-12-19 | (a) An info probe downloads the card; a file's `HEAD` the file and the card | — |
+| [Q-HF-142](spec/formats/huggingface.md#q-hf-142--a-remote-serves-refsconvertparquet-as-a-revision-quader-converts-nothing) | A remote serves `refs/convert/parquet` as a revision; Quader converts nothing | Decided by the development agent on 2026-12-19 | (a) A remote passes the convert refs through as branches; a local answers `converts: []`; a convert's commit is named by its convert ("parquet conversion") | — |
+| [Q-HF-143](spec/formats/huggingface.md#q-hf-143--the-dataset-viewers-api-is-not-offered) | The dataset viewer's API is not offered | Decided by the development agent on 2026-12-19 | (a) Not offered; `datasets` falls back to the repository's files | — |
+| [Q-HF-144](spec/formats/huggingface.md#q-hf-144--a-dataset-card-shows-its-licence-its-tasks-and-its-rows) | A dataset card shows its licence, its tasks and its rows | Decided by the development agent on 2026-12-19 | (a) The licence, `task_categories` and `size_categories` | — |
+| [Q-HF-145](spec/formats/huggingface.md#q-hf-145--the-screens-read-a-packages-kind-from-its-name) | The screens read a package's kind from its name | Decided by the development agent on 2026-12-19 | (a) A name that begins with `datasets/` is a dataset, read by one helper of the web | — |
+| [Q-HF-146](spec/formats/huggingface.md#q-hf-146--the-setup-offers-the-client-datasets) | The setup offers the client `datasets` | Decided by the development agent on 2026-12-19 | (a) A client `datasets` beside `hf` and llama.cpp, with `load_dataset` and `push_to_hub` | — |
+| [Q-HF-147](spec/formats/huggingface.md#q-hf-147--the-catalogue-looks-datasets-up-and-searches-models-and-datasets-together) | The catalogue looks datasets up and searches models and datasets together | Decided by the development agent on 2026-12-19 | (a) The lookup reads a dataset's page, its download command, `load_dataset` and `hf://datasets/…`; the search asks both of the Hub's searches for each page, models first | — |
+| [Q-HF-148](spec/formats/huggingface.md#q-hf-148--the-local-tables-name-the-package-the-column-model-becomes-package-of-202-bytes) | The local tables name the package: the column `model` becomes `package`, of 202 bytes | Decided by the development agent on 2026-12-19 | (a) Rename `model` to `package` in `huggingface_commits` and `huggingface_refs` and widen it to 202 bytes | — |
+| [Q-HF-149](spec/formats/huggingface.md#q-hf-149--the-e2e-set-reads-datasets-with-hf-and-hffilesystem-and-datasets-is-replayed-at-the-integration-tier) | The e2e set reads datasets with `hf` and `HfFileSystem`, and `datasets` is replayed at the integration tier | Decided by the development agent on 2026-12-19 | (a) `hf download` and `hf upload --repo-type dataset` and an `HfFileSystem` range in the image as it is; `load_dataset`'s requests, recorded on 2026-12-19, replayed in `huggingfaceremote` | — |
+| [Q-HF-150](spec/formats/huggingface.md#q-hf-150--the-upload-dialog-asks-for-a-model-or-a-dataset-with-model-chosen) | The upload dialog asks for a model or a dataset, with Model chosen | Decided by the development agent on 2026-12-19 | (a) A choice of **Model** and **Dataset** before the ID, **Model** chosen | — |
 
 </details>
 

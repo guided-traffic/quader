@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,011 specified, 1,197 open. 1,932 spec
-requirements: 1,128 cover catalog features, 804 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,011 specified, 1,197 open. 1,944 spec
+requirements: 1,137 cover catalog features, 807 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2512,24 +2512,24 @@ Catalog page: [formats/huggingface.md](../features/formats/huggingface.md) · sp
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-HF-001 | Hugging Face repositories in all three repository classes | P2 | specified | [R-HF-001](../spec/formats/huggingface.md), [R-HF-014](../spec/formats/huggingface.md), [R-HF-020](../spec/formats/huggingface.md), [R-HF-035](../spec/formats/huggingface.md), [R-HF-037](../spec/formats/huggingface.md) |
+| PKG-HF-001 | Hugging Face repositories in all three repository classes | P2 | specified | [R-HF-001](../spec/formats/huggingface.md), [R-HF-014](../spec/formats/huggingface.md), [R-HF-020](../spec/formats/huggingface.md), [R-HF-035](../spec/formats/huggingface.md), [R-HF-037](../spec/formats/huggingface.md), [R-HF-040](../spec/formats/huggingface.md), [R-HF-049](../spec/formats/huggingface.md) |
 | PKG-HF-002 | Hub endpoint of a repository | P2 | specified | [R-HF-001](../spec/formats/huggingface.md) |
 | PKG-HF-003 | Client authentication | P2 | specified | [R-HF-009](../spec/formats/huggingface.md) |
-| PKG-HF-004 | Naming rules for organizations, names and revisions | P2 | specified | [R-HF-002](../spec/formats/huggingface.md) |
-| PKG-HF-005 | Upload models and datasets | P2 | specified | [R-HF-020](../spec/formats/huggingface.md), [R-HF-021](../spec/formats/huggingface.md), [R-HF-022](../spec/formats/huggingface.md), [R-HF-023](../spec/formats/huggingface.md), [R-HF-024](../spec/formats/huggingface.md), [R-HF-025](../spec/formats/huggingface.md), [R-HF-026](../spec/formats/huggingface.md), [R-HF-027](../spec/formats/huggingface.md), [R-HF-028](../spec/formats/huggingface.md), [R-HF-030](../spec/formats/huggingface.md), [R-HF-036](../spec/formats/huggingface.md), [R-HF-037](../spec/formats/huggingface.md) |
-| PKG-HF-006 | Download whole repositories (snapshot) | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-005](../spec/formats/huggingface.md), [R-HF-012](../spec/formats/huggingface.md) |
-| PKG-HF-007 | Download individual files through ML libraries | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-006](../spec/formats/huggingface.md), [R-HF-007](../spec/formats/huggingface.md), [R-HF-011](../spec/formats/huggingface.md), [R-HF-012](../spec/formats/huggingface.md), [R-HF-033](../spec/formats/huggingface.md) |
-| PKG-HF-008 | Client configuration and timeouts | P2 | specified | [R-HF-013](../spec/formats/huggingface.md) |
-| PKG-HF-009 | Revision-based storage layout | P2 | specified | [R-HF-002](../spec/formats/huggingface.md), [R-HF-004](../spec/formats/huggingface.md) |
+| PKG-HF-004 | Naming rules for organizations, names and revisions | P2 | specified | [R-HF-002](../spec/formats/huggingface.md), [R-HF-041](../spec/formats/huggingface.md) |
+| PKG-HF-005 | Upload models and datasets | P2 | specified | [R-HF-020](../spec/formats/huggingface.md), [R-HF-021](../spec/formats/huggingface.md), [R-HF-022](../spec/formats/huggingface.md), [R-HF-023](../spec/formats/huggingface.md), [R-HF-024](../spec/formats/huggingface.md), [R-HF-025](../spec/formats/huggingface.md), [R-HF-026](../spec/formats/huggingface.md), [R-HF-027](../spec/formats/huggingface.md), [R-HF-028](../spec/formats/huggingface.md), [R-HF-030](../spec/formats/huggingface.md), [R-HF-036](../spec/formats/huggingface.md), [R-HF-037](../spec/formats/huggingface.md), [R-HF-040](../spec/formats/huggingface.md), [R-HF-045](../spec/formats/huggingface.md) |
+| PKG-HF-006 | Download whole repositories (snapshot) | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-005](../spec/formats/huggingface.md), [R-HF-012](../spec/formats/huggingface.md), [R-HF-042](../spec/formats/huggingface.md), [R-HF-044](../spec/formats/huggingface.md) |
+| PKG-HF-007 | Download individual files through ML libraries | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-006](../spec/formats/huggingface.md), [R-HF-007](../spec/formats/huggingface.md), [R-HF-011](../spec/formats/huggingface.md), [R-HF-012](../spec/formats/huggingface.md), [R-HF-033](../spec/formats/huggingface.md), [R-HF-042](../spec/formats/huggingface.md), [R-HF-043](../spec/formats/huggingface.md), [R-HF-044](../spec/formats/huggingface.md) |
+| PKG-HF-008 | Client configuration and timeouts | P2 | specified | [R-HF-013](../spec/formats/huggingface.md), [R-HF-050](../spec/formats/huggingface.md) |
+| PKG-HF-009 | Revision-based storage layout | P2 | specified | [R-HF-002](../spec/formats/huggingface.md), [R-HF-004](../spec/formats/huggingface.md), [R-HF-041](../spec/formats/huggingface.md) |
 | PKG-HF-010 | Legacy revision layout | Later | open | – |
 | PKG-HF-011 | Layout upgrade and restore | Later | open | – |
-| PKG-HF-012 | Proxying the public Hub | P2 | specified | [R-HF-001](../spec/formats/huggingface.md), [R-HF-004](../spec/formats/huggingface.md), [R-HF-011](../spec/formats/huggingface.md), [R-HF-014](../spec/formats/huggingface.md) |
-| PKG-HF-013 | Private upstream repositories | P2 | specified | [R-HF-009](../spec/formats/huggingface.md) |
-| PKG-HF-014 | Virtual repositories | P2 | specified | [R-HF-035](../spec/formats/huggingface.md), [R-HF-037](../spec/formats/huggingface.md) |
-| PKG-HF-015 | Xet large-file protocol | P2 | specified | [R-HF-029](../spec/formats/huggingface.md), [R-HF-030](../spec/formats/huggingface.md), [R-HF-031](../spec/formats/huggingface.md), [R-HF-032](../spec/formats/huggingface.md), [R-HF-033](../spec/formats/huggingface.md), [R-HF-034](../spec/formats/huggingface.md) |
+| PKG-HF-012 | Proxying the public Hub | P2 | specified | [R-HF-001](../spec/formats/huggingface.md), [R-HF-004](../spec/formats/huggingface.md), [R-HF-011](../spec/formats/huggingface.md), [R-HF-014](../spec/formats/huggingface.md), [R-HF-040](../spec/formats/huggingface.md), [R-HF-043](../spec/formats/huggingface.md) |
+| PKG-HF-013 | Private upstream repositories | P2 | specified | [R-HF-009](../spec/formats/huggingface.md), [R-HF-043](../spec/formats/huggingface.md) |
+| PKG-HF-014 | Virtual repositories | P2 | specified | [R-HF-035](../spec/formats/huggingface.md), [R-HF-037](../spec/formats/huggingface.md), [R-HF-046](../spec/formats/huggingface.md) |
+| PKG-HF-015 | Xet large-file protocol | P2 | specified | [R-HF-029](../spec/formats/huggingface.md), [R-HF-030](../spec/formats/huggingface.md), [R-HF-031](../spec/formats/huggingface.md), [R-HF-032](../spec/formats/huggingface.md), [R-HF-033](../spec/formats/huggingface.md), [R-HF-034](../spec/formats/huggingface.md), [R-HF-045](../spec/formats/huggingface.md) |
 | PKG-HF-016 | Companion CLI download and upload with build metadata | P2 | open | – |
 | PKG-HF-017 | Model scanning and upstream curation | Later | specified | [R-MAL-044](../spec/malware-scanning.md) |
-| PKG-HF-018 | Hub API endpoints used by the supported clients | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-005](../spec/formats/huggingface.md), [R-HF-006](../spec/formats/huggingface.md), [R-HF-008](../spec/formats/huggingface.md), [R-HF-010](../spec/formats/huggingface.md), [R-HF-021](../spec/formats/huggingface.md) |
+| PKG-HF-018 | Hub API endpoints used by the supported clients | P2 | specified | [R-HF-003](../spec/formats/huggingface.md), [R-HF-005](../spec/formats/huggingface.md), [R-HF-006](../spec/formats/huggingface.md), [R-HF-008](../spec/formats/huggingface.md), [R-HF-010](../spec/formats/huggingface.md), [R-HF-021](../spec/formats/huggingface.md), [R-HF-042](../spec/formats/huggingface.md) |
 
 </details>
 
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>804 requirements</summary>
+<summary>807 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3382,6 +3382,9 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-HF-019 | The facts of the card on the plain path | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-038 | Limits for untrusted uploads | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-039 | The test suites of L3 | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
+| R-HF-047 | The dataset card and its facts | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
+| R-HF-048 | The upstream catalogue's datasets | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
+| R-HF-051 | The tests of datasets | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-MVN-026 | Tests and what they cost | P1 | [formats/maven.md](../spec/formats/maven.md) |
 | R-MVN-029 | A remote reads an sbt plugin's legacy file names | P2 | [formats/maven.md](../spec/formats/maven.md) |
 | R-MVN-031 | sbt's tests and what they cost | P2 | [formats/maven.md](../spec/formats/maven.md) |

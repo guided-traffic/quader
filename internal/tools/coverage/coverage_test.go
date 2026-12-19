@@ -355,8 +355,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 2026-12-18): 1857 + 29. 1914 since RubyGems is specified (R-GEMS-001 to R-GEMS-028, all P2, not built): 1886 + 28. 1919 since
 		// sbt is specified as a client of the Maven format (R-MVN-027 to R-MVN-031, all P2, not built; the owner, 2026-12-18): 1914 + 5.
 		// 1932 since NuGet v2 is specified as a second protocol of the format nuget (R-NUGET-040 to R-NUGET-052, all P2, not built):
-		// 1919 + 13.
-		if len(m.Reqs) != 1932 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 336 {
+		// 1919 + 13. 1944 since Hugging Face datasets are specified as the format's second repository type (R-HF-040 to R-HF-051, all
+		// P2, not built): 1932 + 12.
+		if len(m.Reqs) != 1944 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 348 {
 			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1932 (754, 841, 336)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
