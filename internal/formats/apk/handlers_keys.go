@@ -24,14 +24,16 @@ const (
 )
 
 // handleKeys answers the key list and a key file. Read without package restriction: the target names the path and no package, so a
-// grant limited to packages does not reach the keys, and a pattern on paths decides on the path itself. A repository whose keys are
-// withheld (a journal's replay) or that names no such key answers 404 after the check, as a hidden item does.
+// grant limited to packages does not reach the keys, and a pattern on paths decides on the path itself. A remote serves no keys and
+// answers 404 apk_no_keys after the check: its clients trust the upstream's keys. A local or virtual repository whose keys are withheld
+// (a journal's replay) or that names no such key answers the platform's 404 after the check, as a hidden item does.
 func (f *Format) handleKeys(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
 	if rq.Repo.Class != formats.Local && rq.Repo.Class != formats.Virtual {
-		return errs.NotFoundBecause("the repository serves no signing keys")
+		return errs.E(errs.NotFound, errs.CodeAPKNoKeys,
+			"A remote apk repository serves no keys: its clients trust the upstream's keys, which Alpine's and OpenWrt's images already hold.")
 	}
 	// The list's path reaches the handler as the folder -/keys, a key file's as -/keys/<keyfile>.
 	file, _ := strings.CutPrefix(strings.TrimSuffix(rq.Path.Path, "/"), reserved+"/"+keysDir)

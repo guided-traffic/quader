@@ -222,10 +222,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 404 Not Found
 
 <details>
-<summary>20 codes</summary>
+<summary>21 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
+| `apk_no_keys` | **No apk keys.** A remote apk repository serves no keys: its clients trust the upstream's keys, which Alpine's and OpenWrt's images already hold. The keys of a local or a virtual repository are below its own -/keys/. |
 | `apk_not_found` | **Not an apk path.** The path is not one of an apk repository: \<path\>/\<arch\>/\<name\>-\<version\>.apk with zero to six directories above the architecture directory, an index of an architecture directory (APKINDEX.tar.gz, Packages.adb), or -/keys/. |
 | `catalogue_not_found` | **Not found upstream.** The upstream of this remote repository does not have a package of this name. Check the name's spelling as the format writes it. |
 | `catalogue_not_indexed` | **Not in the indexes read.** None of the package indexes Quader has read of this upstream lists a package of this name; the upstream may list it in an index Quader has not read yet. |

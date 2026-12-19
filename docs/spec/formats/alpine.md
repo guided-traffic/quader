@@ -420,9 +420,8 @@ Acceptance criteria:
 ### R-APK-011 · The public key file
 Priority: **P2** · Covers: PKG-APK-009
 
-Built (2026-12-17, packages APK-3 and APK-5) for the local and the virtual class: [handlers_keys.go](../../../internal/formats/apk/handlers_keys.go), the name by
-`RSAKeyName` ([rsa.go](../../../internal/repokeys/rsa.go)). Built in part (2026-12-17, package APK-4): a remote serves no keys and answers
-`404`, but with the platform's code `not_found` (`handleKeys`), not "`404` `apk_no_keys`".
+Built (2026-12-17, packages APK-3, APK-4 and APK-5; the remote's code 2026-12-19, package SPEC-FOLLOW):
+[handlers_keys.go](../../../internal/formats/apk/handlers_keys.go), the name by `RSAKeyName` ([rsa.go](../../../internal/repokeys/rsa.go)).
 
 - **The name** is `<repository key>-<the first 8 hex digits of the key id>.rsa.pub` (`alpine-local-1a2b3c4d.rsa.pub`), at most 81
   characters, so the signature entry `.SIGN.RSA256.<keyfile>` stays within a tar name of 100 bytes (Q-APK-5). apk finds a v2 index's key
@@ -441,7 +440,8 @@ Acceptance criteria:
 - Integration (`apklocal`, in R-APK-009's case): the listed file's key verifies both indexes; a caller without `read` gets the platform's
   `401` or `404`.
 - Unit (`internal/formats/apk`, milliseconds, and the kit's content headers): the list names the files in their order, a key file is its
-  PEM with its ETag and `304` for a client that holds it.
+  PEM with its ETag and `304` for a client that holds it; a remote's list and key file answer `404` `apk_no_keys`, a local's unnamed key
+  the platform's `not_found`.
 
 ### R-APK-012 · Key rotation: co-signed indexes
 Priority: **P2** · Covers: PKG-APK-006

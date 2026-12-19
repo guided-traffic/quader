@@ -928,6 +928,9 @@ const (
 	CodeAPKPackageInvalid = "apk_package_invalid"
 	// CodeAPKNotFound: apk_not_found (NotFound), a path that is not one of the layout of R-APK-002.
 	CodeAPKNotFound = "apk_not_found"
+	// CodeAPKNoKeys: apk_no_keys (NotFound), the key list or a key file of a remote repository, which serves no keys: its clients trust
+	// the upstream's (R-APK-011).
+	CodeAPKNoKeys = "apk_no_keys"
 	// CodeAPKNameMismatch: apk_name_mismatch (Unprocessable), an upload whose file name is not <name>-<version>.apk of the package
 	// (R-APK-013).
 	CodeAPKNameMismatch = "apk_name_mismatch"
@@ -1818,6 +1821,7 @@ var registry = []CodeInfo{
 	{CodeDebNotImplemented, NotImplemented, "Debian operation not implemented", "The operation is part of the Debian repository protocol and is not served by this build of Quader yet."},
 	{CodeAPKPackageInvalid, Unprocessable, "Invalid apk package", "The file is not an apk package Quader reads: a v2 package of gzip members (at most eight signatures, then the control part with a .PKGINFO naming pkgname, pkgver, arch and datahash, then the data part whose SHA-256 is datahash) or a v3 package (an ADB file of the schema pckg). The detail names what failed."},
 	{CodeAPKNotFound, NotFound, "Not an apk path", "The path is not one of an apk repository: <path>/<arch>/<name>-<version>.apk with zero to six directories above the architecture directory, an index of an architecture directory (APKINDEX.tar.gz, Packages.adb), or -/keys/."},
+	{CodeAPKNoKeys, NotFound, "No apk keys", "A remote apk repository serves no keys: its clients trust the upstream's keys, which Alpine's and OpenWrt's images already hold. The keys of a local or a virtual repository are below its own -/keys/."},
 	{CodeAPKNameMismatch, Unprocessable, "apk file name mismatch", "An apk package is uploaded to <path>/<arch>/<name>-<version>.apk, its file name the name and version its .PKGINFO or package info names. Nothing was stored."},
 	{CodeAPKArchMismatch, Unprocessable, "apk architecture mismatch", "An apk package goes into the architecture directory it names, or into any directory when it is noarch. Nothing was stored."},
 	{CodeAPKPackageExists, Conflict, "apk package exists", "The directory holds this name and version with other bytes, or has it in the trash. A package's bytes never change, since a client's index names them: publish it under a new -r<n>, or delete or restore the stored one."},

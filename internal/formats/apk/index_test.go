@@ -4,7 +4,12 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // TestR_APK_009_EveryChangeOfALivePackageMarksItsDirectory follows a package file through its upload, the trash and its restore: each
@@ -65,5 +70,29 @@ func TestR_APK_011_TheKeyListNamesTheKeyFilesAndAKeyIsItsPEM(t *testing.T) {
 	}
 	if again.Code != http.StatusNotModified {
 		t.Errorf("a key the client holds = %d, want 304", again.Code)
+	}
+}
+
+// TestR_APK_011_ARemoteServesNoKeys: a remote's key list and key file answer 404 apk_no_keys, also where the twin holds a key, and a
+// local's key the repository does not name answers the platform's not_found.
+func TestR_APK_011_ARemoteServesNoKeys(t *testing.T) {
+	o := hostOptions()
+	o.Class, o.RemoteURL = formats.Remote, "https://apk.upstream.test/"
+	remote := formattest.NewHost(New(), o)
+	for _, p := range []string{"-/keys/", "-/keys/" + testKeyName} {
+		res, err := get(remote, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != http.StatusNotFound || !strings.Contains(res.Body.String(), `"code":"`+errs.CodeAPKNoKeys+`"`) {
+			t.Errorf("remote %s = %d %s, want 404 %s", p, res.Code, res.Body.String(), errs.CodeAPKNoKeys)
+		}
+	}
+	res, err := get(newHost(t), "-/keys/quader-0123abcd.rsa.pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Code != http.StatusNotFound || !strings.Contains(res.Body.String(), `"code":"`+errs.CodeNotFound+`"`) {
+		t.Errorf("a local's unnamed key = %d %s, want 404 %s", res.Code, res.Body.String(), errs.CodeNotFound)
 	}
 }
