@@ -1,6 +1,6 @@
 # Hugging Face datasets · the format's second repository type in every class
 
-> **State (2026-12-19):** HFDS-1 built (chain 39); HFDS-2 in work. Specified in this change:
+> **State (2026-12-19):** HFDS-1 to HFDS-3 built (chains 39 and 41); HFDS-4 built; HFDS-5 in work. Specified in this change:
 > [formats/huggingface.md](../../spec/formats/huggingface.md) (R-HF-040 to R-HF-051, Q-HF-137 to Q-HF-150, H-4300 to H-4305; the
 > page's earlier text that kept datasets deferred revised), R-REPO-065's row of the format
 > ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and the route and index rows of [spec/README.md](../../spec/README.md).
