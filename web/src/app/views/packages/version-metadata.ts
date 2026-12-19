@@ -623,6 +623,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   composer: false,
   // A gem's name is the identity as written, case and all; a repository holds one spelling per name (formats/rubygems.md R-GEMS-003).
   rubygems: false,
+  // A pub package's name is the identity as written; a repository holds one spelling per name ignoring case (formats/pub.md R-PUB-003).
+  pub: false,
 };
 
 /**

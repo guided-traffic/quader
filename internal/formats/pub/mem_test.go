@@ -1,0 +1,134 @@
+package pub
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"sync"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
+	"github.com/guided-traffic/quader/internal/formats/pub/rows"
+)
+
+// twin is the in-memory twin of the data port: the packages by their fold, the versions in the order of their publishes and the published
+// events.
+type twin struct {
+	mu        sync.Mutex
+	packages  []rows.Package
+	versions  []rows.Version
+	published []rows.Published
+}
+
+var _ Store = (*twin)(nil)
+
+func newTwin() *twin { return &twin{} }
+
+func (t *twin) pkg(repoID int64, fold string) int {
+	return slices.IndexFunc(t.packages, func(p rows.Package) bool { return p.RepoID == repoID && p.Fold == fold })
+}
+
+func (t *twin) Package(_ context.Context, _ formats.Tx, repoID int64, fold string) (rows.Package, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i := t.pkg(repoID, fold); i >= 0 {
+		return t.packages[i], true, nil
+	}
+	return rows.Package{}, false, nil
+}
+
+func (t *twin) LockPackage(_ context.Context, _ formats.Tx, repoID int64, fold, name string) (string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i := t.pkg(repoID, fold); i >= 0 {
+		return t.packages[i].Name, nil
+	}
+	t.packages = append(t.packages, rows.Package{RepoID: repoID, Fold: fold, Name: name})
+	return name, nil
+}
+
+func (t *twin) Versions(_ context.Context, _ formats.Tx, repoID int64, fold string) ([]rows.Version, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Version
+	for _, v := range t.versions {
+		if v.RepoID == repoID && v.Fold == fold {
+			v.Readme, v.Changelog, v.License = nil, nil, nil
+			out = append(out, v)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b rows.Version) int { return bytes.Compare(a.SortKey, b.SortKey) })
+	return out, nil
+}
+
+func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.pkg(v.RepoID, v.Fold) < 0 {
+		return fmt.Errorf("twin: no package %s", v.Fold)
+	}
+	t.versions = slices.DeleteFunc(t.versions, func(x rows.Version) bool {
+		return x.RepoID == v.RepoID && x.Fold == v.Fold && x.Canonical == v.Canonical
+	})
+	v.State = rows.StateLive
+	t.versions = append(t.versions, v)
+	return nil
+}
+
+func (t *twin) StoredVersions(_ context.Context, repoID int64, fold string, limit int) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for i := len(t.versions) - 1; i >= 0 && len(out) < limit; i-- {
+		if v := t.versions[i]; v.RepoID == repoID && v.Fold == fold && v.State == rows.StateLive {
+			out = append(out, v.Version)
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.published = append(t.published, p)
+	return nil
+}
+
+// proceedResolver lets every first version through the shadowing check.
+type proceedResolver struct{ formattest.Resolver }
+
+func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	return formats.ShadowOutcome{Proceed: true}, nil
+}
+
+// hostOptions is a fresh host over the twin and a resolver that lets every publish through.
+func hostOptions() formattest.HostOptions {
+	return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+}
+
+// send sends a request of the format's routes.
+func send(h *formattest.Host, method, p string, body []byte, opts ...func(*http.Request)) (*formattest.Response, error) {
+	return h.Serve(context.Background(), method, p, bytes.NewReader(body), false, append([]func(*http.Request){func(r *http.Request) {
+		r.ContentLength = int64(len(body))
+	}}, opts...)...)
+}
+
+// uploadArchive sends an archive as dart pub publish uploads it.
+func uploadArchive(h *formattest.Host, archive []byte) (*formattest.Response, error) {
+	body, ct := pubtest.Form(archive)
+	return send(h, http.MethodPost, pathUpload, body, func(r *http.Request) { r.Header.Set("Content-Type", ct) })
+}
+
+// published is a seed step: the upload of a package that must store it.
+func published(s pubtest.Spec) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		r, err := uploadArchive(h, pubtest.Archive(s))
+		if err == nil && r.Code != http.StatusNoContent {
+			err = fmt.Errorf("upload %s %s: %d %s", s.Name, s.Version, r.Code, r.Body.String())
+		}
+		return err
+	}
+}

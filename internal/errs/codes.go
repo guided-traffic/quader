@@ -1344,6 +1344,13 @@ const (
 	// CodePubInvalidArchive: pub_invalid_archive (Unprocessable), a package archive the reader refuses or whose pubspec.yaml crosses
 	// a bound or holds what yaml 3.1.3 refuses or JSON cannot hold (R-PUB-004).
 	CodePubInvalidArchive = "pub_invalid_archive"
+	// CodePubInvalidUpload: pub_invalid_upload (Invalid), an upload that is no multipart/form-data form with a part file (R-PUB-009).
+	CodePubInvalidUpload = "pub_invalid_upload"
+	// CodePubNameTaken: pub_name_taken (Conflict), a publish whose name differs from a held package's only by case (R-PUB-003).
+	CodePubNameTaken = "pub_name_taken"
+	// CodePubVersionExists: pub_version_exists (Conflict), a version published with other bytes, in the trash, deleted within 90 days
+	// with other bytes, or equal to a published one in pub's order (R-PUB-010).
+	CodePubVersionExists = "pub_version_exists"
 )
 
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
@@ -1977,6 +1984,9 @@ var registry = []CodeInfo{
 	{CodePubInvalidVersion, Invalid, "Invalid pub version", "A version is MAJOR.MINOR.PATCH, then an optional -pre-release and +build metadata of dot-separated parts of ASCII letters, digits and -, as pub reads it (1.2.3, 2.0.0-dev.3, 1.0.0+2), and at most 128 bytes. Nothing was stored."},
 	{CodePubInvalidConstraint, Invalid, "Invalid pub version constraint", "The version constraint is not one pub reads (any, ^1.2.3, 1.2.3, >=1.0.0 <2.0.0), or is longer than 1,024 bytes. The detail names the part pub does not read."},
 	{CodePubInvalidArchive, Unprocessable, "Invalid pub archive", "The package archive is not one Quader reads: not a gzip-compressed tar, a path used twice, outside the package or with \\ or :, a link that leaves the package, a hard link, more than 10,000 entries, or no pubspec.yaml at its root of at most 256 KiB that yaml 3.1.3 reads as one mapping with a name and a version as strings, within 100,000 nodes, a nesting of 32, an anchor used 64 times, scalars of 64 KiB and 1 MiB of JSON, without a key given twice or that is no string and without a number JSON cannot hold. The detail names the entry and the rule. Nothing was stored."},
+	{CodePubInvalidUpload, Invalid, "Invalid pub upload", "The upload is not the multipart/form-data form dart pub publish sends: no boundary, a form that does not read, a part file given twice or none. Nothing was stored."},
+	{CodePubNameTaken, Conflict, "Pub package name taken", "The repository holds a package whose name differs from the publish's only by case: one spelling per name. Publish under the spelling the detail names. Nothing was stored."},
+	{CodePubVersionExists, Conflict, "Pub version exists", "This version of the package is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or it equals a published version in pub's order (1.0.0-01 and 1.0.0-1). A published version never changes, since every pubspec.lock that uses it holds its SHA-256: publish a new version."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

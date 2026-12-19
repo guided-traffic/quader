@@ -175,7 +175,7 @@ func TestR_STOR_014_TheOperations(t *testing.T) {
 	})
 	t.Run("R-STOR-014 every signed-in caller reads the switch and the formats it reaches", func(t *testing.T) {
 		w := linkCall(h, http.MethodGet, "/api/v1/download-links/switch", "", "")
-		if w.Code != http.StatusOK || w.Body.String() != `{"enabled":false,"formats":["ansible","cargo","composer","oci","terraform"]}`+"\n" {
+		if w.Code != http.StatusOK || w.Body.String() != `{"enabled":false,"formats":["ansible","cargo","composer","oci","pub","terraform"]}`+"\n" {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 	})

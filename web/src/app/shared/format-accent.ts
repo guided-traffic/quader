@@ -22,6 +22,7 @@ const OWN_ACCENT: Readonly<Record<FormatName, boolean>> = {
   cargo: false,
   composer: false,
   rubygems: false,
+  pub: false,
 };
 
 /**

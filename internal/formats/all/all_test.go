@@ -50,6 +50,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// Any .gem: each is the whole version for its platform; the compact index, the specs files, a .rz and the attestations kept beside a
 		// .gem are none (formats/rubygems.md R-GEMS-001, Q-GEMS-37).
 		"rubygems": formats.FetchAnyFile,
+		// The archive; a listing and a version's document, which a resolution reads of many packages, are none (formats/pub.md
+		// R-PUB-001).
+		"pub": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -123,6 +126,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		// A HEAD of a remote's .gem names that file of its version; a document and a .rz are no probe (formats/rubygems.md
 		// R-GEMS-015).
 		"rubygems": {"HEAD rubygems.gem.get file"},
+		// No class remote yet; the HEAD of an archive comes with it (formats/pub.md R-PUB-017, package PUB-7).
+		"pub": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -223,6 +228,9 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"composer": formats.DownloadUnitVersion,
 		// A version is one .gem of each platform it is built for (formats/rubygems.md R-GEMS-015).
 		"rubygems": formats.DownloadUnitVersion,
+		// No class remote yet: a version is one archive, the row of R-OPS-049 comes with the remote (formats/pub.md R-PUB-001, package
+		// PUB-6).
+		"pub": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -284,6 +292,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// Bundler checks a .gem against the checksum of its info line, gem install checks nothing, so no route declares
 		// (formats/rubygems.md Q-GEMS-40).
 		"rubygems": nil,
+		// An archive: dart pub checks it against the listing's archive_sha256 and follows a redirect to another origin without its token
+		// (formats/pub.md R-PUB-002).
+		"pub": {"pub.archive.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

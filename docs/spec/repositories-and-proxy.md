@@ -1132,7 +1132,7 @@ repositories keep an index of their own is the format's to say ([Q-REPO-681](#q-
 | virtual RubyGems, or a RubyGems remote with delivery rules (`rubygems-index`, the kind of every build) | 202 | the build written anew: every name from its first member, each remote member read whole and its cursor set anew, `versions` with a new `created_at` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-020) |
 | any other remote | 400 | nothing: its index is the upstream's; a Conda remote with delivery rules builds its classic index by itself (R-CONDA-018) |
 | a virtual one of another format, apk's among them | 400 | nothing: it merges its members at each request (R-REPO-020, [formats/alpine.md](formats/alpine.md) R-APK-018) |
-| a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012), a local RubyGems repository's compact and classic index among them (R-GEMS-005, R-GEMS-006) |
+| a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012), a local RubyGems repository's compact and classic index (R-GEMS-005, R-GEMS-006) and a local pub repository's listings ([formats/pub.md](formats/pub.md) R-PUB-007) among them |
 
 - npm and NuGet metadata is rendered per request from package rows ([architecture.md](architecture.md) R-ARCH-012), so a reindex
   rebuilds those rows from the repository's items and the next request renders from them. Neither creates rows for items without one.

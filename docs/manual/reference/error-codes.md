@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>139 codes</summary>
+<summary>140 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -119,6 +119,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `project_account_not_groupable` | **Project service account cannot join a group.** A service account of a project is no group member: a group's grants would reach the project's account. |
 | `pub_invalid_constraint` | **Invalid pub version constraint.** The version constraint is not one pub reads (any, ^1.2.3, 1.2.3, \>=1.0.0 \<2.0.0), or is longer than 1,024 bytes. The detail names the part pub does not read. |
 | `pub_invalid_name` | **Invalid pub package name.** A package name has ASCII letters, digits and \_ only, starts with a letter or \_, is no reserved word of Dart in any case (async, base, dynamic, extension, factory, get, show, static, sync, typedef and when are allowed, as dart pub allows them) and has at most 64 characters. Nothing was stored. |
+| `pub_invalid_upload` | **Invalid pub upload.** The upload is not the multipart/form-data form dart pub publish sends: no boundary, a form that does not read, a part file given twice or none. Nothing was stored. |
 | `pub_invalid_version` | **Invalid pub version.** A version is MAJOR.MINOR.PATCH, then an optional -pre-release and +build metadata of dot-separated parts of ASCII letters, digits and -, as pub reads it (1.2.3, 2.0.0-dev.3, 1.0.0+2), and at most 128 bytes. Nothing was stored. |
 | `public_issuer_required` | **Public issuer required.** An issuer whose URL is public by construction (gitlab.com) is a public issuer. |
 | `repository_outside_project` | **Repository outside the project.** A project policy, a CI mapping of a project or a virtual repository of a project names a repository that is not in the project; a key that does not exist answers the same. |
@@ -269,7 +270,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>135 codes</summary>
+<summary>137 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -365,6 +366,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `property_set_in_use` | **Property set in use.** The property set is assigned to repositories; the member repositories names them. Remove it from them first. |
 | `proxy_default_taken` | **Default already taken.** Another outbound proxy is the default for a scope the request names; the member defaults names it per scope. Take the default from it first. |
 | `proxy_in_use` | **Outbound proxy in use.** Remote repositories name the outbound proxy; the member repositories names them. Choose another proxy in their settings first. |
+| `pub_name_taken` | **Pub package name taken.** The repository holds a package whose name differs from the publish's only by case: one spelling per name. Publish under the spelling the detail names. Nothing was stored. |
+| `pub_version_exists` | **Pub version exists.** This version of the package is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or it equals a published version in pub's order (1.0.0-01 and 1.0.0-1). A published version never changes, since every pubspec.lock that uses it holds its SHA-256: publish a new version. |
 | `public_not_allowed` | **Public level not allowed.** The default endpoint admits no request without a credential (endpoints.default.auth.anonymous is false), so no visibility level can be set to public. |
 | `pypi_file_exists` | **PyPI file exists.** A file of this name is stored, or was stored and deleted, with other bytes. A file never changes: publish a new version, or a new build number of a wheel, to replace it. |
 | `reindex_running` | **Reindex running.** A rebuild of the repository's derived metadata is queued or running; the detail names the job. |

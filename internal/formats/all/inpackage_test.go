@@ -112,6 +112,11 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 			inside: []string{"gems/rack-3.2.9.gem", "gems/nokogiri-1.19.7-x86_64-linux-gnu.gem", "gems/rack-3.2.9.gem.attestations.json"},
 			taken:  []string{"gems/**", "info/rack", "info/**", "versions", "specs.4.8.gz", "**"},
 		},
+		// An archive lies below packages/<name>/versions/; a package's listing is its document (formats/pub.md R-PUB-002).
+		"pub": {
+			inside: []string{"packages/http/versions/1.2.0.tar.gz", "packages/http/versions/2.0.0-beta.1+build.7.tar.gz"},
+			taken:  []string{"packages/http/versions/**", "packages/http/**", "packages/**", "api/packages/http", "api/packages/**", "**"},
+		},
 	}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
@@ -146,7 +151,7 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 // (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
 // definitions; every other format with package names has a document per package and takes path patterns as before.
 func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
-	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false, "apk": true, "conda": true, "rpm": true, "cargo": false, "composer": false, "rubygems": false}
+	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false, "apk": true, "conda": true, "rpm": true, "cargo": false, "composer": false, "rubygems": false, "pub": false}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
 		want, ok := without[string(e.ID)]

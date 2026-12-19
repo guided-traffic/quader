@@ -47,6 +47,9 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"composer": {runtimeeol.ProductPHP},
 		// required_ruby_version of the specifications of the version's files (formats/rubygems.md R-GEMS-025, Q-GEMS-28)
 		"rubygems": {runtimeeol.ProductRuby},
+		// environment.sdk and environment.flutter constrain the SDK a consumer builds with; the package ships no runtime (formats/pub.md
+		// R-PUB-021, Q-PUB-28)
+		"pub": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

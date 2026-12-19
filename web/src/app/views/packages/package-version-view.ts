@@ -230,6 +230,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   composer: true,
   // A dependency names a gem, which a RubyGems repository holds by its name as written (formats/rubygems.md R-GEMS-003).
   rubygems: true,
+  // A dependency names a package, which a pub repository holds by its name as written (formats/pub.md R-PUB-003).
+  pub: true,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -751,6 +753,9 @@ export class PackageVersionView {
         return cargoDependencies(m);
       case 'rubygems':
         return rubygemsDependencies(m);
+      case 'pub':
+        // A version's dependencies come with the format's view data (formats/pub.md R-PUB-021, package PUB-8).
+        return [];
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -808,6 +813,8 @@ export class PackageVersionView {
         return terraformFacts(d.metadata);
       case 'pypi':
         return pypiFacts(d.metadata);
+      // The pubspec's facts come with the format's view data (formats/pub.md R-PUB-008, package PUB-8).
+      case 'pub':
       case 'generic':
       case 'clamav':
       case 'huggingface':

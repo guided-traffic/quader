@@ -20285,10 +20285,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-37 questions on [spec/formats/pub.md](spec/formats/pub.md).
+40 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 37 questions</summary>
+<summary>Q-PUB: 40 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20329,6 +20329,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-35](spec/formats/pub.md#q-pub-35--a-nodes-tag-is-read-from-the-source-where-the-yaml-module-and-yaml-313-differ-the-pubspec-is-refused) | A node's tag is read from the source; where the YAML module and yaml 3.1.3 differ, the pubspec is refused | Decided by the development agent on 2026-12-19 | (a) The tag read at the node's line and column by yaml 3.1.3's scanner rules; a tag it ends elsewhere, a `%TAG` handle and an escaped tag refused; the JSON bounded at 1 MiB, as aliases repeat what they stand for | — |
 | [Q-PUB-36](spec/formats/pub.md#q-pub-36--a-path-the-client-on-windows-reads-as-another-is-refused-and-so-is-every-hard-link) | A path the client on Windows reads as another is refused, and so is every hard link | Decided by the development agent on 2026-12-19 | (a) A name with `\` or `:` refused; a symbolic link inside the package kept; a hard link and a device refused, as `untrusted` does | — |
 | [Q-PUB-37](spec/formats/pub.md#q-pub-37--quaders-bounds-on-a-version-and-a-constraint) | Quader's bounds on a version and a constraint | Decided by the development agent on 2026-12-19 | (a) A version of at most 128 bytes, a constraint of at most 1,024, as Cargo's | — |
+| [Q-PUB-38](spec/formats/pub.md#q-pub-38--a-name-or-a-version-the-pubspec-names-is-refused-as-in-a-path-an-archive-that-does-not-read-is-422) | A name or a version the pubspec names is refused as in a path; an archive that does not read is 422 | Decided by the development agent on 2026-12-19 | (a) The leaves' `400` and code wherever a name, a version or a constraint is met, the pubspec of an upload included; `422` only for an archive the reader cannot read | — |
+| [Q-PUB-39](spec/formats/pub.md#q-pub-39--the-listing-is-one-route-of-the-kind-metadata-for-every-class) | The listing is one route of the kind `Metadata` for every class | Decided by the development agent on 2026-12-19 | (a) One route `pub.listing.get` of the kind `Metadata`; a local's handler renders the rows | — |
+| [Q-PUB-40](spec/formats/pub.md#q-pub-40--the-listings-etag-is-the-sha-256-of-the-bytes-served) | The listing's `ETag` is the SHA-256 of the bytes served | Decided by the development agent on 2026-12-19 | (a) The SHA-256 of the rendered bytes | — |
 
 </details>
 

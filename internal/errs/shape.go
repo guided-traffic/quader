@@ -3,6 +3,7 @@ package errs
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"mime"
@@ -21,7 +22,8 @@ type Shaped struct {
 // ReadShape reads an error answer as a client of the shape reads it: the media type of contentType and the members of the body
 // the shape's clients print (R-BAS-095's table). It returns an error that names what is missing when the answer is not of the
 // shape. The Bastion's own renderer and every format's WriteError are held to it (the engine's tests and kit check 19), so that
-// the refusals of a Bastion and of the main installation's backstop read alike.
+// the refusals of a Bastion and of the main installation's backstop read alike. The shape pub has two forms, as its client reads two:
+// the JSON of the API and the XML document of a refused upload (PubUploadContentType).
 func ReadShape[S ~string](declared S, contentType string, body []byte) (Shaped, error) {
 	shape := iface.ErrorShape(declared)
 	media, _, err := mime.ParseMediaType(contentType)
@@ -39,6 +41,9 @@ func ReadShape[S ~string](declared S, contentType string, body []byte) (Shaped, 
 	case iface.ErrorShapeNPM, iface.ErrorShapeDistribution, iface.ErrorShapeGalaxy:
 	default:
 		return Shaped{}, fmt.Errorf("%q is none of the six error shapes", shape)
+	}
+	if shape == iface.ErrorShapePub && media == PubUploadContentType {
+		return readPubUpload(body)
 	}
 	if media != want {
 		return Shaped{}, fmt.Errorf("the Content-Type is %s, the shape %s is %s", media, shape, want)
@@ -127,6 +132,25 @@ func readPub(body []byte) (Shaped, error) {
 		return Shaped{}, errors.New(`the body has no object "error" with a message, which dart pub prints`)
 	}
 	return Shaped{Code: p.Error.Code, Detail: p.Error.Message}, nil
+}
+
+// PubUploadContentType is the media type of the second form of the shape pub: the error document of a storage service, the only body
+// dart pub prints of a refusal of the upload's POST (formats/pub.md R-PUB-005). Only the format renders it; a Bastion refuses the upload
+// with a 403 whose challenge the client prints before any body.
+const PubUploadContentType = "application/xml"
+
+// readPubUpload reads the shape pub's second form: <Error><Code>…</Code><Message>…</Message></Error>, whose Code and Message dart pub
+// prints of a refusal of the upload (formats/pub.md R-PUB-005).
+func readPubUpload(body []byte) (Shaped, error) {
+	var x struct {
+		XMLName xml.Name `xml:"Error"`
+		Code    string   `xml:"Code"`
+		Message string   `xml:"Message"`
+	}
+	if !bytes.Contains(body, []byte("<?xml")) || xml.Unmarshal(body, &x) != nil || x.Message == "" {
+		return Shaped{}, errors.New(`the body is no XML document <Error> with a <Message>, which dart pub prints of a refused upload`)
+	}
+	return Shaped{Code: x.Code, Detail: x.Message}, nil
 }
 
 // PubChallenge is the WWW-Authenticate value of the error shape pub on a 401 and a 403 (formats/pub.md R-PUB-005, R-PUB-023):

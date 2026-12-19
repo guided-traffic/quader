@@ -81,6 +81,8 @@ var (
 		// The versions a Composer remote stored and the abandoned marks its upstream's documents state (formats/composer.md R-COMPOSER-012,
 		// R-COMPOSER-016, migration 00316).
 		"composer_abandoned", "composer_versions",
+		// The packages of a pub repository; their versions cascade from them (formats/pub.md R-PUB-007, migration 00319).
+		"pub_packages",
 	}
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).

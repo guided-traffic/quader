@@ -118,6 +118,10 @@ export function notScannedText(format: string | null | undefined): string {
       // A Composer version is matched against OSV's Packagist once the format declares it (formats/composer.md R-COMPOSER-026, package
       // COMPOSER-6): until then the sentence below.
       break;
+    case 'pub':
+      // A pub version is matched against OSV's Pub once the format declares it (formats/pub.md R-PUB-021, package PUB-8): until then the
+      // sentence below.
+      break;
     case 'rubygems':
       // A gem version is matched against OSV's RubyGems (formats/rubygems.md R-GEMS-025): the sentence below stands only where the
       // installation does not import it.

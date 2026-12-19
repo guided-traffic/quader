@@ -122,6 +122,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'bundler', label: 'Bundler', tab: 'Bundler' },
     { id: 'gem', label: 'RubyGems (gem)', tab: 'gem' },
   ],
+  // dart, flutter and curl come with their snippets (formats/pub.md R-PUB-024, R-PUB-025, package PUB-10).
+  pub: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

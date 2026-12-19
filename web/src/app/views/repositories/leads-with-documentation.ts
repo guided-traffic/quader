@@ -30,6 +30,8 @@ const LEADS_WITH_DOCUMENTATION: Readonly<Record<FormatName, boolean>> = {
   cargo: false,
   composer: false,
   rubygems: false,
+  // The README a version's page shows first comes with the format's screens (formats/pub.md R-PUB-026, package PUB-10).
+  pub: false,
 };
 
 /** Whether the packages of `format` lead with their documentation (R-UI-218): the routes and the links ask it without a shape. */

@@ -1,8 +1,9 @@
 # Dart and Flutter pub repositories
 
 Status: specified on 2026-12-19, the owner's order of the same day (after every other task, at low priority, the second of three new
-formats); of it, the Bastion's error shape (R-PUB-023, PUB-1), the leaves of names and versions (R-PUB-003, PUB-2) and the readers of
-an archive (R-PUB-004, PUB-3) are built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that
+formats); of it, the Bastion's error shape (R-PUB-023, PUB-1), the leaves of names and versions (R-PUB-003, PUB-2), the readers of
+an archive (R-PUB-004, PUB-3) and the class `local` with its listing, archives, errors and credentials and the three requests of a publish
+(PUB-4) are built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that
 builds it (`PUB-<n>`); one package changes the platform (PUB-1, a sixth error shape of the Bastion's own answers), and the plan's table
 says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
@@ -79,7 +80,12 @@ request and answered as this page specifies; [I] inferred, proven by the test th
 ### R-PUB-001 · The pub format and its descriptor
 Priority: **P2** · Covers: PKG-PUB-001
 
-Status: **Not built** (packages PUB-4 to PUB-9).
+Status: **Partly built** (PUB-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
+`patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
+facts and the data port, [format.go](../../../internal/formats/pub/format.go), the kit `TestR_PUB_001_Conformance`; the classes `remote`
+and `virtual` with the preset, the probe path, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`
+and `Probes` join with the remote's and the virtual's adapters, as `Register` refuses a class whose adapter the format does not return
+(PUB-6, PUB-7, PUB-9); the clients with their snippets (PUB-10); the capabilities of the list below with their packages).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -122,14 +128,17 @@ Acceptance criteria:
 ### R-PUB-002 · The hosted URL and the routes below it
 Priority: **P2** · Covers: PKG-PUB-002
 
-Status: **Not built** (packages PUB-4, PUB-5, PUB-8).
+Status: **Partly built** (PUB-4: every route of the table, [routes.go](../../../internal/formats/pub/routes.go), each with its own matcher,
+the read routes on every class the descriptor lists and the three of a publish on the class `local`; `pub.archive.get` declares
+`ClientDigest.Checks` (R-STOR-071); integration `publocal`; PUB-8: the advisories; PUB-9: the class `virtual` on the three of a publish).
+*Changed on 2026-12-19 by PUB-4: the listing is one route of the kind `Metadata` for every class (Q-PUB-39).*
 
 A repository's hosted URL is `<repo>` = `<base>/api/pub/<p>/<r>/`, one URL for reads and publishing in every class (Q-PUB-2). The
 routes below it, mounted by the dispatcher as every format's (R-ARCH-005):
 
 | Method and path below `<repo>` | Route | Classes | Kind | Answer |
 |---|---|---|---|---|
-| `GET`, `HEAD` `api/packages/<name>` | `pub.listing.get` | all | `Computed` (local, virtual), `Metadata` (remote) | R-PUB-007, R-PUB-015, R-PUB-018 |
+| `GET`, `HEAD` `api/packages/<name>` | `pub.listing.get` | all | `Metadata` (Q-PUB-39) | R-PUB-007, R-PUB-015, R-PUB-018 |
 | `GET`, `HEAD` `api/packages/<name>/advisories` | `pub.advisories.get` | all | `Computed` | R-PUB-020 |
 | `GET`, `HEAD` `api/packages/<name>/versions/<version>` | `pub.version.get` | all | `Computed` from the listing | R-PUB-008 |
 | `GET`, `HEAD` `packages/<name>/versions/<version>.tar.gz` | `pub.archive.get` | all | `Download` | R-PUB-008 |
@@ -161,7 +170,11 @@ Priority: **P2** · Covers: PKG-PUB-015
 
 Status: **Partly built** (PUB-2: the grammar, [names.go](../../../internal/formats/pub/names/names.go),
 [version.go](../../../internal/formats/pub/pubver/version.go), [constraint.go](../../../internal/formats/pub/pubver/constraint.go), unit
-`TestR_PUB_003_*`; the `409` of a second spelling and of an equal version is PUB-4's and PUB-5's).
+`TestR_PUB_003_*`; PUB-4: the `409` of a second spelling and of an equal version, `admissible` of
+[publish.go](../../../internal/formats/pub/publish.go) and the package's row locked by its folded name in
+[hooks.go](../../../internal/formats/pub/hooks.go), `latest` by [listing.go](../../../internal/formats/pub/listing.go), unit
+`TestR_PUB_003_ASecondSpellingOfANameIs409`, `TestR_PUB_010_AVersionIsPublishedOnce`, `TestR_PUB_007_LatestIsThePrimaryVersionNotRetracted`;
+the deploy by path is PUB-5's).
 
 Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `internal/formats/pub/pubver` (Q-PUB-6). Each refusal is
 `400` with its code: `pub_invalid_name`, `pub_invalid_version`, `pub_invalid_constraint`.
@@ -170,7 +183,7 @@ Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `inter
   (`reservedWords` of `utils.dart`, which leaves `async`, `base`, `dynamic`, `extension`, `factory`, `get` and a few more allowed), at most
   64 characters (Quader's bound; pub has none [V-doc]). A name is its identity as written: the client asks `api/packages/<name>` and matches
   advisories with the exact spelling [V-doc]. **A local holds one spelling per name ignoring case**: a publish of `Acme_core` to a
-  repository holding `acme_core` answers `409`. Upper case is accepted, as the client only warns about it.
+  repository holding `acme_core` answers `409` `pub_name_taken`. Upper case is accepted, as the client only warns about it.
 - **Versions** follow pub_semver 2.2.0 [V-doc]: `<major>.<minor>.<patch>`, then `-<pre-release>` and `+<build>`, each a dot-separated list
   of identifiers; an identifier Dart's `int.tryParse` reads (`01`, `0x10`, `-1`) is a number. Ordering: the three numbers; a pre-release
   below its release; pre-release lists compared item by item, numbers below strings; a version with build metadata **above** the same
@@ -182,7 +195,7 @@ Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `inter
   a pre-release of the same version. At most 1,024 bytes (Q-PUB-37). They are read for exposure ranges (R-PUB-022) and dependencies
   (R-PUB-021).
 - **The latest version** (`latest` of a listing) is `Version.primary` over the versions not retracted: the highest release, else the
-  highest pre-release.
+  highest pre-release; where every version is retracted, over all of them, so that a listing always names a `latest`.
 
 Acceptance criteria:
 
@@ -198,7 +211,9 @@ Status: **Built** (PUB-3: the readers, their bounds and the pubspec's JSON, [arc
 [tags.go](../../../internal/formats/pub/pubspec/tags.go), [dart.go](../../../internal/formats/pub/pubspec/dart.go), the scan of
 [yamlscan.go](../../../internal/formats/yamlscan/yamlscan.go), `422
 pub_invalid_archive`, unit `TestR_PUB_004_*`; the publish, the deploy, the upload and the remote's fill call `archive.Read` and check the
-identity by R-PUB-003 from PUB-4, PUB-5 and PUB-6).
+identity by R-PUB-003 from PUB-4, PUB-5 and PUB-6; PUB-4: the upload, `read` of
+[publish.go](../../../internal/formats/pub/publish.go), `Inspect` of [format.go](../../../internal/formats/pub/format.go), the README, the
+CHANGELOG and the license file kept in the version's row).
 
 An archive is read once, at its commit (a publish, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
 
@@ -256,8 +271,12 @@ Acceptance criteria:
 ### R-PUB-005 · Errors: JSON, the Bearer challenge and the upload's XML
 Priority: **P2** · Covers: PKG-PUB-003
 
-Status: **Not built** (package PUB-4). PUB-1 built what the format's `WriteError` shares with the Bastion's shape `pub` (R-PUB-023):
-the challenge `errs.PubChallenge` and the reader of the body, `errs.ReadShape`, which kit check 19 holds `WriteError` to.
+Status: **Built** (PUB-4: `WriteError` of [errors.go](../../../internal/formats/pub/errors.go), the `406` of `negotiated`, the Bastion's
+facts in [bastion.go](../../../internal/formats/pub/bastion.go), the upload's XML read by `errs.ReadShape` beside the JSON
+([shape.go](../../../internal/errs/shape.go)), so that kit check 27 reads a refused upload; unit
+`TestR_PUB_005_ErrorsAreThePubJSONWithTheChallenge`, `TestR_PUB_005_AnotherVersionOfTheAPIIs406`; integration `publocal`). PUB-1 built
+what the format's `WriteError` shares with the Bastion's shape `pub` (R-PUB-023): the challenge `errs.PubChallenge` and the reader of the
+body, `errs.ReadShape`, which kit check 19 holds `WriteError` to.
 
 The format's `WriteError` renders every refusal in the form the client prints (Q-PUB-10):
 
@@ -267,7 +286,8 @@ The format's `WriteError` renders every refusal in the form the client prints (Q
 - **`401` and `403`** carry `WWW-Authenticate: Bearer realm="pub", message="<sentence>"` with the same sentence, the only text the client
   prints of either [V-run]; the sentence is one line of ASCII, `"` and `\` escaped. `401` is answered only to a request without a
   credential or with one Quader refuses, since the client deletes the token on a `401` [V-doc]; a valid token without the permission is
-  `403`. The sentence of a `401` names `dart pub token add <repo>` and the token page of the person's settings (`ui/user-settings/tokens`);
+  `403` where the repository shows its existence, and `404` where it hides it, as every format answers (R-AUTHZ-016, the default of
+  `authz.hide_existence`). A `403` of the dispatcher's check of a route's action names `deploy` at the three requests of a publish. The sentence of a `401` names `dart pub token add <repo>` and the token page of the person's settings (`ui/user-settings/tokens`);
   of a `403` the missing permission and the repository.
 - **The upload's `POST`** answers a refusal with `<?xml version="1.0" encoding="UTF-8"?><Error><Code><code></Code><Message><sentence></Message></Error>`,
   `application/xml`, the only body the client prints there [V-doc, V-run]; `<` and `&` do not occur in a sentence. A `401` or `403` of the
@@ -275,7 +295,11 @@ The format's `WriteError` renders every refusal in the form the client prints (Q
 - **Other statuses** on reads (`404`, `409`, `5xx`) carry the JSON body; the client prints the status line [V-doc]. The malware gate's and
   the vulnerability block's refusals are `403` with their sentence in the challenge (R-MAL-016's row).
 - **The API version.** A request whose `Accept` names `application/vnd.pub.v<n>+json` with `n` other than 2, and no other type the
-  route serves, answers `406` (Q-PUB-3); no `Accept`, `*/*` and `application/json` take version 2.
+  route serves, answers `406` with the code `not_acceptable` and `Vary: Accept` (Q-PUB-3); no `Accept`, `*/*` and `application/json` take
+  version 2. The archive's route serves bytes and negotiates nothing.
+- **The statuses of an upload's content** (Q-PUB-38): a name, a version or a constraint R-PUB-003 refuses is `400` with its code
+  (`pub_invalid_name`, `pub_invalid_version`, `pub_invalid_constraint`) wherever it is met, in a path or in the pubspec of an upload; an
+  archive R-PUB-004 cannot read is `422` `pub_invalid_archive`; a form Quader does not read `400` `pub_invalid_upload`.
 
 Acceptance criteria:
 
@@ -286,7 +310,8 @@ Acceptance criteria:
 ### R-PUB-006 · Credentials: the Bearer token and anonymous reads
 Priority: **P2** · Covers: PKG-PUB-011
 
-Status: **Not built** (package PUB-4).
+Status: **Built** (PUB-4: no route declares a scheme of its own, so the authentication stage reads `Bearer` on every one; the three
+requests of a publish decide `deploy`, [publish.go](../../../internal/formats/pub/publish.go); integration `publocal`).
 
 - The client sends a Quader token as `Authorization: Bearer <token>`, which every route reads (R-AUTH-001) [V]; a Quader token
   (`qdr_pat_`, `qdr_sat_`, `qdr_cit_` and Base62) is within the client's alphabet [V]. No route declares another scheme.
@@ -306,7 +331,13 @@ Acceptance criteria:
 ### R-PUB-007 · The listing of a local repository
 Priority: **P2** · Covers: PKG-PUB-004, PKG-PUB-013, PKG-PUB-016
 
-Status: **Not built** (package PUB-4).
+Status: **Built** (PUB-4: [listing.go](../../../internal/formats/pub/listing.go), [handlers_local.go](../../../internal/formats/pub/handlers_local.go),
+every list through [filter.go](../../../internal/formats/pub/filter.go), the rows of
+[00319_pub.sql](../../../internal/meta/postgres/migrations/00319_pub.sql) through the data port
+[store.go](../../../internal/formatdata/pub/store.go); unit `TestR_PUB_007_*`; integration `publocal`, with the retraction and the
+discontinuation written to the rows until PUB-5 writes them; a version the caller may not read is left out in the unit test over the
+test host, as no rule hides one version of a local pub repository before the format's exposure (PUB-8)). *Changed on 2026-12-19 by
+PUB-4: the `ETag` is the SHA-256 of the bytes served (Q-PUB-40).*
 
 `api/packages/<name>` of a local repository is rendered per request from the format's rows (Q-PUB-14), read-your-writes (R-ARCH-012):
 
@@ -327,8 +358,9 @@ Status: **Not built** (package PUB-4).
   `retracted` on every version; `published` is the commit's time, which pub.dev also writes and the client ignores [V-live, V-doc].
 - `versions` lists every version the caller may read (R-AUTHZ-008), ordered by pub's order (R-PUB-003); `latest` is R-PUB-003's latest.
   A package without a version the caller may read answers `404`.
-- `Content-Type: application/vnd.pub.v2+json`; an `ETag` of the package's revision and the advisory state, `If-None-Match` answered
-  `304` [V-run: the client sends it]; `Cache-Control: no-cache` for a repository that needs a credential, `public, max-age=60` for a
+- `Content-Type: application/vnd.pub.v2+json`; a strong `ETag`, the SHA-256 of the bytes served, which changes with the package's
+  revision, the advisory state, the caller's view and the address the listing names (Q-PUB-40), `If-None-Match` answered `304` [V-run:
+  the client sends it]; `Vary: Accept`; `Cache-Control: no-cache` for a repository that needs a credential, `public, max-age=60` for a
   public one.
 - **Nothing to recalculate** (PKG-PUB-016): the listing is the rows, so R-REPO-016's operation answers `405` for the format.
 - **The storage layout** (PKG-PUB-013): each archive is stored at its route path `packages/<name>/versions/<version>.tar.gz`; the format's
@@ -342,7 +374,9 @@ Acceptance criteria:
 ### R-PUB-008 · The archive and the deprecated per-version endpoints
 Priority: **P2** · Covers: PKG-PUB-005, PKG-PUB-009
 
-Status: **Not built** (package PUB-4).
+Status: **Built** (PUB-4: [archive_route.go](../../../internal/formats/pub/archive_route.go) through `Items().Serve`, immutable;
+[version.go](../../../internal/formats/pub/version.go), the version's object cut from the listing the caller reads, with its `ETag`; unit
+`TestR_PUB_008_AVersionsDocumentIsItsObjectOfTheListing`; integration `publocal`).
 
 - `packages/<name>/versions/<version>.tar.gz` serves the stored archive with `Range`, an `ETag`, `Repr-Digest` (R-STOR-012) and
   `Content-Type: application/octet-stream`; a signed link may serve it (R-PUB-002). A retracted version's archive is served: a lockfile
@@ -357,7 +391,10 @@ Acceptance criteria:
 ### R-PUB-009 · Publishing: new, upload, finalize
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Not built** (package PUB-5).
+Status: **Partly built** (PUB-4: the three requests, [publish.go](../../../internal/formats/pub/publish.go), the commit's rows in
+[hooks.go](../../../internal/formats/pub/hooks.go), as the acceptance of R-PUB-005 to R-PUB-008 publishes through them; integration
+`publocal`: a publish, its finalize and the `403` of each request without `deploy`; PUB-5: the integration cases of every refusal and the
+repeat as `dart pub publish` sends them, the deploy by path and the screen's upload).
 
 `dart pub publish` and `flutter pub publish` send three requests [V-doc, V-run]; the upload does the work and the finalize confirms it
 (Q-PUB-8):
@@ -386,11 +423,14 @@ Acceptance criteria:
 ### R-PUB-010 · A version is published once
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Not built** (package PUB-5).
+Status: **Partly built** (PUB-4: the rule at the upload, `admissible` of [publish.go](../../../internal/formats/pub/publish.go), checked
+again in `OnCommit` of [hooks.go](../../../internal/formats/pub/hooks.go): a repeat, other bytes, an equal version, a version in the trash,
+a tombstone younger and older than 90 days, unit `TestR_PUB_010_AVersionIsPublishedOnce` over the test host; PUB-5: the delete that writes
+the tombstone, the integration cases).
 
 - A version, once published, keeps its bytes: the same archive again (the same SHA-256) answers as a first publish; other bytes `409`
-  `version_exists` ("<name> <version> is already published in <p>/<r> with other content; publish a new version."). Two texts equal under
-  pub's equality are one version (R-PUB-003).
+  `pub_version_exists` ("<name> <version> is already published in <p>/<r> with other content; publish a new version."), a version in the
+  trash `409` with the same code, which names its restore. Two texts equal under pub's equality are one version (R-PUB-003).
 - After a delete (R-PUB-013) the same version may return with the same bytes; a tombstone keeps the deleted archive's SHA-256 for 90 days,
   and other bytes are `409` until it expires (Q-PUB-9): every `pubspec.lock` names the SHA-256 [V-doc].
 
@@ -792,8 +832,8 @@ Made in this change: the preset's row in R-REPO-062's table ([repositories-and-p
 ([signatures.md](../signatures.md)); the ecosystem `Pub` named in R-VULN-003 as specified, not built
 ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that
 build the format (the plan's checklist): R-BAS-095's shape table and the interface version, the error shapes of R-BAS-058 (PUB-1, with
-its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-REPO-016's formats (PUB-4); R-MAL-016's row, R-SIG-044's row,
-R-STOR-071's row (PUB-5); R-REPO-079's row (PUB-6); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (PUB-7);
+its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-REPO-016's formats, R-STOR-071's row (PUB-4); R-MAL-016's row,
+R-SIG-044's row (PUB-5); R-REPO-079's row (PUB-6); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (PUB-7);
 R-VULN-003's ecosystems as built and its acceptance list, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010,
 R-EP-018's formats and the runtimes table of api-and-ui.md (PUB-8).
 
@@ -1353,6 +1393,50 @@ constraint is read from every pubspec's dependencies and from an exposure rule.
 | (b) No bound but the pubspec's 256 KiB | As pub | A version of kilobytes in a path, a key and every listing |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-003.
+
+### Q-PUB-38 · A name or a version the pubspec names is refused as in a path; an archive that does not read is 422
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: the leaves refuse a name, a version and a constraint with `400` and their codes (R-PUB-003), the archive's reader with `422`
+`pub_invalid_archive` (R-PUB-004); R-PUB-005 and R-PUB-009 named no status for a bad name in an upload. The client prints the message of
+either status and no more [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The leaves' `400` and code wherever a name, a version or a constraint is met, the pubspec of an upload included; `422` only for an archive the reader cannot read (chosen) | One code page per rule, whatever carried the text; the status says whether the archive was read at all | A `400` for a request whose syntax was fine and whose content named the fault |
+| (b) Every fault found inside an archive `422`, the name's included | The status says "the content" | `pub_invalid_name` with two statuses, or a second code for one rule |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-005.
+
+### Q-PUB-39 · The listing is one route of the kind `Metadata` for every class
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: R-PUB-002 named the listing `Computed` on a local and a virtual repository and `Metadata` on a remote. A route has one kind;
+`Metadata` is what the engine serves through a remote's adapter, and Cargo's index file, rendered from rows on a local repository, is one
+`Metadata` route for every class ([formats/cargo.md](cargo.md) R-CARGO-002).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One route `pub.listing.get` of the kind `Metadata`; a local's handler renders the rows (chosen) | One route name in the limits, the Bastion and the logs; the remote's adapter needs no handler of its own (PUB-6) | A local's listing counts as metadata in the limits of R-LIM-036 |
+| (b) Two routes of one path, `Computed` and `Metadata`, told apart by the class | The kinds of R-PUB-002's table | Two names for what the client asks with one request; a match by class the dispatcher does not make |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-002.
+
+### Q-PUB-40 · The listing's `ETag` is the SHA-256 of the bytes served
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: R-PUB-007 named an `ETag` of the package's revision and the advisory state. The bytes a caller is served also depend on what
+the caller may read and on the endpoint's address in `archive_url`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The SHA-256 of the rendered bytes (chosen) | Two callers with two views never share a tag; any change of the bytes changes it, whatever caused it | The listing is rendered before a `304` |
+| (b) The revision and the advisory state | A `304` without the render | A caller who may read fewer versions, or reads through another endpoint, is told `304` for bytes it was not served |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-007, R-PUB-008.
 
 ## What this does not cover
 

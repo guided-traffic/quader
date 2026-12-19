@@ -3835,6 +3835,7 @@ const (
 	FormatNameNuget       FormatName = "nuget"
 	FormatNameOci         FormatName = "oci"
 	FormatNameOllama      FormatName = "ollama"
+	FormatNamePub         FormatName = "pub"
 	FormatNamePypi        FormatName = "pypi"
 	FormatNameRpm         FormatName = "rpm"
 	FormatNameRubygems    FormatName = "rubygems"
@@ -3875,6 +3876,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameOci:
 		return true
 	case FormatNameOllama:
+		return true
+	case FormatNamePub:
 		return true
 	case FormatNamePypi:
 		return true
@@ -4635,6 +4638,7 @@ const (
 	LocalFormatNameNuget       LocalFormatName = "nuget"
 	LocalFormatNameOci         LocalFormatName = "oci"
 	LocalFormatNameOllama      LocalFormatName = "ollama"
+	LocalFormatNamePub         LocalFormatName = "pub"
 	LocalFormatNamePypi        LocalFormatName = "pypi"
 	LocalFormatNameRpm         LocalFormatName = "rpm"
 	LocalFormatNameRubygems    LocalFormatName = "rubygems"
@@ -4673,6 +4677,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameOci:
 		return true
 	case LocalFormatNameOllama:
+		return true
+	case LocalFormatNamePub:
 		return true
 	case LocalFormatNamePypi:
 		return true

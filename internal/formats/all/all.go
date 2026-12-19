@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/formats/ollama"
+	"github.com/guided-traffic/quader/internal/formats/pub"
 	"github.com/guided-traffic/quader/internal/formats/pypi"
 	"github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/formats/rubygems"
@@ -50,4 +51,5 @@ func init() {
 	formats.Register(cargo.New())
 	formats.Register(composer.New())
 	formats.Register(rubygems.New())
+	formats.Register(pub.New())
 }

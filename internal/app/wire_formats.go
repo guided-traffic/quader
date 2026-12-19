@@ -34,6 +34,7 @@ import (
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
+	pubdata "github.com/guided-traffic/quader/internal/formatdata/pub"
 	pypidata "github.com/guided-traffic/quader/internal/formatdata/pypi"
 	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
@@ -56,6 +57,7 @@ import (
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
+	pubformat "github.com/guided-traffic/quader/internal/formats/pub"
 	pypiformat "github.com/guided-traffic/quader/internal/formats/pypi"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
@@ -345,6 +347,9 @@ var _ composerformat.Store = (*composerdata.Store)(nil)
 // The same for the RubyGems data port.
 var _ rubygemsformat.Store = (*rubygemsdata.Store)(nil)
 
+// The same for the pub data port.
+var _ pubformat.Store = (*pubdata.Store)(nil)
+
 // The same for the RPM data port, the keys the key files serve and the generations an endpoint with exposure rules filters.
 var (
 	_ rpmformat.Store        = (*rpmdata.Store)(nil)
@@ -606,7 +611,14 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 	if err != nil {
 		return nil, fmt.Errorf("formats: rubygems data port: %w", err)
 	}
-	return map[formats.ID]any{mavenformat.ID: maven, cargoformat.ID: cargo, composerformat.ID: composer, rubygemsformat.ID: rubygems}, nil
+	// A publish is recorded as package.published in its transaction (formats/pub.md R-PUB-009).
+	pub, err := pubdata.New(pubdata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	if err != nil {
+		return nil, fmt.Errorf("formats: pub data port: %w", err)
+	}
+	return map[formats.ID]any{
+		mavenformat.ID: maven, cargoformat.ID: cargo, composerformat.ID: composer, rubygemsformat.ID: rubygems, pubformat.ID: pub,
+	}, nil
 }
 
 // bindFormatPorts binds the ports and checks them against the formats: a format that

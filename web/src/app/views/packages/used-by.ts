@@ -54,6 +54,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   composer: 'Composer',
   // Bundler's requirements decide a gem's dependents (formats/rubygems.md R-GEMS-025).
   rubygems: 'Bundler',
+  // dart pub's constraints decide a package's dependents (formats/pub.md R-PUB-003).
+  pub: 'dart pub',
 };
 
 /**

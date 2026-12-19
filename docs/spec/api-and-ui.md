@@ -2230,6 +2230,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchAnyFile` | RPM | the package file of every root linked to the version, each the whole version for its architecture ([formats/rpm.md](formats/rpm.md) R-RPM-002) | `repomd.xml` and the metadata files, the key files |
   | `FetchLeadFile` | Cargo | the `.crate` ([formats/cargo.md](formats/cargo.md) R-CARGO-001) | `config.json`, the index files, the search |
   | `FetchLeadFile` | Composer | the archive `<vendor>/<package>/<version>.zip` ([formats/composer.md](formats/composer.md) R-COMPOSER-001) | `packages.json`, the metadata documents |
+  | `FetchLeadFile` | pub | the archive `packages/<name>/versions/<version>.tar.gz` ([formats/pub.md](formats/pub.md) R-PUB-001) | the listing, a version's document, the advisories |
   | `FetchAnyFile` | RubyGems | the `.gem` of every platform linked to the version ([formats/rubygems.md](formats/rubygems.md) R-GEMS-001, Q-GEMS-37) | `versions`, `info`, `names`, the specs files, the `.rz`, the attestations kept beside a `.gem` |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 

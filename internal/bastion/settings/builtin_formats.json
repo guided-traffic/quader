@@ -228,6 +228,17 @@
     "matrixParameters": false
   },
   {
+    "id": "pub",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "pub",
+    "readWithBody": [],
+    "matrixParameters": false
+  },
+  {
     "id": "pypi",
     "registryRoot": false,
     "replayHeaders": [],

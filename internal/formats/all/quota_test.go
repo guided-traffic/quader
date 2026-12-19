@@ -30,6 +30,9 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		"composer": 507,
 		// One line of text; gem push prints the body, Bundler its own words for the status (formats/rubygems.md R-GEMS-007)
 		"rubygems": 507,
+		// {"error": {"code", "message"}}; dart pub prints the message (formats/pub.md R-PUB-005); R-PUB-021 moves the refusal of a
+		// publish to 403 with the sentence in the challenge (package PUB-8)
+		"pub": 507,
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

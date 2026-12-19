@@ -13,7 +13,7 @@ import type { Screen } from './screens';
  */
 
 /** The formats the render set knows, by their IDs: every format internal/formats/all registers (a workflow test holds the list). */
-export const FORMATS = ['ansible', 'apk', 'cargo', 'clamav', 'composer', 'conda', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pypi', 'rpm', 'rubygems', 'terraform'] as const;
+export const FORMATS = ['ansible', 'apk', 'cargo', 'clamav', 'composer', 'conda', 'deb', 'generic', 'go', 'helm', 'huggingface', 'maven', 'npm', 'nuget', 'oci', 'ollama', 'pub', 'pypi', 'rpm', 'rubygems', 'terraform'] as const;
 export type Format = (typeof FORMATS)[number];
 
 /** The most pairs of screen and kind of user a format's budget may name: its push cost is this constant, whatever its screens are. */
@@ -119,6 +119,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
   ollama: ['new-ollama-remote', 'setup-ollama-local', 'repository-ollama-remote-details', 'package-ollama-versions', 'package-version-ollama', 'profile-ollama-keys'],
+  // No screen of its own yet: the walks of its screens come with them (formats/pub.md R-PUB-026, package PUB-10).
+  pub: [],
   pypi: [
     'new-pypi-local',
     'new-pypi-remote',

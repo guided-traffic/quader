@@ -2128,6 +2128,47 @@ type ProxyOfflineSwitch struct {
 	UpdatedBy pgtype.UUID
 }
 
+type PubPackage struct {
+	RepoID         int64
+	NameFold       string
+	Name           string
+	Discontinued   bool
+	ReplacedBy     string
+	DiscontinuedAt pgtype.Timestamptz
+	ChangedAt      pgtype.Timestamptz
+}
+
+type PubVersion struct {
+	RepoID        int64
+	NameFold      string
+	VersionCanon  string
+	Version       string
+	SortKey       []byte
+	Sha256        []byte
+	Size          int64
+	Pubspec       string
+	Sdk           string
+	Flutter       string
+	ReadmeName    string
+	Readme        []byte
+	ReadmeSize    int64
+	ReadmeCut     bool
+	ChangelogName string
+	Changelog     []byte
+	ChangelogSize int64
+	ChangelogCut  bool
+	LicenseName   string
+	License       []byte
+	LicenseSize   int64
+	LicenseCut    bool
+	Retracted     bool
+	RetractReason string
+	PublishedAt   pgtype.Timestamptz
+	ChangedAt     pgtype.Timestamptz
+	State         string
+	RemovedAt     pgtype.Timestamptz
+}
+
 type PypiFile struct {
 	RepoID             int64
 	Project            string
