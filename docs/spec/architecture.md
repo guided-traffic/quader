@@ -3251,7 +3251,7 @@ type (
 
 const (
 	ViewSummary ViewFields = 1 << iota // description, keywords, the deprecation and whether the version is unlisted
-	ViewDetails                        // adds the licenses, whether a README exists and the metadata
+	ViewDetails                        // adds the licenses, whether a README exists and the metadata; a README that is a file of the content (a Hugging Face card) is looked for only with ViewFacts or ViewReadme
 	ViewReadme                         // adds the README text and its file name
 	ViewFacts                          // with ViewDetails, what only the version's own page shows (an image's configuration, ADR-284)
 )

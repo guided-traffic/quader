@@ -204,7 +204,9 @@ type ViewFields uint8
 const (
 	// ViewSummary is the description, the keywords, the deprecation, whether the version is unlisted and its yank.
 	ViewSummary ViewFields = 1 << iota
-	// ViewDetails adds the licenses, whether a README exists and the metadata.
+	// ViewDetails adds the licenses, whether a README exists and the metadata. A format whose README is a file of the version's content
+	// rather than a field of its document (a Hugging Face card, formats/huggingface.md R-HF-018) reads the file, and says whether a
+	// README exists, only with ViewFacts or ViewReadme: a list would read it for every row.
 	ViewDetails
 	// ViewReadme adds the README text and its file name.
 	ViewReadme
@@ -229,7 +231,9 @@ type ViewData struct {
 	// Yanked is the version's yank (R-API-085, [Yanker]); nil when it is not yanked. Read with ViewSummary, so that every list marks it.
 	Yanked *Yank
 	// Licenses are the declared SPDX identifiers or the expression; nil for none.
-	Licenses  []string
+	Licenses []string
+	// HasReadme says that the version has a README to show, read with ViewDetails, or where the README is a file of the content with what
+	// reads that file (ViewDetails).
 	HasReadme bool
 	// Metadata is the format-specific object of the version details; a member that
 	// does not apply is absent. The format page owns its schema.

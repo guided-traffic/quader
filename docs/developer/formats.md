@@ -100,7 +100,7 @@ exposure rules read: `CatalogEntry` composes the catalog's `Versioning` of the e
 stored sort key of that order (`SortKey`, built with [versionkey](../../internal/formats/versionkey/versionkey.go): bytewise the order of `Compare`, a string that is
 no version first, two strings two keys; the host's package writer stores it and the pre-release answer with every version row, Q-API-429), reads what the screens show of a version beyond the generic rows
 (`Describe`: description, keywords, licenses, the README flag, the metadata and, when asked, the README; with `ViewFacts`, which the version's own page alone asks,
-what is too large for a list, an OCI image's configuration and layers; members read from a file's content beyond the version's document are named in
+what is too large for a list, an OCI image's configuration and layers, and a README that is a file of the content (a Hugging Face card), flag included; members read from a file's content beyond the version's document are named in
 `ContentMetadata` with the files' paths in `ContentPaths`, and the core drops them for a caller who may not read every path, as it drops `WikiMetadata`,
 [formats/oci.md](../spec/formats/oci.md) Q-OCI-273; `ContentKey` names a copy's content by a digest of its bytes (a Hugging Face commit, a crate's
 `cksum`, an npm tarball's or an Ollama manifest's SHA-256) and `Incomplete` says that the copy lacks what its kind shows, so the core takes it
