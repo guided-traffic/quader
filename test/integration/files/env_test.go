@@ -655,9 +655,9 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 
 	reg := jobs.NewRegistry()
-	reg.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(func(ctx context.Context, run *jobs.Run) error {
+	reg.Register(repository.DeleteKind, func(ctx context.Context, run *jobs.Run) error {
 		return r.repos.RunDeleteJob(ctx, run)
-	}))
+	})
 	reg.RegisterKind(items.DeleteJobKind, items.DeleteJobSpec(func(ctx context.Context, run *jobs.Run) error {
 		return r.items.RunDeleteJob(ctx, run)
 	}))

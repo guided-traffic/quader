@@ -106,7 +106,7 @@ func (qu *Queue) params(e EnqueueSpec) (q.InsertJobParams, KindSpec, error) {
 }
 
 // paramsFor is the row of a job of the given kind spec: the one place that turns a spec and an enqueue request into the
-// insert, whether the spec comes from the registry or from the caller.
+// insert, whether the spec comes from the registry or from a declared kind.
 func paramsFor(spec KindSpec, e EnqueueSpec) (q.InsertJobParams, error) {
 	args := []byte("{}")
 	if e.Args != nil {
@@ -141,26 +141,25 @@ func paramsFor(spec KindSpec, e EnqueueSpec) (q.InsertJobParams, error) {
 	}, nil
 }
 
-// EnqueueTx inserts a job of the given kind spec in the caller's transaction, as [Queue.Enqueue] does, without the registry
-// lookup and without the wake-up: the workers find the row by polling (jobs.poll_interval). It is for a caller that holds no
-// queue, such as a replay handler of the restore commands, which build no job registry (Q-HA-180). The spec is the one the
-// application registers the kind with, minus its handler, so the row equals the one Enqueue writes; its unset members take
-// the defaults of RegisterKind. A conflicting key returns the existing job with Created false.
-func EnqueueTx(ctx context.Context, tx meta.Tx, spec KindSpec, e EnqueueSpec) (Result, error) {
+// EnqueueTx inserts a job of a declared kind in the caller's transaction, as [Queue.Enqueue] does, without the registry lookup
+// and without the wake-up: the workers find the row by polling (jobs.poll_interval). It is for a caller that holds no queue, such
+// as a replay handler of the restore commands, which build no job registry (Q-HA-180). The row is the declaration's, which every
+// registry holds for the kind (Q-ARCH-1392), so it equals the one Enqueue and the scheduler write. e.Kind is the kind's name or
+// empty. A conflicting key returns the existing job with Created false.
+func EnqueueTx(ctx context.Context, tx meta.Tx, k Kind, e EnqueueSpec) (Result, error) {
+	switch {
+	case k.name == "":
+		return Result{}, errors.New("jobs: EnqueueTx needs a kind of DeclareKind")
+	case e.Kind == "":
+		e.Kind = k.name
+	case e.Kind != k.name:
+		return Result{}, kindError(e.Kind, "enqueued as the declared kind %q", k.name)
+	}
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {
 		return Result{}, errors.New("jobs: EnqueueTx needs a transaction of internal/meta/postgres")
 	}
-	spec = normalize(spec)
-	switch spec.DedupMode {
-	case NoDedup, Exclusive, Coalesce:
-	default:
-		return Result{}, kindError(e.Kind, "unknown dedup mode %q", spec.DedupMode)
-	}
-	if spec.MaxAttempts < 1 {
-		return Result{}, kindError(e.Kind, "MaxAttempts %d", spec.MaxAttempts)
-	}
-	p, err := paramsFor(spec, e)
+	p, err := paramsFor(k.spec, e)
 	if err != nil {
 		return Result{}, err
 	}

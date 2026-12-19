@@ -642,8 +642,8 @@ func (r *replayer) vulnerabilities(c *vulnChange) error {
 		return nil
 	}
 	id, _ := parseID(r.text)
-	_, err := jobs.EnqueueTx(r.ctx, r.tx, vuln.RescanKindSpec(), jobs.EnqueueSpec{
-		Kind: vuln.KindRescan, Args: vuln.RescanArgs{Repository: r.subject, RepositoryID: id}, DedupKey: vuln.RescanKey(id),
+	_, err := jobs.EnqueueTx(r.ctx, r.tx, vuln.RescanKind, jobs.EnqueueSpec{
+		Args: vuln.RescanArgs{Repository: r.subject, RepositoryID: id}, DedupKey: vuln.RescanKey(id),
 		TargetKind: "repository", TargetKey: r.subject,
 	})
 	return err

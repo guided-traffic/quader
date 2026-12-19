@@ -18,6 +18,9 @@ import (
 // coalesce, key "index:<repository id>", R-RPM-012). Its handler is [Indexer.Build] (build.go).
 const IndexJobKind = "rpm-index"
 
+// indexKind is IndexJobKind, declared: the fix-up of a restore writes it outside the registry (Q-ARCH-1392).
+var indexKind = indexjob.DeclareKind(IndexJobKind)
+
 // DefaultIndexDelay is rpm.index_delay's default, used when Options.IndexDelay is zero; DefaultMetadataKeep is rpm.metadata_keep's,
 // used when Indexer.MetadataKeep is zero.
 const (
@@ -103,7 +106,7 @@ func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
 		return err
 	}
 	for _, id := range ids {
-		if _, err := jobs.EnqueueTx(ctx, tx, indexjob.KindSpec(nil), indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
+		if _, err := jobs.EnqueueTx(ctx, tx, indexKind, indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
 			return err
 		}
 	}
@@ -194,7 +197,7 @@ func RegisterJobs(r *jobs.Registry, indexer func() *Indexer) {
 		},
 	})
 	r.RegisterTask(RefreshTaskName, jobs.TaskSpec{Schedule: RefreshSchedule})
-	r.RegisterKind(IndexJobKind, indexjob.KindSpec(func(ctx context.Context, run *jobs.Run) error {
+	r.Register(indexKind, func(ctx context.Context, run *jobs.Run) error {
 		var x *Indexer
 		if indexer != nil {
 			x = indexer()
@@ -207,5 +210,5 @@ func RegisterJobs(r *jobs.Registry, indexer func() *Indexer) {
 			return err
 		}
 		return x.Build(ctx, repoID, args)
-	}))
+	})
 }

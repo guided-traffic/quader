@@ -24,6 +24,10 @@ const (
 	RefreshTaskName = "deb-index-refresh"
 )
 
+// indexKind is IndexJobKind, declared: the fix-up of a restore and a change of a remote's delivery rules write it outside the
+// registry (Q-ARCH-1392).
+var indexKind = indexjob.DeclareKind(IndexJobKind)
+
 // RefreshSchedule is the cron expression of the task: every minute; maintenance.tasks.deb-index-refresh overrides it (R-STOR-025).
 const RefreshSchedule = "* * * * *"
 
@@ -65,7 +69,7 @@ func RegisterJobs(r *jobs.Registry, remote Handlers) {
 	if refresh == nil {
 		refresh = func(context.Context, *jobs.Run) error { return nil } // a replica without the runtime claims no job; the task runs where jobs run
 	}
-	r.RegisterKind(IndexJobKind, indexjob.KindSpec(classHandler(index, remote.Indexer)))
+	r.Register(indexKind, classHandler(index, remote.Indexer))
 	r.RegisterKind(RemoteParseJobKind, jobs.KindSpec{
 		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout, Handler: parse,
 	})

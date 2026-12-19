@@ -28,18 +28,16 @@ const (
 	RunAttempts = 3
 )
 
-// KindSpec is the spec of KindSigning without its handler: queue signing, coalesce, three attempts. The application registers the kind
-// with it plus the handler, and the wake-ups pass it to jobs.EnqueueTx, so a woken job's row is the task's.
-func KindSpec() jobs.KindSpec {
-	return jobs.KindSpec{Queue: QueueSigning, DedupMode: jobs.Coalesce, MaxAttempts: RunAttempts}
-}
+// SigningKind is the kind KindSigning: queue signing, coalesce, three attempts. The application registers it with the handler, and the
+// wake-ups write it with jobs.EnqueueTx, so a woken job's row is the task's (Q-ARCH-1392).
+var SigningKind = jobs.DeclareKind(KindSigning, jobs.KindSpec{Queue: QueueSigning, DedupMode: jobs.Coalesce, MaxAttempts: RunAttempts})
 
 // Wake enqueues KindSigning in tx: the store's wake-up after an identity's change and after work was enqueued (store.Options.Wake).
 func Wake(ctx context.Context, tx meta.Tx) error { return WakeAfter(ctx, tx, 0) }
 
 // WakeAfter enqueues KindSigning in tx to run after delay; a waiting job of the key is moved earlier, never later (Q-ARCH-384).
 func WakeAfter(ctx context.Context, tx meta.Tx, delay time.Duration) error {
-	_, err := jobs.EnqueueTx(ctx, tx, KindSpec(), jobs.EnqueueSpec{Kind: KindSigning, DedupKey: DedupSigning, Delay: max(delay, 0)})
+	_, err := jobs.EnqueueTx(ctx, tx, SigningKind, jobs.EnqueueSpec{DedupKey: DedupSigning, Delay: max(delay, 0)})
 	if err != nil {
 		return fmt.Errorf("wake %s: %w", KindSigning, err)
 	}

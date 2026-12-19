@@ -17,8 +17,8 @@ this page covers what is built on it.
 
 | File | Responsibility |
 |---|---|
-| `internal/jobs/kinds.go` | `Registry`, `RegisterKind`, `RegisterTask`, `Freeze`; `KindSpec`, `TaskSpec`, `DedupMode` |
-| `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, spec, e)`: the same insert for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180); the spec is the kind's, without the handler, from the owning package (`vuln.RescanKindSpec()`), and `paramsFor` and `normalize` make its row equal the one `Enqueue` writes; it sends no wake-up, so the workers find the row by polling `jobs.poll_interval` |
+| `internal/jobs/kinds.go` | `Registry`, `RegisterKind`, `Register`, `RegisterTask`, `Freeze`; `KindSpec`, `TaskSpec`, `DedupMode`; `Kind`, `DeclareKind`, `Declared` (Q-ARCH-1392) |
+| `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, kind, e)`: the same insert of a declared kind for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180, a store's wake-up); it sends no wake-up, so the workers find the row by polling `jobs.poll_interval` |
 | `internal/jobs/worker.go` | `Worker`: claim loop, handler runs, completion, heartbeat, release; the Component phases `Start`, `Drain`, `Settle`, `Quiesce`, `Stop` |
 | `internal/jobs/run.go` | `Run`, the handle a handler gets: `LoadCheckpoint`, `SaveCheckpoint`, `SaveProgress`, `SetResult`, `DB`, and the claimed `Job` with `LastAttempt` |
 | `internal/jobs/unit.go` | `Unit`, what `SaveProgress` counts: the closed list the API sends as `progress.unit` and the screens translate (Q-UI-1885) |
@@ -78,6 +78,22 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
    Name pattern `^[a-z][a-z0-9_.:-]{0,62}$`. `MaxAttempts` defaults to 10, `Priority` to 100 (lower runs first). A kind
    registered twice, without a handler, or after `jobs.Freeze()` panics. The composition root calls `jobs.Freeze()` before it
    serves. Every role registers the kinds, because a `web` replica needs them to enqueue.
+
+   A kind that is also written outside the replica's registry, with `jobs.EnqueueTx` or through a registry of its own
+   (`quader migrate`), is declared once, as a package variable, and registered with its handler only (Q-ARCH-1392):
+
+   ```go
+   var ScanKind = jobs.DeclareKind("malware-scan", jobs.KindSpec{Queue: "malware", DedupMode: jobs.Coalesce, MaxAttempts: 3})
+
+   r.Register(malware.ScanKind, run)                                         // the composition root
+   jobs.EnqueueTx(ctx, tx, malware.ScanKind, jobs.EnqueueSpec{DedupKey: key}) // a wake-up in a store's transaction
+   ```
+
+   | Writer of the row | Spec it takes |
+   |---|---|
+   | `Queue.Enqueue`, the scheduler | the registry's |
+   | `jobs.EnqueueTx` | the declaration's, the only argument it accepts |
+   | `Registry.Register`, `RegisterKind` of a declared name | the declaration's; another spec panics at start-up |
 
 2. The handler is `func(ctx context.Context, r *jobs.Run) error`. Delivery is at least once, so it must be idempotent.
    Stop when `ctx` ends; `context.Cause(ctx)` says why:

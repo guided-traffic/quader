@@ -111,7 +111,7 @@ func (a *App) requestSettings() requests.Settings {
 // removes content, so it is mutating: the scheduler does not start it in read-only maintenance mode (R-OPS-024). The handler finds the
 // services at run time.
 func (a *App) registerExaminationJobs(r *jobs.Registry) {
-	r.RegisterKind(rc.TaskExaminationCleanup, retention.CleanupKindSpec(a.examinationCleanupHandler()))
+	r.Register(retention.CleanupKind, a.examinationCleanupHandler())
 	spec := jobs.TaskSpec{Schedule: defaultExaminationCleanupSchedule, Mutating: true}
 	if c, ok := a.cfg.Maintenance.Tasks[rc.TaskExaminationCleanup]; ok && c.Schedule != "" {
 		spec.Schedule, spec.Disabled = c.Schedule, !c.Enabled

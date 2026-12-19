@@ -113,12 +113,12 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 	reg := jobs.NewRegistry()
 	// The purge of a retired preset and the deletion of a removed system repository (Q-REPO-490) run on a worker; the migration only
 	// enqueues them.
-	reg.RegisterKind(repository.UpstreamPurgeJobKind, repository.UpstreamPurgeJobSpec(func(context.Context, *jobs.Run) error {
+	reg.Register(repository.UpstreamPurgeKind, func(context.Context, *jobs.Run) error {
 		return errors.New("upstream-purge runs on a worker, not in quader migrate")
-	}))
-	reg.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(func(context.Context, *jobs.Run) error {
+	})
+	reg.Register(repository.DeleteKind, func(context.Context, *jobs.Run) error {
 		return errors.New("repository-delete runs on a worker, not in quader migrate")
-	}))
+	})
 	svc, err := repository.NewService(repository.Options{
 		Runner: s, Catalog: cat, Recorder: recorder, Notifier: changes, Log: log, PublicAvailable: func() bool { return false },
 		Jobs: jobs.NewQueue(jobs.QueueOptions{DB: s.DBTX(), Registry: reg, Log: log}), DeleteBatch: cfg.Storage.Delete.BatchSize,

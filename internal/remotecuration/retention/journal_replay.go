@@ -54,17 +54,9 @@ func decodeDiscard(raw json.RawMessage) (discardEntry, int64, string) {
 	return e, id, ""
 }
 
-// cleanupSpec is the kind of the task remote-examination-cleanup as the application registers it, minus its handler (jobs.EnqueueTx).
-func cleanupSpec() jobs.KindSpec {
-	return jobs.KindSpec{Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 1}
-}
-
-// CleanupKindSpec is the registration of the task's kind with its handler: one run at a time on the queue maintenance.
-func CleanupKindSpec(h jobs.Handler) jobs.KindSpec {
-	s := cleanupSpec()
-	s.Handler = h
-	return s
-}
+// CleanupKind is the kind of the task remote-examination-cleanup: one run at a time on the queue maintenance, one attempt. The
+// application registers it with its handler, and the replay of a discard writes it with jobs.EnqueueTx (Q-ARCH-1392).
+var CleanupKind = jobs.DeclareKind(rc.TaskExaminationCleanup, jobs.KindSpec{Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 1})
 
 // due is the fetched_at of an examination row the replay made due: the epoch, older than any repository's days.
 var due = time.Unix(0, 0)
@@ -111,8 +103,8 @@ func replayDiscard(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Obj
 			return res, err
 		}
 	}
-	if _, err := jobs.EnqueueTx(ctx, tx, cleanupSpec(), jobs.EnqueueSpec{
-		Kind: rc.TaskExaminationCleanup, DedupKey: rc.TaskExaminationCleanup, Args: struct{}{},
+	if _, err := jobs.EnqueueTx(ctx, tx, CleanupKind, jobs.EnqueueSpec{
+		DedupKey: rc.TaskExaminationCleanup, Args: struct{}{},
 	}); err != nil {
 		return res, err
 	}

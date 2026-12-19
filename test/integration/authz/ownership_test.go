@@ -745,9 +745,9 @@ func (w *ownWorld) deletionWorker(t *testing.T) *repository.Service {
 	}
 	reg := jobs.NewRegistry()
 	var svc *repository.Service
-	reg.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(func(ctx context.Context, run *jobs.Run) error {
+	reg.Register(repository.DeleteKind, func(ctx context.Context, run *jobs.Run) error {
 		return svc.RunDeleteJob(ctx, run)
-	}))
+	})
 	reg.Freeze()
 	svc, err = repository.NewService(repository.Options{
 		Runner: db, Catalog: integrationFormats(), Recorder: w.a.rec, Notifier: w.a.changes,

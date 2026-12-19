@@ -15732,6 +15732,35 @@ the format table. Kit check 19 reads the body through `errs.ReadShape`, not the 
 **Spec:** [spec/bastion.md](spec/bastion.md) R-BAS-009, R-BAS-058, R-BAS-095; [spec/formats/pub.md](spec/formats/pub.md) R-PUB-005,
 R-PUB-023, Q-PUB-11; [spec/architecture.md](spec/architecture.md) R-ARCH-009.
 
+### ADR-810 · A job kind written outside the replica's registry is declared once
+
+**Status:** Decided by the development agent on 2026-12-19, building package ATTEMPTS
+([Q-ARCH-1392](spec/architecture.md#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once)); it stands until the owner
+objects.
+
+**Context.** `jobs.EnqueueTx` took a kind's spec from its caller. Registrations that set the attempts after taking the owning package's
+spec gave the jobs the wake-ups of `malware-scan`, `signature-verify` and `signature-trust` wrote 10 attempts, where the registry said 3.
+
+**Decision.**
+
+- `jobs.DeclareKind(name, spec)` returns a `jobs.Kind`, the name and the spec without a handler, and records it for the process; the
+  owning package declares it as a package variable.
+- `jobs.EnqueueTx(ctx, tx, kind, e)` takes only a declared kind and writes its spec.
+- `Registry.Register(kind, handler)` registers it; `RegisterKind` of a declared name with any other queue, mode, attempts, priority or
+  timeout panics.
+
+**Consequences.** Every row of a declared kind carries one spec, whoever writes it; a differing registration stops the start of every role
+and fails the unit test that builds the replica's registry. Thirteen kinds are declared: those written with `EnqueueTx`, those of the
+registries of `quader migrate` and the end-to-end driver, and `signature-trust-root` beside its two siblings. The jobs the wake-ups of the
+three kinds write have 3 attempts; no other row changes.
+
+**Alternatives considered.** The attempts moved into each spec function: the next override at a registration repeats the mismatch.
+`EnqueueTx` reading the registry: its callers hold none. A unit test comparing the spec functions with the registry: a kind added later is
+missed.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-016, Q-ARCH-1392; [spec/malware-scanning.md](spec/malware-scanning.md)
+R-MAL-004; [spec/signatures.md](spec/signatures.md) R-SIG-011, R-SIG-012, R-SIG-017.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16301,10 +16330,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-380 questions on [spec/architecture.md](spec/architecture.md).
+381 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 380 questions</summary>
+<summary>Q-ARCH: 381 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16688,6 +16717,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1389](spec/architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file) | Check 28 holds a format that admits `require` to a SHA-256 for each planned file | Decided by the development agent on 2026-12-19 in building package ANNOUNCE-DIGESTS | (a) Check 28 fails a planned file without a SHA-256 or stronger from its gate where the format declares neither fact | — |
 | [Q-ARCH-1390](spec/architecture.md#q-arch-1390--check-28-serves-each-planned-file-with-other-bytes-of-its-size-and-wants-them-refused) | Check 28 serves each planned file with other bytes of its size and wants them refused | Decided by the development agent on 2026-12-19 in building package KIT-TAMPER | (a) One byte changed at the start, the middle and the end, each alone; a refusal at any step that stores nothing; a gap declared in `Fixture.Unchecked` by its `H-<n>`, which fails once the bytes are refused | — |
 | [Q-ARCH-1391](spec/architecture.md#q-arch-1391--a-job-reads-the-time-of-its-next-wake-no-later-than-its-last-read-of-the-due-work-and-a-wake-held-back-is-owed) | A job reads the time of its next wake no later than its last read of the due work, and a wake held back is owed | Decided by the development agent on 2026-12-19 in building package SIG-FOLLOW | (a) The next time is read at an instant no later than the last read of the due work (the fill: the round's start); a wake held back is owed at the end of its delay | — |
+| [Q-ARCH-1392](spec/architecture.md#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once) | A kind written outside the replica's registry is declared once | Decided by the development agent on 2026-12-19 in building package ATTEMPTS | (c) The owning package declares the kind once; `EnqueueTx` takes only a declared kind; a registry adds the handler and refuses the name with another spec | [ADR-810](#adr-810--a-job-kind-written-outside-the-replicas-registry-is-declared-once) |
 
 </details>
 

@@ -21,6 +21,9 @@ import (
 // (indexjob: queue index, coalesce, key "index:<repository id>", R-APK-009). Its handler is [Indexer.Build] (build.go).
 const IndexJobKind = "apk-index"
 
+// indexKind is IndexJobKind, declared: the fix-up of a restore writes it outside the registry (Q-ARCH-1392).
+var indexKind = indexjob.DeclareKind(IndexJobKind)
+
 // DefaultIndexDelay is apk.index_delay's default, used when Options.IndexDelay is zero.
 const DefaultIndexDelay = 2 * time.Second
 
@@ -122,7 +125,7 @@ func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
 		return err
 	}
 	for _, id := range ids {
-		if _, err := jobs.EnqueueTx(ctx, tx, indexjob.KindSpec(nil), indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
+		if _, err := jobs.EnqueueTx(ctx, tx, indexKind, indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
 			return err
 		}
 	}
@@ -253,7 +256,7 @@ var errNoBuilder = errors.New("apk: this process builds no indexes")
 // RegisterJobs registers the kind apk-index in the registry the composition root freezes. indexer gives the builder of the replica,
 // asked when a job runs; nil, or a nil result, fails the job permanently.
 func RegisterJobs(r *jobs.Registry, indexer func() *Indexer) {
-	r.RegisterKind(IndexJobKind, indexjob.KindSpec(func(ctx context.Context, run *jobs.Run) error {
+	r.Register(indexKind, func(ctx context.Context, run *jobs.Run) error {
 		var x *Indexer
 		if indexer != nil {
 			x = indexer()
@@ -266,7 +269,7 @@ func RegisterJobs(r *jobs.Registry, indexer func() *Indexer) {
 			return err
 		}
 		return x.Build(ctx, repoID, args)
-	}))
+	})
 }
 
 // keyNameOf is a signing key's file name; a key of the kind rsa always has one.

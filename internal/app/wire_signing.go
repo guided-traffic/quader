@@ -161,15 +161,13 @@ func (p npmSigningPort) Restored(ctx context.Context, tx meta.Tx, itemIDs []int6
 // registerSigningJobs registers the kind signing and its task (R-SIG-049) on the job registry, which every role builds. The handler
 // finds the job at run time; a role that builds none answers the run as skipped.
 func (a *App) registerSigningJobs(r *jobs.Registry) {
-	spec := job.KindSpec()
-	spec.Handler = func(ctx context.Context, rr *jobs.Run) error {
+	r.Register(job.SigningKind, func(ctx context.Context, rr *jobs.Run) error {
 		j := part[signingArea](a.parts).job
 		if j == nil {
 			return rr.SetResult(map[string]string{"skipped": "the signing does not run on this replica"})
 		}
 		return j.RunSigning(ctx, rr)
-	}
-	r.RegisterKind(job.KindSigning, spec)
+	})
 	task := jobs.TaskSpec{Schedule: job.TaskSchedule}
 	if c, ok := a.cfg.Maintenance.Tasks[job.KindSigning]; ok && c.Schedule != "" {
 		task.Schedule, task.Disabled = c.Schedule, !c.Enabled

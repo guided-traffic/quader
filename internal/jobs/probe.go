@@ -33,10 +33,15 @@ type ProbeCheckpoint struct {
 	Resumes []int `json:"resumes,omitempty"`
 }
 
-// RegisterProbeKind registers [KindSystemProbe] in the default queue with three
-// attempts. The composition root calls it on every role, like the other kinds.
+// ProbeKind is [KindSystemProbe] in the default queue with three attempts, declared,
+// because the end-to-end driver enqueues it through a registry of its own
+// (Q-ARCH-1392).
+var ProbeKind = DeclareKind(KindSystemProbe, KindSpec{MaxAttempts: 3})
+
+// RegisterProbeKind registers [ProbeKind] with its handler. The composition root
+// calls it on every role, like the other kinds.
 func RegisterProbeKind(r *Registry) {
-	r.RegisterKind(KindSystemProbe, KindSpec{MaxAttempts: 3, Handler: probeHandler})
+	r.Register(ProbeKind, probeHandler)
 }
 
 func probeHandler(ctx context.Context, run *Run) error {

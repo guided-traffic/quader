@@ -84,7 +84,7 @@ func EnqueueVirtualBuilds(ctx context.Context, tx meta.Tx, memberID int64) error
 		return err
 	}
 	for _, id := range ids {
-		if _, err := jobs.EnqueueTx(ctx, tx, indexjob.KindSpec(nil), indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{}, nil, "")); err != nil {
+		if _, err := jobs.EnqueueTx(ctx, tx, indexKind, indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{}, nil, "")); err != nil {
 			return err
 		}
 	}

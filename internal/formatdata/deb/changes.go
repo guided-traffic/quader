@@ -79,7 +79,7 @@ func EnqueueFullBuilds(ctx context.Context, tx meta.Tx) error {
 		return err
 	}
 	for _, id := range ids {
-		if _, err := jobs.EnqueueTx(ctx, tx, indexjob.KindSpec(nil), indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
+		if _, err := jobs.EnqueueTx(ctx, tx, indexKind, indexjob.Spec(IndexJobKind, id, 0, indexjob.Args{Full: true}, nil, "")); err != nil {
 			return err
 		}
 	}

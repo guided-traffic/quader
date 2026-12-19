@@ -179,17 +179,14 @@ func (a *App) registerSignatureJobs(r *jobs.Registry) {
 		}
 	}
 	for _, k := range []struct {
-		kind string
-		spec jobs.KindSpec
+		kind jobs.Kind
 		run  func(j *job.Job, ctx context.Context, r *jobs.Run) error
 	}{
-		{job.KindVerify, job.VerifyKindSpec(), func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunVerify(ctx, r) }},
-		{job.KindTrust, job.TrustKindSpec(), func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrust(ctx, r) }},
-		{job.KindTrustRoot, job.TrustRootKindSpec(), func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrustRoot(ctx, r) }},
+		{job.VerifyKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunVerify(ctx, r) }},
+		{job.TrustKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrust(ctx, r) }},
+		{job.TrustRootKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrustRoot(ctx, r) }},
 	} {
-		spec := k.spec
-		spec.Handler, spec.MaxAttempts = handler(k.run), 3
-		r.RegisterKind(k.kind, spec)
+		r.Register(k.kind, handler(k.run))
 	}
 	on := a.cfg.Signatures.Enabled
 	for _, t := range []struct{ kind, schedule string }{

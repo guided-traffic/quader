@@ -284,7 +284,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	// The deletion job is queued and never runs (no worker): a repository deleted here stays being deleted, its claims in the
 	// table, which is the window the shadowing checks count them as gone in (Q-REPO-530).
 	reg := jobs.NewRegistry()
-	reg.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(func(context.Context, *jobs.Run) error { return nil }))
+	reg.Register(repository.DeleteKind, func(context.Context, *jobs.Run) error { return nil })
 	queue := jobs.NewQueue(jobs.QueueOptions{DB: r.db.Main(), Registry: reg, Signals: r.signals, Log: quiet})
 	if r.svc, err = repository.NewService(repository.Options{
 		Runner: r.db, Catalog: cat, Notifier: r.changes, Recorder: o.recorder, Jobs: queue, Log: quiet,

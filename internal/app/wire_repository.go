@@ -71,13 +71,13 @@ func (a *App) updateRepoLabels(repos []repository.Repository) {
 // claimed before that is retried.
 func (a *App) registerRepositoryJobs(r *jobs.Registry) {
 	a.registerFilesJobs(r)
-	r.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(
+	r.Register(repository.DeleteKind,
 		a.repoSvc.handler("repository service", func(ctx context.Context, svc *repository.Service, run *jobs.Run) error {
 			return svc.RunDeleteJob(ctx, run)
-		})))
+		}))
 	// The purge of a retired well-known repository, enqueued by the reconcile of quader migrate (R-REPO-067 step 5).
-	r.RegisterKind(repository.UpstreamPurgeJobKind, repository.UpstreamPurgeJobSpec(
+	r.Register(repository.UpstreamPurgeKind,
 		a.repoSvc.handler("repository service", func(ctx context.Context, svc *repository.Service, run *jobs.Run) error {
 			return svc.RunUpstreamPurgeJob(ctx, run)
-		})))
+		}))
 }

@@ -22,12 +22,10 @@ import (
 // runs answers with the same job.
 const DeleteJobKind = "repository-delete"
 
-// DeleteJobSpec is the registration of the kind. The composition root registers
-// it with the handler of its service (Service.RunDeleteJob), because the handler
-// needs the service and this package holds no package-level state (R-ARCH-032).
-func DeleteJobSpec(h jobs.Handler) jobs.KindSpec {
-	return jobs.KindSpec{Handler: h, DedupMode: jobs.Exclusive}
-}
+// DeleteKind is the kind, declared, because quader migrate enqueues it through a
+// registry of its own (Q-ARCH-1392). The composition root registers it with the
+// handler of its service (Service.RunDeleteJob).
+var DeleteKind = jobs.DeclareKind(DeleteJobKind, jobs.KindSpec{DedupMode: jobs.Exclusive})
 
 // DeleteArgs are the arguments of a deletion job. The actor is kept so that the
 // completion event names who asked.

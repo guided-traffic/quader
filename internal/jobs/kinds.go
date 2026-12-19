@@ -29,9 +29,9 @@ const (
 // returns an error because of a release has its job released, not failed.
 type Handler func(ctx context.Context, r *Run) error
 
-// KindSpec registers one job kind.
+// KindSpec registers one job kind, or declares it without the handler ([DeclareKind]).
 type KindSpec struct {
-	// Handler is required.
+	// Handler is required in a registration and absent from a declaration.
 	Handler Handler
 	// Queue defaults to "default". Its worker slots come from jobs.workers.
 	Queue string
@@ -104,8 +104,8 @@ func RegisterTask(name string, spec TaskSpec) { Default.RegisterTask(name, spec)
 // Freeze freezes [Default]; the composition root calls it before it serves.
 func Freeze() { Default.Freeze() }
 
-// normalize fills the defaults of a kind's spec: the queue "default", ten attempts and priority 100. RegisterKind stores the
-// result, and [EnqueueTx] applies it to a spec it is given, so both write the same row.
+// normalize fills the defaults of a kind's spec: the queue "default", ten attempts and priority 100. RegisterKind and DeclareKind
+// store the result.
 func normalize(spec KindSpec) KindSpec {
 	if spec.Queue == "" {
 		spec.Queue = "default"
@@ -119,15 +119,11 @@ func normalize(spec KindSpec) KindSpec {
 	return spec
 }
 
-// RegisterKind registers a kind. It panics on a programming error: a bad or
-// duplicate name, a missing handler, an unknown dedup mode, or a registration
-// after Freeze.
-func (r *Registry) RegisterKind(kind string, spec KindSpec) {
+// checked is the spec with its defaults, after the checks a registration and a declaration share; it panics on a bad name, an unknown
+// dedup mode or fewer than one attempt.
+func checked(kind string, spec KindSpec) KindSpec {
 	if !namePattern.MatchString(kind) {
 		panic(kindError(kind, "invalid name"))
-	}
-	if spec.Handler == nil {
-		panic(kindError(kind, "no handler"))
 	}
 	switch spec.DedupMode {
 	case NoDedup, Exclusive, Coalesce:
@@ -137,6 +133,91 @@ func (r *Registry) RegisterKind(kind string, spec KindSpec) {
 	spec = normalize(spec)
 	if spec.MaxAttempts < 1 {
 		panic(kindError(kind, "MaxAttempts %d", spec.MaxAttempts))
+	}
+	return spec
+}
+
+// sameSpec reports whether two specs agree in every member but the handler: what a job's row and its run take from the kind.
+func sameSpec(a, b KindSpec) bool {
+	return a.Queue == b.Queue && a.Timeout == b.Timeout && a.MaxAttempts == b.MaxAttempts && a.DedupMode == b.DedupMode &&
+		a.Priority == b.Priority
+}
+
+func describe(s KindSpec) string {
+	return fmt.Sprintf("queue %s, mode %q, %d attempts, priority %d, timeout %s", s.Queue, s.DedupMode, s.MaxAttempts, s.Priority, s.Timeout)
+}
+
+// Kind is a job kind declared by the package that owns it: its name and its spec without the handler (R-ARCH-016, Q-ARCH-1392). A
+// kind that is enqueued outside the replica's registry, by [EnqueueTx] or through a registry of its own, is declared, so every row of
+// it comes from the one spec: EnqueueTx takes only a Kind, [Registry.Register] adds only the handler, and [Registry.RegisterKind]
+// refuses the declared name with another spec.
+type Kind struct {
+	name string
+	spec KindSpec
+}
+
+// Name is the kind's name.
+func (k Kind) Name() string { return k.name }
+
+// Spec is the declared spec with its defaults, without a handler.
+func (k Kind) Spec() KindSpec { return k.spec }
+
+// declarations are the declared kinds of the process by name, written at initialisation and read by every registration.
+var declarations = struct {
+	mu    sync.RWMutex
+	kinds map[string]KindSpec
+}{kinds: map[string]KindSpec{}}
+
+// DeclareKind declares a kind. A package declares it as a package variable, so that the declaration stands before any registry is
+// filled. It panics on a programming error: a bad name, a handler, an unknown dedup mode, fewer than one attempt, or a second
+// declaration of the name with another spec; a second one with the same spec is the same kind.
+func DeclareKind(name string, spec KindSpec) Kind {
+	if spec.Handler != nil {
+		panic(kindError(name, "a declaration carries no handler; Register adds it"))
+	}
+	spec = checked(name, spec)
+	declarations.mu.Lock()
+	defer declarations.mu.Unlock()
+	if prev, ok := declarations.kinds[name]; ok && !sameSpec(prev, spec) {
+		panic(kindError(name, "declared with %s and again with %s", describe(prev), describe(spec)))
+	}
+	declarations.kinds[name] = spec
+	return Kind{name: name, spec: spec}
+}
+
+// Declared lists the declared kinds of the process, sorted by name.
+func Declared() []Kind {
+	declarations.mu.RLock()
+	defer declarations.mu.RUnlock()
+	out := make([]Kind, 0, len(declarations.kinds))
+	for name, spec := range declarations.kinds {
+		out = append(out, Kind{name: name, spec: spec})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
+	return out
+}
+
+// Register registers a declared kind with its handler.
+func (r *Registry) Register(k Kind, h Handler) {
+	spec := k.spec
+	spec.Handler = h
+	r.RegisterKind(k.name, spec)
+}
+
+// RegisterKind registers a kind. It panics on a programming error: a bad or
+// duplicate name, a missing handler, an unknown dedup mode, a declared kind
+// with another spec than its declaration, or a registration after Freeze.
+func (r *Registry) RegisterKind(kind string, spec KindSpec) {
+	if spec.Handler == nil {
+		panic(kindError(kind, "no handler"))
+	}
+	spec = checked(kind, spec)
+	declarations.mu.RLock()
+	d, isDeclared := declarations.kinds[kind]
+	declarations.mu.RUnlock()
+	if isDeclared && !sameSpec(d, spec) {
+		panic(kindError(kind, "is declared with %s and registered with %s: a job written without the registry would differ from the registry's",
+			describe(d), describe(spec)))
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

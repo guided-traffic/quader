@@ -62,15 +62,13 @@ const (
 // RescanKey is the dedup key of the rescan of one repository, "vuln-rescan:<repository id>" (R-VULN-011).
 func RescanKey(repoID int64) string { return KindRescan + ":" + strconv.FormatInt(repoID, 10) }
 
-// RescanKindSpec is the spec of the kind KindRescan without its handler: queue default, coalesce. The application registers
-// the kind with it plus the handler (internal/app/wire_vuln_eval.go), and a replay handler that starts a rescan in its own
-// transaction passes it to [jobs.EnqueueTx], so the two rows are one (R-HA-054, Q-HA-180).
+// RescanKind is the kind KindRescan: queue default, coalesce, the default ten attempts. The application registers it with the handler
+// (internal/app/wire_vuln_eval.go), and a replay handler or a parse that starts a rescan in its own transaction writes it with
+// [jobs.EnqueueTx], so the rows are one (R-HA-054, Q-HA-180, Q-ARCH-1392).
 //
 // Coalesce, not exclusive: under an exclusive key a setting changed after a run's last read of its inputs, before the run ended,
 // found the running job and was never evaluated (Q-VULN-18). Two rescans of one repository still never run together.
-func RescanKindSpec() jobs.KindSpec {
-	return jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Coalesce}
-}
+var RescanKind = jobs.DeclareKind(KindRescan, jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Coalesce})
 
 // The tasks (R-OPS-019) with their default schedules (R-VULN-004, R-VULN-014, R-VULN-025, R-VULN-031; cron, UTC). A task has the name
 // of its kind. maintenance.tasks.<name> overrides the schedule; the configuration's defaults (internal/config) hold

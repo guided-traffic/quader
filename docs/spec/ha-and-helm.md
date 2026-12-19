@@ -10727,10 +10727,12 @@ restore commands build no job registry (`cmd/quader/backup_restore.go`, `admin_p
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `journal.Env` carries a job queue that both restore commands build | The handler calls `Enqueue` | The queue's own path | Both commands need the composition root's job registry; one more member of the shared `Env` for one handler |
-| (b) The handler writes the job row itself, with the kind's spec from the owning package (chosen) | `jobs.EnqueueTx(ctx, tx, spec, e)`: the queue's insert without the registry lookup and without the wake-up signal; `vuln.RescanKindSpec()` is the spec that the application registers too | No change of the shared journal contract or of the commands; the job exists exactly when the entry's change commits; the workers that start after the restore pick it up | The spec of the kind is read from the owning package instead of the registry, so both places must use the one function |
+| (b) The handler writes the job row itself, with the kind's spec from the owning package (chosen) | `jobs.EnqueueTx(ctx, tx, kind, e)`: the queue's insert without the registry lookup and without the wake-up signal; `vuln.RescanKind` is the kind that the application registers too | No change of the shared journal contract or of the commands; the job exists exactly when the entry's change commits; the workers that start after the restore pick it up | The spec of the kind is read from the owning package instead of the registry, so both places must use the one function |
 | (c) No follow-up; rely on the next full evaluation | — | Nothing to build | After a point-in-time restore the strengthened setting blocks nothing until an advisory changes: fails open |
 
-**Choice:** (b). The application registers the rescan with `vuln.RescanKindSpec()` plus its handler, so the spec has one source.
+**Choice:** (b). The application registers the declared kind `vuln.RescanKind` with its handler, so the spec has one source; a
+registration with another spec fails at start-up
+([Q-ARCH-1392](architecture.md#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once)).
 **Rationale:** the follow-up belongs to the change that needs it, in its transaction, as every enqueue of Quader does (R-ARCH-016);
 the restore commands stay free of the worker wiring. The development agent would revisit (a) when a second handler needs a job.
 **Applied:** R-HA-054 "Replay rules"; R-REPO-061 step 7; `internal/jobs/queue.go`, `internal/vuln/jobs.go`,

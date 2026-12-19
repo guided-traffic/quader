@@ -5238,6 +5238,12 @@ Normative rules:
   otherwise, a task's dedup key is its name, in its kind's mode, `exclusive` for a kind without one
   ([Q-ARCH-1361](#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row)). A kind exists from the release
   that ships its owning requirement.
+- **A kind written outside the replica's registry is declared once**
+  ([Q-ARCH-1392](#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once)). Its owning package declares it as a package
+  variable, `jobs.DeclareKind(kind, KindSpec{Queue, Timeout, MaxAttempts, DedupMode, Priority})`, without the handler. `jobs.EnqueueTx`,
+  which writes a job in a transaction of a caller that holds no queue (a store's wake-up, a replay of the restore commands), takes only a
+  declared kind; a registry takes it with `Register(kind, handler)` and refuses its name with any other spec at start-up. Every row of the
+  kind carries the declared spec, whoever writes it.
 
 | Kind | Owner | Registration |
 |---|---|---|
@@ -17806,6 +17812,44 @@ by their task, or read once:
 | (c) Nothing held back: every commit enqueues | Nothing owed | A transaction per commit of a burst |
 
 **Choice:** (a). **Applied in the spec:** R-ARCH-016.
+
+### Q-ARCH-1392 · A kind written outside the replica's registry is declared once
+
+Status: **Decided by the development agent** on 2026-12-19 in building package ATTEMPTS — selected from the options below; it stands
+until the owner objects ([ADR-810](../decisions.md#adr-810--a-job-kind-written-outside-the-replicas-registry-is-declared-once)). Built:
+`Kind`, `DeclareKind`, `Register` and the check of `RegisterKind` in [jobs/kinds.go](../../internal/jobs/kinds.go), `EnqueueTx` of
+[jobs/queue.go](../../internal/jobs/queue.go). Tests: `TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration`,
+`TestR_ARCH_016_EnqueueTxWritesTheRowEnqueueWrites`, `TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration`.
+
+Context: `jobs.EnqueueTx` wrote a job from a spec its caller passed, the owning package's spec function, and the application registered
+the kind with that function's result and its handler. Three registrations set the attempts after the call, so the jobs the wake-ups wrote
+kept the default 10, whose back-off reaches 512 s, as `signing` had until
+[Q-SIG-523](signatures.md#q-sig-523--a-worker-without-the-key-of-the-files-leaves-the-run-to-another-while-attempts-are-left). Of the 97
+kinds a replica registers, these are written outside its registry; the other 85 only by `Queue.Enqueue` and the scheduler, which read it:
+
+| Kind | Attempts registered | Written outside the registry by | Attempts there, before |
+|---|---|---|---|
+| `malware-scan` | 3 | `Ask`, a change of the rescan settings, a database import, the rescan of the API (`EnqueueTx`); the commit hook enqueues through the registry | 10 |
+| `signature-verify`, `signature-trust` | 3 | the wake-ups of the stores, a copy of files, the job and `quader migrate` (`EnqueueTx`) | 10 |
+| `signing` | 3 | the wake-ups of the store, the attestation hooks and the job (`EnqueueTx`) | 3 |
+| `vuln-rescan` | 10 | the replay of `repository.narrowed`, Debian's remote parse (`EnqueueTx`) | 10 |
+| `remote-examination-cleanup` | 1 | the replay of a discard (`EnqueueTx`) | 1 |
+| `apk-index`, `deb-index`, `rpm-index` | 5 | the fix-up of a restore, Debian's virtual builds after a change of delivery rules (`EnqueueTx`) | 5 |
+| `repository-delete`, `upstream-purge` | 10 | the reconcile of `quader migrate` (a registry of its own) | 10 |
+| `system.probe` | 3 | the end-to-end driver (a registry of its own) | 3 |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Per kind: the attempts move into each spec function and the overrides go | The smallest change | The next override at a registration repeats the mismatch, and nothing finds it |
+| (b) `EnqueueTx` reads the kind from the registry | One source | Its callers hold no registry (Q-HA-180); a process-wide one would mix the replicas of one test process |
+| (c) The owning package declares the kind once; `EnqueueTx` takes only a declared kind; a registry adds the handler and refuses the name with another spec (chosen) | A differing registration stops the start of every role and the unit test that builds the registry; a kind added later cannot reach `EnqueueTx` undeclared | A process-wide table of declarations in `internal/jobs`, filled at initialisation: a kind declared only inside a function would escape the check of a registration made before the call, so a declaration is a package variable |
+| (d) A unit test compares each spec function with the registry | No change of the API | The test lists the functions: a kind added later is missed |
+
+**Choice:** (c). `malware-scan`, `signature-verify`, `signature-trust` and `signature-trust-root` are declared with the 3 attempts of their
+registrations, every other declared kind with the attempts it had; the jobs the wake-ups of the first three write now have 3 attempts,
+and no other row changes. A kind that only the replica's registry writes keeps `RegisterKind`. **Applied in the spec:** R-ARCH-016;
+the attempts in [malware-scanning.md](malware-scanning.md) R-MAL-004 and [signatures.md](signatures.md) R-SIG-011, R-SIG-012, R-SIG-017;
+[ha-and-helm.md](ha-and-helm.md) Q-HA-180.
 
 ## What this does not cover
 

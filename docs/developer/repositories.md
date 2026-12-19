@@ -151,8 +151,8 @@ reservations (`claimsEntry.Reserved`, `OwnersRemoved`), which `claimReplay.reser
 already stays as it is and reports nothing, which is what makes a second replay `already in effect`. The auto-claim cover rule
 is `ownClaimCovers` and `otherClaimCovers` in routing.go, shared with `Routing.AutoClaim`. The statements are in
 [journal_repository.sql](../../internal/meta/postgres/queries/journal_repository.sql). The restore commands build no job registry,
-so the rescan of a strengthened `vulnerabilities` member is written by `jobs.EnqueueTx` with `vuln.RescanKindSpec()`, the spec
-that `internal/app/wire_vuln_eval.go` registers the kind with (Q-HA-180); the workers that start after the restore find the row
+so the rescan of a strengthened `vulnerabilities` member is written by `jobs.EnqueueTx` with the declared kind `vuln.RescanKind`,
+which `internal/app/wire_vuln_eval.go` registers (Q-HA-180, Q-ARCH-1392); the workers that start after the restore find the row
 by polling `jobs.poll_interval`.
 
 ### Delete

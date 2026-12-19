@@ -600,8 +600,8 @@ func enqueueVulnRescan(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID in
 	if err != nil {
 		return err
 	}
-	_, err = jobs.EnqueueTx(ctx, tx, vuln.RescanKindSpec(), jobs.EnqueueSpec{
-		Kind: vuln.KindRescan, Args: vuln.RescanArgs{Repository: name, RepositoryID: repoID}, DedupKey: vuln.RescanKey(repoID),
+	_, err = jobs.EnqueueTx(ctx, tx, vuln.RescanKind, jobs.EnqueueSpec{
+		Args: vuln.RescanArgs{Repository: name, RepositoryID: repoID}, DedupKey: vuln.RescanKey(repoID),
 		TargetKind: "repository", TargetKey: name,
 	})
 	return err

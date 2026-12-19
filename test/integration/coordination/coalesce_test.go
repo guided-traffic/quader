@@ -15,6 +15,9 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
+// itMove is the kind the test writes with jobs.EnqueueTx as well as through the replicas' registries: declared (Q-ARCH-1392).
+var itMove = jobs.DeclareKind("it.move", jobs.KindSpec{DedupMode: jobs.Coalesce})
+
 // TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob: the enqueue of a coalesce kind that finds a waiting job under its key moves it
 // to an earlier run time and merges its arguments into it (Q-ARCH-384), so "without delay" never waits behind a delayed job and a
 // request for a full rebuild upgrades the incremental one that waits; with KeepRetry a job that waits for its retry keeps its run time
@@ -24,11 +27,11 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 	var ran atomic.Int64
 	argsSeen := make(chan string, 8)
 	kinds := func(r *jobs.Registry, rep *replica) {
-		r.RegisterKind("it.move", jobs.KindSpec{DedupMode: jobs.Coalesce, Handler: func(ctx context.Context, run *jobs.Run) error {
+		r.Register(itMove, func(ctx context.Context, run *jobs.Run) error {
 			ran.Add(1)
 			argsSeen <- string(run.Args)
 			return nil
-		}})
+		})
 		r.RegisterKind("it.long", jobs.KindSpec{DedupMode: jobs.Coalesce, Handler: func(ctx context.Context, run *jobs.Run) error {
 			select {
 			case <-time.After(3 * time.Second):
@@ -161,7 +164,6 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 
 	t.Run("KeepRetry leaves a job that waits for its retry where it is, and moves one that waits for its first attempt", func(t *testing.T) {
 		// In one transaction that is rolled back, so no worker sees the jobs; the statements alone, milliseconds.
-		spec := jobs.KindSpec{DedupMode: jobs.Coalesce}
 		errRollback := errors.New("rolled back")
 		err := web.db.InTx(ctx, func(tx meta.Tx) error {
 			ptx, _ := postgres.Unwrap(tx)
@@ -182,15 +184,15 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 				return at
 			}
 			before := runAt("keep:retry")
-			res, err := jobs.EnqueueTx(ctx, tx, spec, jobs.EnqueueSpec{Kind: "it.move", DedupKey: "keep:retry", KeepRetry: true})
+			res, err := jobs.EnqueueTx(ctx, tx, itMove, jobs.EnqueueSpec{DedupKey: "keep:retry", KeepRetry: true})
 			if err != nil || res.Created || res.Moved || !runAt("keep:retry").Equal(before) {
 				t.Errorf("a retry under KeepRetry: %+v, %v, run time %v; want the job found and its run time %v", res, err, runAt("keep:retry"), before)
 			}
-			res, err = jobs.EnqueueTx(ctx, tx, spec, jobs.EnqueueSpec{Kind: "it.move", DedupKey: "keep:first", KeepRetry: true})
+			res, err = jobs.EnqueueTx(ctx, tx, itMove, jobs.EnqueueSpec{DedupKey: "keep:first", KeepRetry: true})
 			if err != nil || res.Created || !res.Moved {
 				t.Errorf("a first attempt under KeepRetry: %+v, %v; want it moved to now", res, err)
 			}
-			res, err = jobs.EnqueueTx(ctx, tx, spec, jobs.EnqueueSpec{Kind: "it.move", DedupKey: "keep:plain"})
+			res, err = jobs.EnqueueTx(ctx, tx, itMove, jobs.EnqueueSpec{DedupKey: "keep:plain"})
 			if err != nil || res.Created || !res.Moved {
 				t.Errorf("a retry without KeepRetry: %+v, %v; want it moved to now", res, err)
 			}

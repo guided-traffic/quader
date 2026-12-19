@@ -480,16 +480,14 @@ func rescanWorker(t *testing.T, s *twinSide) <-chan int64 {
 	t.Helper()
 	ran := make(chan int64, 4)
 	reg := jobs.NewRegistry()
-	spec := vuln.RescanKindSpec()
-	spec.Handler = func(_ context.Context, j *jobs.Run) error {
+	reg.Register(vuln.RescanKind, func(_ context.Context, j *jobs.Run) error {
 		var a vuln.RescanArgs
 		if err := json.Unmarshal(j.Args, &a); err != nil {
 			return err
 		}
 		ran <- a.RepositoryID
 		return nil
-	}
-	reg.RegisterKind(vuln.KindRescan, spec)
+	})
 	reg.Freeze()
 	w, err := jobs.NewWorker(jobs.WorkerOptions{
 		Role: "worker", Instance: "it-restored", UID: newUUID(), Main: s.db.Main(), Control: s.db.ControlPool(),
@@ -765,7 +763,7 @@ func TestR_REPO_061_ANarrowingUpdateWritesItsEntryInTheSameTransaction(t *testin
 	t.Run("R-REPO-061 a rollback after the events were recorded leaves no entry", func(t *testing.T) {
 		w := w.at(t)
 		reg := jobs.NewRegistry()
-		reg.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(func(context.Context, *jobs.Run) error { return nil }))
+		reg.Register(repository.DeleteKind, func(context.Context, *jobs.Run) error { return nil })
 		failing, err := repository.NewService(repository.Options{
 			Runner: w.src.db, Catalog: catalog.Default(), Recorder: w.src.rec, Notifier: w.src.changes, Hooks: failingHook{},
 			Jobs: jobs.NewQueue(jobs.QueueOptions{DB: w.src.db.Main(), Registry: reg, Log: quietLog}), Log: quietLog,

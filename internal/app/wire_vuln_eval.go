@@ -146,8 +146,7 @@ func (a *App) registerVulnEvaluationJobs(r *jobs.Registry) {
 			return part[vulnArea](a.parts).grades.markDue(ctx, 0)
 		}),
 	})
-	rescan := vuln.RescanKindSpec()
-	rescan.Handler = handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error {
+	r.Register(vuln.RescanKind, handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error {
 		if err := svc.RunRescan(ctx, j, j.Args); err != nil {
 			return err
 		}
@@ -155,8 +154,7 @@ func (a *App) registerVulnEvaluationJobs(r *jobs.Registry) {
 			return part[vulnArea](a.parts).grades.markDue(ctx, id)
 		}
 		return nil
-	})
-	r.RegisterKind(vuln.KindRescan, rescan)
+	}))
 	r.RegisterKind(vuln.KindFindingsRetention, jobs.KindSpec{
 		Queue: vuln.QueueMaintenance, DedupMode: jobs.Exclusive, MaxAttempts: 3,
 		Handler: handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error { return svc.RunRetention(ctx, j) }),

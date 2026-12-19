@@ -423,7 +423,7 @@ func (id identity) bastionsAccept(values ...string) int {
 func repositories(t *testing.T, s *twinSide) *repository.Service {
 	t.Helper()
 	reg := jobs.NewRegistry()
-	reg.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(func(context.Context, *jobs.Run) error { return nil }))
+	reg.Register(repository.DeleteKind, func(context.Context, *jobs.Run) error { return nil })
 	svc, err := repository.NewService(repository.Options{
 		Runner: s.db, Catalog: catalog.Default(), Recorder: s.rec, Notifier: s.changes,
 		Jobs: jobs.NewQueue(jobs.QueueOptions{DB: s.db.Main(), Registry: reg, Log: quietLog}), Log: quietLog,

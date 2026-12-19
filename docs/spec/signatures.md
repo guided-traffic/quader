@@ -601,9 +601,10 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
 
 - **At commit.** The item store's commit hook ([storage.md](storage.md) R-STOR-005) asks the format's signature adapter (R-SIG-022) what
   the committed item or document carries or points at, and inserts what it names (the object and the signature once, an attachment per
-  place), in the commit's transaction, then wakes the job (`signature-verify`, queue `signatures`, `coalesce`). The run the wake-up joins,
-  also the task's, reads the commit ([architecture.md](architecture.md) R-ARCH-016, Q-ARCH-1361). An upload, a remote fill, a mirror pass,
-  a background fetch (R-SIG-026) and a link of every format pass through it.
+  place), in the commit's transaction, then wakes the job (`signature-verify`, queue `signatures`, `coalesce`, 3 attempts, the same for
+  every wake-up and the task, [Q-ARCH-1392](architecture.md#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once)).
+  The run the wake-up joins, also the task's, reads the commit ([architecture.md](architecture.md) R-ARCH-016, Q-ARCH-1361). An upload,
+  a remote fill, a mirror pass, a background fetch (R-SIG-026) and a link of every format pass through it.
 - **A more exact scheme renames the object**
   ([Q-SIG-497](#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew)). An object and a signature
   recorded before keep what they have, but for the object's scheme: a record that names a known scheme where it holds `unknown`, or
@@ -694,7 +695,7 @@ The owner's decision ([Q-SIG-5](#q-sig-5--where-and-when-verification-runs)): wh
 artifact is read again.
 
 - **The epoch.** Every write of an anchor, of a block and of the switch raises `signature_settings.anchor_epoch` in its transaction,
-  notifies the change area `signature_anchors` and wakes the job `signature-trust` (queue `signatures`, `coalesce`).
+  notifies the change area `signature_anchors` and wakes the job `signature-trust` (queue `signatures`, `coalesce`, 3 attempts).
 - **The run** works the signatures whose trust rows were computed under an older epoch, in batches of 10,000 in ID order, one transaction
   each: it builds the scopes once per run, judges each signature from its stored fields (the chain, `key_ids`, `signed_digest`, the
   times) and writes its rows; a `no_key` signature an added key verifies becomes `valid` or `invalid` here, and the identifiers of an
@@ -931,7 +932,7 @@ together with their preset; no general list of public code-signing CAs; every sh
 - **Packaging.** The release embeds each in the binary (`internal/signatures/shipped`): Sigstore's trusted root and the npm keys as the TUF
   targets of the release's build, read by `make shipped-anchors` from the TUF repository through sigstore-go's embedded TUF root, and
   committed; the Debian, Ubuntu, nuget.org, Alpine and RPM material as files.
-- **Kept current online.** The task `signature-trust-root` (queue `signatures`, `exclusive`, default `17 4 * * *`) fetches the TUF
+- **Kept current online.** The task `signature-trust-root` (queue `signatures`, `exclusive`, 3 attempts, default `17 4 * * *`) fetches the TUF
   metadata from `signatures.trust_root.url` (default `https://tuf-repo-cdn.sigstore.dev`) through the outbound client and its egress rules,
   verifies the chain from the TUF root sigstore-go embeds with go-tuf's updater (the code sigstore-go's client wraps, driven directly so
   that the reference time is the task's), and stores the targets `trusted_root.json` and `registry.npmjs.org/keys.json` in
@@ -8668,9 +8669,10 @@ ends `superseded`); an announce period that ends while the key fails is switched
 ### Q-SIG-523 · A worker without the key of the files leaves the run to another while attempts are left
 
 Status: **Decided by the development agent on 2026-12-19** in building package SIG-HELD; it stands until the owner objects. Built:
-`current` of [job/job.go](../../internal/signing/job/job.go), `KindSpec` of [job/kinds.go](../../internal/signing/job/kinds.go),
+`current` of [job/job.go](../../internal/signing/job/job.go), `SigningKind` of [job/kinds.go](../../internal/signing/job/kinds.go)
+(declared since [Q-ARCH-1392](architecture.md#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once)),
 `jobs.Job.LastAttempt`. Tests: `TestR_SIG_049_AWorkerWithoutTheKeyOfTheFilesLeavesTheRunToOneThatHoldsIt`,
-`TestR_SIG_049_TheJobIsRegisteredWithTheSpecItsWakeUpsWrite`.
+`TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration`.
 
 Context: a worker holds the keys of the files it read (Q-SIG-153). One that started after cert-manager replaced them, or that refused the
 new pair, lacks the key of the identity of the files that is still current, and its run skipped while a worker that ran through the change

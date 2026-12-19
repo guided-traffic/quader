@@ -25,26 +25,23 @@ const (
 	DedupTrustRoot = KindTrustRoot
 )
 
-// VerifyKindSpec is the spec of KindVerify without its handler: queue signatures, coalesce (the work is read from the table, and a
-// wake-up while a run works is kept for the next run).
-func VerifyKindSpec() jobs.KindSpec {
-	return jobs.KindSpec{Queue: QueueSignatures, DedupMode: jobs.Coalesce}
-}
-
-// TrustKindSpec is the spec of KindTrust without its handler: queue signatures, coalesce.
-func TrustKindSpec() jobs.KindSpec {
-	return jobs.KindSpec{Queue: QueueSignatures, DedupMode: jobs.Coalesce}
-}
-
-// TrustRootKindSpec is the spec of KindTrustRoot without its handler: queue signatures, exclusive (a scheduled task; a second run
-// while one is queued or running adds nothing).
-func TrustRootKindSpec() jobs.KindSpec {
-	return jobs.KindSpec{Queue: QueueSignatures, DedupMode: jobs.Exclusive}
-}
+// The three kinds, declared (Q-ARCH-1392): the application registers each with its handler, and the wake-ups write VerifyKind and
+// TrustKind with jobs.EnqueueTx. Each has three attempts, so a failed run is tried again after about 2 s and 4 s and then waits for the
+// next wake-up or the task.
+var (
+	// VerifyKind is KindVerify: queue signatures, coalesce (the work is read from the table, and a wake-up while a run works is kept
+	// for the next run).
+	VerifyKind = jobs.DeclareKind(KindVerify, jobs.KindSpec{Queue: QueueSignatures, DedupMode: jobs.Coalesce, MaxAttempts: 3})
+	// TrustKind is KindTrust: queue signatures, coalesce.
+	TrustKind = jobs.DeclareKind(KindTrust, jobs.KindSpec{Queue: QueueSignatures, DedupMode: jobs.Coalesce, MaxAttempts: 3})
+	// TrustRootKind is KindTrustRoot: queue signatures, exclusive (a scheduled task; a second run while one is queued or running adds
+	// nothing).
+	TrustRootKind = jobs.DeclareKind(KindTrustRoot, jobs.KindSpec{Queue: QueueSignatures, DedupMode: jobs.Exclusive, MaxAttempts: 3})
+)
 
 // WakeVerify enqueues KindVerify in tx: store.Options.Wake and the job's own continuation (Options.Enqueue).
 func WakeVerify(ctx context.Context, tx meta.Tx) error {
-	_, err := jobs.EnqueueTx(ctx, tx, VerifyKindSpec(), jobs.EnqueueSpec{Kind: KindVerify, DedupKey: DedupVerify})
+	_, err := jobs.EnqueueTx(ctx, tx, VerifyKind, jobs.EnqueueSpec{DedupKey: DedupVerify})
 	if err != nil {
 		return fmt.Errorf("wake %s: %w", KindVerify, err)
 	}
@@ -53,7 +50,7 @@ func WakeVerify(ctx context.Context, tx meta.Tx) error {
 
 // WakeTrust enqueues KindTrust in tx: store.Options.WakeTrust and the job's own continuation (Options.EnqueueTrust).
 func WakeTrust(ctx context.Context, tx meta.Tx) error {
-	_, err := jobs.EnqueueTx(ctx, tx, TrustKindSpec(), jobs.EnqueueSpec{Kind: KindTrust, DedupKey: DedupTrust})
+	_, err := jobs.EnqueueTx(ctx, tx, TrustKind, jobs.EnqueueSpec{DedupKey: DedupTrust})
 	if err != nil {
 		return fmt.Errorf("wake %s: %w", KindTrust, err)
 	}
