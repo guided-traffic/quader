@@ -451,6 +451,83 @@ func TestR_COMPOSER_016_AFilledArchiveIsAVersionOfTheRemote(t *testing.T) {
 	}
 }
 
+// TestR_COMPOSER_016_AnArchiveIsRecordedOnlyWithAnEntryThatNamesWhatItWasHeldTo: a filled archive's version is recorded with an entry
+// that names what the engine held the archive to (CommitEvent.Verified, Q-COMPOSER-54), whatever another request made of the stored
+// document between the gate and the commit. The gate reads the entry's shasum; then the document is refreshed (the injected step between
+// the engine's check and the commit); then the fill commits with what the engine held it to under the default verify-if-available, or
+// with nothing under ignore. An archive held to a SHA-1 is recorded with the refreshed entry where it names that SHA-1, its other members
+// as the upstream rewrote them, and refused with 502, nothing stored, where it names another SHA-1 or none or no longer lists the archive;
+// an archive held to nothing is recorded with its address's entry whatever SHA-1 that names; every row states the stored archive's SHA-1.
+// Unit, milliseconds; one archive of a few hundred bytes and a document of one entry per case.
+func TestR_COMPOSER_016_AnArchiveIsRecordedOnlyWithAnEntryThatNamesWhatItWasHeldTo(t *testing.T) {
+	ctx := context.Background()
+	archive := kitArchive(kitKept)
+	sum, other := hexSHA1(archive), strings.Repeat("ab", 20)
+	listed := kitDocument(kitKept)
+	naming := func(s string) []byte {
+		return bytes.ReplaceAll(listed, []byte(`"shasum":"`+sum+`"`), []byte(`"shasum":"`+s+`"`))
+	}
+	rewritten := bytes.ReplaceAll(listed, []byte(`">=8.1"`), []byte(`">=8.2"`))
+	dropped := kitDocument(kitRefused)
+	tagged, p := documentPath(kitPackage, false), formats.Path{Path: kitDist(kitKept)}
+	for _, c := range []struct {
+		name string
+		// gate is the stored document the gate reads, refreshed the one by the commit.
+		gate, refreshed []byte
+		// ignored is the policy ignore: the engine compared nothing the gate announced.
+		ignored bool
+		// member is a member the recorded entry holds; "" for a fill refused.
+		member string
+	}{
+		{"held, the refreshed entry names the SHA-1 and another require", listed, rewritten, false, `">=8.2"`},
+		{"held, the refreshed entry names another SHA-1", listed, naming(other), false, ""},
+		{"held, the refreshed entry names no SHA-1", listed, naming(""), false, ""},
+		{"held, the upstream dropped the version before the commit", listed, dropped, false, ""},
+		{"not held, the gate's entry names none and the refreshed one another SHA-1", naming(""), naming(other), false, other},
+		{"not held, the policy ignores the SHA-1 and the refreshed entry names another", listed, naming(other), true, other},
+		{"not held, the upstream dropped the version before the commit", naming(""), dropped, false, ""},
+	} {
+		t.Run("R-COMPOSER-016 "+c.name, func(t *testing.T) {
+			up := kitRemote(kitKept)
+			up.Docs[tagged] = c.gate
+			h := remoteHost(up)
+			twinOf(h).storeDocument(h.Ref().ID, tagged, c.gate)
+			rq, err := h.NewRequest(ctx, http.MethodGet, p.Path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			announced, err := New().Remote().BeforeArtifact(ctx, h, rq, p)
+			if err != nil {
+				t.Fatalf("the gate: %v", err)
+			}
+			held := announced
+			if c.ignored {
+				held = formats.Digests{}
+			}
+			// Another request refreshes the stored document after the engine held the archive and before the fill commits.
+			up.Docs[tagged] = c.refreshed
+			twinOf(h).storeDocument(h.Ref().ID, tagged, c.refreshed)
+			_, err = h.FillHeld(ctx, p, mediaZip, archive, nil, held)
+			row, found, rerr := twinOf(h).Version(ctx, nil, h.Ref().ID, kitPackage, "1.2.0.0")
+			if rerr != nil {
+				t.Fatal(rerr)
+			}
+			if c.member == "" {
+				if !isKind(err, errs.UpstreamFailed) || found || len(h.LiveItems("dist/")) != 0 || len(h.StoredVersions()) != 0 {
+					t.Fatalf("the fill: %v, a row %t, items %v: want 502 and nothing stored", err, found, h.LiveItems("dist/"))
+				}
+				return
+			}
+			if err != nil || !found {
+				t.Fatalf("the fill: %v, a row %t: want the version recorded", err, found)
+			}
+			if !bytes.Contains(row.Entry, []byte(c.member)) || !bytes.Equal(row.SHA1[:], sha1Of(archive)) {
+				t.Errorf("row %s with SHA-1 %x, want the refreshed entry (%s) and the stored archive's SHA-1", row.Entry, row.SHA1, c.member)
+			}
+		})
+	}
+}
+
 // TestR_COMPOSER_017_AnAbsentDocument: the upstream's 404 of the tagged versions' document is the package's absence unless the remote
 // holds a version of it, which is then listed; its 404 of the dev versions' document is an empty list where the tagged one is there, and
 // the package's absence where it is not. Unit, about 5 ms.

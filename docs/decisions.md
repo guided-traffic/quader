@@ -15605,7 +15605,9 @@ engine's check and the commit recorded a checked gem as unchecked, and an unchec
   that SHA-256.
 
 **Consequences.** A hook reads what was checked from the event, never from a document read again. No other format reads the field yet;
-Composer still reads its stored document in the hook and refuses a fill whose entry is gone (`502`).
+Composer still reads its stored document in the hook and refuses a fill whose entry is gone (`502`). (HELD-FOLLOW: Composer's hook reads it
+too and records an entry only where it names the SHA-1 the fill was held to,
+[R-COMPOSER-016](spec/formats/composer.md#r-composer-016--remote-archives-their-hosts-and-their-checksums).)
 
 **Alternatives considered.** The announced digests passed to `InspectFill`: no use to a format that does not inspect, and not compared
 under a policy that ignores digests. A lock of the document from the gate to the commit: every reader of the gem's `info` would wait on a
@@ -17804,10 +17806,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-52 questions on [spec/formats/composer.md](spec/formats/composer.md).
+53 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 52 questions</summary>
+<summary>Q-COMPOSER: 53 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17863,6 +17865,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-51](spec/formats/composer.md#q-composer-51--a-remote-of-another-upstream-than-packagist-keeps-packagist-in-the-setup) | A remote of another upstream than Packagist keeps Packagist in the setup | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) `composer repo disable packagist.org` for a remote of Packagist and a virtual; a remote of another upstream keeps Packagist | — |
 | [Q-COMPOSER-52](spec/formats/composer.md#q-composer-52--the-upload-dialog-reads-composerjson-in-the-browser) | The upload dialog reads `composer.json` in the browser | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) The dialog reads the zip's central directory and `composer.json` (at most 1 MiB, at the root or in the one top folder) in the browser | — |
 | [Q-COMPOSER-53](spec/formats/composer.md#q-composer-53--the-uploads-curl-reads-the-token-from-standard-input) | The upload's `curl` reads the token from standard input | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) `curl --config -` with `user = "quader:${QUADER_TOKEN}"` from a here-document | — |
+| [Q-COMPOSER-54](spec/formats/composer.md#q-composer-54--an-archive-is-recorded-only-with-an-entry-that-names-what-its-fill-was-held-to) | An archive is recorded only with an entry that names what its fill was held to | Decided by the development agent on 2026-12-19 (package HELD-FOLLOW) | (a) Record the stored document's entry only where it names the SHA-1 the archive was held to, else `502` and nothing stored; an archive held to nothing takes its address's entry | — |
 
 </details>
 

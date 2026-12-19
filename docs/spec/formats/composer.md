@@ -613,8 +613,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-008
 
 Status: **Built** (COMPOSER-4: `BeforeArtifact` and `NamingDocument` of [remote.go](../../../internal/formats/composer/remote.go),
-[hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); unit `TestR_COMPOSER_016_*`, integration `composerremote` with
-the stub's archives behind a `302` to a second host).
+[hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); HELD-FOLLOW: `namesHeld` on `CommitEvent.Verified`; unit
+`TestR_COMPOSER_016_*`, the kit's check 28, integration `composerremote` with the stub's archives behind a `302` to a second host).
 
 - **The address is the entry's** (Q-COMPOSER-20): the remote fetches the upstream `dist.url` the URL map row holds, following redirects by
   R-REPO-039 (the credential to no other origin, `https` never to `http`, at most 5). An archive asked before its document (a lock after a
@@ -632,13 +632,22 @@ the stub's archives behind a `302` to a second host).
 - **Immutables**: a stored archive never changes and is never fetched again (R-REPO-041). A dev branch that moved has a new `reference` and
   so a new address; the earlier archive stays stored and answers its own address, which older locks name (H-4216).
 - **The version row** of an archive's first storing holds the upstream's entry as it came (R-COMPOSER-014); a later archive of the same dev
-  version updates the row's entry.
+  version updates the row's entry. The entry is the stored document's at the commit, and only one that names what the engine held the
+  archive to (`CommitEvent.Verified`): another request may refresh the document while the archive downloads (Q-COMPOSER-54).
+
+  | The fill was held to | The stored document by the commit | Recorded |
+  |---|---|---|
+  | the entry's SHA-1 | lists the archive with that `shasum` | the entry as the document has it by then |
+  | the entry's SHA-1 | lists it with another `shasum` or none, or no longer lists it | nothing: `502`; the next request reads the document again |
+  | nothing (an empty `shasum`, `ignore`, `pass-through`) | lists the archive | the entry as the document has it by then |
+  | nothing | no longer lists it | nothing: `502` |
 
 Acceptance criteria:
 
 - Integration (`composerremote`): an archive whose bytes differ from the stub's `shasum` `502` and no item; an empty `shasum` stored and
   then stated as the stored SHA-1; a remote created with `checksumPolicy: require` `422`; a `302` from the stub's API host to its files host followed without the credential; a `dist` on a host
   outside `extraHosts` `502`; an archive asked first after a purge filled through its documents.
+- Unit: the document refreshed between the gate and the commit records each row of the table above.
 
 ### R-COMPOSER-017 · Remote: periods, absences and the upstream's failures
 Priority: **P2** · Covers: PKG-COMPOSER-007
@@ -1172,8 +1181,10 @@ of PKG-COMPOSER-008 (Q-COMPOSER-20: the metadata names every archive), `search`,
 - **Dependency confusion.** A virtual repository merges names; a claim of the local's name keeps every remote away from it
   (R-COMPOSER-019, R-REPO-023), and the first upload of a name a remote serves is a `manage` holder's decision (R-REPO-048). A name nobody
   claimed is merged (H-4221). The setup disables Packagist beside the virtual repository, so Composer asks Quader alone (R-COMPOSER-024).
-- **What a remote stores is what its entry names.** An upstream `shasum` is held (R-COMPOSER-016); archives of version-control hosts
-  announce none, and Quader stores what it fetched first and serves those bytes for ever (H-4210).
+- **What a remote stores is what its entry names.** An upstream `shasum` is held (R-COMPOSER-016), and the entry recorded for the archive
+  names the SHA-1 it was held to, never one the upstream wrote for other bytes after the check (Q-COMPOSER-54); archives of
+  version-control hosts announce none, and Quader stores what it fetched first and serves those bytes for ever (H-4210). No record says
+  an archive was checked: every `shasum` Quader states is the stored archive's (Q-COMPOSER-21).
 - **A version never changes** once uploaded (R-COMPOSER-011): every `composer.lock` that recorded its `shasum` stays true, and a deleted
   version cannot come back with other bytes. A remote's archive an administrator deleted comes back with what its upstream serves at
   the next request, held to the entry's `shasum` where the upstream gives one (R-COMPOSER-013).
@@ -1975,6 +1986,28 @@ list, which the process list shows [V-doc]. `curl --config -` reads options from
 | (b) `-H "Authorization: Bearer $QUADER_TOKEN"` | One line | The token in the process list |
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-024.
+
+### Q-COMPOSER-54 · An archive is recorded only with an entry that names what its fill was held to
+
+Status: **Decided by the development agent** on 2026-12-19 (package HELD-FOLLOW) — selected from the options below; it stands until the
+owner objects.
+
+Context: the gate reads the entry's `shasum` and the engine holds the archive to it (R-COMPOSER-016); the commit read the stored document
+again for the entry it records. Another request may refresh the document in between, for as long as the archive downloads. An entry the
+upstream rewrote with another `shasum` was recorded for bytes held to the old one, its `require` perhaps another archive's. Unlike a
+`.gem` (Q-GEMS-55), an archive does not name its version, so the entry cannot be rebuilt from the bytes; the commit learns what the
+archive was held to (`CommitEvent.Verified`, [Q-ARCH-1381](../architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Record the stored document's entry only where it names the SHA-1 the archive was held to, else `502` and nothing stored; an archive held to nothing takes its address's entry (chosen) | Every recorded entry describes the bytes held to it; the next request holds the archive to what the document says by then, or answers `404` | A refresh in the window costs one download and one `502` |
+| (b) Record the refreshed entry as it is (before) | No refusal | An entry with another `shasum`, and perhaps another `require`, recorded for these bytes |
+| (c) Write the held SHA-1 into the refreshed entry's `dist` | No refusal | An entry no upstream wrote: the members of one document with the checksum of another |
+| (d) Carry the gate's entry to the commit | The entry the gate read, also of a version the upstream dropped | A contract field for one format's window, holding an entry the upstream has replaced |
+
+**Choice:** (a). An archive held to nothing (an empty `shasum`, or a policy that compares none) is tied to no entry by its bytes, so the
+entry of its address is recorded, as without a refresh. Nothing Composer records says an archive was checked: the row's digests and every
+`shasum` Quader states are the stored archive's, so an unchecked archive cannot read as checked. **Applied in the spec:** R-COMPOSER-016.
 
 ## What this does not cover
 

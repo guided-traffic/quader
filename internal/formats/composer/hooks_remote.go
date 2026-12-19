@@ -2,6 +2,7 @@ package composer
 
 import (
 	"context"
+	"encoding/hex"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -12,16 +13,17 @@ import (
 
 // What a remote records of an archive it stores (R-COMPOSER-014, R-COMPOSER-016): the version with the archive as its lead file, its
 // properties, the PHP and the packages its entry requires (R-COMPOSER-026), and the version's row with the upstream's entry as it came
-// and the stored archive's digests, so that the screens, the
-// cleanup rules and the held entries see a remote's versions as a local's, and its documents state the stored archive's SHA-1. A later
-// archive of the same dev version (a branch that moved) joins the version and updates the row. No event is recorded and nothing is
-// claimed: no one in Quader published anything.
+// and the stored archive's digests, so that the screens, the cleanup rules and the held entries see a remote's versions as a local's, and
+// its documents state the stored archive's SHA-1. A later archive of the same dev version (a branch that moved) joins the version and
+// updates the row. No event is recorded and nothing is claimed: no one in Quader published anything.
 //
-//	archive fill (OnCommit) ─▶ the stored document's entry of the token ─▶ the package, the version, the properties, the facts, the row
+//	archive fill (OnCommit) ─▶ the stored document's entry of the token, if it names what the fill was held to
+//	                         ─▶ the package, the version, the properties, the facts, the row
 
-// commitFill records an archive a remote stored. The entry is the one the stored document lists, which BeforeArtifact read the shasum
-// from; a document that no longer lists the archive (the upstream dropped the version between the two) refuses the fill with 502, and the
-// next request reads the document again.
+// commitFill records an archive a remote stored, with the entry the stored document lists for its address. Another request may have
+// refreshed that document since the gate read the shasum (Q-COMPOSER-54): an entry is recorded only where it names what the engine held
+// the archive to (namesHeld), and a document that no longer lists the archive, or lists it with another shasum than the one it was held
+// to, refuses the fill with 502; nothing is stored, and the next request reads the document again.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	name, dev, token, typ, ok := parseDistPath(c.Path.Path)
 	if !ok {
@@ -39,8 +41,12 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if found {
 		e, found = f.entryIn(doc, name, dev, token, typ)
 	}
-	if !found {
+	switch {
+	case !found:
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's document of "+name+" no longer lists the archive "+c.Path.Path+".")
+	case !namesHeld(c, e):
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's document of "+name+" changed the shasum of the archive "+
+			c.Path.Path+" after it was checked; it is fetched again.")
 	}
 	// The package row lock first, in every hook: no two transactions wait on each other in a circle.
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
@@ -93,6 +99,15 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	copy(row.SHA1[:], c.Digests.SHA1)
 	copy(row.SHA256[:], c.Digests.SHA256)
 	return st.PutRemoteVersion(ctx, tx, row)
+}
+
+// namesHeld says that an entry names what the engine held the fill to (CommitEvent.Verified, R-REPO-041, Q-COMPOSER-54): an archive held to
+// a SHA-1, the shasum the gate read, takes only an entry with that shasum, never one the upstream rewrote for other bytes after the gate,
+// whose requirements may be those bytes'. An archive held to no SHA-1 (an empty shasum, a policy that ignores it) is tied to no entry by
+// its bytes and takes its address's, as without a refresh. Nothing the row records says the archive was checked: its digests are the
+// stored ones (Q-COMPOSER-21).
+func namesHeld(c formats.CommitEvent, e remoteEntry) bool {
+	return len(c.Verified.SHA1) == 0 || e.shasum == hex.EncodeToString(c.Verified.SHA1)
 }
 
 // publishedOf is when the upstream published a version: its entry's time, the zero time when it names none Quader reads (the row then
