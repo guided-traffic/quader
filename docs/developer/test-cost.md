@@ -2983,3 +2983,17 @@ cluster, `linux/arm64` in kind, beside other sessions' runs) [V] unless marked [
 The plan estimated about 10 s. The L3 case makes its three repositories through the same helper, which now waits for the replicas once
 for the three and also reads the remote's setup: 10.8 s, 11.9 s before [V], inside the noise. With 25 formats the cost stays
 the format's own: one test in its own set, started only by its own files and in the nightly.
+
+## 64. What a copy refused until the remote has described the version adds (COPY-CODE, 2026-12-19)
+
+The refusal of section 63 answers `not_described_yet` (formats/npm.md Q-NPM-133), and the copy dialog offers the copy again for it
+(api-and-ui.md Q-UI-2414). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm`, `internal/formats/deb` | section 63's tests, which now read the code as well: no case added | unchanged, 20 ms and under 20 ms | as section 63 | nothing |
+| Web unit, `copy-dialog.spec.ts` | `R-UI-013 a version the remote has not described yet is said plainly, leaves Copy on and offers Copy again, which sends the same copy` | 38 ms alone, 76 ms in the whole run | three answers of the fake API | the job `web`: nothing measurable |
+| Web unit, `copy-model.spec.ts` | `R-UI-013 a version a remote has not described yet passes in a moment: said plainly, and never refused all of it` | under 5 ms | none | nothing measurable |
+| Render | the screen `copy-npm-not-described` (power user, every width, both schemes, also in German): two states of one dialog, both answers given in the browser | 15.8 s in the English pass, 5.8 s in the German one | no copy runs; the seed's cached npm version | one part of the layout legs: about 16 s |
+
+With 25 formats the cost stays the same: the code is one for every format whose remote describes in the background.
