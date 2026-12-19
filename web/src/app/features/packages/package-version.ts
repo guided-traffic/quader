@@ -238,7 +238,11 @@ export class PackageVersionPage {
     const done = await firstValueFrom(ref.closed);
     if (!done?.changed) return;
     if (done.pending) this.notifier.status($localize`:@@pkg.copy.pending:The copy goes on in the background.`);
-    else if (!done.reported) this.notifier.status($localize`:@@pkg.copy.done:${d.name}:name: ${d.version}:version: copied to ${done.target}:target:.`);
+    else if (!done.reported) {
+      // The version as the page's heading names it: a commit by its name, never by its hash (R-UI-283).
+      const version = this.view().versionName() ?? d.version;
+      this.notifier.status($localize`:@@pkg.copy.done:${d.name}:name: ${version}:version: copied to ${done.target}:target:.`);
+    }
     this.view().changed();
   }
   /** Ansible Galaxy deprecates the collection and Composer abandons the package, not the version: the menu's words say which. */

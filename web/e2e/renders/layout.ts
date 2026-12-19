@@ -2679,7 +2679,9 @@ export function sidebarScroll(): LayoutFinding[] {
  * artifact's own text the screen quotes as it stands `[data-quoted]` (an image's labels and environment: a label may be a commit). A
  * hash in typographic quotes is the reader's own words echoed back (a search's query). A
  * hash inside a URL (its word holds `://`) is an address and stays; a hex run joined to a word by `-`, `_`, `.` or `+` is a part of a
- * name the user gave (an image's tag `sha-4f2a9c1`, a pseudo-version), not a hash the screen shows.
+ * name the user gave (an image's tag `sha-4f2a9c1`, a pseudo-version), not a hash the screen shows. What a screen reader names a thing by
+ * is read too: an `aria-label`, an image's `alt` and visually hidden text (a row's icon button was named "<hash>: Download"); a `title`
+ * is a tooltip, a detail.
  */
 export function hashPrimary(): LayoutFinding[] {
   function pathOf(el: Element): string {
@@ -2781,6 +2783,32 @@ export function hashPrimary(): LayoutFinding[] {
         what,
         text: text.replace(/\s+/g, ' ').trim().slice(0, 80),
         detail: `shows the hash "${hit.slice(0, 24)}" outside a detail (a Details tab, a disclosure, a popover, a tooltip, a code block, [data-detail])`,
+        count: 1,
+      });
+  }
+  // The names a screen reader speaks: a hash there names the thing as much as one shown. A tooltip's description and an announcement
+  // are no names.
+  const SPOKEN = 'quader-tooltip, [role="tooltip"], .cdk-describedby-message-container, .cdk-live-announcer-element';
+  const heard = (el: Element): boolean =>
+    !el.closest(`[hidden], [inert], [aria-hidden="true"], ${SPOKEN}`) && el.checkVisibility({ visibilityProperty: true });
+  const names: [Element, string, string][] = [];
+  for (const el of document.body.querySelectorAll('[aria-label]')) names.push([el, el.getAttribute('aria-label') ?? '', 'aria-label']);
+  for (const el of document.body.querySelectorAll('img[alt]')) names.push([el, el.getAttribute('alt') ?? '', 'alt']);
+  for (const el of document.body.querySelectorAll('.visually-hidden, .cdk-visually-hidden'))
+    names.push([el, el.textContent ?? '', 'visually hidden text']);
+  for (const [el, name, how] of names) {
+    if (name.length < 7 || detail(el) || !heard(el)) continue;
+    const hit = hashIn(name);
+    if (hit === null) continue;
+    const what = `${pathOf(el)} (${how})`;
+    const known = found.get(what);
+    if (known) known.count++;
+    else
+      found.set(what, {
+        check: 'hash-primary',
+        what,
+        text: name.replace(/\s+/g, ' ').trim().slice(0, 80),
+        detail: `is named by the hash "${hit.slice(0, 24)}" for a screen reader, outside a detail`,
         count: 1,
       });
   }

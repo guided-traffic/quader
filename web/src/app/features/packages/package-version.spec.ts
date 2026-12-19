@@ -2074,6 +2074,13 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
     expect(text(h1)).toBe('acme/tiny-llm main, v1.0');
     expect(h1.hasAttribute('title')).toBe(false);
     expect(name).toHaveBeenCalledWith(commit, 'main, v1.0');
+    // The head's Download and its panel are named by the commit's name too, never by its hash.
+    expect(spokenText(commandButton(r)!)).toBe('main, v1.0: Download');
+    commandButton(r)!.click();
+    await settle(r.fixture);
+    expect(commandPanel(r)!.getAttribute('aria-label')).toBe('Download acme/tiny-llm main, v1.0');
+    commandButton(r)!.click();
+    await settle(r.fixture);
     const facts = r.root.querySelector('[data-testid="commit-facts"]')!;
     expect(facts.closest('[data-detail]')).not.toBeNull();
     const pairs = [...facts.querySelectorAll('dt')].map((dt) => [text(dt), text(dt.nextElementSibling!).replace('content_copy', '').trim()]);
@@ -2119,6 +2126,7 @@ describe("A Hugging Face dataset's commit page (formats/huggingface.md R-HF-049)
     const commit = 'e'.repeat(40);
     const r = await open({ format: 'huggingface', version: commit, tab: 'details' }, (fake) => datasetFixture(fake), 'datasets/acme/tickets');
     expect(text(r.root.querySelector('quader-page-header h1')!)).toBe('datasets/acme/tickets parquet conversion');
+    expect(spokenText(commandButton(r)!)).toBe('parquet conversion: Download');
     const facts = r.root.querySelector('[data-testid="commit-facts"]')!;
     expect(facts.closest('[data-detail]')).not.toBeNull();
     expect(text(facts)).toContain(commit);

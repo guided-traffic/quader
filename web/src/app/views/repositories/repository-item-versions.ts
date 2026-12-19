@@ -27,7 +27,7 @@ import { arrivalColumn, arrivalWord, ContentShape } from './content-shape';
 import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
 import { imageHashes, imageTitle } from '../../shared/commit-tag';
 import { HeldSize, MODEL_FORMAT, committedColumn } from '../packages/model-commit';
-import { commitParts, newestCommitsFirst } from '../packages/commit-name';
+import { commitParts, newestCommitsFirst, rowVersionName } from '../packages/commit-name';
 
 /**
  * How many versions an opened item lists: its newest, and a link to the package's page for all of them (R-UI-215, Q-UI-1111). The
@@ -158,6 +158,7 @@ export const OPENED_OTHER_TAGS = 4;
                 [format]="pkg().format"
                 [name]="pkg().name"
                 [version]="v.version"
+                [versionName]="rowVersionName(pkg().format, v)"
                 [digest]="v.digest ?? null"
                 [kind]="v.kind ?? null"
                 [packaging]="v.modelPackaging ?? null"
@@ -248,6 +249,7 @@ export class RepositoryItemVersions {
   protected readonly imageHashes = imageHashes;
   protected readonly imageTitle = imageTitle;
   protected readonly commitParts = commitParts;
+  protected readonly rowVersionName = rowVersionName;
   /** The item is a Hugging Face model: its commits are named by their branches and tags (R-UI-283, formats/huggingface.md R-HF-014). */
   protected readonly model = computed(() => this.pkg().format === MODEL_FORMAT);
   /** A commit shown carries the upstream's date: the column Committed (formats/huggingface.md Q-HF-55); the Bastion's carry none. */

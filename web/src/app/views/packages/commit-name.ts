@@ -1,7 +1,8 @@
 import { PackageSummary, PackageVersionRef, PackageVersionSummary } from '../../api/packages-api';
 import { PageFetcher, collectAll } from '../../api/pagination';
-import { commitTagName, isCommitTag } from '../../shared/commit-tag';
+import { commitTagName, imageTitle, isCommitTag } from '../../shared/commit-tag';
 import { formatTime } from '../../shared/time-format';
+import { MODEL_FORMAT } from './model-commit';
 
 /*
  * How a person names a Hugging Face commit (R-UI-283, formats/huggingface.md R-HF-014): never by its hash, which is a fact of the
@@ -132,6 +133,26 @@ export function refsOf(metadata: Readonly<Record<string, unknown>> | null | unde
 export function latestName(p: Pick<PackageSummary, 'format' | 'latestVersion' | 'latestRefs' | 'latestCommittedAt' | 'updatedAt'>): string {
   if (p.latestRefs !== undefined) return commitName(p.latestRefs, p.latestCommittedAt, p.updatedAt);
   return p.format === 'oci' && isCommitTag(p.latestVersion) ? commitTagName() : p.latestVersion;
+}
+
+/**
+ * A version of a list's row as a reader names it (R-UI-283), for the name of a control of the row that the row's cell shows in its parts
+ * (the button of the version's commands, "main: Download"): a model's commit by commitName, an OCI artifact by its first tag that is a
+ * name, else "Commit tag" (imageTitle), every other version as it is written.
+ */
+export function rowVersionName(
+  format: string,
+  v: {
+    readonly version: string;
+    readonly aliases?: readonly string[] | null;
+    readonly refs?: readonly PackageVersionRef[] | null;
+    readonly committedAt?: string | null;
+    readonly publishedAt?: string | null;
+    readonly commitSummary?: string | null;
+  },
+): string {
+  if (format === MODEL_FORMAT) return commitName(v.refs, v.committedAt, v.publishedAt, v.commitSummary);
+  return format === 'oci' ? imageTitle(v) : v.version;
 }
 
 /** The summary of a local commit from a version's metadata (`summary`, R-HF-037); null where there is none. */

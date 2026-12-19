@@ -58,7 +58,8 @@ export const POSITIONS: ConnectedPosition[] = [
  * through (the flat list of packages, a package's versions, R-UI-269) gives `resolve`: the panel shows the format's clients with a bar
  * for each command while it reads the version, then offers what the version's head offers (Q-UI-1634).
  *
- * The panel is a non-modal dialog named by the verb, the package and the version: it takes the focus when it opens and keeps Tab
+ * The panel is a non-modal dialog named by the verb, the package and the version, a commit or a commit tag by its name
+ * (`versionName`, R-UI-283): it takes the focus when it opens and keeps Tab
  * inside; Escape, a click outside it and the button close it, and the focus goes back to the button (a click outside on another control
  * keeps that control's focus). Every client's command is in the panel, the ones not chosen hidden; the panel is 48 rem wide and never
  * wider than the window less 16 px each side; switching tabs moves nothing. Where the row has no room for the tabs and **Set up client**
@@ -126,7 +127,8 @@ const kept = new WeakSet<FlexibleConnectedPositionStrategy>();
         (click)="toggle()"
       >
         @if (icon()) {
-          <!-- A list's row (Q-UI-1633): the terminal sign alone, named "1.4.0: Install" and with the verb as its tooltip. -->
+          <!-- A list's row (Q-UI-1633): the terminal sign alone, named "1.4.0: Install" ("main: Download" for a commit) and with the verb
+               as its tooltip. -->
           <span class="material-icons" aria-hidden="true">terminal</span>
         } @else {
           @if (!split()) {
@@ -459,6 +461,12 @@ export class ClientCommandMenu {
   readonly name = input.required<string>();
   readonly version = input.required<string>();
   /**
+   * The version as a reader names it, where what the commands take is no name (R-UI-283): a Hugging Face commit by its branches, tags
+   * or date (`commitName`), an image's tag that is a hash by its first tag that is a name or "Commit tag" (`imageTitle`). The button's
+   * and the panel's names say it ("main: Download"), never the hash; null: the version as it is written.
+   */
+  readonly versionName = input<string | null>(null);
+  /**
    * The qualified name of the repository the commands go through, the one the panel starts at; empty where the row knows none and
    * `resolve` finds it (R-UI-269).
    */
@@ -617,13 +625,15 @@ export class ClientCommandMenu {
     const value = (event.target as HTMLSelectElement).value;
     this.destinationReads?.chosen.set(value === '' ? null : (this.destinations()[Number(value)] ?? null));
   }
+  /** The version as the button's and the panel's names say it: as a reader names it where given, else as it is written. */
+  private readonly namedVersion = computed(() => this.versionName() || this.version());
   protected readonly panelLabel = computed(() =>
     this.version() === ''
       ? $localize`:@@pkg.command-menu.label-file:${this.verb()}:verb: ${this.name()}:name:`
-      : $localize`:@@pkg.command-menu.label:${this.verb()}:verb: ${this.name()}:name: ${this.version()}:version:`,
+      : $localize`:@@pkg.command-menu.label:${this.verb()}:verb: ${this.name()}:name: ${this.namedVersion()}:version:`,
   );
-  /** What a row's button names before its verb, for a screen reader: the version, or a file's name. */
-  protected readonly rowLabel = computed(() => this.version() || this.name());
+  /** What a row's button names before its verb, for a screen reader: the version as a reader names it, or a file's name. */
+  protected readonly rowLabel = computed(() => this.namedVersion() || this.name());
   /** The name of the chevron of a split button. */
   protected readonly splitLabel = computed(() => $localize`:@@pkg.command-menu.split:${this.verb()}:verb: with a client`);
   protected readonly addressLabel = $localize`:@@files.download-address:Download address`;

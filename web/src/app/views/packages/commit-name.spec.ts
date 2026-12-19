@@ -1,6 +1,6 @@
 import { PackageVersionSummary } from '../../api/packages-api';
 import { PageFetcher } from '../../api/pagination';
-import { commitName, commitParts, latestName, newestCommitsFirst, refsOf, summaryOf } from './commit-name';
+import { commitName, commitParts, latestName, newestCommitsFirst, refsOf, rowVersionName, summaryOf } from './commit-name';
 import { formatTime } from '../../shared/time-format';
 
 describe('A Hugging Face commit is named as a person knows it, never by its hash (R-UI-283)', () => {
@@ -78,6 +78,17 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     expect(latestName({ format: 'oci', latestVersion: '076e1794aa2de8bde4445d532c7910cebb94ab6a', updatedAt })).toBe('Commit tag');
     expect(latestName({ format: 'oci', latestVersion: 'sha-4f2a9c1', updatedAt })).toBe('sha-4f2a9c1');
     expect(latestName({ format: 'generic', latestVersion: '076e1794aa2de8bd', updatedAt })).toBe('076e1794aa2de8bd');
+  });
+
+  it("R-UI-283 a row's version, the name of its commands' button, is a commit's name, an image's first tag that is a name or Commit tag", () => {
+    const hash = 'a1ccdd569b8539aa8860f3d1203122b239d1ef2a';
+    const row = { version: hash, publishedAt: stored };
+    expect(rowVersionName('huggingface', { ...row, refs: [{ name: 'main', kind: 'branch' }] })).toBe('main');
+    expect(rowVersionName('huggingface', { ...row, refs: [], committedAt: at })).toBe(`Commit of ${formatTime(at, { part: 'stamp' })}`);
+    expect(rowVersionName('oci', { ...row, aliases: ['latest'] })).toBe('latest');
+    expect(rowVersionName('oci', row)).toBe('Commit tag');
+    expect(rowVersionName('oci', { ...row, version: '5.4.7' })).toBe('5.4.7');
+    expect(rowVersionName('npm', { ...row, version: '1.4.0' })).toBe('1.4.0');
   });
 });
 

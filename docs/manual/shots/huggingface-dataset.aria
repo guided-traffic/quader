@@ -1,7 +1,7 @@
 - main:
   - heading "datasets/acme/support-tickets main" [level=<n>]
   - text: Hugging Face
-  - 'button "<digest>: Download"'
+  - 'button "main: Download"'
   - button "Badge"
   - region "Facts of this version":
     - paragraph:

@@ -227,6 +227,7 @@
                 [format]="format()"
                 [name]="p.name"
                 [version]="v.version"
+                [versionName]="rowVersionName(format(), v)"
                 [digest]="v.digest ?? null"
                 [verb]="verb()"
                 [resolve]="readCommand(p.id, v.version)"

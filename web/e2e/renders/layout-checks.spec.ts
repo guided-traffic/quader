@@ -3383,6 +3383,30 @@ test.describe('a hash is a detail (R-UI-283)', () => {
     ).toEqual(['main.content > details > summary > code']);
   });
 
+  test('R-UI-283 a name a screen reader speaks is read: a hash in an aria-label, an alt or visually hidden text is found, in a detail, a title, a hidden tab or a tooltip\'s description it is not', async ({
+    page,
+  }) => {
+    const short = commit.slice(0, 12);
+    const found = await hashes(
+      page,
+      `<table class="data"><tbody><tr><th scope="row">main</th><td><button type="button" class="row-button" aria-label="${short}: Download">⌘</button></td></tr></tbody></table>
+       <p class="pic"><img alt="Commit ${short}" width="8" height="8" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></p>
+       <p class="sr"><a href="/c">Open<span class="visually-hidden"> ${short}</span></a></p>
+       <section data-detail><button type="button" aria-label="Copy ${commit}">copy</button></section>
+       <p class="tip"><code title="${commit}">main</code></p>
+       <div class="tabs"><div role="tabpanel" inert style="visibility: hidden"><button type="button" aria-label="${short}: Pull">p</button></div></div>
+       <div class="cdk-describedby-message-container cdk-visually-hidden"><div>Commit ${commit}</div></div>`,
+    );
+    expect(
+      found.map((f) => [f.what, f.detail]),
+      describe(found),
+    ).toEqual([
+      ['tbody > tr > td > button.row-button (aria-label)', `is named by the hash "${short}" for a screen reader, outside a detail`],
+      ['main.content > p.pic > img (alt)', `is named by the hash "${short}" for a screen reader, outside a detail`],
+      ['main.content > p.sr > a > span.visually-hidden (visually hidden text)', `is named by the hash "${short}" for a screen reader, outside a detail`],
+    ]);
+  });
+
   test("R-UI-283 a detail place's own list, heading and link are no detail: a key's fingerprint as a column of the tab Details is found", async ({
     page,
   }) => {

@@ -16,6 +16,7 @@ import { packageCommands } from '../../features/packages/package-links';
 import { clientsOf } from '../../features/setup/clients';
 import { contentShapeOf } from '../repositories/content-shape';
 import { ClientCommandMenu } from './client-command-menu';
+import { latestName } from './commit-name';
 import { FormatWord, LatestCell, latestColumn } from './package-list-cells';
 import { PackageName } from './package-name';
 import { PackageTags } from './package-tags';
@@ -117,6 +118,7 @@ import { versionCommandReads } from './version-command';
                   [format]="row.format"
                   [name]="row.name"
                   [version]="row.latestVersion"
+                  [versionName]="latestName(row)"
                   [verb]="verbOf(row.format)"
                   [resolve]="readCommand(row.id, row.latestVersion)"
                   [icon]="true"
@@ -143,6 +145,8 @@ export class PackageTable {
   /** Whether a name's namespace links to its page; false where the application has none (Q-UI-1443). */
   readonly namespaceLinks = input(true);
   readonly sortChange = output<TableSort>();
+  /** The latest version as the column Latest names it: the name of its commands' button (R-UI-283). */
+  protected readonly latestName = latestName;
   /** The list's Retry: the page reads the failed page again, and what failed with it. */
   readonly retry = output<void>();
 

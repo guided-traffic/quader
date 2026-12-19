@@ -14241,7 +14241,8 @@ packages had none either, at the Bastion and at the main installation alike (the
   ends with the button of the format's client verb, in a column **Actions** whose header is for assistive technology only, as a
   repository's list has it (R-UI-052,
   [Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)). In a list's row the button is
-  the terminal sign alone (24 px), named by the row and the verb ("2.3.0: Install", "1.4.0: Pull") and with the verb as its tooltip; the
+  the terminal sign alone (24 px), named by the row and the verb ("2.3.0: Install", "1.4.0: Pull", a model's commit "main: Download",
+  never by a hash, R-UI-283) and with the verb as its tooltip; the
   panel it opens is the same (the owner's "#114: Option e" of 2026-12-04, H-2173). A repository's list and its opened versions show it the
   same way; a page's head keeps the word with its chevron. A format without clients has
   none, and so has a generic file, whose command needs its path (its list is the files view's, R-UI-229).
@@ -15114,7 +15115,8 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
 - **What counts.** A commit's hash, a file's SHA-256, SHA-512, SHA-1 or MD5, a git blob ID, a manifest's or layer's digest, a key's
   fingerprint and its key ID, whole or cut to a few characters.
 - **Never primary.** A hash is never a list's column, a row's title, a heading, a step of the breadcrumb, a link's text or a summary
-  line. A thing is named as a person knows it: a version by its name, a model's commit by its branches and tags, an image by its tags and
+  line, nor the name a screen reader speaks for a control (a row's **Download** button is "main: Download", never "4f2a9c1d3e5b:
+  Download"). A thing is named as a person knows it: a version by its name, a model's commit by its branches and tags, an image by its tags and
   platform, a file by its path, an image's part by its role ("Layer 2 of linux/arm64"), a find by its file. A list is not ordered by a
   hash: a model's commits by their date ([formats/huggingface.md](formats/huggingface.md) Q-HF-55).
 - **Where a hash stands.** In the tab or section **Details** of the thing, a disclosure's body, a detail card or a tooltip (R-UI-256), a
@@ -15129,7 +15131,8 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
   ([Q-UI-1961](#q-ui-1961--a-request-id-is-no-hash-it-stays-beside-the-failure-marked-data-not-hash)); a hash the reader typed and the
   screen echoes back in quotes (a search's query: What you may read that matches “sha256:…”) is the reader's own words and stays.
 - **The render check `hash-primary`** finds a hash outside the detail places on every picture of the renders
-  ([Q-UI-1958](#q-ui-1958--the-render-check-hash-primary-reads-the-pages-text-for-the-shapes-of-a-hash-outside-the-detail-places)).
+  ([Q-UI-1958](#q-ui-1958--the-render-check-hash-primary-reads-the-pages-text-for-the-shapes-of-a-hash-outside-the-detail-places)),
+  in the visible text and in what a screen reader names a thing by: an `aria-label`, an image's `alt`, visually hidden text.
 
 The audit of 2026-12-11 (the renders of every screen with the check, English):
 
@@ -40552,6 +40555,9 @@ both widths and schemes; a check inside them costs no new picture.
 `<details>` but not its `summary`, `.detail-popover`, `quader-tooltip`, `[role="tooltip"]`, `pre` and `.code-block`; a list's cell, a heading,
 a caption or a link of a detail place is none ([Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)); a word holding `://` is
 an address; text in typographic quotes (“…”, „…“) is the reader's query echoed back. The check runs in the light scheme only (the text is the same in the dark) and adds milliseconds per picture.
+*Amended on 2026-12-19 (HFDS-FOLLOW):* the check reads what a screen reader names a thing by as well, an `aria-label`, an image's `alt`
+and visually hidden text of an element that is not hidden, inert or a tooltip's description; a row's button had been named
+"<commit hash>: Download". A `title` is a tooltip, a detail.
 **Applied:** R-UI-283; [layout.ts](../../web/e2e/renders/layout.ts) `hashPrimary`; [web-ui.md](../developer/web-ui.md).
 
 ### Q-UI-2147 · The render check contrast measures every text and icon against what it is painted on, in both schemes

@@ -293,6 +293,14 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(text(r.root.querySelector('.type-badge')!)).toBe('OCI (Docker)');
   });
 
+  it('R-UI-283 an image whose tags are hashes has its Pull named by its first tag that is a name, else Commit tag, never by a hash', async () => {
+    const r = await open({ format: 'oci' }, (fake) => {
+      ociImagesFixture(fake, [['076e1794aa2de8bde4445d532c7910cebb94ab6a', 'stable'], ['4f2a9c1d3e5b7a90c2d4e6f8a1b3c5d7e9f0a2b4']]);
+    }, 'team/app');
+    const buttons = [...r.root.querySelectorAll<HTMLButtonElement>('.pkg-versions tbody quader-client-command-menu button')];
+    expect(buttons.map((b) => spokenText(b)).sort()).toEqual(['Commit tag: Pull', 'stable: Pull']);
+  });
+
   it('R-UI-269 every image of an image\'s page has its Pull, whose panel reads its leading tag and pulls by the image\'s digest too', async () => {
     const r = await open({ format: 'oci' }, (fake) => {
       ociImagesFixture(fake, [['5.4.7', 'latest'], ['5.4.6']]);
@@ -542,6 +550,9 @@ describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => 
     // Every file stored: the size alone.
     expect(text(second!.querySelector('.size-line')!)).toBe('5.4 GiB');
     expect(text(second!.querySelector('a')!)).toBe('gguf');
+    // Each row's Download is named by the commit's name, as the row names it (R-UI-283).
+    const buttons = [...r.root.querySelectorAll<HTMLButtonElement>('.versions-table tbody quader-client-command-menu button')];
+    expect(buttons.map((b) => spokenText(b))).toEqual(['main, v1.0: Download', 'gguf: Download', 'formerly preview: Download']);
     await expectAccessible(r.root);
   });
 

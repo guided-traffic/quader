@@ -347,6 +347,9 @@ describe('Repository content page', () => {
     const sizes = [...r.root.querySelectorAll('quader-repository-item-versions .size-line')].map((s) => text(s));
     expect(sizes).toContain('1.9 GiB of 5.4 GiB');
     expect(sizes).toContain('5.4 GiB');
+    // Each commit's Download is named by the commit's name, as its row names it (R-UI-283).
+    const buttons = [...r.root.querySelectorAll<HTMLButtonElement>('quader-repository-item-versions quader-client-command-menu button')];
+    expect(buttons.map((b) => spokenText(b))).toEqual(['main, v1.0: Download', 'gguf: Download', 'formerly preview: Download']);
   });
 
   it('R-HF-049 a Hugging Face repository lists its models and datasets under words of both, a dataset by its package name', async () => {
@@ -360,6 +363,9 @@ describe('Repository content page', () => {
     expect(text(r.root.querySelector('thead th')!)).toMatch(/^Model or dataset/);
     const names = [...r.root.querySelectorAll('tbody .name-cell a')].map((a) => text(a));
     expect(names).toEqual(expect.arrayContaining(['acme/tiny-llm', 'datasets/acme/tickets']));
+    // Each row's Download is named by its latest commit's name, as the column Latest names it, never by its hash (R-UI-283).
+    const buttons = [...r.root.querySelectorAll<HTMLButtonElement>('tbody td.actions quader-client-command-menu button')];
+    expect(buttons.map((b) => spokenText(b)).sort()).toEqual(['main, v1.0: Download', 'main: Download']);
   });
 
   it('R-UI-052 a tag\'s Pull opens the commands of that tag, a tab per client, and the image row\'s Pull those of its latest tag', async () => {

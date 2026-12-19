@@ -20,6 +20,7 @@ import { systemClosed } from '../../core/system-clients';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { ClientCommandMenu } from '../packages/client-command-menu';
 import { LatestCell, latestColumn } from '../packages/package-list-cells';
+import { latestName } from '../packages/commit-name';
 import { packageCommands } from '../../features/packages/package-links';
 import { ContentShape, emptyContentText } from './content-shape';
 import { RepositoryItemVersions } from './repository-item-versions';
@@ -153,6 +154,7 @@ export type ItemSort = PackageSort;
                 [format]="p.format"
                 [name]="p.name"
                 [version]="p.latestVersion"
+                [versionName]="latestName(p)"
                 [kind]="p.kind ?? null"
                 [packaging]="p.modelPackaging ?? null"
                 [repository]="repository()"
@@ -186,6 +188,8 @@ export class RepositoryItems {
   readonly repository = input.required<string>();
   readonly format = input.required<string>();
   readonly shape = input.required<ContentShape>();
+  /** The latest version as the column Latest names it: the name of its commands' button (R-UI-283). */
+  protected readonly latestName = latestName;
   /** A name in the pieces after which it may break: after a slash or a dot (Q-UI-969), never after the `@` of a scope. */
   protected nameParts(name: string): string[] {
     return breakParts(name, './');
