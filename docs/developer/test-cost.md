@@ -2781,3 +2781,20 @@ With 25 formats the cost stays a constant of the format's own: one leg started b
 and one job in the nightly's lane that ended first. Every case runs in a `CARGO_HOME` of its own, so no case reads another's registry
 cache; the crates are built from one line of `lib.rs`, and the only compile of size is the consumer's three crates. Not measured: the leg
 on an amd64 runner.
+
+## 55. What the NuGet v2 cases add to NuGet's leg (NV2-8, 2026-12-19)
+
+Three cases of the v2 feed's clients in the set `nuget` (R-NUGET-052, Q-NUGET-231): no new set, leg or cluster. Measured on the development
+machine (the cluster `linux/arm64` in kind, Chocolatey's amd64 image emulated, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/nugetstub` | `TestR_NUGET_052_TheStubServesAPowerShellModule`: a module through the control API, its archive, its tag and a search by tag | 0.01 s [V] | two archives of about 1 KiB | the job `unit tests`: none measurable |
+| Unit, `internal/bastion/engine` | `TestR_BAS_003_TheNuGetV2FeedPassesAsSent`: eight v2 addresses reach the main installation once, as sent | 0.01 s [V] | none | none measurable |
+| e2e, set `nuget` | `TestNuGetV2PSResourceGet` (7 subtests), `TestNuGetV2PowerShellGet` (2), `TestNuGetV2Chocolatey` (6) | in two runs of the whole set 10.0 and 12.7 s, 14.5 and 18.3 s, 65.5 and 50.3 s, together 81 to 90 s of the set's 565 and 664 s; alone 58.1, 15.6 and 47.5 s, because the first case of a run waits for the fixture's repositories [V] | modules of one function, about 2 KiB; Chocolatey packages of a `.nuspec` and one script line, about 1 KiB; one module on the stub | `e2e (nuget)` only |
+| Client pod | `quader-e2e-chocolatey`: the official image by digest, pulled by `e2e.sh` and loaded into the control-plane node | the pod ready in 3 s with the image loaded [V]; the pull of 342 MB and the load of 916 MB on a GitHub-hosted runner about 40 to 60 s [I] | 916 MB unpacked, amd64 only | `e2e (nuget)` only: not in the `nuget` tar of `client-images.sh`, which the legs `e2e (ci)`, bastion and vuln load |
+| Nightly, `format-nuget` | the same set | as `e2e (nuget)` | as above | GitHub-hosted, outside the three lanes: no lane grows |
+
+`e2e (nuget)` took 1,341 s in push run 2 of § 2.1; it grows by about 2.5 minutes [I: the 81 to 90 s of the cases plus the pull and load],
+and only on a push that changes NuGet's own paths (`e2e-legs.sh`, which now counts `deploy/dev/chocolatey-client.yaml` among them).
+With 25 formats nothing of this reaches another format's leg. Not measured: the leg on an amd64 runner, where the image runs natively.

@@ -1,0 +1,86 @@
+# The Chocolatey CLI of the NuGet v2 cases (formats/nuget.md R-NUGET-052, Q-NUGET-231, docs/developer/e2e.md#the-nuget-clients): one
+# Pod with two containers that share its network. `choco` runs the official image unchanged (E2E_NUGETCLIENTS_CHOCOLATEY_IMAGE of
+# tools/versions.env, pulled by digest and tagged ${IMAGE}); `fwd` runs the forwarder of the NuGet clients image, which carries
+# 127.0.0.1:<edge port> of the pod to the in-cluster edge, so that `https://localhost:<edge port>/api/nuget/...`, the address of the
+# setup snippets, works unchanged and the edge's certificate is verified for `localhost`.
+#
+# The image runs as root and writes below /opt/chocolatey; here it runs as 1000 on a read-only root file system (the Pod Security level
+# `restricted` of the namespace quader), and a test copies /opt/chocolatey into its own directory below /work and names it in
+# ChocolateyInstall, so a case starts from a CLI without sources and packages. At start the container adds the dev CA, mounted from the
+# ConfigMap the NuGet client pods use, to Mono's trust store below HOME (cert-sync) and writes /tmp/ready, which the readiness probe checks.
+#
+# The image is for amd64 only. On an arm64 machine it runs under emulation, where Mono aborts in its first managed call unless it runs
+# its interpreter: ${MONO_OPTIONS} is `--interpreter` there and empty on amd64, as CI's runners are.
+#
+# deploy/dev/e2e.sh (marker NV2-8 chocolatey-client) applies this file after replacing the variables with sed; nothing else applies it.
+#
+#   ${IMAGE}         quader-e2e-nugetclients-chocolatey:<DEV_TAG>, the pin tagged and loaded into kind
+#   ${FWD_IMAGE}     the NuGet clients image (quader-e2e-nugetclients:<DEV_TAG>), loaded before this pod starts
+#   ${EDGE_PORT}     the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the repository URL
+#   ${TARGET}        host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+#   ${MONO_OPTIONS}  MONO_ENV_OPTIONS of the CLI
+apiVersion: v1
+kind: Pod
+metadata:
+  name: quader-e2e-chocolatey
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-chocolatey-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # On the control-plane node like the other client pods: a drain of a worker node never evicts it, and one copy of the image is loaded.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: choco
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      command:
+        - bash
+        - -c
+        - |
+          set -eu
+          mkdir -p /tmp/quader-ca
+          cat /etc/ssl/certs/ca-certificates.crt /etc/quader-ca/ca.crt >/tmp/quader-ca/bundle.crt
+          cert-sync --quiet --user /tmp/quader-ca/bundle.crt >/dev/null
+          : >/tmp/ready
+          exec sleep infinity
+      env:
+        - { name: HOME, value: /work }
+        - { name: MONO_ENV_OPTIONS, value: "${MONO_OPTIONS}" }
+      readinessProbe:
+        exec: { command: ["test", "-f", "/tmp/ready"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: ["ALL"] }
+      volumeMounts:
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+        - { name: work, mountPath: /work }
+        - { name: tmp, mountPath: /tmp }
+    - name: fwd
+      image: ${FWD_IMAGE}
+      imagePullPolicy: IfNotPresent
+      command: ["/usr/local/bin/fwd"]
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: ["ALL"] }
+  volumes:
+    - name: ca
+      configMap: { name: quader-e2e-nuget-ca }
+    - name: work
+      emptyDir: { sizeLimit: 1Gi }
+    - name: tmp
+      emptyDir: { sizeLimit: 256Mi }

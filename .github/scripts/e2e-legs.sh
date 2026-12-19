@@ -115,6 +115,7 @@ EOF
 ^(internal|cmd)/(.*[/_.])?nuget([/_.]|$)
 ^test/nugetstub/
 ^deploy/dev/nugetstub\.yaml$
+^deploy/dev/chocolatey-client\.yaml$
 ^test/e2e/nuget_
 ^test/e2e/nugetclients/
 ^tools/nugetvectors/

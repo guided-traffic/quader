@@ -49,7 +49,7 @@
 #                       cluster with a verified certificate); builds the clients image and starts the pods, which stay up
 #   e2e.sh nuget-clients-down  removes the NuGet client pods
 #   e2e.sh nuget        the NuGet acceptance tests (every TestNuGet... except TestNuGetClosing... and TestNuGetHA...), the counting
-#                       NuGet test upstream and three client pods; CI: job e2e-nuget
+#                       NuGet test upstream, three client pods and the Chocolatey client pod of the v2 cases; CI: job e2e-nuget
 #   e2e.sh nuget-closing  TestNuGetClosing...: the additions of the run that closes the phase (CI: job e2e-nuget, closing=true)
 #   e2e.sh nuget-ha     TestNuGetHA...: drain variant A under the npm and NuGet load together, and the status of a NuGet mirror from every replica (R-REPO-058)
 #   e2e.sh drain-load-b, drain-load-c, drain-load-e  one variant of TestDrainLoad each (CI)
@@ -252,11 +252,12 @@ case "$set_name" in
   # >>> M3 nuget-clients
   # The NuGet client pods (R-NUGET-027, docs/developer/e2e.md#the-nuget-clients): the smoke test of the clients alone, and
   # the NuGet acceptance tests (test/e2e/nuget_*_test.go, every test named TestNuGet..., the NuGet mirror among them) with the counting test upstream and
-  # three client pods. The closing and nightly tests (TestNuGetClosing..., TestNuGetHA...) are sets of their own and are
-  # skipped by `nuget` (Q-NUGET-34). CI runs `nuget` as the job e2e-nuget on every change.
+  # three client pods, and the Chocolatey client pod of the v2 cases (marker NV2-8 chocolatey-client, Q-NUGET-231). The closing and
+  # nightly tests (TestNuGetClosing..., TestNuGetHA...) are sets of their own and are skipped by `nuget` (Q-NUGET-34). CI runs `nuget`
+  # as the job e2e-nuget when NuGet's paths change.
   nuget-clients) run='^TestNuGetClients$'; NUGET_CLIENTS=1 ;;
   nuget-clients-down) NUGET_CLIENTS=down ;;
-  nuget) run='^TestNuGet'; skip='^TestNuGet(Closing|HA)'; NUGET_CLIENTS=1; NUGET_CLIENTS_DEFAULT_PODS=3; export QUADER_E2E_NUGETSTUB=1 ;;
+  nuget) run='^TestNuGet'; skip='^TestNuGet(Closing|HA)'; NUGET_CLIENTS=1; NUGET_CLIENTS_DEFAULT_PODS=3; CHOCOLATEY_CLIENT=1; export QUADER_E2E_NUGETSTUB=1 ;;
   # empty_ok: the set may name no test yet (Q-ARCH-276); see the check after the case statement.
   nuget-closing) run='^TestNuGetClosing'; empty_ok=1; NUGET_CLIENTS=1; NUGET_CLIENTS_DEFAULT_PODS=3; export QUADER_E2E_NUGETSTUB=1 QUADER_E2E_NUGET_CLOSING=1 ;;
   # E5.2: the cold install of three clients with a packages replica force-deleted meanwhile; both client kinds and both test upstreams.
@@ -871,6 +872,40 @@ if [ "${NUGET_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_NUGET_CLIENTS_POD_PREFIX="$NUGET_CLIENTS_PREFIX" QUADER_E2E_NUGET_CLIENTS_PODS="$NUGET_CLIENTS_COUNT"
 fi
 # <<< M3 nuget-clients
+
+# >>> NV2-8 chocolatey-client
+# The Chocolatey CLI of the NuGet v2 cases (formats/nuget.md R-NUGET-052, Q-NUGET-231, docs/developer/e2e.md#the-v2-cases-powershell-and-chocolatey): the
+# official image of E2E_NUGETCLIENTS_CHOCOLATEY_IMAGE, pulled by its digest (bounded and retried through fetch.sh), tagged
+# quader-e2e-nugetclients-chocolatey:<DEV_TAG> and loaded into the control-plane node, then the pod of deploy/dev/chocolatey-client.yaml beside
+# a forwarder of the NuGet clients image, whose ConfigMap with the dev CA it mounts as well. The image is pulled, not built: no clients
+# image of .github/scripts/client-images.sh holds it, so no leg but NuGet's loads its 916 MB. The tests read QUADER_E2E_CHOCOLATEY_POD.
+CHOCOLATEY_IMAGE="quader-e2e-nugetclients-chocolatey:$DEV_TAG"
+CHOCOLATEY_POD="quader-e2e-chocolatey"
+
+chocolatey_client_up() {
+  [ "${NUGET_CLIENTS:-}" = 1 ] || die "the Chocolatey client pod runs its forwarder from the NuGet clients image: start the NuGet client pods with it"
+  if [ "${QUADER_E2E_REUSE_CLIENTS:-0}" = 1 ] && kn get pod "$CHOCOLATEY_POD" --field-selector=status.phase=Running -o name >/dev/null 2>&1; then
+    log "reusing the Chocolatey client pod (QUADER_E2E_REUSE_CLIENTS=1)"
+    return 0
+  fi
+  local pin="$E2E_NUGETCLIENTS_CHOCOLATEY_IMAGE" mono=""
+  docker image inspect "$pin" >/dev/null 2>&1 || { log "pulling $pin"; "$FETCH" "the pull of $pin" 180 3 docker pull --quiet --platform linux/amd64 "$pin" >/dev/null || die "$pin could not be pulled"; }
+  docker tag "$pin" "$CHOCOLATEY_IMAGE"
+  kind load docker-image "$CHOCOLATEY_IMAGE" --name "$CLUSTER" --nodes "${CLUSTER}-control-plane" >"$OUT/chocolatey-load.log" 2>&1 || { tail -20 "$OUT/chocolatey-load.log" >&2; die "kind load of the Chocolatey image failed"; }
+  [ "$ARCH" = amd64 ] || mono="--interpreter"
+  kn delete pod "$CHOCOLATEY_POD" --ignore-not-found --wait=true >/dev/null
+  log "starting the Chocolatey client pod forwarding localhost:$EDGE_PORT to ${QUADER_E2E_NUGET_CLIENTS_TARGET:-haproxy-ingress.ingress-controller.svc.cluster.local:443}"
+  sed -e "s|\${IMAGE}|$CHOCOLATEY_IMAGE|g" -e "s|\${FWD_IMAGE}|$NUGET_CLIENTS_IMAGE|g" -e "s|\${EDGE_PORT}|$EDGE_PORT|g" \
+    -e "s|\${TARGET}|${QUADER_E2E_NUGET_CLIENTS_TARGET:-haproxy-ingress.ingress-controller.svc.cluster.local:443}|g" -e "s|\${MONO_OPTIONS}|$mono|g" \
+    "$DEV_DIR/chocolatey-client.yaml" | kn apply -f - >/dev/null
+  kn wait --for=condition=Ready "pod/$CHOCOLATEY_POD" --timeout=180s >/dev/null || { kn describe pod "$CHOCOLATEY_POD" >&2; die "the Chocolatey client pod did not become ready"; }
+}
+
+if [ "${CHOCOLATEY_CLIENT:-}" = 1 ]; then
+  chocolatey_client_up
+  export QUADER_E2E_CHOCOLATEY_POD="$CHOCOLATEY_POD"
+fi
+# <<< NV2-8 chocolatey-client
 
 # >>> T16 oci-clients
 # The client pods of the OCI acceptance tests (R-OCI-035, Q-OCI-21, docs/developer/e2e.md#the-oci-clients): the Docker Engine (dockerd, CLI, Buildx) and Podman

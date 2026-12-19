@@ -205,7 +205,7 @@ make e2e SET=ha-suite        # the failure scenarios of R-HA-052 that npm-ha lea
 make npm-clients-image       # only build the image into the local Docker
 make e2e SET=nuget-clients   # build the NuGet clients image, start the client pods, run the smoke test (the pods stay up)
 make e2e SET=nuget-clients-down  # remove the NuGet client pods
-make e2e SET=nuget           # every TestNuGet... but TestNuGetClosing... and TestNuGetHA...: local, remote and virtual repositories, a project's partner (TestNuGetProjectPartner), E3.2, E3.6 and E3.7 with the real clients; the test upstream and three client pods (Q-NUGET-34, Q-NUGET-70); CI job e2e-nuget when the push changes NuGet's own paths, nightly job format-nuget
+make e2e SET=nuget           # every TestNuGet... but TestNuGetClosing... and TestNuGetHA...: local, remote and virtual repositories, a project's partner (TestNuGetProjectPartner), E3.2, E3.6 and E3.7 with the real clients, the v2 cases of PowerShell and Chocolatey (R-NUGET-052); the test upstream, three client pods and the Chocolatey pod (Q-NUGET-34, Q-NUGET-70, Q-NUGET-231); CI job e2e-nuget when the push changes NuGet's own paths, nightly job format-nuget
 make e2e SET=nuget-closing   # the additions of the closing run (TestNuGetClosing: R-NUGET-030 and R-NUGET-031 with Valkey stopped; TestNuGetClosingPublic: the read-only subset against nuget.org; exports QUADER_E2E_NUGET_CLOSING=1); CI leg of a closing dispatch
 make e2e SET=nuget-ha        # TestNuGetHA: drain variant A under the npm and NuGet load together (R-HA-059, R-ARCH-024), and the status of a NuGet mirror from every replica (R-REPO-058); CI job e2e-nuget in the nightly workflow; starts both client pods and both test upstreams
 make e2e SET=drain-load      # E5.9: TestDrainLoad, drain variants B, C and E under the full load, the long-transfer probes and R-STOR-046's gc-full; both client pods; profile `drain`; all three variants in one cluster, for local runs; CI runs the legs drain-load-b, -c and -e (one variant each; needs about 12 cores and 10 GiB)
@@ -2664,6 +2664,7 @@ test/e2e/nugetclients/
 E3.2, E3.5, E3.6 without the drain part, E3.7). Everything runs in the `scatter` profile, so consecutive requests of one client reach
 different web replicas. Verified on the dev cluster (linux/arm64, .NET SDK of `E2E_NUGETCLIENTS_SDK_IMAGE`, nuget.exe 7.9.0 on Mono,
 2026-11-02, after the fix wave of phase 4): the set is green, 79 tests and subtests, 226 s of test time (5 min 39 s with the image loads). Not verified: linux/amd64, and the time on the CI runner.
+With the v2 cases (2026-12-19): green, 122 tests and subtests, 664 s of test time, the step 11 min 44 s with the images loaded.
 `make e2e SET=nuget-closing` adds what stops Valkey ([Q-NUGET-70](../spec/formats/nuget.md#q-nuget-70--which-of-the-remaining-e3-cases-run-on-every-change-and-which-in-the-closing-run)).
 
 | File | Content |
@@ -2678,6 +2679,7 @@ different web replicas. Verified on the dev cluster (linux/arm64, .NET SDK of `E
 | [nuget_endpoint_test.go](../../test/e2e/nuget_endpoint_test.go) | `TestNuGetEndpoint` (E3.7) |
 | [nuget_symbols_test.go](../../test/e2e/nuget_symbols_test.go) | `TestNuGetSymbolsDotnetSymbol`: a library packed with its `.snupkg`, pushed, and its PDB fetched by dotnet-symbol with the token as PAT (the SHA-256 of the build's PDB) and refused without it (R-NUGET-021) |
 | [nuget_search_claims_test.go](../../test/e2e/nuget_search_claims_test.go) | `TestNuGetSearchClaimTiming`: R-NUGET-016's claim criterion with Valkey (no replica lists a package of the upstream for a cached forwarded query within 1 s of a claim, plus one second for the poll; no new upstream search); `claimTiming`, shared with `TestNuGetClosing` for the case with Valkey stopped |
+| [nuget_v2_test.go](../../test/e2e/nuget_v2_test.go) | `TestNuGetV2PSResourceGet`, `TestNuGetV2PowerShellGet`, `TestNuGetV2Chocolatey`: the v2 feed with its clients ([The v2 cases](#the-v2-cases-powershell-and-chocolatey)) |
 | [nuget_project_test.go](../../test/e2e/nuget_project_test.go) | `TestNuGetProjectPartner`: a project service account with `dotnet nuget push` and `dotnet restore` ([The project tests](#the-project-tests)) |
 | [nuget_closing_test.go](../../test/e2e/nuget_closing_test.go) | `TestNuGetClosing`: the closing run's additions |
 | [nuget_public_test.go](../../test/e2e/nuget_public_test.go) | `TestNuGetClosingPublic`: the closing run's read-only subset against nuget.org; `foreignAddresses` (the address check of R-NUGET-015), `registrationLeaves` (a registration with every page followed) |
@@ -2746,6 +2748,39 @@ different web replicas. Verified on the dev cluster (linux/arm64, .NET SDK of `E
   removes it on every replica within the bound, and the upstream sees no further search, so each replica filtered the copy it held
   ([finding 10](#findings-of-the-suite)). `dotnet package search --exact-match` does not call the search service: it reads the registration, so it finds
   remote packages and is no evidence for the search.
+
+### The v2 cases (PowerShell and Chocolatey)
+
+[nuget_v2_test.go](../../test/e2e/nuget_v2_test.go) runs the clients of the v2 feed
+([R-NUGET-052](../spec/formats/nuget.md#r-nuget-052--the-v2-cases-of-the-end-to-end-set)). Every behaviour of the feed is tested in
+unit and integration tests; these cases show only what the clients do with it. Each case reads the setup snippets from
+`GET …/client-setup?client=<powershell|chocolatey>&credentials=env` and runs them as the setup screen shows them.
+
+| Case | Client, pod | Repositories | Packages |
+|---|---|---|---|
+| `TestNuGetV2PSResourceGet` | PSResourceGet 1.2.0 on pwsh 7.6.8, a NuGet clients pod | `upstreamRepos(t, "v2ps", …)` with the remote's URL `https://<stub>/api/v2/` | a module of one function (`psModule`, about 2 KiB), 1.0.0 and 1.1.0; a module the stub publishes (`"module": true`) |
+| `TestNuGetV2PowerShellGet` | PowerShellGet 2.2.5, the same pod | `nuget-e2e-open` (read without a credential) | a module as above |
+| `TestNuGetV2Chocolatey` | Chocolatey CLI 2.8.0, the pod `quader-e2e-chocolatey` | `upstreamRepos(t, "v2choco", …)` | a tool and its library (`chocoPackage`: a `.nuspec` and a one-line `chocolateyInstall.ps1`, about 1 KiB each), the tool again as 1.1.0 |
+
+- **The Chocolatey pod** ([chocolatey-client.yaml](../../deploy/dev/chocolatey-client.yaml), `chocolatey_client_up` in
+  [e2e.sh](../../deploy/dev/e2e.sh)) runs the official image by digest (`E2E_NUGETCLIENTS_CHOCOLATEY_IMAGE` in
+  [versions.env](../../tools/versions.env); Renovate moves only the digest). The set `nuget` pulls it through `fetch.sh` (342 MB
+  compressed, amd64 only) and loads it into the control-plane node; it is not part of the `nuget` tar of `client-images.sh`, which the
+  legs `e2e (ci)`, bastion and vuln load as well. Beside it runs the forwarder `fwd`, as in the NuGet pods, so the base URL is the real one.
+- **On arm64** the image runs under emulation and Mono aborts in its JIT; the pod sets `MONO_ENV_OPTIONS=--interpreter` there and nothing
+  on amd64.
+- **The pod runs as uid 1000** with a read-only root. A case copies `/opt/chocolatey` (18 MB) into its directory and sets
+  `ChocolateyInstall` to it, so its sources, packages and configuration are its own.
+- **A Chocolatey snippet** is read by `psNativeCommands`: the lines of the PowerShell snippet (backtick continuation, `'…'`, `"…"` with
+  `$env:NAME`) become argument lists for `choco`; anything else in a snippet fails the case, so a snippet that changes shape is noticed.
+
+What the clients showed:
+- The snippet IDs of the API are `<client>.<section>.<variant>` (`powershell.configure.psresource`, `chocolatey.install.package`).
+- `choco` sends a configured source's stored credential to a `--source` that names the same address, so the 401 case runs before
+  `choco source add`.
+- `choco search` asks `Search()` with `$top=30`, after a `$metadata` that may answer 404.
+- `Find-PSResource -Tag` sends `substringof('<tag>', Tags)` in `$filter` and runs one search for modules and one for scripts; the stub's
+  `Search()` reads those conditions ([v2.go](../../test/nugetstub/v2.go) `v2HasTags`), or the remote would answer its whole catalogue.
 
 ### The dropped answer (E3.6)
 

@@ -399,6 +399,21 @@
       "enabled": false
     },
     {
+      "description": "The Chocolatey CLI of the NuGet v2 cases (E2E_NUGETCLIENTS_CHOCOLATEY_IMAGE in tools/versions.env, formats/nuget.md R-NUGET-052) stays on the release its cases were written against, 2.8.0: only the digest of the tag v2.8.0-linux moves; TestNuGetV2Chocolatey compares `choco --version` with the tag",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "docker.io/chocolatey/choco"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The Miniforge image of the conda e2e set (E2E_CONDACLIENTS_IMAGE in tools/versions.env, R-CONDA-025): its tags are the conda release and Miniforge's build of it (26.9.4-2), read with the build as a fourth number so that a new build or release is an update and not a tag of another kind; tag and digest move together; TestR_CONDA_025_CondaClients compares conda with the tag and holds mamba to its major. pixi (E2E_CONDACLIENTS_PIXI_VERSION) and its checksums are a hand edit",
       "matchDepNames": [
         "docker.io/condaforge/miniforge3"

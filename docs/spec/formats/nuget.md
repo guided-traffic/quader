@@ -8,8 +8,8 @@ what R-NUGET-049 stores are built (NV2-3), the v2 feed of a local repository is 
 R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), a remote of a v2 upstream is built (NV2-4), and the
 v2 feed of every remote and every virtual repository is built (NV2-5: R-NUGET-040 to R-NUGET-045 for every class, R-NUGET-047), the
 presets, advisories and mirror discovery of the PowerShell Gallery and Chocolatey are built (NV2-6: R-NUGET-046, R-NUGET-051, R-NUGET-045's
-mirror), and so are their clients' setup and screens (NV2-7: R-NUGET-048); not built are the v2 cases of the end-to-end set (R-NUGET-052,
-NV2-8) and `LastEdited` of R-NUGET-041: every requirement names the package of
+mirror), so are their clients' setup and screens (NV2-7: R-NUGET-048) and the v2 cases of the end-to-end set (NV2-8: R-NUGET-052);
+not built is `LastEdited` of R-NUGET-041: every requirement names the package of
 [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
 `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
@@ -3840,26 +3840,35 @@ Acceptance criteria:
 ### R-NUGET-052 · The v2 cases of the end-to-end set
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Not built** (NV2-8).
+Status: **Built** (NV2-8): [nuget_v2_test.go](../../../test/e2e/nuget_v2_test.go), the pod of
+[chocolatey-client.yaml](../../../deploy/dev/chocolatey-client.yaml) started by `chocolatey_client_up` of
+[e2e.sh](../../../deploy/dev/e2e.sh), the stub's modules (`PublishModule`, `"module": true` of its control API) and its search by tag
+(`v2HasTags` of [v2.go](../../../test/nugetstub/v2.go)); the Bastion forwards the v2 feed as it is sent
+(`TestR_BAS_003_TheNuGetV2FeedPassesAsSent`).
 
 Every behaviour of R-NUGET-040 to R-NUGET-051 is tested once at the cheapest tier: the queries, entries, merges, digests and
 credentials by unit and integration tests with the requests as the clients send them (logged on 2026-12-18). The end-to-end cases test
 what only the clients show, in the set `nuget` of the leg `e2e (nuget)`
-([Q-NUGET-231](#q-nuget-231--the-v2-cases-join-the-set-nuget-and-chocolatey-runs-from-its-own-image)), on a virtual `nuget-all` over
-`nuget-local` (its deploy target) and a remote of the NuGet stub's v2 face:
+([Q-NUGET-231](#q-nuget-231--the-v2-cases-join-the-set-nuget-and-chocolatey-runs-from-its-own-image)). PSResourceGet and Chocolatey
+run on a virtual repository of their own over `nuget-e2e` (its deploy target) and a remote of the NuGet stub's v2 face
+(`https://<stub>/api/v2/`), PowerShellGet on `nuget-e2e-open`, which is read without a credential ([H-4196](#h-4196--powershellget-cannot-find-or-install-from-a-repository-that-asks-for-a-credential)). Each case reads the snippets
+of R-NUGET-048 from the client-setup API and runs them as the screen shows them; a Chocolatey snippet's lines become the CLI's
+arguments, and a snippet of another shape fails the case:
 
 | Case | Client | What it shows | Data |
 |---|---|---|---|
 | `TestNuGetV2PSResourceGet` | PowerShell 7.6.8 with PSResourceGet 1.2.0 (in the NuGet clients image [V-run]) | `Register-PSResourceRepository` takes the URL for v2, `Publish-PSResource` of a module, `Find-PSResource` by name and by tag, `Install-PSResource`, `Update-PSResource` after a second publish, a version of the stub's remote installed through the virtual; without `-Credential` the 401 message | a module of one function, about 2 KiB packed |
-| `TestNuGetV2PowerShellGet` | PowerShellGet 2.2.5 (same image) | on a public local repository: `Register-PSRepository`, `Publish-Module`, `Find-Module`, `Install-Module` | as above |
+| `TestNuGetV2PowerShellGet` | PowerShellGet 2.2.5 (same image) | on a local repository read without a credential: `Register-PSRepository`, `Publish-Module`, `Find-Module`, `Install-Module` | as above |
 | `TestNuGetV2Chocolatey` | Chocolatey CLI 2.8.0 (its official image, a fourth client pod) | `choco push` of a package and its dependency, `source add --user --password`, `search`, `install` (the files deployed; scripts are skipped on Linux [V-run]), `outdated` and `upgrade` after a second push, the 401 without credentials | two packages of a `.nuspec` and a one-line script, about 2 KiB each |
 
 The client pod of Chocolatey runs `chocolatey/choco:v2.8.0-linux` by digest (`sha256:387969cdf71f529f943880b72318e8275ad1b7f48d419315255ceb3f7c7109cd`,
 342,458,789 bytes compressed, 916 MB unpacked, amd64 only [V-live, V-run]); its pin joins
-[versions.env](../../../tools/versions.env). Copying the CLI into the NuGet clients image was tried: on that image's Mono 6.8 the CLI
-2.8.0 hangs after an authenticated service document [V-run]. The NuGet stub (`test/nugetstub`) gains a v2 face: a service document,
-`FindPackagesById` pages of 40 with skiptokens, `package/<id>/<version>` redirected to its second host, and a `PackageHash`. Cost: about
-2.5 minutes of the leg's step and the pull of the Chocolatey image, about 40 s (§ "The tests and what they cost in CI" of the plan).
+[versions.env](../../../tools/versions.env), and Renovate moves only its digest. The set pulls it and loads it into the control-plane node; it is
+not part of the clients images that other legs load. On arm64 the image runs emulated and its Mono needs `MONO_ENV_OPTIONS=--interpreter`
+[V-run]. Copying the CLI into the NuGet clients image was tried: on that image's Mono 6.8 the CLI 2.8.0 hangs after an authenticated
+service document [V-run]. The NuGet stub's v2 face (`test/nugetstub`, NV2-4) serves the remote; it publishes a module (the manifest, the
+script and the tag `PSModule`) and reads the tag conditions of a `Search()` `$filter`. Cost: [test-cost.md](../../developer/test-cost.md)
+§ 55.
 
 Acceptance criteria:
 
@@ -7995,7 +8004,9 @@ Context: OSV has no ecosystem for either [V-live]; its `NuGet` ecosystem names n
 ### Q-NUGET-231 · The v2 cases join the set nuget, and Chocolatey runs from its own image
 
 Status: **Decided by the development agent** on 2026-12-18 under "Tests stay runnable" (the owner, 2026-11-20); it stands until the
-owner objects. **Not built** (NV2-8).
+owner objects. **Built** (NV2-8): the set `nuget` of [e2e.sh](../../../deploy/dev/e2e.sh) starts the pod `quader-e2e-chocolatey`; the
+image is pulled in the leg, not added to the clients images of `client-images.sh`, whose tar of NuGet the legs `e2e (ci)`, bastion and
+vuln load too.
 
 Context: an e2e set is cut by what it tests, and what a format does belongs to that format's set (CLAUDE.md). The NuGet clients image
 (2.28 GB [V]) already holds PowerShell 7.6.8 with PSResourceGet 1.2.0 and PowerShellGet 2.2.5 [V-run]. The Chocolatey CLI's only image
