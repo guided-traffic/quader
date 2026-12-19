@@ -80,8 +80,8 @@
     - text: Visibility
     - radio "Private Only members of the project and the principals a policy names." [checked]
     - text: Private Only members of the project and the principals a policy names.
-    - radio "Internal Everyone signed in, service accounts and your organization's own CI jobs included, except external users."
-    - text: Internal Everyone signed in, service accounts and your organization's own CI jobs included, except external users.
+    - radio "Internal Everyone signed in, service accounts and your organization's own CI jobs included; external users only as members or through a policy."
+    - text: Internal Everyone signed in, service accounts and your organization's own CI jobs included; external users only as members or through a policy.
     - radio "Public Anyone, also without signing in. The project is internal, so this repository cannot be public." [disabled]
     - text: Public Anyone, also without signing in. The project is internal, so this repository cannot be public.
   - paragraph: The wiki starts at the same level; its own level is in the repository's settings.
