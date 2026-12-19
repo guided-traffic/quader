@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -16,7 +17,8 @@ import (
 // maxTagsPageBytes, sent to the preset's catalogue host without a credential, and of the page only the links to a tag of the model
 // itself, href="/<namespace>/<model>:<tag>". Nothing else of the page is read: its sizes are rounded ("2.0GB") and stand for no byte
 // count. A page that answers another status, is larger, or names no such link lists nothing, and the lookup asks the registry for latest
-// as it does at every other upstream (Q-OLL-30).
+// as it does at every other upstream (Q-OLL-30). The shadowing check reads the same page where the manifests it probes are not served
+// (ShadowList, Q-OLL-69).
 //
 //	GET https://ollama.com/library/glm-5.4/tags ─▶ … <a href="/library/glm-5.4:cloud" …> … ─▶ [cloud]
 
@@ -68,6 +70,42 @@ func tagsOfPage(page []byte, name string) []string {
 		rest = rest[end:]
 	}
 	return out
+}
+
+var _ formats.ShadowLister = remoteAdapter{}
+
+// ShadowList implements [formats.ShadowLister] (Q-OLL-69): at the preset `ollama`, the shadowing check whose probes of the manifests
+// found the name not served reads the model's tags page, the request and the bound of listedTags. The page is named only in the round
+// of `latest`, the check's last (documentTarget): a push's round of its own tag or digest is followed by that round, and a configuration
+// change's check has no other. Another upstream lists no tags (H-3114).
+//
+//	push of glm-5.4:mytag ─▶ GET …/manifests/mytag 404 ─▶ GET …/manifests/latest 404 ─▶ GET ollama.com/library/glm-5.4/tags ─▶ cloud: served
+func (remoteAdapter) ShadowList(ctx context.Context, rc formats.RemoteContext, doc formats.Path) (formats.ListPage, bool) {
+	name, kind, tail, ok := splitLayout(doc.Path)
+	if !ok || kind != dirTags || tail != "" || rc.Upstream == nil || presetOf(rc.Upstream) != presetOllama {
+		return formats.ListPage{}, false
+	}
+	if t := documentTarget(ctx, name); t.kind != dirTags || t.tail != lookedUpTag {
+		return formats.ListPage{}, false
+	}
+	return formats.ListPage{URL: tagsPageURL(name), Accept: "text/html", MaxBody: maxTagsPageBytes}, true
+}
+
+// ReadShadowList implements [formats.ShadowLister]: a page that links a tag of the name serves it; a 404, ollama.com's answer for a
+// model it does not have, and a page that links none do not (Q-OLL-70); any other status is undetermined.
+func (remoteAdapter) ReadShadowList(_ formats.RemoteContext, doc formats.Path, status int, body []byte) formats.ShadowVerdict {
+	name, _, _, ok := splitLayout(doc.Path)
+	switch {
+	case !ok:
+		return formats.ShadowUndetermined
+	case status == http.StatusNotFound:
+		return formats.ShadowNotServed
+	case status != http.StatusOK:
+		return formats.ShadowUndetermined
+	case len(tagsOfPage(body, name)) > 0:
+		return formats.ShadowServed
+	}
+	return formats.ShadowNotServed
 }
 
 // cloudNamed reports whether ollama.com names a tag as a cloud model's: the tag `cloud` or one ending in `-cloud` (glm-5.4:cloud,

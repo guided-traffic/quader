@@ -84,14 +84,29 @@ func catalogueHosts(m *MirrorHost, repo repository.Repository, base *url.URL) []
 	if lister, ok := m.Lister(repo.Format); ok {
 		hosts = append(hosts, lister.MirrorHosts(base)...)
 	}
-	if facts, ok := catalog.Default().Lookup(repo.Format); ok {
-		if p, ok := facts.PresetFor(base.String()); ok {
-			for _, h := range p.CatalogueHosts {
-				if !slices.Contains(hosts, h.Pattern) {
-					hosts = append(hosts, h.Pattern)
-				}
+	if e, ok := catalog.Default().Lookup(repo.Format); ok {
+		for _, h := range presetCatalogueHosts(e.Facts, base) {
+			if !slices.Contains(hosts, h) {
+				hosts = append(hosts, h)
 			}
 		}
+	}
+	return hosts
+}
+
+// presetCatalogueHosts are the catalogue hosts of the format's preset whose URL base is (R-CUR-008, Q-CUR-15), none for a URL that is
+// no preset's.
+func presetCatalogueHosts(facts catalog.Facts, base *url.URL) []string {
+	if base == nil {
+		return nil
+	}
+	p, ok := facts.PresetFor(base.String())
+	if !ok {
+		return nil
+	}
+	hosts := make([]string, 0, len(p.CatalogueHosts))
+	for _, h := range p.CatalogueHosts {
+		hosts = append(hosts, h.Pattern)
 	}
 	return hosts
 }

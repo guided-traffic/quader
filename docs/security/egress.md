@@ -231,6 +231,11 @@ catalogue hosts its preset declares (`hub.docker.com`, `gitlab.com`, npm's repli
 the address policy at connect time like the remote's own, through the same lent upstream as a mirror's discovery below. A bulk
 download's expansion reaches the same hosts; the fetch of its rows does not (Q-CUR-167).
 
+The shadowing probe of a first push (R-REPO-048) reaches one of those hosts too: where the format names a page that lists a name's
+versions and the package document was not served, it reads that page through the remote's client, at the preset's catalogue hosts alone,
+with the rules of a catalogue host in the table below (Ollama: `ollama.com/<name>/tags`,
+[ADR-758](../decisions.md#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads)). A remote of no preset reads no page.
+
 ## Requests of a mirror's discovery
 
 A remote repository in mode `mirror` discovers the packages of its upstream through requests that the format's lister names

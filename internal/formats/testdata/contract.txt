@@ -419,6 +419,9 @@ formats.LinkBuilder: method Page(string) string
 formats.LinkBuilder: method Path(string) string
 formats.LinkBuilder: method Registry(qname.Repo) string
 formats.LinkBuilder: method Repository() string
+formats.ListPage: field Accept string
+formats.ListPage: field MaxBody int64
+formats.ListPage: field URL *url.URL
 formats.ListedPackage: field Covers func(string) bool
 formats.ListedPackage: field Name string
 formats.ListedPackage: field Versions []string
@@ -609,6 +612,7 @@ formats.RemoteCaps: field Refresh ViewRefresher
 formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
 formats.RemoteCaps: field Rows DocumentRowsDropper
+formats.RemoteCaps: field ShadowList ShadowLister
 formats.RemoteCaps: field ShadowProbe ShadowProber
 formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field SignatureFile ProbeSignatureFile
@@ -791,6 +795,8 @@ formats.SetupTemplate: field Section string
 formats.SetupTemplate: field Template string
 formats.SetupTemplate: field VersionSpec string
 formats.SetupTemplate: field WildcardNameTemplate string
+formats.ShadowLister: method ReadShadowList(RemoteContext, Path, int, []byte) ShadowVerdict
+formats.ShadowLister: method ShadowList(context.Context, RemoteContext, Path) (ListPage, bool)
 formats.ShadowOutcome: field Code string
 formats.ShadowOutcome: field Proceed bool
 formats.ShadowOutcome: field Refusal error

@@ -676,6 +676,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Folder, _ = ra.(FolderDocument)
 		c.Remote.Spellings, _ = ra.(DocumentSpeller)
 		c.Remote.ShadowProbe, _ = ra.(ShadowProber)
+		c.Remote.ShadowList, _ = ra.(ShadowLister)
 		c.Remote.Signatures, _ = ra.(SignatureFetcher)
 		c.Remote.Catalogue, _ = ra.(Catalogue)
 		c.Remote.VersionProbe, _ = ra.(VersionProber)

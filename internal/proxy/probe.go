@@ -4,9 +4,11 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/proxy/upstream"
 )
 
 // Probe answers whether a remote repository serves a package, for the shadowing check
@@ -29,6 +31,9 @@ import (
 //   - A format whose package document's status says nothing ([ShadowProbeReader], ADR-731) names the document the GET asks in its
 //     place and decides by the answer's status and a bounded body; whatever it cannot decide, a document it names no address for and a
 //     body that cannot be read are Undetermined, never NotServed.
+//   - A format whose upstream lists a name's versions on a page of its preset's catalogue host ([ShadowListReader], ADR-758) has that
+//     page read where the document's answer was NotServed: one more GET under the same fetch slot, without the credential on a
+//     catalogue host, outside the circuit (probeList).
 func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) (ProbeResult, error) {
 	if e.offline(rem) {
 		return ProbeResult{Outcome: NotServed}, nil
@@ -42,7 +47,7 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	}
 	f := &fetcher{
 		e: e, rq: Request{Remote: rem, Path: path, Kind: Metadata, Adapter: a, Caller: CallerFacts{Principal: "system"}},
-		st: &reqState{role: "probe"}, fl: &flight{done: make(chan struct{})},
+		st: &reqState{role: roleProbe}, fl: &flight{done: make(chan struct{})},
 	}
 	if err := f.discover(ctx); err != nil {
 		return ProbeResult{Outcome: Undetermined, RetryAfter: retryOf(flightResult{err: err})}, nil //nolint:nilerr // an unknown address decides nothing
@@ -63,6 +68,16 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 	}
 	defer hold.release()
 	f.wait, f.hasWait = wait, true
+	res, err := e.probeDocument(ctx, f, rem, reader, maxBody)
+	if err != nil || res.Outcome != NotServed {
+		return res, err
+	}
+	return e.probeList(ctx, rem, cl, path, a)
+}
+
+// probeDocument is the GET of the package document (or of the document a [ShadowProbeReader] names) under the probe's fetch slot, its
+// answer counted toward the circuit.
+func (e *Engine) probeDocument(ctx context.Context, f *fetcher, rem Remote, reader ShadowProbeReader, maxBody int64) (ProbeResult, error) {
 	adm, err := e.circuitAdmit(ctx, rem)
 	if err != nil {
 		return ProbeResult{}, err
@@ -119,6 +134,63 @@ func retryOf(r flightResult) time.Duration {
 	}
 	return 0
 }
+
+// ShadowListReader is an optional interface of an [Adapter] (formats.ShadowLister, ADR-758), for an upstream whose registry lists no
+// versions of a name while a catalogue host of its preset does. ShadowList names the page the probe reads after the package document
+// was not served, with the hosts besides the upstream's it may be read at (the preset's catalogue hosts, which receive no credential);
+// ok is false where no page lists the name's versions. ReadShadowList decides by the page's status and body; every outcome but Served
+// and NotServed is Undetermined.
+type ShadowListReader interface {
+	ShadowList(ctx context.Context, path string) (ListPage, bool)
+	ReadShadowList(path string, status int, body []byte) ProbeOutcome
+}
+
+// ListPage is the page a [ShadowListReader] names: its address, the Accept of its request, the most bytes of its body and the hosts
+// besides the upstream's and its extraHosts that it may be read at, without the repository's credential.
+type ListPage struct {
+	URL     *url.URL
+	Accept  string
+	MaxBody int64
+	Hosts   []string
+}
+
+// probeList reads the page that lists a name's versions where the package document was not served (ADR-758): a NotServed stands for an
+// adapter without one and a path the format names no page for. The page is one GET through the remote's client under
+// the probe's slot and timeouts, on the upstream's hosts or the page's own hosts, which get no credential and no handshake; another host
+// is not asked. It counts nothing toward the circuit, whose upstream it need not be. A page that cannot be read (a refused host, a
+// transport failure, a rate limit, a body past the bound) is Undetermined, as is every verdict but Served and NotServed.
+func (e *Engine) probeList(ctx context.Context, rem Remote, cl *upstream.Client, path string, a Adapter) (ProbeResult, error) {
+	notServed := ProbeResult{Outcome: NotServed}
+	r, ok := a.(ShadowListReader)
+	if !ok {
+		return notServed, nil
+	}
+	page, ok := r.ShadowList(ctx, path)
+	if !ok || page.URL == nil || page.MaxBody <= 0 {
+		return notServed, nil
+	}
+	viaMirror, err := cl.AllowedMirror(page.URL, page.Hosts)
+	if err != nil {
+		return ProbeResult{Outcome: Undetermined}, nil //nolint:nilerr // a page on a host the remote may not reach decides nothing
+	}
+	pctx, cancel := context.WithTimeout(ctx, time.Duration(rem.Settings.ConnectTimeoutMs+rem.Settings.ReadTimeoutMs)*time.Millisecond+5*time.Second)
+	defer cancel()
+	res, err := e.get(pctx, Get{Remote: rem, URL: page.URL, Accept: page.Accept, Max: page.MaxBody, MirrorHosts: page.Hosts, role: roleProbe}, cl, viaMirror, 0)
+	switch {
+	case err != nil && ctx.Err() != nil:
+		return ProbeResult{}, ctx.Err()
+	case err != nil:
+		return ProbeResult{Outcome: Undetermined, RetryAfter: retryOf(flightResult{err: err})}, nil
+	}
+	switch out := r.ReadShadowList(path, res.Status, res.Body); out {
+	case Served, NotServed:
+		return ProbeResult{Outcome: out}, nil
+	}
+	return ProbeResult{Outcome: Undetermined}, nil
+}
+
+// roleProbe is the flight_role of the shadowing probe's upstream requests.
+const roleProbe = "probe"
 
 // ShadowProbeReader is an optional interface of an [Adapter] (formats.ShadowProber, ADR-731), for an upstream whose answer to a package
 // document's request does not say by its status whether it serves the name. ShadowProbe names the document the probe asks in place of

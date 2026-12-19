@@ -15315,6 +15315,39 @@ decided by. A display name computed by the web interface: it would have to know 
 **Spec:** [spec/formats/ansible.md](spec/formats/ansible.md) R-ANS-047, R-ANS-056, Q-ANS-169;
 [spec/remote-curation.md](spec/remote-curation.md) R-CUR-009, Q-CUR-280, Q-CUR-293.
 
+### ADR-758 · The format contract gains the list page the shadowing probe reads
+
+**Status:** Decided by the development agent on 2026-12-19 (package OLL-SHADOW), building
+[Q-OLL-69](spec/formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests). An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** Step 5 of the shadowing check (R-REPO-048) asks one document of a remote's upstream. Ollama's registry lists no tags, so the
+check asked for the pushed tag and `latest` and missed a model without `latest`, such as glm-5.4, whose one tag is `cloud` (H-3226). The
+page that lists a model's tags is ollama.com's, the preset's catalogue host: a probe's request through the remote's client may not reach
+it (the host check), and would carry the remote's credential and handshake there.
+
+**Decision.**
+
+- The optional interface `ShadowLister` on a remote adapter, read into `RemoteCaps.ShadowList`, with `ListPage` (URL, Accept, MaxBody):
+  `ShadowList(ctx, rc, doc)` names the page, `ReadShadowList` decides by its status and body with `ShadowVerdict`.
+- The engine's `proxy.ShadowListReader` (`internal/proxy/probe.go`), bridged by `internal/formathost/shadow_probe.go`: where the package
+  document's answer was not served, `Engine.Probe` reads the page with one GET under the probe's fetch slot and timeouts, through the
+  remote's client and its egress rules; besides the upstream's hosts it reaches only the catalogue hosts of the preset whose URL the
+  remote has, which get no credential, no handshake and a redirect on their own host only. The read counts nothing toward the circuit.
+  A refused host, a transport failure, a rate limit, a body past the bound and every verdict but served and not served are undetermined.
+- `internal/formats/testdata/contract.txt` records the addition.
+
+**Consequences.** Ollama implements it at the preset `ollama`, in the check's round of `latest` (Q-OLL-69, Q-OLL-70). No other format
+changes, and an adapter without it is probed as before. A first push of a name no manifest serves costs one request to ollama.com, and
+waits on it (H-4271 of [spec/formats/ollama.md](spec/formats/ollama.md)).
+
+**Alternatives considered.** The page as the document the probe asks (`ShadowProber`, ADR-731): the probe's request is the remote's, so
+ollama.com would get the credential and the signed handshake, and the host check refuses it. The format reading the page itself in its
+push handler: it does not know the exposure set's remote members, and a configuration change's check (Q-REPO-502) would not read it.
+
+**Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [spec/formats/ollama.md](spec/formats/ollama.md)
+R-OLL-015, Q-OLL-51, Q-OLL-69, Q-OLL-70; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19505,10 +19538,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-35 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+37 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 35 questions</summary>
+<summary>Q-OLL: 37 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19536,7 +19569,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-35](spec/formats/ollama.md#q-oll-35--a-withheld-model-takes-its-own-blobs-with-it-and-a-replica-keeps-the-names-with-a-mark-in-memory) | A withheld model takes its own blobs with it, and a replica keeps the names with a mark in memory | Decided by the development agent on 2026-12-12, building OL-7 | (a) The manifest, its tags and each blob of the name that no manifest without a mark names; the serve check asks the rows only for a name the replica's set `ollama_withheld_names` holds, or while the set is not read | — |
 | [Q-OLL-36](spec/formats/ollama.md#q-oll-36--a-manifest-is-journaled-when-its-row-goes) | A manifest is journaled when its row goes | Decided by the development agent on 2026-12-12, building OL-7 | (a) Journal every manifest whose row a removal drops, a child included; a manifest that stays as a stored child is not journaled | — |
 | [Q-OLL-45](spec/formats/ollama.md#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks) | The server resolves a bound host only for a format whose text asks | Decided by the development agent on 2026-12-12 | (a) The setup and the guide resolve the bound host on the server when a template or a section of the format names `.BoundHostPrivate`, within 2 s | [ADR-404](#adr-404--the-setup-data-says-whether-the-bound-host-resolves-to-an-address-that-is-not-public) |
-| [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-pushed-tag-then-for-latest) | The shadowing check asks a remote for the pushed tag, then for `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The tag or digest the push names, then `latest` while that is not served | — |
+| [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-pushed-tag-then-for-latest) | The shadowing check asks a remote for the pushed tag, then for `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The tag or digest the push names, then `latest` while that is not served | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
 | [Q-OLL-59](spec/formats/ollama.md#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank) | A remote's tag is listed with the key of a tag the format does not rank | Decided by the development agent on 2026-12-12, building LF-3 | (a) A view `ollama_remote_tags` beside OCI's, its key computed from the tag as the format's `SortKey` writes it, a tag read by the walk of the unranked part on the index of the fetch time | — |
 | [Q-OLL-60](spec/formats/ollama.md#q-oll-60--a-restore-from-the-trash-journals-the-models-it-brings-back) | A restore from the trash journals the models it brings back | Decided by the development agent on 2026-12-14, building M8-P2 | (a) `ollama.manifest.restored`, journaled, per manifest the restore brings back (a list's child that comes back with its blob included); its replay lifts the mark while the row and an item with the digest are stored | — |
 | [Q-OLL-61](spec/formats/ollama.md#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed) | A copied tag takes its manifest, a list's children and their blobs, and may be renamed | Decided by the development agent on 2026-12-14 (package M8-12) | (a) A `VersionCopier` that walks the source's rows from the tag: the manifest, a list's children as blobs, every config and layer, bounded at 4096 manifests; the target's rows copied by SQL; renames allowed | — |
@@ -19547,6 +19580,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-66](spec/formats/ollama.md#q-oll-66--a-cloud-model-is-marked-by-its-config-and-has-no-size) | A cloud model is marked by its config and has no size | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) A model whose config names a `remote_host` is a cloud model: flagged `cloud` in the catalogue, the member `cloud` on its page, no size anywhere; a model of no layer has no size | — |
 | [Q-OLL-67](spec/formats/ollama.md#q-oll-67--of-the-listed-tags-the-lookup-reads-latest-and-the-ones-ollamacom-names-as-cloud-models) | Of the listed tags, the lookup reads latest and the ones ollama.com names as cloud models | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The manifest of `latest` where listed (of a listed filter tag instead), and of at most four tags that are either named as cloud models by the page (`cloud`, `*-cloud`) or held and no larger than a config | — |
 | [Q-OLL-68](spec/formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models) | A pull of a cloud model through a remote passes as any model's | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The stub is fetched, stored and served like every model; the mark says what it is | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
+| [Q-OLL-69](spec/formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests) | The shadowing check reads the tags page ollama.com lists, after the manifests | Decided by the development agent on 2026-12-19 (package OLL-SHADOW, revising Q-OLL-51 for the preset `ollama`, H-3226 narrowed) | (a) After the two manifest probes found nothing, read the page once, in the round of `latest`, through the engine at the preset's catalogue host | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
+| [Q-OLL-70](spec/formats/ollama.md#q-oll-70--a-tags-page-that-links-no-tag-of-the-name-does-not-serve-it) | A tags page that links no tag of the name does not serve it | Decided by the development agent on 2026-12-19 (package OLL-SHADOW) | (a) Not served | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
 
 </details>
 
@@ -20036,7 +20071,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-499](spec/repositories-and-proxy.md#q-repo-499--a-connect-timeout-gets-no-retry-and-a-code-of-its-own) | A connect timeout gets no retry and a code of its own | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A code `connect_timeout` for a dial that timed out, and no retry for it; the default stays 10 s | — |
 | [Q-REPO-500](spec/repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge) | A remote member a merge cannot read is left out, not the whole merge | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The merge names the members it left out | [ADR-325](#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing) |
 | [Q-REPO-501](spec/repositories-and-proxy.md#q-repo-501--stored-already-counts-what-the-stored-manifests-name) | Stored already counts what the stored manifests name | Decided by the development agent under the owner's rule of 2026-11-19 | (a) When every named file is stored, the format's `ProbeContent` expands them over the cache alone and every file it names must be stored too | — |
-| [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first) | A configuration change that would shadow asks first | Decided by the development agent under Q-REPO-6's line | (a), for every such change: a configuration write, the switch-on of a well-known repository (one, or **Switch all on** once over all), and a write of claims that removes or narrows one. | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
+| [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first) | A configuration change that would shadow asks first | Decided by the development agent under Q-REPO-6's line | (a), for every such change: a configuration write, the switch-on of a well-known repository (one, or **Switch all on** once over all), and a write of claims that removes or narrows one. | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules), [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
 | [Q-REPO-503](spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new) | Every writer gives an upstream secret again where it would go somewhere new | Decided by the development agent on 2026-12-09 | (a) Every writer: a kept sealed value with a changed `url`, a new `sendCredentials` host, `forwardAuthOnRedirect` switched on or a changed `ansible.authUrl` answers `422 secret_value_required` | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 | [Q-REPO-504](spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes) | A change of `ansible.authUrl` is a change of where the credential goes | Decided by the development agent on 2026-12-09 | (a) Any difference of the member counts: set, moved (host or path) or removed | — |
 | [Q-REPO-505](spec/repositories-and-proxy.md#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it) | The cache of a disabled remote is deleted on request, by a job, and a remote that serves keeps it | Decided by the development agent on 2026-12-09 | (a) `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache` with `manage`, only for a remote that is disabled; `202` with the job `remote-cache-delete`, which removes every cached file in batches of 500 through the item store as `remote-cache-cleanup` does, the person as the actor of each removal, `repository.cache_deleted` for the request | — |

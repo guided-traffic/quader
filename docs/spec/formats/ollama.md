@@ -581,10 +581,13 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (2026-12-12, package OL-4): [virtual.go](../../../internal/formats/ollama/virtual.go), the write routes of
 [format.go](../../../internal/formats/ollama/format.go) with the classes `local` and `virtual`, the deploy target in
 [push.go](../../../internal/formats/ollama/push.go) and [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go); the
-shadowing probe of a remote member (Q-OLL-51, the pushed tag since LF-3; a tag the remote stores since SW-10, [Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check));
+shadowing probe of a remote member (Q-OLL-51, the pushed tag since LF-3; a tag the remote stores since SW-10, [Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check);
+ollama.com's tags page since OLL-SHADOW, [Q-OLL-69](#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests));
 unit `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`,
 `TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForTheReferenceThePushNames`, `TestR_REPO_048_AModelWithoutLatestIsSeenByThePushedTag`,
-`TestR_REPO_048_AStoredTagOfAnOllamaRemoteIsItsStoredDocument`, the kit's checks over the virtual adapter; integration
+`TestR_REPO_048_AModelOllamaComListsIsSeenByItsTagsPage`, `TestR_OLL_016_TheShadowingCheckReadsTheTagsPageOnlyAtThePresetAndInTheRoundOfLatest`,
+`TestR_REPO_048_AStoredTagOfAnOllamaRemoteIsItsStoredDocument`, `TestR_REPO_048_TheListPageIsReadOnlyAtThePresetsCatalogueHosts`,
+`TestR_REPO_048_AProbeReadsTheListPageOnlyWhereTheDocumentIsNotServed`, the kit's checks over the virtual adapter; integration
 `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` ([virtual_test.go](../../../test/integration/ollamavirtual/virtual_test.go)).
 
 ```mermaid
@@ -606,8 +609,9 @@ flowchart LR
   them before it is checked, so `ollama push` of a model it pulled through the virtual repository sends only the manifest: its `HEAD` of
   each blob is answered by the member (R-OCI-028's link step). The first version of a name is the shadowing check's (R-REPO-048): a
   remote member that stores a tag of the name serves it, read from the cache without an upstream request (Q-OLL-63); otherwise the probe
-  asks the upstream for the tag or digest the push names and, while that is not served, for `latest` (Q-OLL-51). A configuration
-  change's check reads the stored tags the same way and asks for `latest`.
+  asks the upstream for the tag or digest the push names and, while that is not served, for `latest` (Q-OLL-51), and at the preset
+  `ollama` then reads the model's tags page on ollama.com (Q-OLL-69). A configuration change's check reads the stored tags the same way,
+  asks for `latest` and reads the page.
 - One host bound to a virtual repository that holds a local repository and the remotes gives a team one address for every model it
   pulls and pushes (Q-OLL-4).
 - The `Location` of a blob names the virtual repository's URL; its grant is bound to the caller's credential and decided at use on the
@@ -909,9 +913,10 @@ a mirror pass over a whole upstream namespace (no upstream lists a namespace's m
 - Model files are the upstream's or the pusher's content: the template, the system prompt and the licence are shown as text and never
   run by Quader; a GGUF is checked by the model check (R-OLL-017). Ollama's `from` of a layer can name a file path of the machine that
   built the model; it is stored as it came and shown nowhere.
-- ollama.com's tags page is untrusted input read for a lookup alone (Q-OLL-65): at most 2 MiB, scanned once for links of the model's own
-  name, each tag held to the tag grammar of R-OLL-002, nothing else of the page kept or shown; the request carries no credential and
-  follows a redirect only on ollama.com. A cloud model's host is shown as text from its config (at most 255 bytes, never a link).
+- ollama.com's tags page is untrusted input read for a lookup and the shadowing check alone (Q-OLL-65, Q-OLL-69): at most 2 MiB, scanned
+  once for links of the model's own name, each tag held to the tag grammar of R-OLL-002, nothing else of the page kept or shown; the
+  request carries no credential and follows a redirect only on ollama.com. Of a check, a page it cannot read refuses as an undetermined
+  probe does, and a page that links no tag admits ([Q-OLL-70](#q-oll-70--a-tags-page-that-links-no-tag-of-the-name-does-not-serve-it)). A cloud model's host is shown as text from its config (at most 255 bytes, never a link).
 
 ## Decisions
 
@@ -1267,6 +1272,10 @@ virtual repository asks no remote for any tag of it.
 `shadowCheck` of [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go), `documentTarget` of
 [remote.go](../../../internal/formats/ollama/remote.go).
 
+**Revised on 2026-12-19** (package OLL-SHADOW): at the preset `ollama` the round of `latest` also reads ollama.com's tags page of the model
+where both manifests are not served ([Q-OLL-69](#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests)),
+so a model without `latest` is seen whatever tag is pushed; option (a)'s "against" holds at every other upstream.
+
 ### Q-OLL-59 · A remote's tag is listed with the key of a tag the format does not rank
 
 Status: **Decided by the development agent** on 2026-12-12, building LF-3 — selected from the options below; it stands until the owner
@@ -1411,8 +1420,9 @@ flowchart LR
 
 Where ollama.com sits in the remote's egress: the preset's **catalogue host** (`catalog.UpstreamPreset.CatalogueHosts`, as Docker Hub's
 `hub.docker.com`, [remote-curation.md](../remote-curation.md) Q-CUR-15), not an `extraHosts` entry: the catalogue's reads reach it
-without a credential and follow a redirect only on its own host, and a client's pull, a fill or a probe never reaches it, so a remote
-fetches nothing more for a client than before. The capabilities name it in `hosts`.
+without a credential and follow a redirect only on its own host, and a client's pull or a fill never reaches it, so a remote fetches
+nothing more for a client than before. The capabilities name it in `hosts`. The shadowing check's probe reads the same page there, under
+the same rules ([Q-OLL-69](#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests)).
 
 **Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001, H-3114.
 
@@ -1471,6 +1481,56 @@ the render `repository-ollama-upstream-lookup`): beside "Runs at the provider, n
 `cacheAct` of [upstream-package.ts](../../../web/src/app/features/repositories/upstream/upstream-package.ts); web unit "R-OLL-016 a cloud
 model offers no download into the cache …" of `remote-upstream.spec.ts`. **Applied in the spec:** R-OLL-016;
 [remote-curation.md](../remote-curation.md) R-CUR-024; [api-and-ui.md](../api-and-ui.md) Q-UI-2387.
+
+### Q-OLL-69 · The shadowing check reads the tags page ollama.com lists, after the manifests
+
+Status: **Decided by the development agent** on 2026-12-19 (package OLL-SHADOW, revising Q-OLL-51 for the preset `ollama`, H-3226
+narrowed) — selected from the options below; it stands until the owner objects. **Built:** `ShadowList`, `ReadShadowList` of
+[library.go](../../../internal/formats/ollama/library.go) over the contract's `ShadowLister`
+([ADR-758](../../decisions.md#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads)), `probeList` of
+[probe.go](../../../internal/proxy/probe.go); tests in R-OLL-015.
+
+Context: the lookup reads ollama.com's tags page since Q-OLL-65; the shadowing check still asked the registry for the pushed tag and
+`latest` alone (Q-OLL-51). A first push of `glm-5.4:mytag` into a local repository beside an ollama.com remote passed the check although
+ollama.com serves `glm-5.4` (as `glm-5.4:cloud`), and claimed the name (H-3226).
+
+```mermaid
+flowchart LR
+  P["first push of name:tag"] --> T["GET …/manifests/&lt;tag&gt;"]
+  T -- "404" --> L["GET …/manifests/latest"]
+  L -- "404, preset ollama" --> W["GET ollama.com/&lt;name&gt;/tags<br/>≤ 2 MiB, no credential"]
+  T -- "200" --> S[served]
+  L -- "200" --> S
+  W -- "200 linking a tag of the name" --> S
+  W -- "404, or 200 linking none (Q-OLL-70)" --> N[not served]
+  W -- "another status, unreadable" --> U["undetermined: manage decides, others 503"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) After the two manifest probes found nothing, read the page once, in the round of `latest`, through the engine at the preset's catalogue host (chosen) | Sees every model ollama.com lists, with no request more where a manifest answers; a configuration change's check gets it too, as its one round is `latest`'s | One request to ollama.com per first push of a name no manifest serves, which waits on it ([H-4271](#h-4271--a-first-push-beside-an-ollamacom-remote-waits-on-ollamacom)); a contract interface more (ADR-758) |
+| (b) The page first, the manifests only when it lists nothing | One request where the page lists the name | Every first push asks ollama.com, and a markup change decides alone |
+| (c) The page as the probe's document (`ShadowProber`) | No contract change | The probe's request is the remote's: ollama.com would get its credential and signed handshake, and the host check refuses it |
+| (d) Keep Q-OLL-51 | Nothing to build | The owner's case: a model without `latest` is claimed by the first push of another tag |
+
+**Choice:** (a). A page that cannot be read is undetermined, handled as an undetermined probe: a holder of `manage` decides, every other
+writer gets 503 `shadow_check_unavailable`. Another upstream lists no tags and reads nothing more (H-3114). **Applied in the spec:**
+R-OLL-015, Q-OLL-51, H-3226; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
+
+### Q-OLL-70 · A tags page that links no tag of the name does not serve it
+
+Status: **Decided by the development agent** on 2026-12-19 (package OLL-SHADOW) — selected from the options below; it stands until the
+owner objects. **Built:** `ReadShadowList` of [library.go](../../../internal/formats/ollama/library.go).
+
+Context: ollama.com answers 404 for a model it does not have; a page of 200 that links no `/<name>:<tag>` is either a model without tags or
+a markup the reader no longer understands ([H-4258](#h-4258--the-tags-ollamacom-lists-are-read-from-a-web-page)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Not served (chosen) | The manifest probes ran already; a redesign of ollama.com does not turn every first push into 503 | After a redesign the check is as blind as before Q-OLL-69, without an error (H-3226, H-4258) |
+| (b) Undetermined | Nothing passes unseen | A redesign makes every writer's first push of a new name beside the remote answer 503 until a release reads the new markup |
+
+**Choice:** (a). **Applied in the spec:** H-3226, H-4258.
 
 ### Q-REPO-629 · The Ollama presets' test asks a small model's manifest
 
@@ -1536,7 +1596,7 @@ key is an Ollama key, not a Hub account. What makes it real: private GGUF reposi
 
 Component: the upstream catalogue (R-OLL-016). Subject: a person browsing a remote of Hugging Face's preset or of another registry. Live.
 No registry answers a tags list or `/v2/` [V-live]; ollama.com's tags page serves the preset `ollama`
-([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)). Elsewhere the catalogue shows the tags the
+([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model), and the shadowing check, Q-OLL-69). Elsewhere the catalogue shows the tags the
 remote holds and `latest`, and finds another only when it is typed; no mirror pass can walk a namespace at any upstream. What makes it
 real: a GGUF repository's quantisations on Hugging Face, which its site lists and the lookup does not.
 
@@ -1550,13 +1610,18 @@ request, such as another Quader with private models; it costs a database read pe
 
 ### H-3226 · A model without `latest` that the remote never fetched is seen only by the tag a push names
 
-A tag the remote member stores serves the name ([Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)).
-For a name the remote holds no tag of, the check can only probe the upstream, and no upstream lists a name's tags (H-3114): a push's check
-asks for the pushed tag and `latest`, a configuration change's for `latest` alone. Live, by the protocol.
+A tag the remote member stores serves the name ([Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)),
+and at the preset `ollama` so does a tag ollama.com's page lists
+([Q-OLL-69](#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests)). At every other upstream (Hugging
+Face's preset, a registry of no preset) no tags are listed (H-3114): a push's check asks for the pushed tag and `latest`, a configuration
+change's for `latest` alone. Live, by the protocol. At the preset it returns, without an error, when ollama.com's markup stops linking
+`/<name>:<tag>`: such a page counts as not served ([Q-OLL-70](#q-oll-70--a-tags-page-that-links-no-tag-of-the-name-does-not-serve-it),
+[H-4258](#h-4258--the-tags-ollamacom-lists-are-read-from-a-web-page)).
 
 Component: the shadowing check's probe of a remote member (R-OLL-015, Q-OLL-51). Subject: a writer without `manage` who pushes the first
-version of a name through a local repository that a virtual repository holds beside a remote; an administrator whose configuration
-change the check reads (Q-REPO-502).
+version of a name through a local repository that a virtual repository holds beside a remote of another upstream than ollama.com; an
+administrator whose configuration change the check reads (Q-REPO-502). What makes it real: a GGUF repository on Hugging Face without
+`latest`, pushed under its name by another tag.
 
 ### H-4258 · The tags ollama.com lists are read from a web page
 
@@ -1564,5 +1629,17 @@ Component: the lookup at the preset `ollama` (R-OLL-016, Q-OLL-65, Q-OLL-67). Su
 The page is a website, not an API: a markup that stops linking `/<name>:<tag>` lists nothing, and the lookup falls back to `latest`
 without an error, so a model without `latest` is again found only by a typed tag. A listed tag besides `latest` and the cloud-named ones
 shows no size until it is typed or filtered, and a cloud model whose tag ollama.com does not name `cloud` or `*-cloud` is marked only
-once its manifest is read (a typed tag, a held one, its version page). What makes it real: a redesign of ollama.com; the unit tests run
-on pages recorded on 2026-12-18 and cannot see one.
+once its manifest is read (a typed tag, a held one, its version page). The shadowing check reads the same page (Q-OLL-69): after such a
+change it counts the page as not served (Q-OLL-70), and a model without `latest` is again seen only by the pushed tag (H-3226). What makes
+it real: a redesign of ollama.com; the unit tests run on pages recorded on 2026-12-18 and cannot see one.
+
+### H-4271 · A first push beside an ollama.com remote waits on ollama.com
+
+Component: the shadowing check's read of ollama.com's tags page (Q-OLL-69, [ADR-758](../../decisions.md#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads)).
+Subject: a writer without `manage` who pushes the first version of a name that neither the pushed tag's nor `latest`'s manifest serves,
+through a local repository that a virtual repository holds beside a remote of the preset `ollama`; an administrator whose configuration
+change the check reads (Q-REPO-502). Live. While ollama.com fails (a 5xx, a timeout, a rate limit, a page past 2 MiB) each such push
+answers 503 `shadow_check_unavailable` (`Retry-After` 30 s by default), although registry.ollama.ai answers; no circuit holds the page's requests
+back, so each waits up to the remote's connect and read timeouts and 5 s. The read also tells ollama.com the pushed name, as the manifest
+probes tell registry.ollama.ai, the same operator's. What makes it real: an outage or a rate limit of ollama.com during a team's pushes of
+names of its own; a holder of `manage` pushes through it.

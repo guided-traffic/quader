@@ -1916,6 +1916,12 @@ body read up to the format's bound; the format answers served, not served or und
 the bound and every answer it cannot read are undetermined, never not served
 ([formats/nuget.md](formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed) Q-NUGET-239).
 
+A format whose registry lists no versions of a name while a catalogue host of its preset does names that page (`ShadowLister`,
+[ADR-758](../decisions.md#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads)): where step 5's answer was not
+served, the probe reads it with one `GET` through R's client under the same slot and timeouts, at the preset's catalogue hosts without R's
+credential, outside R's circuit; the format answers served, not served or undetermined, and a page that cannot be read is undetermined
+(Ollama: ollama.com's tags page of a model, [formats/ollama.md](formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests) Q-OLL-69).
+
 A format whose upstream holds a package document under one of several spellings of the name names the further paths
 (`DocumentSpeller`, [Q-REPO-660](#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names)): steps 1
 and 2 read each path, step 5 probes them in turn, and the first that is served decides; not served when none is, undetermined when one is

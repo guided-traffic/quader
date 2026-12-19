@@ -46,6 +46,9 @@ type Get struct {
 	Ceiling      int
 	JobID        string
 	IgnoresYield bool
+	// role is the flight_role of the request's upstream log record; "" is a pass's (roleMirror). The shadowing probe's read of a list
+	// page is the probe's (Engine.Probe).
+	role string
 }
 
 // GetResult is an answer of the upstream to a [Get] that is not a rate limit.
@@ -123,7 +126,11 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	if viaMirror {
 		rctx = outbound.WithSameHostRedirects(outbound.WithoutCredentials(rctx))
 	}
-	rctx = outbound.WithCall(rctx, outbound.Call{Repo: rem.Repo.Name.String(), FlightRole: roleMirror, JobID: g.JobID, SlotWait: outbound.NewSlotWait(slotWait)})
+	role := g.role
+	if role == "" {
+		role = roleMirror
+	}
+	rctx = outbound.WithCall(rctx, outbound.Call{Repo: rem.Repo.Name.String(), FlightRole: role, JobID: g.JobID, SlotWait: outbound.NewSlotWait(slotWait)})
 	method := http.MethodGet
 	if g.Method == http.MethodHead {
 		method = http.MethodHead
@@ -143,7 +150,7 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	}
 	req.Header.Set("Accept-Encoding", "identity")
 	f := &fetcher{
-		e: e, rq: Request{Remote: rem, Path: g.URL.Path, Priority: PriorityBackground, JobID: g.JobID}, st: &reqState{role: roleMirror},
+		e: e, rq: Request{Remote: rem, Path: g.URL.Path, Priority: PriorityBackground, JobID: g.JobID}, st: &reqState{role: role},
 		fl: &flight{done: make(chan struct{})}, cl: cl, target: g.URL, cut: cut,
 	}
 	start := time.Now()
@@ -194,7 +201,7 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 		}
 		if resp.StatusCode == http.StatusUnauthorized && h != nil {
 			later := func(c context.Context) (*http.Response, context.CancelFunc, *atomic.Bool, error) {
-				c = outbound.WithCall(c, outbound.Call{Repo: rem.Repo.Name.String(), FlightRole: roleMirror, JobID: g.JobID, SlotWait: outbound.NewSlotWait(0)})
+				c = outbound.WithCall(c, outbound.Call{Repo: rem.Repo.Name.String(), FlightRole: role, JobID: g.JobID, SlotWait: outbound.NewSlotWait(0)})
 				return send(c)
 			}
 			resp, _, _, err = e.authenticate(rctx, h, req, resp, func() {}, nil, later, used) //nolint:bodyclose // closed through the idle body below

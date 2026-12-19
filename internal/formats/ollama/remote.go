@@ -126,7 +126,8 @@ func withShadowRef(ctx context.Context, ref string) context.Context {
 
 // documentTarget is the upstream resource the package document "<name>/_tags" stands for in the shadowing check's probe (R-REPO-048,
 // Q-OLL-51): the manifest of the tag or the digest the push's check names (withShadowRef), and of `latest`, the tag Ollama pulls when
-// none is named, for a check that names none (a configuration change's, Q-REPO-502). No upstream lists a name's tags (H-3114).
+// none is named, for a check that names none (a configuration change's, Q-REPO-502). No registry lists a name's tags; the round of
+// `latest` reads ollama.com's page at the preset `ollama` (ShadowList, Q-OLL-69).
 func documentTarget(ctx context.Context, name string) target {
 	ref, _ := ctx.Value(shadowRefKey{}).(string)
 	if ValidDigest(ref) {
@@ -140,7 +141,7 @@ func documentTarget(ctx context.Context, name string) target {
 
 // DocumentEntries implements [formats.FolderDocument] (Q-OLL-63): the package document "<name>/_tags" is the folder of the tags the
 // remote stores, "<name>/_tags/<tag>", so a stored tag counts as the stored document in the shadowing check (R-REPO-048 step 1), as a
-// tag the upstream answers counts in its probe; no upstream lists a name's tags (H-3114).
+// tag the upstream answers counts in its probe.
 func (remoteAdapter) DocumentEntries(doc formats.Path) (string, bool) {
 	if _, kind, tail, ok := splitLayout(doc.Path); !ok || kind != dirTags || tail != "" {
 		return "", false

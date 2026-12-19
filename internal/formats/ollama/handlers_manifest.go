@@ -428,10 +428,11 @@ func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64,
 	return nil
 }
 
-// shadowCheck is the shadowing check of the first version of a name (R-REPO-048), with no transaction open. No upstream lists a name's
-// tags (H-3114), so a remote member is asked for the tag or the digest the push names (ref) and, while that is not served, for `latest`
-// (Q-OLL-51): the name is served when either is. A check that a holder of manage passes on a served or undetermined name decides. skipped
-// says that the repository held a live version, so nothing was asked.
+// shadowCheck is the shadowing check of the first version of a name (R-REPO-048), with no transaction open. No registry lists a name's
+// tags, so a remote member is asked for the tag or the digest the push names (ref) and, while that is not served, for `latest`
+// (Q-OLL-51), whose round at the preset `ollama` also reads the model's tags page (Q-OLL-69): the name is served when any of them serves
+// it. A check that a holder of manage passes on a served or undetermined name decides. skipped says that the repository held a live
+// version, so nothing was asked.
 func shadowCheck(ctx context.Context, rq *formats.Request, name, ref string, live int) (skipped bool, out formats.ShadowOutcome, err error) {
 	if live > 0 {
 		return true, formats.ShadowOutcome{}, nil
