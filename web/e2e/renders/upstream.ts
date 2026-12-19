@@ -1493,7 +1493,9 @@ function indexLevelsWalk(f: IndexLevels): (p: Page) => AsyncGenerator<string> {
 function levelPackage(f: IndexLevels): Schema<'UpstreamPackage'> {
   return {
     askedVersion: null,
+    partial: false,
     name: f.name,
+    displayName: null,
     note: null,
     description: f.description,
     tags: {},
