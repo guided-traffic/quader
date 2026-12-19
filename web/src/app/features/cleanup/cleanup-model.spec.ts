@@ -1,4 +1,7 @@
+import { clearTranslations, loadTranslations } from '@angular/localize';
 import { describe, expect, it } from 'vitest';
+import { formatTime } from '../../shared/time-format';
+import { germanTranslations } from '../../testing/german';
 import { cleanupRule, cleanupRun } from '../../api/testing/fakes-cleanup';
 import {
   capsOf,
@@ -25,6 +28,7 @@ import {
   skippedRepositories,
   unitOf,
   versionColumn,
+  whenText,
 } from './cleanup-model';
 
 const repo = { kind: 'repository', repository: 'web/npm-internal' } as const;
@@ -186,6 +190,31 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(keptBoundedText(20, { kept: 12_500, keptUnlisted: 2_500 })).toBe(
       'The first 20 of them; the report lists 10,000 with why, the other 2,500 are only counted.',
     );
+  });
+
+  it("R-STOR-037 a one-time rule's run and a deletion at a time read as a sentence on the reader's today, in English and German", () => {
+    // The words before the time decide its case (api-and-ui.md Q-UI-2419); German "am 19.12.2026" but "heute", so today has its own unit.
+    const today = new Date().toISOString();
+    const day = '2031-03-14T09:30:00Z';
+    const stamp = (at: string, inSentence: boolean): string => formatTime(at, { part: 'stamp', inSentence });
+    const once = (at: string): string => whenText({ lifetime: 'once', schedule: '', runAt: at });
+    const deletion = (at: string): string | null => executeText({ action: 'schedule', execute: { mode: 'at', at } }, 'version');
+    expect([once(today), once(day)]).toEqual([`Once, ${stamp(today, true)}`, `Once, at ${stamp(day, true)}`]);
+    expect([deletion(today), deletion(day)]).toEqual([`Deletion ${stamp(today, true)}`, `Deletion on ${stamp(day, true)}`]);
+    expect(stamp(today, true)).toMatch(/^today /);
+    // German: "Löschung am 14.03.2031" but "Löschung heute"; after the colon of "Einmal:" the time keeps its capital (the build's words).
+    const lang = $localize as { locale?: string };
+    const before = lang.locale;
+    loadTranslations(germanTranslations());
+    lang.locale = 'de';
+    try {
+      expect(once(today)).toMatch(/^Einmal: Heute \d{1,2}:\d\d\u00a0Uhr$/);
+      expect(deletion(today)).toMatch(/^Löschung heute \d{1,2}:\d\d\u00a0Uhr$/);
+      expect([once(day), deletion(day)]).toEqual([`Einmal: ${stamp(day, false)}`, `Löschung am ${stamp(day, true)}`]);
+    } finally {
+      lang.locale = before;
+      clearTranslations();
+    }
   });
 
   it("R-UI-282 names the button that deletes what a rule scheduled, its line and its question by the rule's unit", () => {

@@ -1,7 +1,7 @@
 import { PackageSummary, PackageVersionRef, PackageVersionSummary } from '../../api/packages-api';
 import { PageFetcher, collectAll } from '../../api/pagination';
 import { commitTagName, imageTitle, isCommitTag } from '../../shared/commit-tag';
-import { formatTime } from '../../shared/time-format';
+import { formatTime, isToday, stampParts } from '../../shared/time-format';
 import { MODEL_FORMAT } from './model-commit';
 
 /*
@@ -21,14 +21,14 @@ export interface CommitName {
   readonly after: string;
 }
 
-/** The mark of the time while a name is split: a character no translation and no summary holds. */
-const TIME = '\u0000';
-
-/** A name with its time at the mark of `sentence`. */
-function timed(sentence: string, time: string, at: string): CommitName {
-  const i = sentence.indexOf(TIME);
-  return i < 0 ? { before: sentence, time: '', at: '', after: '' } : { before: sentence.slice(0, i), time, at, after: sentence.slice(i + TIME.length) };
+/** A name whose time stands where `sentence` puts it, as stampParts splits it; `at` is the moment the time writes. */
+function timed(at: string, sentence: (time: string) => string, now: number): CommitName {
+  const p = stampParts(at, sentence, { now });
+  return { before: p.before, time: p.stamp, at, after: p.after };
 }
+
+/** Whether a value is a time the formatter can write: a name holds its time only then. */
+const hasTime = (at: string | null | undefined): at is string => formatTime(at, { part: 'date' }) !== '';
 
 const plain = (name: string): CommitName => ({ before: name, time: '', at: '', after: '' });
 
@@ -47,30 +47,36 @@ export function refName(name: string): string {
 
 /**
  * A commit's name: the branches and tags that resolve to it now ("main, v1.0"; a dataset's convert ref by its convert, "parquet
- * conversion"); else the ref it was stored through, which names another
- * commit now ("formerly main"); else its summary and its date ("Upload files, 03.12.2026 10:00", a local commit, R-HF-037); else the
- * upstream's date of the commit ("Commit of 03.12.2026 10:00"); else when the remote stored it. A date is written in the reader's form of
- * a time, to the minute.
+ * conversion"); else the ref it was stored through, which names another commit now ("formerly main"); else its summary and its date
+ * ("Upload files, 03.12.2026 10:00", a local commit, R-HF-037); else the upstream's date of the commit ("Commit from 03.12.2026 10:00",
+ * German "Commit vom …" and on the reader's today "Commit von heute 10:00 Uhr", formats/huggingface.md Q-HF-183); else when the remote
+ * stored it. A date is written in the reader's form of a time, to the minute, today's word in lower case after the sentence's words
+ * (Q-UI-2419). `now` is the time it is, the clock's by default, read once so the words and the time agree at midnight.
  */
 export function commitParts(
   refs: readonly PackageVersionRef[] | null | undefined,
   committedAt: string | null | undefined,
   storedAt: string | null | undefined,
   summary?: string | null,
+  now: number = Date.now(),
 ): CommitName {
   const current = (refs ?? []).filter((r) => r.kind !== 'former').map((r) => refName(r.name));
   if (current.length > 0) return plain(current.join(', '));
   const former = (refs ?? []).find((r) => r.kind === 'former');
   if (former) return plain($localize`:@@pkg.commit.formerly:formerly ${refName(former.name)}:ref:`);
-  const committed = formatTime(committedAt, { part: 'stamp' });
   const said = summary?.trim() ?? '';
-  // A sentence holds the mark where its time stands; `dated` and `stored` are the names a translation shows for it.
-  const dated = TIME;
-  if (said !== '') return committed !== '' ? timed($localize`:@@pkg.commit.summary:${said}:summary:, ${dated}:date:`, committed, committedAt!) : plain(said);
-  if (committed !== '') return timed($localize`:@@pkg.commit.of:Commit of ${dated}:date:`, committed, committedAt!);
-  const kept = formatTime(storedAt, { part: 'stamp' });
-  const stored = TIME;
-  return kept !== '' ? timed($localize`:@@pkg.commit.stored:Commit stored ${stored}:date:`, kept, storedAt!) : plain($localize`:@@pkg.commit.plain:Commit`);
+  // `dated` and `stored` are the names a translation shows for the time.
+  if (hasTime(committedAt)) {
+    const today = isToday(committedAt, { now });
+    const sentence = (dated: string): string => {
+      if (said !== '') return $localize`:@@pkg.commit.summary:${said}:summary:, ${dated}:date:`;
+      return today ? $localize`:@@pkg.commit.today:Commit from ${dated}:today:` : $localize`:@@pkg.commit.of:Commit from ${dated}:date:`;
+    };
+    return timed(committedAt, sentence, now);
+  }
+  if (said !== '') return plain(said);
+  if (!hasTime(storedAt)) return plain($localize`:@@pkg.commit.plain:Commit`);
+  return timed(storedAt, (stored) => $localize`:@@pkg.commit.stored:Commit stored ${stored}:date:`, now);
 }
 
 /** A commit's name as one text (commitParts): a title, a cell of another list, a report. */

@@ -498,7 +498,7 @@ func TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText(t *testing.T) {
 		{"/ui/en" + pkg, []string{
 			`<dt>Latest version</dt><dd><a href="` + at("en", 'a') + `">main, v2</a></dd>`,
 			`<a href="` + at("en", 'b') + `">formerly v1</a>`,
-			`<a href="` + at("en", 'c') + `">Commit of 2026-11-29 17:45 UTC</a>`,
+			`<a href="` + at("en", 'c') + `">Commit from 2026-11-29 17:45 UTC</a>`,
 			`<a href="` + at("en", 'd') + `">Commit stored 2026-11-28 08:05 UTC</a>`,
 			`"softwareVersion":"main, v2"`,
 		}},

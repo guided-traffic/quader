@@ -86,7 +86,7 @@
     >
       @for (v of shown(); track v.version) {
         <tr>
-          <!-- A model's commit name is words ("Commit of 12.11.2026 10:15", "main, v1.0"): it may wrap between them (R-UI-283). -->
+          <!-- A model's commit name is words ("Commit from 12.11.2026 10:15", "main, v1.0"): it may wrap between them (R-UI-283). -->
           <th scope="row" [class.wrap-name]="model()">
             @if (v.aliases; as aliases) {
               <!-- An image: its leading tag, every other tag and its signatures' badge (Q-UI-1130). -->

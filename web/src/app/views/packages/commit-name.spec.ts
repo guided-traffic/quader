@@ -1,7 +1,9 @@
 import { PackageVersionSummary } from '../../api/packages-api';
 import { PageFetcher } from '../../api/pagination';
 import { commitName, commitParts, latestName, newestCommitsFirst, refsOf, rowVersionName, summaryOf } from './commit-name';
+import { clearTranslations, loadTranslations } from '@angular/localize';
 import { formatTime } from '../../shared/time-format';
+import { germanTranslations } from '../../testing/german';
 
 describe('A Hugging Face commit is named as a person knows it, never by its hash (R-UI-283)', () => {
   const at = '2026-12-03T10:00:00Z';
@@ -32,7 +34,7 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
   });
 
   it("R-UI-283 a commit a client named by its hash is named by the upstream's date, else by when the remote stored it", () => {
-    expect(commitName([], at, stored)).toBe(`Commit of ${formatTime(at, { part: 'stamp' })}`);
+    expect(commitName([], at, stored)).toBe(`Commit from ${formatTime(at, { part: 'stamp' })}`);
     expect(commitName(undefined, null, stored)).toBe(`Commit stored ${formatTime(stored, { part: 'stamp' })}`);
     expect(commitName([], null, null)).toBe('Commit');
     for (const name of [commitName([], at, stored), commitName([], null, stored)]) expect(name).not.toMatch(/[0-9a-f]{12}/);
@@ -44,6 +46,42 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     expect(commitName([{ name: 'main', kind: 'branch' }], at, stored, 'Upload files')).toBe('main');
     expect(summaryOf({ summary: 'Upload files' })).toBe('Upload files');
     expect(summaryOf({ summary: 3 })).toBeNull();
+  });
+
+  it("R-UI-283 a commit of the reader's today reads as a sentence, today's word in lower case after the name's words, in English and German", () => {
+    // Noon of 3 December 2026 in the browser's zone, the commit's time; read the same day and two days later (formats/huggingface.md Q-HF-183).
+    const day = new Date(2026, 11, 3, 12, 0).getTime();
+    const later = day + 2 * 86_400_000;
+    const committed = new Date(2026, 11, 3, 10, 15).toISOString();
+    const stamp = (now: number, inSentence = true): string => formatTime(committed, { part: 'stamp', now, inSentence });
+    const name = (now: number, summary?: string, storedOnly = false): string => {
+      const n = storedOnly ? commitParts([], null, committed, summary, now) : commitParts([], committed, stored, summary, now);
+      return n.before + n.time + n.after;
+    };
+    expect([name(day), name(day, 'Upload files'), name(day, undefined, true)]).toEqual([
+      `Commit from ${stamp(day)}`,
+      `Upload files, ${stamp(day)}`,
+      `Commit stored ${stamp(day)}`,
+    ]);
+    expect(stamp(day)).toMatch(/^today 10:15$/);
+    expect(name(later)).toBe(`Commit from ${stamp(later)}`);
+    expect(stamp(later)).toMatch(/^03\.12\.2026 10:15$/);
+    // German: "Commit vom 03.12.2026" but "Commit von heute", so a time of today has its own unit; the build's German words.
+    const lang = $localize as { locale?: string };
+    const before = lang.locale;
+    loadTranslations(germanTranslations());
+    lang.locale = 'de';
+    try {
+      expect([name(day), name(later), name(day, 'Upload files'), name(day, undefined, true)]).toEqual([
+        'Commit von heute 10:15\u00a0Uhr',
+        'Commit vom 03.12.2026 10:15',
+        'Upload files, heute 10:15\u00a0Uhr',
+        'Commit gespeichert heute 10:15\u00a0Uhr',
+      ]);
+    } finally {
+      lang.locale = before;
+      clearTranslations();
+    }
   });
 
   it('R-HF-037 R-UI-283 a name in its parts holds its time apart, so a list keeps it whole after a long summary', () => {
@@ -69,7 +107,7 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     const hash = 'a1ccdd569b8539aa8860f3d1203122b239d1ef2a';
     const updatedAt = stored;
     expect(latestName({ format: 'huggingface', latestVersion: hash, latestRefs: [{ name: 'main', kind: 'branch' }], updatedAt })).toBe('main');
-    expect(latestName({ format: 'huggingface', latestVersion: hash, latestRefs: [], latestCommittedAt: at, updatedAt })).toBe(`Commit of ${formatTime(at, { part: 'stamp' })}`);
+    expect(latestName({ format: 'huggingface', latestVersion: hash, latestRefs: [], latestCommittedAt: at, updatedAt })).toBe(`Commit from ${formatTime(at, { part: 'stamp' })}`);
     expect(latestName({ format: 'npm', latestVersion: '1.4.0', updatedAt })).toBe('1.4.0');
   });
 
@@ -84,7 +122,7 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     const hash = 'a1ccdd569b8539aa8860f3d1203122b239d1ef2a';
     const row = { version: hash, publishedAt: stored };
     expect(rowVersionName('huggingface', { ...row, refs: [{ name: 'main', kind: 'branch' }] })).toBe('main');
-    expect(rowVersionName('huggingface', { ...row, refs: [], committedAt: at })).toBe(`Commit of ${formatTime(at, { part: 'stamp' })}`);
+    expect(rowVersionName('huggingface', { ...row, refs: [], committedAt: at })).toBe(`Commit from ${formatTime(at, { part: 'stamp' })}`);
     expect(rowVersionName('oci', { ...row, aliases: ['latest'] })).toBe('latest');
     expect(rowVersionName('oci', row)).toBe('Commit tag');
     expect(rowVersionName('oci', { ...row, version: '5.4.7' })).toBe('5.4.7');

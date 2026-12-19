@@ -9409,7 +9409,7 @@ The walk of 2026-11-18 found three ways across lists: "4 minutes ago", "Nov 18, 
   the `<time>` element: `<quader-time-ago absolute="title">`. A column whose cells start with such a time is at least as wide as the
   widest relative time of the language (`relativeTimeWords`), so the list's form does not change with the ages of its rows
   ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); a column whose cells hold
-  a stamp ("Today 23:49", "14.12.2026 23:49"), first or after words, is at least as wide as the widest stamp of the reader's form, so it
+  a stamp ("Today 23:49", "Next today 23:49", "14.12.2026 23:49"), first or after words, is at least as wide as the widest stamp of the reader's form, so it
   keeps its form at midnight ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
 - **A card or a page's facts** write the relative time with the absolute time after a dot (Q-UI-378, Q-UI-1525):
   `<quader-time-ago>`, "3 hours ago · 26.11.2026 21:22:18 (Thu.)".
@@ -13255,8 +13255,8 @@ main installation", for anonymous visitors from the internet who want to know wh
   ([Q-UI-1445](#q-ui-1445--the-bastions-reads-keep-to-its-bounds-pages-of-at-most-100-and-no-retry-of-not_ready)).
 - **The footer** ends the panel's column: the legal bar of R-UI-226 with "Imprint" and "Privacy notice" while they have a text, each
   opening its drawer, and "As of <date> <time>" ("Stand: 26.11.2026 21:39"), the time of the state to the minute without weekday and
-  seconds in the installation's form (the formatter's part `stamp`, R-UI-250), "Stand: Heute 8:49 Uhr" or "As of Today 8:49 AM" on the
-  visitor's day, the full time as its title; it changes in place when the state is read again and at the shell's tick after midnight. The owner, 2026-12-02: "Stand: jetzt sieht scheiße aus, schreibe Datum, Uhrzeit (ohne Wochentag, ohne Sekunde)
+  seconds in the installation's form (the formatter's part `stamp`, R-UI-250), "Stand: Heute 8:49 Uhr" or "As of today 8:49 AM" on the
+  visitor's day (today's word cased by the words before it, [Q-UI-2419](#q-ui-2419--todays-word-is-lower-case-after-a-sentences-words-and-keeps-its-capital-after-a-colon)), the full time as its title; it changes in place when the state is read again and at the shell's tick after midnight. The owner, 2026-12-02: "Stand: jetzt sieht scheiße aus, schreibe Datum, Uhrzeit (ohne Wochentag, ohne Sekunde)
   der letzten Aktualisierung".
 
 *Built on 2026-11-26 (W-35's P9):* [app.ts](../../web/src/bastion/app.ts), [app.routes.ts](../../web/src/bastion/app.routes.ts),
@@ -13267,7 +13267,7 @@ Acceptance criteria:
 
 - Unit ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts), under a second): an old state shows the band, the footer the imprint
   and "As of" with the state's date and time to the minute (its full time as the title) and no privacy link without its text; "As of
-  Today 23:58" turns into the date at the first live tick after midnight, also when its read fails, the language link names the same address in German; a Bastion that is not ready
+  today 23:58" turns into the date at the first live tick after midnight, also when its read fails, the language link names the same address in German; a Bastion that is not ready
   shows the sentence in place of the page; a fresh state shows the page and no band; the top bar draws the tower of `BASTION_MARK` and
   names "Bastion by Quader" in two untranslated lines (`R-UI-227 the top bar shows the Bastion's tower and the name Bastion by Quader,
   not Quader's wall`); a title ends in "Bastion by Quader" and the first paint says "Loading Bastion." in both languages
@@ -13546,8 +13546,12 @@ a slip for 2026: his example is that minute.)
   2026-12-02: "ohne Wochentag, ohne Sekunde"). A `stamp` of the reader's today (the calendar day in the browser's zone) is "Today" and
   the time (the owner, the same day: "Wenn das Datum der heutige Tag ist, dann soll dort besser: Heute 8:49Uhr stehen"): German
   `Heute 8:49 Uhr` (the hour without its leading zero, a no-break space before "Uhr"), English `Today 08:49`, or `Today 8:49 AM` in a
-  form of 12 hours; any other day, yesterday too, keeps the date. Inside a sentence, after other words, today's word is lower case
-  (`inSentence`, [Q-UI-2418](#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case)). A view passes the time of its live tick as `now`, so "Today" turns
+  form of 12 hours; any other day, yesterday too, keeps the date. After a sentence's words today's word is lower case ("As of today
+  8:49 AM"); a stamp that opens its line or cell, or stands after a colon or a separator, keeps the capital ("Stand: Heute 8:49 Uhr").
+  The words of the reader's language decide (`followsWords`, `stampSentence`, the pipe's words,
+  [Q-UI-2419](#q-ui-2419--todays-word-is-lower-case-after-a-sentences-words-and-keeps-its-capital-after-a-colon)); where German says
+  a date and today with other words ("Löschung am 19.12.2026", "Löschung heute"), today has a unit of its own, chosen by `isToday`
+  ([Q-UI-2418](#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case)). A view passes the time of its live tick as `now`, so "Today" turns
   into the date at the first tick after midnight, also when that tick's read fails, without a reload (R-UI-213).
 - **The zone** ([Q-UI-1564](#q-ui-1564--the-zone-stands-where-it-stood-and-a-copied-report-keeps-iso-8601-with-its-zone)) is written
   where it was: the audit log's event (its **Time** and the title of a row's time, `zoned`, in UTC when the log is switched to UTC). The
@@ -40618,7 +40622,7 @@ twelve of them, or whole in the lists (which put the package list into blocks at
 
 | Option | For | Against |
 |---|---|---|
-| (a) The branches and tags that resolve to it now ("main, v1.0"); else the ref it was stored through ("formerly main", recorded, formats/huggingface.md Q-HF-42); else the upstream's date of the commit ("Commit of …"); else when the remote stored it (chosen) | The names a person uses with `hf download --revision`; every commit the remote holds has one | Two commits a moved branch named twice are both "formerly main"; their dates tell them apart in the row |
+| (a) The branches and tags that resolve to it now ("main, v1.0"); else the ref it was stored through ("formerly main", recorded, formats/huggingface.md Q-HF-42); else the upstream's date of the commit ("Commit from …"); else when the remote stored it (chosen) | The names a person uses with `hf download --revision`; every commit the remote holds has one | Two commits a moved branch named twice are both "formerly main"; their dates tell them apart in the row |
 | (b) The refs, else the date | Nothing recorded | A commit a branch named until yesterday shows only a date |
 | (c) A name the user gives | Free | A setting nobody wants to keep |
 
@@ -44424,7 +44428,42 @@ date before a word that takes none.
 | (b) A comma, the stamp after it: "Commit tag, today 20:14", "Commit-Tag, 19.12.2026 10:00" | One unit; no article to fit | Reads as a caption, not a name; three commas with the language's own form ("Commit tag, Dec 2, 2026, 8:49 AM") |
 | (c) The time of day alone after a word of the unit ("Commit tag from today, 20:14") | Today's word written by the translator | A second way to write a time beside `formatTime`, which R-UI-250 forbids, and German's "8:49 Uhr" rule twice |
 
-**Choice:** (a). A stamp that opens its line or cell keeps the capital ("Heute 8:49 Uhr" of the Bastion's footer, a list's column).
+**Choice:** (a). A stamp that opens its line or cell keeps the capital (a list's column); every other stamp after words follows
+[Q-UI-2419](#q-ui-2419--todays-word-is-lower-case-after-a-sentences-words-and-keeps-its-capital-after-a-colon).
+
+### Q-UI-2419 · Today's word is lower case after a sentence's words, and keeps its capital after a colon
+
+Status: **Decided by the development agent on 2026-12-19** (package TODAY-WORDS) — selected from the options below; it stands until the
+owner objects. Built: `followsWords`, `stampParts` and `stampSentence` of [time-format.ts](../../web/src/app/shared/time-format.ts), the
+words of the pipe `time` ([time-pipe.ts](../../web/src/app/shared/time-pipe.ts)); used by a model's commit (`commitParts` of
+[commit-name.ts](../../web/src/app/views/packages/commit-name.ts), [formats/huggingface.md](formats/huggingface.md) Q-HF-183), a commit
+tag's name, the cleanup's "Once", "Next", "Deletion" and its badge, and the Bastion's "As of". Tests: `time-format.spec.ts`,
+`commit-name.spec.ts`, `cleanup-model.spec.ts`, `bastion.spec.ts` (English and German), `data-table.spec.ts` and `cleanup.spec.ts`.
+
+Context: after Q-UI-2418 every other stamp after words still wrote the capital: "As of Today 8:49 AM" in the Bastion's footer, "Next
+Today 02:30" in the cleanup's rules, "Commit vom Heute 20:14 Uhr" and "Upload files, Today 20:14" for a model's commit. Where a stamp
+stands differs by language: English "As of" is followed by words, German "Stand:" by a colon, after which the owner's "Stand: Heute 8:49
+Uhr" keeps the capital.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The translation's words before the stamp decide: lower case after a letter, a digit or a comma; the capital at the start, after a colon or a separator ("·") (chosen)** | Each language reads right with one rule: "As of today 8:49 AM", "Stand: Heute 8:49 Uhr", "Einmal: Heute 10:00 Uhr", "Once, today 10:00 AM"; the stamp stays the formatter's (R-UI-250) | A sentence is written with a mark in the stamp's place first and split |
+| (b) Each place passes `inSentence` by its English | No split | German's colons read "Stand: heute 8:49 Uhr", against the owner's example |
+| (c) The German translations lose their colons | One case per place | Rewrites the owner's "Stand:" and every German text with a colon before a time |
+
+| Place | English, today | German, today | Another day |
+|---|---|---|---|
+| A model's commit (Q-HF-183) | Commit from today 10:15 | Commit von heute 10:15 Uhr | Commit from / Commit vom 03.12.2026 10:15 |
+| A local commit, a stored one | Upload files, today 10:15 · Commit stored today 10:15 | … heute 10:15 Uhr | the date |
+| A one-time rule's **When** | Once, today 10:00 | Einmal: Heute 10:00 Uhr | Once, at / Einmal: 19.12.2026 10:00 |
+| A permanent rule's next run | Next today 02:30 | Nächster Lauf heute 2:30 Uhr | the date |
+| A rule's deletion at a time | Deletion today 10:00 | Löschung heute 10:00 Uhr | Deletion on / Löschung am … |
+| The badge of a scheduled version | Deletion scheduled for today 10:00 | Löschung geplant: Heute 10:00 Uhr | the date |
+| The Bastion's footer (R-UI-227) | As of today 8:49 AM | Stand: Heute 8:49 Uhr | the date |
+
+**Choice:** (a). A list's column of stamps counts a stamp in either case (Q-UI-2145). The Bastion's pages for crawlers
+(R-UI-272, [texts.go](../../internal/bastion/gui/page/texts.go)) write a commit's time in UTC as the date, never today's word: the server knows no
+reader's day, and a page is read on another day than it was written.
 
 ### Q-UI-2396 · A registry that is off is not shown in the main area
 

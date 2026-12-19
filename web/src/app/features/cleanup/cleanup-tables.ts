@@ -20,6 +20,7 @@ import {
   stoppedByPause,
   unitOf,
   whenText,
+  nextRunWords,
   packageColumn,
   versionColumn,
 } from './cleanup-model';
@@ -58,7 +59,7 @@ import {
             {{ when(r) }}
             @if (r.nextRunAt && r.enabled && r.lifetime === 'permanent') {
               <span class="secondary block"
-                ><ng-container i18n="@@cleanup.next">Next</ng-container>&ngsp;<time [attr.datetime]="r.nextRunAt">{{ r.nextRunAt | time: 'stamp' }}</time></span
+                >{{ next }}&ngsp;<time [attr.datetime]="r.nextRunAt">{{ r.nextRunAt | time: 'stamp' : undefined : next }}</time></span
               >
             }
           </td>
@@ -90,6 +91,7 @@ export class CleanupRules {
   readonly emptyText = input($localize`:@@cleanup.rules.empty:No cleanup rule yet.`);
 
   protected readonly caption = $localize`:@@cleanup.rules.caption:Cleanup rules`;
+  protected readonly next = nextRunWords();
   protected readonly columns: readonly TableColumn[] = [
     { id: 'rule', label: $localize`:@@cleanup.col.rule:Rule` },
     { id: 'what', label: $localize`:@@cleanup.col.what:What it does`, wrap: true },

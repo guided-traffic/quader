@@ -46,7 +46,8 @@ type Ref struct {
 }
 
 // stampLayout writes a commit's time to the minute, as the application's stamp does; in UTC, which it names, since a page the server
-// writes knows no reader's zone.
+// writes knows no reader's zone, and always as the date, never the application's word for today (api-and-ui.md Q-UI-2419): the page is
+// read on another day than it was written, so CommitOf is the application's unit of a day, pkg.commit.of.
 const stampLayout = "2006-01-02 15:04 UTC"
 
 // CommitName names a model's commit as the application's commitName does, never by its hash (R-UI-283): the branches and tags that
@@ -196,7 +197,7 @@ func TextsOf(locale string) Texts {
 		UpstreamDescription: "The public registries this installation offers to every project.",
 		WellKnown:           wellKnownEN(),
 		Formerly:            func(r string) string { return "formerly " + r },
-		CommitOf:            func(d string) string { return "Commit of " + d },
+		CommitOf:            func(d string) string { return "Commit from " + d },
 		CommitStored:        func(d string) string { return "Commit stored " + d },
 		Commit:              "Commit",
 	}

@@ -19081,10 +19081,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-112 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+113 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 112 questions</summary>
+<summary>Q-HF: 113 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19200,6 +19200,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-151](spec/formats/huggingface.md#q-hf-151--a-search-page-asks-each-kind-for-half-of-it) | A search page asks each kind for half of it | Decided by the development agent on 2026-12-19 | (a) While both go on, each kind asks for half the page, the models the larger half; the other asks for the whole page once one has ended | — |
 | [Q-HF-152](spec/formats/huggingface.md#q-hf-152--a-datasets-commands-name-it-by-its-hub-id-and-the-kind-dataset) | A dataset's commands name it by its Hub ID and the kind `dataset` | Decided by the development agent on 2026-12-19 | (a) The web asks with the Hub ID and the kind `dataset`, which it reads from the name (Q-HF-145); the format's install templates of that kind write `hf download --repo-type dataset` and `load_dataset`, and the web offers `hf` and `datasets` | — |
 | [Q-HF-182](spec/formats/huggingface.md#q-hf-182--a-clients-path-reads-as-the-document-the-request-is-decided-on) | A client's path reads as the document the request is decided on | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | the format states the mapping as `formats.StoredPather`, and the fixture's `Canonical` goes. | — |
+| [Q-HF-183](spec/formats/huggingface.md#q-hf-183--a-commits-name-on-the-readers-today-says-today-in-lower-case) | A commit's name on the reader's today says "today" in lower case | Decided by the development agent on 2026-12-19 | (a). | — |
 
 </details>
 
@@ -22876,6 +22877,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2416](spec/api-and-ui.md#q-ui-2416--the-checks-clipped-and-label-cut-measure-the-whole-page-and-a-cut-link-or-option-offers-its-whole-text) | The checks clipped and label-cut measure the whole page, and a cut link or option offers its whole text | Decided by the development agent on 2026-12-19 (package LABEL-SCOPE) | (a) The whole page (`body *`), and a link, an option and a menu item are controls of `label-cut` besides a button, a tab and a chip; (d) A name longer than its line stays on one line, cut with an ellipsis, its whole text the title of the cut text | — |
 | [Q-UI-2417](spec/api-and-ui.md#q-ui-2417--a-panel-hung-below-its-button-is-as-tall-as-the-shown-tab) | A panel hung below its button is as tall as the shown tab | Decided by the development agent on 2026-12-19 | (a) Hung below its button, only the shown tab takes room; standing above, the tallest; the side chosen by the tallest | — |
 | [Q-UI-2418](spec/api-and-ui.md#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case) | A commit tag's name reads as a sentence, with today's word in lower case | Decided by the development agent on 2026-12-19 | (a). | — |
+| [Q-UI-2419](spec/api-and-ui.md#q-ui-2419--todays-word-is-lower-case-after-a-sentences-words-and-keeps-its-capital-after-a-colon) | Today's word is lower case after a sentence's words, and keeps its capital after a colon | Decided by the development agent on 2026-12-19 | (a). | — |
 
 </details>
 

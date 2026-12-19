@@ -67,7 +67,7 @@
       {{ when() }}
       @if (r.nextRunAt && r.enabled && r.lifetime === 'permanent') {
         <span class="muted"
-          >&ngsp;·&ngsp;<ng-container i18n="@@cleanup.next">Next</ng-container>&ngsp;<time [attr.datetime]="r.nextRunAt">{{ r.nextRunAt | time: 'stamp' }}</time></span
+          >&ngsp;·&ngsp;{{ next }}&ngsp;<time [attr.datetime]="r.nextRunAt">{{ r.nextRunAt | time: 'stamp' : undefined : next }}</time></span
         >
       }
     </dd>

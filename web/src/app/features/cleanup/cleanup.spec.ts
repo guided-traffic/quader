@@ -324,7 +324,7 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
 
   it("R-UI-174 the tab's rules, runs and scheduled versions hold the widest stamp in their columns of times, so midnight keeps their form", async () => {
     // A run started today reads "Today 23:49", the same run after midnight "14.12.2026 23:49" (Q-UI-2145); a rule's When says its next
-    // run after its schedule, "Next Today 23:49" until midnight.
+    // run after its schedule, "Next today 23:49" until midnight (Q-UI-2419).
     const today = new Date().toISOString();
     const { root } = await renderScreen(RepositoryCleanup, {
       inputs: { project: 'web', key: 'npm-internal', format: 'npm' },
@@ -337,6 +337,7 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
     const columns = (table: string): string[] =>
       [...root.querySelectorAll(`${table} thead th`)].filter((th) => th.classList.contains('time-column')).map((th) => text(th));
     expect(columns('quader-cleanup-rules')).toEqual(['When']);
+    expect(text(root.querySelector('quader-cleanup-rules tbody')!)).toMatch(/Next today \d\d:\d\d/);
     expect(columns('quader-cleanup-runs')).toEqual(['Started']);
     expect(columns('quader-cleanup-marks')).toEqual(['Scheduled on', expect.stringContaining('Deletion on')]);
   });

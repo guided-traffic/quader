@@ -41,11 +41,13 @@ test('R-UI-276 with numbers masked, every size unit is one unit, the SI kilobyte
 });
 
 test('R-UI-276 a time is one time in every form a reader can choose, on the day it was taken and on any other', () => {
-  // The Bastion's "As of" (time-format.ts, part stamp): "Today" and the time on the reader's today, the date and the time on another
-  // day, so a shot of the same seed read two hours apart or after midnight writes the same snapshot (bastion-package, 2026-12-15).
+  // The Bastion's "As of" (time-format.ts, part stamp): "today" and the time on the reader's today (lower case after words, "Heute" after
+  // German "Stand:"), the date and the time on another day, so a shot of the same seed read two hours apart or after midnight writes the
+  // same snapshot (bastion-package, 2026-12-15).
   const written = [
     'Today 08:49',
-    'Today 8:49 AM',
+    'today 08:49',
+    'today 8:49 AM',
     '06.12.2026 21:39',
     '06.12.2026 21:39:22 (Sun.)',
     '2026-12-06 21:39',

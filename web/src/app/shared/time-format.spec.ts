@@ -1,6 +1,20 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FACTORY_TIME_FORMAT, TIME_FORMATS, TimeFormat, TimePart, formatTime, isStamp, isTimeFormat, isToday, stampWords, timeFormat } from './time-format';
+import {
+  FACTORY_TIME_FORMAT,
+  TIME_FORMATS,
+  TimeFormat,
+  TimePart,
+  followsWords,
+  formatTime,
+  isStamp,
+  isTimeFormat,
+  isToday,
+  stampParts,
+  stampSentence,
+  stampWords,
+  timeFormat,
+} from './time-format';
 import { timeFormatOptions } from './time-format-options';
 import { TimePipe } from './time-pipe';
 
@@ -93,18 +107,42 @@ describe('R-UI-250 one formatter writes every time in the form the reader chose'
     expect([inSentence('de'), inSentence('en-US')]).toEqual(['heute 0:01\u00a0Uhr', 'today 00:01']);
   });
 
+  it("R-UI-250 a stamp after the sentence's words writes today in lower case, after a colon or a separator or opening its line with the capital", () => {
+    // 08:49 in Berlin on 2 December 2026, read at noon of the same day and three days later (Q-UI-2419).
+    const at = '2026-12-02T07:49:00Z';
+    const noon = Date.parse('2026-12-02T11:00:00Z');
+    const later = Date.parse('2026-12-05T11:00:00Z');
+    expect(['As of ', 'Next', 'Upload files, ', 'Nächster Lauf ', 'Commit von '].map(followsWords)).toEqual([true, true, true, true, true]);
+    expect(['', ' ', 'Stand:', 'Einmal: ', 'Done · ', '('].map(followsWords)).toEqual([false, false, false, false, false, false]);
+    const say = (locale: string, now: number, sentence: (stamp: string) => string): string =>
+      stampSentence(at, sentence, { format: 'dmy-weekday', locale, zone: BERLIN, now });
+    expect(say('en-US', noon, (s) => `As of ${s}`)).toBe('As of today 08:49');
+    expect(say('de', noon, (s) => `Stand: ${s}`)).toBe('Stand: Heute 8:49\u00a0Uhr');
+    expect(say('de', noon, (s) => `Nächster Lauf ${s}`)).toBe('Nächster Lauf heute 8:49\u00a0Uhr');
+    expect(say('en-US', noon, (s) => `${s}, kept`)).toBe('Today 08:49, kept');
+    expect(say('en-US', later, (s) => `As of ${s}`)).toBe('As of 02.12.2026 08:49');
+    // In parts for a view that writes the stamp as a `<time>` of its own; a sentence without the stamp is its words alone.
+    expect(stampParts(at, (s) => `Upload files, ${s}`, { locale: 'en-US', zone: BERLIN, now: noon, format: 'iso' })).toEqual({
+      before: 'Upload files, ',
+      stamp: 'today 08:49',
+      after: '',
+    });
+    expect(stampParts(at, () => 'Commit', { locale: 'en-US' })).toEqual({ before: 'Commit', stamp: '', after: '' });
+  });
+
   it("R-UI-174 the widest stamps of a form are today's and a day's, which a column of stamps holds, and a stamp of either form is known", () => {
     // A column of stamps keeps one width across midnight (Q-UI-2145): its least is the widest of these, measured by the data table.
     const now = Date.parse('2026-12-15T00:05:00Z');
     const en = stampWords({ format: 'dmy-weekday', locale: 'en-US', now });
-    expect(en).toEqual(expect.arrayContaining(['Today 12:58', 'Today 23:58', '28.12.2026 23:58', '28.01.2026 12:58']));
-    expect(en).toHaveLength(26);
+    expect(en).toEqual(expect.arrayContaining(['Today 12:58', 'today 23:58', '28.12.2026 23:58', '28.01.2026 12:58']));
+    expect(en).toHaveLength(28);
     expect(stampWords({ format: 'dmy-weekday', locale: 'de', now })).toEqual(expect.arrayContaining(['Heute 23:58\u00a0Uhr', '28.09.2026 23:58']));
     expect(stampWords({ format: 'mdy', locale: 'en-US', now })).toEqual(expect.arrayContaining(['Today 12:58 PM', '12/28/2026 11:58 PM']));
     // A cell's text is a stamp in the form in force, today's or a day's, and no other part of a time is.
     const at = '2026-12-14T23:49:00Z';
     const options = { format: 'dmy-weekday', locale: 'en-US' } as const;
     expect(isStamp(formatTime(at, { ...options, part: 'stamp', now: Date.parse(at) }), at, options)).toBe(true);
+    expect(isStamp(formatTime(at, { ...options, part: 'stamp', now: Date.parse(at), inSentence: true }), at, options)).toBe(true);
     expect(isStamp(formatTime(at, { ...options, part: 'stamp', now: Date.parse(at) + 2 * 86_400_000 }), at, options)).toBe(true);
     expect(isStamp(formatTime(at, { ...options, part: 'datetime' }), at, options)).toBe(false);
     expect(isStamp(formatTime(at, { ...options, part: 'minutes' }), at, options)).toBe(false);

@@ -1,5 +1,5 @@
 import { HashFact, digestFact } from './ui/hash-details';
-import { TimeOptions, formatTime, isToday } from './time-format';
+import { TimeOptions, formatTime, isToday, stampSentence } from './time-format';
 
 /*
  * An image's tag that is a hash is a detail, not a name (R-UI-283, formats/oci.md Q-OCI-356): a pipeline that tags each build with its
@@ -29,16 +29,19 @@ export function commitTagFact(tag: string): HashFact {
 /**
  * The name of an image whose tag is a hash, where nothing else names it: "Commit tag from 19.12.2026 10:00" with the time it was pushed or
  * fetched in the reader's form, to the minute, "Commit tag from today 10:00" on the reader's today (German "Commit-Tag vom 19.12.2026
- * 10:00", "Commit-Tag von heute 10:00 Uhr", Q-UI-2418); "Commit tag" without one (a row whose time stands under it). `options` name the
- * form, the language, the zone and the time it is now, the reader's and the clock's by default.
+ * 10:00", "Commit-Tag von heute 10:00 Uhr", Q-UI-2418; today's word cased by the words before it, Q-UI-2419); "Commit tag" without one
+ * (a row whose time stands under it). `options` name the form, the language, the zone and the time it is now, the reader's and the
+ * clock's by default.
  */
 export function commitTagName(at?: string | null, options: Pick<TimeOptions, 'format' | 'locale' | 'zone' | 'now'> = {}): string {
+  if (formatTime(at, { ...options, part: 'stamp' }) === '') return $localize`:@@pkg.commit-tag.plain:Commit tag`;
   const now = options.now ?? Date.now();
-  const time = formatTime(at, { ...options, now, part: 'stamp', inSentence: true });
-  if (time === '') return $localize`:@@pkg.commit-tag.plain:Commit tag`;
-  return isToday(at, { zone: options.zone, now })
-    ? $localize`:@@pkg.commit-tag.today:Commit tag from ${time}:today:`
-    : $localize`:@@pkg.commit-tag.of:Commit tag from ${time}:date:`;
+  const today = isToday(at, { zone: options.zone, now });
+  return stampSentence(
+    at,
+    (time) => (today ? $localize`:@@pkg.commit-tag.today:Commit tag from ${time}:today:` : $localize`:@@pkg.commit-tag.of:Commit tag from ${time}:date:`),
+    { ...options, now },
+  );
 }
 
 /** The label of the button that opens an image's commit tags: "Commit tags of portal/web". */

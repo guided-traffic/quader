@@ -9,7 +9,7 @@ import {
   CleanupSpec,
 } from '../../api/cleanup-api';
 import { FormatName, perFormat } from '../../shared/per-format';
-import { formatTime } from '../../shared/time-format';
+import { isToday, stampSentence } from '../../shared/time-format';
 import { formatSize } from '../packages/format-size';
 import { commitName } from '../../views/packages/commit-name';
 import { isCommitTag } from '../../shared/commit-tag';
@@ -245,12 +245,26 @@ export function scheduleText(schedule: string | null | undefined): string {
   return $localize`:@@cleanup.when.custom:On the schedule ${s}:schedule: (UTC)`;
 }
 
+/**
+ * The words before a permanent rule's next run, "Next 19.12.2026 02:30", German "Nächster Lauf": the template writes the time as a
+ * `<time>` after them, which they case (Q-UI-2419).
+ */
+export function nextRunWords(): string {
+  return $localize`:@@cleanup.next:Next`;
+}
+
 /** When a rule runs: a permanent rule's schedule, a one-time rule's time, or "Once". */
 export function whenText(rule: Pick<CleanupRule, 'lifetime' | 'schedule' | 'runAt'>): string {
   if (rule.lifetime === 'permanent') return scheduleText(rule.schedule);
   if (rule.runAt) {
-    const at = formatTime(rule.runAt, { part: 'stamp' });
-    return $localize`:@@cleanup.when.once-at:Once, at ${at}:time:`;
+    // "Once, at 19.12.2026 10:00" but "Once, today 10:00", today's word cased by the translation's words before it (Q-UI-2419).
+    const now = Date.now();
+    const today = isToday(rule.runAt, { now });
+    return stampSentence(
+      rule.runAt,
+      (at) => (today ? $localize`:@@cleanup.when.once-today:Once, ${at}:today:` : $localize`:@@cleanup.when.once-at:Once, at ${at}:time:`),
+      { now },
+    );
   }
   return $localize`:@@cleanup.when.once:Once`;
 }
@@ -308,8 +322,14 @@ export function executeText(rule: Pick<CleanupRule, 'action' | 'execute'>, unit:
   if (rule.action === 'delete') return null;
   const e = rule.execute;
   if (e.mode === 'at' && e.at) {
-    const at = formatTime(e.at, { part: 'stamp' });
-    return $localize`:@@cleanup.execute.at:Deletion on ${at}:time:`;
+    // "Deletion on 19.12.2026 10:00" but "Deletion today 10:00", German "Löschung am …", "Löschung heute 10:00 Uhr" (Q-UI-2419).
+    const now = Date.now();
+    const today = isToday(e.at, { now });
+    return stampSentence(
+      e.at,
+      (at) => (today ? $localize`:@@cleanup.execute.today:Deletion ${at}:today:` : $localize`:@@cleanup.execute.at:Deletion on ${at}:time:`),
+      { now },
+    );
   }
   if (e.mode === 'afterDays' && e.afterDays) {
     const d = daysText(e.afterDays);

@@ -47,6 +47,7 @@ import {
   unitOf,
   units,
   whenText,
+  nextRunWords,
   packageColumn,
   versionColumn,
 } from './cleanup-model';
@@ -223,6 +224,7 @@ export class CleanupRulePage {
   });
   protected readonly action = computed(() => (this.r() ? actionText(this.r()!.action) : ''));
   protected readonly when = computed(() => (this.r() ? whenText(this.r()!) : ''));
+  protected readonly next = nextRunWords();
   protected readonly execute = computed(() => (this.r() ? executeText(this.r()!, this.unit()) : null));
   protected readonly executeNow = computed(() => executeNowText(this.unit()));
   protected readonly firstMarks = computed(() => firstMarksText(this.unit()));

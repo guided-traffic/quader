@@ -3088,3 +3088,19 @@ Measured on the development machine (`darwin/arm64`, beside other sessions' runs
 
 No render is added: `package-version-oci-commit-tag` and `copy-oci-commit-tag` show the name already. With 25 formats the cost stays the
 same: only OCI has commit tags.
+
+## 72. What today's word in a sentence adds (TODAY-WORDS, 2026-12-19)
+
+A stamp after a sentence's words writes today's word in lower case, after a colon with the capital, in every place that names one
+(api-and-ui.md Q-UI-2419, formats/huggingface.md Q-HF-183). Measured on the development machine (`darwin/arm64`, beside other sessions'
+runs) [V, `.out/test-web.xml`] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `R-UI-250 a stamp after the sentence's words …` (`time-format.spec.ts`): the rule's words, a sentence and its parts | under 1 ms | one time, two clocks | the job `web`: nothing measurable [I] |
+| Web unit | `R-UI-283 a commit of the reader's today reads as a sentence …` (`commit-name.spec.ts`), `R-STOR-037 a one-time rule's run and a deletion at a time …` (`cleanup-model.spec.ts`), `R-UI-227 the German Stand: keeps the capital …` (`bastion.spec.ts`), each in English and German | 758 ms, 10 ms and 746 ms; the two slow ones read messages.de.xlf once in their worker (`germanTranslations`) | one time; the build's German file | the job `web`: under a second of a worker's time, less of its wall time [I: the specs run in parallel workers] |
+| Web unit | a line each added to `data-table.spec.ts`, `cleanup.spec.ts`, `bastion.spec.ts` and `time-format.spec.ts` (a stamp in lower case still makes a column of stamps) | under 1 ms each | — | nothing measurable [I] |
+| Go unit | `TestR_UI_272_TheCrawlerTextsMatchTheApplicationsGermanWords`, `TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText`: the English words changed, no case added | unchanged | — | none |
+
+No render is added: `package-huggingface-local`, `cleanup-tab` and `bastion-start` show the words already. With 25 formats the cost
+stays the same: the rule is the shared formatter's, and only Hugging Face names a commit by its date.

@@ -1623,6 +1623,10 @@ from the `h1` to the end of step 2, code excluded, as the power user, measured o
   `formatDate`, `Intl.DateTimeFormat`, `toLocaleDateString`, `toLocaleTimeString` or a `Date`'s `toLocaleString` outside
   [time-format.ts](../../web/src/app/shared/time-format.ts). A template writes `{{ at | time }}` (`'date'`, `'time'`, `'zoned'` with a
   zone, `'minutes'` for a chart's axis; [time-pipe.ts](../../web/src/app/shared/time-pipe.ts)), code calls `formatTime(at, { part })`.
+  A `stamp` after words gets them, so today's word is cased by the reader's language
+  ([Q-UI-2419](../spec/api-and-ui.md#q-ui-2419--todays-word-is-lower-case-after-a-sentences-words-and-keeps-its-capital-after-a-colon)):
+  a sentence in code is ``stampSentence(at, (t) => $localize`…${t}:time:`)`` (`stampParts` where the stamp is its own `<time>`), a
+  template's words go to the pipe, `{{ at | time: 'stamp' : undefined : words }}`.
   The form in force is the signal `timeFormat`, which `TimeFormatStore` ([time-format-store.ts](../../web/src/app/core/time-format-store.ts))
   sets from the reader's preference over the installation's default (R-UI-251); a test that sets it resets it to `FACTORY_TIME_FORMAT`.
   A spec that expects a time writes the owner's form (`26.11.2026 21:39:22 (Thu.)`) with the hours as `\d\d`, since CI runs in UTC.

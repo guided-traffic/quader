@@ -679,14 +679,16 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   by the branches and tags that resolve to it now (`main, v1.0`; [Q-HF-40](#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs));
   one no ref names any more by the ref it was stored through ("formerly main",
   [Q-HF-42](#q-hf-42--the-ref-a-commit-was-stored-through-and-its-date-are-recorded-on-its-version)); one a client named by its hash
-  alone by the upstream's date of the commit ("Commit of 3 Dec 2026, 10:00"); the date is the `lastModified` of a stored model info
-  that names it, recorded with the ref when the commit's first file is stored, without a request upstream.
+  alone by the upstream's date of the commit ("Commit from 3 Dec 2026, 10:00", on the reader's today "Commit from today 10:00",
+  [Q-HF-183](#q-hf-183--a-commits-name-on-the-readers-today-says-today-in-lower-case)); the date is the `lastModified` of a stored
+  model info that names it, recorded with the ref when the commit's first file is stored, without a request upstream.
 
   | The commit | Its name |
   |---|---|
   | `main` and `v1.0` resolve to it | main, v1.0 |
   | stored through `main`, which names another commit now | formerly main |
-  | fetched by its hash, model info of 3 Dec 2026 10:00 | Commit of 3 Dec 2026, 10:00 |
+  | fetched by its hash, model info of 3 Dec 2026 10:00 | Commit from 3 Dec 2026, 10:00 |
+  | the same, read on 3 Dec 2026 | Commit from today 10:00 |
   | neither ref nor date recorded | Commit stored 5 Dec 2026, 14:20 |
 
 - **The latest commit is the one the default branch names** ([Q-HF-53](#q-hf-53--a-models-latest-commit-is-the-one-its-default-branch-names)):
@@ -3998,6 +4000,31 @@ existed only in the kit's fixture.
 
 **Choice:** the format states the mapping as `formats.StoredPather`, and the fixture's `Canonical` goes. A path named by a branch could
 also be refused, but a branch is what a client names most often. **Applied in the spec:** R-HF-035.
+
+### Q-HF-183 · A commit's name on the reader's today says "today" in lower case
+
+Status: **Decided by the development agent on 2026-12-19** (package TODAY-WORDS) — selected from the options below; it stands until the
+owner objects. Code: `commitParts` of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts); the crawler's `CommitOf` of
+[texts.go](../../../internal/bastion/gui/page/texts.go). Tests: `commit-name.spec.ts` (English and German, today and another day),
+`TestR_UI_272_TheCrawlerTextsMatchTheApplicationsGermanWords`, `TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText`.
+
+Context: a commit named by its date read "Commit vom Heute 20:14 Uhr" and "Upload files, Today 20:14" on the day it was made: the
+stamp's capital inside the name, and German's "vom" before a word that takes no article.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) "Commit from" and the stamp, today's word in lower case after the words; German "Commit vom" before a date, "Commit von" before "heute", two units chosen by `isToday` (chosen)** | The commit tag's words (api-and-ui.md Q-UI-2418) for the same kind of name; the stamp stays the formatter's | Two German units |
+| (b) Keep "Commit of" in English | No English change | "Commit of today 10:00" does not read |
+
+| The commit | English | German |
+|---|---|---|
+| fetched by its hash, read the same day | Commit from today 10:15 | Commit von heute 10:15 Uhr |
+| the same, another day | Commit from 03.12.2026 10:15 | Commit vom 03.12.2026 10:15 |
+| a local commit's summary | Upload files, today 10:15 | Upload files, heute 10:15 Uhr |
+| stored, no date of its own | Commit stored today 10:15 | Commit gespeichert heute 10:15 Uhr |
+
+**Choice:** (a). The Bastion's pages for crawlers write "Commit from 2026-11-29 17:45 UTC" and never today's word: the server knows no
+reader's day (api-and-ui.md Q-UI-2419). **Applied in the spec:** R-HF-014.
 
 ### Q-HF-151 · A search page asks each kind for half of it
 

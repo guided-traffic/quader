@@ -140,9 +140,59 @@ export interface TimeOptions {
   readonly now?: number;
   /**
    * Whether the `stamp` stands inside a sentence, after other words ("Commit tag from today 08:49"): today's word in lower case. A stamp
-   * that opens its line or cell keeps the capital (Q-UI-2418).
+   * that opens its line or cell keeps the capital (Q-UI-2418). A caller that knows the words before the stamp passes them to
+   * [followsWords], or writes its sentence with [stampSentence], so that each language decides for its own sentence (Q-UI-2419).
    */
   readonly inSentence?: boolean;
+}
+
+/**
+ * Whether a stamp after `words` stands inside a sentence (Q-UI-2419): after a word or a comma ("Commit from", "As of", "Upload files,").
+ * A stamp that opens its line or cell (no words), or stands after a colon or a separator ("Stand:", "Einmal:", "·"), keeps today's
+ * capital. The words are the reader's language's, a translation's text before the stamp, so English "As of today 8:49 AM" and German
+ * "Stand: Heute 8:49 Uhr" each read right.
+ */
+export function followsWords(words: string): boolean {
+  return /[\p{L}\p{N},]$/u.test(words.trimEnd());
+}
+
+/** The mark of a stamp while its sentence is split: a character no translation holds. */
+const STAMP = '\u0000';
+
+/** A sentence that holds a stamp in its parts: the words before it, the stamp ('' where the time is empty or unreadable), the words after. */
+export interface StampParts {
+  readonly before: string;
+  readonly stamp: string;
+  readonly after: string;
+}
+
+/**
+ * A sentence that holds the `stamp` of a time in its parts (Q-UI-2419): `sentence` writes it with the mark of the stamp in its place, and
+ * today's word is lower case where the sentence's words come before it ([followsWords]). A view that writes the stamp as a `<time>` of
+ * its own takes the parts; a sentence without the mark is `before` alone. `sentence` chooses its words by [isToday] where the language
+ * needs it (German "Commit vom 19.12.2026", "Commit von heute"), with the same `now`.
+ */
+export function stampParts(
+  value: string | number | Date | null | undefined,
+  sentence: (stamp: string) => string,
+  options: Pick<TimeOptions, 'format' | 'locale' | 'zone' | 'now'> = {},
+): StampParts {
+  const text = sentence(STAMP);
+  const i = text.indexOf(STAMP);
+  if (i < 0) return { before: text, stamp: '', after: '' };
+  const before = text.slice(0, i);
+  const stamp = formatTime(value, { ...options, part: 'stamp', inSentence: followsWords(before) });
+  return { before, stamp, after: text.slice(i + STAMP.length) };
+}
+
+/** A sentence that holds the `stamp` of a time as one text ([stampParts]): a title, a badge, a cell. */
+export function stampSentence(
+  value: string | number | Date | null | undefined,
+  sentence: (stamp: string) => string,
+  options: Pick<TimeOptions, 'format' | 'locale' | 'zone' | 'now'> = {},
+): string {
+  const p = stampParts(value, sentence, options);
+  return p.before + p.stamp + p.after;
 }
 
 /** The calendar day of a time in the zone, `2026-11-26`: what "today" compares. */
@@ -200,9 +250,10 @@ function stampOf(
 }
 
 /**
- * The widest candidates of a `stamp` in the form and language (Q-UI-2145): today's form and a day's, of the 28th of every month of the
- * year of `now`, at 12:58 and at 23:58 in the browser's zone. A list's column of stamps is at least as wide as the widest of them, so its
- * form does not change at midnight, when "Today 23:49" of the day before turns into "14.12.2026 23:49".
+ * The widest candidates of a `stamp` in the form and language (Q-UI-2145): today's form, with the capital and inside a sentence, and a
+ * day's, of the 28th of every month of the year of `now`, at 12:58 and at 23:58 in the browser's zone. A list's column of stamps is at
+ * least as wide as the widest of them, so its form does not change at midnight, when "Today 23:49" of the day before turns into
+ * "14.12.2026 23:49".
  */
 export function stampWords(options: Pick<TimeOptions, 'format' | 'locale' | 'now'> = {}): readonly string[] {
   const year = new Date(options.now ?? Date.now()).getFullYear();
@@ -211,6 +262,7 @@ export function stampWords(options: Pick<TimeOptions, 'format' | 'locale' | 'now
     for (const hour of [12, 23]) {
       const at = new Date(year, month, 28, hour, 58);
       found.add(formatTime(at, { ...options, part: 'stamp', now: at.getTime() }));
+      found.add(formatTime(at, { ...options, part: 'stamp', now: at.getTime(), inSentence: true }));
       found.add(formatTime(at, { ...options, part: 'stamp', now: 0 }));
     }
   }
@@ -218,13 +270,16 @@ export function stampWords(options: Pick<TimeOptions, 'format' | 'locale' | 'now
 }
 
 /**
- * Whether a text is the `stamp` of a time in the form and language, today's form or a day's: a list's cell that starts with one makes
- * its column a column of stamps (Q-UI-2145).
+ * Whether a text is the `stamp` of a time in the form and language, today's form (with the capital or inside a sentence, Q-UI-2419) or a
+ * day's: a list's cell that holds one makes its column a column of stamps (Q-UI-2145).
  */
 export function isStamp(text: string, at: string | number | Date, options: Pick<TimeOptions, 'format' | 'locale'> = {}): boolean {
   const moment = new Date(at).getTime();
   if (Number.isNaN(moment)) return false;
-  return text === formatTime(moment, { ...options, part: 'stamp', now: moment }) || text === formatTime(moment, { ...options, part: 'stamp', now: 0 });
+  const forms = [false, true].flatMap((inSentence) =>
+    [moment, 0].map((now) => formatTime(moment, { ...options, part: 'stamp', now, inSentence })),
+  );
+  return forms.includes(text);
 }
 
 /**

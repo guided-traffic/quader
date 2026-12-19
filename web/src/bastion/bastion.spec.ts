@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
+import { clearTranslations, loadTranslations } from '@angular/localize';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
@@ -11,6 +12,7 @@ import { LIVE_IDLE_MS } from '../app/core/live-refresh';
 import { QuaderTitleStrategy, TITLE_SUFFIX } from '../app/core/title-strategy';
 import { BASTION_MARK } from '../app/shared/brand/mark-geometry';
 import { formatTime } from '../app/shared/time-format';
+import { germanTranslations } from '../app/testing/german';
 import { SignatureReads } from '../app/api/signature-reads';
 import { VulnerabilityReads } from '../app/api/vulnerability-reads';
 import { NamespaceOf } from '../app/views/packages/namespace-of';
@@ -260,7 +262,33 @@ describe('The Bastion shell (R-UI-227)', () => {
     expect(root.querySelector('.language-link')?.getAttribute('href')).toBe('/ui/de/');
   });
 
-  it('R-UI-227 As of says Today and the time on the visitor’s day, and the date once midnight passed, at the next tick even when the read fails', async () => {
+  it('R-UI-227 the German Stand: keeps the capital of Heute after its colon', async () => {
+    // The words before the time decide its case (api-and-ui.md Q-UI-2419): English "As of today", German "Stand: Heute".
+    const lang = $localize as { locale?: string };
+    const before = lang.locale;
+    loadTranslations(germanTranslations());
+    lang.locale = 'de';
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 2, 9, 0, 0));
+      const confirmed = new Date(2026, 11, 2, 8, 49, 0).toISOString();
+      const http = setup();
+      const fixture = TestBed.createComponent(BastionApp);
+      fixture.detectChanges();
+      http.expectOne((r) => r.url === '/ui/data/v1/legal').flush({ imprint: null, privacy: null });
+      http.expectOne('/ui/data/v1/state').flush({ confirmedAt: confirmed, staleAfterSeconds: 3600, stale: false, docs: false });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      const asOf = (fixture.nativeElement as HTMLElement).querySelector('.bastion-footer .as-of')?.textContent?.trim();
+      expect(asOf).toBe('Stand: Heute 8:49\u00a0Uhr');
+    } finally {
+      vi.useRealTimers();
+      lang.locale = before;
+      clearTranslations();
+    }
+  });
+
+  it('R-UI-227 As of says today and the time on the visitor’s day, and the date once midnight passed, at the next tick even when the read fails', async () => {
     // A fixed clock in the browser's zone: 23:59:30 on 2 December, the state confirmed at 23:58.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {
@@ -274,7 +302,8 @@ describe('The Bastion shell (R-UI-227)', () => {
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       const asOf = () => (fixture.nativeElement as HTMLElement).querySelector('.bastion-footer .as-of time')?.textContent?.trim();
-      expect(asOf()).toBe('Today 23:58');
+      expect(asOf()).toBe('today 23:58');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.bastion-footer .as-of')?.textContent?.trim()).toBe('As of today 23:58');
 
       // The shell's next live tick, one idle interval later, past midnight; the read fails and the time turns into the date all the same.
       await vi.advanceTimersByTimeAsync(LIVE_IDLE_MS);

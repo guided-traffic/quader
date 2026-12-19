@@ -13,7 +13,7 @@ import { QuaderMark } from '../app/shared/brand/quader-mark';
 import { ErrorNotice } from '../app/shared/error-notice';
 import { LegalBar } from '../app/shared/legal-bar';
 import { Notices } from '../app/shared/notices';
-import { formatTime } from '../app/shared/time-format';
+import { followsWords, formatTime } from '../app/shared/time-format';
 import { Loading } from '../app/shared/ui/loading';
 import { BastionStateStore } from './data/state';
 import { BastionTrail } from './data/trail';
@@ -143,7 +143,7 @@ const THEME_KEY = 'quader.theme';
                     <!-- The time of the state the pages show (the owner, 2026-12-02: "Datum, Uhrzeit (ohne Wochentag, ohne Sekunde) der
                          letzten Aktualisierung"), its full form in the title; read again with the state, so it changes in place. -->
                     <p class="as-of" data-nosnippet>
-                      <ng-container i18n="@@bastion.as-of">As of</ng-container>&ngsp;<time [attr.datetime]="at" [attr.title]="at | time"
+                      {{ asOfWords }}&ngsp;<time [attr.datetime]="at" [attr.title]="at | time"
                         >{{ asOf() }}</time
                       >
                     </p>
@@ -256,8 +256,15 @@ export class BastionApp {
   protected readonly confirmedAt = computed(() => this.store.state()?.confirmedAt ?? null);
   /** The time of the shell's last live tick (R-UI-213): what "Today" of the "As of" compares, so it turns into the date after midnight. */
   private readonly now = signal(Date.now());
-  /** "As of": the state's time to the minute, "Today 8:49 AM" on the reader's today (the formatter's `stamp`). */
-  protected readonly asOf = computed(() => formatTime(this.confirmedAt(), { part: 'stamp', now: this.now() }));
+  /** The words before the state's time: English "As of", German "Stand:". */
+  protected readonly asOfWords = $localize`:@@bastion.as-of:As of`;
+  /**
+   * The state's time to the minute (the formatter's `stamp`), "As of today 8:49 AM" and "Stand: Heute 8:49 Uhr" on the reader's today:
+   * today's word cased by the words before it (Q-UI-2419).
+   */
+  protected readonly asOf = computed(() =>
+    formatTime(this.confirmedAt(), { part: 'stamp', now: this.now(), inSentence: followsWords(this.asOfWords) }),
+  );
 
   private readonly url = toSignal(
     this.router.events.pipe(

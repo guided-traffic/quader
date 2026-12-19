@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import type { ScheduledDeletion } from '../../api/cleanup-api';
 import { splitRef } from '../../api/refs';
 import { versionCommands } from '../../features/packages/package-links';
-import { formatTime } from '../../shared/time-format';
+import { formatTime, stampSentence } from '../../shared/time-format';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { CLEANUP_MARK_ACTS, CleanupMarkActsInputs } from '../acts';
 
@@ -81,8 +81,9 @@ export class CleanupBadge {
       const day = formatTime(at, { part: 'date' });
       return $localize`:@@cleanup.badge-day:Deletion ${day}:day:`;
     }
-    const time = formatTime(at, { part: 'stamp' });
-    return $localize`:@@cleanup.badge-at:Deletion scheduled for ${time}:time:`;
+    // Today's word cased by the translation's words before it (Q-UI-2419): "Deletion scheduled for today 8:49 AM", German "Löschung
+    // geplant: Heute 8:49 Uhr".
+    return stampSentence(at, (time) => $localize`:@@cleanup.badge-at:Deletion scheduled for ${time}:time:`);
   });
 
   protected readonly tip = computed(() => {
