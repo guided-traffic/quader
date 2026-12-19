@@ -12345,6 +12345,7 @@ const (
 	ListPackageVersionsParamsIncludeDeclaredSize ListPackageVersionsParamsInclude = "declaredSize"
 	ListPackageVersionsParamsIncludeDigest       ListPackageVersionsParamsInclude = "digest"
 	ListPackageVersionsParamsIncludeKind         ListPackageVersionsParamsInclude = "kind"
+	ListPackageVersionsParamsIncludePlatforms    ListPackageVersionsParamsInclude = "platforms"
 	ListPackageVersionsParamsIncludeRefs         ListPackageVersionsParamsInclude = "refs"
 	ListPackageVersionsParamsIncludeState        ListPackageVersionsParamsInclude = "state"
 )
@@ -12357,6 +12358,8 @@ func (e ListPackageVersionsParamsInclude) Valid() bool {
 	case ListPackageVersionsParamsIncludeDigest:
 		return true
 	case ListPackageVersionsParamsIncludeKind:
+		return true
+	case ListPackageVersionsParamsIncludePlatforms:
 		return true
 	case ListPackageVersionsParamsIncludeRefs:
 		return true
@@ -24061,6 +24064,11 @@ type PackageVersionSummary struct {
 	// formats/oci.md R-OCI-047): a list offers the clients that read it (R-OCI-050); absent for anything that is no model.
 	ModelPackaging *PackageVersionSummaryModelPackaging `json:"modelPackaging,omitempty"`
 
+	// Platforms With `include=platforms` only, the platforms of the version's files, from the format's metadata (the member `platform` of each
+	// entry of the member `platforms` of its details), in its order: a gem's, `ruby` for the pure gem and `x86_64-linux-gnu` for a
+	// native one (formats/rubygems.md R-GEMS-024). Absent for a format without them.
+	Platforms *[]string `json:"platforms,omitempty"`
+
 	// Prerelease By the format's version rules.
 	Prerelease bool `json:"prerelease"`
 
@@ -33657,7 +33665,7 @@ type ListPackageVersionsParams struct {
 	// Repository Repeat the parameter for several repository keys.
 	Repository *[]string `form:"repository,omitempty" json:"repository,omitempty"`
 
-	// Include `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`), when it was committed (`committedAt`) and its summary (`commitSummary`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`).
+	// Include `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`), when it was committed (`committedAt`) and its summary (`commitSummary`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`); `platforms`: the platforms of its files (`platforms`, a gem's).
 	Include *[]ListPackageVersionsParamsInclude `form:"include,omitempty" json:"include,omitempty"`
 	Sort    *ListPackageVersionsParamsSort      `form:"sort,omitempty" json:"sort,omitempty"`
 

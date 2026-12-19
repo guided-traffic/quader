@@ -74,6 +74,7 @@ import { HuggingFaceUploadData, HuggingFaceUploadDialog } from './huggingface-up
 import { PypiUploadData, PypiUploadDialog } from './pypi-upload-dialog';
 import { MavenUploadData, MavenUploadDialog } from './maven-upload-dialog';
 import { RpmUploadData, RpmUploadDialog } from './rpm-upload-dialog';
+import { RubygemsUploadData, RubygemsUploadDialog } from './rubygems-upload-dialog';
 import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
 import { TrashApi, TrashSettings } from '../../../api/trash-api';
 import { deleteFate, trashApplies } from '../trash/trash-model';
@@ -83,8 +84,24 @@ import { withoutPackageNames } from '../upstream-model';
 
 const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
-/** The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026). */
-const UPLOAD_FORMATS: ReadonlySet<string> = new Set(['ansible', 'nuget', 'npm', 'deb', 'pypi', 'helm', 'go', 'maven', 'huggingface', 'rpm', 'composer']);
+/**
+ * The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026,
+ * formats/composer.md R-COMPOSER-025, formats/rubygems.md R-GEMS-011).
+ */
+const UPLOAD_FORMATS: ReadonlySet<string> = new Set([
+  'ansible',
+  'nuget',
+  'npm',
+  'deb',
+  'pypi',
+  'helm',
+  'go',
+  'maven',
+  'huggingface',
+  'rpm',
+  'composer',
+  'rubygems',
+]);
 
 /** A delete of a folder with more items than this asks for the folder name (R-UI-011). */
 export const TYPE_TO_CONFIRM_ABOVE = 100;
@@ -559,7 +576,9 @@ export class RepositoryContent {
           ? { label: $localize`:@@repo.content.upload-module:Upload module`, icon: 'upload' }
           : r.format === 'huggingface'
             ? { label: $localize`:@@repo.content.upload-model-files:Upload files`, icon: 'upload' }
-            : { label: $localize`:@@repo.content.upload-package:Upload package`, icon: 'upload' };
+            : r.format === 'rubygems'
+              ? { label: $localize`:@@repo.content.upload-gem:Upload gem`, icon: 'upload' }
+              : { label: $localize`:@@repo.content.upload-package:Upload package`, icon: 'upload' };
   });
 
   /**
@@ -573,14 +592,21 @@ export class RepositoryContent {
     if (!r || r.format !== 'cargo' || r.class === 'remote' || this.disabled() || this.systemRepo() || !valueOf(this.allowed)?.deploy) return null;
     return this.ref();
   });
+  /**
+   * A RubyGems repository's `gem push` line beside its **Upload gem** (formats/rubygems.md R-GEMS-024): the server's publish snippet without
+   * a credential, for the readers the upload has. The repository's qualified name; null where no line stands.
+   */
+  protected readonly gemPush = computed(() => (this.repository()?.format === 'rubygems' && this.collectionUpload() ? this.ref() : null));
+  protected readonly gemPushLabel = $localize`:@@repo.content.gem-push:Push command`;
+  protected readonly gemPushCopy = $localize`:@@repo.content.gem-push-copy:Copy the push command`;
   protected readonly cargoPublishLabel = $localize`:@@repo.content.cargo-publish:Publish command`;
   protected readonly cargoPublishCopy = $localize`:@@repo.content.cargo-publish-copy:Copy the publish command`;
 
   /**
    * Opens the format's upload for this repository: Upload collection (R-ANS-061), NuGet's Upload package (R-NUGET-006, Q-UI-1364) or
    * npm's (R-NPM-036, Q-UI-1879), Debian's (R-DEB-006, Q-DEB-152), PyPI's (R-PYPI-011) or Maven's (R-MVN-006), Upload chart (R-HELM-011)
-   * Upload module (R-GO-006), a Hugging Face repository's Upload files (R-HF-037) or a Composer repository's Upload package (R-COMPOSER-025); a
-   * package published there reads the list again (R-UI-213).
+   * Upload module (R-GO-006), a Hugging Face repository's Upload files (R-HF-037), a Composer repository's Upload package (R-COMPOSER-025)
+   * or Upload gem (formats/rubygems.md R-GEMS-011); a package published there reads the list again (R-UI-213).
    */
   protected async uploadCollection(): Promise<void> {
     const size = { width: '40rem', maxWidth: '95vw' };
@@ -607,7 +633,9 @@ export class RepositoryContent {
                       : format === 'huggingface'
                         ? this.dialog.open<HuggingFaceUploadDialog, HuggingFaceUploadData, boolean>(HuggingFaceUploadDialog, { data: { repository: this.ref() }, ...size })
                             .closed
-                        : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
+                        : format === 'rubygems'
+                          ? this.dialog.open<RubygemsUploadDialog, RubygemsUploadData, boolean>(RubygemsUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+                          : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
     if (await firstValueFrom(closed)) this.revision.update((n) => n + 1);
   }
 

@@ -349,6 +349,32 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(one.root.querySelector('[data-testid="version-arrival"]')).toBeNull();
   });
 
+  it("R-GEMS-024 a gem's versions say the platforms of their files, asked with include=platforms; another format's ask none", async () => {
+    const gem = (fake: FakePackagesApi): void => {
+      const p = fake.packages.find((x) => x.name === '@team-a/ui')!;
+      fake.packages = [...fake.packages.filter((x) => x !== p), { ...p, format: 'rubygems', name: 'nokogiri' }];
+      const files = (...ps: string[]) => ps.map((platform) => ({ platform, size: 4096, sha256: 'ab'.repeat(32) }));
+      const platforms: Record<string, ReturnType<typeof files>> = {
+        '1.5.0-beta.1': files('ruby'),
+        '1.4.0': files('ruby', 'arm64-darwin', 'x86_64-linux-gnu'),
+        '1.3.0': files('ruby', 'x86_64-linux-gnu'),
+      };
+      fake.versionList = fake.versionList.map((v) =>
+        v.packageId === p.id ? { ...v, format: 'rubygems', name: 'nokogiri', metadata: { ...v.metadata, kind: 'rubygems-gem', platforms: platforms[v.version] } } : v,
+      );
+    };
+    const r = await open({ format: 'rubygems' }, gem, 'nokogiri');
+    expect(r.fake.versionFilters.at(-1)?.include).toEqual(['platforms']);
+    expect(rows(r).map((tr) => text(tr.querySelector('[data-testid="version-platforms"]')!))).toEqual([
+      'ruby',
+      'ruby · arm64-darwin · x86_64-linux-gnu',
+      'ruby · x86_64-linux-gnu',
+    ]);
+    const npm = await open();
+    expect(npm.fake.versionFilters.at(-1)?.include).toBeUndefined();
+    expect(npm.root.querySelector('[data-testid="version-platforms"]')).toBeNull();
+  });
+
   it('R-UI-007 R-UI-003 an unknown package shows the no-access state, which never says whether it exists, and offers no explanation', async () => {
     const r = await open({}, undefined, 'no-such-package');
     const state = r.root.querySelector('[data-testid="no-access"]')!;

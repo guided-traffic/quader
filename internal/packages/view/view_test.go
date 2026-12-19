@@ -399,6 +399,50 @@ func TestR_UI_194_StatesComeFromTheFormatsMetadataInOneRead(t *testing.T) {
 	}
 }
 
+// platformAdapter describes each version but "none" with its files' platforms in an entry type of its own, as a format keeps them.
+type platformAdapter struct{ fakeAdapter }
+
+func (platformAdapter) Describe(_ context.Context, vs []Version, _ Fields, _ func(string) bool) (map[int64]Data, error) {
+	type file struct {
+		Platform string `json:"platform"`
+		Size     int64  `json:"size"`
+	}
+	out := map[int64]Data{}
+	for _, v := range vs {
+		if v.Version != "none" {
+			out[v.ID] = Data{Metadata: map[string]any{"platforms": []file{{"ruby", 1}, {"x86_64-linux-gnu", 2}}}}
+		}
+	}
+	return out, nil
+}
+
+// TestR_GEMS_024_PlatformsComeFromTheFormatsMetadata: include=platforms reads the platform of each entry of the member `platforms` of the
+// format's metadata, in its order, whatever type the format keeps them in; a version without it has none, and a caller who does not ask
+// gets none. Maps, under a millisecond.
+func TestR_GEMS_024_PlatformsComeFromTheFormatsMetadata(t *testing.T) {
+	repo := repoOf("gems", repository.Local)
+	s := &Service{}
+	sc := Scope{topo: NewTopology([]repository.Repository{repo})}
+	rows := rowsOf("1.18.9", "none")
+	groupOf := map[string]versionGroup{
+		"1.18.9": {version: "1.18.9", rows: rows[:1]},
+		"none":   {version: "none", rows: rows[1:2]},
+	}
+	for _, with := range []bool{true, false} {
+		page := []VersionSummary{{Version: "1.18.9"}, {Version: "none"}}
+		if err := s.fillFromMetadata(context.Background(), sc, platformAdapter{}, "rubygems", groupOf, page, VersionFilter{WithPlatforms: with}); err != nil {
+			t.Fatal(err)
+		}
+		want := []string(nil)
+		if with {
+			want = []string{"ruby", "x86_64-linux-gnu"}
+		}
+		if !slices.Equal(page[0].Platforms, want) || page[1].Platforms != nil {
+			t.Errorf("asked %v: platforms = %v, %v", with, page[0].Platforms, page[1].Platforms)
+		}
+	}
+}
+
 func rowsOf(versions ...string) []q.PackageViewVersionsRow {
 	out := make([]q.PackageViewVersionsRow, len(versions))
 	for i, v := range versions {

@@ -111155,5 +111155,356 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="guide.title.rubygems.local.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:226</note>
+      </notes>
+      <segment>
+        <source>What a local repository is</source>
+        <target>Was ein lokales Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.remote.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:227</note>
+      </notes>
+      <segment>
+        <source>What a remote repository is</source>
+        <target>Was ein Remote-Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.virtual.what">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:228</note>
+      </notes>
+      <segment>
+        <source>What a virtual repository is</source>
+        <target>Was ein virtuelles Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:229</note>
+      </notes>
+      <segment>
+        <source>Point Bundler and gem at the repository</source>
+        <target>Bundler und gem auf das Repository richten</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.authenticate">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:230</note>
+      </notes>
+      <segment>
+        <source>Where Bundler and gem keep the token</source>
+        <target>Wo Bundler und gem das Token aufbewahren</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.install">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:231</note>
+      </notes>
+      <segment>
+        <source>Install gems</source>
+        <target>Gems installieren</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.publish">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:232</note>
+      </notes>
+      <segment>
+        <source>Push a gem</source>
+        <target>Ein Gem pushen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.maintain">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:233</note>
+      </notes>
+      <segment>
+        <source>Yank and delete</source>
+        <target>Zurückziehen und löschen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.lockfiles">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:234</note>
+      </notes>
+      <segment>
+        <source>Gemfile.lock and checksums</source>
+        <target>Gemfile.lock und Prüfsummen</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.rubygems.troubleshooting">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:235</note>
+      </notes>
+      <segment>
+        <source>Troubleshooting</source>
+        <target>Fehlerbehebung</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.upload-gem">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:565</note>
+      </notes>
+      <segment>
+        <source>Upload gem</source>
+        <target>Gem hochladen</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.gem-push">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:585</note>
+      </notes>
+      <segment>
+        <source>Push command</source>
+        <target>Befehl zum Pushen</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.gem-push-copy">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:586</note>
+      </notes>
+      <segment>
+        <source>Copy the push command</source>
+        <target>Den Befehl zum Pushen kopieren</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:32,34</note>
+      </notes>
+      <segment>
+        <source>Upload gem</source>
+        <target>Gem hochladen</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:35,36</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:41</note>
+      </notes>
+      <segment>
+        <source>The gem is published:</source>
+        <target>Das Gem ist veröffentlicht:</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:58,60</note>
+      </notes>
+      <segment>
+        <source>Choose another file</source>
+        <target>Andere Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:61,62</note>
+      </notes>
+      <segment>
+        <source>Drop the .gem here, or</source>
+        <target>Die .gem hierher ziehen, oder</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:62,64</note>
+      </notes>
+      <segment>
+        <source>Choose file</source>
+        <target>Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:77,79</note>
+      </notes>
+      <segment>
+        <source>The .gem that gem build makes. Quader reads its name, version and platform and checks it as a gem push.</source>
+        <target>Die .gem, die gem build erstellt. Quader liest Name, Version und Plattform daraus und prüft sie wie einen gem push.</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:87,88</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:88,90</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+        <target>Version öffnen</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:91,93</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+        <target>Upload abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:93,96</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:103,106</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+        <target> Hochladen </target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:175</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+        <target>Fortschritt des Uploads</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.announce.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:241</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> is published.</source>
+        <target><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> ist veröffentlicht.</target>
+      </segment>
+    </unit>
+    <unit id="rubygems.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/rubygems-upload-dialog.ts:249</note>
+      </notes>
+      <segment>
+        <source>The upload was refused.</source>
+        <target>Der Upload wurde abgelehnt.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.bundler-gemfile">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:428</note>
+      </notes>
+      <segment>
+        <source>The source of your `Gemfile`: Bundler takes every gem through this repository.</source>
+        <target>Die Quelle Ihres `Gemfile`: Bundler bezieht jedes Gem über dieses Repository.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.bundler-gemfile-local">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:430</note>
+      </notes>
+      <segment>
+        <source>In your `Gemfile`: the gems of the block come from this repository, the others from rubygems.org.</source>
+        <target>In Ihrem `Gemfile`: Die Gems des Blocks kommen aus diesem Repository, die anderen von rubygems.org.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.bundler-mirror">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:433</note>
+      </notes>
+      <segment>
+        <source>Keeps `source &quot;https://rubygems.org&quot;` in your Gemfiles and sends its requests here; the lock still names rubygems.org.</source>
+        <target>Behält `source &quot;https://rubygems.org&quot;` in Ihren Gemfiles und schickt dessen Anfragen hierher; der Lock nennt weiter rubygems.org.</target>
+      </segment>
+    </unit>
+    <unit id="setup.fold.bundler-mirror">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:434</note>
+      </notes>
+      <segment>
+        <source>As the mirror of rubygems.org</source>
+        <target>Als Mirror von rubygems.org</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.bundler-config">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:437</note>
+      </notes>
+      <segment>
+        <source>Keeps the token in `~/.bundle/config` for this host; Bundler never writes it into `Gemfile.lock`.</source>
+        <target>Bewahrt das Token für diesen Host in `~/.bundle/config` auf; Bundler schreibt es nie in `Gemfile.lock`.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.bundler-env">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:440</note>
+      </notes>
+      <segment>
+        <source>The same credential from the environment, as a CI job gives it.</source>
+        <target>Dieselben Zugangsdaten aus der Umgebung, wie ein CI-Job sie übergibt.</target>
+      </segment>
+    </unit>
+    <unit id="setup.fold.bundler-env">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:441</note>
+      </notes>
+      <segment>
+        <source>With an environment variable</source>
+        <target>Mit einer Umgebungsvariable</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.gem-sources">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:449</note>
+      </notes>
+      <segment>
+        <source>Adds this repository to gem&apos;s sources; a token in the address stays in `~/.gemrc` in plain text.</source>
+        <target>Fügt dieses Repository den Quellen von gem hinzu; ein Token in der Adresse steht im Klartext in `~/.gemrc`.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.gem-sources-replace">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:451</note>
+      </notes>
+      <segment>
+        <source>Makes this repository gem&apos;s only source; a token in the address stays in `~/.gemrc` in plain text.</source>
+        <target>Macht dieses Repository zur einzigen Quelle von gem; ein Token in der Adresse steht im Klartext in `~/.gemrc`.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.gem-gemspec">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:453</note>
+      </notes>
+      <segment>
+        <source>Add to your gem&apos;s `.gemspec`: `gem push` then refuses every other host, rubygems.org included.</source>
+        <target>Zur `.gemspec` Ihres Gems hinzufügen: `gem push` lehnt dann jeden anderen Host ab, auch rubygems.org.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.gem-push">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:455</note>
+      </notes>
+      <segment>
+        <source>Pushes the `.gem` that `gem build` made; a gem with native code is pushed once per platform.</source>
+        <target>Pusht die `.gem`, die `gem build` erstellt hat; ein Gem mit nativem Code wird einmal je Plattform gepusht.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

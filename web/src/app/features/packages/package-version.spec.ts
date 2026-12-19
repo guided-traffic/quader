@@ -1358,7 +1358,7 @@ describe('The page of a version (R-UI-111)', () => {
         fake.packages.push({ ...fake.packages.find((p) => p.format === 'deb')!, id: 'pkg_libc6', name: 'libc6' });
       });
       const details = r.root.querySelector('.version-tabs')!;
-      expect(text(details.querySelector('.deb-description')!)).toContain('friendly greeting');
+      expect(text(details.querySelector('.long-description')!)).toContain('friendly greeting');
       expect(details.querySelector('.deb-verbatim')?.textContent).toBe(' * a greeting\n * a farewell');
       const lines = [...details.querySelectorAll('quader-dependency-list li')].map((li) => text(li));
       expect(lines).toEqual(['libc6 >= 2.34', 'python3:any or python3-minimal', 'hello-doc', 'greeter = 2.10']);

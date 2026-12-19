@@ -31,7 +31,8 @@ export interface ClientChoice {
  * same URL (formats/maven.md R-MVN-020, R-MVN-030). Cargo offers Cargo alone, which reads, publishes and yanks through one registry (formats/cargo.md
  * R-CARGO-022). Alpine (apk) offers apk on Alpine Linux and apk on OpenWrt (formats/alpine.md R-APK-021). Conda offers conda, mamba
  * and pixi, each of which publishes with curl (formats/conda.md R-CONDA-021). Composer offers Composer, whose upload is curl's
- * (formats/composer.md R-COMPOSER-024).
+ * (formats/composer.md R-COMPOSER-024). RubyGems offers Bundler, which installs a project's gems, and gem, which installs, pushes and
+ * yanks (formats/rubygems.md R-GEMS-022, R-GEMS-023).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -114,8 +115,11 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   cargo: [{ id: 'cargo', label: 'Cargo', tab: 'Cargo' }],
   // Composer reads; an upload is curl's PUT of the archive, a publish snippet of Composer's (formats/composer.md R-COMPOSER-024).
   composer: [{ id: 'composer', label: 'Composer', tab: 'Composer' }],
-  // Bundler and gem come with their snippets (formats/rubygems.md R-GEMS-022, package GEMS-10).
-  rubygems: [],
+  // Bundler installs a project's gems from its Gemfile; gem installs, pushes and yanks (formats/rubygems.md R-GEMS-022).
+  rubygems: [
+    { id: 'bundler', label: 'Bundler', tab: 'Bundler' },
+    { id: 'gem', label: 'RubyGems (gem)', tab: 'gem' },
+  ],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -435,6 +439,37 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'mamba.publish.curl':
     case 'pixi.publish.curl':
       return text($localize`:@@setup.caption.conda-curl:Uploads the package file to its subdir, with the token from standard input.`, null, true);
+    // Bundler and gem (formats/rubygems.md R-GEMS-023, Q-GEMS-26): the Gemfile's source or Bundler's mirror of rubygems.org, the token in
+    // Bundler's configuration by host; gem's only form, the token in the source's address, which ~/.gemrc keeps (H-4230).
+    case 'bundler.configure.gemfile':
+      return text($localize`:@@setup.caption.bundler-gemfile:The source of your \`Gemfile\`: Bundler takes every gem through this repository.`);
+    case 'bundler.configure.gemfile-local':
+      return text($localize`:@@setup.caption.bundler-gemfile-local:In your \`Gemfile\`: the gems of the block come from this repository, the others from rubygems.org.`);
+    case 'bundler.configure.mirror':
+      return text(
+        $localize`:@@setup.caption.bundler-mirror:Keeps \`source "https://rubygems.org"\` in your Gemfiles and sends its requests here; the lock still names rubygems.org.`,
+        $localize`:@@setup.fold.bundler-mirror:As the mirror of rubygems.org`,
+      );
+    case 'bundler.configure.config':
+      return text($localize`:@@setup.caption.bundler-config:Keeps the token in \`~/.bundle/config\` for this host; Bundler never writes it into \`Gemfile.lock\`.`, null, true);
+    case 'bundler.configure.env':
+      return text(
+        $localize`:@@setup.caption.bundler-env:The same credential from the environment, as a CI job gives it.`,
+        $localize`:@@setup.fold.bundler-env:With an environment variable`,
+        true,
+      );
+    case 'bundler.install':
+    case 'bundler.install.local':
+    case 'gem.install':
+      return text(null);
+    case 'gem.configure.sources':
+      return text($localize`:@@setup.caption.gem-sources:Adds this repository to gem's sources; a token in the address stays in \`~/.gemrc\` in plain text.`);
+    case 'gem.configure.sources-replace':
+      return text($localize`:@@setup.caption.gem-sources-replace:Makes this repository gem's only source; a token in the address stays in \`~/.gemrc\` in plain text.`);
+    case 'gem.publish.gemspec':
+      return text($localize`:@@setup.caption.gem-gemspec:Add to your gem's \`.gemspec\`: \`gem push\` then refuses every other host, rubygems.org included.`);
+    case 'gem.publish':
+      return text($localize`:@@setup.caption.gem-push:Pushes the \`.gem\` that \`gem build\` made; a gem with native code is pushed once per platform.`);
     // PyPI (formats/pypi.md R-PYPI-020, Q-PYPI-20): the index in each client's file, the token in its store, never in the file.
     case 'pip.configure.pipconf':
       return text($localize`:@@setup.caption.pip-conf:Save as \`pip.conf\` in pip's configuration folder; the guide below names it for each system.`);

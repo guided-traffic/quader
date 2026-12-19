@@ -73,6 +73,8 @@ export interface VersionRow {
   readonly commitSummary: string | null;
   /** The size its listing declares, of which `sizeBytes` is held (a Hugging Face commit, `include=declaredSize`); null when not known. */
   readonly declaredSizeBytes: number | null;
+  /** The platforms of its files, `ruby` for a pure gem (a gem, `include=platforms`, formats/rubygems.md R-GEMS-024); empty for none. */
+  readonly platforms: readonly string[];
 }
 
 /** The sortable columns, by the name the address carries (`?sort=-published`). */
@@ -129,6 +131,7 @@ export function versionRows(
     committedAt: v.committedAt ?? null,
     commitSummary: v.commitSummary ?? null,
     declaredSizeBytes: v.declaredSizeBytes ?? null,
+    platforms: v.platforms ?? [],
   }));
 }
 

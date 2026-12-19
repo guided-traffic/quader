@@ -676,6 +676,30 @@ describe('Repository content page', () => {
     expect((await cargo('remote')).root.querySelector('[data-testid="cargo-publish"]')).toBeNull();
   });
 
+  it('R-GEMS-024 a RubyGems repository offers Upload gem and its push line to who may deploy, and a remote and a reader neither', async () => {
+    const gems = (cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `gems-${cls}`, project: 'web', class: cls, format: 'rubygems' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, { ...PACKAGE_FORMAT, name: 'rubygems', displayName: 'RubyGems' }];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions > button')];
+    const line = (root: HTMLElement) => [...root.querySelectorAll<HTMLInputElement>('quader-repository-items [data-testid="gem-push"] quader-address-field input')];
+    const r = await gems('local');
+    await waitUntil(r.fixture, () => line(r.root).length === 1, 'the push line');
+    // The push line holds no key: the page reads it without a credential.
+    expect(line(r.root).map((i) => i.value)).toEqual(['gem push acme-billing-2.4.0.gem --host https://quader.example.net/api/rubygems/web/gems-local']);
+    expect(act(r.root).map((b) => text(b))).toEqual(['upload Upload gem']);
+    act(r.root)[0]!.click();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-rubygems-upload-dialog .target')!)).toBe('web/gems-local');
+    const v = await gems('virtual');
+    await waitUntil(v.fixture, () => line(v.root).length === 1, 'the push line of the virtual repository');
+    const reader = await gems('local', false);
+    expect(reader.root.querySelector('[data-testid="gem-push"]')).toBeNull();
+    expect(act(reader.root)).toEqual([]);
+    expect((await gems('remote')).root.querySelector('[data-testid="gem-push"]')).toBeNull();
+  });
+
   it('R-UI-052 R-UI-144 an empty repository says how it is filled and offers the upload to who may upload; a disabled one offers nothing', async () => {
     const empty = async (disabled: boolean, deploy = true) => {
       const r = await renderScreen(RepositoryContent, {

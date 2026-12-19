@@ -299,8 +299,11 @@ type VersionSummary struct {
 	// DeclaredSizeBytes is the size the version's upstream declares of all its files (a Hugging Face commit's listing), read when the
 	// caller asks (VersionFilter.WithDeclaredSize); nil when it is not known.
 	DeclaredSizeBytes *int64
-	Repositories      []qname.Repo
-	DownloadCount     int64
+	// Platforms are the platforms of the version's files (a gem's, formats/rubygems.md R-GEMS-024), read when the caller asks
+	// (VersionFilter.WithPlatforms); nil for none.
+	Platforms     []string
+	Repositories  []qname.Repo
+	DownloadCount int64
 	// LastDownloadedAt is the latest fetch of the version by a client, by its format's rule, in any repository that holds it (R-API-065,
 	// R-API-079); nil when no client fetched it.
 	LastDownloadedAt *time.Time

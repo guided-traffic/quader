@@ -1371,6 +1371,10 @@ export class FakePackagesApi extends PackagesApi {
             ...(filters.include?.includes('declaredSize') && typeof v.metadata['declaredSizeBytes'] === 'number'
               ? { declaredSizeBytes: v.metadata['declaredSizeBytes'] }
               : {}),
+            // A gem's platforms, the member platform of each entry of its metadata's platforms (formats/rubygems.md R-GEMS-024).
+            ...(filters.include?.includes('platforms') && Array.isArray(v.metadata['platforms'])
+              ? { platforms: (v.metadata['platforms'] as { platform?: unknown }[]).map((p) => String(p.platform ?? '')).filter((p) => p !== '') }
+              : {}),
             ...(v.deprecation ? { deprecation: v.deprecation } : {}),
             ...(v.unlisted ? { unlisted: true } : {}),
             ...(v.listMalware ? { malware: v.listMalware } : {}),
@@ -1699,6 +1703,7 @@ export class FakeClientSetupReads extends ClientSetupReads {
       return ansibleSetup(ansible, query, mayPublish, this.ttl);
     }
     if (query.client === 'cargo') return cargoSetup(repository, query, this.ttl, this.baseOf(query));
+    if (query.client === 'gem') return gemSetup(repository, query, this.ttl, this.baseOf(query));
     const repo = NPM_REPOSITORIES.find((r) => refOf(r) === repository);
     if (!repo) throw notFound();
     const credentials = query.credentials ?? 'placeholder';
@@ -1809,6 +1814,31 @@ function cargoSetup(repository: string, query: ClientSetupQuery, ttl: number, ba
     publishTarget: repository,
     tokenTtlSeconds: ttl,
     snippets: [{ id: 'cargo.publish', tab: 'publish', fileName: null, language: 'shell', content: `cargo publish --registry ${name}\n` }],
+  };
+}
+
+/**
+ * gem's push as the server renders it (internal/formats/rubygems/setup.go, formats/rubygems.md R-GEMS-023): the key on a line of its own,
+ * which the page's mode without a credential drops, and the push to the repository's address; the rest of gem's snippets no test of the
+ * web reads.
+ */
+function gemSetup(repository: string, query: ClientSetupQuery, ttl: number, base: string): RawSetup {
+  const registryUrl = `${base}/api/rubygems/${repository}/`;
+  const credentials = query.credentials ?? 'placeholder';
+  const key = credentials === 'none' ? '' : `export GEM_HOST_API_KEY="${credentials === 'env' ? '${QUADER_TOKEN}' : '{{token}}'}"\n`;
+  return {
+    repository,
+    format: 'rubygems',
+    client: 'gem',
+    credentials,
+    registryUrl,
+    endpointPath: registryUrl.replace(/^https?:/, ''),
+    username: null,
+    publishTarget: repository,
+    tokenTtlSeconds: ttl,
+    snippets: [
+      { id: 'gem.publish', tab: 'publish', fileName: null, language: 'shell', content: `${key}gem push acme-billing-2.4.0.gem --host ${registryUrl.replace(/\/$/, '')}\n` },
+    ],
   };
 }
 

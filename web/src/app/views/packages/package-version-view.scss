@@ -175,9 +175,9 @@ dl.digests {
   column-gap: var(--quader-space-2);
 }
 
-// A Debian package's extended description (R-DEB-038, Q-UI-1270): paragraphs of text, and the verbatim lines (lists, tables) as
-// written, in the body's font and wrapped at the page's width rather than scrolled.
-.deb-description {
+// A Debian package's extended description (R-DEB-038, Q-UI-1270) and a gem's (formats/rubygems.md R-GEMS-024): paragraphs of text, and the
+// verbatim lines (lists, tables) as written, in the body's font and wrapped at the page's width rather than scrolled.
+.long-description {
   p {
     margin: 0 0 var(--quader-space-2);
   }

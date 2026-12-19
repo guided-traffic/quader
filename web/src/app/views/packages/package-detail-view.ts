@@ -176,12 +176,16 @@ export class PackageDetailView {
    * words say commits.
    */
   protected readonly model = computed(() => this.format() === MODEL_FORMAT);
-  /** The query of the version list: the format's order, a ClamAV database's states, a commit's refs and size, an image's list by content. */
+  /**
+   * The query of the version list: the format's order, a ClamAV database's states, a commit's refs and size, a gem's platforms
+   * (formats/rubygems.md R-GEMS-024), an image's list by content.
+   */
   private versionQuery(): VersionFilters {
     return {
       sort: '-version',
       ...(this.clamav() ? { include: ['state'] } : {}),
       ...(this.model() ? { include: ['refs', 'declaredSize'] } : {}),
+      ...(this.format() === 'rubygems' ? { include: ['platforms'] } : {}),
       ...(this.images() ? { group: 'content' as const } : {}),
     };
   }

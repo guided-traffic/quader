@@ -18,10 +18,11 @@ import { expectStatus, patient, tarEntry } from './seed';
  */
 
 /**
- * The local repository the seed pushes to, read at Public, and a remote of rubygems.org (R-GEMS-015, R-GEMS-018), whose tab Upstream the walk
- * of upstream.ts answers in the browser; both in the other project.
+ * The local repository the seed pushes to, read at Public, a remote of rubygems.org (R-GEMS-015, R-GEMS-018), whose tab Upstream the walk
+ * of upstream.ts answers in the browser, and the virtual over both, the local one its deploy target (R-GEMS-021), read at Internal; all in
+ * the other project.
  */
-export const rubygemsRepos = { local: 'gems-local', remote: 'rubygems' } as const;
+export const rubygemsRepos = { local: 'gems-local', remote: 'rubygems', virtual: 'gems' } as const;
 
 /** The gems as the screens open them: a gem's key is its name as written (R-GEMS-003). */
 export const rubygemsGem = { format: 'rubygems', name: 'nokogiri', repo: rubygemsRepos.local, version: '1.18.9', yanked: '1.18.8' } as const;
@@ -34,7 +35,7 @@ interface Dep {
   readonly development?: boolean;
 }
 
-interface GemSpec {
+export interface GemSpec {
   readonly name: string;
   readonly version: string;
   readonly platform?: string;
@@ -201,8 +202,20 @@ const gz = (b: Buffer): Buffer => {
 };
 const hex = (alg: 'sha256' | 'sha512', b: Buffer): string => createHash(alg).update(b).digest('hex');
 
+/** The .gem Upload gem's walk chooses (R-GEMS-011): rack, a pure gem the seed does not push, which the walk's answer stores. */
+export const rubygemsUpload: GemSpec = {
+  name: 'rack',
+  version: '3.1.8',
+  summary: 'A modular Ruby webserver interface.',
+  authors: ['Leah Neukirchen'],
+  homepage: 'https://github.com/rack/rack',
+  licenses: ['MIT'],
+  requiredRuby: ['>= 2.4.0'],
+  rubygemsVersion: '3.5.22',
+};
+
 /** The .gem of a specification: metadata.gz, data.tar.gz and checksums.yaml.gz with the SHA256 and SHA512 of the two. */
-function gemFile(g: GemSpec): Buffer {
+export function gemFile(g: GemSpec): Buffer {
   const full = g.platform ? `${g.name}-${g.version}-${g.platform}` : `${g.name}-${g.version}`;
   const meta = gz(Buffer.from(specYAML(g)));
   const data = gz(Buffer.concat([tarEntry(`lib/${g.name}.rb`, Buffer.from(`# ${full}\n`)), Buffer.alloc(1024)]));

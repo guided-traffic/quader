@@ -144,6 +144,10 @@
                   <quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />
                 }
               </span>
+              <!-- A gem's platforms, a file each, under its size: ruby for the pure gem (formats/rubygems.md R-GEMS-024). -->
+              @if (v.platforms.length > 0) {
+                <span class="secondary block platforms" data-testid="version-platforms" translate="no">{{ v.platforms.join(' · ') }}</span>
+              }
             }
           </th>
           <!-- The version's grade and malware scan, each with its details: with both, a cell each and one for the two in the column

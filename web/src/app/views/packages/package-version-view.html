@@ -972,12 +972,12 @@
                    rule of 2026-11-29, `fact-groups`): an image's facts, its chart's and its package details stand on one line. The tab is the
                    version's details, the place of its hashes (R-UI-283, data-detail). -->
               <div class="fact-groups" data-detail>
-                <!-- The extended description of a Debian package (R-DEB-038, Q-UI-1270): its paragraphs as written, the verbatim lines kept
-                     as they are; text, never markup. -->
-                @if (debLongDescription().length > 0) {
+                <!-- The extended description of a Debian package (R-DEB-038, Q-UI-1270), its paragraphs as written, the verbatim lines kept
+                     as they are, and a gem's description (formats/rubygems.md R-GEMS-024); text, never markup. -->
+                @if (longDescription().length > 0) {
                   <h2 i18n="@@pkg.meta.deb-description">Description</h2>
-                  <div class="deb-description" translate="no">
-                    @for (b of debLongDescription(); track $index) {
+                  <div class="long-description" translate="no">
+                    @for (b of longDescription(); track $index) {
                       @if (b.verbatim) {
                         <pre class="deb-verbatim">{{ b.text }}</pre>
                       } @else {

@@ -73,6 +73,7 @@ func conformance() formattest.Fixture {
 	versions := []string{"0.1.0", "0.9", "1.0.0.a", "1.0.0.rc1", "1.0.0", "1.0.1", "2.0.0"}
 	fx := formattest.Fixture{
 		Host:            hostOptions,
+		OptionNames:     optionNames(),
 		NoLocalDocument: "the virtual handlers take each name from one member themselves and never ask Resolver.Metadata, so the merged-metadata cache keeps no RubyGems document (R-GEMS-019)",
 		Rejects: []string{
 			"info", "info/", "info/12", "info/a/b", "info/-a", "gems/rack.gem", "gems/rack-.gem", "gems/rack-1.0.gem/x", "gems/-1.0.gem",
@@ -218,7 +219,6 @@ func conformance() formattest.Fixture {
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the core merges no path: the handlers take each name from one member and the job builds the index (R-GEMS-019, R-GEMS-020)",
 			formattest.CheckWiki:  "no wiki content: a gem's description is a fact of its version (formats/rubygems.md R-GEMS-024)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of RubyGems are R-GEMS-023's (package GEMS-10)",
 		},
 	}
 	remoteConformance(&fx)

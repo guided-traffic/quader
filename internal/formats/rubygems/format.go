@@ -75,6 +75,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		ContractVersion: formats.ContractVersion,
 		Names:           gemNames{},
 		PropertyPrefix:  "gem.",
+		Clients:         clients(), // Bundler installs a project's gems, gem installs, pushes and yanks (setup.go, R-GEMS-022)
 		// Each platform's .gem is the whole version for its platform; the index documents, the .rz and the attestations kept beside a
 		// .gem are no fetch (Q-GEMS-37).
 		VersionFetch: formats.FetchAnyFile,

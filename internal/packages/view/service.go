@@ -1260,6 +1260,9 @@ type VersionFilter struct {
 	// WithRefs asks for the branches and tags that resolve to each listed version, WithDeclaredSize for the size its upstream declares,
 	// from the format's metadata (a Hugging Face commit's, formats/huggingface.md R-HF-014).
 	WithRefs, WithDeclaredSize bool
+	// WithPlatforms asks for the platforms of each listed version's files from the format's metadata (a gem's, formats/rubygems.md
+	// R-GEMS-024).
+	WithPlatforms bool
 }
 
 // VersionOrder is the sort of the version list: publishedAt or version.
@@ -1793,7 +1796,7 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 		vs = append(vs, sc.topo.Version(pri.VersionID, format, pri.RepoID, pri.Name, v.Version))
 	}
 	fields := FieldSummary
-	if f.WithDigest || f.WithState || f.WithRefs || f.WithDeclaredSize {
+	if f.WithDigest || f.WithState || f.WithRefs || f.WithDeclaredSize || f.WithPlatforms {
 		fields |= FieldDetails
 	}
 	got, err := a.Describe(ctx, vs, fields, func(version string) bool { _, ok := groupOf[version]; return ok })
@@ -1823,8 +1826,36 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 		if n, ok := md["declaredSizeBytes"].(int64); ok && f.WithDeclaredSize {
 			page[i].DeclaredSizeBytes = &n
 		}
+		if f.WithPlatforms {
+			page[i].Platforms = platformsOf(md["platforms"])
+		}
 	}
 	return nil
+}
+
+// platformsOf reads the member `platforms` of a format's metadata: a list of entries each with its `platform` (a gem's files,
+// formats/rubygems.md R-GEMS-024), in its order; nil for none. The adapter's entries are its own types, so they are read as their JSON.
+func platformsOf(v any) []string {
+	if v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var entries []struct {
+		Platform string `json:"platform"`
+	}
+	if json.Unmarshal(b, &entries) != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if e.Platform != "" {
+			out = append(out, e.Platform)
+		}
+	}
+	return out
 }
 
 // refsOf reads the member `refs` of a format's metadata: a list of objects with a name and a kind; nil for none.

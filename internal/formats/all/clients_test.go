@@ -35,8 +35,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"cargo": {"cargo"},         // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022)
 		// curl's upload of an archive is a publish snippet of composer (formats/composer.md R-COMPOSER-024)
 		"composer": {"composer"},
-		// bundler, gem and curl come with their snippets (formats/rubygems.md R-GEMS-022, package GEMS-10)
-		"rubygems": nil,
+		// Bundler installs a project's gems, gem installs, pushes and yanks (formats/rubygems.md R-GEMS-022)
+		"rubygems": {"bundler", "gem"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

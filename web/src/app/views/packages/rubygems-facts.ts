@@ -1,5 +1,5 @@
 import { safeHttpUrl } from '../../features/packages/package-links';
-import { DependencyEntry, DependencyGroup, MetadataLink } from './version-metadata';
+import { DependencyEntry, DependencyGroup, DescriptionBlock, MetadataLink } from './version-metadata';
 
 /*
  * A gem version's facts as its page shows them (formats/rubygems.md R-GEMS-024, R-GEMS-025): the server's metadata of `kind: rubygems-gem`
@@ -40,6 +40,19 @@ export function rubygemsDependencies(m: Record<string, unknown>): DependencyGrou
       });
     return entries.length > 0 ? [{ label: type, entries, text: null }] : [];
   });
+}
+
+/**
+ * The gem's description where it says more than its summary (the summary stands under the name): its paragraphs, split at blank lines and
+ * each wrapped at the page's width; a gem's description is plain text, never markup.
+ */
+export function rubygemsDescription(m: Record<string, unknown>): DescriptionBlock[] {
+  if (!isGem(m)) return [];
+  return str(rec(m['gem'])['description'])
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter((p) => p !== '')
+    .map((text) => ({ text, verbatim: false }));
 }
 
 /** The platforms of the version's files, in the server's order (by platform); `ruby` is the pure-Ruby gem's. */

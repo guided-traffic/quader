@@ -210,6 +210,21 @@
           />
         </div>
       }
+      @if (gemPush(); as repo) {
+        <!-- A RubyGems repository's gem push line beside its Upload gem (formats/rubygems.md R-GEMS-024). -->
+        <div listActs class="files-actions cargo-publish" data-testid="gem-push">
+          <quader-client-command
+            format="rubygems"
+            client="gem"
+            version=""
+            tab="publish"
+            snippetId="gem.publish"
+            [repository]="repo"
+            [commandLabel]="gemPushLabel"
+            [copyLabel]="gemPushCopy"
+          />
+        </div>
+      }
       @if (collectionUpload(); as a) {
         <!-- The page's act at the end of the list's toolbar (Q-UI-1320, Q-UI-1630): Upload collection or Upload package. -->
         <div listActs class="files-actions">

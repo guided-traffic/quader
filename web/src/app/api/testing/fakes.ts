@@ -70,6 +70,7 @@ import { provideBackupFakes } from './fakes-backups';
 import { provideAnsibleFakes } from './fakes-ansible';
 import { provideComposerFakes } from './fakes-composer';
 import { provideGoFakes } from './fakes-go';
+import { provideRubygemsFakes } from './fakes-rubygems';
 import { provideHuggingFaceFakes } from './fakes-huggingface';
 import { provideHelmFakes } from './fakes-helm';
 import { provideNpmFakes } from './fakes-npm';
@@ -677,6 +678,7 @@ export function provideFakeApis(): Provider[] {
     ...provideHuggingFaceFakes(),
     ...providePypiFakes(),
     ...provideMavenFakes(),
+    ...provideRubygemsFakes(),
     // <<< F0 ansible
     // >>> T17 deb
     ...provideDebFakes(),

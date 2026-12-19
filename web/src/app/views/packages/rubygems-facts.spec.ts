@@ -1,4 +1,4 @@
-import { rubygemsDependencies, rubygemsFacts, rubygemsLinks, rubygemsPlatforms } from './rubygems-facts';
+import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks, rubygemsPlatforms } from './rubygems-facts';
 import { dependencyNames } from './version-metadata';
 
 /** A version's metadata as the format's view sends it (formats/rubygems.md R-GEMS-024, internal/formats/rubygems/view.go). */
@@ -67,5 +67,15 @@ describe('A gem version shows its dependencies by type, its facts and its links 
       { label: 'build_uri', text: 'javascript:alert(1)', href: null },
     ]);
     expect(rubygemsLinks({ kind: 'go-module', links: metadata.links })).toEqual([]);
+  });
+
+  it('R-GEMS-024 shows the description where it says more than the summary, a paragraph per block of lines, as text', () => {
+    const gem = (description?: string) => ({ kind: 'rubygems-gem', gem: { name: 'nokogiri', ...(description === undefined ? {} : { description }) } });
+    expect(rubygemsDescription(gem('Nokogiri makes it easy to work with XML.\nIt is fast.\n\n  <b>Standards</b>-compliant.  \n'))).toEqual([
+      { text: 'Nokogiri makes it easy to work with XML.\nIt is fast.', verbatim: false },
+      { text: '<b>Standards</b>-compliant.', verbatim: false },
+    ]);
+    expect(rubygemsDescription(gem())).toEqual([]);
+    expect(rubygemsDescription({ kind: 'go-module', gem: { description: 'x' } })).toEqual([]);
   });
 });

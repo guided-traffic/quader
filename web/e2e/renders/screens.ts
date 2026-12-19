@@ -138,7 +138,7 @@ import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
-import { rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem } from './rubygems';
+import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
@@ -824,6 +824,36 @@ async function* composerUpload(page: Page): AsyncGenerator<string> {
   );
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="composer-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload gem on a local RubyGems repository (formats/rubygems.md R-GEMS-011, R-GEMS-024): the page with the act beside the gem push line in
+ * the toolbar of its gems, the dialog with rack's .gem chosen, and the result (the walk answers the deploy, so the seed's repository stays
+ * as it is).
+ */
+async function* gemUpload(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions > button');
+  if ((await act.count()) === 0) return;
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-rubygems-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  const full = `${rubygemsUpload.name}-${rubygemsUpload.version}`;
+  await dialog.locator('input[type=file]').setInputFiles({ name: `${full}.gem`, mimeType: 'application/octet-stream', buffer: gemFile(rubygemsUpload) });
+  yield 'upload';
+  const deploy = `**/files/${otherProject}/${rubygemsRepos.local}/**`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${rubygemsRepos.local}/content/gems/${full}.gem`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="rubygems-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
   await page.keyboard.press('Escape');
@@ -3247,6 +3277,10 @@ const terraformCreate: Screen[] = [
   // A RubyGems remote (formats/rubygems.md R-GEMS-018, Q-GEMS-22, Q-GEMS-49): rubygems.org, the one preset, in the field and tested, the
   // stage Format naming the compact index's host; a gem's page typed, the format's hint.
   { id: 'new-rubygems-remote', path: `/ui/projects/${mainProject}/repositories/new/rubygems`, kinds: ['power'], walk: rubygemsRemoteForm, de: true },
+  // A local RubyGems repository asks nothing else; a virtual its members and its deploy target, in the project of the seeded gems, so the
+  // members offered are its local repository and the remote of rubygems.org (formats/rubygems.md R-GEMS-024).
+  { id: 'new-rubygems-local', path: `/ui/projects/${mainProject}/repositories/new/rubygems`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-rubygems-virtual', path: `/ui/projects/${otherProject}/repositories/new/rubygems`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // The remote's settings: its connection test in stages (R-UI-288).
   { id: 'repository-settings-rubygems-remote', path: `/ui/projects/${otherProject}/repositories/${rubygemsRepos.remote}/settings`, kinds: ['admin'], walk: rubygemsRemoteSettings, de: true },
   // A Composer virtual (formats/composer.md R-COMPOSER-019): its members and its deploy target, in the project of the seeded packages.
@@ -5849,6 +5883,10 @@ export const screens: readonly Screen[] = [
   // Cargo's publish line where an upload would be (formats/cargo.md R-CARGO-023): cargo publish with the repository's registry and its copy
   // action for one who may publish; a reader sees the crates alone.
   { id: 'repository-cargo-local', path: `${O}/repositories/${cargoRepos.local}`, kinds: ['plain', 'power'], de: true },
+  // RubyGems' gem push line beside Upload gem (formats/rubygems.md R-GEMS-024) for one who may push; a reader sees the gems alone. The
+  // dialog with rack's .gem chosen and published, the deploy answered by the walk (R-GEMS-011).
+  { id: 'repository-rubygems-local', path: `${O}/repositories/${rubygemsRepos.local}`, kinds: ['plain', 'power'], de: true },
+  { id: 'repository-rubygems-upload', path: `${O}/repositories/${rubygemsRepos.local}`, kinds: ['power'], walk: gemUpload, de: true },
   // The virtual repository's, whose publish goes to its deploy target.
   { id: 'repository-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}`, kinds: ['power'], de: true },
   // Composer's Upload package (formats/composer.md R-COMPOSER-009, R-COMPOSER-025): the package read from the archive's composer.json, the
@@ -6136,6 +6174,8 @@ export const screens: readonly Screen[] = [
   // A gem's version (formats/rubygems.md R-GEMS-024, R-GEMS-025, rubygems.ts): nokogiri of three platforms, its details with its runtime
   // dependencies, one only the pure gem declares and one held here and linked, the Ruby and the RubyGems it requires, its platforms and its
   // links; rails with thirteen dependencies; the team's gem with its development dependencies; the yanked version with its banner.
+  // A gem's page (formats/rubygems.md R-GEMS-024): its versions newest first, each with the platforms of its files.
+  { id: 'package-rubygems-versions', path: pkg(O, rubygemsGem), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-rubygems', path: ver(O, rubygemsGem, rubygemsGem.version), kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-details', path: `${ver(O, rubygemsGem, rubygemsGem.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-many', path: `${ver(O, rubygemsRails, rubygemsRails.version)}?tab=details`, kinds: ['plain'], de: true },
@@ -6781,6 +6821,14 @@ export const screens: readonly Screen[] = [
   { id: 'setup-composer-local', path: `${O}/repositories/${composerRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-composer-remote', path: `${O}/repositories/${composerRepos.remote}/setup`, kinds: ['power'] },
   { id: 'setup-composer-virtual', path: `${O}/repositories/${composerRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  // RubyGems (formats/rubygems.md R-GEMS-023): the public local repository as a Gemfile's scoped source without a token, bundle add with
+  // --source and, for one who may push, the gemspec's allowed_push_host and gem push; the remote of rubygems.org in the Gemfile and as
+  // Bundler's mirror, with the token by host; the internal virtual's mirror and token, its push to the deploy target, and its guide; gem's
+  // sources of the same virtual, rubygems.org removed.
+  { id: 'setup-rubygems-local', path: `${O}/repositories/${rubygemsRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-rubygems-remote', path: `${O}/repositories/${rubygemsRepos.remote}/setup`, kinds: ['power'], de: true },
+  { id: 'setup-rubygems-virtual', path: `${O}/repositories/${rubygemsRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  { id: 'setup-rubygems-gem', path: `${O}/repositories/${rubygemsRepos.virtual}/setup?client=gem`, kinds: ['power'], de: true },
   // Conda (formats/conda.md R-CONDA-021): the public local repository as conda's one channel without a token, the install and, for one who
   // may publish, curl's upload; the public remote of conda-forge; the internal virtual's ~/.netrc, its publish to the deploy target, and
   // its guide; pixi's manifest and mirror of the same virtual.
@@ -6824,6 +6872,9 @@ export const screens: readonly Screen[] = [
   // Composer's guide of a virtual repository (formats/composer.md R-COMPOSER-024): composer.json's repository, Composer's prompt and auth.json,
   // COMPOSER_AUTH in CI, the upload from a tag and the troubleshooting rows.
   { id: 'guides-class-composer', path: '/ui/guides/composer/virtual', kinds: ['plain'], de: true },
+  // RubyGems' guide of a virtual repository (formats/rubygems.md R-GEMS-023): the source or the mirror of rubygems.org, the token by host,
+  // CI's lines, gem push with allowed_push_host.
+  { id: 'guides-class-rubygems', path: '/ui/guides/rubygems/virtual', kinds: ['plain'], walk: explained, de: true },
   // Conda's guide of a local repository (formats/conda.md R-CONDA-021): one channel for conda, mamba and pixi, the token in ~/.netrc.
   { id: 'guides-class-conda', path: '/ui/guides/conda/local', kinds: ['plain'], de: true },
   // The documentation site (R-UI-050, Q-UI-1671), which the backend serves under /docs/ in a tab of its own and which is the same for

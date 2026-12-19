@@ -149,6 +149,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-rpm', screen: 'setup-rpm', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'setup-composer', screen: 'setup-composer-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'setup-conda', screen: 'setup-conda-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
+  { id: 'setup-rubygems', screen: 'setup-rubygems-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'new-huggingface', screen: 'new-huggingface-remote', kind: 'power', state: 'upstream-details', region: 'main quader-upstream-settings', height: 940 },
   // A generic remote's upstream whose folder the test was refused with 404: the result offers to try a file (formats/generic.md R-GENERIC-031).
   { id: 'new-generic-remote', screen: 'new-generic-remote', kind: 'power', state: 'test-folder-refused', region: 'main quader-upstream-settings', height: 1240 },

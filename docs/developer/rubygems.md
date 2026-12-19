@@ -3,8 +3,8 @@
 Status: the leaves (package GEMS-3 of [rubygems-plan.md](../projektplan/plans/rubygems-plan.md)), the bare token's method `bare_token`
 (GEMS-1), the format with its class `local` (GEMS-4), the delete, the restore, the copy and the signatures (GEMS-5), the class `remote`
 (GEMS-6) with its connection test, search and mirror (GEMS-7), the view data, the dependencies, the advisories, the runtime and the
-exposure (GEMS-8) and the class `virtual` with the built index (GEMS-9) are built. The screens and the e2e set come with GEMS-10 and
-GEMS-11. The requirements are in
+exposure (GEMS-8), the class `virtual` with the built index (GEMS-9) and the setup, the guide and the screens (GEMS-10) are built. The
+e2e set comes with GEMS-11. The requirements are in
 [spec/formats/rubygems.md](../spec/formats/rubygems.md).
 
 ## The local class
@@ -163,6 +163,18 @@ The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migration
 | | `failed_fingerprint`, `failure` | the state whose build failed and why, answered `503` at once for that state |
 | `rubygems_build_files` | `repo_id`, `file` | `versions`, `names`, the three specs files and `state`, each a blob by `blob_sha256` and `size` |
 
+## The setup, the guide and the screens
+
+| File | Responsibility |
+|---|---|
+| [setup.go](../../internal/formats/rubygems/setup.go) | The clients `bundler` and `gem` and their snippets per class (R-GEMS-023): the `Gemfile`'s source (a local repository's as a block beside rubygems.org), Bundler's mirror of rubygems.org, the token by host in `bundle config` or `BUNDLE_<HOST>`, `gem sources`, the gemspec's `allowed_push_host`, the push with the key on a line of its own; `SetupFacts` marks a remote of another upstream, which offers no mirror |
+| [formats/setup.go](../../internal/formats/setup.go) | The template functions every format may use, among them Bundler's host key `bundlehost`, its variable `bundlevar`, the URL with user information `userinfo` and the push host `gemhost` |
+| [guide.go](../../internal/formats/rubygems/guide.go), [guide/](../../internal/formats/rubygems/guide/) | The guide's sections per class and client: the configuration, where each client keeps the token, CI's lines, install, push, yank and delete, `Gemfile.lock`'s `CHECKSUMS` and the answers Quader gives |
+| [clients.ts](../../web/src/app/features/setup/clients.ts) | The clients' tabs and each snippet's caption and fold on **Set up client** |
+| [rubygems-api.ts](../../web/src/app/api/rubygems-api.ts), [rubygems-upload-dialog.ts](../../web/src/app/features/repositories/content/rubygems-upload-dialog.ts) | **Upload gem** (R-GEMS-011): the name, the version and the platform read from the `.gem`'s `metadata.gz` in the browser, the deploy to `gems/<full>.gem` through `/files/` with an upload token, `rubygems_deploy_path` followed once |
+| [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) | **Upload gem** and the `gem push` line, read without a credential, in the toolbar of a local and a virtual repository (R-GEMS-024) |
+| [rubygems-facts.ts](../../web/src/app/views/packages/rubygems-facts.ts) | A version's dependencies, facts, links and description; a gem's page reads each version's platforms by `include=platforms` of the version list ([service.go](../../internal/packages/view/service.go)) |
+
 ## The leaves
 
 | Package | Responsibility |
@@ -186,6 +198,10 @@ The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migration
 
 | Unit, the build | [build_test.go](../../internal/formats/rubygems/build_test.go): the runs of the job over the twin, the appended lines, a remote's tail from its cursor, the month's rewrite, a name from its first member and a claim, the 32 zeros; [virtual_test.go](../../internal/formats/rubygems/virtual_test.go): the build with its ranges, a filtered caller, the first request's `503` and a failed build's, a probe through the virtual told on its remote member; the kit's virtual exposure fixture | under 1 | documents of a few hundred bytes |
 | Integration | [test/integration/rubygemsvirtual](../../test/integration/rubygemsvirtual): a virtual over two locals and a remote of the stub, each name from its first member and a claim, a push through the virtual and its one appended line read by a Bundler-shaped `Range`, a yank through it, a filtered caller, an endpoint exposing `rack ~> 3.0`, the `405` without a deploy target | about 5 for the area | gems of 4 KB, a `versions` of a few hundred bytes |
+
+| Unit, the setup | [setup_test.go](../../internal/formats/rubygems/setup_test.go): every snippet of the three classes, private and public, the mirror only for rubygems.org, the guide's host key and push host; the kit's setup check; the host key of a host with `-` and a port ([formats/setup_test.go](../../internal/formats/setup_test.go)) | under 1 | strings |
+| Web unit | `rubygems-api.spec.ts` (a `.gem` of 3 KB built in the test), `rubygems-upload-dialog.spec.ts`, `rubygems-facts.spec.ts`, the RubyGems cases of `repository-content.spec.ts` and `package-detail.spec.ts` | under 1 each | bytes to 3 KB |
+| Renders | `new-rubygems-*`, `setup-rubygems-*`, `guides-class-rubygems`, `repository-rubygems-*`, `package-rubygems-versions`, `package-version-rubygems*` over the seed of [rubygems.ts](../../web/e2e/renders/rubygems.ts) | the format's budget on a push, every screen at night | gems of a few KB |
 
 Run the integration areas with
 `make integration-run ARGS="./test/integration/rubygemslocal/ ./test/integration/rubygemsremote/ ./test/integration/rubygemsvirtual/"`.

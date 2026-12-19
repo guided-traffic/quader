@@ -306,6 +306,22 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'zypper.install',
     'zypper.publish.curl',
   ],
+  'rubygems:bundler': [
+    'bundler.configure.config',
+    'bundler.configure.env',
+    'bundler.configure.gemfile',
+    'bundler.configure.gemfile-local',
+    'bundler.configure.mirror',
+    'bundler.install',
+    'bundler.install.local',
+  ],
+  'rubygems:gem': [
+    'gem.configure.sources',
+    'gem.configure.sources-replace',
+    'gem.install',
+    'gem.publish',
+    'gem.publish.gemspec',
+  ],
   'terraform:terraform': [
     'terraform.configure.login',
     'terraform.configure.mirror',

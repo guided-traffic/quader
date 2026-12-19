@@ -36,9 +36,20 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-apk-versions',
     'package-version-apk-details',
   ],
-  // The remote's form, its settings and its tab Upstream, a version and its details; the gem's other screens come with them
-  // (formats/rubygems.md R-GEMS-024, package GEMS-10).
-  rubygems: ['new-rubygems-remote', 'repository-settings-rubygems-remote', 'repository-rubygems-upstream', 'package-version-rubygems', 'package-version-rubygems-details'],
+  // The remote's and the virtual's forms, the remote's settings and its tab Upstream, the setup of the public local and the virtual, the
+  // local's push line, a gem with its platforms, a version and its details (formats/rubygems.md R-GEMS-023, R-GEMS-024).
+  rubygems: [
+    'new-rubygems-remote',
+    'new-rubygems-virtual',
+    'repository-settings-rubygems-remote',
+    'repository-rubygems-upstream',
+    'setup-rubygems-local',
+    'setup-rubygems-virtual',
+    'repository-rubygems-local',
+    'package-rubygems-versions',
+    'package-version-rubygems',
+    'package-version-rubygems-details',
+  ],
   conda: [
     'new-conda-local',
     'new-conda-remote',

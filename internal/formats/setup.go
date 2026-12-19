@@ -313,12 +313,46 @@ func HostVariable(prefix, host string) string {
 // functions are the API's (shell, powershell, cmd, xml), the address functions too (schemeless, hostname, trimslash, registryhost).
 // hostport gives a URL's host with its port, the form in which Terraform and OpenTofu name the host of a credentials block
 // (formats/terraform.md R-TF-012); a value that is no URL gives itself. registryname and envname are registryName and envName,
-// formatbase is formatBase.
+// formatbase is formatBase; bundlehost, bundlevar, userinfo and gemhost are bundleHost, bundleVariable, withUserinfo and gemHost, the
+// forms RubyGems and Bundler name a source by (formats/rubygems.md R-GEMS-023).
 func SetupFuncs() template.FuncMap {
 	return template.FuncMap{
 		"hostvar": HostVariable, "hostport": HostPort, "registryname": registryName, "envname": envName, "formatbase": formatBase,
+		"bundlehost": bundleHost, "bundlevar": bundleVariable, "userinfo": withUserinfo, "gemhost": gemHost,
 	}
 }
+
+// bundleHost is the key under which Bundler finds the credentials of a source (formats/rubygems.md R-GEMS-023): the URL's host name in
+// lower case, without its port, as `bundle config set <host> <user>:<token>` writes it and Bundler's Settings#credentials_for reads it
+// back for every address on that host. A value that is no http or https URL gives itself.
+func bundleHost(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
+		return rawURL
+	}
+	return strings.ToLower(u.Hostname())
+}
+
+// bundleVariable is the environment variable Bundler reads the same credentials from (Settings.key_for): "BUNDLE_" and the host key with
+// each "." written "__" and each "-" written "___", in upper case ("BUNDLE_Q___1__EXAMPLE__COM" of q-1.example.com:8443).
+func bundleVariable(rawURL string) string {
+	key := strings.ReplaceAll(strings.ReplaceAll(bundleHost(rawURL), ".", "__"), "-", "___")
+	return "BUNDLE_" + strings.ToUpper(key)
+}
+
+// withUserinfo is a URL with user information before its host ("https://token:<ref>@host/path/"): the form in which gem sends a source's
+// credentials, the only one it reads (formats/rubygems.md H-4230). A value that is no URL with a host gives itself.
+func withUserinfo(rawURL, info string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return rawURL
+	}
+	return u.Scheme + "://" + info + "@" + strings.TrimPrefix(rawURL, u.Scheme+"://")
+}
+
+// gemHost is the address `gem push --host` and a gemspec's allowed_push_host name a source by: the URL without its trailing slash, as
+// gem's credentials file keys the API key by it (formats/rubygems.md R-GEMS-023).
+func gemHost(rawURL string) string { return strings.TrimSuffix(rawURL, "/") }
 
 // formatBase is the address a repository's address lies under with the project's and the repository's keys: the URL without its
 // trailing slash and its last two path segments ("https://q.example/api/conda" of "https://q.example/api/conda/p/r/"), for a client

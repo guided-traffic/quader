@@ -234,6 +234,17 @@ function guideTitles(): Readonly<Record<string, string>> {
     'conda.publish': $localize`:@@guide.title.conda.publish:Publish a package file`,
     'conda.maintain': $localize`:@@guide.title.conda.maintain:Delete and replace`,
     'conda.troubleshooting': $localize`:@@guide.title.conda.troubleshooting:Troubleshooting`,
+    // RubyGems (formats/rubygems.md R-GEMS-023)
+    'rubygems.local.what': $localize`:@@guide.title.rubygems.local.what:What a local repository is`,
+    'rubygems.remote.what': $localize`:@@guide.title.rubygems.remote.what:What a remote repository is`,
+    'rubygems.virtual.what': $localize`:@@guide.title.rubygems.virtual.what:What a virtual repository is`,
+    'rubygems.configure': $localize`:@@guide.title.rubygems.configure:Point Bundler and gem at the repository`,
+    'rubygems.authenticate': $localize`:@@guide.title.rubygems.authenticate:Where Bundler and gem keep the token`,
+    'rubygems.install': $localize`:@@guide.title.rubygems.install:Install gems`,
+    'rubygems.publish': $localize`:@@guide.title.rubygems.publish:Push a gem`,
+    'rubygems.maintain': $localize`:@@guide.title.rubygems.maintain:Yank and delete`,
+    'rubygems.lockfiles': $localize`:@@guide.title.rubygems.lockfiles:Gemfile.lock and checksums`,
+    'rubygems.troubleshooting': $localize`:@@guide.title.rubygems.troubleshooting:Troubleshooting`,
   };
 }
 

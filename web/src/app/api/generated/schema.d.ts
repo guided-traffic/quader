@@ -6698,7 +6698,8 @@ export interface paths {
          *     `include=state` reads each version's `state` from the format's metadata the same way (the ClamAV
          *     definitions: `in_use`, `previous`, `superseded`, `files_removed`, R-UI-194); a format without one has no `state`.
          *     `include=refs` reads the branches and tags that resolve to each version now, and `include=declaredSize` the size its upstream
-         *     declares of all its files, the same way (a Hugging Face commit's, formats/huggingface.md R-HF-014).
+         *     declares of all its files, the same way (a Hugging Face commit's, formats/huggingface.md R-HF-014). `include=platforms` reads the
+         *     platforms of each version's files the same way (a gem's, `ruby` for the pure one, formats/rubygems.md R-GEMS-024).
          *     `group=content` lists one entry per content (an image's manifest digest) with the content's other versions as `aliases`; its
          *     `downloadCount`, `lastDownloadedAt` and `repositories` are the content's (Q-API-432).
          *     `downloadCount` and `lastDownloadedAt` count the fetches of the version by clients
@@ -21142,6 +21143,12 @@ export interface components {
              *     hold (formats/huggingface.md R-HF-014). Absent where the repository has not read the declaration.
              */
             declaredSizeBytes?: number;
+            /**
+             * @description With `include=platforms` only, the platforms of the version's files, from the format's metadata (the member `platform` of each
+             *     entry of the member `platforms` of its details), in its order: a gem's, `ruby` for the pure gem and `x86_64-linux-gnu` for a
+             *     native one (formats/rubygems.md R-GEMS-024). Absent for a format without them.
+             */
+            platforms?: string[];
             /** @description The keys of the repositories that hold this version and that the caller may read. */
             repositories: string[];
             /**
@@ -44930,8 +44937,8 @@ export interface operations {
                 prerelease?: boolean;
                 /** @description Repeat the parameter for several repository keys. */
                 repository?: string[];
-                /** @description `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`), when it was committed (`committedAt`) and its summary (`commitSummary`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`). */
-                include?: ("digest" | "state" | "kind" | "refs" | "declaredSize")[];
+                /** @description `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`), when it was committed (`committedAt`) and its summary (`commitSummary`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`); `platforms`: the platforms of its files (`platforms`, a gem's). */
+                include?: ("digest" | "state" | "kind" | "refs" | "declaredSize" | "platforms")[];
                 sort?: "-publishedAt" | "publishedAt" | "-version" | "version";
                 /**
                  * @description `content`: one entry per content instead of per version, for a format whose version names a content (an OCI image: one

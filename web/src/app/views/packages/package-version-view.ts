@@ -120,7 +120,7 @@ import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, 
 import { commitTagFact, commitTagName, commitTagsOf, isCommitTag, splitCommitTags } from '../../shared/commit-tag';
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
 import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFilesCut, condaLinks } from './conda-facts';
-import { rubygemsDependencies, rubygemsFacts, rubygemsLinks } from './rubygems-facts';
+import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks } from './rubygems-facts';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
@@ -937,7 +937,10 @@ export class PackageVersionView {
   /** The column of the dates of the table Repositories: one word for all, or each row's own where they came differently (Q-UI-2140). */
   protected readonly repositoryDates = computed(() => arrivalColumn(this.format(), (this.detail()?.repositories ?? []).map((r) => r.arrivedBy)));
   protected readonly arrivalWord = arrivalWord;
-  protected readonly debLongDescription = computed(() => debLongDescription(this.metadata()));
+  /** The description of the tab Details: a Debian package's extended one (R-DEB-038), a gem's where it says more than its summary (R-GEMS-024). */
+  protected readonly longDescription = computed(() =>
+    this.format() === 'rubygems' ? rubygemsDescription(this.metadata()) : debLongDescription(this.metadata()),
+  );
   /** An RPM version's newest changelog entries (formats/rpm.md R-RPM-026); its files stand in the tab Files by their paths. */
   protected readonly rpmChangelog = computed(() =>
     this.format() === 'rpm' ? rpmChangelog(this.metadata()) : [],

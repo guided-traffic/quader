@@ -75,7 +75,7 @@
   }
 }
 
-// Cargo's publish line (formats/cargo.md R-CARGO-023, Q-UI-2351) in the toolbar's end, which no width sizes: a one-line command's field
+// Cargo's publish line (formats/cargo.md R-CARGO-023, Q-UI-2351), and RubyGems' push line beside its upload (R-GEMS-024), in the toolbar's end, which no width sizes: a one-line command's field
 // is as wide as its text up to its place's width, so the place gets one, about 40 characters of the command and never wider than the
 // page's content, the field at its end; a longer registry name scrolls inside the field.
 .cargo-publish quader-client-command {

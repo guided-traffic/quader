@@ -2,8 +2,8 @@
 
 Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built (GEMS-1, GEMS-3, GEMS-4) with its delete, restore,
 copy and signatures (GEMS-5), its view data, dependencies, advisories, runtime and exposure (GEMS-8), the remote engine's refresh of a
-document by its tail (GEMS-2), the class `remote` (GEMS-6) and the class `virtual` with the built index (GEMS-9); the remote's connection
-test, search and mirror, the clients' cases, the setup, the screens and the e2e set (GEMS-7, GEMS-10, GEMS-11) are not. Every requirement names the package of
+document by its tail (GEMS-2), the class `remote` (GEMS-6), the class `virtual` with the built index (GEMS-9), the remote's connection
+test, search and mirror (GEMS-7), the setup and the screens (GEMS-10); the clients' cases and the e2e set (GEMS-11) are not. Every requirement names the package of
 [rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (GEMS-1, the
 bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
 why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).
@@ -108,7 +108,9 @@ the class `virtual` with its adapter, [virtual.go](../../../internal/formats/rub
 GEMS-8: the view's `Describe` and `Find`,
 `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`, [view.go](../../../internal/formats/rubygems/view.go),
 [cleanup.go](../../../internal/formats/rubygems/cleanup.go), [dependencies.go](../../../internal/formats/rubygems/dependencies.go),
-[vulnerability.go](../../../internal/formats/rubygems/vulnerability.go), [exposure.go](../../../internal/formats/rubygems/exposure.go)).
+[vulnerability.go](../../../internal/formats/rubygems/vulnerability.go), [exposure.go](../../../internal/formats/rubygems/exposure.go);
+GEMS-10: `clients` and the `SetupFacter`, [setup.go](../../../internal/formats/rubygems/setup.go), the guide,
+[guide.go](../../../internal/formats/rubygems/guide.go)).
 
 The format `rubygems` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/rubygems`, its data port `internal/formatdata/rubygems` (Q-GEMS-1). Its descriptor:
@@ -124,7 +126,7 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the gem's name (R-GEMS-003) |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local gem keeps remotes away from its name (R-GEMS-019) |
 | `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | gems carry no README apart; clients read the index; gems have no namespace; the checksum is in the info line |
-| `clients` | `bundler`, `gem`, `curl` | R-GEMS-022 |
+| `clients` | `bundler`, `gem` | R-GEMS-022, R-GEMS-023 |
 | `PropertyPrefix` | `gem.` | `gem.name`, `gem.version`, `gem.platform`, `gem.requiredRuby`, `gem.licenses` on every `.gem` |
 | `Ecosystem` | `RubyGems` | OSV's name (R-GEMS-025) |
 | `MaxDocumentBytes` | 64 MiB | an upstream's `versions`, 25 MB on rubygems.org [V-live] and growing |
@@ -465,8 +467,10 @@ Acceptance criteria:
 ### R-GEMS-011 · Deploy by path and the screen's upload
 Priority: **P2** · Covers: PKG-GEMS-007
 
-Status: **Built** (GEMS-4): [deploy.go](../../../internal/formats/rubygems/deploy.go); integration `rubygemslocal`. The screen's dialog is
-GEMS-10's.
+Status: **Built** (GEMS-4): [deploy.go](../../../internal/formats/rubygems/deploy.go); integration `rubygemslocal`. GEMS-10: the screen's
+dialog, [rubygems-upload-dialog.ts](../../../web/src/app/features/repositories/content/rubygems-upload-dialog.ts), and its upload,
+[rubygems-api.ts](../../../web/src/app/api/rubygems-api.ts), which reads the name, the version and the platform from the `.gem`'s
+`metadata.gz` to address the deploy; web unit `rubygems-api.spec.ts`, `rubygems-upload-dialog.spec.ts`.
 
 A `.gem` is self-describing, so the format implements `RawDeployer` and `ScreenPublisher` (Q-GEMS-15): a `PUT` to the repository's
 `/files/` address and an upload on the screen run R-GEMS-009's checks and write the same rows. The path must be `gems/<full>.gem` of the
@@ -841,43 +845,71 @@ Acceptance criteria:
 ### R-GEMS-023 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-004, PKG-GEMS-005
 
-Status: **Not built** (package GEMS-10).
+Status: **Built** (GEMS-10): [setup.go](../../../internal/formats/rubygems/setup.go), the host key and the URL forms of
+[formats/setup.go](../../../internal/formats/setup.go) (`bundlehost`, `bundlevar`, `userinfo`, `gemhost`), the guide,
+[guide.go](../../../internal/formats/rubygems/guide.go) and [guide/](../../../internal/formats/rubygems/guide/), the clients of the web,
+[clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_GEMS_023_*` of
+[setup_test.go](../../../internal/formats/rubygems/setup_test.go) and of [formats/setup_test.go](../../../internal/formats/setup_test.go),
+the kit's setup check; renders `setup-rubygems-*`, `guides-class-rubygems`.
 
-The setup of a repository (R-UI-049) offers, Bundler first (Q-GEMS-26):
+The setup of a repository (R-UI-049) offers two clients, **Bundler** first (Q-GEMS-26), then **RubyGems (gem)**:
 
 ```ruby
-# Gemfile
+# Gemfile of a remote or a virtual repository
 source "https://quader.example.com/api/rubygems/acme/gems-all/"
+
+# Gemfile of a local repository: rubygems.org stays the source, the team's gems come from the block
+source "https://rubygems.org"
+
+source "https://quader.example.com/api/rubygems/acme/gems-local/" do
+  gem "acme-billing"
+end
 ```
 
 ```shell
-bundle config set --global quader.example.com "token:$QUADER_TOKEN"   # or BUNDLE_QUADER__EXAMPLE__COM=token:<token>
+bundle config set --global quader.example.com "token:${QUADER_TOKEN}"
+export BUNDLE_QUADER__EXAMPLE__COM="token:${QUADER_TOKEN}"   # the same, folded "With an environment variable"
 ```
 
-- **Keep `source "https://rubygems.org"`** in existing Gemfiles and send it through the virtual repository instead:
-  `bundle config set --global mirror.https://rubygems.org https://quader.example.com/api/rubygems/acme/gems-all/` with the same
-  per-host credential [V-run].
-- **`gem`**: `gem sources --clear-all --add "https://token:<token>@quader.example.com/api/rubygems/acme/gems-all/"`; the guide says
-  that RubyGems keeps the token in plain text in `~/.gemrc` and prints it with `gem sources`, and that it has no other way (H-4230).
-- **Push**: `GEM_HOST_API_KEY=<token> gem push <file> --host https://quader.example.com/api/rubygems/acme/gems-local` (no trailing slash),
-  or the credentials file entry `https://quader.example.com/api/rubygems/acme/gems-local: <token>` with mode `0600`; the gemspec's
-  `metadata["allowed_push_host"]` set to the same URL keeps a gem from going to rubygems.org.
-- **A public repository** needs no credential for reads.
+- **The host key** is the URL's host in lower case without its port, as Bundler keys a credential; its variable is `BUNDLE_` and the host
+  in upper case with `.` written `__` and `-` written `___` (`q-1.example.com:8443` gives `BUNDLE_Q___1__EXAMPLE__COM`).
+- **Keep `source "https://rubygems.org"`** in existing Gemfiles and send it through a virtual repository or a remote of rubygems.org
+  instead, folded "As the mirror of rubygems.org": `bundle config set --global mirror.https://rubygems.org <url>` with the same per-host
+  credential [V-run]. A remote of another upstream is no mirror of rubygems.org and offers none.
+- **`gem`**: a local repository is added beside rubygems.org, `gem sources --add "https://token:${QUADER_TOKEN}@quader.example.com/…/"`;
+  a remote and a virtual replace it, the same line followed by `gem sources --remove https://rubygems.org/`. (`gem sources --clear-all`
+  clears the source cache, not the list of sources [V-doc].) The guide says that RubyGems keeps the token in plain text in `~/.gemrc` and
+  prints it with `gem sources`, and that it has no other way (H-4230).
+- **Push** of a local and a virtual repository: `export GEM_HOST_API_KEY="${QUADER_TOKEN}"` on a line of its own, then
+  `gem push acme-billing-2.4.0.gem --host https://quader.example.com/api/rubygems/acme/gems-local` (no trailing slash), so that the
+  repository's page shows the push line without the key (R-GEMS-024); the guide names the credentials file entry
+  `https://quader.example.com/api/rubygems/acme/gems-local: <token>` with mode `0600`. The gemspec's
+  `spec.metadata["allowed_push_host"]` set to the same URL keeps a gem from going to rubygems.org.
+- **Install**: `bundle add <gem> --version <version>` and `gem install <gem> --version <version>`; a local repository's `bundle add` names
+  it with `--source`.
+- **A public repository** needs no credential for reads: the credential lines are left out.
 - The token never appears in a `Gemfile` or `Gemfile.lock`: Bundler records `remote:` without credentials [V-run].
-- The guide's CI lines set `BUNDLE_<HOST>` and `GEM_HOST_API_KEY` from the CI's secret store.
+- The guide's CI lines (GitLab CI, GitHub Actions) set `BUNDLE_<HOST>` and `GEM_HOST_API_KEY` from the CI's secret store; its sections:
+  what the class is, the configuration, where the token is kept, install, push (local, virtual), yank and delete, `Gemfile.lock` and its
+  `CHECKSUMS`, and a table of the answers Quader gives and what to do.
 
 Acceptance criteria:
 
-- Unit (`rubygems`): every snippet for the three classes and a public repository, the host key for a host with `-` and a port.
+- Unit (`rubygems`): every snippet for the three classes and a public repository, the mirror only for rubygems.org, the guide's host key
+  and push host; (`formats`): the host key for a host with `-` and a port.
 
 ### R-GEMS-024 · The screens of a RubyGems repository
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Partly built** (GEMS-8: a version's view data, [view.go](../../../internal/formats/rubygems/view.go), and its blocks on the
+Status: **Built** (GEMS-8: a version's view data, [view.go](../../../internal/formats/rubygems/view.go), and its blocks on the
 version's page, [rubygems-facts.ts](../../../web/src/app/views/packages/rubygems-facts.ts): the dependencies by type, **Requires Ruby**,
 **Requires RubyGems**, the platforms, the links and the yank; renders `package-version-rubygems*`; unit `TestR_GEMS_025_*` and
-`rubygems-facts.spec.ts`, integration `rubygemslocal`. The creation flows, the gem's page, the description, the upload and the client
-lines with GEMS-10).
+`rubygems-facts.spec.ts`, integration `rubygemslocal`. GEMS-10: the description in the tab Details; the gem's page with each version's
+platforms, read by `include=platforms` of the version list (R-API-029, `fillFromMetadata` of
+[service.go](../../../internal/packages/view/service.go)), unit `TestR_GEMS_024_PlatformsComeFromTheFormatsMetadata`, web unit
+`package-detail.spec.ts`; **Upload gem** and the `gem push` line of a local and a virtual repository,
+[repository-content.ts](../../../web/src/app/features/repositories/content/repository-content.ts), web unit
+`repository-content.spec.ts`; the creation flows; renders `new-rubygems-*`, `repository-rubygems-*`, `package-rubygems-versions`).
 
 A version's view data is read from the specifications its push kept, one per platform's `.gem`: the pure gem's leads where the version
 has one, else its first platform's.
@@ -897,7 +929,9 @@ has one, else its first platform's.
   authors, the licenses, the homepage and the `metadata` links (`source_code_uri`, `changelog_uri`), **Requires Ruby**, **Dependencies**
   (runtime and development), the platform files with **Download**, the marks of a yanked and a held version, and the `gem` and Bundler
   lines to install it. The SHA-256 and a signing certificate's fingerprint stand in the details with a copy action (R-UI-283).
-- Where another format offers an upload, a local RubyGems repository offers the upload of a `.gem` (R-GEMS-011) beside its `gem push` line.
+- Where another format offers an upload, a local RubyGems repository offers the upload of a `.gem` (R-GEMS-011) beside its `gem push` line,
+  to who may deploy; a virtual one with a deploy target too, whose upload and push go to that target (R-GEMS-021). The push line is read
+  without a credential, so it names the file and the host and never the key.
 
 Acceptance criteria:
 
@@ -1024,7 +1058,8 @@ its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-REPO-
 scheme `gem-x509`, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (GEMS-5); R-REPO-079's row (GEMS-6); R-REPO-065's probe row,
 R-REPO-066's preset repository and R-OPS-049's row (GEMS-7); the ecosystems of R-VULN-003, the default of
 `vulnerabilities.matching.public_upstreams` of R-VULN-010, R-EP-018's formats and the runtimes table of api-and-ui.md (GEMS-8); the job
-kind `rubygems-index` in architecture.md's jobs (GEMS-9).
+kind `rubygems-index` in architecture.md's jobs (GEMS-9); `include=platforms` of R-API-029's version list in
+[api-and-ui.md](../api-and-ui.md) (GEMS-10).
 
 ## Deferred
 

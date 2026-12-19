@@ -70,3 +70,29 @@ func TestR_CONDA_021_TheFormatBaseOfARepositorysAddress(t *testing.T) {
 		}
 	}
 }
+
+// TestR_GEMS_023_TheHostKeyOfASource: the key Bundler keys a source's credentials by and the variable it reads them from, for a host with
+// "-" and a port, which neither names (formats/rubygems.md R-GEMS-023); the address of gem's URL form and of gem push --host. Strings,
+// under a millisecond.
+func TestR_GEMS_023_TheHostKeyOfASource(t *testing.T) {
+	tm := template.Must(template.New("t").Funcs(SetupFuncs()).Parse(
+		`{{bundlehost .}} {{bundlevar .}} {{userinfo . "token:${QUADER_TOKEN}"}} {{gemhost .}}`))
+	for _, c := range []struct{ url, want string }{
+		{
+			"https://quader.example.com/api/rubygems/acme/gems-all/",
+			"quader.example.com BUNDLE_QUADER__EXAMPLE__COM https://token:${QUADER_TOKEN}@quader.example.com/api/rubygems/acme/gems-all/ " +
+				"https://quader.example.com/api/rubygems/acme/gems-all",
+		},
+		{
+			"https://Q-1.Example.com:8443/api/rubygems/acme/gems-local/",
+			"q-1.example.com BUNDLE_Q___1__EXAMPLE__COM https://token:${QUADER_TOKEN}@Q-1.Example.com:8443/api/rubygems/acme/gems-local/ " +
+				"https://Q-1.Example.com:8443/api/rubygems/acme/gems-local",
+		},
+		{"not a url", "not a url BUNDLE_NOT A URL not a url not a url"},
+	} {
+		var b bytes.Buffer
+		if err := tm.Execute(&b, c.url); err != nil || b.String() != c.want {
+			t.Errorf("%q: %q, %v, want %q", c.url, b.String(), err, c.want)
+		}
+	}
+}
