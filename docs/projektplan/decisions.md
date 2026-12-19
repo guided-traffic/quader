@@ -5,6 +5,19 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-19 · Terraform state backend, version-control archives and Git LFS are not offered
+
+The owner: "Folgende Formate die ich in der README.md gesehen habe, habe ich nicht vor zu unterstützen. Sie sollen bitte aus unseren
+docs entfernt werden:
+* Terraform state backend
+* Version-control archives
+* Git LFS"
+
+The three left the README, the format catalog (`git-lfs.md` and `vcs.md` whole, the state backend's entries of `terraform.md`, the
+source-control operations of the content API, every list that named them), the spec's catalog coverage, the manual, the roadmap and
+FULL.md; the Terraform registry, Quader's provider and a user's own state, Hugging Face's LFS and Xet, and every other format's use of
+a version-control host stayed. Built by DOCS-DROP.
+
 ## 2026-12-18 · The next formats: NuGet v2, Composer, RubyGems, sbt
 
 The owner: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche. Wir werden deshlab

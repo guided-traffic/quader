@@ -1628,8 +1628,8 @@ packages measure them; payloads are bytes to kilobytes.
 
 ## Catalog coverage
 
-Every entry of the catalog page, with what this page does. "Phase A" and "Phase B" name the plan's phases; "Deferred" means it stays in
-FULL.md; "Not offered" means Quader decided against it.
+Every entry of the catalog page, with what this page does. "Phase A" and "Phase B" name the plan's phases; "Not offered" means Quader
+decided against it.
 
 <details>
 <summary>PKG-TF-001 to PKG-TF-023</summary>
@@ -1638,7 +1638,6 @@ FULL.md; "Not offered" means Quader decided against it.
 |---|---|---|
 | PKG-TF-001 Registry repositories | Phase A (local), phase B (remote, virtual); one repository holds both kinds, no registry type | R-TF-001, Q-TF-1 |
 | PKG-TF-002 OpenTofu clients | Phase A; tested with the newest OpenTofu; the mirror snippet routes every provider of `tofu` through the remote | R-TF-001, R-TF-012 |
-| PKG-TF-003 State backend type | Deferred: the pipeline keeps its state in an `s3` bucket (Q-TF-19) | [Deferred](#deferred) |
 | PKG-TF-004 Module layout and deploy | Phase A as `PUT upload/modules/…` with a zip or tar.gz archive; the catalog's path `<version>.zip` is not offered | R-TF-004, Q-TF-6 |
 | PKG-TF-005 Module addresses | Phase A through a bound host; the repository key is never folded into the namespace | R-TF-002, R-TF-005, Q-TF-2 |
 | PKG-TF-006 Module source host override | Phase B as Quader's archive for every location it fetches (GitHub, HTTPS archives, Git over HTTPS), always on; no switch | R-TF-017, Q-TF-12, Q-TF-100 |
@@ -1653,7 +1652,6 @@ FULL.md; "Not offered" means Quader decided against it.
 | PKG-TF-015 Recalculate index | Phase A as the reindex of R-REPO-016 | R-TF-011 |
 | PKG-TF-016 Interactive login | Built: `terraform login` and `tofu login` through `login.v1` and the approval page | R-TF-002, R-TF-009, Q-TF-91 |
 | PKG-TF-017 Manually configured token | Phase A, `TF_TOKEN_<host>` and the `credentials` block | R-TF-009, R-TF-012 |
-| PKG-TF-018 to PKG-TF-022 State storage, locking, encryption, history, client configuration | Deferred with PKG-TF-003 | [Deferred](#deferred) |
 | PKG-TF-023 Companion CLI | Not offered: Quader has no companion CLI; `curl` publishes | Q-TF-18 |
 
 </details>
@@ -1683,7 +1681,6 @@ code by tests; the decision IDs below are reserved for those edits:
 
 | What | Why |
 |---|---|
-| A state backend (PKG-TF-003, PKG-TF-018 to PKG-TF-022) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader (Q-TF-19); a backend in Quader stays in FULL.md block D |
 | OpenTofu's `packages` and `use_registry_credentials` in the download answer | Optional; Terraform does not read them |
 | A binding made at run time in the administration | `host_roots` is Helm configuration today (R-EP-006); a second registry needs a values change and a rollout |
 | Testing the oldest supported OpenTofu (1.6) | Three client images bound the leg; the newest OpenTofu shares its OpenPGP library with Terraform 1.6 and later |
@@ -2002,12 +1999,12 @@ Status: **Decided by the owner on 2026-12-10** (the plan's question 1, his choic
 | (a) The CI system's own state (GitLab's `http` backend) | The project that runs the pipeline holds it | No infrastructure | GitLab only |
 | (b) The `s3` backend on a bucket of the installation's object store, `use_lockfile = true` (chosen) | A bucket next to Quader's, not inside Quader | Both clients support it ([Terraform](https://developer.hashicorp.com/terraform/language/backend/s3), [OpenTofu](https://opentofu.org/docs/language/settings/backends/s3/)); a broken Quader can still be repaired by the pipeline | Whether the Ceph object gateway honours `If-None-Match` for the lock file is not verified; the `kubernetes` backend is the fallback |
 | (c) The `kubernetes` backend | A Secret per state, a Lease as the lock | Runners in the cluster reach it | A Secret's size limit |
-| (d) A state backend in Quader (PKG-TF-003) | A repository type with locking, encryption, history | One product | 6 to 10 builder-days, and circular: a Quader that fails holds the state needed to repair it |
+| (d) A state backend in Quader | A repository type with locking, encryption, history | One product | 6 to 10 builder-days, and circular: a Quader that fails holds the state needed to repair it |
 
 **Choice:** (b). The provisioning pipeline's snippet ([terraform-provider.md](../terraform-provider.md) R-TFP-012) shows the backend
 block with the bucket as a placeholder.
 
-**Applied in the spec:** [Deferred](#deferred), the catalog coverage of PKG-TF-003, R-TFP-012.
+**Applied in the spec:** R-TFP-012.
 
 ### Q-TF-28 · An uploaded SHA256SUMS names every uploaded zip
 

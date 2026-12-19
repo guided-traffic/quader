@@ -656,52 +656,6 @@ Four read operations on a Puppet repository.
 
 Privilege: unspecified. Page size and paging parameters: unspecified.
 
-### API-035 · Source-control repository listing (tags, branches, refs)
-Priority: **P2**
-
-For source-control (VCS) repositories, which serve the content of hosted Git repositories
-(including GitHub releases and repositories nested in subgroups): list the tags or branches of
-a hosted source repository, or download its Git references file.
-
-| Operation | Inputs | Output | Errors |
-|---|---|---|---|
-| List tags | Repository key; owner (user or organization); source repository name. | Array of entries: name, commit ID, branch flag. | 401; 403; 500 |
-| List branches | As for tags. | As for tags. | 401; 403; 500 |
-| Download references file | As for tags. | The Git references document. | 401; 403; 500 |
-
-Behavior: also applies to source repositories nested in subgroups. Privilege: unspecified.
-
-### API-036 · Source-control snapshot archives
-Priority: **P2**
-
-Downloads a complete tag, branch, commit or release of a hosted source repository as one archive
-through a source-control remote repository.
-
-| Operation | Inputs | Notes |
-|---|---|---|
-| Tag archive | Repository key, owner, source repository, tag; archive format (tar.gz default, or zip). | A short form omits the source repository and uses the owner as repository. |
-| Branch archive | Repository key, owner, source repository, branch; archive format; optional property filter (e.g. `qa=approved`). | Short form as for tags. |
-| Commit archive | Repository key, owner, source repository, commit ID; archive format. | — |
-| Release archive | Repository key, owner, source repository, release name; archive format. | Release archives of GitHub releases. |
-| Subgroup tag / branch archive | As tag or branch, for a source repository nested in a subgroup (addressed through an extra path segment that marks archive references); optional property filter. | Whether these variants take an archive format is unspecified. |
-
-Output: the archive bytes. Errors: 401; 403; 404; 500. Privilege: unspecified.
-
-Behavior: the property filter makes the download conditional on matching properties. Open: tag
-downloads either accept the filter as branch downloads do or do not accept it; the spec decides.
-
-### API-037 · Single file from a source-control tag or branch
-Priority: **P2**
-
-Downloads one file from a tag or branch without fetching the whole snapshot.
-
-| Aspect | Detail |
-|---|---|
-| Inputs | Repository key, owner, source repository (or the short form without it), and a combined reference `<tag or branch>!<file path>`. Subgroup variants use the same extra path segment as the subgroup snapshot archives (API-036). |
-| Output | The file bytes. |
-| Errors | 401; 403; 404; 500. |
-| Privilege | Unspecified. |
-
 ### API-038 · Recalculate the index of other formats
 Priority: **P2**
 
@@ -941,10 +895,8 @@ federated repositories.
 Behavior:
 
 - Fields left out take the defaults of the repository class and format.
-- The format enumeration differs per class: local accepts 35 values, remote 33, virtual 30,
-  federated 31 (for example, a terraform state-backend format exists only for local repositories;
-  virtual repositories accept no Cargo, CocoaPods, Opkg or Vagrant). See REPO-006 in
-  [repositories.md](repositories.md).
+- The format enumeration differs per class (for example, virtual repositories accept no Cargo,
+  CocoaPods, Opkg or Vagrant). See REPO-006 in [repositories.md](repositories.md).
 - Assigning the repository to a project makes the environment list mandatory.
 - A local repository with a non-empty member list becomes federated while its class stays
   `local` in the document.

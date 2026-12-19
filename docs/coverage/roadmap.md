@@ -1568,7 +1568,7 @@ and gets no failure-mode guarantees.
 
 ## P2 breadth
 
-P2 covers the remaining 33 catalog formats, plus R-CI-022 and 892 P2 catalog entries
+P2 covers the remaining 30 catalog formats, plus R-CI-022 and 861 P2 catalog entries
 without a requirement. No milestone numbers yet. Within each family, the order is demand first, then
 closeness to the engines that will exist by then.
 
@@ -1577,10 +1577,10 @@ closeness to the engines that will exist by then.
 | 1 | Variants of P1 engines | Gradle (rest), Ivy, sbt, Eclipse P2 (remote only); NuGet v2 (OData); model-serving containers (OCI remote) | the P1 engine they extend | The smallest step each. NuGet v2 unlocks proxying of the Chocolatey community repository and the PowerShell Gallery, which per [beyond-baseline.md](../features/beyond-baseline.md) are v2 endpoints. |
 | 2 | Language registries with a per-package index | Cargo (sparse index), RubyGems, Terraform and OpenTofu registry with the provider network mirror, Composer, Conan, Conda, pub, Hex, Swift, CRAN, LuaRocks, Puppet, Chef, CocoaPods, Bower | the npm and PyPI patterns of document merge and file rewrite | Shaped like npm and PyPI. Ordered by expected demand. Bower comes last because its ecosystem is deprecated. |
 | 3 | Signed operating-system repositories | Debian, RPM, Alpine, Opkg | key custody for repository signing keys (sealed with R-ARCH-021's mechanism) and an index-regeneration job per repository | Debian and RPM come together because they share key custody. Debian has the most P2 entries of any format page (27). |
-| 4 | Large artifacts | Hugging Face models and datasets, Git LFS | upload sessions (R-STOR-011), streaming target P-9 | Both move multi-gigabyte objects. They reuse what F4 forced into existence. |
-| 5 | Proxy-only and IDE sources | version-control archives, editor extension marketplace proxy, JetBrains IDE plugins | the proxy engine with a host allowlist | Remote only. The JetBrains clients cannot authenticate (FMT-013), so R-AUTH-033 serves them only as the anonymous principal: both anonymous switches on, plus an anonymous `read` grant on exactly the repositories they use. Quader has no per-repository switch that bypasses authentication. |
+| 4 | Large artifacts | Hugging Face models and datasets | upload sessions (R-STOR-011), streaming target P-9 | They move multi-gigabyte objects. They reuse what F4 forced into existence. |
+| 5 | Proxy-only and IDE sources | editor extension marketplace proxy, JetBrains IDE plugins | the proxy engine with a host allowlist | Remote only. The JetBrains clients cannot authenticate (FMT-013), so R-AUTH-033 serves them only as the anonymous principal: both anonymous switches on, plus an anonymous `read` grant on exactly the repositories they use. Quader has no per-repository switch that bypasses authentication. |
 | 6 | AI agent formats | agent plugins, agent packages, agent skills | none | The protocols are young, and the format matrix marks agent skills as beta. Build them once a client protocol stabilizes. |
-| 7 | Remaining | Vagrant, Nix, Bazel modules, Terraform state backend | — | State files can hold secrets, and the backend needs locking semantics, so the state backend gets its own security review. |
+| 7 | Remaining | Vagrant, Nix, Bazel modules | — | — |
 
 P2 platform work, roughly in order:
 

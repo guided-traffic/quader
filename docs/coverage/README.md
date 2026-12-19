@@ -20,8 +20,8 @@ regenerated.
 | **Implemented** | in the evidence record on the branch `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)) | measured by the pipeline from passing tests that name requirements (Q-ROAD-4, Q-ARCH-811) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
 | P1 features covered by spec requirements | 81.9% (421 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 46.7% (1,011 of 2,167) | measured from `Covers:` lines |
-| Catalog features | 2,239 on 60 pages | measured from catalog headings |
+| In-scope features covered (MVP, P1, P2, Later) | 47.3% (1,011 of 2,136) | measured from `Covers:` lines |
+| Catalog features | 2,208 on 58 pages | measured from catalog headings |
 | Spec requirements | 1,932 on 40 pages (754 MVP, 841 P1, 336 P2, 1 Out of scope) | measured from spec headings |
 | Requirements covering no catalog feature | 804 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
@@ -53,10 +53,10 @@ see [Honesty notes](#honesty-notes).
 |---|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 |
 | **P1** | 514 | 421 | 93 | 81.9% | 70 |
-| **P2** | 884 | 191 | 693 | 21.6% | 13 |
+| **P2** | 853 | 191 | 662 | 22.4% | 13 |
 | **Later** | 374 | 4 | 370 | 1.1% | 0 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 |
-| **Total** | 2,239 | 1,011 | 1,228 | 45.2% | 478 |
+| **Total** | 2,208 | 1,011 | 1,197 | 45.8% | 478 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -92,15 +92,15 @@ Each page name links to that page's section of the checklist.
 | [Distribution and release lifecycle](checklist.md#distribution-and-release-lifecycle-dist) | 70 | 2 | 0 | 0 | 67 | 1 | 2 | 68 |
 | [Security scanning and curation](checklist.md#security-scanning-and-curation-sec) | 98 | 18 | 18 | 17 | 43 | 2 | 23 | 75 |
 | [UI inventory](checklist.md#ui-inventory-ui) | 61 | 33 | 14 | 8 | 3 | 3 | 47 | 14 |
-| [Content API operation catalog](checklist.md#content-api-operation-catalog-api) | 166 | 15 | 56 | 44 | 48 | 3 | 71 | 95 |
+| [Content API operation catalog](checklist.md#content-api-operation-catalog-api) | 163 | 15 | 56 | 41 | 48 | 3 | 71 | 92 |
 | [Operation catalog: administration API](checklist.md#operation-catalog-administration-api-admapi) | 114 | 34 | 23 | 23 | 28 | 6 | 54 | 60 |
 | [Package formats: matrix and cross-format behavior](checklist.md#package-formats-matrix-and-cross-format-behavior-fmt) | 14 | 8 | 3 | 1 | 1 | 1 | 9 | 5 |
 | [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 8 | 26 |
 
-Per-format pages (38 pages, 782 features, 395 specified):
+Per-format pages (36 pages, 754 features, 395 specified):
 
 <details>
-<summary>38 format pages</summary>
+<summary>36 format pages</summary>
 
 | Catalog page | Features | MVP | P1 | P2 | Later | Out of scope | Specified | Open |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -125,7 +125,6 @@ Per-format pages (38 pages, 782 features, 395 specified):
 | [Conda package format](checklist.md#conda-package-format-pkg-conda) | 15 | 0 | 0 | 15 | 0 | 0 | 15 | 0 |
 | [CRAN package format](checklist.md#cran-package-format-pkg-cran) | 16 | 0 | 0 | 16 | 0 | 0 | 0 | 16 |
 | [Debian package format](checklist.md#debian-package-format-pkg-deb) | 28 | 0 | 0 | 27 | 1 | 0 | 23 | 5 |
-| [Git LFS format](checklist.md#git-lfs-format-pkg-lfs) | 9 | 0 | 0 | 9 | 0 | 0 | 0 | 9 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](checklist.md#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | 24 | 0 | 4 | 19 | 1 | 0 | 3 | 21 |
 | [Hex package format (Elixir and Erlang)](checklist.md#hex-package-format-elixir-and-erlang-pkg-hex) | 18 | 0 | 0 | 18 | 0 | 0 | 0 | 18 |
 | [Hugging Face models and datasets](checklist.md#hugging-face-models-and-datasets-pkg-hf) | 18 | 0 | 0 | 15 | 3 | 0 | 15 | 3 |
@@ -137,9 +136,8 @@ Per-format pages (38 pages, 782 features, 395 specified):
 | [RPM package format](checklist.md#rpm-package-format-pkg-rpm) | 18 | 0 | 0 | 18 | 0 | 0 | 17 | 1 |
 | [RubyGems format](checklist.md#rubygems-format-pkg-gems) | 18 | 0 | 0 | 18 | 0 | 0 | 13 | 5 |
 | [Swift package format](checklist.md#swift-package-format-pkg-swift) | 18 | 0 | 0 | 18 | 0 | 0 | 0 | 18 |
-| [Terraform and OpenTofu formats](checklist.md#terraform-and-opentofu-formats-pkg-tf) | 23 | 0 | 0 | 23 | 0 | 0 | 15 | 8 |
+| [Terraform and OpenTofu formats](checklist.md#terraform-and-opentofu-formats-pkg-tf) | 17 | 0 | 0 | 17 | 0 | 0 | 15 | 2 |
 | [Vagrant box format](checklist.md#vagrant-box-format-pkg-vagrant) | 4 | 0 | 0 | 4 | 0 | 0 | 0 | 4 |
-| [VCS archive format](checklist.md#vcs-archive-format-pkg-vcs) | 13 | 0 | 0 | 13 | 0 | 0 | 0 | 13 |
 | [Machine-learning models and model-serving containers](checklist.md#machine-learning-models-and-model-serving-containers-pkg-ml) | 19 | 0 | 0 | 15 | 3 | 1 | 0 | 19 |
 | [AI agent assets and IDE extension formats](checklist.md#ai-agent-assets-and-ide-extension-formats-pkg-ai) | 37 | 0 | 0 | 18 | 16 | 3 | 0 | 37 |
 
@@ -199,7 +197,7 @@ Pages counted per audience:
 | **.NET team** | publishes and restores NuGet packages from workstations and GitLab CI | [formats/nuget.md](../features/formats/nuget.md), [formats/README.md](../features/formats/README.md), [repositories.md](../features/repositories.md), [remote-repositories.md](../features/remote-repositories.md), [artifacts.md](../features/artifacts.md), [search-and-query.md](../features/search-and-query.md), [builds-and-ci.md](../features/builds-and-ci.md), [identity-and-access.md](../features/identity-and-access.md), [authentication-providers.md](../features/authentication-providers.md), [access-tokens.md](../features/access-tokens.md), [oidc-ci-integration.md](../features/oidc-ci-integration.md), [ui-inventory.md](../features/ui-inventory.md) |
 | **platform/ops team** | runs Quader on Kubernetes and administers it | [ha-and-deployment.md](../features/ha-and-deployment.md), [operations-and-monitoring.md](../features/operations-and-monitoring.md), [storage-and-blobs.md](../features/storage-and-blobs.md), [retention-and-cleanup.md](../features/retention-and-cleanup.md), [repositories.md](../features/repositories.md), [remote-repositories.md](../features/remote-repositories.md), [identity-and-access.md](../features/identity-and-access.md), [authentication-providers.md](../features/authentication-providers.md), [access-tokens.md](../features/access-tokens.md), [oidc-ci-integration.md](../features/oidc-ci-integration.md), [api-admin-operations.md](../features/api-admin-operations.md), [events-and-extensibility.md](../features/events-and-extensibility.md), [ui-inventory.md](../features/ui-inventory.md) |
 
-Pages counted for no audience (41, 267 MVP and P1 entries): [Distribution and release lifecycle](checklist.md#distribution-and-release-lifecycle-dist), [Security scanning and curation](checklist.md#security-scanning-and-curation-sec), [Content API operation catalog](checklist.md#content-api-operation-catalog-api), [Docker image format](checklist.md#docker-image-format-pkg-docker), [OCI images and artifacts](checklist.md#oci-images-and-artifacts-pkg-oci), [Helm chart format](checklist.md#helm-chart-format-pkg-helm), [Maven package format](checklist.md#maven-package-format-pkg-maven), [PyPI package format](checklist.md#pypi-package-format-pkg-pypi), [Go modules format](checklist.md#go-modules-format-pkg-go), [Generic format](checklist.md#generic-format-pkg-generic), [Ansible collection format](checklist.md#ansible-collection-format-pkg-ansible), [Bazel modules package format](checklist.md#bazel-modules-package-format-pkg-bazel), [Gradle, Ivy, sbt and Eclipse P2 formats](checklist.md#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm), [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond); plus 27 pages without MVP or P1 entries.
+Pages counted for no audience (39, 267 MVP and P1 entries): [Distribution and release lifecycle](checklist.md#distribution-and-release-lifecycle-dist), [Security scanning and curation](checklist.md#security-scanning-and-curation-sec), [Content API operation catalog](checklist.md#content-api-operation-catalog-api), [Docker image format](checklist.md#docker-image-format-pkg-docker), [OCI images and artifacts](checklist.md#oci-images-and-artifacts-pkg-oci), [Helm chart format](checklist.md#helm-chart-format-pkg-helm), [Maven package format](checklist.md#maven-package-format-pkg-maven), [PyPI package format](checklist.md#pypi-package-format-pkg-pypi), [Go modules format](checklist.md#go-modules-format-pkg-go), [Generic format](checklist.md#generic-format-pkg-generic), [Ansible collection format](checklist.md#ansible-collection-format-pkg-ansible), [Bazel modules package format](checklist.md#bazel-modules-package-format-pkg-bazel), [Gradle, Ivy, sbt and Eclipse P2 formats](checklist.md#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm), [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond); plus 25 pages without MVP or P1 entries.
 <!-- coverage-gen:end audiences -->
 
 What the open entries are, on 2026-10-29:

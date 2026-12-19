@@ -72,7 +72,6 @@ repositories.
 | Conda | yes | yes | yes | yes | `conda` | P2 | [conda.md](conda.md) |
 | CRAN | yes | yes | yes | yes | R (`install.packages`) | P2 | [cran.md](cran.md) |
 | Debian | yes | yes | yes | yes | APT | P2 | [debian.md](debian.md) |
-| Git LFS | yes | yes | yes | yes | Git LFS client | P2 | [git-lfs.md](git-lfs.md) |
 | Gradle | yes | yes | yes | yes | Gradle | P2 | [jvm-other.md](jvm-other.md) |
 | Ivy | yes | yes | yes | yes | Apache Ivy | P2 | [jvm-other.md](jvm-other.md) |
 | sbt | yes | yes | yes | yes | sbt | P2 | [jvm-other.md](jvm-other.md) |
@@ -88,9 +87,7 @@ repositories.
 | RubyGems | yes | yes | yes | yes | `gem`, Bundler | P2 | [rubygems.md](rubygems.md) |
 | Swift | yes | yes | yes | rule | Swift Package Manager | P2 | [swift.md](swift.md) |
 | Terraform/OpenTofu registry (modules, providers) | yes | yes | yes | rule | Terraform CLI, OpenTofu CLI | P2 | [terraform.md](terraform.md) |
-| Terraform state backend | yes | no | no | no (excluded by default, FMT-004) | Terraform CLI, OpenTofu CLI | P2 | [terraform.md](terraform.md) |
 | Vagrant | yes | no | no | yes | `vagrant` | P2 | [vagrant.md](vagrant.md) |
-| Version-control archives | no | yes | no | n/a | any HTTP client | P2 | [vcs.md](vcs.md) |
 | Model-serving containers (NVIDIA NIM) | no | yes | no | n/a | Docker | P2 | [ml-models.md](ml-models.md) |
 | AI editor extensions (VS Code marketplace proxy) | no | yes | no | n/a | VS Code, Cursor, Kiro, Devin (formerly Windsurf) | P2 | [ai-and-ide.md](ai-and-ide.md) |
 | JetBrains IDE plugins | no | yes | no | n/a | JetBrains IDEs | P2 | [ai-and-ide.md](ai-and-ide.md) |
@@ -172,7 +169,7 @@ the same endpoint; no repository setting selects a client. The client matters in
 | Helm (index-based) | Helm | Separate format from charts on OCI. |
 | Helm charts on OCI | Helm | Same registry surface as Docker and OCI. |
 | Dart/Flutter pub | Dart CLI, Flutter CLI | |
-| Terraform/OpenTofu | Terraform CLI, OpenTofu CLI | Registry (modules, providers) and state backend are two formats. |
+| Terraform/OpenTofu | Terraform CLI, OpenTofu CLI | Modules and providers. |
 | Puppet | `puppet`, r10k, librarian-puppet | |
 | Chef | `knife`, Berkshelf | |
 | RubyGems | `gem`, Bundler | Bundler's compact index is supported once it is switched on system-wide (see [rubygems.md](rubygems.md)). |
@@ -301,7 +298,7 @@ repository type.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| Formats excluded from federation | System-level, comma-separated list of format identifiers for which federated repositories cannot be created | the Terraform state backend format |
+| Formats excluded from federation | System-level, comma-separated list of format identifiers for which federated repositories cannot be created | empty |
 
 - UI location: the format is chosen on the federated repository form. Whether excluded formats are
   hidden there or rejected on save is unspecified.
@@ -528,7 +525,6 @@ target path:
 | Debian | distribution, component, architecture | Given as properties on the deploy path or as fields of the UI's "deploy as Debian artifact" option. A key may repeat to assign several values (for example several architectures). An architecture value meaning "all" places the package in an architecture-independent layout. |
 | Vagrant | box name, box provider, box version | All three are mandatory properties on the deploy path. Further properties are optional. The file may sit anywhere in the repository. |
 | PyPI | name, version | Required as properties when a package is uploaded through the UI or a plain HTTP deploy instead of a PyPI client. Indexing tries to extract them from the file, which works only for the readable archive types (FMT-008). |
-| Git LFS | — | The UI option "deploy as Git LFS artifact" computes the target path. |
 | CRAN | — | The UI computes the target path from the uploaded file. Changing it by hand can prevent metadata calculation, leaving the package unindexed. |
 | Alpine Linux | — | Packages must be deployed under a branch/repository/architecture folder structure, or they are not indexed. |
 | Hex | — | Local repositories accept packages only under their tarballs folder. |
@@ -709,7 +705,7 @@ an opt-in asynchronous mode, as the table lists, or is always asynchronous; the 
 pub the recalculation is asynchronous, yet the operation still takes an asynchronous flag.
 
 No recalculation operation is specified for the other formats (among them Docker, OCI, Go,
-Composer, Chef, Puppet, Vagrant, Hex, Hugging Face, Nix, Git LFS, generic).
+Composer, Chef, Puppet, Vagrant, Hex, Hugging Face, Nix, generic).
 
 </details>
 
@@ -829,7 +825,7 @@ Interactions: FMT-001, FMT-010, FMT-012, the per-format pages linked above.
 - The class-by-format support differs between the client-support table and the API's per-class
   sets (FMT-001, REPO-006). Pick one authoritative set and reject other combinations at creation.
 - Federation follows "all formats except an exclusion list" in one place and an explicit set in
-  another. The Terraform state backend is the only default exclusion.
+  another.
 - Client version floors are protocol cliffs, not cosmetic. Examples: npm 9 drops the legacy Basic
   property, Cargo needs 1.68 for a stable sparse index, Helm needs 3.8 for OCI, Swift needs 5.9 for
   registry publishing, and Hugging Face clients below 0.30 cannot read files uploaded through Xet.

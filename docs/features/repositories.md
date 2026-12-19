@@ -148,7 +148,6 @@ and NuGet and inherits each other format's priority from that page.
 | Debian | yes | yes | yes |
 | Docker | yes | yes | yes |
 | Generic | yes | yes | yes |
-| Git LFS | yes | yes | yes |
 | Go modules | yes | yes | yes |
 | Gradle | yes | yes | yes |
 | Helm charts | yes | yes | yes |
@@ -170,24 +169,21 @@ and NuGet and inherits each other format's priority from that page.
 | sbt | yes | yes | yes |
 | Swift | yes | yes | yes |
 | Terraform/OpenTofu registry | yes | yes | yes |
-| Terraform state backend | yes | no | no |
 | Vagrant | yes | no | no |
-| Version-control archives (VCS) | no | yes | no |
 
 </details>
 
 - The API accepts a separate format set per class. It agrees with the table on most rows: the
-  remote set lacks the Terraform state backend and Vagrant; the virtual set lacks Cargo, Opkg, the
-  Terraform state backend and Vagrant; the federated set is its own subset.
+  remote set lacks Vagrant; the virtual set lacks Cargo, Opkg and Vagrant; the federated set is its
+  own subset.
 - The API distinguishes two Helm format values, classic Helm chart repositories and Helm charts
   stored as OCI artifacts, for every class; the table has a single Helm row. The naming limits of
   REPO-004 treat the OCI variant as a container format.
 - Open, for the spec to decide, where the API sets and the table disagree: the API's virtual set
   also omits CocoaPods, although the table lists CocoaPods virtual repositories; no API set lists
-  Eclipse P2, LuaRocks, JetBrains plugins, version-control archives or the AI formats, although
-  the table lists them (P2 as remote and virtual, LuaRocks for all three classes, JetBrains
-  plugins, version-control archives and AI editor extensions as remote, the AI agent formats as
-  local); Bazel modules are either accepted for no class at all or for local, virtual and
+  Eclipse P2, LuaRocks, JetBrains plugins or the AI formats, although the table lists them (P2 as
+  remote and virtual, LuaRocks for all three classes, JetBrains plugins and AI editor extensions
+  as remote, the AI agent formats as local); Bazel modules are either accepted for no class at all or for local, virtual and
   federated but not remote repositories, the exact opposite of the table.
 - The repository listing's format filter (REPO-057) has yet another value set: it includes P2
   and a separate YUM value but omits npm, OCI, Alpine, Conda, Ansible and Hugging Face. Treat
@@ -446,8 +442,8 @@ Priority: **P1**
 | Disable resolution | When on, the system skips this repository when resolving artifacts, and the repository accepts neither downloads nor deployments. | off |
 
 - A local repository with this setting on is listed as inactive (REPO-007).
-- Not offered for these formats: Hugging Face models, Debian, Terraform registry, Terraform state
-  backend, Chef, Git LFS, Puppet, Vagrant.
+- Not offered for these formats: Hugging Face models, Debian, Terraform registry, Chef, Puppet,
+  Vagrant.
 - The same setting exists on remote and federated repositories; for remote repositories see
   [remote-repositories.md](remote-repositories.md).
 
@@ -467,11 +463,10 @@ Priority: **P1**
 - Docker: priority resolution requires the virtual repository's "resolve tags by latest
   timestamp" setting to be on (REPO-043).
 - Supported formats, open between two candidate sets (the spec decides):
-  - Per the repository form: not offered for Cargo, Chef, Debian, Git LFS, Ivy, NuGet, Opkg, pub,
-    Puppet, Swift, Terraform, Vagrant and Hugging Face models.
-  - Per the configuration schema: applies to all formats except CocoaPods, Git LFS, NuGet v2
-    (OData), Opkg, Cargo, Vagrant and version-control archives (for federated repositories also
-    RPM).
+  - Per the repository form: not offered for Cargo, Chef, Debian, Ivy, NuGet, Opkg, pub, Puppet,
+    Swift, Terraform, Vagrant and Hugging Face models.
+  - Per the configuration schema: applies to all formats except CocoaPods, NuGet v2 (OData), Opkg,
+    Cargo and Vagrant (for federated repositories also RPM).
   - Whether NuGet v3 supports the setting is therefore open.
 
 Interactions: virtual resolution order REPO-035; metadata merge REPO-037.
@@ -502,10 +497,9 @@ Priority: **MVP**
 | Scanner indexing | Content of the repository is indexed by the vulnerability and license scanner. | off |
 
 - Formats that can be indexed: Alpine, Bower, Cargo, Composer, Conan, Conda, CRAN, Debian,
-  Docker, RubyGems, generic, Go, Gradle, Hugging Face, Ivy, Maven, npm, NuGet, PyPI, RPM, sbt,
-  Terraform state backend.
-- Formats that cannot: Chef, CocoaPods, Git LFS, Helm, Opkg, pub, Puppet, Swift, Terraform
-  registry, Vagrant.
+  Docker, RubyGems, generic, Go, Gradle, Hugging Face, Ivy, Maven, npm, NuGet, PyPI, RPM, sbt.
+- Formats that cannot: Chef, CocoaPods, Helm, Opkg, pub, Puppet, Swift, Terraform registry,
+  Vagrant.
 - Exists on local, remote and federated repositories. The configuration also carries a
   retention period for scan data next to this setting (example: 90); its unit and meaning are
   unspecified.
@@ -702,7 +696,6 @@ Each row's real priority follows the priority of its format in
 | RPM | File-list indexing | Also produces the `filelists.xml` metadata. | off |
 | RPM | Group file names | Comma-separated list of YUM group files; each `repodata` directory holds at most one group file, several groups are tags inside it. | none |
 | Terraform registry | Registry type | Module or provider; selects the matching layout. | unspecified |
-| Terraform state backend (inferred) | State encryption | Stored states are encrypted. The configuration schema lists this switch on every local repository without naming its format; the state backend is the only format that stores states. | on |
 
 </details>
 

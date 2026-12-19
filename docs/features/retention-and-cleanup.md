@@ -285,7 +285,6 @@ cell says unspecified.
 | sbt | `.pom`, `.xml` | yes | yes |
 | Swift | unspecified | yes | yes |
 | Terraform | `.zip` | yes | yes |
-| Terraform state backend | `.json` | yes | yes |
 | Vagrant | unspecified | yes | yes |
 
 </details>
@@ -1058,7 +1057,7 @@ Without any policy, a repository can cap how many variants of one thing it keeps
 
 | Setting | Formats | Effect | Default |
 |---|---|---|---|
-| Maximum unique snapshots | Maven, Gradle, Ivy, sbt and NuGet local repositories; also in the Maven-family and VCS remote forms and the federated forms | Caps the unique snapshots kept per artifact; the oldest snapshots beyond the cap are removed. At least 2 must be kept to avoid concurrency issues. | 0 or blank: no limit, nothing removed |
+| Maximum unique snapshots | Maven, Gradle, Ivy, sbt and NuGet local repositories; also in the Maven-family remote forms and the federated forms | Caps the unique snapshots kept per artifact; the oldest snapshots beyond the cap are removed. At least 2 must be kept to avoid concurrency issues. | 0 or blank: no limit, nothing removed |
 | Maximum unique tags | Docker, OCI and Helm OCI local repositories (also in the federated form) | Caps the unique tag names kept per image; first in, first out: pushing a new tag name beyond the cap removes the oldest tag together with all its kept revisions. The `latest` tag gets no exemption. | 0 or blank: no limit |
 | Tag revision retention | Docker, OCI and Helm OCI local repositories | Number of revisions of the same tag name to keep when a tag is overwritten. Older revisions stay under a name derived from their digest; beyond the limit the oldest revision is removed (first in, first out). | 1: overwritten revisions are not kept |
 

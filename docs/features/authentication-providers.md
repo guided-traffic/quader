@@ -987,7 +987,7 @@ Requires profile access (AUTHN-006) for externally created users.
 Priority: **P2**
 
 Users register SSH public keys (RSA) on their profile to authenticate over SSH. SSH authentication
-is supported for the Git LFS client and for a companion CLI; when that CLI drives Maven, Gradle,
+is supported for a companion CLI; when that CLI drives Maven, Gradle,
 npm, Docker, Go or NuGet, or issues raw HTTP calls on the user's behalf, SSH keys cannot be used.
 
 - Several keys per user: after unlocking, *add new SSH key* takes an alias and the public key; each

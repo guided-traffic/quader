@@ -1013,7 +1013,7 @@ Interactions: [distribution-and-lifecycle.md](distribution-and-lifecycle.md).
 ### IAM-050 · SSH authentication
 Priority: **P2**
 
-Clients that speak SSH (Git LFS and the companion CLI) can authenticate with RSA key pairs.
+Clients that speak SSH (the companion CLI) can authenticate with RSA key pairs.
 
 | Server setting | Meaning | Default |
 |---|---|---|

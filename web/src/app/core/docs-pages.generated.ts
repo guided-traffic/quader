@@ -153,7 +153,6 @@ export interface DocPages {
     | 'a-virtual-repository-one-address-for-a-teams-modules-and-providers'
     | 'configure-the-client'
     | 'install-and-publish'
-    | 'not-available'
     | 'the-signing-key';
   'formats/terraform-module-sources': 'give-the-remote-its-keys' | 'where-a-module-comes-from';
   'formats/hugging-face':

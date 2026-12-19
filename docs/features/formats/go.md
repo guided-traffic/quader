@@ -253,8 +253,7 @@ Requirements and behavior:
   in [../remote-repositories.md](../remote-repositories.md)). Anonymous access to platforms is
   subject to their rate limits.
 - The remote works only through a virtual repository (PKG-GO-003); per-platform setup is in
-  PKG-GO-010 to PKG-GO-013. Plain version-control archive repositories, which share the provider
-  idea but not the GOPROXY protocol, are a separate format (PKG-VCS-001 in [vcs.md](vcs.md)).
+  PKG-GO-010 to PKG-GO-013.
 - How the system builds module zips, `.info` time stamps and version lists from the platform
   (clone, archive download or platform API) is unspecified. A compatible implementation must
   produce zips whose file set matches what the `go` command itself would produce from the same

@@ -58,7 +58,7 @@ modules from a Quader repository. Specified and planned on 2026-12-10 and built 
   grant; remotes of registry.terraform.io and registry.opentofu.org (providers through the network mirror, each version verified;
   modules, a GitHub source kept as a stored archive); virtual repositories over local and remote members. Evidence: the e2e set
   `terraform` (Terraform 1.5.7, the newest Terraform and the newest OpenTofu), the integration areas `terraformlocal`, `terraformremote`
-  and `terraformvirtual`. The pipeline's state lives in an `s3` bucket beside Quader; a state backend in Quader stays in block D.
+  and `terraformvirtual`. The pipeline's state lives in an `s3` bucket beside Quader.
 
 ## L · Local LLM models (first after the beta features)
 
@@ -306,8 +306,6 @@ all four columns green.
 | Alpine Linux and OpenWrt (apk) | 🟡 [formats/alpine.md](../spec/formats/alpine.md), [apk-plan.md](plans/apk-plan.md) | ⚪ | ⚪ | ⚪ |
 | Opkg (Yocto's ipk feeds; OpenWrt moved to apk with 25.12, so the owner's list of 2026-12-17 took Cargo in its place) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Hugging Face datasets (the Hub API of [block L](#l--local-llm-models-first-after-the-beta-features), repository type `dataset`) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Git LFS | ⚪ | ⚪ | ⚪ | ⚪ |
-| Version-control archives (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | VS Code compatible extension galleries: VS Code, Cursor, Kiro, Windsurf / Devin (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | JetBrains IDE plugins (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | AI agent plugins (Claude Code, Cursor, Codex, VS Code) | ⚪ | ⚪ | ⚪ | ⚪ |
@@ -316,7 +314,6 @@ all four columns green.
 | Vagrant | ⚪ | ⚪ | ⚪ | ⚪ |
 | Nix | ⚪ | ⚪ | ⚪ | ⚪ |
 | Bazel modules | ⚪ | ⚪ | ⚪ | ⚪ |
-| Terraform state backend | ⚪ | ⚪ | ⚪ | ⚪ |
 
 - Debian / APT: built — local, remote (`pullThrough` and `mirror`) and virtual repositories; uploads with suites and components;
   indexes built by a job as signed snapshots served by hash; a signing key per repository with co-signing rotation, imported keys and a

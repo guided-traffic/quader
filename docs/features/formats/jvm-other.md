@@ -41,7 +41,7 @@ Differences between the four:
 | Lead file for package retention (RET-009) | `.pom` | `.pom` | not listed | `.pom`, `.xml` |
 | Federated repositories | yes | yes | yes | yes |
 
-- Federation supports every format except a Terraform state backend; the federated form has a
+- Federation supports every format not on its exclusion list; the federated form has a
   Maven/Gradle/Ivy/sbt section with the shared settings (see
   [../replication-and-federation.md](../replication-and-federation.md)).
 - Open: the signing key pair applies either to all four, as the UI shows it, or to Maven only, as

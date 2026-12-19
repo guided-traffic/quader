@@ -28,7 +28,7 @@ repositories (REPO-006 in [../repositories.md](../repositories.md)).
 
 Open: federation for Cargo is either unsupported, with a client-side workaround
 (PKG-CARGO-013), or supported: the index-migration rule names federated Cargo repositories,
-federation excludes only one format (the Terraform state backend), and the federated form has
+federation's default exclusion list is empty, and the federated form has
 Cargo-specific fields (PKG-CARGO-003, PKG-CARGO-005). The spec decides. A reading consistent
 with both: federated Cargo repositories can be created and mirror content, but a crate published
 on one member keeps that member's index URL, so consumers of other members need source

@@ -48,7 +48,7 @@ Shared settings that do not apply to Swift, per repository class:
 | Scanner indexing (REPO-021) | Local repositories; open for remote repositories, probably excluded there as well |
 
 Federation is open: either Swift repositories can be federated, since federation admits every
-format except the Terraform state backend (REPL-026 in
+format not on its exclusion list (REPL-026 in
 [../replication-and-federation.md](../replication-and-federation.md)), or they cannot, since the
 repository configuration leaves Swift out of its list of federated formats; the spec decides.
 

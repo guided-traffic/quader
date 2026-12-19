@@ -50,8 +50,8 @@ Rules that hold for every remote repository:
   repository has no permissions of its own; access through it uses the permissions on its member
   remote and local repositories (see [identity-and-access.md](identity-and-access.md)).
 - The package type is chosen at creation and never changes. The set of package types that can be
-  remote differs from the local set (for example, there is no remote repository for a Terraform
-  state backend or for Vagrant boxes); the matrix lives in [formats/README.md](formats/README.md).
+  remote differs from the local set (for example, there is no remote repository for Vagrant
+  boxes); the matrix lives in [formats/README.md](formats/README.md).
 - Two kinds exist: an *external* remote repository points at an upstream URL; an *internal* remote
   repository points at a repository shared from another project on the same instance (RMT-047). A
   remote repository whose upstream is another instance of the same kind of system can be marked as
@@ -576,7 +576,7 @@ Before caching an item the system normally sends a HEAD request to the upstream,
 |---|---|---|
 | Bypass HEAD requests | Skip the HEAD request and fetch with GET directly, for upstreams that reject HEAD but allow downloads | off; set automatically for Terraform remotes created for `registry.terraform.io`, `registry.opentofu.org` or `tf.app.wiz.io` |
 
-Limits: not supported for CocoaPods and VCS remote repositories.
+Limits: not supported for CocoaPods remote repositories.
 
 UI: advanced tab, other settings.
 
@@ -793,7 +793,7 @@ Priority: **P1**
 | Maximum unique snapshots | Upper bound on stored unique snapshots of one artifact; the oldest is removed when exceeded | 0 (no limit) |
 | Suppress POM consistency checks | Accept POMs whose coordinates do not match their path (normally refused with 409) | off |
 
-Applies to Maven-family and (for unique snapshots) VCS remotes; see the format pages.
+Applies to Maven-family remotes; see the format pages.
 
 UI: basic tab of Maven-family remote repositories.
 
@@ -807,7 +807,7 @@ Priority: **P1**
 Effect: when a priority member has the package, metadata from the other members is not merged in,
 so a same-named package in a public remote does not mix into the result.
 
-Limits: CocoaPods, Git LFS, Opkg, Cargo, Vagrant and VCS are excluded. Open: either Chef and
+Limits: CocoaPods, Opkg, Cargo and Vagrant are excluded. Open: either Chef and
 Debian are excluded as well, or NuGet v2 is; the spec decides. For Docker it requires the Docker
 option that resolves tags by timestamp.
 

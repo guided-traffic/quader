@@ -84,8 +84,6 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Bower | `bower` | 🗓️ later |
 | Opkg | `opkg` | 🗓️ later |
 | Hugging Face datasets | `datasets`, `huggingface_hub` | 🗓️ later |
-| Git LFS | `git lfs` | 🗓️ later |
-| Version-control archives | – | 🗓️ later |
 | VS Code compatible extension galleries | VS Code, Cursor, Kiro, Windsurf | 🗓️ later |
 | JetBrains IDE plugins | JetBrains IDEs | 🗓️ later |
 | AI agent plugins | Claude Code, Cursor, Codex, VS Code | 🗓️ later |
@@ -94,7 +92,6 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Vagrant | `vagrant` | 🗓️ later |
 | Nix | `nix` | 🗓️ later |
 | Bazel modules | `bazel` | 🗓️ later |
-| Terraform state backend | `terraform`, `tofu` | 🗓️ later |
 
 ## 🚀 Install with Helm
 

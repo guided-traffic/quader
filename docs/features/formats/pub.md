@@ -42,7 +42,7 @@ Shared settings excluded for pub, per repository class:
 | CDN download redirect (REPO-020) | Local and remote repositories |
 | Scanner indexing (REPO-021) | Local repositories; most likely remote repositories too (unspecified) |
 
-Federation: open. Either every format except the Terraform state backend can be federated, pub
+Federation: open. Either every format not on the exclusion list can be federated, pub
 included (REPL-026 in [../replication-and-federation.md](../replication-and-federation.md)), or pub
 is not a federated format; the spec decides.
 

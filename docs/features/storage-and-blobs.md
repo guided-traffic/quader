@@ -777,7 +777,7 @@ Resolution rules:
 
 Formats for which redirects are supported: Docker, Helm and Helm OCI, Maven and Gradle,
 npm, PyPI, Go, RPM, Debian (from client version 9 on), Composer, Conan, CRAN,
-Bower, Vagrant, Git LFS, Hugging Face and generic repositories. With curl, wget and Gradle the
+Bower, Vagrant, Hugging Face and generic repositories. With curl, wget and Gradle the
 client version must be one that follows such redirects (minimum versions unspecified).
 
 Signed URL content: the object's address in the bucket (prefix, checksum folder, checksum) plus a

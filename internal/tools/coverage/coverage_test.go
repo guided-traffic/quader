@@ -115,7 +115,7 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {884, 191},
+		prioP2:    {853, 191},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -134,14 +134,14 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		}
 	})
 	t.Run("E0.8 catalog totals", func(t *testing.T) {
-		if got := len(m.Features); got != 2239 {
-			t.Errorf("catalog entries: got %d, want 2239", got)
+		if got := len(m.Features); got != 2208 {
+			t.Errorf("catalog entries: got %d, want 2208", got)
 		}
 		if got := m.countSpecified(m.Features); got != 1011 {
 			t.Errorf("listed entries: got %d, want 1011", got)
 		}
-		if got := m.countOpen(m.Features); got != 1228 {
-			t.Errorf("not listed entries: got %d, want 1228", got)
+		if got := m.countOpen(m.Features); got != 1197 {
+			t.Errorf("not listed entries: got %d, want 1197", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {

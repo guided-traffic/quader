@@ -563,7 +563,6 @@ Priority: **Later**
 | Format | Federation support |
 |---|---|
 | All formats in general (Maven, npm, NuGet, Docker/OCI, PyPI, Go, Helm, generic, Conan, RPM, Debian, Terraform registry, build information, …) | Supported |
-| Terraform state backend | Excluded by a configurable exclusion list whose default contains only this format |
 | Cargo | Federation (and virtual repositories) not supported without a workaround (workaround unspecified here) |
 | Machine-learning model repositories | Cannot be federated with repositories using the older model-hub layout; layouts are incompatible |
 | NuGet | All members must use the same NuGet layout variant |

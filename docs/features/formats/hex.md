@@ -40,8 +40,8 @@ location: administration, repositories, create repository, then the class and th
 the RSA key pair (UI-031 in [../ui-inventory.md](../ui-inventory.md)). The class-support table
 (REPO-006 in [../repositories.md](../repositories.md)) does not list Hex; this page covers all three
 classes. Scanner indexing (REPO-021) is unspecified for Hex. Federation is open: either Hex
-repositories can be federated, since federation admits every format except the Terraform state
-backend (REPL-026 in [../replication-and-federation.md](../replication-and-federation.md)), or
+repositories can be federated, since federation admits every format not on its exclusion list
+(REPL-026 in [../replication-and-federation.md](../replication-and-federation.md)), or
 they cannot, since none of the format lists of the repository configuration names Hex; the spec
 decides.
 

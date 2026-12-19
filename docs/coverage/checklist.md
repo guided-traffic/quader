@@ -15,14 +15,14 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 1,011 specified, 1,228 open. 1,932 spec
+**Totals.** 2,208 catalog features on 58 pages: 1,011 specified, 1,197 open. 1,932 spec
 requirements: 1,128 cover catalog features, 804 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
 
 <details>
-<summary>60 catalog pages</summary>
+<summary>58 catalog pages</summary>
 
 | Catalog page | Prefix | Features | MVP specified | Specified | Open |
 |---|---|---:|---:|---:|---:|
@@ -44,7 +44,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Distribution and release lifecycle](#distribution-and-release-lifecycle-dist) | `DIST` | 70 | 2 of 2 | 2 | 68 |
 | [Security scanning and curation](#security-scanning-and-curation-sec) | `SEC` | 98 | 18 of 18 | 23 | 75 |
 | [UI inventory](#ui-inventory-ui) | `UI` | 61 | 33 of 33 | 47 | 14 |
-| [Content API operation catalog](#content-api-operation-catalog-api) | `API` | 166 | 15 of 15 | 71 | 95 |
+| [Content API operation catalog](#content-api-operation-catalog-api) | `API` | 163 | 15 of 15 | 71 | 92 |
 | [Operation catalog: administration API](#operation-catalog-administration-api-admapi) | `ADMAPI` | 114 | 34 of 34 | 54 | 60 |
 | [Package formats: matrix and cross-format behavior](#package-formats-matrix-and-cross-format-behavior-fmt) | `FMT` | 14 | 8 of 8 | 9 | 5 |
 | [npm package format](#npm-package-format-pkg-npm) | `PKG-NPM` | 62 | 37 of 37 | 54 | 8 |
@@ -68,7 +68,6 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Conda package format](#conda-package-format-pkg-conda) | `PKG-CONDA` | 15 | – | 15 | 0 |
 | [CRAN package format](#cran-package-format-pkg-cran) | `PKG-CRAN` | 16 | – | 0 | 16 |
 | [Debian package format](#debian-package-format-pkg-deb) | `PKG-DEB` | 28 | – | 23 | 5 |
-| [Git LFS format](#git-lfs-format-pkg-lfs) | `PKG-LFS` | 9 | – | 0 | 9 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | `PKG-JVM` | 24 | – | 3 | 21 |
 | [Hex package format (Elixir and Erlang)](#hex-package-format-elixir-and-erlang-pkg-hex) | `PKG-HEX` | 18 | – | 0 | 18 |
 | [Hugging Face models and datasets](#hugging-face-models-and-datasets-pkg-hf) | `PKG-HF` | 18 | – | 15 | 3 |
@@ -80,9 +79,8 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [RPM package format](#rpm-package-format-pkg-rpm) | `PKG-RPM` | 18 | – | 17 | 1 |
 | [RubyGems format](#rubygems-format-pkg-gems) | `PKG-GEMS` | 18 | – | 13 | 5 |
 | [Swift package format](#swift-package-format-pkg-swift) | `PKG-SWIFT` | 18 | – | 0 | 18 |
-| [Terraform and OpenTofu formats](#terraform-and-opentofu-formats-pkg-tf) | `PKG-TF` | 23 | – | 15 | 8 |
+| [Terraform and OpenTofu formats](#terraform-and-opentofu-formats-pkg-tf) | `PKG-TF` | 17 | – | 15 | 2 |
 | [Vagrant box format](#vagrant-box-format-pkg-vagrant) | `PKG-VAGRANT` | 4 | – | 0 | 4 |
-| [VCS archive format](#vcs-archive-format-pkg-vcs) | `PKG-VCS` | 13 | – | 0 | 13 |
 | [Machine-learning models and model-serving containers](#machine-learning-models-and-model-serving-containers-pkg-ml) | `PKG-ML` | 19 | – | 0 | 19 |
 | [AI agent assets and IDE extension formats](#ai-agent-assets-and-ide-extension-formats-pkg-ai) | `PKG-AI` | 37 | – | 0 | 37 |
 | [Beyond the baseline: further formats and capabilities](#beyond-the-baseline-further-formats-and-capabilities-beyond) | `BEYOND` | 34 | 1 of 1 | 8 | 26 |
@@ -1436,10 +1434,10 @@ Catalog page: [ui-inventory.md](../features/ui-inventory.md) · specified by pri
 
 ## Content API operation catalog (API)
 
-Catalog page: [api-content-operations.md](../features/api-content-operations.md) · specified by priority: MVP 15 of 15 · P1 56 of 56 · P2 0 of 44 · Later 0 of 48 · Out of scope 0 of 3
+Catalog page: [api-content-operations.md](../features/api-content-operations.md) · specified by priority: MVP 15 of 15 · P1 56 of 56 · P2 0 of 41 · Later 0 of 48 · Out of scope 0 of 3
 
 <details>
-<summary>166 features: 71 specified, 95 open</summary>
+<summary>163 features: 71 specified, 92 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -1477,9 +1475,6 @@ Catalog page: [api-content-operations.md](../features/api-content-operations.md)
 | API-032 | Recalculate the storage summary | P1 | specified | [R-API-040](../spec/api-and-ui.md), [R-OPS-023](../spec/operations-and-observability.md) |
 | API-033 | Application metrics in OpenMetrics format | P1 | specified | [R-API-038](../spec/api-and-ui.md), [R-OPS-006](../spec/operations-and-observability.md) |
 | API-034 | Puppet module and release listing | P2 | open | – |
-| API-035 | Source-control repository listing (tags, branches, refs) | P2 | open | – |
-| API-036 | Source-control snapshot archives | P2 | open | – |
-| API-037 | Single file from a source-control tag or branch | P2 | open | – |
 | API-038 | Recalculate the index of other formats | P2 | open | – |
 | API-039 | Recalculate RPM (YUM) metadata | P2 | open | – |
 | API-040 | Recalculate NuGet metadata | P1 | specified | [R-API-024](../spec/api-and-ui.md), [R-NUGET-025](../spec/formats/nuget.md) |
@@ -2442,22 +2437,6 @@ Catalog page: [formats/debian.md](../features/formats/debian.md) · specified by
 
 </details>
 
-## Git LFS format (PKG-LFS)
-
-Catalog page: [formats/git-lfs.md](../features/formats/git-lfs.md) · specified by priority: P2 0 of 9
-
-| ID | Feature | Priority | Status | Covered by |
-|---|---|---|---|---|
-| PKG-LFS-001 | Git LFS repositories in all three repository classes | P2 | open | – |
-| PKG-LFS-002 | LFS endpoint of a repository | P2 | open | – |
-| PKG-LFS-003 | Batch API | P2 | open | – |
-| PKG-LFS-004 | Object upload, download and verification (basic transfer adapter) | P2 | open | – |
-| PKG-LFS-005 | Object storage layout and metadata | P2 | open | – |
-| PKG-LFS-006 | Deploy an LFS object through the UI | P2 | open | – |
-| PKG-LFS-007 | File locking | P2 | open | – |
-| PKG-LFS-008 | Client authentication | P2 | open | – |
-| PKG-LFS-009 | Cleanup of unreferenced LFS objects | P2 | open | – |
-
 ## Gradle, Ivy, sbt and Eclipse P2 formats (PKG-JVM)
 
 Catalog page: [formats/jvm-other.md](../features/formats/jvm-other.md) · specified by priority: P1 0 of 4 · P2 3 of 19 · Later 0 of 1
@@ -2773,16 +2752,15 @@ Catalog page: [formats/swift.md](../features/formats/swift.md) · specified by p
 
 ## Terraform and OpenTofu formats (PKG-TF)
 
-Catalog page: [formats/terraform.md](../features/formats/terraform.md) · specified by priority: P2 15 of 23
+Catalog page: [formats/terraform.md](../features/formats/terraform.md) · specified by priority: P2 15 of 17
 
 <details>
-<summary>23 features: 15 specified, 8 open</summary>
+<summary>17 features: 15 specified, 2 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
 | PKG-TF-001 | Registry repositories for modules and providers | P2 | specified | [R-TF-001](../spec/formats/terraform.md), [R-TF-013](../spec/formats/terraform.md) |
 | PKG-TF-002 | OpenTofu clients | P2 | specified | [R-TF-001](../spec/formats/terraform.md) |
-| PKG-TF-003 | State backend repository type | P2 | open | – |
 | PKG-TF-004 | Module layout and deploy | P2 | specified | [R-TF-003](../spec/formats/terraform.md), [R-TF-004](../spec/formats/terraform.md) |
 | PKG-TF-005 | Module source addresses and module registry protocol | P2 | specified | [R-TF-002](../spec/formats/terraform.md), [R-TF-003](../spec/formats/terraform.md), [R-TF-005](../spec/formats/terraform.md), [R-TF-017](../spec/formats/terraform.md) |
 | PKG-TF-006 | Module source host override | P2 | specified | [R-TF-017](../spec/formats/terraform.md) |
@@ -2797,11 +2775,6 @@ Catalog page: [formats/terraform.md](../features/formats/terraform.md) · specif
 | PKG-TF-015 | Recalculate Terraform index | P2 | specified | [R-TF-011](../spec/formats/terraform.md) |
 | PKG-TF-016 | Interactive client login | P2 | open | – |
 | PKG-TF-017 | Manually configured client token | P2 | specified | [R-TF-009](../spec/formats/terraform.md), [R-TF-012](../spec/formats/terraform.md) |
-| PKG-TF-018 | Remote state storage with workspaces | P2 | open | – |
-| PKG-TF-019 | State locking | P2 | open | – |
-| PKG-TF-020 | State encryption at rest | P2 | open | – |
-| PKG-TF-021 | State history and state viewer | P2 | open | – |
-| PKG-TF-022 | Backend client configuration | P2 | open | – |
 | PKG-TF-023 | Module publishing with the companion CLI | P2 | open | – |
 
 </details>
@@ -2816,26 +2789,6 @@ Catalog page: [formats/vagrant.md](../features/formats/vagrant.md) · specified 
 | PKG-VAGRANT-002 | Deploy a box with name, provider and version | P2 | open | – |
 | PKG-VAGRANT-003 | Box endpoint for `vagrant box add` | P2 | open | – |
 | PKG-VAGRANT-004 | Client authentication and server URL | P2 | open | – |
-
-## VCS archive format (PKG-VCS)
-
-Catalog page: [formats/vcs.md](../features/formats/vcs.md) · specified by priority: P2 0 of 13
-
-| ID | Feature | Priority | Status | Covered by |
-|---|---|---|---|---|
-| PKG-VCS-001 | VCS remote repositories | P2 | open | – |
-| PKG-VCS-002 | Git provider selection | P2 | open | – |
-| PKG-VCS-003 | Download path template for custom providers | P2 | open | – |
-| PKG-VCS-004 | Cache layout of VCS archives | P2 | open | – |
-| PKG-VCS-005 | List tags and list branches | P2 | open | – |
-| PKG-VCS-006 | Download the Git references file | P2 | open | – |
-| PKG-VCS-007 | Download a tag archive | P2 | open | – |
-| PKG-VCS-008 | Download a branch archive | P2 | open | – |
-| PKG-VCS-009 | Download a commit archive | P2 | open | – |
-| PKG-VCS-010 | Download a release archive | P2 | open | – |
-| PKG-VCS-011 | Download a single file from a tag or branch | P2 | open | – |
-| PKG-VCS-012 | Subgroup repository variants | P2 | open | – |
-| PKG-VCS-013 | Private and redirecting upstreams | P2 | open | – |
 
 ## Machine-learning models and model-serving containers (PKG-ML)
 

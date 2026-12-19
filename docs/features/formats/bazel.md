@@ -38,8 +38,7 @@ Open: class support is either local, remote and virtual, as this entry describes
 reading), or narrower: the class-support matrix (REPO-006 in
 [../repositories.md](../repositories.md)) lists remote only, and the repository configuration
 interface accepts the format for local, virtual and federated repositories but not for remote
-ones. The spec decides. Federation is not in question: the format is federatable, and federation
-admits every format except the Terraform state backend (REPL-026 in
+ones. The spec decides. Federation is not in question: the format is federatable (REPL-026 in
 [../replication-and-federation.md](../replication-and-federation.md)).
 
 ### PKG-BAZEL-002 · Registry URL

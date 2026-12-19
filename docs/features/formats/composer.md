@@ -197,9 +197,7 @@ Priority: **P2**
 | Download URL template | For the *custom* provider: URL with positional placeholders `{0}` organization, `{1}` package name, `{2}` commit identifier, `{3}` archive format | empty |
 
 Example for Drupal's GitLab instance: `https://git.drupalcode.org/{0}/{1}/-/archive/{2}.{3}`. The
-placeholder numbers are fixed and must not be renumbered. The same provider list and template
-mechanism exist for version-control archive repositories (PKG-VCS-002 and PKG-VCS-003 in
-[vcs.md](vcs.md)); there `{2}` is a branch or tag, here a commit identifier.
+placeholder numbers are fixed and must not be renumbered.
 
 Open: custom providers are either supported (*custom* is a provider value, and the Drupal setup
 in PKG-COMPOSER-009 selects it with a template) or not supported; the spec decides.

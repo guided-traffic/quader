@@ -15199,9 +15199,6 @@ whose owning page defers them. None has a requirement here.
 - API-029 · List background tasks — P2 (the job list of R-API-015 covers Quader's own jobs)
 - API-030 · Rebalance redundant storage — P2 (not applicable to S3, INV-4)
 - API-034 · Puppet module and release listing — P2
-- API-035 · Source-control repository listing (tags, branches, refs) — P2
-- API-036 · Source-control snapshot archives — P2
-- API-037 · Single file from a source-control tag or branch — P2
 - API-038 · Recalculate the index of other formats — P2
 - API-039 · Recalculate RPM (YUM) metadata — P2
 - API-042 · Calculate a Maven index — P2

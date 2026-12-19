@@ -48,7 +48,7 @@ Shared settings that do not apply to CocoaPods, per repository class:
 | CDN download redirect (REPO-020) | Local and remote repositories |
 | Scanner indexing (REPO-021) | Local repositories; remote repositories presumably as well (open) |
 
-Federation: every format except the Terraform state backend can be federated, CocoaPods included
+Federation: every format not on the exclusion list can be federated, CocoaPods included
 (REPL-026 in [../replication-and-federation.md](../replication-and-federation.md)).
 
 ### PKG-PODS-002 · Specs-source URL of a repository

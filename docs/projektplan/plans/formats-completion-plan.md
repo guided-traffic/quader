@@ -29,8 +29,7 @@ or a reference server's source on 2026-12-13; **[V-doc]** read in an upstream's 
     of an npm version's download buttons, H-3505 (Ansible's reindex after a restore reads every archive).
   - The platform's rest (the open items of open.md §2 and §3 that belong to no format, FULL.md's 🟡 platform rows): a second plan. Where
     a package here needs platform code, the package names that part ([Platform parts](#platform-parts-these-packages-carry)).
-  - Formats not served (FULL.md block D), Hugging Face datasets, ModelScope (L6), a Terraform state backend, block F, ⚪ topics nobody
-    began.
+  - Formats not served (FULL.md block D), Hugging Face datasets, ModelScope (L6), block F, ⚪ topics nobody began.
   - Parked features ([w42-plan.md](w42-plan.md), [decisions-13-plus.md](decisions-13-plus.md), [decisions-54-plus.md](decisions-54-plus.md),
     open.md's parked list): parked until the owner names one (his choice of 2026-12-06); the order of 2026-12-13 names none. The
     format items among them are listed under [What stays open](#what-stays-open-and-why).
@@ -282,7 +281,7 @@ tags in `hf_api.py` [NV].
 ## What stays open, and why
 
 - **Deferred rows that stay**, each a choice: npm's P2 and Later rows; Go's version control remotes (the owner, Q-GO-9); Debian's P2 rows;
-  NuGet's Windows rows and Visual Studio (a person on Windows, open.md §4); Terraform's state backend (block D), OpenTofu's optional fields,
+  NuGet's Windows rows and Visual Studio (a person on Windows, open.md §4); OpenTofu's optional fields,
   a run-time binding, OpenTofu 1.6; Hugging Face's datasets and the link of an unchanged file (Q-HF-6); generic's R-GENERIC-014 (no work:
   a plain repository) and R-GENERIC-015 (the platform's operations).
 - **Parked**, until the owner names one: #37 NuGet's upstream digests (R-NUGET-029, H-35), #76 (H-746), #110 (H-2081), #118 (H-2183),

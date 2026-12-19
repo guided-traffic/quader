@@ -38,8 +38,7 @@ Bower is supported as a local, a remote and a virtual repository format (REPO-00
 Creating a repository requires the system administrator or a project administrator role. UI
 location: administration, repositories, create repository, then the class and the Bower format
 (UI-031 in [../ui-inventory.md](../ui-inventory.md)). Scanner indexing (REPO-021) is supported for
-Bower local and remote repositories. Federation: Bower is a federated format; federation admits
-every format except the Terraform state backend (REPL-026 in
+Bower local and remote repositories. Federation: Bower is a federated format (REPL-026 in
 [../replication-and-federation.md](../replication-and-federation.md)).
 
 ### PKG-BOWER-002 · Registry URL of a repository

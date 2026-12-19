@@ -165,7 +165,3 @@ Every local repository has its own key: RSA, generated when the repository is cr
 Terraform and OpenTofu trust the key the download answer names, so the next `init` installs as before and prints the new key ID; lock files keep their hashes. **Remove the next key** drops it before a promotion, with its signatures.
 
 A reindex (`POST …/reindex`, with manage, in the [API](../reference/api.md#repositories) only) rebuilds the records of modules and provider versions from the stored files, READMEs and documentation included. A provider version comes back only when its `SHA256SUMS` matches its zips and verifies under a key of the repository; the current key signs it where it has not.
-
-## Not available
-
-- A state backend: keep the state in a bucket of its own.
