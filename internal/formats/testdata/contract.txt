@@ -138,6 +138,7 @@ formats.CommitEvent: field ReplacedSHA256 []byte
 formats.CommitEvent: field Repo RepoRef
 formats.CommitEvent: field Size int64
 formats.CommitEvent: field UpstreamURL string
+formats.CommitEvent: field Verified Digests
 formats.Committed: field Companions []ItemRef
 formats.Committed: field Created bool
 formats.Committed: field Identical bool

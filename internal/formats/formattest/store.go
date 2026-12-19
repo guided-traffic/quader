@@ -853,6 +853,8 @@ func (s itemStore) OpenRange(_ context.Context, it formats.Item, offset, length 
 type memSpool struct {
 	data []byte
 	d    formats.Digests
+	// expect are the digests the upload announced, which Spool held the body to (CommitEvent.Verified).
+	expect formats.Digests
 }
 
 var _ formats.Spooled = (*memSpool)(nil)
@@ -894,7 +896,7 @@ func (i ingestor) Spool(_ context.Context, rq *formats.Request, body io.Reader, 
 	i.h.mu.Lock()
 	i.h.spooled += int64(len(data))
 	i.h.mu.Unlock()
-	sp := &memSpool{data: data, d: digests(data)}
+	sp := &memSpool{data: data, d: digests(data), expect: o.Expect}
 	for _, c := range []struct{ want, got []byte }{
 		{o.Expect.SHA256, sp.d.SHA256}, {o.Expect.SHA512, sp.d.SHA512}, {o.Expect.SHA1, sp.d.SHA1}, {o.Expect.MD5, sp.d.MD5},
 	} {
@@ -981,7 +983,7 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		}
 		if err := h.f.OnCommit(ctx, tx, formats.CommitEvent{
 			Origin: formats.OriginUpload, Repo: h.ref, Item: rec.ref, Path: c.Path, Size: int64(len(s.data)), Digests: rec.digests,
-			Inspection: c.Inspection, Payload: c.Payload, Replaced: replaced, ReplacedSHA256: prior, Actor: actor, Packages: w, Data: h.opts.Data,
+			Verified: s.expect, Inspection: c.Inspection, Payload: c.Payload, Replaced: replaced, ReplacedSHA256: prior, Actor: actor, Packages: w, Data: h.opts.Data,
 		}); err != nil {
 			return err
 		}
@@ -998,7 +1000,7 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 			out.Companions = append(out.Companions, crec.ref)
 			if err := h.f.OnCommit(ctx, tx, formats.CommitEvent{
 				Origin: formats.OriginUpload, Repo: h.ref, Item: crec.ref, Lead: rec.ref, Path: comp.Path, Size: int64(len(cs.data)),
-				Digests: crec.digests, Payload: comp.Payload, Actor: actor, Packages: w, Data: h.opts.Data,
+				Digests: crec.digests, Verified: cs.expect, Payload: comp.Payload, Actor: actor, Packages: w, Data: h.opts.Data,
 			}); err != nil {
 				return err
 			}

@@ -15585,6 +15585,35 @@ on the format in the API: the next format adds a case.
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-016, Q-REPO-681;
 [spec/formats/rubygems.md](spec/formats/rubygems.md) R-GEMS-020.
 
+### ADR-783 · The commit of a fill carries the digests the engine held it to
+
+**Status:** Decided by the development agent on 2026-12-19, building package GEMS-RACE
+([Q-ARCH-1381](spec/architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to),
+[Q-GEMS-55](spec/formats/rubygems.md#q-gems-55--a-gem-is-recorded-checked-by-the-check-its-fill-passed-with-a-line-that-names-its-bytes));
+it stands until the owner objects. An addition: `ContractVersion` stays 28.
+
+**Context.** A RubyGems remote's commit hook decided `gem.unchecked` by reading the stored info file again. A refresh between the
+engine's check and the commit recorded a checked gem as unchecked, and an unchecked one as checked.
+
+**Decision.**
+
+- `formats.CommitEvent.Verified` (and `items.CommitEvent`, `items.CommitSpec`, `items.Companion`): the digests the content was held to
+  before the commit, empty where nothing held it.
+- The engine sets the announced digests where they bound the fill (`proxy.heldTo`) and where a link of shared content matched them; an
+  upload's commit sets the digests its spool held the body to. The kit's `Host.FillHeld` commits a fill with them.
+- RubyGems marks `gem.unchecked` unless `Verified.SHA256` equals the stored SHA-256, and records the upstream's line only where it names
+  that SHA-256.
+
+**Consequences.** A hook reads what was checked from the event, never from a document read again. No other format reads the field yet;
+Composer still reads its stored document in the hook and refuses a fill whose entry is gone (`502`).
+
+**Alternatives considered.** The announced digests passed to `InspectFill`: no use to a format that does not inspect, and not compared
+under a policy that ignores digests. A lock of the document from the gate to the commit: every reader of the gem's `info` would wait on a
+download.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1381; [spec/formats/rubygems.md](spec/formats/rubygems.md)
+R-GEMS-017, Q-GEMS-55.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16153,10 +16182,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-375 questions on [spec/architecture.md](spec/architecture.md).
+376 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 375 questions</summary>
+<summary>Q-ARCH: 376 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16535,6 +16564,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1360](spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth) | The rendition cache renders a key once while in flight, and keeps its bound of an eighth | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) `Load(ctx, key, render)` on the contract's `RenditionCache`: a hit, else the render in flight for the key, else a render of its own that concurrent `Load`s of the key wait for and share, a document above the bound included; an error shared, not stored | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 | [Q-ARCH-1361](spec/architecture.md#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row) | The run of every job with a dedup key waits for the enqueues that shared its row | Decided by the development agent on 2026-12-18 (package SIG-WAKE) | (a) The run of every job with a dedup key takes its row `FOR UPDATE` before its handler; (b) The scheduler writes a task's job in its kind's mode | — |
 | [Q-ARCH-1380](spec/architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart) | A setup template can write a package's head and its leaf apart | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-3 of [sbt-plan.md](projektplan/plans/sbt-plan.md)) | (a) A placeholder of the core, `<package-head>`, the package before its last `/` or `:`; `<package-leaf>` becomes the part after it; an install template places the package by `<package>` or by the two together | [ADR-745](#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart) |
+| [Q-ARCH-1381](spec/architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) | The commit of a fill carries the digests the engine held it to | Decided by the development agent on 2026-12-19 in building package GEMS-RACE | (a) `CommitEvent.Verified`: the digests the content was held to, set by the committer that compared them, the engine for a fill, the upload's spool for an upload | [ADR-783](#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) |
 
 </details>
 
@@ -18353,10 +18383,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-50 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+51 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 50 questions</summary>
+<summary>Q-GEMS: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18410,6 +18440,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-52](spec/formats/rubygems.md#q-gems-52--an-endpoints-exposure-and-a-callers-hidden-names-filter-the-one-build-while-it-is-sent) | An endpoint's exposure and a caller's hidden names filter the one build while it is sent | Decided by the development agent on 2026-12-19 | (a) One build per repository; an exposure and a caller's hidden names filter it while it is sent, by name and by version, from the build's `state`, without validators; the specs files `404` | — |
 | [Q-GEMS-53](spec/formats/rubygems.md#q-gems-53--a-read-asks-for-the-build-where-the-members-state-changed) | A read asks for the build where the members' state changed | Decided by the development agent on 2026-12-19 | (a) A read compares the build's fingerprint with the members' state and asks for the job where they differ; it is served the last build meanwhile | — |
 | [Q-GEMS-54](spec/formats/rubygems.md#q-gems-54--a-virtuals-info-rz-and-gem-come-from-the-first-member-whose-info-answers-the-caller) | A virtual's `info`, `.rz` and `.gem` come from the first member whose `info` answers the caller | Decided by the development agent on 2026-12-19 | (a) The plan's members in order, after claims and pins; the first whose `info/<name>` answers the caller serves it, and its `.rz` and `.gem` alone | — |
+| [Q-GEMS-55](spec/formats/rubygems.md#q-gems-55--a-gem-is-recorded-checked-by-the-check-its-fill-passed-with-a-line-that-names-its-bytes) | A `.gem` is recorded checked by the check its fill passed, with a line that names its bytes | Decided by the development agent on 2026-12-19 | (a) The engine hands the commit the digests it held the fill to (`CommitEvent.Verified`, [Q-ARCH-1381](spec/architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to)); the mark follows them alone, and the recorded line is the upstream's only where it names the stored SHA-256 | [ADR-783](#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) |
 
 </details>
 

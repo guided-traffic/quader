@@ -226,8 +226,17 @@ func TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine(t *testing.T) {
 		if err != nil || ins == nil {
 			t.Fatalf("inspect %s: %v %v", c.v, ins, err)
 		}
-		if _, err := h.Fill(context.Background(), p, mediaGem, gem, ins); err != nil {
+		var held formats.Digests // the engine held a listed .gem to its line's checksum
+		if !c.unchecked {
+			held = formattest.Spool(gem).Digests()
+			held.SHA512, held.SHA1, held.MD5 = nil, nil, nil
+		}
+		res, err := h.FillHeld(context.Background(), p, mediaGem, gem, ins, held)
+		if err != nil {
 			t.Fatalf("commit %s: %v", c.v, err)
+		}
+		if got := h.ItemProperties(res.Item.ID)[propUnchecked] == "true"; got != c.unchecked {
+			t.Errorf("%s: gem.unchecked %t, want %t", c.v, got, c.unchecked)
 		}
 		files, _ := tw.Files(context.Background(), nil, h.Ref().ID, kitGem)
 		var row rows.File
@@ -250,6 +259,85 @@ func TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine(t *testing.T) {
 	}
 	if ins, err := a.InspectFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: gemtest.Path(kitSpec(kitKept))}, formattest.Spool([]byte("not a gem"))); err != nil || ins != nil {
 		t.Errorf("a .gem Quader does not read: %v %v, want it stored without a row", ins, err)
+	}
+}
+
+// TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine: what a .gem's row records of its check is what the engine held
+// that fill to, whatever another request made of the remote's stored info file between the gate and the commit (Q-GEMS-55). The gate
+// announces the line's checksum; then the info file is refreshed (the injected step between the engine's check and the commit); then
+// the fill commits. A gem held to its line carries no gem.unchecked, also when the refreshed file no longer lists it or names another
+// checksum; a gem nothing held carries it, also when the file lists it by the commit; and every recorded line names the stored bytes.
+// One gem of a few hundred bytes per case.
+func TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine(t *testing.T) {
+	ctx := context.Background()
+	gem := gemtest.Gem(kitSpec(kitKept))
+	sum := sha256.Sum256(gem)
+	p := gemtest.Path(kitSpec(kitKept))
+	info := names.InfoPath(kitGem)
+	// An info file that names another checksum for the version, and one whose line names none.
+	otherSum := []byte(index.Separator + "\n" + kitKept + " |checksum:" + strings.Repeat("ab", 32) + "\n")
+	noSum := []byte(index.Separator + "\n" + kitKept + " |created_at:2026-12-01T10:00:00Z\n")
+	for _, c := range []struct {
+		name string
+		// gate is the info file the gate reads, nil for none at the upstream; refreshed is the stored info file by the commit.
+		gate, refreshed []byte
+		held            bool
+		line            string
+	}{
+		{"held, the refreshed file lists it as checked", kitInfo(kitKept), kitInfo(kitKept), true, kitLine(kitKept)},
+		{"held, the upstream yanked it before the commit", kitInfo(kitKept), kitInfo(kitRefused), true, ""},
+		{"held, the refreshed line names another checksum", kitInfo(kitKept), otherSum, true, ""},
+		{"not held, no info at the gate, listed by the commit", nil, kitInfo(kitKept), false, kitLine(kitKept)},
+		{"not held, the line names no checksum", noSum, noSum, false, ""},
+	} {
+		t.Run("R-GEMS-017 "+c.name, func(t *testing.T) {
+			up := kitRemote(kitKept)
+			h := remoteHost(up)
+			tw := h.FormatData(ID).(*twin)
+			if c.gate == nil {
+				delete(up.Docs, info)
+				up.NegativeMisses = true // the upstream's 404 of the info file, as the engine answers it
+			} else {
+				up.Docs[info] = c.gate
+				tw.storeDocument(h.Ref().ID, info, c.gate)
+			}
+			rq, err := h.NewRequest(ctx, http.MethodGet, p, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			announced, err := h.Format().Remote().BeforeArtifact(ctx, h, rq, formats.Path{Path: p})
+			if err != nil {
+				t.Fatalf("the gate: %v", err)
+			}
+			if c.held != (announced.SHA256 != nil) {
+				t.Fatalf("the gate announced %x, want a checksum %t", announced.SHA256, c.held)
+			}
+			// Another request refreshes the stored info file after the engine held the body and before the fill commits.
+			tw.storeDocument(h.Ref().ID, info, c.refreshed)
+			ins, err := remoteAdapter{f: New()}.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: p}, formattest.Spool(gem))
+			if err != nil || ins == nil {
+				t.Fatalf("inspect: %v %v", ins, err)
+			}
+			// The engine hands the commit what it held the body to: the announced digests (proxy heldTo).
+			res, err := h.FillHeld(ctx, formats.Path{Path: p}, mediaGem, gem, ins, announced)
+			if err != nil {
+				t.Fatalf("commit: %v", err)
+			}
+			if got := h.ItemProperties(res.Item.ID)[propUnchecked]; (got == "true") == c.held {
+				t.Errorf("gem.unchecked %q, want it set %t", got, !c.held)
+			}
+			files, _ := tw.Files(ctx, nil, h.Ref().ID, kitGem)
+			if len(files) != 1 || files[0].SHA256 != sum {
+				t.Fatalf("rows %+v", files)
+			}
+			want := c.line
+			if want == "" {
+				want = kitKept + " |checksum:" + hex.EncodeToString(sum[:])
+			}
+			if !strings.HasPrefix(files[0].Line, want) {
+				t.Errorf("the line %q, want %q", files[0].Line, want)
+			}
+		})
 	}
 }
 

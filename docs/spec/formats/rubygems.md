@@ -647,7 +647,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-GEMS-017
 
 Status: **Built** (GEMS-6: `BeforeArtifact` of [remote.go](../../../internal/formats/rubygems/remote.go), the fill's rows of
-[hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); unit `TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine`,
+[hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); GEMS-RACE: `heldToLine` on `CommitEvent.Verified`; unit
+`TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine`, `TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine`,
 integration `rubygemsremote`).
 
 RubyGems checks no `.gem` against the index; Bundler does, against the `checksum` of the info line, and records it in `Gemfile.lock`
@@ -655,14 +656,25 @@ RubyGems checks no `.gem` against the index; Bundler does, against the `checksum
 `ChecksumAlwaysVerified` (Q-GEMS-20): a mismatch answers `502` and stores nothing. A `.gem` whose name's info the upstream does not
 have, or whose line names no checksum, is filled unchecked and carries the property `gem.unchecked` (Q-GEMS-42, H-4239).
 
-- **The row.** A filled `.gem` is read as a pushed one is (R-GEMS-004) and recorded with the upstream's info line, so a held version keeps
-  the line Bundler checked; a `.gem` whose specification names another file than its path is `502 upstream_package_mismatch` and stored
+- **The row.** A filled `.gem` is read as a pushed one is (R-GEMS-004) and recorded with a line that names its stored SHA-256, so a held
+  version keeps the line Bundler checks: the upstream's line where the stored info file has one with that checksum, otherwise the line its
+  specification gives. A `.gem` whose specification names another file than its path is `502 upstream_package_mismatch` and stored
   nowhere. A `.gem` Quader does not read, an old one whose specification `gem build` no longer writes, is stored as it came, without a row
   (Q-GEMS-42).
+- **Checked is what the fill passed.** `gem.unchecked` is absent exactly when the engine held this fill to a SHA-256 equal to the stored
+  one (`CommitEvent.Verified`), whatever the stored info file says by the commit; another request may refresh it in between (Q-GEMS-55).
+
+  | The gate announced | The stored info file by the commit | `gem.unchecked` | The recorded line |
+  |---|---|---|---|
+  | the line's checksum | lists the file with it | absent | the upstream's |
+  | the line's checksum | no longer lists the file, or names another checksum | absent | the specification's, with the stored SHA-256 |
+  | nothing (no info file, no checksum) | anything | `true` | the upstream's if it names the stored SHA-256, else the specification's |
 
 Acceptance criteria:
 
-- Integration (`rubygemsremote`): the stub serves a `.gem` that differs from its line: `502`, nothing stored; a matching one stored once.
+- Integration (`rubygemsremote`): the stub serves a `.gem` that differs from its line: `502`, nothing stored; a matching one stored once,
+  without `gem.unchecked`.
+- Unit: the info file refreshed between the gate and the commit changes neither the property nor the stored bytes' checksum in the line.
 
 ### R-GEMS-018 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-GEMS-017
@@ -1077,7 +1089,8 @@ scheme `gem-x509`, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (GEMS-5); 
 R-REPO-066's preset repository and R-OPS-049's row (GEMS-7); the ecosystems of R-VULN-003, the default of
 `vulnerabilities.matching.public_upstreams` of R-VULN-010, R-EP-018's formats and the runtimes table of api-and-ui.md (GEMS-8); the job
 kind `rubygems-index` in architecture.md's jobs (GEMS-9); `include=platforms` of R-API-029's version list in
-[api-and-ui.md](../api-and-ui.md) (GEMS-10).
+[api-and-ui.md](../api-and-ui.md) (GEMS-10); `CommitEvent.Verified` in R-ARCH-008's contract block and Q-ARCH-1381 in
+[architecture.md](../architecture.md) (GEMS-RACE).
 
 ## Deferred
 
@@ -1098,7 +1111,8 @@ kind `rubygems-index` in architecture.md's jobs (GEMS-9); `include=platforms` of
   away from it (R-GEMS-019, R-REPO-023), and the first push of a name a remote serves is a `manage` holder's decision (R-REPO-048).
   `allowed_push_host` in the guide keeps an internal gem from being pushed to rubygems.org.
 - **What a remote stores is what its line names.** Every `.gem` is held to the SHA-256 of the info line Bundler will read, whatever the
-  policy (R-GEMS-017); a gem whose upstream has no info line is stored unchecked and marked so (H-4239).
+  policy (R-GEMS-017); a gem whose upstream has no info line is stored unchecked and marked so (H-4239). The mark is set from the check
+  the fill passed, never from a document read again, so no unchecked gem is recorded as checked (Q-GEMS-55).
 - **A file never changes** once published (R-GEMS-010): every `Gemfile.lock` `CHECKSUMS` line stays true, and a deleted file cannot come
   back with other bytes for 90 days.
 - **Credentials.** `Gemfile.lock` never holds a token [V-run]; Bundler keeps it in its configuration or the environment. RubyGems keeps a
@@ -1832,6 +1846,25 @@ and is read through the member's own handler, with the member's reads, rules and
 | (b) The member the build's `state` names | `versions` and `info` always agree | An `info` waits for a build; a caller who cannot read that member's name gets nothing where a later member serves it |
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-019.
+
+### Q-GEMS-55 · A `.gem` is recorded checked by the check its fill passed, with a line that names its bytes
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-RACE.
+
+Context: the gate reads the info line's checksum and the engine holds the `.gem` to it (R-GEMS-017); the commit then read the stored info
+file again to choose the line and the property. Between the two another request may refresh that file. A gem the upstream yanked meanwhile
+was recorded `gem.unchecked` although it was checked; a gem the gate found no line for was recorded checked once the file listed it; and
+a line that names no checksum left no mark at all, against Q-GEMS-42. The check's result does not reach the commit hook through the
+contract: `InspectFill` and `CommitEvent` carry the stored digests only.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine hands the commit the digests it held the fill to (`CommitEvent.Verified`, [Q-ARCH-1381](../architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to)); the mark follows them alone, and the recorded line is the upstream's only where it names the stored SHA-256 (chosen) | Exact under any refresh; an unchecked gem can never read as checked; every held line names the bytes Bundler gets | A field of the format contract |
+| (b) Lock the info file's entry from the gate to the commit | The document cannot change | A `.gem`'s download holds a lock every reader of the gem's `info` waits on |
+| (c) Read the stored file in `InspectFill` and carry the line in the payload | No contract change | The window shrinks but stays: the refresh can still fall between the engine's check and the hook |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-017.
 
 ## What this does not cover
 

@@ -166,6 +166,11 @@ type CommitEvent struct {
 	Size int64
 	// Digests are those of the stored content.
 	Digests Digests
+	// Verified are the digests the content was held to before the commit, each equal to the one in Digests: for a fill, those the
+	// format announced ([RemoteAdapter.BeforeArtifact]) where the engine compared them (a binding checksum policy, or
+	// Facts.ChecksumAlwaysVerified; R-REPO-041); for an upload, IngestOptions.Expect. Empty where nothing held the content. A hook that
+	// records whether a file was checked reads it here, not from a document it reads again (formats/rubygems.md Q-GEMS-55).
+	Verified Digests
 	// UpstreamURL is the final upstream URL without user info (OriginFill).
 	UpstreamURL string
 	// Inspection is what Inspect returned for an upload; nil for a fill, which the

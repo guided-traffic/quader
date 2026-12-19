@@ -51,7 +51,7 @@ func (f *fetcher) linkShared(ctx context.Context) (res flightResult, linked bool
 	var changed [32]byte
 	_, err = e.o.Items.CommitLinked(ctx, items.CommitSpec{
 		Repo: rq.Remote.Repo, Path: repository.Cleaned{Path: rq.Path}, MediaType: it.MediaType,
-		Origin: items.OriginFill, UpstreamURL: upstream, MayOverwrite: true,
+		Origin: items.OriginFill, UpstreamURL: upstream, MayOverwrite: true, Verified: expectedOf(rq.Expected), // storedMatches held it
 		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
 		Extra: f.entryWriter(entryFacts{sha256: d.SHA256, size: d.Size, upstream: upstream, linkedFrom: src}, &changed),
 	}, d)

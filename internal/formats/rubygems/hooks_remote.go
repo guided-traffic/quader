@@ -1,7 +1,9 @@
 package rubygems
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 
@@ -115,13 +117,15 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	copy(row.SHA256[:], c.Digests.SHA256)
 	props := properties(g.spec)
-	line, listed, err := upstreamLine(ctx, st, tx, c.Repo.ID, g.spec)
+	if !heldToLine(c) {
+		props[propUnchecked] = "true"
+	}
+	line, listed, err := upstreamLine(ctx, st, tx, c.Repo.ID, g.spec, row.SHA256)
 	if err != nil {
 		return err
 	}
 	if !listed {
 		line = index.FromSpec(g.spec, hex.EncodeToString(row.SHA256[:]), at).String()
-		props[propUnchecked] = "true"
 	}
 	row.Line = line
 	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
@@ -145,18 +149,29 @@ func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageR
 	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item, CreatedBy: c.Actor})
 }
 
+// heldToLine says that the engine held this fill to the checksum its info line announced (BeforeArtifact, ChecksumAlwaysVerified): the
+// SHA-256 it verified is the stored one's. It reads the check the fill passed (CommitEvent.Verified), never the stored info file, which
+// another request may have refreshed since the gate read it (Q-GEMS-55): a gem nothing held, because the gate announced nothing, is
+// unchecked whatever that file says by now.
+func heldToLine(c formats.CommitEvent) bool {
+	return len(c.Verified.SHA256) == sha256.Size && bytes.Equal(c.Verified.SHA256, c.Digests.SHA256)
+}
+
 // upstreamLine is the file's line in the info file the remote stores of its gem, as the upstream wrote it; listed is false when it stores
-// none or the file does not list the file.
-func upstreamLine(ctx context.Context, st Store, tx formats.Tx, repoID int64, s gemfile.Spec) (string, bool, error) {
+// none, the file does not list the file, or its line names another checksum than sum, the stored bytes' (Q-GEMS-55): the recorded line is
+// the one a client checks the stored .gem against.
+func upstreamLine(ctx context.Context, st Store, tx formats.Tx, repoID int64, s gemfile.Spec, sum [sha256.Size]byte) (string, bool, error) {
 	doc, found, err := st.StoredDocument(ctx, tx, repoID, names.InfoPath(s.Name), MaxDocumentBytes)
 	if err != nil || !found {
 		return "", false, err
 	}
 	want := listed{name: s.Name, version: s.Version.String(), platform: platformOf(s.Platform)}
 	for _, e := range upstreamEntries(s.Name, doc) {
-		if e.ok && e.file == want {
-			return e.raw, true, nil
+		if !e.ok || e.file != want {
+			continue
 		}
+		l, _ := index.ParseInfoLine(e.raw) // e.ok: the line reads
+		return e.raw, bytes.Equal(checksumOf(l), sum[:]), nil
 	}
 	return "", false, nil
 }

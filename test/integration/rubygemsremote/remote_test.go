@@ -81,6 +81,11 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 		if g, rz := e.requests(rubygemsstub.KindGem, "acme-1.0.0.gem"), e.requests(rubygemsstub.KindRZ, "acme-1.0.0.gemspec.rz"); g != 1 || rz != 1 {
 			t.Errorf("the .gem asked %d times and the .rz %d times, want once each", g, rz)
 		}
+		// Q-GEMS-55: the check the engine made reaches the format's commit, which records the .gem as checked.
+		if n := e.st.Number(`SELECT count(*) FROM item_properties p JOIN items i ON i.id = p.item_id JOIN repositories r ON r.id = i.repo_id
+		                      WHERE r.key = $1 AND i.path = $2 AND p.key = 'gem.unchecked'`, remote, gemPath("acme", "1.0.0")); n != 0 {
+			t.Errorf("the .gem held to its line carries gem.unchecked")
+		}
 	})
 
 	// R-GEMS-025: a .gem's fill writes what its version declares as a push does, from the specification the fill read: the rows of

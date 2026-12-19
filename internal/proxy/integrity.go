@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -65,6 +66,22 @@ func verify(rq Request, got blob.Digests) verdict {
 		return verdictMismatch
 	}
 	return verdictOK
+}
+
+// heldTo is what verify held a body to before its commit (items.CommitSpec.Verified): the announced digests where they bind, nothing
+// where none was announced or the policy compares none. The format's commit hook reads it as CommitEvent.Verified, so that what it
+// records of a check is the check this fill passed, not a document it reads again after another request refreshed it
+// (formats/rubygems.md Q-GEMS-55).
+func heldTo(rq Request) items.Expected {
+	if !binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify) {
+		return items.Expected{}
+	}
+	return expectedOf(rq.Expected)
+}
+
+// expectedOf is the announced digests as the item store takes them.
+func expectedOf(d Digests) items.Expected {
+	return items.Expected{SHA256: d.SHA256, SHA512: d.SHA512, SHA1: d.SHA1}
 }
 
 // announcedJSON is the announced digests as the audit events name them.

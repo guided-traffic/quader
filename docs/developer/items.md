@@ -72,6 +72,7 @@ type CommitSpec struct {
 	Spooled   *Spooled
 	MediaType string
 	Declared  Expected             // digests the committer announced, stored as the declared digests
+	Verified  Expected             // digests the content was compared with before the commit; the hook's CommitEvent.Verified (Q-ARCH-1381)
 	Origin    Origin               // OriginUpload | OriginFill
 	UpstreamURL string             // OriginFill; user info is removed
 	CreateOnly, MayOverwrite bool
@@ -80,7 +81,7 @@ type CommitSpec struct {
 	Payload any                    // handed to Hooks.OnCommit unchanged
 	Extra func(ctx context.Context, tx meta.Tx, it Ref) error // in the transaction, after the row, before the hook
 	BeginCommit func()             // the server may now finish the request past the shutdown deadline
-	Companions []Companion         // files of the same write, one transaction with the lead (Path, Spooled, MediaType, Declared, Generated, Payload)
+	Companions []Companion         // files of the same write, one transaction with the lead (Path, Spooled, MediaType, Declared, Verified, Generated, Payload)
 }
 type CommitResult struct { Created, Overwritten bool; Item Item; Companions []CommitResult } // Item is read in the commit transaction, so a delete or overwrite right after it cannot empty it
 

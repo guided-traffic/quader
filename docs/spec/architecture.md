@@ -4036,6 +4036,9 @@ type UploadSession struct {
 // after the repository key, which the dispatcher cuts from a PUT into Matrix and drops from every other method; the host writes Matrix
 // with the header Quader-Properties, also for a deploy through /files/; a RawDeployer names a checksum file or a discarded body it took
 // instead of an item. It is an addition: ContractVersion stays 25.
+// CommitEvent also gains Verified (ADR-783, Q-ARCH-1381): the digests the content was held to before the commit, each equal to the
+// stored one's; for a fill those the format announced where the engine compared them, for an upload IngestOptions.Expect; empty where
+// nothing held it. It is an addition: ContractVersion stays 28.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)
@@ -17633,6 +17636,39 @@ as one that places the package. The API replaces `<package-head>` where it repla
 of `PackageExample`, quoted for the template's language as the package is; the example's two parts are the reader's marks. Recorded in
 [ADR-745](../decisions.md#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart). **Applied in the spec:** R-ARCH-008's
 contract block; [api-and-ui.md](api-and-ui.md) R-API-030; [formats/maven.md](formats/maven.md) R-MVN-030.
+
+### Q-ARCH-1381 · The commit of a fill carries the digests the engine held it to
+
+Status: **Decided by the development agent** on 2026-12-19 in building package GEMS-RACE — selected from the options below; it stands
+until the owner objects. Built: `formats.CommitEvent.Verified`, `items.CommitSpec.Verified`, `heldTo` of
+[integrity.go](../../internal/proxy/integrity.go); unit `TestR_REPO_041_TheCommitOfAFillLearnsTheDigestsItWasHeldTo`.
+
+Context: the engine compares a fill's body with the digests the format's `BeforeArtifact` announced (R-REPO-041), then the format's commit
+hook records the file. The hook learned the stored digests only, so a format that records whether a file was checked read the announcing
+document again, which another request may have refreshed in between ([formats/rubygems.md](formats/rubygems.md) Q-GEMS-55).
+
+```mermaid
+sequenceDiagram
+  participant G as BeforeArtifact
+  participant E as engine
+  participant R as another request
+  participant H as OnCommit
+  G->>E: announced SHA-256 (from the stored document)
+  E->>E: fetch, compare (binding policy)
+  R-->>H: refreshes the stored document
+  E->>H: CommitEvent.Verified = what it compared
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) `CommitEvent.Verified`: the digests the content was held to, set by the committer that compared them, the engine for a fill, the upload's spool for an upload (chosen) | The result of the check travels with the content it checked; one meaning for both origins; an addition (R-ARCH-025) | A field more on the event |
+| (b) `InspectFill` receives the announced digests | The format can carry them in its payload | A fill the format does not inspect learns nothing; announced is not compared under a policy that ignores digests |
+| (c) The hook reads the item's declared digests | No contract field | Declared digests are stored also where the policy compared none; a hook reads a core table |
+
+**Choice:** (a). The engine sets them only where they bound the fill (`ChecksumAlwaysVerified` or a policy that compares) and a link of
+shared content where it matched them; a companion carries its own. Recorded in
+[ADR-783](../decisions.md#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to). **Applied in the spec:** R-ARCH-008's
+contract block; [formats/rubygems.md](formats/rubygems.md) R-GEMS-017.
 
 ## What this does not cover
 

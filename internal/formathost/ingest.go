@@ -439,7 +439,7 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 			return formats.Committed{}, errs.E(errs.Internal, errs.CodeInternal, "The body was not spooled by this host.")
 		}
 		companions[n] = items.Companion{
-			Path: cc.Path, Spooled: cs.s, MediaType: cc.MediaType, Declared: cs.expect, Generated: cc.Generated,
+			Path: cc.Path, Spooled: cs.s, MediaType: cc.MediaType, Declared: cs.expect, Verified: cs.expect, Generated: cc.Generated,
 			Payload: &commitPayload{req: rq, payload: cc.Payload},
 		}
 	}
@@ -448,7 +448,7 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 	// The checksum files the uploader sent before the file are checked in the commit (R-STOR-010).
 	pending := i.h.pendingChecksums(rq, s.s)
 	res, err := i.h.o.Items.Commit(ctx, items.CommitSpec{
-		Repo: *rq.Repo, Path: c.Path, Spooled: s.s, MediaType: c.MediaType, Declared: s.expect, Companions: companions,
+		Repo: *rq.Repo, Path: c.Path, Spooled: s.s, MediaType: c.MediaType, Declared: s.expect, Verified: s.expect, Companions: companions,
 		Origin: items.OriginUpload, CreateOnly: c.CreateOnly, MayOverwrite: c.MayOverwrite, MayReplace: c.MayReplace,
 		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		Payload: &commitPayload{req: rq, inspection: c.Inspection, payload: c.Payload},

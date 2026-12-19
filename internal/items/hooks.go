@@ -49,7 +49,9 @@ type CommitEvent struct {
 	// [Companion]; the zero Ref for the lead itself.
 	Lead Ref
 	// Digests are those of the stored content.
-	Digests   blob.Digests
+	Digests blob.Digests
+	// Verified is CommitSpec.Verified: the digests the content was held to before the commit, empty where nothing held it.
+	Verified  Expected
 	MediaType string
 	// UpstreamURL is the URL an OriginFill came from, without user info.
 	UpstreamURL string

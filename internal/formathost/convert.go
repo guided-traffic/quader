@@ -1,6 +1,8 @@
 package formathost
 
 import (
+	"bytes"
+
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/items"
@@ -28,6 +30,13 @@ func digestsOf(d blob.Digests) formats.Digests {
 	return formats.Digests{
 		SHA256: append([]byte(nil), d.SHA256[:]...), SHA512: append([]byte(nil), d.SHA512[:]...),
 		SHA1: append([]byte(nil), d.SHA1[:]...), MD5: append([]byte(nil), d.MD5[:]...),
+	}
+}
+
+// verifiedOf converts the digests a commit's content was held to (items.CommitEvent.Verified); an algorithm nothing held stays nil.
+func verifiedOf(e items.Expected) formats.Digests {
+	return formats.Digests{
+		SHA256: bytes.Clone(e.SHA256), SHA512: bytes.Clone(e.SHA512), SHA1: bytes.Clone(e.SHA1), MD5: bytes.Clone(e.MD5),
 	}
 }
 

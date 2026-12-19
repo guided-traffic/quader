@@ -11,6 +11,7 @@
 package formattest
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5"  //nolint:gosec // MD5 is one of the digests a repository stores
 	"crypto/sha1" //nolint:gosec // SHA-1 is one of the digests a repository stores
@@ -741,8 +742,21 @@ func (h *Host) Ingest() formats.Ingestor { return ingestor{h} }
 // Fill stores a remote repository's file at p as the remote engine stores what it fetched (items.Store.Commit with Origin Fill): the
 // item and the rows the format's OnCommit writes commit together, the inspection of the format's FillInspector reaches the hook as
 // CommitEvent.Inspection, the actor is the system's, and the same content at the same path is an identical fill that runs no hook.
-// Check 28 stores a version's plan with it.
+// Check 28 stores a version's plan with it. Nothing held the content: CommitEvent.Verified is empty.
 func (h *Host) Fill(ctx context.Context, p formats.Path, mediaType string, data []byte, ins *formats.Inspection) (formats.Committed, error) {
+	return h.FillHeld(ctx, p, mediaType, data, ins, formats.Digests{})
+}
+
+// FillHeld is Fill of content the engine held to the digests verified, those the format announced (BeforeArtifact) under a binding
+// checksum policy: they reach the hook as CommitEvent.Verified.
+func (h *Host) FillHeld(ctx context.Context, p formats.Path, mediaType string, data []byte, ins *formats.Inspection, verified formats.Digests) (formats.Committed, error) {
+	have := digests(data)
+	for _, c := range []struct{ want, got []byte }{{verified.SHA256, have.SHA256}, {verified.SHA512, have.SHA512}, {verified.SHA1, have.SHA1}} {
+		if c.want != nil && !bytes.Equal(c.want, c.got) {
+			// The engine stores nothing of a body that differs from what it is held to (R-REPO-041).
+			return formats.Committed{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The body differs from the announced digest.")
+		}
+	}
 	var out formats.Committed
 	err := h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
 		mt := tx.(*memTx)
@@ -763,7 +777,7 @@ func (h *Host) Fill(ctx context.Context, p formats.Path, mediaType string, data 
 		out = formats.Committed{Item: rec.ref, Created: !replaced, Overwritten: replaced}
 		h.noteHook("OnCommit")
 		return h.f.OnCommit(ctx, tx, formats.CommitEvent{
-			Origin: formats.OriginFill, Repo: h.ref, Item: rec.ref, Path: p, Size: int64(len(data)), Digests: rec.digests,
+			Origin: formats.OriginFill, Repo: h.ref, Item: rec.ref, Path: p, Size: int64(len(data)), Digests: rec.digests, Verified: verified,
 			Inspection: ins, Replaced: replaced, ReplacedSHA256: prior, Packages: w, Data: h.opts.Data,
 		})
 	})

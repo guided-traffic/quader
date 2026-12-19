@@ -112,7 +112,7 @@ flowchart LR
 | [mirror.go](../../internal/formats/rubygems/mirror.go) | The mirror's `names`: the gem names the include patterns name literally; a gem's plan, each line's `.gem` of its `info`, newest first (Q-GEMS-50) |
 | [handlers_remote.go](../../internal/formats/rubygems/handlers_remote.go) | The documents of many names served as stored, with `ETag`, `Repr-Digest`, `304` and one range read by `OpenRange` (Q-GEMS-44), or filtered by name while sent for a caller who reads some names (Q-GEMS-43); a `.gem` and a `.rz` through the engine's `Artifact` |
 | [held.go](../../internal/formats/rubygems/held.go) | `info/<name>`: the upstream's bytes, or the lines the caller reads with a line appended for each held file the upstream no longer lists (Q-GEMS-21) |
-| [hooks_remote.go](../../internal/formats/rubygems/hooks_remote.go) | A filled `.gem` read by `gemfile` (`502 upstream_package_mismatch` for another file), its version and row written with the stored info's line, `gem.unchecked` without one, and the version's facts by `PutVersionFacts` |
+| [hooks_remote.go](../../internal/formats/rubygems/hooks_remote.go) | A filled `.gem` read by `gemfile` (`502 upstream_package_mismatch` for another file), its version and row written with the stored info's line where it names the stored SHA-256 (else its specification's), `gem.unchecked` unless `CommitEvent.Verified` holds that SHA-256 (`heldToLine`, Q-GEMS-55), and the version's facts by `PutVersionFacts` |
 | [formatdata/rubygems/remote.go](../../internal/formatdata/rubygems/remote.go) | The stored info file read for a fill (`StoredDocument`), and the purge of a restore's remote rows, which [backup/fixup/rubygems.go](../../internal/backup/fixup/rubygems.go) runs |
 
 A request for `versions` and for a `.gem`:

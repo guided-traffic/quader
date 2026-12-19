@@ -90,6 +90,10 @@ type CommitSpec struct {
 	// Declared are the digests the committer announced, stored as the item's
 	// declared digests.
 	Declared Expected
+	// Verified are the digests the committer compared the content with before the commit, all equal: an upload's spool held the body
+	// to Declared, a remote's fill to what the format announced where the checksum policy binds (R-REPO-041); empty where nothing held
+	// it. The storage hook reads them (CommitEvent.Verified).
+	Verified Expected
 	Origin   Origin
 	// UpstreamURL is stored with the item (OriginFill); the store removes user info.
 	UpstreamURL string
@@ -163,6 +167,8 @@ type Companion struct {
 	Spooled   *Spooled
 	MediaType string
 	Declared  Expected
+	// Verified is CommitSpec.Verified of this companion.
+	Verified Expected
 	// Generated marks the item as derived by the committer from the lead rather than
 	// received from the client; a raw write to it can be refused for that reason.
 	Generated bool
@@ -335,7 +341,7 @@ func (spec CommitSpec) files() []CommitSpec {
 	out = append(out, lead)
 	for _, c := range spec.Companions {
 		f := lead
-		f.Path, f.Spooled, f.MediaType, f.Declared, f.Payload = c.Path, c.Spooled, c.MediaType, c.Declared, c.Payload
+		f.Path, f.Spooled, f.MediaType, f.Declared, f.Verified, f.Payload = c.Path, c.Spooled, c.MediaType, c.Declared, c.Verified, c.Payload
 		f.Extra, f.BeginCommit, f.generated, f.Properties, f.MayReplace, f.TrashReplaced = nil, nil, c.Generated, nil, nil, false
 		out = append(out, f)
 	}
@@ -463,7 +469,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 		}
 		out.ref = ref
 		if err := s.hooks.OnCommit(ctx, tx, CommitEvent{
-			Origin: spec.Origin, Repo: repo, Item: ref, Lead: spec.lead, Digests: sp.Digests, MediaType: spec.MediaType,
+			Origin: spec.Origin, Repo: repo, Item: ref, Lead: spec.lead, Digests: sp.Digests, Verified: spec.Verified, MediaType: spec.MediaType,
 			UpstreamURL: spec.UpstreamURL, Payload: spec.Payload, Actor: p.actor, Replaced: out.overwritten, ReplacedSHA256: prior,
 			Generated: spec.generated, By: spec.Actor, Content: s.contentOf(ctx, sp),
 		}); err != nil {

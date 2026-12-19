@@ -42,6 +42,8 @@ type spoolingItems struct {
 	gate       chan struct{}
 	committing chan string
 	commits    atomic.Int64
+	// onCommit, when set, sees every commit's spec.
+	onCommit func(items.CommitSpec)
 }
 
 func (s *spoolingItems) Spool(ctx context.Context, body io.Reader, o items.IngestOptions) (*items.Spooled, error) {
@@ -60,6 +62,9 @@ func (s *spoolingItems) Commit(ctx context.Context, spec items.CommitSpec) (item
 		}
 	}
 	s.commits.Add(1)
+	if s.onCommit != nil {
+		s.onCommit(spec)
+	}
 	return items.CommitResult{Created: true, Item: items.Item{Path: spec.Path.Path, Size: spec.Spooled.Size, Digest: spec.Spooled.SHA256}}, nil
 }
 

@@ -518,7 +518,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	final := f.finalAddress(resp)
 	spec := items.CommitSpec{
 		Repo: rem.Repo, Path: repository.Cleaned{Path: rq.Path}, Spooled: sp, MediaType: resp.Header.Get("Content-Type"),
-		Declared: declared, Origin: items.OriginFill, UpstreamURL: final, MayOverwrite: true, Payload: payload,
+		Declared: declared, Verified: heldTo(rq), Origin: items.OriginFill, UpstreamURL: final, MayOverwrite: true, Payload: payload,
 		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
 		Extra: f.artifactEntry(sp, resp, final, &changed),
 	}
