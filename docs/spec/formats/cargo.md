@@ -1,7 +1,8 @@
 # Cargo registries
 
-Status: specified on 2026-12-17 for block D's Cargo row; the format with its class `local` is built (CARGO-1 to CARGO-4): R-CARGO-002 to
-R-CARGO-014 and R-CARGO-026 for a local repository, R-CARGO-001 in part; the class `remote` (CARGO-5, CARGO-6): R-CARGO-015 to
+Status: specified on 2026-12-17 for block D's Cargo row; built but for one part of R-CARGO-015 (a leading `sparse+` is not removed when
+the URL is saved). The format with its class `local` (CARGO-1 to CARGO-4): R-CARGO-001 to R-CARGO-014 and R-CARGO-026 for a local
+repository; the class `remote` (CARGO-5, CARGO-6): R-CARGO-015 to
 R-CARGO-018; the class `virtual` (CARGO-8): R-CARGO-019, R-CARGO-020 and the virtual's search of R-CARGO-014; the view data, the
 advisories, the dependencies, the cleanup's lines and the exposure (CARGO-7): R-CARGO-024, R-CARGO-025 and R-CARGO-023's data; the
 setup, the guide and the screens (CARGO-9): R-CARGO-022 and R-CARGO-023; the e2e set `cargo` (CARGO-10): R-CARGO-021 and R-CARGO-027.
@@ -93,7 +94,7 @@ the requirement names.
 ### R-CARGO-001 · The Cargo format and its descriptor
 Priority: **P2** · Covers: PKG-CARGO-001
 
-Status: **Partly built** (CARGO-3: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
+Status: **Built** (CARGO-3: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
 `patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
 facts, [format.go](../../../internal/formats/cargo/format.go), kit `TestR_CARGO_001_Conformance`; CARGO-5: the class `remote`,
 `upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`, and
@@ -106,8 +107,8 @@ CARGO-6: `MirrorLister`, `ProbeHinter`, the catalogue's search, `DocumentSpeller
 and two remote members; CARGO-7: `Ecosystem` and the format's `VulnerabilityAdapter`, `VersionLiner`, `DependencyRanges`, `Exposure` and
 the view data ([vulnerability.go](../../../internal/formats/cargo/vulnerability.go),
 [cleanup.go](../../../internal/formats/cargo/cleanup.go), [dependencies.go](../../../internal/formats/cargo/dependencies.go),
-[exposure.go](../../../internal/formats/cargo/exposure.go), [view.go](../../../internal/formats/cargo/view.go)); not built: `clients`
-(CARGO-9)).
+[exposure.go](../../../internal/formats/cargo/exposure.go), [view.go](../../../internal/formats/cargo/view.go)); CARGO-9: `clients`,
+[setup.go](../../../internal/formats/cargo/setup.go)).
 
 The format `cargo` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/cargo`, its data port `internal/formatdata/cargo` (Q-CARGO-1). Its descriptor:
@@ -123,7 +124,7 @@ The format `cargo` is registered in `internal/formats/all` ([all.go](../../../in
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the canonical name (R-CARGO-004) |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local crate keeps remotes away from its name (R-CARGO-019) |
 | `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the README comes with the publish; Cargo reads index files; crates have no namespace; the checksum is in the line |
-| `clients` | `cargo`, `curl` | R-CARGO-021 |
+| `clients` | `cargo` | R-CARGO-021, R-CARGO-022 |
 | `PropertyPrefix` | `cargo.` | `cargo.name`, `cargo.version`, `cargo.rustVersion`, `cargo.links` on every `.crate` |
 | `Ecosystem` | `crates.io` | OSV's name (R-CARGO-024) |
 | `MaxDocumentBytes` | 16 MiB | an upstream's index file; crates.io's largest read was 1.5 MB [V-live] |
@@ -459,9 +460,10 @@ Acceptance criteria:
 ### R-CARGO-012 · Yank and unyank
 Priority: **P2** · Covers: PKG-CARGO-008
 
-Status: **Partly built** (CARGO-3: [yank.go](../../../internal/formats/cargo/yank.go), the `Yanker` held by the kit's fixture, the
+Status: **Built** (CARGO-3: [yank.go](../../../internal/formats/cargo/yank.go), the `Yanker` held by the kit's fixture, the
 version's details marked by `Describe` of [view.go](../../../internal/formats/cargo/view.go); integration `cargolocal` on the line;
-CARGO-10: `cargo yank` and a locked build of the yanked version in the e2e set `cargo`; not built: the remote's recorded yank (CARGO-5)).
+CARGO-10: `cargo yank` and a locked build of the yanked version in the e2e set `cargo`; CARGO-5: the remote's recorded yank, `OnFill` of
+[hooks_remote.go](../../../internal/formats/cargo/hooks_remote.go), integration `TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex`).
 
 - **One operation** (Q-CARGO-12): `cargo yank` and the platform's operation of yanked versions ([api-and-ui.md](../api-and-ui.md)
   R-API-085) both run the format's `Yanker` ([yank.go](../../../internal/formats/yank.go) [V]) on a version of a local repository, by a

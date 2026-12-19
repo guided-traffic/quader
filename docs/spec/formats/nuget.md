@@ -3449,7 +3449,7 @@ Acceptance criteria:
 ### R-NUGET-045 · A remote whose upstream speaks v2, and v2 through every remote
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
 
-Status: **Partly built**. Built (NV2-4): the protocol of the upstream, what the remote reads of a v2 upstream (an ID's feed, an entry,
+Status: **Built** (NV2-4): the protocol of the upstream, what the remote reads of a v2 upstream (an ID's feed, an entry,
 a package, its digest) and the v3 routes over it: [discovery.go](../../../internal/formats/nuget/remote/discovery.go) `ParseDiscovery`,
 [probe_hint.go](../../../internal/formats/nuget/probe_hint.go), [remote_v2.go](../../../internal/formats/nuget/remote_v2.go),
 [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), the reader [odata/read.go](../../../internal/formats/nuget/odata/read.go)

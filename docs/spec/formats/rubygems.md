@@ -95,7 +95,7 @@ the requirement names.
 ### R-GEMS-001 · The RubyGems format and its descriptor
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Partly built** (GEMS-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
+Status: **Built** (GEMS-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
 `patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
 facts, the data port, `Yanker`, `RawDeployer` and `ScreenPublisher`, [format.go](../../../internal/formats/rubygems/format.go),
 GEMS-5: `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier` and the signatures,
@@ -157,7 +157,7 @@ Acceptance criteria:
 ### R-GEMS-002 · The repository URL and the routes below it
 Priority: **P2** · Covers: PKG-GEMS-002
 
-Status: **Built** for the class `local` (GEMS-4): [routes.go](../../../internal/formats/rubygems/routes.go), every route with its own
+Status: **Built** (GEMS-4, the class `local`): [routes.go](../../../internal/formats/rubygems/routes.go), every route with its own
 matcher and `AuthScheme: formats.AuthSchemeBare` on the push, the yank, the signin and the owners; integration `rubygemslocal`; GEMS-5:
 the signed link's route fact, no `ClientDigest` on `rubygems.gem.get` (Q-GEMS-40), the format's row of
 `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`; GEMS-6: the remote's kinds; GEMS-9: the virtual's routes, the push and the
@@ -240,11 +240,11 @@ Acceptance criteria:
 ### R-GEMS-004 · A `.gem` and what is read of it
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Partly built** (GEMS-3: the reader, its bounds and the specification,
+Status: **Built** (GEMS-3: the reader, its bounds and the specification,
 [gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go), [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go),
 [spec.go](../../../internal/formats/rubygems/gemfile/spec.go), unit `TestR_GEMS_004_*`; GEMS-4: the push, the deploy and the screen's
 upload read it, [push.go](../../../internal/formats/rubygems/push.go), [deploy.go](../../../internal/formats/rubygems/deploy.go), the kit's
-crafted gems; not built: the remote's fill, GEMS-6).
+crafted gems; GEMS-6: the remote's fill, `InspectFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go)).
 
 A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
 
@@ -326,10 +326,11 @@ Acceptance criteria:
 ### R-GEMS-006 · The classic index: the specs files and the `.rz` of a version
 Priority: **P2** · Covers: PKG-GEMS-013, PKG-GEMS-014
 
-Status: **Partly built** (GEMS-3: the writer, [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go), unit
+Status: **Built** (GEMS-3: the writer, [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go), unit
 `TestR_GEMS_006_*`; GEMS-4: a local's files rendered from the rows and served, [specs.go](../../../internal/formats/rubygems/specs.go),
 [spec.go](../../../internal/formats/rubygems/spec.go), integration `rubygemslocal`; GEMS-6: the remote's; GEMS-9: the specs files of
-the build, [build.go](../../../internal/formats/rubygems/build.go), and a virtual's `.rz` from the member that serves the name).
+the build, [build.go](../../../internal/formats/rubygems/build.go), and a virtual's `.rz` from the member that serves the name; the e2e case
+of the acceptance criteria is GEMS-11's, not built).
 
 `gem install` needs a version's `.rz`; `gem sources -a`, `gem search -r`, `gem fetch`, `gem outdated` and `gem update` need the specs files
 [V-doc, V-run]. Every class serves them (Q-GEMS-3); a local renders them from its rows with a Ruby Marshal 4.8 writer in Go, the leaf
@@ -416,7 +417,7 @@ Acceptance criteria:
 ### R-GEMS-009 · Pushing a gem
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Partly built** (GEMS-4: [push.go](../../../internal/formats/rubygems/push.go),
+Status: **Built** (GEMS-4: [push.go](../../../internal/formats/rubygems/push.go),
 [hooks.go](../../../internal/formats/rubygems/hooks.go), [store.go](../../../internal/formatdata/rubygems/store.go); unit
 `TestR_GEMS_009_TheAttestationsOfAPush`, integration `rubygemslocal`; GEMS-5: the attestations kept beside the `.gem` at
 `gems/<full>.gem.attestations.json`, each bundle a `provenance` signature of the `.gem`
@@ -947,7 +948,8 @@ Status: **Built** for the class `local` (GEMS-8): [vulnerability.go](../../../in
 [dependencies.go](../../../internal/formats/rubygems/dependencies.go), [cleanup.go](../../../internal/formats/rubygems/cleanup.go), the
 facts of [facts.go](../../../internal/formatdata/rubygems/facts.go), the product `ruby` of
 [runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_GEMS_025_*`, `TestR_VULN_038_AGemVersionDeclaresTheRubyOfItsFiles`,
-the kit's ranges and lines, integration `rubygemslocal`. A remote's versions with GEMS-6.
+the kit's ranges and lines, integration `rubygemslocal`. Not built for a remote (GEMS-6): its fill writes no dependencies and no
+runtime of a version (`commitFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go) calls no `PutVersionFacts`).
 
 ```mermaid
 flowchart LR

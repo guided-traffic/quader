@@ -150,7 +150,7 @@ Acceptance criteria:
 ### R-RPM-002 · Paths, metadata roots and the folder depth
 Priority: **P2** · Covers: PKG-RPM-002
 
-Built in part (2026-12-17, package RPM-4): the grammar of a path (Q-RPM-41), the roots and the refusal above the depth of
+Built (2026-12-17, package RPM-4): the grammar of a path (Q-RPM-41), the roots and the refusal above the depth of
 [paths.go](../../../internal/formats/rpm/paths.go) and [routes.go](../../../internal/formats/rpm/routes.go); unit
 `TestR_RPM_002_PathsAndRoots`. Built (2026-12-17, package RPM-5): the change of the depth, checked in the transaction of the
 repository's update (`DepthChanged` of [depth.go](../../../internal/formatdata/rpm/depth.go), Q-RPM-45), and the retirement of the roots
@@ -255,7 +255,8 @@ Built (RPM-3: `Render`, `Frame`, `Writer`, `Attached` and `RepoMD` of [repodata]
 unit `TestR_RPM_005_*` against `createrepo_c`'s goldens; 2026-12-17, package RPM-5: the build that writes and publishes the files,
 `Render` of the leaf [build](../../../internal/formats/rpm/build/build.go) and the job of
 [build.go](../../../internal/formatdata/rpm/build.go), unit `TestR_RPM_011_RenderAGeneration`, integration
-`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`). The e2e set `rpm` comes with RPM-12.
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`). Built (2026-12-18, package RPM-12): dnf 4, dnf5 and zypper read
+the metadata in the e2e set `rpm`, `TestR_RPM_032_R_RPM_023_R_RPM_024_TheClients` of [rpm_test.go](../../../test/e2e/rpm_test.go).
 
 For every root of a local or virtual repository Quader writes, as `createrepo_c` does by default (Q-RPM-5):
 
@@ -296,8 +297,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-RPM-012
 
 Built (2026-12-17, package RPM-5): `openKeys` and `buildRoot` of [build.go](../../../internal/formatdata/rpm/build.go) sign with
-`DetachSign`; integration `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The e2e case with `repo_gpgcheck=1`
-comes with RPM-12.
+`DetachSign`; integration `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. Built (2026-12-18, package RPM-12): the
+clients check the signature with `repo_gpgcheck=1` in the e2e set `rpm` ([rpm_test.go](../../../test/e2e/rpm_test.go)).
 
 - **Signature.** Every `repomd.xml` of a local or virtual repository is signed by the repository's primary signing key (R-REPO-080)
   into `repodata/repomd.xml.asc`: a detached, ASCII-armoured OpenPGP signature of the file's bytes (signature type `0x00`, SHA-512),
@@ -343,12 +344,14 @@ Acceptance criteria:
 ### R-RPM-008 · Rotation: announce the next key, then promote it
 Priority: **P2** · Covers: PKG-RPM-013
 
-Partly built: the platform's rotation model `announce` (2026-12-17, package RPM-1; unit test
+Built in part: the platform's rotation model `announce` (2026-12-17, package RPM-1; unit test
 `TestR_RPM_008_AnnounceServesTheNextKeyAndSignsWithThePrimaryAlone` of [custody_test.go](../../../internal/repokeys/custody_test.go)); the
 format's use (2026-12-17, package RPM-5): a build signs with the custody's `Signers`, the primary alone, and a key change builds every
 root without delay (`KeysChanged` of [store.go](../../../internal/formatdata/rpm/store.go)); integration
 `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The key panel's command (2026-12-17, package RPM-11):
-`keyRefetchCommand` of [repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts) (Q-RPM-75).
+`keyRefetchCommand` of [repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts) (Q-RPM-75), and
+beside it since when the next key is announced. Not built: the promotion's confirmation "says how many days the next key has been
+announced"; it names the date the next key was created (`promote` of the same file).
 
 dnf 4.20 and dnf5 refuse a `.asc` with two signatures [V-run], so an RPM repository cannot co-sign with its next key as Debian's
 does (Q-RPM-9). Its rotation model is **announce**:
@@ -586,7 +589,7 @@ Acceptance criteria:
 ### R-RPM-014 · What a repository serves
 Priority: **P2** · Covers: quader-only
 
-Built in part (2026-12-17, package RPM-4): the routes of the local class in [routes.go](../../../internal/formats/rpm/routes.go), the
+Built (2026-12-17, package RPM-4): the routes of the local class in [routes.go](../../../internal/formats/rpm/routes.go), the
 errors of [errors.go](../../../internal/formats/rpm/errors.go); unit `TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic`, integration
 `rpmlocal`; the metadata and the attached documents (2026-12-17, package RPM-5, `serveGenerated` of
 [handlers.go](../../../internal/formats/rpm/handlers.go), [documents.go](../../../internal/formats/rpm/documents.go)). Until a root's
@@ -661,14 +664,18 @@ Acceptance criteria:
 ### R-RPM-016 · Remote: periods, digests and the parsed rows
 Priority: **P2** · Covers: PKG-RPM-014
 
-Built in part (RPM-3: the readers `ReadRepoMD`, `ReadPrimary` and `Decompress` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go)
+Built (RPM-3: the readers `ReadRepoMD`, `ReadPrimary` and `Decompress` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go)
 and [stream.go](../../../internal/formats/rpm/repodata/stream.go), unit `TestR_RPM_016_*` and `FuzzR_RPM_016_ReadPrimary`). Built
 (2026-12-17, package RPM-6): the snapshot of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) (Q-RPM-55), the digests
 of `BeforeArtifact` and `PrepareFill` in [remote.go](../../../internal/formats/rpm/remote.go), the job of
 [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-57) and its rows (migration `00304_rpm_remote.sql`), the record
 of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go) (Q-RPM-59) and the catalogue of
 [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go) (Q-RPM-60); unit `TestR_RPM_016_TheSnapshotAndTheDigests`,
-`TestR_RPM_016_ACachedPackageIsAVersion`, integration `rpmremote`.
+`TestR_RPM_016_ACachedPackageIsAVersion`, integration `rpmremote`. Built (2026-12-19, packages INDEX-ON-DEMAND and LOOKUP-ROOTS): the
+catalogue's roots as levels and Read the index of a root, [read_index.go](../../../internal/formats/rpm/read_index.go) and `ReadRemoteRoot`
+of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-101); unit `TestR_CUR_007_*` of
+[catalogue_read_test.go](../../../internal/formats/rpm/catalogue_read_test.go), the subtest `R-CUR-007 a first lookup names the root …` of
+`rpmremote`.
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
@@ -1131,12 +1138,14 @@ Priority: **P2** · Covers: quader-only
 
 Built in part (2026-12-17, package RPM-4): a package is an item of the ingestion, scanned and counted as every format's; a quota's
 refusal is the format's one line of text (`TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape`); the format declares no
-runtime (`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`). The rebuild after a cleanup is RPM-5's. A version's `requires` and `provides`
-are shown as its facts (R-RPM-026, Q-RPM-74); the packages that depend on one are not listed (H-4146). Built (2026-12-18, package RPM-9):
+runtime (`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`). Built (2026-12-17, package RPM-5): a cleanup that removes a
+package marks its root for the next build (`OnItemsRemoved` of [hooks.go](../../../internal/formats/rpm/hooks.go)). A version's `requires`
+and `provides` are shown as its facts (R-RPM-026, Q-RPM-74). Built (2026-12-18, package RPM-9):
 the format's `VersionLiner`, a version's line its epoch and its numbers those of its version (Q-RPM-82), in
 [cleanup.go](../../../internal/formats/rpm/cleanup.go); unit `TestR_STOR_038_AnRPMVersionLineIsTheNumbersOfItsVersionInItsEpoch` and
-the kit's lines of the conformance fixture; the cleanup form offers the lines (`cleanup-model.ts`). `DependencyRanges` is not declared:
-a requirement names a capability, not a package (H-4146).
+the kit's lines of the conformance fixture; the cleanup form offers the lines (`cleanup-model.ts`). Not built: the list of the packages
+that depend on a package "by its `provides` and name within the repository" (R-API-086): the format declares no `DependencyRanges`, since a
+requirement names a capability, not a package (H-4146); and the integration cases of the acceptance criteria below are not written.
 
 - **Malware.** Every package is scanned as an artifact (R-MAL-013); generated metadata and the attached files of R-RPM-011 are not.
 - **Quotas, cleanup** count and remove packages; a cleanup that removes a package rebuilds its root. Metadata count toward no quota.

@@ -2024,15 +2024,16 @@ constant amount; payloads of kilobytes.
 Priority: **P1** · Covers: quader-only
 
 A format that brings a remote class declares its catalogue (R-CUR-007) and its version canon (R-CUR-006) in the same change; nothing else
-of this page changes for it. What four formats would declare, from the protocol research of 2026-11-23 (not specified, not built; the
-owner's word of 08:09):
+of this page changes for it. The protocol research of 2026-11-23 forecast four formats; each is built, and its row is what its
+`CatalogueCaps` declares (`catalogue.go` of [pypi](../../internal/formats/pypi/catalogue.go), [maven](../../internal/formats/maven/catalogue.go),
+[helm](../../internal/formats/helm/catalogue.go) and [rubygems](../../internal/formats/rubygems/catalogue.go)):
 
 | Format | Search | Levels | Lookup and versions | Sizes | What a person sees |
 |---|---|---|---|---|---|
-| PyPI | `index`: a name search over the project list `GET /simple/` (JSON, about 10 MB with gzip, refreshed by `X-PyPI-Last-Serial`); PyPI has no search API (its XML-RPC search is gone, its web search answers a script challenge) | none: names are flat | `GET /simple/<name>/` (JSON): versions, files, `size`, `upload-time`, `yanked` | `known` | `python-gitlab` is found by its name and shows its 124 versions with sizes; a description search is not possible |
-| Maven | `upstream`: Central's search service on its own host, declared by the preset | group IDs as path levels (directory listings of the repository) | `maven-metadata.xml` per artifact | `unknown` (a `HEAD` per file) | search by group and artifact; the group tree |
-| Helm (classic) | `index`: `index.yaml` of the repository | none | the index's entries | `unknown` | search over chart names and descriptions |
-| RubyGems | `upstream`: `api/v1/search.json` | none | `/info/<gem>` | `unknown` | search, versions |
+| PyPI | `none`: pypi.org offers no search API, its XML-RPC search is disabled ([Q-PYPI-16](formats/pypi.md#q-pypi-16--the-catalogue-looks-up-a-project-there-is-no-search-and-no-levels)) | none: a project name has no levels | `simple/<project>/`: the versions of the files it lists | `perVersion`: the files' summed size | a project found by its exact name, with its versions and their sizes |
+| Maven | `none`: the Maven 2 layout offers no search | none: the layout lists no folders | `<group>/<artifact>/maven-metadata.xml`, newest first | `unknown` | an artifact found by its `groupId:artifactId`, with its versions |
+| Helm (classic) | `index`: the names, descriptions and keywords of the remote's stored index, or of the upstream's index kept parsed ([Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed)) | none | the index's entries | `unknown` | search over chart names, descriptions and keywords |
+| RubyGems | `upstream`: `api/v1/search.json`, its first page of 30 hits, a gem the text names exactly first ([Q-GEMS-50](formats/rubygems.md#q-gems-50--the-search-is-the-sources-search-api-a-gems-name-first)) | none: a gem's name has no levels | `info/<gem>`, newest first, each version with its platforms | `unknown` | search within the first 30 hits; a gem's versions and platforms |
 
 ### R-CUR-024 · A package's and a version's switch
 Priority: **P1** · Covers: SEC-007

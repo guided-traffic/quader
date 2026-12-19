@@ -1,9 +1,7 @@
 # Composer repositories
 
-Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); the leaves of
-COMPOSER-1, the class `local` of COMPOSER-2 and its deprecation, delete, copy and attestation of COMPOSER-3, the class `remote` of
-COMPOSER-4 and its catalogue, checks and mirror of COMPOSER-5, the advisories of COMPOSER-6 and the class `virtual` of COMPOSER-8 are built
-(R-COMPOSER-002 to R-COMPOSER-022, R-COMPOSER-028, and R-COMPOSER-001 in part), the rest is not. Every requirement
+Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); built whole
+(R-COMPOSER-001 to R-COMPOSER-029) in the packages COMPOSER-1 to COMPOSER-10. Every requirement
 names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it (`COMPOSER-<n>`); no package changes the
 platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at
 `40bb012f8` (2026-12-18).
@@ -96,14 +94,15 @@ the requirement names.
 ### R-COMPOSER-001 · The Composer format and its descriptor
 Priority: **P2** · Covers: PKG-COMPOSER-001
 
-Status: **Partly built** (COMPOSER-2: the format registered with the class `local`, the display name, `protocolBasePath`, the subject
+Status: **Built** (COMPOSER-2: the format registered with the class `local`, the display name, `protocolBasePath`, the subject
 `name`, claims and the ownership check, the raw deploy and the screen's upload (`RawDeployer`, `ScreenPublisher`), the store port and
 `FetchLeadFile`, [format.go](../../../internal/formats/composer/format.go), kit `TestR_COMPOSER_001_Conformance` for the class `local`;
 COMPOSER-4: the class `remote` with the presets, the probe path, the periods, `ChecksumRequireUnsupported`, the probe, the catalogue's
 lookup and the download unit, `remoteFacts` of [remote.go](../../../internal/formats/composer/remote.go), the kit for both classes;
-COMPOSER-6: the ecosystem; COMPOSER-7: the runtime PHP and the README as wiki content (`Wiki`); COMPOSER-8: the class `virtual` with its
+COMPOSER-3: the deprecation subject `package`, [deprecate.go](../../../internal/formats/composer/deprecate.go); COMPOSER-6: the ecosystem; COMPOSER-7: the runtime PHP and the README as wiki content (`Wiki`); COMPOSER-8: the class `virtual` with its
 adapter, `virtualFacts` of [virtual.go](../../../internal/formats/composer/virtual.go), `composer` among `VirtualFormatName` of the API, the
-kit's merge, unit `TestR_REPO_065_WhatAProbeOfComposerIsThroughAVirtualRepository`).
+kit's merge, unit `TestR_REPO_065_WhatAProbeOfComposerIsThroughAVirtualRepository`; COMPOSER-9: `clients`,
+[setup.go](../../../internal/formats/composer/setup.go)).
 
 - **The format** `composer` (Q-COMPOSER-1): repositories of the classes `local`, `remote` and `virtual`, served at
   `/api/composer/<p>/<r>/`, for Composer 2 (Q-COMPOSER-2). Composer 1's provider files are neither served nor read; a Composer 1 client

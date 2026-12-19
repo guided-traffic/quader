@@ -1566,9 +1566,11 @@ package formats
 // and virtual classes, and a remote format without package names declares no catalogue and no version canon. Version 25 is the
 // catalogue's notes as codes (ADR-585, remote-curation.md Q-CUR-281): discover.SearchPage.Note goes. Version 26 is the cleanup's
 // protections of a page (ADR-681, storage.md Q-STOR-829): CleanupProtector.CleanupProtected takes the packages of a page and answers by
-// package.
+// package. Version 27 is the route's authorization scheme (ADR-693, identity-and-authentication.md R-AUTH-001): Route.AuthScheme
+// replaces the flag TokenScheme and names the form a route reads besides Bearer and Basic. Version 28 is the next index a miss names
+// (ADR-760, remote-curation.md Q-CUR-301): discover.PackageInfo.NextIndex replaces FirstIndex.
 // A format declares the literal it was written against.
-const ContractVersion = 26
+const ContractVersion = 28
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.

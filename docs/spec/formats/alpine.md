@@ -99,7 +99,7 @@ the requirement names.
 ### R-APK-001 · The apk format and its descriptor
 Priority: **P2** · Covers: PKG-APK-001
 
-Built in part (2026-12-17, package APK-2): [format.go](../../../internal/formats/apk/format.go) (the descriptor of the class `local`, `Inspect`),
+Built (2026-12-17, package APK-2): [format.go](../../../internal/formats/apk/format.go) (the descriptor of the class `local`, `Inspect`),
 [store.go](../../../internal/formats/apk/store.go) and [formatdata/apk](../../../internal/formatdata/apk/store.go) (the data port and its table
 `apk_packages`, Q-APK-25), [hooks.go](../../../internal/formats/apk/hooks.go) (`RemovalLocker`, `ItemsRestorer`), [view.go](../../../internal/formats/apk/view.go),
 [exposure.go](../../../internal/formats/apk/exposure.go). The class `remote` with `upstreamPresets`, `probePath`, the two TTLs,
@@ -186,10 +186,11 @@ Acceptance criteria:
 ### R-APK-003 · What is read of a v2 package
 Priority: **P2** · Covers: PKG-APK-005
 
-Built in part (2026-12-17, package APK-1): [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) (the one pass, the control tar, the data member's
+Built (2026-12-17, package APK-1): [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) (the one pass, the control tar, the data member's
 SHA-256), [members.go](../../../internal/formats/apk/apkfile/members.go) (the member boundaries and their hashes), [pkginfo.go](../../../internal/formats/apk/apkfile/pkginfo.go)
 (`.PKGINFO`), [signature.go](../../../internal/formats/apk/apkfile/signature.go) (the signature member, its check and its writing), [info.go](../../../internal/formats/apk/apkfile/info.go)
-(the fields, the identity). The row, the properties and the stream into the store come with the data port (APK-2).
+(the fields, the identity). Built (2026-12-17, package APK-2): the row, the properties and the stream into the store, `publish` and
+`properties` of [upload.go](../../../internal/formats/apk/upload.go) over the data port.
 
 A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028) in one pass, without unpacking its data part:
 
@@ -219,11 +220,11 @@ Acceptance criteria:
 ### R-APK-004 · What is read of a v3 package
 Priority: **P2** · Covers: PKG-APK-001
 
-Built in part (2026-12-17, package APK-1): [adb/read.go](../../../internal/formats/apk/adb/read.go) (the file, its blocks and their bounds),
+Built (2026-12-17, package APK-1): [adb/read.go](../../../internal/formats/apk/adb/read.go) (the file, its blocks and their bounds),
 [adb/adb.go](../../../internal/formats/apk/adb/adb.go) (the values and the schemas), [adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`ReadPackage`: the package info, the
 scripts' names, the signature blocks). An array is read under the object's tag too, as OpenWrt writes it (Q-APK-19); the `DATA` blocks
-are read and dropped, not checked against the file hashes the ADB block names (H-4028). The row, the properties and the stream into the
-store come with the data port (APK-2).
+are read and dropped, not checked against the file hashes the ADB block names (H-4028). Built (2026-12-17, package APK-2): the row, the
+properties and the stream into the store, as R-APK-003's.
 
 A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schema `pckg`:
 
@@ -302,9 +303,9 @@ Acceptance criteria:
 ### R-APK-007 · The v2 index `APKINDEX.tar.gz`
 Priority: **P2** · Covers: PKG-APK-003
 
-Built in part (2026-12-17, package APK-1): [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) writes the index member, the entries and the
+Built (2026-12-17, package APK-1): [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) writes the index member, the entries and the
 signature members, and reads and verifies an index for the remote (R-APK-015, R-APK-016); one entry outside R-APK-005 refuses the whole
-index (Q-APK-20). Built by APK-3: the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
+index (Q-APK-20). Built (2026-12-17, package APK-3): the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
 route; the description is always `<project>/<repository> <path>`, never the repository's own description (Q-APK-31).
 
 - **The index member** is a gzip of a tar of `DESCRIPTION` (`<project>/<repository> <path>`, cut to 160 bytes, Q-APK-31) and
@@ -329,7 +330,7 @@ Acceptance criteria:
 ### R-APK-008 · The v3 index `Packages.adb`
 Priority: **P2** · Covers: PKG-APK-003
 
-Built in part (2026-12-17, package APK-1 writes it, APK-3 builds it): [adb/write.go](../../../internal/formats/apk/adb/write.go) (`WriteIndex`),
+Built (2026-12-17, package APK-1 writes it, APK-3 builds it): [adb/write.go](../../../internal/formats/apk/adb/write.go) (`WriteIndex`),
 [adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`ReadIndex` and `Verify` for the remote), [adb/sign.go](../../../internal/formats/apk/adb/sign.go) (the key id, the
 signature block v0 over SHA-512, RSA PKCS#1 v1.5 and ECDSA P-256, Q-APK-23). `installed-size` and `file-size` are written always, as
 `S:` and `I:` are (Q-APK-21).
@@ -420,7 +421,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-APK-009
 
 Built (2026-12-17, packages APK-3 and APK-5) for the local and the virtual class: [handlers_keys.go](../../../internal/formats/apk/handlers_keys.go), the name by
-`RSAKeyName` ([rsa.go](../../../internal/repokeys/rsa.go)). A remote's `404` `apk_no_keys` comes with its class (APK-4).
+`RSAKeyName` ([rsa.go](../../../internal/repokeys/rsa.go)). Built in part (2026-12-17, package APK-4): a remote serves no keys and answers
+`404`, but with the platform's code `not_found` (`handleKeys`), not "`404` `apk_no_keys`".
 
 - **The name** is `<repository key>-<the first 8 hex digits of the key id>.rsa.pub` (`alpine-local-1a2b3c4d.rsa.pub`), at most 81
   characters, so the signature entry `.SIGN.RSA256.<keyfile>` stays within a tar name of 100 bytes (Q-APK-5). apk finds a v2 index's key
@@ -952,7 +954,8 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17, package APK-2; the cut 2026-12-18, package APK-EP): [exposure.go](../../../internal/formats/apk/exposure.go) (the
 dimensions, the ranges of apk's order), [exposed.go](../../../internal/formats/apk/exposed.go) (a local's cut, its key and its date),
 the view as a member's filter in [virtual.go](../../../internal/formats/apk/virtual.go). Cleanup, quotas, the malware gate and the
-Bastion's facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). Advisories come with APK-6.
+Bastion's facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). The advisories are APK-6's
+(R-APK-023).
 
 ```mermaid
 flowchart LR

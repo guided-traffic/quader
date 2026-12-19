@@ -1,12 +1,6 @@
 # Conda channels
 
-Status: specified on 2026-12-17; R-CONDA-003, R-CONDA-008, R-CONDA-009 and R-CONDA-011 are built, R-CONDA-012 to R-CONDA-016 too
-(CONDA-7, CONDA-8, the remote class), R-CONDA-017 and R-CONDA-019 too (CONDA-10, the virtual class), R-CONDA-004 and R-CONDA-005 in part
-(CONDA-4, CONDA-6), R-CONDA-006, R-CONDA-007 and R-CONDA-018 in part (CONDA-5, the codecs; CONDA-6, a local's routes), R-CONDA-001,
-R-CONDA-002 and R-CONDA-010 in part (CONDA-6, the local class), R-CONDA-021, R-CONDA-023 and R-CONDA-024 too (CONDA-11,
-the view data, the setup and the declarations), R-CONDA-022 too (CONDA-12, the screens), R-CONDA-020 and R-CONDA-025 too (CONDA-6 and
-CONDA-13, the e2e set `conda`), the rest not. Every
-requirement names the package of [conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are
+Status: specified on 2026-12-17; built whole (R-CONDA-001 to R-CONDA-025). Every requirement names the package of [conda-plan.md](../../projektplan/plans/conda-plan.md) that builds it (`CONDA-<n>`); three of them are
 small changes of the platform, which the plan's table names. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
 This page specifies how Quader serves conda packages: the format `conda` with the classes `local`, `remote` and `virtual`; a repository
@@ -97,7 +91,7 @@ requirement names.
 ### R-CONDA-001 · The Conda format and its descriptor
 Priority: **P2** · Covers: PKG-CONDA-001
 
-Status: **Partly built** (CONDA-6: the format registered with the class `local`, its descriptor's facts of that class,
+Status: **Built** (CONDA-6: the format registered with the class `local`, its descriptor's facts of that class,
 [format.go](../../../internal/formats/conda/format.go), the data port [store.go](../../../internal/formats/conda/store.go) and its
 implementation [formatdata/conda](../../../internal/formatdata/conda/store.go), `RemovalLocker`, `ItemsRestorer`, `RawDeployer` and
 `ScreenPublisher`; the kit `TestR_CONDA_001_R_CONDA_002_Conformance`. CONDA-7: the class `remote` with its periods, probe, document
@@ -105,8 +99,8 @@ bound, catalogue and version canon, [remote.go](../../../internal/formats/conda/
 [catalogue.go](../../../internal/formats/conda/catalogue.go) (Q-CONDA-39). CONDA-8: the presets, [presets.go](../../../internal/formats/conda/presets.go). CONDA-10: the class `virtual`,
 [virtual.go](../../../internal/formats/conda/virtual.go) and [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
 CONDA-11: the clients, `VersionLiner` and `DependencyRanges`, [setup.go](../../../internal/formats/conda/setup.go),
-[cleanup.go](../../../internal/formats/conda/cleanup.go), [dependencies.go](../../../internal/formats/conda/dependencies.go).
-Not built: a copy into a Conda repository (H-4102)).
+[cleanup.go](../../../internal/formats/conda/cleanup.go), [dependencies.go](../../../internal/formats/conda/dependencies.go). A copy
+into a Conda repository is refused by `NoCopy`, as the table says (Q-CONDA-38, H-4102)).
 
 The format `conda` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/conda`, its data port `internal/formatdata/conda` (Q-CONDA-1), and its rule libraries the leaves
@@ -124,7 +118,7 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the package name |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local package keeps remotes away from its name (R-CONDA-017) |
 | `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the clients read the index; the hashes are in the records |
-| `clients` | `conda`, `mamba`, `pixi`, `curl` | R-CONDA-020 |
+| `clients` | `conda`, `mamba` (mamba and micromamba), `pixi`; each client's setup names `curl` for the publish | R-CONDA-020, R-CONDA-021 |
 | `PropertyPrefix` | `conda.` | `conda.name`, `conda.version`, `conda.build`, `conda.buildNumber`, `conda.subdir`, `conda.noarch`, `conda.license` on every package file (R-CONDA-005) |
 | `MaxDocumentBytes` | 256 MiB | a remote's classic `repodata.json.zst` (62 MB for conda-forge's linux-64) and shard index; `proxy.max_metadata_bytes` bounds it too |
 | `VersionCanon` | the version as written, ordered by conda's `VersionOrder` | delivery rules, cleanup and the catalogue (R-CONDA-003) |
@@ -152,9 +146,10 @@ Acceptance criteria:
 ### R-CONDA-002 · The channel URL and its routes
 Priority: **P2** · Covers: PKG-CONDA-002, PKG-CONDA-015
 
-Status: **Partly built** (CONDA-6: the routes of the class `local`, [routes.go](../../../internal/formats/conda/routes.go), the problem
+Status: **Built** (CONDA-6: the routes of the class `local`, [routes.go](../../../internal/formats/conda/routes.go), the problem
 answers, [errors.go](../../../internal/formats/conda/errors.go); integration `condalocal`. CONDA-7: the remote's kinds and
-`conda.terms.get`; integration `condaremote`. Not built: the virtual's kinds (CONDA-10)).
+`conda.terms.get`; integration `condaremote`. CONDA-10: the virtual's, [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go);
+integration `condavirtual`).
 
 A repository is one channel; its URL is `<repo>`. The routes below `/api/conda/{project}/{key}/`, mounted by the dispatcher as every
 format's (R-ARCH-005):
@@ -217,10 +212,11 @@ Acceptance criteria:
 ### R-CONDA-004 · A package file and what is read of it
 Priority: **P2** · Covers: PKG-CONDA-004, PKG-CONDA-010
 
-Status: **Partly built** (CONDA-4: the readers, their bounds and checks and the refusal `400 conda_invalid_package`,
+Status: **Built** (CONDA-4: the readers, their bounds and checks and the refusal `400 conda_invalid_package`,
 [package.go](../../../internal/formats/conda/condapkg/package.go), [record.go](../../../internal/formats/conda/condapkg/record.go), unit
 `TestR_CONDA_004_*`; CONDA-6: the publish that calls them, [upload.go](../../../internal/formats/conda/upload.go), and `Inspect`'s
-`422 content_refused` of a file that reaches the repository otherwise; not built: a remote fill's `502` (CONDA-7)).
+`422 content_refused` of a file that reaches the repository otherwise; CONDA-7: a remote fill's `502`, `inspectFile` of
+[remote_fill.go](../../../internal/formats/conda/remote_fill.go), unit `TestR_CONDA_014_*`. A copy is refused, R-CONDA-001).
 
 Quader reads a package file it stores (an upload, a remote's fill, a copy) with the bounded readers of R-ARCH-028
 (`internal/formats/untrusted` [V]), each within the deadline of its limits:
@@ -252,7 +248,7 @@ Acceptance criteria:
 ### R-CONDA-005 · The record of a file
 Priority: **P2** · Covers: PKG-CONDA-010
 
-Status: **Partly built** (CONDA-4: the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
+Status: **Built** (CONDA-4: the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
 `TestR_CONDA_005_*`; CONDA-6: the row of `conda_records` written at the commit and the properties set on the file,
 [hooks.go](../../../internal/formats/conda/hooks.go); CONDA-11: the facts of `about.json` kept as the version's attributes,
 [about.go](../../../internal/formats/conda/condapkg/about.go), and the dependencies read from the records (R-CONDA-023)).
@@ -287,10 +283,13 @@ Acceptance criteria:
 ### R-CONDA-006 · The sharded index
 Priority: **P2** · Covers: PKG-CONDA-009
 
-Status: **Partly built** (CONDA-5: the codecs, [shards.go](../../../internal/formats/conda/repodata/shards.go) over
+Status: **Built** (CONDA-5: the codecs, [shards.go](../../../internal/formats/conda/repodata/shards.go) over
 [msgpack.go](../../../internal/formats/untrusted/msgpack.go), unit `TestR_CONDA_006_*`; CONDA-6: a local's index and shards with their headers,
-[index.go](../../../internal/formats/conda/index.go), [handlers_local.go](../../../internal/formats/conda/handlers_local.go); not built:
-a remote's and a virtual's (CONDA-7, CONDA-10)).
+[index.go](../../../internal/formats/conda/index.go), [handlers_local.go](../../../internal/formats/conda/handlers_local.go); CONDA-7: a
+remote's, passed through, `handleRemoteShardIndex` and `handleRemoteShard` of
+[handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), integration `condaremote`; CONDA-10: a virtual's,
+`handleVirtualShardIndex` and `handleVirtualShard` of [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go), integration
+`condavirtual`).
 
 Quader serves CEP-16's sharded index for every class, always: it is no setting (Q-CONDA-2).
 
