@@ -440,7 +440,7 @@ packages at a time on the CI runner (`GOMAXPROCS: 8`). Go ends a test binary aft
 Makefile sets `UNIT_TIMEOUT` to 20 minutes. The job is bound by the runner's eight CPUs: when the slowest packages started
 first (Test and Release 48979027687) they slowed each other and the job took as long as before. The changes below halved the run's
 CPU seconds locally; the job's median on the runners moved from 15.7 to 15.3 minutes
-([test-cost.md](test-cost.md#49-what-ut-1-ut-2-and-ut-8-to-ut-10-gained-in-ci-measured-2026-12-16) §49). What a test costs the job is
+([test-cost.md](test-cost.md#51-what-ut-1-ut-2-and-ut-8-to-ut-10-gained-in-ci-measured-2026-12-16) §51). What a test costs the job is
 its CPU time, user and system, its subprocesses included: a test that waits costs little, and a test made parallel saves
 nothing unless it does less work. The slowest packages in that mode on a workstation after the changes below (2026-12-12,
 `GOMAXPROCS=8`, a warm build cache, other builders' load; the whole run 256 to 336 s and 1,195 to 1,266 CPU seconds, against 449 to
@@ -1189,7 +1189,7 @@ Three alternating runs of each through prebuilt test binaries (2026-12-13, load 
 wait overlapped it. The second run of `TestMemoryAdmission` before is the CI failure itself (187 of 417 admitted
 downloads answered 503 `database_unavailable`); every run after passed. Derived for CI, not seen on a runner: shard a (`backup`,
 513 s in 49151232121) about 15 to 20 s less: `TargetSSE` took 12.6 s in CI
-([test-cost.md](test-cost.md#39-the-backup-areas-time-2026-12-12)), and the conformance's probe paid the same five attempts once
+([test-cost.md](test-cost.md#41-the-backup-areas-time-2026-12-12)), and the conformance's probe paid the same five attempts once
 more. The other four gain no time; they stop failing a shard on a loaded runner. Each test after also passed with `GOMAXPROCS=1`
 under `taskpolicy -c background` (load 13 to 23); `TestMemoryAdmission` before passed that way too, so its failure above is the
 evidence of the race, not that run.

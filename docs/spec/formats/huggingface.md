@@ -1727,7 +1727,7 @@ Status: **Built** (FC-11 to FC-20, the renders FC-46): the tiers below; the e2e 
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`
 ([huggingface_upload_test.go](../../../test/e2e/huggingface_upload_test.go), FC-20), with the threshold at 1 MiB in the dev profile
 ([values-dev.yaml](../../../deploy/dev/values-dev.yaml)). Seconds measured on the development machine
-([test-cost.md](../../developer/test-cost.md#47-what-l3s-client-cases-add-fc-20-2026-12-14), sections 44 to 47).
+([test-cost.md](../../developer/test-cost.md#49-what-l3s-client-cases-add-fc-20-2026-12-14), sections 44 to 47).
 
 | Tier | What | Data | Seconds |
 |---|---|---|---|
@@ -2126,10 +2126,10 @@ Status: **Built** (HFDS-2 to HFDS-7): the test upstream's datasets (unit `TestR_
 `huggingfacelocal` cases (R-HF-045), the virtual's unit and `huggingfacevirtual` cases (R-HF-046), the card's and the catalogue's unit
 cases (R-HF-047, R-HF-048), and the e2e case `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne`
 ([huggingface_datasets_test.go](../../../test/e2e/huggingface_datasets_test.go), HFDS-7; 9.0 s, up to 18 s under load,
-[test-cost.md](../../developer/test-cost.md#65-what-the-hugging-face-datasets-client-case-adds-hfds-7-2026-12-19)); its two
+[test-cost.md](../../developer/test-cost.md#68-what-the-hugging-face-datasets-client-case-adds-hfds-7-2026-12-19)); its two
 `hf download` lines are the setup's for the kind dataset (`hf.install.dataset`, `hf.install.dataset.local`), as R-HF-001's are the
 model's, so a change of the snippet is what the client runs (HFDS-FOLLOW; 10.4 s with the two reads,
-[test-cost.md](../../developer/test-cost.md#69-what-a-commands-buttons-name-pythons-colours-the-panels-height-and-the-dataset-cases-commands-add-hfds-follow-2026-12-19)). The web unit tests and the renders of R-HF-049 and
+[test-cost.md](../../developer/test-cost.md#72-what-a-commands-buttons-name-pythons-colours-the-panels-height-and-the-dataset-cases-commands-add-hfds-follow-2026-12-19)). The web unit tests and the renders of R-HF-049 and
 R-HF-050 (HFDS-6).
 
 Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seconds estimated [I] until the packages measure them in

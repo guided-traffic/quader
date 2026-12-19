@@ -14053,7 +14053,7 @@ Status: **Decided by the development agent on 2026-12-16**, building package LO-
 the owner objects. It revises [Q-ARCH-523](#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)'s
 "the build cache is no longer cached" for these two jobs.
 
-Context ([test-cost.md §50](../developer/test-cost.md#50-the-image-scans-memory-code-lintings-minutes-and-the-layout-legs-seed-measured-lo-102-2026-12-16)):
+Context ([test-cost.md §52](../developer/test-cost.md#52-the-image-scans-memory-code-lintings-minutes-and-the-layout-legs-seed-measured-lo-102-2026-12-16)):
 golangci-lint loads every package through the go command's build cache, and every job starts with an empty one. On the development
 machine a lint of the tree took 130 s with both caches cold, 105 s with golangci-lint's own cache warm and the build cache cold (what
 CI has since [Q-ARCH-1271](#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next)), and 4.5 s with both warm; `make gosec`
@@ -16414,7 +16414,7 @@ Status: **Decided by the development agent** — selected from the options below
 Context: shard c of [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks)
 was stopped by its limit of 45 minutes in Test and Release 49001166612 and 49010042355 (2026-12-12, four runs of main at once on two
 thirds of the runners) and ran 34 to 42 minutes green before. In the green run 48988237580 the packages took 1389, 1726, 1948 and
-1263 s (a, b, c, d; [test-cost.md](../developer/test-cost.md#37-the-integration-shards-on-2026-12-12-run-48988237580)); of c's,
+1263 s (a, b, c, d; [test-cost.md](../developer/test-cost.md#39-the-integration-shards-on-2026-12-12-run-48988237580)); of c's,
 `backup` took 628 s and the six Bastion areas 465 s. c is heavy by its platform areas, not by the formats' remote areas, which the
 second cut of Q-ARCH-565's revision would move.
 
@@ -16462,7 +16462,7 @@ Supersedes the rules on the areas' names of [Q-ARCH-544](#q-arch-544--the-integr
 
 Context: shard d ran 41.4 of its 45 minutes green in Test and Release 49034072626 (a 31.7, b 40.0, c 34.2) and was stopped by its limit
 in 49027831456 (its test binaries took 466 s to build) and in 49045599019, where the cut showed a red area only as "cancelled"
-([test-cost.md](../developer/test-cost.md#41-the-integration-shards-cut-by-their-areas-seconds-2026-12-13) [V]). The rule on the names
+([test-cost.md](../developer/test-cost.md#43-the-integration-shards-cut-by-their-areas-seconds-2026-12-13) [V]). The rule on the names
 put 2109 s of packages into d and 1423 s into a, and every format and platform area still to come lands by its name, whatever it weighs.
 The jobs also paid twice for work done once: with `-p 1` `go test` linked each package's binary again before it ran it, 48 to 206 s of
 pauses a shard, and nine areas each linked a `cmd/quader` of their own in a test or their `TestMain`, the first in a shard compiling the module (44 to 76 s).

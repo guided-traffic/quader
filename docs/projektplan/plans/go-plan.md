@@ -116,7 +116,7 @@ verifies through its relay is GO-10's e2e case; `schema.d.ts` was edited by hand
 What GO-10 left: Go 1.27.5 matches a `.netrc` line by host and port, so R-GO-018's `machine <host>` line fails on an instance not on
 port 443 (GO-9 writes `host:port`); `go.mod` is shared code and starts the npm leg, so a bump of the Go toolchain, the Go leg's client,
 is exercised only in the nightly (left so on purpose); the leg's CI minutes and the nightly's 9 minutes are derived until the first
-`e2e (go)` runs, then `nightlyMinutes` and test-cost.md §17 and §42 take the measured ones; the publish builds its zip in code
+`e2e (go)` runs, then `nightlyMinutes` and test-cost.md §17 and §44 take the measured ones; the publish builds its zip in code
 (`gostub.Zip`) and `curl -T` sends it, the `git archive` path stays at the integration tier.
 
 What GO-9 left: the virtual's creation flow, screens and renders (GO-11), built without GO-8; its guide section's heading

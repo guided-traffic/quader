@@ -1051,7 +1051,7 @@ Priority: **P2** · Covers: PKG-GEMS-001
 Status: **Built** (GEMS-11): the set `rubygems` of [rubygems_test.go](../../../test/e2e/rubygems_test.go), the e2e test upstream
 [test/rubygemsstub/e2e.go](../../../test/rubygemsstub/e2e.go) as its own process ([cmd/rubygemsstub](../../../test/rubygemsstub/cmd/rubygemsstub/main.go),
 [rubygemsstub.yaml](../../../deploy/dev/rubygemsstub.yaml)), the leg `e2e (rubygems)` and the nightly's `format-rubygems`; go test 7.7 s,
-the step 49 s on a running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#57-what-the-rubygems-formats-e2e-leg-adds-gems-11-2026-12-19)
+the step 49 s on a running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#60-what-the-rubygems-formats-e2e-leg-adds-gems-11-2026-12-19)
 has the measurements. The leg's minutes in CI come with its first runs.
 
 Each behaviour once, at the cheapest tier (Q-GEMS-33): the grammar, the `.gem` reader, the Marshal writer and the index lines in unit

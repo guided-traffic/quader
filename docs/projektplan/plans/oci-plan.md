@@ -99,7 +99,7 @@ line in the version view. OC-5 needs no code: every step it takes is answered to
 
 Each behaviour once, at the cheapest tier. Against [test-cost.md §17](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09)
 (OCI: unit 50 package seconds, integration 221, e2e leg 22 minutes, nightly 20 [V]) and
-[§31](../../developer/test-cost.md#31-what-the-model-clients-add-to-the-oci-format-om-4-om-5-2026-12-12) (the area `oci` 100 s; the leg 801 and
+[§33](../../developer/test-cost.md#33-what-the-model-clients-add-to-the-oci-format-om-4-om-5-2026-12-12) (the area `oci` 100 s; the leg 801 and
 961 s in CI [V]):
 
 | Tier | F4's rest and F5 [I] | Every push gains [I] |

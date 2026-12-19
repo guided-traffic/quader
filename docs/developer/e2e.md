@@ -972,7 +972,7 @@ default profile. The tests, and what changed:
 About 3.3 minutes less, a leg of about 25.7 minutes; `e2e (push)` gets the build (58 and 51 s there) and leaves out the return of
 `TestE99Scatter` to the default profile (65 s), about 2.8 minutes of its 21.8, derived from those runs' logs. On the runners
 access-long's median went from 26.3 to 22.0 minutes (this and the sign-in limit below together) and push's from 19.1 to 18.6, only after
-the runners changed ([test-cost.md](test-cost.md#49-what-ut-1-ut-2-and-ut-8-to-ut-10-gained-in-ci-measured-2026-12-16) §49). What
+the runners changed ([test-cost.md](test-cost.md#51-what-ut-1-ut-2-and-ut-8-to-ut-10-gained-in-ci-measured-2026-12-16) §51). What
 is left is mostly what the tests assert or pace: the rollouts under transfers and the cut download, the login budget, the journeys.
 The sign-in limit of the leg and the shared rollout take about 3.7 minutes more off it (derived from 49115068446's log, not run on
 a runner): what a login at 0.55 s or uploads beside download 1 would do on a runner is the gap. A pace too fast for the limit fails a
@@ -3852,7 +3852,7 @@ default profile (72 s in Test and Release 49097373643) would buy nothing. Job `e
 | The teardown of the run | 72 | `QUADER_E2E_BASTION_KEEP=1` in the job | 72 |
 
 About 6.5 minutes less was derived from that run's log; on the runners the leg's median went from 35.4 to 25.4 minutes
-([test-cost.md](test-cost.md#49-what-ut-1-ut-2-and-ut-8-to-ut-10-gained-in-ci-measured-2026-12-16) §49). The waits that are left are
+([test-cost.md](test-cost.md#51-what-ut-1-ut-2-and-ut-8-to-ut-10-gained-in-ci-measured-2026-12-16) §51). The waits that are left are
 the periods the scenarios assert (the revalidation period, period plus grace period, the alerts' `for`).
 
 ### Findings of the Bastion tests

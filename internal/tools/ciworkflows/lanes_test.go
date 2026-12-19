@@ -18,7 +18,7 @@ import (
 // format-conda's 10 are format-pypi's 9 and a minute for loading its one client image of 669 MB, format-cargo's 9 are format-pypi's, a
 // set of one client image of about the same size, format-composer's 8 are format-cargo's with a client image a quarter of its size, and
 // format-rubygems' 8 are format-composer's, a client image of about the same size, until a nightly writes their own. format-maven's 15
-// are the 14 measured and a minute for sbt's case (SBT-5, docs/developer/test-cost.md section 55) until a nightly writes its own.
+// are the 14 measured and a minute for sbt's case (SBT-5, docs/developer/test-cost.md section 58) until a nightly writes its own.
 var nightlyMinutes = map[string]int{
 	"docs-search-index": 12,
 	"e2e-npm":           150, "e2e-nuget": 110,

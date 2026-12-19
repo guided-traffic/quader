@@ -240,7 +240,7 @@ Seconds are the `Elapsed` of the test event in the `go test -json` stream [V]; "
 
 Run 2 split of the 1428 s: set-up steps 324, `make e2e` outside the listed tests 134 (inferred: step time minus the sum of the top-level tests), teardown and uploads 17, test classes client 65 / repeated 766 / infra-test 4 / once 0, in-test set-up 118.
 
-Added since: `TestNPMSignatures_R_SIG_028_…`, about 3 s of the leg ([section 40](#40-what-a-local-provenances-npm-audit-signatures-adds-to-npms-leg-py-21-2026-12-13)).
+Added since: `TestNPMSignatures_R_SIG_028_…`, about 3 s of the leg ([section 42](#42-what-a-local-provenances-npm-audit-signatures-adds-to-npms-leg-py-21-2026-12-13)).
 
 #### e2e (nuget): run 2 job 136146450846 (1341 s), run 1 job 135994996032 (1243 s)
 
@@ -709,7 +709,7 @@ dark picture had the size of its light one [V]. The same nine screens, one run e
 `admin-settings-storage` 78 → 56, `admin-system` 72 → 58, `profile-usage` as plain 43 → 29, `all-repositories` 35 → 29, `files-many`
 32 → 26, `repository-npm-remote-upstream` 114 → 108.
 
-Other screens over 90 s in that run, not changed here [V, J]: `admin-upstream-busy` (156 s), since taken by UT-3 (§39: its held
+Other screens over 90 s in that run, not changed here [V, J]: `admin-upstream-busy` (156 s), since taken by UT-3 (§41: its held
 `PUT …/state` is a held load `settle` knows, 94 → 6 s on the development machine). `repository-npm-remote-upstream` (120 to 162 s, 87 pictures), `admin-settings-malware` (114 s), `admin-system` and
 `admin-audit-event` (102 s), `admin-settings-storage-links` (96 s), `repository-npm-upstream-readme` and `admin-settings-storage` (90 s)
 were not taken apart; `files-many` (96 s) and `admin-audit` had the same stacked names (390 px: 10.2 s and 6.3 s a state, now 37 ms and
@@ -1592,21 +1592,21 @@ read once from the records of the pipeline. A format's phase writes its row here
 | Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 11 [I] | 10 [I] | 10 [I] | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
 
 The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
-marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
+marked [I] (the integration seconds are HF-3's, section 29), and its CI numbers come with its first runs on `main` ([section 30](#30-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
 Its leg and its nightly set are format-terraform's push leg, the leg of the same shape (7.1 to 8.7 minutes on `main` on 2026-12-11 [V]);
 locally the leg took 3.8 to 4.7 minutes. Its screens come with HF-4.
 
 The Ollama column (OL-6, 2026-12-12) is not in the mean either: its unit and kit seconds are measured on the development machine
-(`darwin/arm64`) [V], its integration seconds are the three areas' (`ollamaremote` 9 to 10 s, section 30; `ollamavirtual` 4 s, section 32;
+(`darwin/arm64`) [V], its integration seconds are the three areas' (`ollamaremote` 9 to 10 s, section 32; `ollamavirtual` 4 s, section 34;
 `ollamalocal` about 9 s, [ollama.md](ollama.md#tests)). Its leg and its nightly set are `e2e (huggingface)`'s, the leg of the same shape
 (7.2 to 8.6 minutes in five runs on `main` on 2026-12-11 and 12 [V]); locally the set's step took 34 to 38 s after a `make dev-up` of
-about 3.5 minutes ([section 33](#33-what-the-ollama-formats-e2e-leg-adds-ol-6-2026-12-12)). Its screens come with OL-5.
+about 3.5 minutes ([section 35](#35-what-the-ollama-formats-e2e-leg-adds-ol-6-2026-12-12)). Its screens come with OL-5.
 
 The PyPI column (PY-2, 2026-12-12) is not in the mean either: the class local with its upload, measured on the development machine
 (`darwin/arm64`) [V]: the unit seconds of `go test -race -cover ./internal/formats/pypi/... ./internal/formatdata/pypi` (the format 3.0,
 its leaves 3.8), the kit's run of `TestR_PYPI_001_R_PYPI_024_Conformance`, and the area `pypilocal` of [pypi.md](pypi.md#tests). Its leg and its
 nightly set (PY-9) are `format-ollama`'s, the leg of the same shape, until a run on `main` writes their own; locally the set's step took
-79 s after a `make dev-up` of 4.6 minutes ([section 36](#36-what-the-pypi-formats-e2e-leg-adds-py-9-2026-12-12)). Its render rows are
+79 s after a `make dev-up` of 4.6 minutes ([section 38](#38-what-the-pypi-formats-e2e-leg-adds-py-9-2026-12-12)). Its render rows are
 not counted yet.
 
 The Helm column (HELM-2, 2026-12-12) is not in the mean either: the class local with its upload, measured on the development machine
@@ -1614,19 +1614,19 @@ The Helm column (HELM-2, 2026-12-12) is not in the mean either: the class local 
 its leaves 5.1), the kit's run of `TestR_HELM_001_Conformance`, and the area `helmlocal` of [helm.md](helm.md#tests) on a warm stack (the
 first run of a stack took 17 s more for its start). Its leg and its nightly set (HELM-9) are `format-pypi`'s, the leg of the same shape
 without a client pod, until a run on `main` writes their own; locally the set's step took 38 s after a `make dev-up` of 3.4 minutes
-([section 38](#38-what-the-helm-formats-e2e-leg-adds-helm-9-2026-12-12)). Its screens come with HELM-8.
+([section 40](#40-what-the-helm-formats-e2e-leg-adds-helm-9-2026-12-12)). Its screens come with HELM-8.
 
 The Go column (GO-10, 2026-12-13) is not in the mean either, measured on the development machine (`darwin/arm64`) [V]: the unit seconds
 of `go test -race -cover ./internal/formats/go/... ./internal/formatdata/go`, the kit's run of `TestR_GO_001_R_GO_022_Conformance`, and the areas
 `golocal`, `goremote` and `govirtual` as [go.md](go.md#tests) records them (about 13, 10 and 7 s). Its leg and its nightly set are
 `format-helm`'s, the leg of the same shape, until a run on `main` writes their own; locally the set's step took 26 to 46 s after a
-`make dev-up` of 3.5 minutes ([section 42](#42-what-the-go-formats-e2e-leg-adds-go-10-2026-12-13)). Its screens come with GO-9.
+`make dev-up` of 3.5 minutes ([section 44](#44-what-the-go-formats-e2e-leg-adds-go-10-2026-12-13)). Its screens come with GO-9.
 
 The RPM column (RPM-12, 2026-12-18) is not in the mean either, measured on the development machine (`darwin/arm64`) [V] at a load average
 above 30: the unit seconds of `go test -race -cover ./internal/formats/rpm/... ./internal/formatdata/rpm`, the kit's run of
 `TestR_RPM_001_Conformance`, and the areas `rpmlocal`, `rpmremote` and `rpmvirtual` (`rpmremote` 15.5 s and `rpmvirtual` 10.5 s [V]; `rpmlocal` about 32 s by the numbers of [rpm.md](rpm.md#tests) [I], since its run beside that load failed on the client timeouts of its fifty parallel uploads). Its leg and its nightly set are
 derived [I] until a run on `main` writes their own; locally the set's step took 134 s on a running cluster
-([section 51](#51-what-the-rpm-formats-e2e-leg-adds-rpm-12-2026-12-18)). Its render tests were not counted: the worktree had no
+([section 53](#53-what-the-rpm-formats-e2e-leg-adds-rpm-12-2026-12-18)). Its render tests were not counted: the worktree had no
 `web/node_modules` for `playwright test --list`.
 
 The apk column (APK-10, 2026-12-18) is not in the mean either, measured on the development machine (`darwin/arm64`, beside other
@@ -1634,7 +1634,7 @@ sessions' runs) [V]: the unit seconds of `go test -race -cover ./internal/format
 leaves 14.6, `version`'s 200 pairs 3.8 of them), the kit's run of `TestR_APK_001_R_APK_026_Conformance`, and the areas `apklocal` (about 14 s,
 [apk.md](apk.md#tests)), `apkremote` 23.7 s and `apkvirtual` 8.3 s. Its leg and its nightly set are `format-maven`'s estimate, the leg of
 the same shape, until a run on `main` writes their own; locally the set's step took 72 s on a running cluster
-([section 52](#52-what-the-apk-formats-e2e-leg-adds-apk-10-2026-12-18)). Its render rows are not counted here.
+([section 54](#54-what-the-apk-formats-e2e-leg-adds-apk-10-2026-12-18)). Its render rows are not counted here.
 
 The conda column (CONDA-13, 2026-12-18) is not in the mean either, measured on the development machine (`darwin/arm64`, at a load average
 of 30 to 40 beside other sessions' clusters and stacks) [V]: the unit seconds of `go test -race -cover ./internal/formats/conda/...
@@ -1642,7 +1642,7 @@ of 30 to 40 beside other sessions' clusters and stacks) [V]: the unit seconds of
 at that load, the areas `condalocal`, `condaremote` and `condavirtual` as [conda.md](conda.md#tests) records their earlier local runs (13 to 22 s together;
 this change's run at a load average of 40 took 42.3, 95.8 and 9.8 s), and the pair of the manual's setup shot. Its leg and its
 nightly set are derived [I] until a run on `main` writes their own; locally the set's step took 65 and 103 s on a running cluster
-([section 53](#53-what-the-conda-formats-e2e-leg-adds-conda-13-2026-12-18)). Its render tests were not counted: the worktree had no
+([section 55](#55-what-the-conda-formats-e2e-leg-adds-conda-13-2026-12-18)). Its render tests were not counted: the worktree had no
 `web/node_modules` for `playwright test --list`.
 
 The Cargo column (CARGO-10, 2026-12-18) is not in the mean either, measured on the development machine (`darwin/arm64`, beside other
@@ -1650,7 +1650,7 @@ sessions' runs at a load average above 30) [V]: the unit seconds of `go test -ra
 (the format 6.0, its leaves 6.4, the data port 1.5), the kit's run of `TestR_CARGO_001_Conformance`, and the areas `cargolocal` 7.6 s,
 `cargoremote` 8.6 s and `cargovirtual` 5.1 to 11.1 s as [formats/cargo.md](../spec/formats/cargo.md#r-cargo-027--test-suites-and-their-cost)
 records them (26 with the longer). Its leg and its nightly set are `format-pypi`'s, the leg of the same shape with one client image,
-until a run on `main` writes their own ([section 54](#54-what-the-cargo-formats-e2e-leg-adds-cargo-10-2026-12-18)). Its render rows are
+until a run on `main` writes their own ([section 56](#56-what-the-cargo-formats-e2e-leg-adds-cargo-10-2026-12-18)). Its render rows are
 not counted here.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
@@ -1884,7 +1884,7 @@ format's kit, two runs before → after at a load of about 28: npm 0.21, 0.26 �
 answers a refused `deploy` with the decision point's `403`, OCI's finish past its refusal (`201` and the blob written) and OCI's blob
 delete past its refusal each failed check 13; NuGet's refusal that prints the problem's title in place of the gate's text failed check 17,
 and the check 17 of the step before passed it.
-## 21. The mirror area's dispatch queue and its repeated engine tests, npm's virtual freshness (2026-12-09)
+## 24. The mirror area's dispatch queue and its repeated engine tests, npm's virtual freshness (2026-12-09)
 
 Three changes of shard a, measured on the developer workstation (20 CPUs, other work running; the load average is named per run) [V]:
 each side's test binary compiled once and run through `test/integration/locked.sh`, seconds from `go test -json` (the mirror area
@@ -1934,7 +1934,7 @@ the index of epoch 2 awaited on two replicas [V]: before, nineteen round trips o
 change and a replica that failed its start past the build's 10 s deadline; after, at a load of 17 to 24, sixteen builds of 0.5 to 2.9 s
 (median 1.4 s), the index 0.8 to 3.0 s after the change on both replicas, every round settled. A measurement, run once; no test.
 
-## 24. What the Terraform format's local modules add (TF-3, 2026-12-10)
+## 25. What the Terraform format's local modules add (TF-3, 2026-12-10)
 
 The first package of the format adds no e2e leg and no render screen; its client set and its screens come with TF-5. Measured once on
 the development machine [V]; the CI seconds come with the first run on `main`.
@@ -1946,7 +1946,7 @@ the development machine [V]; the CI seconds come with the first run on `main`.
 | Integration, `terraformlocal` (shard a) | publish, 200, 409, 422, 403, discovery by path and on a bound endpoint of the same replica, the documents, both archives through the grant of `X-Terraform-Get` without a header and refused after the revocation, an anonymous read of a public repository, delete with tombstone, reindex twice | 4.4 s of three tests, 5.4 s for the package | the two fixture archives, under 1 KB | shard a: about 5.5 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) |
 | Unit, shared lists | one row in each enumerating test (`internal/formats/all`, `api/v1`, `ciworkflows`, `bastion/maintest`) | unchanged | none | nothing measurable |
 
-## 25. What the Terraform format's client surface adds (TF-5, 2026-12-10)
+## 26. What the Terraform format's client surface adds (TF-5, 2026-12-10)
 
 The format's leg, its three client images, the snippets of a bound host and the CI snippet. Measured once on the development machine
 (`linux/arm64`) [V] unless marked [I]; the CI seconds come with the first run on `main`.
@@ -1963,7 +1963,7 @@ The format's leg, its three client images, the snippets of a bound host and the 
 With 25 formats the leg stays one of its own, started by its format's files alone; what the snippets of a bound host share with other
 formats (the kit's three hosts) is tested once per format in the kit, without a client.
 
-## 26. What the Terraform format's providers add to the client surface (TF-5, 2026-12-11)
+## 27. What the Terraform format's providers add to the client surface (TF-5, 2026-12-11)
 
 The signing-key panel, a provider version's page, the provider's snippets, the bound host in the repository's read, and the set's provider
 and limits cases. Measured once on the development machine (`linux/arm64`, beside other sessions' lint runs) [V] unless marked [I].
@@ -1979,7 +1979,7 @@ and limits cases. Measured once on the development machine (`linux/arm64`, besid
 
 The limits case is the format's one case of R-LIM-039 and needs no client of another format; with 25 formats it stays in this leg.
 
-## 27. What a remote Terraform repository's providers add (TF-6, 2026-12-11)
+## 28. What a remote Terraform repository's providers add (TF-6, 2026-12-11)
 
 The remote class for providers: the verification, the network mirror, the purger, the remote's setup, a stub registry for the
 integration area and the e2e case. Measured once on the development machine (`linux/arm64`, beside other sessions' runs) [V] unless
@@ -1998,7 +1998,7 @@ marked [I].
 The verification and the refusals are each tested once, in process, at the integration tier; the e2e case shows only what a client does
 differently through a mirror. With 25 formats the case stays in this leg, and the stub starts only for the set `terraform`.
 
-## 28. What the Hugging Face test upstream and integration area add (HF-3, 2026-12-11)
+## 29. What the Hugging Face test upstream and integration area add (HF-3, 2026-12-11)
 
 The Hub stub `test/hfstub` and the integration area of a Hugging Face remote. Measured once on the development machine
 (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2012,7 +2012,7 @@ The Hub stub `test/hfstub` and the integration area of a Hugging Face remote. Me
 Each criterion of R-HF-004 to R-HF-011 is tested once, in process; the client sequence of `transformers` is replayed as recorded, with
 no framework image. With 25 formats the area stays one package of shard c and the stub starts in it alone.
 
-## 29. What the Hugging Face format's e2e leg adds (HF-5, 2026-12-11)
+## 30. What the Hugging Face format's e2e leg adds (HF-5, 2026-12-11)
 
 The format's leg, its two client images, the Hub test upstream in the cluster and the nightly's `format-huggingface`. Measured once on the
 development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2027,9 +2027,9 @@ development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/a
 | Nightly, `format-huggingface` | the same leg in lane 2 after `format-terraform` | 9 min [I] in `nightlyMinutes` then; 7.5 min in nightly 49350391071 [V] | as above | lane 2: 141 to 150 minutes, still below lane 1's 260 |
 
 With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its two client images; what the remote
-does between a client and the Hub is tested once, in process, in the area `huggingfaceremote` (section 28).
+does between a client and the Hub is tested once, in process, in the area `huggingfaceremote` (section 29).
 
-## 29. What the Hugging Face model card adds (HF-7, 2026-12-11)
+## 31. What the Hugging Face model card adds (HF-7, 2026-12-11)
 
 The model card of R-HF-018 and R-HF-019. Measured once on the development machine (`darwin/arm64`, beside other sessions' runs) [V]
 unless marked [I].
@@ -2042,7 +2042,7 @@ unless marked [I].
 
 The card is a property of the format, tested once per tier; no e2e case and no other format's leg changes.
 
-## 30. What the Ollama test upstream and the Ollama remote add (OL-3, 2026-12-12)
+## 32. What the Ollama test upstream and the Ollama remote add (OL-3, 2026-12-12)
 
 The stub `test/ollamastub`, the remote class and its integration area. Measured once on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
 
@@ -2056,7 +2056,7 @@ The stub `test/ollamastub`, the remote class and its integration area. Measured 
 The area is the format's own and runs in shard c beside the other remotes' areas: with 25 formats it stays one area of about 10 s, and no
 other format's leg or set gains anything [I].
 
-## 31. What the model clients add to the OCI format (OM-4, OM-5, 2026-12-12)
+## 33. What the model clients add to the OCI format (OM-4, OM-5, 2026-12-12)
 
 The four model clients' snippets and the version's commands (R-OCI-050), Model Runner in the set `oci` and the closing run's Docker Hub
 models (R-OCI-052). Measured once on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside
@@ -2078,7 +2078,7 @@ What every format does with a model is tested once, in process (`TestR_OCI_047_�
 differently on the wire, and `kit`, `modctl` and `oras` are proven by their fixtures. With 25 formats the case stays in the set `oci`,
 and no other format's leg loads `dmr`.
 
-## 32. What the Ollama virtual class adds (OL-4, 2026-12-12)
+## 34. What the Ollama virtual class adds (OL-4, 2026-12-12)
 
 The class `virtual` of the Ollama format and its integration area. Measured once on the development machine (`darwin/arm64`, beside other
 sessions' runs, load average about 25) [V] unless marked [I].
@@ -2091,7 +2091,7 @@ sessions' runs, load average about 25) [V] unless marked [I].
 
 The area is the format's own: with 25 formats it stays one area of about 4 s, and no other format's leg or set gains anything [I].
 
-## 33. What the Ollama format's e2e leg adds (OL-6, 2026-12-12)
+## 35. What the Ollama format's e2e leg adds (OL-6, 2026-12-12)
 
 The format's leg, its client image, the Ollama test upstream and its CONNECT proxy in the cluster and the nightly's `format-ollama`.
 Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, at a load average of about 20 on
@@ -2108,10 +2108,10 @@ Measured on the development machine (the cluster `linux/arm64` in kind, the unit
 
 With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its one client image; what the remote,
 the push and the virtual repository do between the client and the upstream is tested once, in process, in the format's three integration
-areas (sections 30 and 32). The image's cache miss costs a download of 1.7 GB, which is why its key leaves out the forwarder every other
+areas (sections 32 and 34). The image's cache miss costs a download of 1.7 GB, which is why its key leaves out the forwarder every other
 set's image carries.
 
-## 34. What the generic remote adds (GN-1, GN-P4b, 2026-12-12)
+## 36. What the generic remote adds (GN-1, GN-P4b, 2026-12-12)
 
 The remote class of the generic format, its name that moves, its rules by path and its integration area. Measured once on the development machine
 (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2125,7 +2125,7 @@ The remote class of the generic format, its name that moves, its rules by path a
 The area is the format's own and runs in shard c beside the other remotes' areas: with 25 formats it stays one area of about 12 s, and no
 other format's leg or set gains anything [I].
 
-## 35. What the generic virtual class adds (GN-2, 2026-12-12)
+## 37. What the generic virtual class adds (GN-2, 2026-12-12)
 
 The virtual class of the generic format, the item information and the folder redirect through a virtual repository, and the integration
 area `genericvirtual`. Measured once on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2140,7 +2140,7 @@ area `genericvirtual`. Measured once on the development machine (`darwin/arm64`,
 The area is the format's own and runs in shard d beside the other virtual areas: with 25 formats it stays one area of about 4 s, and no
 other format's leg or set gains anything [I]. Its npm member is a local repository filled by a `PUT`: no npm client and no npm stub.
 
-## 36. What the PyPI format's e2e leg adds (PY-9, 2026-12-12)
+## 38. What the PyPI format's e2e leg adds (PY-9, 2026-12-12)
 
 The format's leg, its client image with four clients, the Python package index test upstream in the cluster and the nightly's
 `format-pypi`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other
@@ -2159,7 +2159,7 @@ sessions' runs) [V] unless marked [I].
 With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its one client image: the four clients
 share one image and one pod, so a fifth Python client adds a case and no image. What the upload, the pages, the remote and the virtual
 repository do between a client and the upstream is tested once, in process, in the format's three integration areas.
-## 37. The integration shards on 2026-12-12 (run 48988237580)
+## 39. The integration shards on 2026-12-12 (run 48988237580)
 
 Read once on 2026-12-12 for [Q-ARCH-1198](../spec/architecture.md#q-arch-1198--the-bastions-integration-areas-run-in-shard-d), from the
 package lines (`ok <package> <s>`) of the four shard jobs of Test and Release 48988237580, the last run of main with all four green [V].
@@ -2268,7 +2268,7 @@ model of 210 s and 3.7 s per package now gives 3 to 4.5 minutes less than the jo
 
 </details>
 
-## 38. What the Helm format's e2e leg adds (HELM-9, 2026-12-12)
+## 40. What the Helm format's e2e leg adds (HELM-9, 2026-12-12)
 
 The format's leg without a client image (`helm` of the runner and the push plugin of its pin), the Helm chart repository test upstream in
 the cluster and the nightly's `format-helm`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests
@@ -2289,9 +2289,9 @@ loaded into another format's leg; the only shared thing the leg adds to the temp
 the index, the remote and the virtual repository do between helm and the upstream is tested once, in process, in the format's three
 integration areas.
 
-## 39. The backup area's time (2026-12-12)
+## 41. The backup area's time (2026-12-12)
 
-`backup` took 628 s of shard c in run 48988237580 (section 37). Run alone on the development machine (instance 2, other builders' load
+`backup` took 628 s of shard c in run 48988237580 (section 39). Run alone on the development machine (instance 2, other builders' load
 of 37 to 46), `test/integration/run.sh -json ./test/integration/backup/` took 14.5 min, 813.5 s in 123 tests [V]. Its time is work more
 than waiting: most tests start a stack, seed and export a source and restore it into a fresh destination, about 3 s a restore, of
 which the 252 schema steps take about 1.5 s [V, a scratch test timing the phases].
@@ -2326,7 +2326,7 @@ no mutation could hold a shorter wait. Data: none added; the KillNine source is 
 went the next day without a product change: the refusal is tested at the unit tier with a status the client does not retry, and the
 area asks the store once ([build-and-test.md](build-and-test.md#a-job-a-feed-a-pool-and-a-retry-instead-of-a-clock)).
 
-## 40. What a local provenance's `npm audit signatures` adds to npm's leg (PY-21, 2026-12-13)
+## 42. What a local provenance's `npm audit signatures` adds to npm's leg (PY-21, 2026-12-13)
 
 Measured on the development machine (the cluster `linux/arm64` in kind, beside other sessions' runs) [V] unless marked [I].
 
@@ -2339,7 +2339,7 @@ Measured on the development machine (the cluster `linux/arm64` in kind, beside o
 npm verifies a provenance only against the public Sigstore, so the case needs the client pod's way to its TUF repository, which the
 set's R-SIG-050 case already needs (H-1184). With 25 formats it stays one case of npm's own set.
 
-## 41. The integration shards cut by their areas' seconds (2026-12-13)
+## 43. The integration shards cut by their areas' seconds (2026-12-13)
 
 For [Q-ARCH-1219](../spec/architecture.md#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci). Read
 from the job steps and the `test-integration-<shard>.json` of Test and Release 49034072626 (all four shards green) and 49027831456
@@ -2414,7 +2414,7 @@ Each is held by a mutation that fails [V]: the lightest shard chosen with `<=` (
 an area of `weights.txt` renamed; the stopped package left out of `report.sh`; the run's `go test` without the build's `-ldflags`,
 quader built without `CGO_ENABLED=0`, and `testenv.QuaderBinaryPath` moved.
 
-## 42. What the Go format's e2e leg adds (GO-10, 2026-12-13)
+## 44. What the Go format's e2e leg adds (GO-10, 2026-12-13)
 
 The format's leg without a client image (the runner's go command of `go.mod`), the Go module proxy test upstream with its checksum
 database in the cluster and the nightly's `format-go`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit
@@ -2434,7 +2434,7 @@ the `gomod` pattern was dropped or widened to `go` [V]. With 25 formats the cost
 its own files alone, no client image and nothing loaded into another format's leg. What the upload, the remote, the database's checks and
 the virtual repository do between the go command and the upstream is tested once, in process, in the format's three integration areas.
 
-## 43. What the Maven format's e2e leg adds (MVN-11, 2026-12-13)
+## 45. What the Maven format's e2e leg adds (MVN-11, 2026-12-13)
 
 The format's leg with one client image for Maven and Gradle, the Maven repository test upstream in the cluster and the nightly's
 `format-maven`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other
@@ -2456,7 +2456,7 @@ format's own: one leg started by its own files alone, one client image for both 
 the deploy, the documents, the remote and the virtual repository do between the clients and the upstream is tested once, in process, in
 the format's three integration areas.
 
-## 44. What the class local of Hugging Face adds (FC-11, 2026-12-14)
+## 46. What the class local of Hugging Face adds (FC-11, 2026-12-14)
 
 A local Hugging Face repository's commit rows, its read routes and the declared route table of L3. Measured on the development machine
 (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2470,7 +2470,7 @@ A local Hugging Face repository's commit rows, its read routes and the declared 
 No e2e: the writes a client makes come with FC-12, whose case runs in the format's own set. With 25 formats the cost stays the format's
 own: one small area and nothing in another format's leg.
 
-## 45. What Hugging Face's Xet downloads add (FC-16 and FC-17, 2026-12-14)
+## 47. What Hugging Face's Xet downloads add (FC-16 and FC-17, 2026-12-14)
 
 The Xet signals of `HEAD`, the read token, the reconstruction and the xorbs of both classes. Measured on the development machine
 (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I]. The integration areas set the threshold to its floor, 1 MiB, so a
@@ -2489,7 +2489,7 @@ Each integration test waits 2.5 s for a token's expiry, the one way to see an ex
 hf_xet does with these answers is the client's own; the arithmetic and the bytes are proved at the unit tier and over HTTP in process.
 With 25 formats the cost stays the format's own.
 
-## 46. What the class virtual of Hugging Face adds (FC-18, 2026-12-14)
+## 48. What the class virtual of Hugging Face adds (FC-18, 2026-12-14)
 
 The resolution of a model to one member, the writes on the deployment target and the shadowing check of `create_repo`. Measured on the
 development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2505,7 +2505,7 @@ The areas the change touched ran green beside it: `huggingfacelocal` 11.7 s, `hu
 repository, which the format's set shows; the routing is proved in process. With 25 formats the cost stays the format's own: one area of a
 few seconds and nothing in another format's leg.
 
-## 47. What L3's client cases add (FC-20, 2026-12-14)
+## 49. What L3's client cases add (FC-20, 2026-12-14)
 
 `hf` writes into a local Hugging Face repository by both write paths, makes a branch and a tag, reads a file by Xet and reads through a
 virtual repository. Measured on the development machine (`darwin/arm64`, beside other sessions' runs, `make e2e SET=huggingface` on a
@@ -2518,7 +2518,7 @@ fresh `make dev-up` of the worktree's own cluster) [V] unless marked [I].
 The dev profile's `huggingface.xet_read_threshold: 1MiB` costs nothing: no other set holds a Hugging Face file above 1 MiB. With 25 formats
 the cost stays the format's own: one test in its own set, started only by its own files and in the nightly.
 
-## 48. The release's critical path, and the kit's bounds out of the unit job (UT-14, 2026-12-14)
+## 50. The release's critical path, and the kit's bounds out of the unit job (UT-14, 2026-12-14)
 
 For [Q-ARCH-1277](../spec/architecture.md#q-arch-1277--a-stack-schedules-no-sync-of-an-advisory-source-or-a-scanners-database) and
 [Q-ARCH-1278](../spec/architecture.md#q-arch-1278--the-conformance-kits-time-bounds-run-after-the-plain-build-not-after-the-unit-run).
@@ -2595,7 +2595,7 @@ refusals cost milliseconds.
 Each fails on a mutation [V]: the kit's run with `-race`, the step left out of the workflow; `mergeTasks` keeping only the last list.
 The unit job gains about 1 s of tests for them.
 
-## 49. What UT-1, UT-2 and UT-8 to UT-10 gained in CI, measured (2026-12-16)
+## 51. What UT-1, UT-2 and UT-8 to UT-10 gained in CI, measured (2026-12-16)
 
 Their gains were derived when they landed (on 2026-12-12 and 2026-12-13); these are the jobs of Test and Release that ran since. Read
 with `gh api …/actions/runs/<id>/jobs` on 2026-12-16 from the 156 push runs on main of 2026-12-07 02:51 to 2026-12-16 02:57 UTC [V]: the
@@ -2613,7 +2613,7 @@ window is also split at 12:00 UTC that day.
 The Bastion leg gained more than derived and access-long about what was derived, both already before the runners changed. The unit
 job's 25 s are a quarter of the bound, and the push leg's gain is not seen: its median moved only with the runners [I].
 
-## 50. The image scan's memory, Code Linting's minutes and the layout legs' seed, measured (LO-102, 2026-12-16)
+## 52. The image scan's memory, Code Linting's minutes and the layout legs' seed, measured (LO-102, 2026-12-16)
 
 Read on 2026-12-16 with `gh api …/actions/runs/<id>/jobs` from the 126 push runs of Test and Release on main of 2026-12-10 01:51 to
 2026-12-16 05:09 UTC, and the logs of their lint jobs and layout legs (`…/actions/jobs/<id>/logs`) [V]. A median is over the green jobs.
@@ -2716,7 +2716,7 @@ set-up) and the screens (`Running` to `N passed`, three workers) [I].
   (`web/e2e/renders/setup.ts`: the users and projects, `seedContent`'s files and image layers, the links' downloads), or the backend's
   log of a green leg kept as an artifact, read once beside a leg of before 2026-12-14 08:00.
 
-## 51. What the RPM format's e2e leg adds (RPM-12, 2026-12-18)
+## 53. What the RPM format's e2e leg adds (RPM-12, 2026-12-18)
 
 The format's leg with three client images (dnf 4.20 of AlmaLinux 10, dnf5 of Fedora, zypper of openSUSE Leap 16), the RPM tree test
 upstream in the cluster and the nightly's `format-rpm`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit
@@ -2738,7 +2738,7 @@ other three. With 25 formats the cost stays a constant of the format's own: one 
 loaded into that leg alone and nothing into another format's leg. What the upload, the metadata, the remote, the merge and the keys do
 between the clients and the upstream is tested once, in process, in the format's three integration areas.
 
-## 52. What the apk format's e2e leg adds (APK-10, 2026-12-18)
+## 54. What the apk format's e2e leg adds (APK-10, 2026-12-18)
 
 The format's leg with three client images (Alpine 3.25, Alpine 3.22, OpenWrt 25.12), the apk tree test upstream in the cluster and the
 nightly's `format-apk`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside
@@ -2759,7 +2759,7 @@ no other leg loads, and one job in the nightly's lane that ended first. The inte
 with the stub's `NewFor` [V], unchanged in what they test. Not measured: the leg on an amd64 runner, where the OpenWrt pod runs the
 `x86-64` image.
 
-## 53. What the conda format's e2e leg adds (CONDA-13, 2026-12-18)
+## 55. What the conda format's e2e leg adds (CONDA-13, 2026-12-18)
 
 The format's leg with one client image (conda and mamba of Miniforge, pixi), the conda channel test upstream in the cluster and the
 nightly's `format-conda`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, at a load
@@ -2779,7 +2779,7 @@ and one job in the nightly's lane that ended first. The packages of the stub and
 about 130 bytes each; every other test's packages are unchanged, byte for byte. Not measured: the leg on an amd64 runner, where pixi's
 `x86_64` archive is unpacked.
 
-## 54. What the Cargo format's e2e leg adds (CARGO-10, 2026-12-18)
+## 56. What the Cargo format's e2e leg adds (CARGO-10, 2026-12-18)
 
 The format's leg with one client image (cargo and rustc of the official Rust image), the Cargo registry test upstream in the cluster and
 the nightly's `format-cargo`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`,
@@ -2800,7 +2800,7 @@ and one job in the nightly's lane that ended first. Every case runs in a `CARGO_
 cache; the crates are built from one line of `lib.rs`, and the only compile of size is the consumer's three crates. Not measured: the leg
 on an amd64 runner.
 
-## 55. What the NuGet v2 cases add to NuGet's leg (NV2-8, 2026-12-19)
+## 57. What the NuGet v2 cases add to NuGet's leg (NV2-8, 2026-12-19)
 
 Three cases of the v2 feed's clients in the set `nuget` (R-NUGET-052, Q-NUGET-231): no new set, leg or cluster. Measured on the development
 machine (the cluster `linux/arm64` in kind, Chocolatey's amd64 image emulated, beside other sessions' runs) [V] unless marked [I].
@@ -2817,12 +2817,12 @@ machine (the cluster `linux/arm64` in kind, Chocolatey's amd64 image emulated, b
 and only on a push that changes NuGet's own paths (`e2e-legs.sh`, which now counts `deploy/dev/chocolatey-client.yaml` among them).
 With 25 formats nothing of this reaches another format's leg. Not measured: the leg on an amd64 runner, where the image runs natively.
 
-## 55. What sbt's case adds to the Maven leg (SBT-5, 2026-12-19)
+## 58. What sbt's case adds to the Maven leg (SBT-5, 2026-12-19)
 
 sbt 1 in the Maven client image and one case in the set `maven` ([R-MVN-031](../spec/formats/maven.md#r-mvn-031--sbts-tests-and-what-they-cost),
 [Q-MVN-61](../spec/formats/maven.md#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image)): no new leg, no image in
 another leg. Measured on the development machine (the cluster `linux/arm64` in kind, beside other sessions' runs at a load average of 20 to
-32) [V] unless marked [I]; the Maven leg before it is [section 43](#43-what-the-maven-formats-e2e-leg-adds-mvn-11-2026-12-13).
+32) [V] unless marked [I]; the Maven leg before it is [section 45](#45-what-the-maven-formats-e2e-leg-adds-mvn-11-2026-12-13).
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
@@ -2837,7 +2837,7 @@ fills the boot folder in the case's home (76 MB in `/tmp` of the pod, removed wi
 client of the format `maven`, its case runs only in Maven's leg, which starts on Maven's own files alone. Not measured: the leg in CI on
 an amd64 runner, and the nightly's new length.
 
-## 56. What the Composer format's e2e leg adds (COMPOSER-10, 2026-12-19)
+## 59. What the Composer format's e2e leg adds (COMPOSER-10, 2026-12-19)
 
 The format's leg with one client image (Composer, PHP and curl of the official Composer image), the Composer repository test upstream in
 the cluster and the nightly's `format-composer`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests
@@ -2858,7 +2858,7 @@ and one job in the nightly's lane that ended first. Every case runs in a `COMPOS
 documents. The updates of case 1 depend on the number of packages replicas: each that has not rendered a document yet answers it once with
 `200` (H-4218), so the case runs at most one update per replica more, about half a second each. Not measured: the leg on an amd64 runner.
 
-## 57. What the RubyGems format's e2e leg adds (GEMS-11, 2026-12-19)
+## 60. What the RubyGems format's e2e leg adds (GEMS-11, 2026-12-19)
 
 The format's leg with one client image (Ruby with gem and Bundler of the official Ruby image), the RubyGems test upstream in the cluster
 and the nightly's `format-rubygems`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests
@@ -2880,7 +2880,7 @@ caches. The virtual's built index (H-4236) is brought up to date by the reindex 
 of a wait of up to `rubygems.virtual_index_interval`; the compact index answers showed no effect of the replicas (H-4218 is Composer's
 rendered documents). Not measured: the leg on an amd64 runner, its minutes in CI.
 
-## 58. What a Hugging Face dataset's names and routes add (HFDS-1, 2026-12-19)
+## 61. What a Hugging Face dataset's names and routes add (HFDS-1, 2026-12-19)
 
 A dataset's package `datasets/{id}`, its paths and the 25 twins of the model routes. Measured on the development machine
 (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2895,7 +2895,7 @@ benchmark not committed]. `New` now builds the routes once, and `Match` takes 1.
 added: the three Hugging Face areas and `bastion` ran unchanged and green (37 s, 15 s, 4 s and 267 s [V]). With 25 formats the cost stays
 the format's own: the twins are routes of one format, and no other format's leg runs them.
 
-## 59. What a Hugging Face remote's datasets add (HFDS-2, 2026-12-19)
+## 62. What a Hugging Face remote's datasets add (HFDS-2, 2026-12-19)
 
 The test upstream's two datasets and a model of the dataset's ID, the probe of a dataset's info, and the cases of `huggingfaceremote`.
 Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2912,7 +2912,7 @@ are unchanged, and the stub's two datasets add nothing it reads [I]. `huggingfac
 ran unchanged and green [V]. With 25 formats the cost stays the format's own: the cases are in the format's area, and no other format's
 leg runs them.
 
-## 60. What a Hugging Face local repository's datasets add (HFDS-3, 2026-12-19)
+## 63. What a Hugging Face local repository's datasets add (HFDS-3, 2026-12-19)
 
 A dataset created, committed by LFS and by Xet, and removed in a local repository beside the model of its ID. Measured on the development
 machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2928,7 +2928,7 @@ The migration renames a column of two tables that hold no rows of a running inst
 (29.8 s) and `huggingfacevirtual` (3.7 s) ran unchanged and green [V]. With 25 formats the cost stays the format's own: the cases are in
 the format's area, and no other format's leg runs them.
 
-## 61. What a Hugging Face virtual repository's datasets and the catalogue's add (HFDS-4, 2026-12-19)
+## 64. What a Hugging Face virtual repository's datasets and the catalogue's add (HFDS-4, 2026-12-19)
 
 A dataset resolved through a virtual repository and written to its target, and the catalogue's lookup, search, versions and card of a
 dataset. Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -2943,7 +2943,7 @@ dataset. Measured on the development machine (`darwin/arm64`, beside other sessi
 and 1.5 integration seconds; the integration cases cost a third of that because they share the area's installation [I]. With 25 formats
 the cost stays the format's own.
 
-## 62. What check 30's cases of an encoded "/" add (KIT-ENCODED, 2026-12-19)
+## 65. What check 30's cases of an encoded "/" add (KIT-ENCODED, 2026-12-19)
 
 The kit's request keeps an encoded "/" as a client sends it, so check 30 judges a Hugging Face revision and an npm scoped name as they
 are asked. Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
@@ -2957,7 +2957,7 @@ are asked. Measured on the development machine (`darwin/arm64`, beside other ses
 Every format's kit run summed 15.1 s before and 15.8 s after (per test the least of three runs), inside the noise of the loaded machine
 [V]. With 25 formats the cost stays each format's own.
 
-## 63. What a version page's borrowed description and a copy of a cached npm version add (CARD-FOLLOW and NPM-COPY, 2026-12-19)
+## 66. What a version page's borrowed description and a copy of a cached npm version add (CARD-FOLLOW and NPM-COPY, 2026-12-19)
 
 A version a remote cached is described by another copy of its tarball while its row is missing (api-and-ui.md Q-UI-2413), stores its
 README's text, and is copied into a local repository with it (formats/npm.md Q-NPM-131). Measured on the development machine
@@ -2971,7 +2971,7 @@ README's text, and is copied into a local repository with it (formats/npm.md Q-N
 
 The two copies and the reads share the test's installation, so the area gains no stack. With 25 formats the cost stays npm's own.
 
-## 64. What a copy refused for a source without its row adds (COPY-WORDS, 2026-12-19)
+## 67. What a copy refused for a source without its row adds (COPY-WORDS, 2026-12-19)
 
 A copy of a remote's npm version or Debian file whose description has not written its row queues that description again; a PyPI or
 Ansible Galaxy source without its row is refused without a promise (formats/npm.md Q-NPM-132). Measured on the development machine
@@ -2987,7 +2987,7 @@ Ansible Galaxy source without its row is refused without a promise (formats/npm.
 No integration case: each hop is shown at the unit tier, and `*jobs.Queue` is held to the queue the ports need at compile time. With 25
 formats the cost stays each format's own.
 
-## 65. What the Hugging Face datasets' client case adds (HFDS-7, 2026-12-19)
+## 68. What the Hugging Face datasets' client case adds (HFDS-7, 2026-12-19)
 
 `hf` and `HfFileSystem` read the test upstream's dataset through a remote, and `hf` uploads a dataset into a local repository and reads it
 through a virtual one. Measured on the development machine (`make e2e SET=huggingface` on a fresh `make dev-up` of the worktree's own
@@ -3002,21 +3002,21 @@ The plan estimated about 10 s. The L3 case makes its three repositories through 
 for the three and also reads the remote's setup: 10.8 s, 11.9 s before [V], inside the noise. With 25 formats the cost stays
 the format's own: one test in its own set, started only by its own files and in the nightly.
 
-## 66. What a copy refused until the remote has described the version adds (COPY-CODE, 2026-12-19)
+## 69. What a copy refused until the remote has described the version adds (COPY-CODE, 2026-12-19)
 
-The refusal of section 64 answers `not_described_yet` (formats/npm.md Q-NPM-133), and the copy dialog offers the copy again for it
+The refusal of section 67 answers `not_described_yet` (formats/npm.md Q-NPM-133), and the copy dialog offers the copy again for it
 (api-and-ui.md Q-UI-2414). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/npm`, `internal/formats/deb` | section 64's tests, which now read the code as well: no case added | unchanged, 20 ms and under 20 ms | as section 64 | nothing |
+| Unit, `internal/formats/npm`, `internal/formats/deb` | section 67's tests, which now read the code as well: no case added | unchanged, 20 ms and under 20 ms | as section 67 | nothing |
 | Web unit, `copy-dialog.spec.ts` | `R-UI-013 a version the remote has not described yet is said plainly, leaves Copy on and offers Copy again, which sends the same copy` | 38 ms alone, 76 ms in the whole run | three answers of the fake API | the job `web`: nothing measurable |
 | Web unit, `copy-model.spec.ts` | `R-UI-013 a version a remote has not described yet passes in a moment: said plainly, and never refused all of it` | under 5 ms | none | nothing measurable |
 | Render | the screen `copy-npm-not-described` (power user, every width, both schemes, also in German): two states of one dialog, both answers given in the browser | 15.8 s in the English pass, 5.8 s in the German one | no copy runs; the seed's cached npm version | one part of the layout legs: about 16 s |
 
 With 25 formats the cost stays the same: the code is one for every format whose remote describes in the background.
 
-## 67. What the screens and the setup of Hugging Face datasets add (HFDS-6, 2026-12-19)
+## 70. What the screens and the setup of Hugging Face datasets add (HFDS-6, 2026-12-19)
 
 A dataset's pages, its commands and the client `datasets`, the upload dialog's choice of kind, and the renders' dataset. Measured on the
 development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -3032,7 +3032,7 @@ The seed's dataset was not timed apart from the run [not measured]; it fetches t
 loopback [I: under a second]. `huggingfacelocal` ran green after the change (26.1 s) [V]. With 25 formats the cost stays the format's own:
 no other format's leg or render runs these.
 
-## 68. What a version refused for a moment said as "not yet" adds (COPY-NOTYET, 2026-12-19)
+## 71. What a version refused for a moment said as "not yet" adds (COPY-NOTYET, 2026-12-19)
 
 The line of a version refused with `not_described_yet` says **not yet** in the text's colour, not **refused** in red (api-and-ui.md
 Q-UI-2415). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
@@ -3040,10 +3040,10 @@ Q-UI-2415). Measured on the development machine (`darwin/arm64`, beside other se
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Web unit, `copy-model.spec.ts` | `R-UI-013 a refusal that passes in a moment is "not yet", any other refusal "refused", …` and `R-UI-013 what was taken says whether the dry run would or the run did, by copy or move` | under 1 ms each | none | the job `web`: nothing measurable |
-| Web unit, `copy-dialog.spec.ts` | section 66's test and the plain refusal's read the line's class and word: no case added | 50 ms and 24 ms, as before | as section 66 | nothing |
+| Web unit, `copy-dialog.spec.ts` | section 69's test and the plain refusal's read the line's class and word: no case added | 50 ms and 24 ms, as before | as section 69 | nothing |
 | Render | `copy-npm-not-described` (its second state now `not-yet`) and `copy-pypi-page-stale`: no screen added | 5.6 s and 6.4 s in the English pass | as before | nothing |
 
-## 69. What a commands button's name, Python's colours, the panel's height and the dataset case's commands add (HFDS-FOLLOW, 2026-12-19)
+## 72. What a commands button's name, Python's colours, the panel's height and the dataset case's commands add (HFDS-FOLLOW, 2026-12-19)
 
 A row's and a head's commands button and panel and a commit tag's acts on the tab Upstream named by the version's name (R-UI-283), the
 render check reading accessible names,
@@ -3058,12 +3058,12 @@ e2e dataset case's downloads taken from the setup. Measured on the development m
 | Layout fixture | `R-UI-283 a name a screen reader speaks is read …` (`layout-checks.spec.ts`) in Chromium, Firefox and WebKit | 33, 29 and 42 ms [V] | one fixture page | the job `ui-layout-fixtures`: about 0.1 s |
 | Render check | `hash-primary` reads every `aria-label`, `alt` and visually hidden text once per light picture | the layout checks with it 47.9 ms a picture, 47.6 ms without (means of 21 pictures each of `repositories-long-keys` and `package-huggingface-versions`, medians 52 and 51 ms) [V]: inside the noise; the whole English pass (1,410 screen tests, 1.0 h locally at a load average of 36 to 49) found one screen, `repository-oci-upstream-lookup`, whose commit tag's cache act and switch were named by the hash | none | the layout legs: nothing measurable [I] |
 | Renders | no screen added; the manual's shot `huggingface-dataset` retaken (its button's name) | — | — | nothing |
-| e2e, set `huggingface` | `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne` reads the setup twice (`hf.install.dataset` of the remote, `hf.install.dataset.local` of the virtual) instead of writing its two `hf download` lines | the test 10.4 s (setup 2.6 s with the two reads, the steps 0.9 to 1.6 s), the set's go test 31.6 s, `make e2e SET=huggingface` 202 s, at a load average of about 30 [V]; section 65's run: 9.0 s, setup 1.6 s, the set 28.3 s | two answers of the setup API of about a kilobyte | `e2e (huggingface)` and the nightly's `format-huggingface`: up to a second [I: two requests in process; the rest of the difference is the machine's load] |
+| e2e, set `huggingface` | `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne` reads the setup twice (`hf.install.dataset` of the remote, `hf.install.dataset.local` of the virtual) instead of writing its two `hf download` lines | the test 10.4 s (setup 2.6 s with the two reads, the steps 0.9 to 1.6 s), the set's go test 31.6 s, `make e2e SET=huggingface` 202 s, at a load average of about 30 [V]; section 68's run: 9.0 s, setup 1.6 s, the set 28.3 s | two answers of the setup API of about a kilobyte | `e2e (huggingface)` and the nightly's `format-huggingface`: up to a second [I: two requests in process; the rest of the difference is the machine's load] |
 
 With 25 formats the cost stays the same: the tokenizer, the tabs and the check are shared code, tested once without a format's client,
 and the e2e case's two reads are Hugging Face's own.
 
-## 70. What the copy dialog's names of a commit tag add (COPY-NAME, 2026-12-19)
+## 73. What the copy dialog's names of a commit tag add (COPY-NAME, 2026-12-19)
 
 The copy dialog names the version it copies and the lines of its report as the version's page does, an image's commit tag "Commit tag",
 the hash behind the line's checksums button (api-and-ui.md R-UI-013, Q-UI-2395). Measured on the development machine (`darwin/arm64`,
@@ -3077,7 +3077,7 @@ beside other sessions' runs) [V] unless marked [I].
 Before the change the render found the hash in the title and the line at both widths (`hash-primary`, six findings) [V]. With 25 formats
 the cost stays the same: the name is the copy dialog's, shared by every format, and only OCI has commit tags.
 
-## 71. What a commit tag's name in every form of a time adds (COMMIT-TAG-WORDS, 2026-12-19)
+## 74. What a commit tag's name in every form of a time adds (COMMIT-TAG-WORDS, 2026-12-19)
 
 A commit tag's name reads as a sentence on the reader's today and on another day, in English and German (api-and-ui.md Q-UI-2418).
 Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -3089,7 +3089,7 @@ Measured on the development machine (`darwin/arm64`, beside other sessions' runs
 No render is added: `package-version-oci-commit-tag` and `copy-oci-commit-tag` show the name already. With 25 formats the cost stays the
 same: only OCI has commit tags.
 
-## 72. What today's word in a sentence adds (TODAY-WORDS, 2026-12-19)
+## 75. What today's word in a sentence adds (TODAY-WORDS, 2026-12-19)
 
 A stamp after a sentence's words writes today's word in lower case, after a colon with the capital, in every place that names one
 (api-and-ui.md Q-UI-2419, formats/huggingface.md Q-HF-183). Measured on the development machine (`darwin/arm64`, beside other sessions'
@@ -3105,7 +3105,7 @@ runs) [V, `.out/test-web.xml`] unless marked [I].
 No render is added: `package-huggingface-local`, `cleanup-tab` and `bastion-start` show the words already. With 25 formats the cost
 stays the same: the rule is the shared formatter's, and only Hugging Face names a commit by its date.
 
-## 72. What every format's kit test in `make test-kit-bounds` adds (KIT-BOUNDS, 2026-12-20)
+## 76. What every format's kit test in `make test-kit-bounds` adds (KIT-BOUNDS, 2026-12-20)
 
 `make test-kit-bounds` selected `-run 'TestR_ARCH_010'` and missed the kit tests of eleven formats; it selects
 `-run 'TestR_ARCH_010|_Conformance$'` now (architecture.md [Q-ARCH-1396](../spec/architecture.md#q-arch-1396--every-formats-kit-test-runs-in-make-test-kit-bounds-and-an-architecture-test-holds-the-names-to-its-pattern)).
@@ -3119,7 +3119,7 @@ Measured on the development machine (`darwin/arm64`, 20 CPUs, beside other build
 The wall time hardly moves because the added packages run beside `formattest/testformat` (5 to 6 s), which bounds the run. With 25 formats
 the run grows by each new format's kit test, which runs in its own package beside the others.
 
-## 72. What the pub format's writes beside the publish add (PUB-5, 2026-12-20)
+## 77. What the pub format's writes beside the publish add (PUB-5, 2026-12-20)
 
 The deploy by path, the retraction and the discontinuation through the management API, the delete with the restore and the tombstone,
 the copy and the move of a pub package (formats/pub.md R-PUB-009 to R-PUB-013, R-PUB-023). Measured on the development machine

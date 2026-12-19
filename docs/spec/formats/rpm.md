@@ -1300,7 +1300,7 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-18, package RPM-12, the last of RPM-1 to RPM-12, each with its tests): the e2e set `rpm`
 ([rpm_test.go](../../../test/e2e/rpm_test.go), the stub's [cmd/rpmstub](../../../test/rpmstub/cmd/rpmstub/), the clients of
 [test/e2e/rpmclients](../../../test/e2e/rpmclients/)), its leg `e2e (rpm)` and the nightly's `format-rpm`
-([test-cost.md](../../developer/test-cost.md#51-what-the-rpm-formats-e2e-leg-adds-rpm-12-2026-12-18)).
+([test-cost.md](../../developer/test-cost.md#53-what-the-rpm-formats-e2e-leg-adds-rpm-12-2026-12-18)).
 
 By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest tier that shows it [I]:
 
