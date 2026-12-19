@@ -49,11 +49,10 @@ type Store interface {
 	Identities(ctx context.Context) ([]signing.Identity, error)
 	SwitchDue(ctx context.Context) (bool, time.Time, error)
 	RetryFailedDaily(ctx context.Context) (int64, error)
-	DueWork(ctx context.Context, kinds []string, limit int, inFlight []string) ([]store.Work, error)
+	DueWork(ctx context.Context, kinds []string, limit int, inFlight []string) ([]store.Work, time.Time, error)
 	DeferWork(ctx context.Context, w store.Work, notBefore time.Time, failed bool, code string) error
 	ClaimFailedReport(ctx context.Context, kind, code string) (bool, error)
 	Backlog(ctx context.Context) ([]store.Backlog, error)
-	NextDue(ctx context.Context, kinds []string) (time.Time, error)
 	Discovery(ctx context.Context) (map[string]int64, error)
 	SetDiscovery(ctx context.Context, kind string, after int64) error
 }
@@ -165,8 +164,8 @@ type result struct {
 
 // RunSigning is the handler of the job signing (R-SIG-048, R-SIG-049): the switch of an announced identity once its announce period
 // passed, the daily retry of failed work, then, while signing is on and this worker holds the current identity's key, discovery and the
-// due work by priority and time until nothing is due or the slice ended. It enqueues itself for the end of an announce period and for
-// the rest of the work.
+// due work by priority and time until nothing is due or the slice ended. It enqueues itself for the end of an announce period, for the
+// earliest row that waits, and for the rest of the work.
 func (j *Job) RunSigning(ctx context.Context, run Run) error {
 	var res result
 	switched, next, err := j.o.Store.SwitchDue(ctx)
@@ -180,19 +179,13 @@ func (j *Job) RunSigning(ctx context.Context, run Run) error {
 	if err := j.served(ctx); err != nil {
 		return err
 	}
-	more, err := j.sign(ctx, &res)
+	more, due, err := j.sign(ctx, &res)
 	if err != nil {
 		return err
 	}
 	// A row that waits (an attestation for its checks, R-SIG-053) wakes the job at its time, unless the announce period ends first.
-	if len(j.names) > 0 && j.o.Enabled {
-		due, err := j.o.Store.NextDue(ctx, j.names)
-		if err != nil {
-			return err
-		}
-		if !due.IsZero() && (next.IsZero() || due.Before(next)) {
-			next = due
-		}
+	if !due.IsZero() && (next.IsZero() || due.Before(next)) {
+		next = due
 	}
 	j.observe(ctx)
 	if err := j.reschedule(ctx, next, more); err != nil {
@@ -223,26 +216,27 @@ func (j *Job) served(ctx context.Context) error {
 	return nil
 }
 
-// sign runs discovery and the due work with the current identity; more is true when the slice ended with work left.
-func (j *Job) sign(ctx context.Context, res *result) (bool, error) {
+// sign runs discovery and the due work with the current identity; more is true when the slice ended with work left, due is when the
+// earliest row that waits becomes due once nothing is due (zero when none waits or the work did not run to its end).
+func (j *Job) sign(ctx context.Context, res *result) (more bool, due time.Time, err error) {
 	switch {
 	case !j.o.Enabled:
 		res.Skipped = "signing.enabled is false"
-		return false, nil
+		return false, time.Time{}, nil
 	case len(j.kinds) == 0:
 		res.Skipped = "no kind of work is registered"
-		return false, nil
+		return false, time.Time{}, nil
 	}
 	cur, ok, err := j.current(ctx)
 	if err != nil || !ok {
 		if err == nil {
 			res.Skipped = "no signing identity is current, or this worker does not hold its key"
 		}
-		return false, err
+		return false, time.Time{}, err
 	}
 	n, err := j.discover(ctx, cur.Identity)
 	if err != nil {
-		return false, err
+		return false, time.Time{}, err
 	}
 	res.Discovered = n
 	return j.work(ctx, cur, res)
@@ -298,20 +292,21 @@ func (j *Job) discover(ctx context.Context, cur signing.Identity) (int, error) {
 }
 
 // work runs the due rows in batches with signing.concurrency operations in flight, until nothing is due, the identity changed, or the
-// slice ended (more).
-func (j *Job) work(ctx context.Context, cur Session, res *result) (bool, error) {
+// slice ended (more). due is the time of the earliest row that waits, read with the last due rows: once nothing is due, the store reads
+// it at the same instant, so a row whose time comes during the run is run or woken for (Q-SIG-521).
+func (j *Job) work(ctx context.Context, cur Session, res *result) (more bool, due time.Time, err error) {
 	deadline := j.o.Now().Add(runSlice)
 	for {
 		if !j.o.Now().Before(deadline) {
-			return true, nil
+			return true, time.Time{}, nil
 		}
-		batch, err := j.o.Store.DueWork(ctx, j.names, j.o.Concurrency*4, nil)
+		batch, next, err := j.o.Store.DueWork(ctx, j.names, j.o.Concurrency*4, nil)
 		if err != nil || len(batch) == 0 {
-			return false, err
+			return false, next, err
 		}
 		stop, err := j.batch(ctx, cur, batch, res)
 		if err != nil || stop {
-			return false, err
+			return false, time.Time{}, err
 		}
 	}
 }

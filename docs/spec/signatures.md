@@ -2774,8 +2774,9 @@ Priority: **P1** · Covers: quader-only
   identity is current (Q-SIG-158's rule: discovery attests what came before),
   and the format says whether it is a subject when the job signs ([Q-SIG-186](#q-sig-186--every-committed-file-of-a-format-that-attests-is-work-the-format-decides-when-the-job-signs));
   a new attestation whose checks have not answered waits without spending an attempt and looks again after a quarter of the item's age
-  (5 s to 5 min), woken at once by a changed malware verdict, and the job wakes itself for the earliest waiting row
-  ([Q-SIG-187](#q-sig-187--a-new-attestation-waits-without-spending-an-attempt-and-looks-again-after-a-quarter-of-its-items-age));
+  (5 s to 5 min), woken at once by a changed malware verdict, and the job wakes itself for the earliest waiting row, read with its last
+  read of the due rows ([Q-SIG-187](#q-sig-187--a-new-attestation-waits-without-spending-an-attempt-and-looks-again-after-a-quarter-of-its-items-age),
+  [Q-SIG-521](#q-sig-521--a-run-reads-the-next-waiting-rows-time-with-its-last-due-rows));
   a changed verdict or release of the malware scanning (`malware/store.Options.VerdictChanged`), a rotation (discovery) and a retirement
   make it again; the item's removal takes it. "Without the scanning" is the installation's `malware.enabled: false`.
 
@@ -2789,6 +2790,8 @@ Acceptance criteria:
   writes the verdict as the malware store does (with its word to the job), and a second verdict of the same state changes nothing; a file
   copied in the repository while the identity is current gets an attestation of its own path for the current identity from the copy's work
   alone, since nothing else wakes the job then and discovery waits for the task's next run (Q-SIG-507); `not_scanned` is the unit tier's.
+- Unit (`internal/signing/job`, `TestR_SIG_053_ARowWhoseTimeComesWhileTheJobReadsGetsTheJobsWake`, milliseconds, a store whose reads
+  each see their own instant): a row whose time comes after a run's last read of the due rows gets that run's wake-up (Q-SIG-521).
 
 ### R-SIG-054 · Where attestations are kept and served
 Priority: **P1** · Covers: quader-only
@@ -8613,6 +8616,25 @@ Signing Key.
 | (c) A gap | Nothing shipped beyond SUSE's | Half of Leap 15.6 stays refused behind a gate |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-017; [formats/rpm.md](formats/rpm.md) R-RPM-017, Q-RPM-97.
+
+### Q-SIG-521 · A run reads the next waiting row's time with its last due rows
+
+Status: **Decided by the development agent on 2026-12-19** in building package SIG-WAKE; it stands until the owner objects. Built:
+`DueWork` of [store/work.go](../../internal/signing/store/work.go), `work` of [job/job.go](../../internal/signing/job/job.go). Tests:
+`TestR_SIG_053_ARowWhoseTimeComesWhileTheJobReadsGetsTheJobsWake`.
+
+Context: a run read the due rows (`not_before <= now()`) and, after its work, the earliest waiting one (`not_before > now()`) in a
+transaction of its own, milliseconds later. A row whose time came between the two reads was in neither: the run neither made it nor woke
+the job for it, and nothing else did until the task's next run, up to 10 minutes. Two files uploaded a moment apart, both waiting for their
+checks, lost the second's attestation so (CI run 50522742629; with the gap widened to 200 ms, 6 of 10 runs of the area's test).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The read that finds nothing due also reads the next time, in its transaction (chosen) | One `now()` makes every row due or waiting; no statement more | The store's call answers two things |
+| (b) The next time is read before the due rows | Also closes the gap: a row that waits at the first read waits or is due at the second | A statement more per batch |
+| (c) The next time counts the due rows too, and a due one wakes the job at once | One statement | A run that cannot sign (no identity current, a key that does not open) leaves due rows and would wake itself every second |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-053.
 
 ## What this does not cover
 

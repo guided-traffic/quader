@@ -35,7 +35,6 @@ type fakeStore struct {
 	reports  map[string]int
 	switched bool
 	next     time.Time
-	nextDue  time.Time
 }
 
 type deferral struct {
@@ -50,16 +49,12 @@ func (f *fakeStore) SwitchDue(context.Context) (bool, time.Time, error) {
 }
 func (f *fakeStore) RetryFailedDaily(context.Context) (int64, error)  { return 0, nil }
 func (f *fakeStore) Backlog(context.Context) ([]store.Backlog, error) { return nil, nil }
-func (f *fakeStore) NextDue(context.Context, []string) (time.Time, error) {
-	return f.nextDue, nil
-}
-
 func (f *fakeStore) Discovery(context.Context) (map[string]int64, error) {
 	return map[string]int64{}, nil
 }
 func (f *fakeStore) SetDiscovery(context.Context, string, int64) error { return nil }
 
-func (f *fakeStore) DueWork(_ context.Context, kinds []string, limit int, _ []string) ([]store.Work, error) {
+func (f *fakeStore) DueWork(_ context.Context, kinds []string, limit int, _ []string) ([]store.Work, time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []store.Work
@@ -69,7 +64,7 @@ func (f *fakeStore) DueWork(_ context.Context, kinds []string, limit int, _ []st
 		}
 	}
 	f.due = f.due[len(out):]
-	return out, nil
+	return out, time.Time{}, nil
 }
 
 func (f *fakeStore) DeferWork(_ context.Context, w store.Work, at time.Time, failed bool, code string) error {
@@ -473,5 +468,94 @@ func TestR_SIG_053_AnOperationThatWaitsOrHasNothingToSignSpendsNoAttempt(t *test
 	}
 	if r := res.v.(result); r.Signed != 1 {
 		t.Errorf("result %+v: only the third row signed", r)
+	}
+}
+
+// clockStore is a store whose reads each see the instant they run at, as a transaction's now() does, and whose clock moves on by step
+// after each: a row is due when its time is at or before the read, and waits when it is after.
+type clockStore struct {
+	*fakeStore
+	now  time.Time
+	step time.Duration
+	rows []store.Work
+}
+
+// read is the instant of a read; the next one runs step later.
+func (c *clockStore) read() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	at := c.now
+	c.now = c.now.Add(c.step)
+	return at
+}
+
+func (c *clockStore) DueWork(_ context.Context, kinds []string, limit int, _ []string) ([]store.Work, time.Time, error) {
+	at := c.read()
+	var out []store.Work
+	var next time.Time
+	for _, w := range c.rows {
+		switch {
+		case !contains(kinds, w.Kind):
+		case !w.NotBefore.After(at):
+			if len(out) < limit {
+				out = append(out, w)
+			}
+		case next.IsZero() || w.NotBefore.Before(next):
+			next = w.NotBefore
+		}
+	}
+	if len(out) > 0 {
+		next = time.Time{}
+	}
+	return out, next, nil
+}
+
+func (c *clockStore) done(_ context.Context, _ meta.Tx, w store.Work) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, r := range c.rows {
+		if r.Key() == w.Key() {
+			c.rows = append(c.rows[:i], c.rows[i+1:]...)
+			break
+		}
+	}
+	return nil
+}
+
+// TestR_SIG_053_ARowWhoseTimeComesWhileTheJobReadsGetsTheJobsWake: two files' attestations wait for their checks, the second's time a
+// moment after the first's. The run that the first's time starts finds only the first due and makes it; the second's time comes right
+// after the run's last read of the due rows, which found nothing due, so the run must wake the job for it, as nothing else does
+// (Q-SIG-521). The woken run makes the second and, with nothing waiting, wakes nothing. Unit, milliseconds.
+func TestR_SIG_053_ARowWhoseTimeComesWhileTheJobReadsGetsTheJobsWake(t *testing.T) {
+	t0 := time.Now()
+	c := &clockStore{fakeStore: &fakeStore{deferred: map[string]deferral{}, reports: map[string]int{}}, now: t0, step: 5 * time.Millisecond}
+	c.rows = []store.Work{
+		{Kind: signing.WorkAttestation, ItemID: 1, Priority: 1, NotBefore: t0},
+		{Kind: signing.WorkAttestation, ItemID: 2, Priority: 1, NotBefore: t0.Add(7 * time.Millisecond)},
+	}
+	var signed []int64
+	j, _ := newTestJob(t, c.fakeStore, []Kind{{Name: signing.WorkAttestation, Sign: func(_ context.Context, _ meta.Tx, _ Session, w store.Work) error {
+		signed = append(signed, w.ItemID)
+		return nil
+	}}}, held)
+	j.o.Store = c
+	j.o.done = c.done
+	woke := []time.Duration{}
+	j.o.Wake = func(_ context.Context, d time.Duration) error { woke = append(woke, d); return nil }
+	if err := j.RunSigning(context.Background(), &runResult{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(signed) != 1 || signed[0] != 1 {
+		t.Fatalf("the first run signed %v, want the first file only", signed)
+	}
+	if len(woke) != 1 || woke[0] > time.Second {
+		t.Fatalf("the run woke the job %v; the second file's row is due and nothing else wakes the job for it", woke)
+	}
+	// The run it woke makes the second; nothing waits after it, so it wakes nothing.
+	if err := j.RunSigning(context.Background(), &runResult{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(signed) != 2 || signed[1] != 2 || len(woke) != 1 {
+		t.Errorf("the woken run signed %v and woke the job %v", signed, woke)
 	}
 }

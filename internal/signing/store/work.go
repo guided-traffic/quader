@@ -134,13 +134,15 @@ func (s *Store) SetServed(ctx context.Context, kind string, ids []int64) error {
 	})
 }
 
-// DueWork answers at most limit rows of the kinds that are due, by priority, time and item, without the rows in flight.
-func (s *Store) DueWork(ctx context.Context, kinds []string, limit int, inFlight []string) ([]Work, error) {
-	var out []Work
+// DueWork answers at most limit rows of the kinds that are due, by priority, time and item, without the rows in flight; when none is
+// due, next is the earliest time a row of the kinds that waits becomes due (zero when none waits). Both are read in one transaction, at
+// its one now(): every row is due or waits at that instant, so a row whose time comes while the job reads is among the rows or is next,
+// never neither (Q-SIG-521).
+func (s *Store) DueWork(ctx context.Context, kinds []string, limit int, inFlight []string) (out []Work, next time.Time, err error) {
 	if inFlight == nil {
 		inFlight = []string{} // = ANY(NULL) would exclude every row
 	}
-	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
+	err = s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
 		rows, err := qs.SigningDueWork(ctx, q.SigningDueWorkParams{Kinds: kinds, InFlight: inFlight, MaxRows: int64(limit)})
 		if err != nil {
 			return err
@@ -152,9 +154,14 @@ func (s *Store) DueWork(ctx context.Context, kinds []string, limit int, inFlight
 				Attempts: int(r.Attempts),
 			})
 		}
-		return nil
+		if len(out) > 0 {
+			return nil
+		}
+		text, err := qs.SigningNextDue(ctx, kinds)
+		next = parseTime(text)
+		return err
 	})
-	return out, err
+	return out, next, err
 }
 
 // LockWork locks a row of work for its operation in tx; ok is false when another replica holds it or it is done.
@@ -192,17 +199,6 @@ func (s *Store) DeferWork(ctx context.Context, w Work, notBefore time.Time, fail
 			Kind: w.Kind, ItemID: w.ItemID, NotBefore: stamp(notBefore), Failed: failed, Code: bounded(code, 64),
 		})
 	})
-}
-
-// NextDue answers the earliest time a row of the kinds that waits becomes due; zero when nothing waits.
-func (s *Store) NextDue(ctx context.Context, kinds []string) (time.Time, error) {
-	var out time.Time
-	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
-		text, err := qs.SigningNextDue(ctx, kinds)
-		out = parseTime(text)
-		return err
-	})
-	return out, err
 }
 
 // Backlog answers the work per kind, priority and whether it failed.

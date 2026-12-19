@@ -666,7 +666,8 @@ SELECT COALESCE(to_char(min(not_before) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:M
 `
 
 // The earliest time a row of the kinds that waits becomes due (an attestation that waits for its checks, R-SIG-053): the job wakes
-// itself for it; ” when nothing waits.
+// itself for it; ” when nothing waits. Read in the transaction of a SigningDueWork that found nothing due, at its now(), so no row's time
+// falls between the two reads (Q-SIG-521).
 func (q *Queries) SigningNextDue(ctx context.Context, kinds []string) (string, error) {
 	row := q.db.QueryRow(ctx, signingNextDue, kinds)
 	var column_1 string

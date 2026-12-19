@@ -244,7 +244,8 @@ UPDATE signing_work
 
 -- name: SigningNextDue :one
 -- The earliest time a row of the kinds that waits becomes due (an attestation that waits for its checks, R-SIG-053): the job wakes
--- itself for it; '' when nothing waits.
+-- itself for it; '' when nothing waits. Read in the transaction of a SigningDueWork that found nothing due, at its now(), so no row's time
+-- falls between the two reads (Q-SIG-521).
 SELECT COALESCE(to_char(min(not_before) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text
   FROM signing_work
  WHERE NOT failed AND not_before > now() AND kind = ANY(sqlc.arg(kinds)::text[]);

@@ -20845,10 +20845,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-268 questions on [spec/signatures.md](spec/signatures.md).
+269 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 268 questions</summary>
+<summary>Q-SIG: 269 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21120,6 +21120,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-517](spec/signatures.md#q-sig-517--opensuses-key-is-shipped-as-an-anchor) | openSUSE's key is shipped as an anchor | Decided by the development agent on 2026-12-18 in building package PGP-V3 | (a) The anchor `opensuse-keys`, the preset's key from the same leaf | [ADR-720](#adr-720--the-openpgp-verifier-reads-version-3-signatures-under-the-rules-of-version-4) |
 | [Q-SIG-519](spec/signatures.md#q-sig-519--suses-package-keys-are-shipped-as-their-own-anchor) | SUSE's package keys are shipped as their own anchor | Decided by the development agent on 2026-12-18 in building package SUSE-KEYS | (a) The anchor `suse-keys` of the preset `opensuse`: SUSE's three keys that sign Leap's packages, from the same leaf | — |
 | [Q-SIG-520](spec/signatures.md#q-sig-520--opensuses-backports-keys-join-opensuses-anchor) | openSUSE's Backports keys join openSUSE's anchor | Decided by the development agent on 2026-12-18 in building package SUSE-KEYS | (a) Both keys in `opensuse-keys` | — |
+| [Q-SIG-521](spec/signatures.md#q-sig-521--a-run-reads-the-next-waiting-rows-time-with-its-last-due-rows) | A run reads the next waiting row's time with its last due rows | Decided by the development agent on 2026-12-19 in building package SIG-WAKE | (a) The read that finds nothing due also reads the next time, in its transaction | — |
 
 </details>
 
