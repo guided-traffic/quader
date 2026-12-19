@@ -360,6 +360,47 @@ func TestR_ARCH_028_TarGz(t *testing.T) {
 		_, err = untrusted.NewTarGz(ctx, strings.NewReader("not gzip at all"), l).Next()
 		wantKind(t, err, errs.Unprocessable)
 	})
+	t.Run("R-ARCH-028 zeros after the archive's end are held to the ratio of an entry, and a gzip of zeros is TooLarge at once", func(t *testing.T) {
+		// padded is a tar of one file padded with zeros after its end to a record of size bytes, gzip-compressed at level.
+		padded := func(size, level int) []byte {
+			var tb bytes.Buffer
+			tw := tar.NewWriter(&tb)
+			file(t, tw, "a", "x")
+			if err := tw.Close(); err != nil {
+				t.Fatal(err)
+			}
+			tb.Write(make([]byte, size-tb.Len()))
+			var gb bytes.Buffer
+			zw, _ := gzip.NewWriterLevel(&gb, level)
+			_, _ = zw.Write(tb.Bytes())
+			_ = zw.Close()
+			return gb.Bytes()
+		}
+		walk := func(data []byte) error {
+			r := untrusted.NewTarGz(ctx, bytes.NewReader(data), l)
+			for {
+				if _, err := r.Next(); err != nil {
+					return err
+				}
+			}
+		}
+		// A record of 64 KiB (a blocking factor of 128) and 256 KiB stored without compression pass; 256 KiB compressed is a bomb.
+		for _, ok := range [][]byte{padded(64<<10, gzip.BestCompression), padded(256<<10, gzip.NoCompression)} {
+			if err := walk(ok); !errors.Is(err, io.EOF) {
+				t.Fatalf("padding: %v", err)
+			}
+		}
+		err := walk(padded(256<<10, gzip.BestCompression))
+		wantKind(t, err, errs.TooLarge)
+		if !strings.Contains(err.Error(), "after the archive's end") {
+			t.Fatalf("not the zeros after the end: %v", err)
+		}
+		// A gzip of 128 MiB of zeros (128 KiB) is an empty archive and its padding: refused within its first 64 KiB, not inflated to its end.
+		rc := &counting{ReadCloser: io.NopCloser(bytes.NewReader(crafted.GzipZeros(128 << 20)))}
+		_, err = untrusted.NewTarGz(ctx, rc, l).Next()
+		wantKind(t, err, errs.TooLarge)
+		wantReadLess(t, rc.n, 64<<10)
+	})
 	t.Run("R-ARCH-028 the deadline stops a read", func(t *testing.T) {
 		c, cancel := context.WithCancel(ctx)
 		data := tarGz(t, func(tw *tar.Writer) { file(t, tw, "a", "x") })

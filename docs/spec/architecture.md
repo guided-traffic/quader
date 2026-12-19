@@ -7451,7 +7451,8 @@ Priority: **MVP** · Covers: quader-only
   and the number of values to the JSON bounds and every declared length to what is left of the
   document, then a cursor; `MsgpackWriter` writes the shortest encodings,
   [formats/conda.md](formats/conda.md) Q-CONDA-29), `NewTarGz` and `NewZip` (entry count, declared and read bytes, ratio, duplicate
-  names, links, and for zip the names of the central directory against those of the local headers;
+  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395; for zip the names of the central
+  directory against those of the local headers;
   a tar compressed with Zstandard or bzip2 instead of gzip is read under the same rules,
   [formats/conda.md](formats/conda.md) R-CONDA-004; `ZipReader.OpenEntry` streams one entry for
   such a reader; `ZipReader.CheckEntry` reports the bounds of one entry, its declared size and ratio, without
@@ -17919,6 +17920,33 @@ follow a helper to its test), or outside the target's packages. A format added l
 
 **Choice:** (b). **Rationale:** the same coverage for the same seconds, at a fraction of the change. **Applied in the spec:** R-ARCH-028,
 R-ARCH-010 (the kit test's name).
+
+### Q-ARCH-1395 · The zeros after a tar's end are held to the ratio of an entry and compared a chunk at a time
+
+Status: **Decided by the development agent** on 2026-12-19 in building package PUB-4-FIX — selected from the options below; it stands
+until the owner objects. Built: `finish` of [tar.go](../../internal/formats/untrusted/tar.go); test `TestR_ARCH_028_TarGz` (its case of
+the zeros after the end).
+
+Context: the tar reader refuses data after an archive's end, which a reader that skips zeros (`tar --ignore-zeros`) would read as more
+entries. It read every inflated byte up to the archive's cap (2 GiB by default) and compared each with zero in a loop, which the race
+detector and the atomic coverage of `make test` slow per byte. pub's check 6, a gzip of 512 MiB of zeros (an empty archive and its
+padding), went past the kit's bound of 25 s in the lander's gate. Its time, measured on a workstation of 20 cores under other builds:
+
+| Reader | Without the race detector | Race, coverage of the package | Race, coverage of `./internal/formats/...` |
+|---|---|---|---|
+| Before | 0.35 s | 8.0 s | over 25 s, cut by the kit |
+| Compared a chunk at a time, option (b) | 0.18 s | 3.5 s | 4.8 s |
+| That and the ratio, option (a) | 0.01 s | 0.01 s | 0.01 s |
+| pub's own bound of 256 MiB alone ([formats/pub.md](formats/pub.md) Q-PUB-50) | 0.68 s | 4.5 s | 17.1 s |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The zeros compared with a block of zeros 32 KiB at a time, and held to the ratio of an entry with its 128 KiB of read-ahead allowance; past it `413` (chosen) | A record's padding (GNU tar's 10 KiB, any blocking factor up to 256) passes whatever its compression; a stream of zeros is refused a little past the allowance, in every format that reads a tar | Padding of more than 128 KiB that compresses past 100:1 is refused, as an entry of such zeros is when it is read |
+| (b) The comparison a chunk at a time alone | Nothing refused that passed before | A bomb of zeros still costs the archive's whole cap of inflation |
+| (c) A fixed bound on the padding | Simple to state | A number of its own; padding stored without compression is refused though it costs nothing |
+| (d) Stop at the end and read nothing after it, as Go's and GNU tar's readers do | No cost at all | An entry after the zeros is not refused, and a reader that skips zeros sees it |
+
+**Choice:** (a). **Applied in the spec:** R-ARCH-028.
 
 ## What this does not cover
 

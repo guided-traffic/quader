@@ -880,7 +880,7 @@ What the archive readers enforce, and what stays with the format:
 | Ratio | `Ratio` per entry read, measured on the compressed bytes the inflater consumed, with 128 KiB of read-ahead allowance | `Ratio` on the declared sizes, before inflating (`CheckEntry`, and `ReadEntry` after the size and the memory bound) |
 | Names | A name used twice (a directory's trailing slash is no second name) is refused | The same, and the central directory's name must equal the local header's |
 | Entry types | Links, devices, sparse files refused | Links, encrypted entries and methods other than store and deflate refused |
-| After the archive | Only zero padding, a clean gzip trailer and no second member | No bytes in the central directory its entries do not account for |
+| After the archive | Only zero padding, held to the ratio of an entry ([Q-ARCH-1395](../spec/architecture.md#q-arch-1395--the-zeros-after-a-tars-end-are-held-to-the-ratio-of-an-entry-and-compared-a-chunk-at-a-time)), a clean gzip trailer and no second member | No bytes in the central directory its entries do not account for |
 
 What a format still does itself: the rules of its own protocol (npm's single first path component, case-folded `package.json`, link targets: [tarball](../../internal/formats/npm/tarball/tarball.go) implements them with
 its own finite limits, as R-ARCH-028 allows a streaming pass), which entry is the manifest, and the mapping of the two error kinds to its codes. `CountTarGz` is the generic form of the counting pass

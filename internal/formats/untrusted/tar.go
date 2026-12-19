@@ -3,6 +3,7 @@ package untrusted
 import (
 	"archive/tar"
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -392,16 +393,23 @@ func (t *TarReader) Files() int { return t.regular }
 // Declared is the sum of the declared sizes of the regular files seen so far.
 func (t *TarReader) Declared() int64 { return t.declared }
 
-// finish checks what follows the archive: zero padding only, then the end of the
-// gzip stream (its checksum is verified at that point), and no second member.
+// zeroChunk is what finish compares the bytes after an archive's end with, a chunk at a time: one comparison of memory instead of a
+// loop over every byte, which the race detector and the coverage counters slowed past the kit's bound (Q-ARCH-1395).
+var zeroChunk [32 << 10]byte
+
+// finish checks what follows the archive: zero padding only, held to the ratio of an entry (a writer pads to its record, GNU tar to
+// 10 KiB, well within the read-ahead allowance; a stream of zeros past it is a bomb, Q-ARCH-1395), then the end of the gzip stream
+// (its checksum is verified at that point), and no second member.
 func (t *TarReader) finish() error {
-	buf := make([]byte, 32<<10)
+	buf := make([]byte, len(zeroChunk))
+	start, zeros := t.cr.n, int64(0)
 	for {
 		n, err := t.inf.Read(buf)
-		for _, b := range buf[:n] {
-			if b != 0 {
-				return Refused("the archive holds data after its end")
-			}
+		if !bytes.Equal(buf[:n], zeroChunk[:n]) {
+			return Refused("the archive holds data after its end")
+		}
+		if zeros += int64(n); zeros > int64(t.l.Ratio)*(t.cr.n-start)+ratioSlack {
+			return TooLarge(fmt.Sprintf("the zeros after the archive's end compress by more than %d:1", t.l.Ratio))
 		}
 		if errors.Is(err, io.EOF) {
 			break
