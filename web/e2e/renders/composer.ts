@@ -12,9 +12,11 @@ import { expectStatus, patient } from './seed';
  *   symfony/console v7.2.1  a README, the block Package, five require and eleven require-dev packages, three platform packages (one of
  *                           require-dev), what it provides, five conflicts and what it suggests (R-COMPOSER-025)
  *   symfony/string v7.2.0   the dependency symfony/console names in this repository, so its name links
- *   acme/billing 1.2.0 and 1.3.0, acme/http-client 2.0.1   the platform team's own packages, a composer.json and one class each
+ *   acme/billing 1.2.0 and 1.3.0, acme/http-client 2.0.1   the platform team's own packages, a composer.json and one class each;
+ *                           acme/http-client abandoned for acme/billing (R-COMPOSER-012)
  *
- * The other screens of the local and virtual classes and the creation flows come with their package (COMPOSER-9).
+ * A dev version is a remote's alone (a local holds tagged versions, Q-COMPOSER-13), and the remote fetches nothing in the profile: no render
+ * shows one.
  */
 
 /** The repositories, in the other project: a remote of Packagist, the local one the seed uploads to and the virtual over both. */
@@ -22,6 +24,9 @@ export const composerRepos = { remote: 'packagist', local: 'php-local', virtual:
 
 /** The package the screens open: the package's key is its name in lower case (R-COMPOSER-003). */
 export const composerPackage = { format: 'composer', name: 'symfony/console', repo: composerRepos.local, version: 'v7.2.1' } as const;
+
+/** The abandoned package, with the package to use instead (R-COMPOSER-012). */
+export const composerAbandoned = { format: 'composer', name: 'acme/http-client', repo: composerRepos.local, version: '2.0.1', replacement: 'acme/billing' } as const;
 
 interface PackageSpec {
   readonly name: string;
@@ -125,6 +130,18 @@ const ACME = [
   { name: 'acme/http-client', version: '2.0.1', description: 'The HTTP client the platform services share.' },
 ] as const;
 
+/**
+ * The archive the upload dialog's render chooses (R-COMPOSER-025): a new version of acme/billing as `composer archive` writes it, whose
+ * composer.json names the version or, as it mostly does, none.
+ */
+export function composerUploadArchive(version: string | null): Buffer {
+  const composerJson = { name: 'acme/billing', description: ACME[0].description, type: 'library', license: 'MIT', ...(version ? { version } : {}) };
+  return zipArchive([
+    { name: 'composer.json', data: Buffer.from(JSON.stringify(composerJson, null, 4) + '\n') },
+    { name: 'src/Client.php', data: Buffer.from(`<?php\n\nnamespace Acme;\n\nfinal class Client\n{\n}\n`) },
+  ]);
+}
+
 /** The archive of a version as `composer archive` writes it: its composer.json and one class. */
 function acmeArchive(p: (typeof ACME)[number]): Buffer {
   const composerJson = {
@@ -154,4 +171,9 @@ export async function seedComposer(ctx: APIRequestContext, project: string, toke
     const res = await patient(() => ctx.put(path, { data: acmeArchive(p), headers: { ...auth, 'Content-Type': 'application/zip' } }));
     await expectStatus(res, [200, 201], `upload ${p.name} ${p.version}`);
   }
+  // Composer's abandoned is the package's deprecation, with the package to use instead and no message (R-COMPOSER-012); the same mark
+  // again answers 200.
+  const deprecation = `/api/v1/projects/${project}/repositories/${composerRepos.local}/packages/${encodeURIComponent(composerAbandoned.name)}/deprecation`;
+  const res = await patient(() => ctx.put(deprecation, { data: { alternatePackage: { name: composerAbandoned.replacement } }, headers: auth }));
+  await expectStatus(res, [200], `abandon ${composerAbandoned.name}`);
 }

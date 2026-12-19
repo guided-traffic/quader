@@ -33,8 +33,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"conda": {"conda", "mamba", "pixi"},
 		"rpm":   {"dnf", "zypper"}, // dnf and yum read one .repo file (formats/rpm.md R-RPM-025)
 		"cargo": {"cargo"},         // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022)
-		// The setup's clients are package COMPOSER-9's (formats/composer.md R-COMPOSER-024).
-		"composer": nil,
+		// curl's upload of an archive is a publish snippet of composer (formats/composer.md R-COMPOSER-024)
+		"composer": {"composer"},
 		// bundler, gem and curl come with their snippets (formats/rubygems.md R-GEMS-022, package GEMS-10)
 		"rubygems": nil,
 	}

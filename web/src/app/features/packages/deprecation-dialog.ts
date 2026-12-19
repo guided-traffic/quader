@@ -29,7 +29,8 @@ export interface DeprecationDialogData {
  * **Deprecate** a version, or an Ansible collection as a whole (R-API-085, Q-UI-1301): a small dialog of what the format carries, opened
  * from the menu of the version's head. npm takes a message, which npm install prints; NuGet the reasons, a message and an alternate
  * package, which Visual Studio and `dotnet list package --deprecated` read; Ansible Galaxy the flag, and a message for Quader's pages;
- * Helm the flag alone, which its index carries and no client prints (formats/helm.md R-HELM-012). A refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the deprecation the version holds then.
+ * Helm the flag alone, which its index carries and no client prints (formats/helm.md R-HELM-012); Composer abandons a package as a whole,
+ * with the package to use instead, which Composer names at every install (formats/composer.md R-COMPOSER-012). A refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the deprecation the version holds then.
  */
 @Component({
   selector: 'quader-deprecation-dialog',
@@ -37,7 +38,15 @@ export interface DeprecationDialogData {
   template: `
     <!-- The package's name is the publisher's word: a token that breaks where it must, never translated (R-UI-171). -->
     <h2 quaderDialogTitle data-agent-form="setPackageDeprecation">
-      @if (data.current) {
+      @if (composer) {
+        @if (data.current) {
+          <ng-container i18n="@@pkg.deprecate.title-change-abandoned"
+            >Change the abandonment of <span translate="no">{{ data.name }}</span></ng-container
+          >
+        } @else {
+          <ng-container i18n="@@pkg.deprecate.title-abandoned">Abandon <span translate="no">{{ data.name }}</span></ng-container>
+        }
+      } @else if (data.current) {
         @if (collection) {
           <ng-container i18n="@@pkg.deprecate.title-change-collection"
             >Change the deprecation of the collection <span translate="no">{{ data.name }}</span></ng-container
@@ -82,7 +91,7 @@ export interface DeprecationDialogData {
           <quader-agent-mark [on]="marks.has('reasons')" />
         </fieldset>
       }
-      @if (!helm) {
+      @if (!helm && !composer) {
         <quader-text-field
           type="textarea"
           width="full"
@@ -94,6 +103,19 @@ export interface DeprecationDialogData {
           [(value)]="message"
         />
         <quader-agent-mark [on]="marks.has('message')" />
+      }
+      @if (composer) {
+        <!-- Composer's abandoned names the package to use instead, without its versions (R-COMPOSER-012). -->
+        <quader-text-field
+          width="name"
+          name="alternate"
+          i18n-label="@@pkg.deprecate.alternate"
+          label="Use instead (optional)"
+          i18n-hint="@@pkg.deprecate.alternate-composer-hint"
+          hint="The name of the package to use in its place, vendor/package."
+          [(value)]="alternate"
+        />
+        <quader-agent-mark [on]="marks.has('alternatePackage.name')" />
       }
       @if (nuget) {
           <quader-text-field
@@ -160,6 +182,8 @@ export class DeprecationDialog {
   protected readonly npm = this.data.format === 'npm';
   protected readonly nuget = this.data.format === 'nuget';
   protected readonly collection = this.data.format === 'ansible';
+  /** Composer abandons a package as a whole, with the package to use instead and no message (formats/composer.md R-COMPOSER-012). */
+  protected readonly composer = this.data.format === 'composer';
   /** Helm's index carries the flag alone: the server refuses a message (R-HELM-012). */
   protected readonly helm = this.data.format === 'helm';
   protected readonly reasons = NUGET_REASONS;
@@ -180,8 +204,8 @@ export class DeprecationDialog {
     'setPackageDeprecation',
     {
       reasons: unless(() => this.onlyNuget('reasons'), texts(this.chosen, { choices: NUGET_REASONS })),
-      message: unless(() => (this.helm ? 'Helm\'s index carries the deprecation alone, without a message.' : null), this.message),
-      'alternatePackage.name': unless(() => this.onlyNuget('alternatePackage'), this.alternate),
+      message: unless(() => this.withoutMessage(), this.message),
+      'alternatePackage.name': unless(() => (this.composer ? null : this.onlyNuget('alternatePackage')), this.alternate),
       'alternatePackage.range': unless(() => this.onlyNuget('alternatePackage'), this.range),
     },
     {
@@ -189,6 +213,12 @@ export class DeprecationDialog {
       missing: (m) => (m === 'version' ? `The dialog deprecates what it opened for, ${this.data.name} ${this.data.version}.` : `The dialog has no field for ${m}.`),
     },
   );
+
+  /** Why the format's deprecation carries no message: Helm's index and Composer's abandoned carry none. */
+  private withoutMessage(): string | null {
+    if (this.helm) return 'Helm\'s index carries the deprecation alone, without a message.';
+    return this.composer ? 'Composer\'s abandoned carries the package to use instead, without a message.' : null;
+  }
 
   private onlyNuget(member: string): string | null {
     return this.nuget ? null : `Only a NuGet package's deprecation carries ${member}.`;
@@ -199,15 +229,21 @@ export class DeprecationDialog {
     () => (!this.npm || this.message().trim() !== '') && (!this.nuget || this.chosen().length > 0) && this.repository() !== '',
   );
 
-  protected readonly confirmText = this.data.current
-    ? $localize`:@@pkg.deprecate.save:Save the deprecation`
-    : $localize`:@@pkg.deprecate.confirm:Deprecate`;
+  protected readonly confirmText = this.composer
+    ? this.data.current
+      ? $localize`:@@pkg.deprecate.save-abandoned:Save`
+      : $localize`:@@pkg.deprecate.confirm-abandoned:Mark as abandoned`
+    : this.data.current
+      ? $localize`:@@pkg.deprecate.save:Save the deprecation`
+      : $localize`:@@pkg.deprecate.confirm:Deprecate`;
   /** What the deprecation does for the format's clients, so the reader knows what the message reaches. */
   protected readonly effect = this.npm
     ? $localize`:@@pkg.deprecate.effect-npm:npm install prints the message as a warning, and a range installs another version where one is not deprecated.`
     : this.nuget
       ? $localize`:@@pkg.deprecate.effect-nuget:Visual Studio and dotnet list package --deprecated show the reasons and the package to use instead. Restores go on as before.`
-      : this.helm
+      : this.composer
+        ? $localize`:@@pkg.deprecate.effect-composer:Every version of the package is marked abandoned. Composer warns at every install and names the package to use instead, and composer audit reports it.`
+        : this.helm
         ? $localize`:@@pkg.deprecate.effect-helm:The repository's index marks the version deprecated, and Quader's pages show it. helm installs it as before and prints nothing.`
         : $localize`:@@pkg.deprecate.effect-ansible:Every version of the collection is marked deprecated. ansible-galaxy installs it as before and shows nothing.`;
   protected readonly messageLabel = this.npm
@@ -238,8 +274,9 @@ export class DeprecationDialog {
   /** The body of the save as the dialog holds it. */
   private input(): PackageDeprecationInput {
     return {
-      ...(this.collection ? {} : { version: this.data.version }),
-      ...(!this.helm && this.message().trim() ? { message: this.message().trim() } : {}),
+      ...(this.collection || this.composer ? {} : { version: this.data.version }),
+      ...(!this.helm && !this.composer && this.message().trim() ? { message: this.message().trim() } : {}),
+      ...(this.composer && this.alternate().trim() ? { alternatePackage: { name: this.alternate().trim() } } : {}),
       ...(this.nuget ? { reasons: [...this.chosen()] } : {}),
       ...(this.nuget && this.alternate().trim()
         ? { alternatePackage: { name: this.alternate().trim(), ...(this.range().trim() ? { range: this.range().trim() } : {}) } }

@@ -375,8 +375,13 @@
       <p class="banner-warning" role="note" data-testid="deprecation-banner">
         <span class="material-icons inline warn" aria-hidden="true">warning</span>
         <span class="deprecation-text"
-          ><strong i18n="@@pkg.deprecated">Deprecated.</strong>
-          @if (dep.scope === 'package') {
+          >@if (detail()?.format === 'composer') {
+            <!-- Composer's word for a package's deprecation, and what it does (formats/composer.md R-COMPOSER-012). -->
+            <strong i18n="@@pkg.abandoned">Abandoned.</strong>&ngsp;<span i18n="@@pkg.abandoned-effect">Composer warns at every install of this package.</span>
+          } @else {
+            <strong i18n="@@pkg.deprecated">Deprecated.</strong>
+          }
+          @if (dep.scope === 'package' && detail()?.format !== 'composer') {
             <!-- Named as the format names what is deprecated: an Ansible collection, a Go module (R-GO-009). -->
             @if (detail()?.format === 'go') {
               &ngsp;<span i18n="@@pkg.deprecated-module">Every version of this module is deprecated.</span>

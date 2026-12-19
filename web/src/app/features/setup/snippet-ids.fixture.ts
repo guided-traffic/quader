@@ -39,6 +39,14 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'freshclam.configure.conf',
     'freshclam.install',
   ],
+  'composer:composer': [
+    'composer.configure.repo',
+    'composer.configure.repo-remote',
+    'composer.configure.repo-virtual',
+    'composer.install',
+    'composer.install.remote',
+    'composer.publish.curl',
+  ],
   'conda:conda': [
     'conda.configure.channels',
     'conda.configure.netrc',

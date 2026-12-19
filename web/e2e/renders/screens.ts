@@ -139,7 +139,7 @@ import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem } from './rubygems';
-import { composerPackage, composerRepos } from './composer';
+import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
@@ -788,6 +788,42 @@ async function* goUpload(page: Page): AsyncGenerator<string> {
   );
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="go-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload package on a local Composer repository (formats/composer.md R-COMPOSER-009, R-COMPOSER-025): the zip `composer archive` writes,
+ * whose composer.json names the package and its version; then one whose composer.json names no version, with the field Version that asks
+ * for it; and the result (the walk answers the deploy, so the seed's repository stays as it is).
+ */
+async function* composerUpload(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions button');
+  if ((await act.count()) === 0) return;
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-composer-upload-dialog');
+  const chooser = dialog.locator('input[type=file]');
+  await chooser.setInputFiles({ name: 'acme-billing-1.4.0.zip', mimeType: 'application/zip', buffer: composerUploadArchive('1.4.0') });
+  await expect(dialog.locator('[data-testid="composer-upload-package"] .target')).toContainText('1.4.0');
+  yield 'named';
+  await chooser.setInputFiles({ name: 'acme-billing.zip', mimeType: 'application/zip', buffer: composerUploadArchive(null) });
+  const version = dialog.locator('input[name="version"]');
+  await expect(version).toBeVisible();
+  await version.fill('1.4.0');
+  yield 'version';
+  const deploy = `**/files/${otherProject}/${composerRepos.local}/**`;
+  const path = 'acme/billing/1.4.0.zip';
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${composerRepos.local}/content/${path}`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="composer-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
   await page.keyboard.press('Escape');
@@ -3205,6 +3241,8 @@ const terraformCreate: Screen[] = [
   { id: 'new-cargo-local', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-cargo-remote', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: cargoRemoteForm, de: true },
   // A Composer remote (formats/composer.md R-COMPOSER-018): Packagist in the field, Drupal beside it, Drupal pressed and tested, a site's hint.
+  // A Composer local repository (formats/composer.md R-COMPOSER-024): its key and nothing else.
+  { id: 'new-composer-local', path: `/ui/projects/${mainProject}/repositories/new/composer`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-composer-remote', path: `/ui/projects/${mainProject}/repositories/new/composer`, kinds: ['power'], walk: composerRemoteForm, de: true },
   // A RubyGems remote (formats/rubygems.md R-GEMS-018, Q-GEMS-22, Q-GEMS-49): rubygems.org, the one preset, in the field and tested, the
   // stage Format naming the compact index's host; a gem's page typed, the format's hint.
@@ -5813,6 +5851,9 @@ export const screens: readonly Screen[] = [
   { id: 'repository-cargo-local', path: `${O}/repositories/${cargoRepos.local}`, kinds: ['plain', 'power'], de: true },
   // The virtual repository's, whose publish goes to its deploy target.
   { id: 'repository-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}`, kinds: ['power'], de: true },
+  // Composer's Upload package (formats/composer.md R-COMPOSER-009, R-COMPOSER-025): the package read from the archive's composer.json, the
+  // field Version where it names none; the deploy answered by the walk.
+  { id: 'repository-composer-upload', path: `${O}/repositories/${composerRepos.local}`, kinds: ['power'], walk: composerUpload, de: true },
   // A Composer virtual's packages (formats/composer.md R-COMPOSER-019): those of its local member, whose uploads it takes.
   { id: 'repository-composer-virtual', path: `${O}/repositories/${composerRepos.virtual}`, kinds: ['power'], de: true },
   // Debian's Upload package (R-DEB-006, Q-DEB-152): the real upload with the upload token, of a version the seed holds there already.
@@ -6101,6 +6142,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-composer', path: ver(O, composerPackage, composerPackage.version), kinds: ['plain'], de: true },
   { id: 'package-version-composer-details', path: `${ver(O, composerPackage, composerPackage.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-composer-versions', path: pkg(O, composerPackage), kinds: ['plain'], de: true, tables: versionList },
+  // An abandoned Composer package (formats/composer.md R-COMPOSER-012, R-COMPOSER-025): the banner in Composer's word with the package to use
+  // instead; for one who may write, the menu's Change abandonment and Undo abandonment.
+  { id: 'package-version-composer-abandoned', path: ver(O, composerAbandoned, composerAbandoned.version), kinds: ['plain', 'power'], de: true },
   // A conda version (formats/conda.md R-CONDA-022, conda.ts): its three files of two subdirs, each with its subdir, its build and its MD5,
   // SHA-256 and SHA-1 behind the checksums button; the details with the subdirs, the links of about.json and twelve depends per build, one
   // held here and linked, a virtual package as text, and two constrains; a remote's file no upstream record named, marked; the versions.
@@ -6726,6 +6770,12 @@ export const screens: readonly Screen[] = [
   { id: 'setup-cargo-local', path: `${O}/repositories/${cargoRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-cargo-remote', path: `${O}/repositories/${cargoRepos.remote}/setup`, kinds: ['power'], de: true },
   { id: 'setup-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  // Composer (formats/composer.md R-COMPOSER-024): the public local repository added to composer.json without a token, composer require and,
+  // for one who may publish, composer archive and curl's upload; the public remote of Packagist that switches packagist.org off; the
+  // internal virtual's, whose password Composer asks for, its upload to the deploy target, and its guide.
+  { id: 'setup-composer-local', path: `${O}/repositories/${composerRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-composer-remote', path: `${O}/repositories/${composerRepos.remote}/setup`, kinds: ['power'] },
+  { id: 'setup-composer-virtual', path: `${O}/repositories/${composerRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   // Conda (formats/conda.md R-CONDA-021): the public local repository as conda's one channel without a token, the install and, for one who
   // may publish, curl's upload; the public remote of conda-forge; the internal virtual's ~/.netrc, its publish to the deploy target, and
   // its guide; pixi's manifest and mirror of the same virtual.
@@ -6766,6 +6816,9 @@ export const screens: readonly Screen[] = [
   { id: 'guides-class-maven', path: '/ui/guides/maven/local', kinds: ['plain'], de: true },
   // Cargo's guide of a virtual repository (formats/cargo.md R-CARGO-022): the replacement of crates.io, the token's providers and CI's lines.
   { id: 'guides-class-cargo', path: '/ui/guides/cargo/virtual', kinds: ['plain'], de: true },
+  // Composer's guide of a virtual repository (formats/composer.md R-COMPOSER-024): composer.json's repository, Composer's prompt and auth.json,
+  // COMPOSER_AUTH in CI, the upload from a tag and the troubleshooting rows.
+  { id: 'guides-class-composer', path: '/ui/guides/composer/virtual', kinds: ['plain'], de: true },
   // Conda's guide of a local repository (formats/conda.md R-CONDA-021): one channel for conda, mamba and pixi, the token in ~/.netrc.
   { id: 'guides-class-conda', path: '/ui/guides/conda/local', kinds: ['plain'], de: true },
   // The documentation site (R-UI-050, Q-UI-1671), which the backend serves under /docs/ in a tab of its own and which is the same for

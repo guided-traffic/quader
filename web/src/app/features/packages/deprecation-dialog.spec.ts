@@ -39,3 +39,38 @@ describe('Deprecate a Helm chart version (R-HELM-012)', () => {
     await expectAccessible(root);
   });
 });
+
+describe('Mark a Composer package as abandoned (R-COMPOSER-012, R-COMPOSER-025)', () => {
+  it('R-COMPOSER-025 the dialog abandons the package, not the version, with the package to use instead and no message', async () => {
+    TestBed.resetTestingModule();
+    const close = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [DeprecationDialog],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        ...provideFakeApis(),
+        {
+          provide: DIALOG_DATA,
+          useValue: { format: 'composer', name: 'acme/billing', version: '1.3.0', repositories: ['web/php'], current: null } satisfies DeprecationDialogData,
+        },
+        { provide: DialogRef, useValue: { close } },
+      ],
+    }).compileComponents();
+    const api = TestBed.inject(PackagesApi) as FakePackagesApi;
+    const sent = vi.spyOn(api, 'setDeprecation');
+    const fixture = TestBed.createComponent(DeprecationDialog);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(text(root.querySelector('h2')!)).toBe('Abandon acme/billing');
+    expect(root.querySelector('textarea')).toBeNull();
+    const field = root.querySelector<HTMLInputElement>('input[name="alternate"]')!;
+    field.value = 'acme/invoicing';
+    field.dispatchEvent(new Event('input'));
+    await settle(fixture);
+    [...root.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === 'Mark as abandoned')!.click();
+    await settle(fixture);
+    expect(sent).toHaveBeenCalledWith('web/php', 'acme/billing', { alternatePackage: { name: 'acme/invoicing' } });
+    expect(close).toHaveBeenCalled();
+    await expectAccessible(root);
+  });
+});

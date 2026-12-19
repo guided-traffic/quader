@@ -63,9 +63,21 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-cargo',
     'package-version-cargo-details',
   ],
-  // The remote's form and its tab Upstream, a version's page, the virtual's form and its packages; the creation flows and the setup come
-  // with their package (formats/composer.md R-COMPOSER-025, package COMPOSER-9).
-  composer: ['new-composer-remote', 'repository-composer-upstream', 'package-version-composer', 'package-version-composer-details', 'package-composer-versions', 'new-composer-virtual', 'repository-composer-virtual'],
+  // The remote's form and its tab Upstream, a version's page and an abandoned one, the virtual's packages, the setup of a public local and
+  // an internal virtual repository and the upload with its field Version (formats/composer.md R-COMPOSER-024, R-COMPOSER-025); the virtual's
+  // form is the one every format shares.
+  composer: [
+    'new-composer-remote',
+    'repository-composer-upstream',
+    'package-version-composer',
+    'package-version-composer-details',
+    'package-composer-versions',
+    'package-version-composer-abandoned',
+    'repository-composer-virtual',
+    'repository-composer-upload',
+    'setup-composer-local',
+    'setup-composer-virtual',
+  ],
   clamav: ['clamav-setup', 'clamav-databases', 'clamav-database', 'clamav-version-details'],
   deb: ['new-deb-local', 'setup-deb', 'repository-settings-deb', 'repository-settings-deb-keys', 'package-deb', 'package-version-deb-details'],
   generic: ['setup-generic', 'repository-generic', 'repository-settings-generic', 'repository-settings-generic-advanced'],

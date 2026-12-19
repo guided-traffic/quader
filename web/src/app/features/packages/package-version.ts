@@ -66,12 +66,24 @@ import { Notifier } from '../../core/notifier';
                 }
               }
               @if (mayAct() && deprecates()) {
-                @if (deprecated()) {
+                <!-- Composer's word for a package's deprecation is abandoned (formats/composer.md R-COMPOSER-012). -->
+                @if (deprecated() && abandons()) {
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.change-abandoned">
+                    Change abandonment
+                  </button>
+                  <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoDeprecation()" i18n="@@pkg.acts.undo-abandoned">
+                    Undo abandonment
+                  </button>
+                } @else if (deprecated()) {
                   <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.change-deprecation">
                     Change deprecation
                   </button>
                   <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoDeprecation()" i18n="@@pkg.acts.undo-deprecation">
                     Undo deprecation
+                  </button>
+                } @else if (abandons()) {
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.abandon">
+                    Mark as abandoned
                   </button>
                 } @else if (deprecatesPackage()) {
                   <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.deprecate-collection">
@@ -159,7 +171,7 @@ export class PackageVersionPage {
     if (version && named && named !== version) this.breadcrumbs.name(version, named);
   }
 
-  // ---- Deprecating and yanking the version, or deprecating an Ansible collection as a whole (R-API-085, Q-UI-1301, Q-UI-2016) ----
+  // ---- Deprecating and yanking the version, or deprecating an Ansible collection or a Composer package as a whole (R-API-085, Q-UI-1301, Q-UI-2016) ----
 
   /** The version the view shows; null until it has answered. */
   protected readonly detail = signal<PackageVersion | null>(null);
@@ -167,8 +179,8 @@ export class PackageVersionPage {
   protected readonly deprecated = computed<PackageDeprecation | null>(() => this.detail()?.deprecation ?? null);
   /** The version's yank (R-API-085, Q-UI-2016). */
   protected readonly yanked = computed<PackageYank | null>(() => this.detail()?.yanked ?? null);
-  /** The format's protocol carries a deprecation Quader sets (npm, NuGet, Ansible Galaxy, Helm). */
-  protected readonly deprecates = computed(() => ['npm', 'nuget', 'ansible', 'helm'].includes(this.detail()?.format ?? ''));
+  /** The format's protocol carries a deprecation Quader sets (npm, NuGet, Ansible Galaxy, Helm, Composer's abandoned). */
+  protected readonly deprecates = computed(() => ['npm', 'nuget', 'ansible', 'helm', 'composer'].includes(this.detail()?.format ?? ''));
   private readonly formats = resource({ loader: () => this.catalog.formats() });
   /** The format's versions are yanked (`yanks` of the format list, the format's `Yanker`); until the formats answer, no act. */
   protected readonly yanks = computed(() => (valueOf(this.formats) ?? []).some((f) => f.name === this.detail()?.format && f.yanks));
@@ -229,8 +241,10 @@ export class PackageVersionPage {
     else if (!done.reported) this.notifier.status($localize`:@@pkg.copy.done:${d.name}:name: ${d.version}:version: copied to ${done.target}:target:.`);
     this.view().changed();
   }
-  /** Ansible Galaxy deprecates the collection, not the version: the menu's words say which. */
-  protected readonly deprecatesPackage = computed(() => this.format() === 'ansible');
+  /** Ansible Galaxy deprecates the collection and Composer abandons the package, not the version: the menu's words say which. */
+  protected readonly deprecatesPackage = computed(() => this.format() === 'ansible' || this.format() === 'composer');
+  /** Composer marks a package abandoned (formats/composer.md R-COMPOSER-012): the menu says Composer's word. */
+  protected readonly abandons = computed(() => this.format() === 'composer');
   protected readonly actsLabel = $localize`:@@pkg.acts.label:More actions`;
   protected readonly actBusy = signal(false);
   protected readonly actFailure = signal<ApiError | null>(null);

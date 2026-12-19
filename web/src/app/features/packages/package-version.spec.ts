@@ -1836,6 +1836,35 @@ describe('The page of a version (R-UI-111)', () => {
     });
   });
 
+  describe('Composer', () => {
+    // The Ansible fixture's package and versions as a Composer package's: the menu and the banner read the format alone.
+    const composer = (setup?: (fake: FakePackagesApi) => void) =>
+      open({ format: 'composer', version: '1.2.0' }, (fake) => {
+        ansibleFixture(fake);
+        for (const p of fake.packages) if (p.name === 'acme.tools') Object.assign(p, { format: 'composer', name: 'acme/billing' });
+        for (const v of fake.versionList) if (v.name === 'acme.tools') Object.assign(v, { format: 'composer', name: 'acme/billing', metadata: {} });
+        setup?.(fake);
+      }, 'acme/billing');
+    const menu = async (r: Opened) => {
+      r.root.querySelector<HTMLButtonElement>('[data-testid="version-acts"]')!.click();
+      await settle(r.fixture);
+      return [...document.querySelectorAll('.cdk-overlay-container .menu-item')].map((b) => text(b));
+    };
+
+    it('R-COMPOSER-025 an abandoned package says Composer\'s word and its replacement, and the menu marks and unmarks the package', async () => {
+      const r = await composer((fake) => {
+        for (const v of fake.versionList) if (v.name === 'acme/billing') v.deprecation = { scope: 'package', alternatePackage: { name: 'acme/invoicing', range: '*' } };
+      });
+      expect(text(r.root.querySelector('[data-testid="deprecation-banner"] .deprecation-text')!)).toBe(
+        'Abandoned. Composer warns at every install of this package. Use instead: acme/invoicing',
+      );
+      await expectAccessible(r.root);
+      expect(await menu(r)).toEqual(expect.arrayContaining(['Change abandonment', 'Undo abandonment']));
+      const plain = await composer();
+      expect(await menu(plain)).toContain('Mark as abandoned');
+    });
+  });
+
   describe('a version of the ClamAV definitions (R-UI-194)', () => {
     async function definition(tab: string, on = false) {
       const r = await renderScreen(

@@ -30,7 +30,8 @@ export interface ClientChoice {
  * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers Maven, and Gradle and sbt, which read and publish through the
  * same URL (formats/maven.md R-MVN-020, R-MVN-030). Cargo offers Cargo alone, which reads, publishes and yanks through one registry (formats/cargo.md
  * R-CARGO-022). Alpine (apk) offers apk on Alpine Linux and apk on OpenWrt (formats/alpine.md R-APK-021). Conda offers conda, mamba
- * and pixi, each of which publishes with curl (formats/conda.md R-CONDA-021).
+ * and pixi, each of which publishes with curl (formats/conda.md R-CONDA-021). Composer offers Composer, whose upload is curl's
+ * (formats/composer.md R-COMPOSER-024).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -111,8 +112,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // Cargo reads, publishes and yanks through one registry (formats/cargo.md R-CARGO-022).
   cargo: [{ id: 'cargo', label: 'Cargo', tab: 'Cargo' }],
-  // Composer comes with its setup snippets (formats/composer.md R-COMPOSER-024, package COMPOSER-9).
-  composer: [],
+  // Composer reads; an upload is curl's PUT of the archive, a publish snippet of Composer's (formats/composer.md R-COMPOSER-024).
+  composer: [{ id: 'composer', label: 'Composer', tab: 'Composer' }],
   // Bundler and gem come with their snippets (formats/rubygems.md R-GEMS-022, package GEMS-10).
   rubygems: [],
 };
@@ -393,6 +394,22 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.cargo-toml-publish:Add to the crate's \`Cargo.toml\`: \`cargo publish\` then cannot reach crates.io by mistake.`);
     case 'cargo.publish':
       return text($localize`:@@setup.caption.cargo-publish:Packages the crate and publishes it here; the index lists the version at once.`);
+    // Composer (formats/composer.md R-COMPOSER-024, Q-COMPOSER-29, Q-COMPOSER-51): the repository added to the project's composer.json,
+    // Packagist disabled where everything comes through Quader; the token typed at Composer's own password prompt, never in a snippet; the
+    // upload by composer archive and curl with the token from standard input.
+    case 'composer.configure.repo':
+    case 'composer.configure.repo-remote':
+    case 'composer.configure.repo-virtual':
+      return text(
+        reader.anonymous
+          ? $localize`:@@setup.caption.composer-repo-public:Adds this repository to your project's \`composer.json\`.`
+          : $localize`:@@setup.caption.composer-repo:Adds this repository to your project's \`composer.json\`. If Composer asks for a password, type the token; any user name does.`,
+      );
+    case 'composer.install':
+    case 'composer.install.remote':
+      return text(null);
+    case 'composer.publish.curl':
+      return text($localize`:@@setup.caption.composer-curl:Zips the project as Composer does and uploads it as the version, with the token from standard input.`, null, true);
     // conda, mamba and pixi (formats/conda.md R-CONDA-021, Q-CONDA-61, Q-CONDA-73): the token in `~/.netrc` for all three, the repository as
     // the one channel, conda-forge and bioconda through the project upstream only while their presets are on (the file then says so, and the
     // guide explains it), the publish by curl with the token from standard input.

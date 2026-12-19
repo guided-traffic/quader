@@ -68,6 +68,7 @@ import { provideBackupFakes } from './fakes-backups';
 // <<< G2 backups
 // >>> F0 ansible
 import { provideAnsibleFakes } from './fakes-ansible';
+import { provideComposerFakes } from './fakes-composer';
 import { provideGoFakes } from './fakes-go';
 import { provideHuggingFaceFakes } from './fakes-huggingface';
 import { provideHelmFakes } from './fakes-helm';
@@ -672,6 +673,7 @@ export function provideFakeApis(): Provider[] {
     ...provideNpmFakes(),
     ...provideHelmFakes(),
     ...provideGoFakes(),
+    ...provideComposerFakes(),
     ...provideHuggingFaceFakes(),
     ...providePypiFakes(),
     ...provideMavenFakes(),

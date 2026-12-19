@@ -1,0 +1,3 @@
+{{if eq .Class "remote"}}`composer require monolog/monolog` adds a package of the upstream to `composer.json` and installs it through this repository.{{else}}`composer require acme/billing` adds the package to `composer.json` with a constraint of its newest version and installs it.{{if eq .Class "virtual"}} Packagist's packages come the same way.{{end}}{{end}} A version's page names the command with its version, `composer require acme/billing:1.3.0`; `composer install` installs what `composer.lock` names.
+
+Composer downloads each archive once into its cache, checks it against the `shasum` of the metadata and records it in `composer.lock`. Before an update it asks the repository for the security advisories of the packages it resolves.

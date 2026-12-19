@@ -1,0 +1,1 @@
+Composer asks this repository for the security advisories of the packages it resolves, and Quader answers from its own advisory data, Packagist's and Drupal's records among it; nothing goes out to another service. `composer update` leaves out every version an advisory affects, and `composer audit` lists the advisories of the installed versions.

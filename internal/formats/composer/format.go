@@ -84,6 +84,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		ContractVersion: formats.ContractVersion,
 		Names:           packageNames{},
 		PropertyPrefix:  "composer.",
+		Clients:         clients(), // Composer reads; an upload is curl's PUT, a publish snippet of Composer's (setup.go, R-COMPOSER-024)
 		// The archive is the version; a resolution reads the documents and no archive, and such a read is no fetch (R-COMPOSER-001).
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),

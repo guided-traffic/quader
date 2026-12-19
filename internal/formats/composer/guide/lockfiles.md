@@ -1,0 +1,3 @@
+`composer.lock` records each version with its `dist`: Quader's address of the archive, the `reference` and the `shasum`. `composer install` downloads those addresses and reads no metadata, so a lock written against this repository installs through it on every machine.{{if ne .Class "local"}} Packagist's packages too: their addresses are this repository's.{{end}} Move a project to another repository by changing `composer.json` and running `composer update`, which writes the new addresses.
+
+An archive never changes once stored, so the `shasum` a lock holds stays true. Quader ships no wrapper around Composer: build tools run it as it is.

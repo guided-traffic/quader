@@ -153,10 +153,8 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
-		Merge: mergeFixture(),
-		Skip: map[formattest.Check]string{
-			formattest.CheckSetup: "the setup snippets are package COMPOSER-9's (formats/composer.md R-COMPOSER-024)",
-		},
+		Merge:       mergeFixture(),
+		OptionNames: optionNames(),
 	}
 	remoteConformance(&fx)
 	return fx

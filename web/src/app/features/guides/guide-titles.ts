@@ -212,6 +212,18 @@ function guideTitles(): Readonly<Record<string, string>> {
     'cargo.maintain': $localize`:@@guide.title.cargo.maintain:Yank and delete`,
     'cargo.lockfiles': $localize`:@@guide.title.cargo.lockfiles:Cargo.lock and checksums`,
     'cargo.troubleshooting': $localize`:@@guide.title.cargo.troubleshooting:Troubleshooting`,
+    // composer (formats/composer.md R-COMPOSER-024)
+    'composer.local.what': $localize`:@@guide.title.composer.local.what:What a local repository is`,
+    'composer.remote.what': $localize`:@@guide.title.composer.remote.what:What a remote repository is`,
+    'composer.virtual.what': $localize`:@@guide.title.composer.virtual.what:What a virtual repository is`,
+    'composer.configure': $localize`:@@guide.title.composer.configure:Add the repository to composer.json`,
+    'composer.authenticate': $localize`:@@guide.title.composer.authenticate:Where Composer keeps the token`,
+    'composer.install': $localize`:@@guide.title.composer.install:Require packages`,
+    'composer.publish': $localize`:@@guide.title.composer.publish:Upload a version`,
+    'composer.maintain': $localize`:@@guide.title.composer.maintain:Abandon and delete`,
+    'composer.audit': $localize`:@@guide.title.composer.audit:Security advisories`,
+    'composer.lockfiles': $localize`:@@guide.title.composer.lockfiles:composer.lock`,
+    'composer.troubleshooting': $localize`:@@guide.title.composer.troubleshooting:Troubleshooting`,
     // conda (formats/conda.md R-CONDA-021)
     'conda.local.what': $localize`:@@guide.title.conda.local.what:What a local repository is`,
     'conda.remote.what': $localize`:@@guide.title.conda.remote.what:What a remote repository is`,

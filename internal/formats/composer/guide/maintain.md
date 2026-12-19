@@ -1,0 +1,2 @@
+- **Abandon** a package that should no longer be used: **Mark as abandoned** on a version's page, with the package to use instead where there is one. Composer then warns at every install that the package is abandoned and names that package, and `composer audit` reports it. **Undo abandonment** takes the mark away.
+- **Delete** a version or a package on the repository's pages, with the delete permission. The archive goes to the trash can, and the version's checksum stays: only the same archive is accepted for that version again, so `composer.lock` files that pin it stay true.
