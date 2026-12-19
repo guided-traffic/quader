@@ -2938,3 +2938,17 @@ are asked. Measured on the development machine (`darwin/arm64`, beside other ses
 
 Every format's kit run summed 15.1 s before and 15.8 s after (per test the least of three runs), inside the noise of the loaded machine
 [V]. With 25 formats the cost stays each format's own.
+
+## 62. What a version page's borrowed description and a copy of a cached npm version add (CARD-FOLLOW and NPM-COPY, 2026-12-19)
+
+A version a remote cached is described by another copy of its tarball while its row is missing (api-and-ui.md Q-UI-2413), stores its
+README's text, and is copied into a local repository with it (formats/npm.md Q-NPM-131). Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/npm` | `TestR_NPM_051_ACachedVersionStoresItsREADMEAsAPublishDoes`: the text and its cut at 64 KiB, an empty README, a tarball not read | under 5 ms [V] | a string of 70 KiB | the job `unit tests`: nothing measurable |
+| Unit, `internal/formats/npm/tarball` | `TestR_NPM_051_TheREADMEIsReadFromTheTarballByItsInstallPath` removed with the reader it tested | | | nothing measurable |
+| Integration, `npm` | `TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument`, extended by CARD-FOLLOW (the page of the version without its row borrows a local publish's README and facts) and by NPM-COPY (the copy without the row refused, the README stored in the remote's row, a copy into a local repository read by a reader of that repository alone: its page, its README and its package document) | 4.30 s alone with CARD-FOLLOW's part (CARD-FOLLOW's figure); 5.9 s on the base and 9.0 s with the fix, alone, each with NPM-COPY's steps [V]; the area 220.2 s [V] | the cached tarball of about 1 KB, published once and copied twice | the shard of `npm`: about a second [I], no stack start of its own |
+
+The two copies and the reads share the test's installation, so the area gains no stack. With 25 formats the cost stays npm's own.
