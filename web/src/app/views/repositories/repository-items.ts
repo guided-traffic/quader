@@ -7,7 +7,7 @@ import { splitRef } from '../../api/refs';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
-import { IDENTITY_MARKS, PartsText } from '../../shared/break-parts';
+import { breakParts } from '../../shared/break-parts';
 import { KindMark } from '../packages/kind-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import { GradeLabel } from '../../shared/vulnerability/grade';
@@ -42,7 +42,7 @@ export type ItemSort = PackageSort;
  */
 @Component({
   selector: 'quader-repository-items',
-  imports: [DecimalPipe, RouterLink, DataTable, DeprecationMark, PartsText, KindMark, GradeLabel, LatestCell, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu],
+  imports: [DecimalPipe, RouterLink, DataTable, DeprecationMark, KindMark, GradeLabel, LatestCell, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu],
   template: `
     <div class="toolbar">
       <div class="filter">
@@ -94,10 +94,10 @@ export type ItemSort = PackageSort;
               </button>
               <span>
                 <!-- A name breaks after its slashes and dots first ("symfony/" / "console"), inside a piece only where one does
-                     not fit (Q-UI-969). -->
+                     not fit (Q-UI-969); plain text and <wbr>, so that the link's accessible name stays the name. -->
                 <a class="item-name" [routerLink]="detailLink(p)" translate="no"
-                  ><quader-parts-text [value]="p.name" [marks]="nameMarks"
-                /></a>
+                  >@for (part of nameParts(p.name); track $index) {{{ part }}<wbr />}</a
+                >
                 <!-- The deprecation of its latest version (R-API-085, Q-UI-1300). -->
                 &ngsp;<quader-deprecation-mark [deprecation]="p.deprecation" />
                 <!-- A model is marked as one, so that the list tells it from an image (R-UI-287). -->
@@ -186,8 +186,10 @@ export class RepositoryItems {
   readonly repository = input.required<string>();
   readonly format = input.required<string>();
   readonly shape = input.required<ContentShape>();
-  /** The marks after which an item's name breaks (Q-UI-969). */
-  protected readonly nameMarks = IDENTITY_MARKS;
+  /** A name in the pieces after which it may break: after a slash or a dot (Q-UI-969), never after the `@` of a scope. */
+  protected nameParts(name: string): string[] {
+    return breakParts(name, './');
+  }
   /** The format is matched against advisories: the column of findings is shown. */
   readonly scanned = input(false);
   /** The filter and the sort, from the URL of the page. */
