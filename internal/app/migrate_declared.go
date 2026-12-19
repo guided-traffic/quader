@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -105,24 +104,15 @@ func UpstreamStep(cfg *config.Config, cat *catalog.Registry, instance string, lo
 // unless an administrator overrode it, a preset the catalog no longer declares is retired and a system repository it no longer
 // declares removed (Q-REPO-490). The writers are the ones a replica uses, over the runner's one connection: the repository service
 // with the actor system:catalog, the change log that notes repo_config, the invalidation of a remote whose upstream moved
-// (R-REPO-011), and the job queue that takes a retired repository's purge and a removed one's deletion. It contacts no upstream. A catalog that declares a key the project holds as a repository of another format fails the run
-// and writes nothing (step 6).
+// (R-REPO-011), and the declared kinds of a retired repository's purge and a removed one's deletion ([migrateJobs]). It contacts no
+// upstream. A catalog that declares a key the project holds as a repository of another format fails the run and writes nothing (step 6).
 func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, changes *cluster.Changes, recorder audit.Recorder,
 	cfg *config.Config, cat *catalog.Registry, log *slog.Logger,
 ) error {
-	reg := jobs.NewRegistry()
-	// The purge of a retired preset and the deletion of a removed system repository (Q-REPO-490) run on a worker; the migration only
-	// enqueues them.
-	reg.Register(repository.UpstreamPurgeKind, func(context.Context, *jobs.Run) error {
-		return errors.New("upstream-purge runs on a worker, not in quader migrate")
-	})
-	reg.Register(repository.DeleteKind, func(context.Context, *jobs.Run) error {
-		return errors.New("repository-delete runs on a worker, not in quader migrate")
-	})
 	svc, err := repository.NewService(repository.Options{
 		Runner: s, Catalog: cat, Recorder: recorder, Notifier: changes, Log: log, PublicAvailable: func() bool { return false },
-		Jobs: jobs.NewQueue(jobs.QueueOptions{DB: s.DBTX(), Registry: reg, Log: log}), DeleteBatch: cfg.Storage.Delete.BatchSize,
-		MalwareEnabled: cfg.Malware.Enabled,
+		Jobs:        migrateJobs{repository.UpstreamPurgeKind.Name(): repository.UpstreamPurgeKind, repository.DeleteKind.Name(): repository.DeleteKind},
+		DeleteBatch: cfg.Storage.Delete.BatchSize, MalwareEnabled: cfg.Malware.Enabled,
 	})
 	if err != nil {
 		return err
@@ -147,6 +137,20 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 		"created", res.Keys(wellknown.OpCreate), "written", res.Keys(wellknown.OpWrite), "retired", res.Keys(wellknown.OpRetire),
 		"removed", res.Keys(wellknown.OpRemove), "declared_again", res.Keys(wellknown.OpUnretire), "override_cleared", res.Keys(wellknown.OpClearOverride))
 	return applyUpstreamAccounts(ctx, s, svc, cfg, log)
+}
+
+// migrateJobs are the kinds quader migrate enqueues, by name: the purge of a retired preset and the deletion of a removed system
+// repository (Q-REPO-490). A worker runs them; the migration writes their rows with jobs.EnqueueTx and the declared kind, the spec every
+// replica's registry holds (Q-ARCH-1392), and builds no registry. The workers find the rows by polling.
+type migrateJobs map[string]jobs.Kind
+
+// Enqueue implements repository.JobEnqueuer.
+func (m migrateJobs) Enqueue(ctx context.Context, tx meta.Tx, e jobs.EnqueueSpec) (jobs.Result, error) {
+	k, ok := m[e.Kind]
+	if !ok {
+		return jobs.Result{}, fmt.Errorf("%w: quader migrate enqueues no %q", jobs.ErrUnknownKind, e.Kind)
+	}
+	return jobs.EnqueueTx(ctx, tx, k, e)
 }
 
 // applyUpstreamAccounts applies repositories.upstream_accounts after the reconcile, so a preset the release adds exists, in one

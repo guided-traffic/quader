@@ -3,6 +3,7 @@
 package upstream
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -199,6 +200,11 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		if f.e.Number("SELECT count(*) FROM job WHERE kind = 'upstream-purge' AND target_key = 'upstream/galaxy'") != 1 {
 			t.Error("no purge of galaxy was queued")
 		}
+		// R-ARCH-016 the row of the declared kind, as a replica's registry writes it (Q-ARCH-1392).
+		if got, want := f.jobRow("upstream-purge", "galaxy"), fmt.Sprintf(`default | 100 | 10 | 0 | queued | exclusive | upstream-purge:%[1]d | `+
+			`{"key": "upstream/galaxy", "repoId": %[1]d} | repository | - | - | -`, f.id("galaxy")); got != want {
+			t.Errorf("the purge's row\n got %s\nwant %s", got, want)
+		}
 		if f.e.Number("SELECT count(*) FROM virtual_members WHERE member_id = $1", f.id("galaxy")) != 1 {
 			t.Error("the virtual repository of web no longer lists galaxy")
 		}
@@ -252,6 +258,11 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		if f.e.Number("SELECT count(*) FROM job WHERE kind = 'repository-delete' AND target_key = 'upstream/scanner-clamav'") != 1 ||
 			f.e.Number("SELECT count(*) FROM revocation_outbox WHERE event = 'repository.deleted'") == 0 {
 			t.Fatal("no deletion job was queued, or the deletion is not journaled")
+		}
+		if got, want := f.jobRow("repository-delete", "scanner-clamav"), fmt.Sprintf(`default | 100 | 10 | 0 | queued | exclusive | repository-delete:%[1]d | `+
+			`{"key": "upstream/scanner-clamav", "actor": {"CI": null, "ID": "", "Kind": "system", "Name": "catalog", "TokenID": "", "AuthMethod": ""}, `+
+			`"reason": "retired", "repoId": %[1]d} | repository | - | - | -`, id); got != want {
+			t.Errorf("the deletion's row\n got %s\nwant %s", got, want)
 		}
 		events := f.e.Number("SELECT count(*) FROM audit_event WHERE repository = 'upstream/scanner-clamav'")
 		if err := reconcile(t, f.e, nil); err != nil || f.e.Number("SELECT count(*) FROM audit_event WHERE repository = 'upstream/scanner-clamav'") != events {

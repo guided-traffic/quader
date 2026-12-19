@@ -5240,7 +5240,8 @@ Normative rules:
   that ships its owning requirement.
 - **A kind written outside the replica's registry is declared once**
   ([Q-ARCH-1392](#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once)). Its owning package declares it as a package
-  variable, `jobs.DeclareKind(kind, KindSpec{Queue, Timeout, MaxAttempts, DedupMode, Priority})`, without the handler. `jobs.EnqueueTx`,
+  variable, `jobs.DeclareKind(kind, KindSpec{Queue, Timeout, MaxAttempts, DedupMode, Priority})`, without the handler; a declaration inside
+  a function, which a registration made before the call would escape, fails the architecture test. `jobs.EnqueueTx`,
   which writes a job in a transaction of a caller that holds no queue (a store's wake-up, a replay of the restore commands), takes only a
   declared kind; a registry takes it with `Register(kind, handler)` and refuses its name with any other spec at start-up. Every row of the
   kind carries the declared spec, whoever writes it.
@@ -17818,8 +17819,12 @@ by their task, or read once:
 Status: **Decided by the development agent** on 2026-12-19 in building package ATTEMPTS — selected from the options below; it stands
 until the owner objects ([ADR-810](../decisions.md#adr-810--a-job-kind-written-outside-the-replicas-registry-is-declared-once)). Built:
 `Kind`, `DeclareKind`, `Register` and the check of `RegisterKind` in [jobs/kinds.go](../../internal/jobs/kinds.go), `EnqueueTx` of
-[jobs/queue.go](../../internal/jobs/queue.go). Tests: `TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration`,
-`TestR_ARCH_016_EnqueueTxWritesTheRowEnqueueWrites`, `TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration`.
+[jobs/queue.go](../../internal/jobs/queue.go); `CheckKindDeclarations` of [archtest/kinddecl.go](../../internal/archtest/kinddecl.go), which
+holds every declaration to a package-level `var`; `quader migrate` enqueues its two kinds with `EnqueueTx` (`migrateJobs` of
+[app/migrate_declared.go](../../internal/app/migrate_declared.go)) and builds no registry. Tests:
+`TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration`, `TestR_ARCH_016_EnqueueTxWritesTheRowEnqueueWrites`,
+`TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration`, `TestR_ARCH_016_AKindIsDeclaredOnlyInAPackageLevelVariable`,
+`TestR_REPO_067_Reconcile` (the rows of the two kinds).
 
 Context: `jobs.EnqueueTx` wrote a job from a spec its caller passed, the owning package's spec function, and the application registered
 the kind with that function's result and its handler. Three registrations set the attempts after the call, so the jobs the wake-ups wrote

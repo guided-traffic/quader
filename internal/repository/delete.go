@@ -22,8 +22,8 @@ import (
 // runs answers with the same job.
 const DeleteJobKind = "repository-delete"
 
-// DeleteKind is the kind, declared, because quader migrate enqueues it through a
-// registry of its own (Q-ARCH-1392). The composition root registers it with the
+// DeleteKind is the kind, declared, because quader migrate enqueues it with
+// jobs.EnqueueTx (Q-ARCH-1392). The composition root registers it with the
 // handler of its service (Service.RunDeleteJob).
 var DeleteKind = jobs.DeclareKind(DeleteJobKind, jobs.KindSpec{DedupMode: jobs.Exclusive})
 

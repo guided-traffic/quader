@@ -58,7 +58,8 @@ its key, unless its repositories are removed instead: then a migration marks the
 
 `app.DeclaredState` ends with `ReconcileUpstream` ([migrate_declared.go](../../internal/app/migrate_declared.go)): after the role bindings
 and the CI issuers, in one transaction of the migration session, a repository service over the session (the actor `system:catalog`),
-the change log, the cache invalidation of a remote whose upstream moved, and a job queue that only enqueues. `wellknown.Reconcile` reads
+the change log, the cache invalidation of a remote whose upstream moved, and the two declared kinds it enqueues with `jobs.EnqueueTx`
+(`migrateJobs`; no registry, no handler). `wellknown.Reconcile` reads
 the project's rows through `Service.UpstreamStore(tx)` ([upstream_store.go](../../internal/repository/upstream_store.go)), plans and writes:
 
 | Step | `Plan` | `Store` |
@@ -78,8 +79,7 @@ never fails on a restriction; a level the declaration names is no choice (Q-REPO
 
 Step 5 tells a preset from a system repository by the stored row's `upstream_repository.kind` (`Stored.Kind`), not by a declaration, since none
 names the key any more. A row whose lifecycle is `deleting` (`Stored.Deleting`) is left to its job: no step for it, and a declaration of its key is
-created by the first run after the job removed the row. The migration's job registry knows `repository-delete` beside `upstream-purge`, both
-only enqueued there. The admin area's list and item (`UpstreamItems`, `UpstreamItem`) leave out a repository whose deletion runs.
+created by the first run after the job removed the row. The admin area's list and item (`UpstreamItems`, `UpstreamItem`) leave out a repository whose deletion runs.
 
 What the reconcile compares is the address and a system repository's fixed members (Q-REPO-390); every other member the product holds is kept by
 the refusals of R-REPO-069. A run against the catalog it wrote writes nothing and records nothing. The tests run the same against a catalog of their

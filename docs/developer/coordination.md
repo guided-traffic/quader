@@ -18,7 +18,7 @@ this page covers what is built on it.
 | File | Responsibility |
 |---|---|
 | `internal/jobs/kinds.go` | `Registry`, `RegisterKind`, `Register`, `RegisterTask`, `Freeze`; `KindSpec`, `TaskSpec`, `DedupMode`; `Kind`, `DeclareKind`, `Declared` (Q-ARCH-1392) |
-| `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, kind, e)`: the same insert of a declared kind for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180, a store's wake-up); it sends no wake-up, so the workers find the row by polling `jobs.poll_interval` |
+| `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, kind, e)`: the same insert of a declared kind for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180, a store's wake-up, the reconcile of `quader migrate`); it sends no wake-up, so the workers find the row by polling `jobs.poll_interval` |
 | `internal/jobs/worker.go` | `Worker`: claim loop, handler runs, completion, heartbeat, release; the Component phases `Start`, `Drain`, `Settle`, `Quiesce`, `Stop` |
 | `internal/jobs/run.go` | `Run`, the handle a handler gets: `LoadCheckpoint`, `SaveCheckpoint`, `SaveProgress`, `SetResult`, `DB`, and the claimed `Job` with `LastAttempt` |
 | `internal/jobs/unit.go` | `Unit`, what `SaveProgress` counts: the closed list the API sends as `progress.unit` and the screens translate (Q-UI-1885) |
@@ -79,8 +79,10 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
    registered twice, without a handler, or after `jobs.Freeze()` panics. The composition root calls `jobs.Freeze()` before it
    serves. Every role registers the kinds, because a `web` replica needs them to enqueue.
 
-   A kind that is also written outside the replica's registry, with `jobs.EnqueueTx` or through a registry of its own
-   (`quader migrate`), is declared once, as a package variable, and registered with its handler only (Q-ARCH-1392):
+   A kind that is also written outside the replica's registry, with `jobs.EnqueueTx` (a store's wake-up, a replay, `quader migrate`)
+   or through a registry of its own (the end-to-end driver), is declared once, in a package-level `var`, and registered with its handler
+   only (Q-ARCH-1392). A declaration inside a function would be recorded only when the function runs, after a registration it should
+   check: `CheckKindDeclarations` of [internal/archtest](../../internal/archtest/kinddecl.go) refuses it.
 
    ```go
    var ScanKind = jobs.DeclareKind("malware-scan", jobs.KindSpec{Queue: "malware", DedupMode: jobs.Coalesce, MaxAttempts: 3})

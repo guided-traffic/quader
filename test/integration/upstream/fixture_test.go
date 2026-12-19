@@ -235,6 +235,14 @@ func (f *fixture) trivyScope(key string) (string, bool) {
 	return got, got == "onlyAllowed; package aquasec/trivy-db allow; <none>" || got == "onlyAllowed; package aquasec/trivy-db allow; []"
 }
 
+// jobRow is the one job of kind for upstream/<key>, every column its enqueue writes but the ID and the times: what the reconcile of
+// quader migrate writes with the declared kind (R-ARCH-016, Q-ARCH-1392).
+func (f *fixture) jobRow(kind, key string) string {
+	return f.e.Text(`SELECT concat_ws(' | ', queue, priority, max_attempts, attempt, state, COALESCE(dedup_mode, '-'), COALESCE(dedup_key, '-'),
+			args::text, COALESCE(target_kind, '-'), COALESCE(task, '-'), COALESCE(created_by::text, '-'), COALESCE(traceparent, '-'))
+		  FROM job WHERE kind = $1 AND target_key = 'upstream/' || $2`, kind, key)
+}
+
 func (f *fixture) id(key string) int64 {
 	return f.e.Number("SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = 'upstream' AND r.key = $1", key)
 }

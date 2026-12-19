@@ -497,8 +497,8 @@ func (s *Service) writeProductRules(ctx context.Context, tx meta.Tx, r Repositor
 // (R-REPO-067 step 5, Q-REPO-376).
 const UpstreamPurgeJobKind = "upstream-purge"
 
-// UpstreamPurgeKind is the kind, exclusive per repository, declared, because quader migrate enqueues it through a registry of its
-// own (Q-ARCH-1392).
+// UpstreamPurgeKind is the kind, exclusive per repository, declared, because quader migrate enqueues it with jobs.EnqueueTx
+// (Q-ARCH-1392).
 var UpstreamPurgeKind = jobs.DeclareKind(UpstreamPurgeJobKind, jobs.KindSpec{DedupMode: jobs.Exclusive})
 
 // UpstreamPurgeArgs are the arguments of a purge job.
