@@ -3118,3 +3118,19 @@ Measured on the development machine (`darwin/arm64`, 20 CPUs, beside other build
 
 The wall time hardly moves because the added packages run beside `formattest/testformat` (5 to 6 s), which bounds the run. With 25 formats
 the run grows by each new format's kit test, which runs in its own package beside the others.
+
+## 72. What the pub format's writes beside the publish add (PUB-5, 2026-12-20)
+
+The deploy by path, the retraction and the discontinuation through the management API, the delete with the restore and the tombstone,
+the copy and the move of a pub package (formats/pub.md R-PUB-009 to R-PUB-013, R-PUB-023). Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit | `TestR_PUB_011_ADeployIsTakenAtTheArchivesOwnPathOnly`, `TestR_PUB_012_ADiscontinuationIsThePackagesDeprecation`, `TestR_PUB_012_ADiscontinuationCarriesWhatPubCarries`, `TestR_PUB_013_ADiscontinuationOutlivesTheLastVersionFor90Days` over the in-memory twin | under 5 ms each [V] | `pubtest` archives of about a kilobyte | the job running the unit tests: nothing measurable [I] |
+| Kit | `TestR_PUB_001_Conformance`: check 9 with the retraction as the yank and the delete, trash and restore as changes, check 18 with the attested archive, check 31 with the copier | 0.01 s each, the whole kit 0.93 s [V] | the same archives | nothing measurable [I] |
+| Integration, area `publocal` | `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`, `TestR_PUB_010_And_R_PUB_013_DeleteRestoreCopyAndMove` | 0.9 to 1.2 s and 2.6 to 5.2 s; the area 6.3 and 9.1 s [V], against the 4.6 and 5.1 s the weights file names from before the package grew [I] | archives of about a kilobyte; the oversized upload declares 103 MiB and is refused before it sends a byte | the shard holding `publocal`: about 2 to 4 s (its weight in `test/integration/weights.txt` 5 → 8) [I] |
+
+No render is added: the copy dialog's two new sentences of a refusal (`pub_name_taken`, `pub_version_exists`) show in the screen
+`copy-pypi-page-stale`'s place and were rendered once by hand, not as a new render. With 25 formats the cost stays the same: the cases
+are pub's own and run in pub's areas only.
