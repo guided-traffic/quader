@@ -10,7 +10,8 @@ import (
 
 // Store is the format's data port (Q-ARCH-193): the tables pub_packages and pub_versions, implemented by internal/formatdata/pub and bound
 // by the composition root. The commit of a publish writes through it in its transaction; the publish's checks, the listing and the version
-// document read through it; a remote's fills read and write through remoteStore (fill.go). Where a method takes a transaction, a nil one
+// document read through it; the retraction, the discontinuation, a removal, a restore and a copy write through it in theirs; a remote's
+// fills read and write through remoteStore (fill.go). Where a method takes a transaction, a nil one
 // reads in a transaction of its own.
 type Store interface {
 	remoteStore
@@ -27,8 +28,26 @@ type Store interface {
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
 	// StoredVersions lists at most limit live versions of a package, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, fold string, limit int) ([]string, error)
-	// RecordPublished records package.published of a publish in tx.
+	// RecordPublished records package.published of a publish or a copy in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// SetRetracted writes the retraction of a live version in tx and records package.metadata_changed (R-PUB-012); changed is false for
+	// a row that says it already, or no live row of the version.
+	SetRetracted(ctx context.Context, tx formats.Tx, c rows.Retraction) (changed bool, err error)
+	// SetDiscontinued writes the discontinuation of a package in tx and records package.metadata_changed (R-PUB-012); changed is false
+	// for a row that says it already.
+	SetDiscontinued(ctx context.Context, tx formats.Tx, c rows.Discontinuation) (changed bool, err error)
+	// RemoveVersion moves the row of the version as written to state, trashed or deleted (the tombstone), in tx (R-PUB-013); a
+	// tombstone stays one. found is false for no such row.
+	RemoveVersion(ctx context.Context, tx formats.Tx, repoID int64, fold, canonical, version, state string) (found bool, err error)
+	// RestoreVersion brings the trashed row of the version as written back to live, unchanged, in tx (R-PUB-013).
+	RestoreVersion(ctx context.Context, tx formats.Tx, repoID int64, fold, canonical, version string) (found bool, err error)
+	// CopyVersion writes the source's live row of a version under the target in tx (R-PUB-013); a row of the target of the same
+	// canonical version, which the copier checked under the package's lock, becomes live with it. found is false when the source holds
+	// no live row of it.
+	CopyVersion(ctx context.Context, tx formats.Tx, c rows.CopiedVersion) (found bool, err error)
+	// DiscontinuedVersions lists at most limit stored versions of the repositories (by key) whose package is discontinued: the package
+	// list's filter deprecated (R-API-085).
+	DiscontinuedVersions(ctx context.Context, repos []string, limit int) ([]int64, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

@@ -14,7 +14,7 @@ type Yank struct {
 // format.
 const MaxYankReason = 512
 
-// Yanker is the optional interface of a format whose versions are yanked (PyPI's, and Cargo's and RubyGems' when they come; architecture.md
+// Yanker is the optional interface of a format whose versions are yanked (PyPI's, Cargo's, RubyGems' and pub's retraction; architecture.md
 // Q-ARCH-1178): the management operation of R-API-085 hands it a request it built for a local repository and the caller, with the format
 // host as Host, and the format decides the rest as a protocol write of its own does: deploy on the package, the lock, the rows, the
 // package's revision and the audit event package.metadata_changed with the change yank or unyank, in one transaction ([Host.Write]). The

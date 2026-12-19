@@ -2371,6 +2371,8 @@ const (
 	CopyCodeOllamaNotCached           CopyCode = "ollama_not_cached"
 	CopyCodeOllamaReferenced          CopyCode = "ollama_referenced"
 	CopyCodePackageOwnedByOtherOwner  CopyCode = "package_owned_by_other_owner"
+	CopyCodePubNameTaken              CopyCode = "pub_name_taken"
+	CopyCodePubVersionExists          CopyCode = "pub_version_exists"
 	CopyCodePypiFileExists            CopyCode = "pypi_file_exists"
 	CopyCodePypiPageStale             CopyCode = "pypi_page_stale"
 	CopyCodeQuotaExceeded             CopyCode = "quota_exceeded"
@@ -2485,6 +2487,10 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeOllamaReferenced:
 		return true
 	case CopyCodePackageOwnedByOtherOwner:
+		return true
+	case CopyCodePubNameTaken:
+		return true
+	case CopyCodePubVersionExists:
 		return true
 	case CopyCodePypiFileExists:
 		return true
@@ -23094,7 +23100,7 @@ type PackageDeprecationAlternate struct {
 	Range *string `json:"range,omitempty"`
 }
 
-// PackageDeprecationAlternateInput NuGet only, the package to use instead.
+// PackageDeprecationAlternateInput The package to use instead (NuGet's alternate package, Composer's replacement, pub's replacedBy).
 type PackageDeprecationAlternateInput struct {
 	Name string `json:"name"`
 
@@ -23106,10 +23112,10 @@ type PackageDeprecationAlternateInput struct {
 // and Composer, `reasons` and `alternatePackage` for npm, Ansible Galaxy and Helm, `message` for Helm and Composer, `reasons` and
 // an `alternatePackage` range for Composer.
 type PackageDeprecationInput struct {
-	// AlternatePackage NuGet only, the package to use instead.
+	// AlternatePackage The package to use instead (NuGet's alternate package, Composer's replacement, pub's replacedBy).
 	AlternatePackage *PackageDeprecationAlternateInput `json:"alternatePackage,omitempty"`
 
-	// Message Plain text; required for npm, optional for NuGet and Ansible Galaxy, refused for Helm.
+	// Message Plain text; required for npm, optional for NuGet and Ansible Galaxy, refused for Helm, Composer and pub.
 	Message *string `json:"message,omitempty"`
 
 	// Reasons NuGet only, at least one of `Legacy`, `CriticalBugs`, `Other`, each once.

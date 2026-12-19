@@ -12,7 +12,9 @@
 // The leaves names, pubver, pubspec and archive hold the rules of a name, a version and a constraint and the reader of an archive and
 // its pubspec. This package holds the routes (routes.go), the errors in the forms the client prints (errors.go), the listing's renderer
 // (listing.go, version.go), the handlers of a local repository (handlers_local.go, archive_route.go), the publish (publish.go), the commit
-// hook (hooks.go), every list's filter (filter.go) and the data port (store.go) that internal/formatdata/pub implements. A remote's adapter
+// hook (hooks.go), the deploy by path (deploy.go), the retraction (yank.go), the discontinuation (discontinue.go), the removal and the
+// restore (delete.go), the copy (copy.go), the signatures (signatures.go), every list's filter (filter.go) and the data port (store.go)
+// that internal/formatdata/pub implements. A remote's adapter
 // is remote.go, its listing rewrite.go, its handlers held.go, the record of its fills fill.go and its upstream catalogue catalogue.go
 // (R-PUB-014 to R-PUB-016).
 package pub
@@ -82,8 +84,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// The archive is the version; a resolution reads listings and no archive, which is no fetch (R-PUB-001).
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
-		NoCopy: "a copy of a pub version writes its row and runs the publish's checks in the target, which comes with package PUB-5 " +
-			"(formats/pub.md R-PUB-013)",
 	}
 	remoteFacts(&d)
 	return d

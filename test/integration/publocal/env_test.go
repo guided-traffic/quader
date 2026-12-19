@@ -4,9 +4,11 @@
 // the dispatcher and the paths that are none (R-PUB-002), the errors as dart pub prints them with the challenge and the 406 (R-PUB-005),
 // the three credentials and an anonymous read (R-PUB-006), the listing rendered from PostgreSQL's rows byte for byte and revalidated with
 // 304 (R-PUB-007), the archive with a range, its digest and a signed link, and a
-// version's document (R-PUB-008), through the three requests of dart pub publish (R-PUB-009). The readers, the listing's renderer, the
-// once rule, the errors' bodies and a version left out of a listing are the unit tests' and the kit's: no rule hides one version of a local
-// pub repository before the format's exposure (package PUB-8). Archives of about a kilobyte built in the test.
+// version's document (R-PUB-008), through the three requests of dart pub publish with every refusal and a repeat (R-PUB-009, R-PUB-010),
+// the deploy by path (R-PUB-011), the retraction and the discontinuation through the platform's operations (R-PUB-012), and the delete,
+// the restore, the tombstone, a copy and a move (R-PUB-013). The readers, the listing's renderer, the once rule's cases, the errors' bodies
+// and a version left out of a listing are the unit tests' and the kit's: no rule hides one version of a local pub repository before the
+// format's exposure (package PUB-8). Archives of about a kilobyte built in the test.
 package publocal
 
 import (
@@ -31,13 +33,15 @@ const (
 	project = testenv.DefaultProject
 	repo    = "pub-local"
 	public  = "pub-public"
+	release = "pub-release"
 	base    = "/api/pub/" + project + "/" + repo + "/"
 	media   = "application/vnd.pub.v2+json"
 )
 
-// env is one installation with a private and a public local pub repository and five subjects: alice may read and publish, carol may only
-// read, eve holds no right on the private repository, ops administers the installation, the service account ci-bot reads and publishes.
-// The private repository shows its existence to a caller who may not read it, so a token without read is told 403 (R-PUB-005).
+// env is one installation with a private, a public and a release local pub repository and five subjects: alice may read, publish,
+// overwrite and delete, carol may only read, eve holds no right on the private repository, ops administers the installation (the trash can's restore),
+// the service account ci-bot reads and publishes. The private repository shows its existence to a caller who may not read it, so a token
+// without read is told 403 (R-PUB-005).
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -57,13 +61,16 @@ func newEnv(t *testing.T) *env {
 	}})
 	e := &env{t: t, st: st}
 	alice, carol, eve, ops := st.User("alice"), st.User("carol"), st.User("eve"), st.User("ops")
-	st.Repository(repo, "local", "pub", `{"hideExistence":"false"}`)
+	// The format's default of package ownership, which the creation of a repository through the API writes (R-PUB-018).
+	st.Repository(repo, "local", "pub", `{"hideExistence":"false","local":{"packageOwnership":"enforce"}}`)
 	st.Repository(public, "local", "pub", "")
+	st.Repository(release, "local", "pub", "")
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
 	bot := st.ServiceAccount("ci-bot")
-	st.Policy("pub-writers", []string{"read", "deploy"}, []string{repo, public}, alice, bot)
-	st.Policy("pub-readers", []string{"read"}, []string{repo}, carol)
+	st.Policy("pub-writers", []string{"read", "deploy"}, []string{repo, public}, bot)
+	st.Policy("pub-maintainers", []string{"read", "deploy", "overwrite", "delete"}, []string{repo, public, release}, alice)
+	st.Policy("pub-readers", []string{"read"}, []string{repo, release}, carol)
 	st.Policy("pub-public-readers", []string{"read"}, []string{public}, eve)
 	st.Bind("admin", ops)
 	e.tokA, e.tokC, e.tokE = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(eve, scope.Default())

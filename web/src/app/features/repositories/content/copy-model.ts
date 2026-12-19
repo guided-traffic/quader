@@ -314,6 +314,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     ollama_manifest_unknown: $localize`:@@copy.refusal.ollama-manifest-unknown:A manifest the model needs is missing in the source.`,
     ollama_not_cached: $localize`:@@copy.refusal.ollama-not-cached:The source's cache does not hold every part of the model; pull it through the remote first.`,
     ollama_referenced: $localize`:@@copy.refusal.ollama-referenced:Another model in the source still uses it, so the move cannot take it out of the source.`,
+    pub_name_taken: $localize`:@@copy.refusal.pub-name-taken:The target holds this package, or held it, under another spelling of its name.`,
+    pub_version_exists: $localize`:@@copy.refusal.pub-version-exists:The target holds this package version with other content, or held it.`,
     pypi_file_exists: $localize`:@@copy.refusal.pypi-file-exists:The target holds a file of this name with other content, or held it.`,
     pypi_page_stale: $localize`:@@copy.refusal.pypi-page-stale:The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.`,
     rubygems_name_taken: $localize`:@@copy.refusal.rubygems-name-taken:The target holds this gem, or held it, under another spelling of its name.`,

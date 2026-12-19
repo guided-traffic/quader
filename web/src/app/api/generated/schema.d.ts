@@ -14837,7 +14837,7 @@ export interface components {
          *     sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
          * @enum {string}
          */
-        CopyCode: "exists" | "type_conflict" | "not_admitted" | "forbidden" | "quota_exceeded" | "source_gone" | "shadows_remote_package" | "shadow_check_unavailable" | "generated_item" | "not_in_a_version" | "kept_in_source" | "package_owned_by_other_owner" | "name_reserved" | "conflict" | "not_found" | "rename_not_supported" | "copy_not_supported" | "invalid_name" | "invalid_version" | "not_described_yet" | "ansible_invalid_version" | "ansible_version_exists" | "ansible_version_tombstoned" | "cargo_name_taken" | "cargo_version_exists" | "composer_too_many_versions" | "composer_version_exists" | "deb_distribution_required" | "deb_filename_conflict" | "deb_version_exists" | "deb_withheld" | "go_not_cached" | "go_path_confused" | "go_version_exists" | "helm_name_confused" | "helm_provenance_exists" | "helm_provenance_unavailable" | "helm_version_exists" | "maven_file_exists" | "npm_invalid_name" | "npm_version_exists" | "npm_version_unpublished" | "nuget_symbol_package_exists" | "nuget_version_deleted" | "nuget_version_exists" | "nuget_version_reserved" | "oci_manifest_unknown" | "oci_name_invalid" | "oci_not_cached" | "oci_referenced" | "oci_tag_invalid" | "oci_unsupported" | "ollama_manifest_unknown" | "ollama_not_cached" | "ollama_referenced" | "pypi_file_exists" | "pypi_page_stale" | "rubygems_name_taken" | "rubygems_version_exists" | "terraform_version_deleted" | "terraform_version_exists";
+        CopyCode: "exists" | "type_conflict" | "not_admitted" | "forbidden" | "quota_exceeded" | "source_gone" | "shadows_remote_package" | "shadow_check_unavailable" | "generated_item" | "not_in_a_version" | "kept_in_source" | "package_owned_by_other_owner" | "name_reserved" | "conflict" | "not_found" | "rename_not_supported" | "copy_not_supported" | "invalid_name" | "invalid_version" | "not_described_yet" | "ansible_invalid_version" | "ansible_version_exists" | "ansible_version_tombstoned" | "cargo_name_taken" | "cargo_version_exists" | "composer_too_many_versions" | "composer_version_exists" | "deb_distribution_required" | "deb_filename_conflict" | "deb_version_exists" | "deb_withheld" | "go_not_cached" | "go_path_confused" | "go_version_exists" | "helm_name_confused" | "helm_provenance_exists" | "helm_provenance_unavailable" | "helm_version_exists" | "maven_file_exists" | "npm_invalid_name" | "npm_version_exists" | "npm_version_unpublished" | "nuget_symbol_package_exists" | "nuget_version_deleted" | "nuget_version_exists" | "nuget_version_reserved" | "oci_manifest_unknown" | "oci_name_invalid" | "oci_not_cached" | "oci_referenced" | "oci_tag_invalid" | "oci_unsupported" | "ollama_manifest_unknown" | "ollama_not_cached" | "ollama_referenced" | "pub_name_taken" | "pub_version_exists" | "pypi_file_exists" | "pypi_page_stale" | "rubygems_name_taken" | "rubygems_version_exists" | "terraform_version_deleted" | "terraform_version_exists";
         /** @description The outcome of one item of a copy or a move that did not simply succeed. */
         CopyMessage: {
             /** @enum {string} */
@@ -21027,13 +21027,13 @@ export interface components {
         PackageDeprecationInput: {
             /** @description The version, required for npm, NuGet and Helm. */
             version?: string;
-            /** @description Plain text; required for npm, optional for NuGet and Ansible Galaxy, refused for Helm. */
+            /** @description Plain text; required for npm, optional for NuGet and Ansible Galaxy, refused for Helm, Composer and pub. */
             message?: string;
             /** @description NuGet only, at least one of `Legacy`, `CriticalBugs`, `Other`, each once. */
             reasons?: string[];
             alternatePackage?: components["schemas"]["PackageDeprecationAlternateInput"];
         };
-        /** @description NuGet only, the package to use instead. */
+        /** @description The package to use instead (NuGet's alternate package, Composer's replacement, pub's replacedBy). */
         PackageDeprecationAlternateInput: {
             name: string;
             /** @description A NuGet version range; `*` when absent. */

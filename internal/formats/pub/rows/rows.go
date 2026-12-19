@@ -1,6 +1,7 @@
 // Package rows holds the values that cross the data port of the pub format (Q-ARCH-193, formats/pub.md R-PUB-007, R-PUB-009, R-PUB-010,
-// R-PUB-012): the package a local repository holds with its discontinuation, a version with its pubspec as JSON, its SHA-256, its
-// retraction and the texts kept of its archive, and the published event. The format (internal/formats/pub) declares the port and
+// R-PUB-012, R-PUB-013): the package a local repository holds with its discontinuation, a version with its pubspec as JSON, its SHA-256,
+// its retraction and the texts kept of its archive, the changes of a retraction and a discontinuation, a copied version, and the
+// published event. The format (internal/formats/pub) declares the port and
 // internal/formatdata/pub implements it; both import this leaf, so that neither imports the other.
 //
 //	pub_packages  (repo, fold)         the spelling, the discontinuation and its replacement
@@ -71,7 +72,7 @@ type ShadowPair struct {
 	Virtual, Remote string
 }
 
-// Published is what package.published of a publish records.
+// Published is what package.published of a publish or a copy records.
 type Published struct {
 	RepoKey, Name, Version, Path string
 	SHA256                       [32]byte
@@ -81,6 +82,40 @@ type Published struct {
 	Claim              string
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<project>/<key>") of a version a copy stored, "" for a publish.
+	CopiedFrom string
+}
+
+// Retraction is one change of the retraction of a local repository's live version (R-PUB-012): retracted with a reason, its reason
+// changed, or undone. package.metadata_changed records it with the change yank or unyank.
+type Retraction struct {
+	RepoID  int64
+	RepoKey string
+	// Fold is the package's key, Name its spelling; Version is the version as written, Canonical the key of its row.
+	Fold, Name, Version, Canonical string
+	Retracted                      bool
+	// Reason is kept for the screens; "" for none, and for an undone retraction.
+	Reason string
+	Actor  string
+}
+
+// Discontinuation is one change of the discontinuation of a package (R-PUB-012): discontinued with the package that replaces it ("" for
+// none), its replacement changed, or cleared. package.metadata_changed records it with the change deprecate or undeprecate; Actor "" is
+// the format's own clearing of a mark older than 90 days that a package without versions left behind (R-PUB-013).
+type Discontinuation struct {
+	RepoID       int64
+	RepoKey      string
+	Fold, Name   string
+	Discontinued bool
+	ReplacedBy   string
+	Actor        string
+}
+
+// CopiedVersion is a version a copy stores in a target repository (R-PUB-013): the source's live row of the canonical version, written
+// under the target with its pubspec, texts, retraction and publish time.
+type CopiedVersion struct {
+	FromRepoID, ToRepoID int64
+	Fold, Canonical      string
 }
 
 // Listed is what an upstream's listing says of a package a remote stores (formats/pub.md R-PUB-015): the package's discontinuation and

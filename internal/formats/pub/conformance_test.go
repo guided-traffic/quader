@@ -36,6 +36,16 @@ func conformance() formattest.Fixture {
 		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
 	}
 	held := seed(published(core), published(coreDev))
+	// remove removes archives as the item store does, for a reason: "delete", "trash" (R-PUB-013).
+	remove := func(reason string, paths ...string) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			rq, err := h.NewRequest(ctx, http.MethodGet, paths[0], nil)
+			if err != nil {
+				return err
+			}
+			return h.Remove(ctx, rq, reason, paths...)
+		}
+	}
 	versions := []string{"0.1.0", "1.0.0-dev.1", "1.0.0", "1.0.0+1", "1.0.1", "2.0.0-beta", "2.0.0"}
 	fx := formattest.Fixture{
 		Host: hostOptions,
@@ -80,6 +90,13 @@ func conformance() formattest.Fixture {
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version (OnCommit)", Package: "acme_core", Do: do(published(core))},
 			{Name: "a second version (OnCommit)", Package: "acme_core", Seed: published(core), Do: do(published(coreDev))},
+			{Name: "the deletion of a version (OnItemsRemoved)", Package: "acme_core", Seed: held, Do: remove("delete", pubtest.Path(coreDev))},
+			{Name: "a version to the trash (OnItemsRemoved)", Package: "acme_core", Seed: held, Do: remove("trash", pubtest.Path(coreDev))},
+			{
+				Name: "the restore of a version from the trash (OnItemsRestored)", Package: "acme_core",
+				Seed: seed(held, func(h *formattest.Host) error { return remove("trash", pubtest.Path(coreDev))(context.Background(), h) }),
+				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, pubtest.Path(coreDev)) },
+			},
 		},
 		NoContent: map[string]string{
 			routeAdvisories: "the advisories of a package come with package PUB-8 (formats/pub.md R-PUB-020): until then no listing names advisoriesUpdated and the route answers 404",
@@ -91,9 +108,10 @@ func conformance() formattest.Fixture {
 				Why: "the finalize confirms a publish and needs deploy on the package, as the upload does (R-PUB-006), and the read of the version it names (R-PUB-009)",
 			},
 		},
-		NoRevision: map[string]string{
-			"OnItemsRemoved": "the delete of a version and its tombstone are R-PUB-013's (package PUB-5); the base hook changes nothing",
+		GateCases: []formattest.GateCase{
+			{Name: "an archive is attested and judged by no gate", Seed: held, Path: pubtest.Path(core), Want: formats.GateNone, Attested: true},
 		},
+		Yank: &formattest.YankFixture{Package: "acme_core", Version: "1.2.3+4", Absent: "9.9.9", Seed: held},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme_core", Prereleases: []string{"1.0.0-dev.1", "2.0.0-beta"},
 			NoVersionLine:  "the version lines of pub's constraints come with the view data of package PUB-8 (formats/pub.md R-PUB-021)",

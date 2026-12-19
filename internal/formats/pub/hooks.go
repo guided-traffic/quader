@@ -63,6 +63,12 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 		// The same archive stored meanwhile: the publish finds the repeat when it asks again (publish).
 		return versionExists(in.name(), in.version(), c.Repo.Name)
 	}
+	if len(live) == 0 {
+		// A discontinuation the package's last version left behind more than 90 days ago ends with its next first version (R-PUB-013).
+		if err := expireDiscontinuation(ctx, st, tx, c.Repo, in.fold, time.Now()); err != nil {
+			return err
+		}
+	}
 	claim, first, err := createVersion(ctx, c, p, pkg, len(live) == 0)
 	if err != nil {
 		return err

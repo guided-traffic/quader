@@ -86,9 +86,10 @@ facts and the data port, [format.go](../../../internal/formats/pub/format.go), t
 and `virtual` with the preset, the probe path, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`
 and `Probes` join with the remote's and the virtual's adapters, as `Register` refuses a class whose adapter the format does not return;
 PUB-6: the class `remote` with the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified` and `Probes`
-of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class `remote`; the preset and the probe path (PUB-7) and the
-class `virtual` (PUB-9) join with their packages; the clients with their snippets (PUB-10); the capabilities of the list below with their
-packages).
+of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class `remote`; PUB-5: `ItemsRestorer`, `RemovalLocker`,
+`Yanker`, `Deprecator`, `DeprecationFinder`, `RawDeployer`, `ScreenPublisher` and `ItemsCopier` (R-PUB-011 to R-PUB-013), `NoCopy`
+gone; the preset and the probe path (PUB-7) and the class `virtual` (PUB-9) join with their packages; the clients with their snippets
+(PUB-10); the capabilities of the list below with their packages).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -115,13 +116,14 @@ The format `pub` is registered in `internal/formats/all` ([all.go](../../../inte
 | `Probes` | `pub.archive.get`, `HEAD` | R-PUB-017 |
 | Bastion facts | error shape `pub`; the upload read with a body is refused | R-PUB-005, R-PUB-023 |
 
-- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `Yanker`, `Deprecator` (subject `package`),
-  `RawDeployer`, `ScreenPublisher`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter
+- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `ItemsCopier`, `Yanker`, `Deprecator` (subject
+  `package`) with `DeprecationFinder`, `RawDeployer`, `ScreenPublisher`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter
   `DocumentNamedArtifacts` (the archive's address comes from the listing), `FillInspector`, `VersionLister` (R-REPO-079), `Catalogue`,
   `VersionProber`, `MirrorLister` and `ProbeHinter`.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/pub`, `internal/formatdata/pub` and
-  the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's one change of the platform is the
-  Bastion's sixth error shape (R-PUB-023, PUB-1); the format contract's version does not change.
+  the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's changes of the platform are the
+  Bastion's sixth error shape (R-PUB-023, PUB-1) and its two codes in the API's list of a copy's refusals, `pub_name_taken` and
+  `pub_version_exists` (`CopyCode`, R-PUB-013); the format contract's version does not change.
 
 Acceptance criteria:
 
@@ -395,10 +397,10 @@ Acceptance criteria:
 ### R-PUB-009 · Publishing: new, upload, finalize
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Partly built** (PUB-4: the three requests, [publish.go](../../../internal/formats/pub/publish.go), the commit's rows in
+Status: **Built** (PUB-4: the three requests, [publish.go](../../../internal/formats/pub/publish.go), the commit's rows in
 [hooks.go](../../../internal/formats/pub/hooks.go), as the acceptance of R-PUB-005 to R-PUB-008 publishes through them; integration
-`publocal`: a publish, its finalize and the `403` of each request without `deploy`; PUB-5: the integration cases of every refusal and the
-repeat as `dart pub publish` sends them, the deploy by path and the screen's upload).
+`publocal`: a publish, its finalize and the `403` of each request without `deploy`; PUB-5: the repeat and every refusal as
+`dart pub publish` sends them, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue` of integration `publocal`).
 
 `dart pub publish` and `flutter pub publish` send three requests [V-doc, V-run]; the upload does the work and the finalize confirms it
 (Q-PUB-8):
@@ -421,16 +423,20 @@ repeat as `dart pub publish` sends them, the deploy by path and the screen's upl
 Acceptance criteria:
 
 - Integration (`publocal`, the three requests as `dart pub publish` 3.14.4 sends them [V-run], archives of 1 KB): a publish; a repeat;
-  every refusal as XML (a bad name, a missing pubspec, a version that exists with other bytes, `413` by a declared size, a claim of another
-  repository); the finalize of an unknown version `404`.
+  every refusal as XML (a bad name `400`, a missing pubspec `422`, a version that exists with other bytes `409`, `413` by a declared size,
+  a package another owner holds `403 package_owned_by_other_owner`); the finalize of an unknown version `404`. A claim of another
+  repository refuses no publish: the publish proceeds without its auto claim (R-REPO-023).
 
 ### R-PUB-010 · A version is published once
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Partly built** (PUB-4: the rule at the upload, `admissible` of [publish.go](../../../internal/formats/pub/publish.go), checked
+Status: **Built** (PUB-4: the rule at the upload, `admissible` of [publish.go](../../../internal/formats/pub/publish.go), checked
 again in `OnCommit` of [hooks.go](../../../internal/formats/pub/hooks.go): a repeat, other bytes, an equal version, a version in the trash,
 a tombstone younger and older than 90 days, unit `TestR_PUB_010_AVersionIsPublishedOnce` over the test host; PUB-5: the delete that writes
-the tombstone, the integration cases).
+the tombstone, [delete.go](../../../internal/formats/pub/delete.go), and the same rule for a copy,
+[copy.go](../../../internal/formats/pub/copy.go); integration `publocal`: the repeat and the `409` in
+`TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`, a delete with the same bytes again and other bytes refused in
+`TestR_PUB_010_And_R_PUB_013_DeleteRestoreCopyAndMove`).
 
 - A version, once published, keeps its bytes: the same archive again (the same SHA-256) answers as a first publish; other bytes `409`
   `pub_version_exists` ("<name> <version> is already published in <p>/<r> with other content; publish a new version."), a version in the
@@ -445,11 +451,16 @@ Acceptance criteria:
 ### R-PUB-011 · Deploy by path and the screen's upload
 Priority: **P2** · Covers: PKG-PUB-014
 
-Status: **Not built** (package PUB-5).
+Status: **Built** (PUB-5: [deploy.go](../../../internal/formats/pub/deploy.go); unit `TestR_PUB_011_ADeployIsTakenAtTheArchivesOwnPathOnly`
+over the test host; integration `publocal`, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; the screen's upload dialog
+is PUB-10's).
 
-- A deploy by path (`RawDeployer`) is taken at `packages/<name>/versions/<version>.tar.gz` only, the path matching the pubspec's identity;
-  any other path is refused with the path to use (Q-PUB-15). It runs R-PUB-009's checks.
-- The screen's upload (`ScreenPublisher`) takes an archive and runs the same checks; the path follows from the pubspec.
+- A deploy by path (`RawDeployer`, `PUT /files/<p>/<r>/<path>`) is taken at `packages/<name>/versions/<version>.tar.gz` only, the path
+  matching the pubspec's identity; any other path, a folder's included, is `422 content_refused` naming the archive's path in the detail
+  and in the problem's `canonicalPath` (Q-PUB-15). It runs R-PUB-009's checks and R-PUB-010's once-rule; a repeat of the same bytes is
+  no change.
+- The screen's upload (`ScreenPublisher`) sends the archive to the repository's `/files/` address and follows a refusal's
+  `canonicalPath` once; the deploy runs the same checks.
 
 Acceptance criteria:
 
@@ -458,17 +469,24 @@ Acceptance criteria:
 ### R-PUB-012 · Retracted versions and discontinued packages
 Priority: **P2** · Covers: PKG-PUB-010
 
-Status: **Not built** (package PUB-5).
+Status: **Built** (PUB-5: [yank.go](../../../internal/formats/pub/yank.go),
+[discontinue.go](../../../internal/formats/pub/discontinue.go); units `TestR_PUB_012_ADiscontinuationIsThePackagesDeprecation`,
+`TestR_PUB_012_ADiscontinuationCarriesWhatPubCarries` and the kit's yank sequence (check 9); integration `publocal`,
+`TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; the screens read both through the view's data of PUB-8).
 
 pub has no command for either; pub.dev offers both on its web pages [V-doc]. Quader offers them through the platform's operations
-(R-API-085), with `manage` on the repository:
+(R-API-085), decided as a publish into the package is: `deploy` on the package and its ownership, the package's lock, the row, the
+package's revision and `package.metadata_changed`, in one transaction. The columns of the format's rows are the one truth the listing,
+the view and the package list's filter `deprecated` read: a local's are written by the operations, a remote's by each fill of its
+upstream's listing (Q-PUB-43), and the operations refuse a remote and a virtual repository with `409 not_applicable`.
 
 - **Retraction** is the `Yanker` (Q-PUB-12): a retracted version stays in the listing with `retracted: true`, so a lockfile that names it
   still resolves and a new resolution avoids it [V-doc]; `latest` skips it; it can be undone. Quader keeps a reason of at most 512
   characters for its screens; the listing carries none, as pub has no field for it. There is no window: pub.dev's seven days are its
   policy, not the protocol's [V-doc].
 - **Discontinuation** is the `Deprecator` of the package (Q-PUB-13): the listing carries `isDiscontinued: true` and, with an alternate
-  package, `replacedBy`; the client warns [V-doc].
+  package, `replacedBy`; the client warns [V-doc]. A version, a message, reasons and an alternate's range are `422`: the listing has no
+  field for them; the alternate is a pub name other than the package's own.
 
 Acceptance criteria:
 
@@ -477,17 +495,25 @@ Acceptance criteria:
 ### R-PUB-013 · Deleting, restoring and copying a version
 Priority: **P2** · Covers: PKG-PUB-013
 
-Status: **Not built** (package PUB-5).
+Status: **Built** (PUB-5: [delete.go](../../../internal/formats/pub/delete.go), [copy.go](../../../internal/formats/pub/copy.go), the
+expiry of a discontinuation in [discontinue.go](../../../internal/formats/pub/discontinue.go); the kit's storage hooks (check 9) and copy
+(check 31); unit `TestR_PUB_013_ADiscontinuationOutlivesTheLastVersionFor90Days`; integration `publocal`,
+`TestR_PUB_010_And_R_PUB_013_DeleteRestoreCopyAndMove`).
 
-- A version's delete removes its archive and its row; the listing leaves it out; the tombstone of R-PUB-010 is written. A package
-  without versions leaves its discontinuation behind for 90 days, so that a new version keeps the mark until someone clears it.
+- A version's delete removes its archive and its row; the listing leaves it out; the tombstone of R-PUB-010 is written. Its 90 days
+  start when the version goes for good: at the delete, or at the purge of the trash that held it. A package without versions leaves its
+  discontinuation behind for 90 days, so that a new version keeps the mark until someone clears it; the first version after them starts
+  without it. A remote's archive takes its row the same way, and its next fill makes the row live again.
 - The trash can restores the archive and its row (R-STOR-022, `ItemsRestorer`); a copy or a move to another local pub repository
-  carries the row and is refused where the target holds the version with other bytes (`RemovalLocker` keeps a delete and a commit of one
-  version apart).
+  (`ItemsCopier`) carries the row with its pubspec, texts, retraction and publish time, not the package's discontinuation, and runs the
+  publish's checks in the target: another spelling of the name is `pub_name_taken`, the version with other bytes, in the trash or in a
+  tombstone younger than 90 days `pub_version_exists`, also for a caller with `overwrite`. `RemovalLocker` keeps a delete and a commit of
+  one version apart.
 
 Acceptance criteria:
 
-- Integration (`publocal`): delete, restore, a copy, a copy refused by other bytes in the target.
+- Integration (`publocal`): delete, restore, a copy, a copy refused by other bytes in the target (without and with `overwrite`), a
+  move that leaves the source the tombstone.
 
 ## The remote class
 
@@ -721,15 +747,17 @@ Acceptance criteria:
 ### R-PUB-023 · Signatures and the Bastion
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Partly built** (PUB-1): the Bastion's shape `pub` in [shape.go](../../../internal/bastion/engine/shape.go) (`writeShaped`),
+Status: **Built** (PUB-1: the Bastion's shape `pub` in [shape.go](../../../internal/bastion/engine/shape.go) (`writeShaped`),
 its reader and challenge in [shape.go](../../../internal/errs/shape.go) (`errs.ReadShape`, `errs.PubChallenge`), `iface.ErrorShapePub`,
-`catalog.ShapePub` and the interface version 31 ([ADR-792](../../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub)). The
-format's declaration of the shape and kit check 19 wait for PUB-4, the signatures for PUB-5.
+`catalog.ShapePub` and the interface version 31 ([ADR-792](../../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub)); PUB-4:
+the format's declaration of the shape and kit check 19; PUB-5: the signatures' adapter of
+[signatures.go](../../../internal/formats/pub/signatures.go), kit check 18 with an archive attested and judged by no gate).
 
 - **No signature** (R-SIG-002's row; Q-PUB-31): neither pub.dev nor the client knows a signature of a package; the client checks the
   archive against `archive_sha256`, which is no signature. The repository specification's optional attestation (`attestationUrl`) is
-  not used by the client of the SDK 3.14.4 [V-doc] (the Deferred table). Quader's receipt attestation of an archive is the platform's
-  (R-SIG-044).
+  not used by the client of the SDK 3.14.4 [V-doc] (the Deferred table). Quader's receipt attestation is made of every archive a
+  repository receives, a remote's fill included, under its package's name and its version as published; never of a listing or a
+  version's document (R-SIG-044's row).
 - **The Bastion** serves the format with a sixth error shape, `pub` (Q-PUB-11; PUB-1, the ADR ADR-792): its own answers carry the JSON
   body of R-PUB-005 and, on a `401` and a `403`, `WWW-Authenticate: Bearer realm="pub", message="<detail>"`, so the client prints the
   Bastion's reason (a `403 read_only` of a publish names the main installation) after its own lines; with the shape `npm` a refusal of
@@ -749,6 +777,7 @@ Acceptance criteria:
   `TestR_PUB_023_TheFormatTableTakesTheShapePub` (`bastion/iface`) and `TestR_PUB_023_RegisterTakesTheShapePub` (`formats/catalog`);
   together under 0.01 s of test time, no data.
 - Kit (check 19, PUB-4): the format declares the shape `pub`.
+- Kit (check 18, PUB-5): an archive is attested and judged by no gate; nothing is detected as a signature.
 
 ## Clients and screens
 

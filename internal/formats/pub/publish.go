@@ -65,7 +65,7 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 	if err != nil {
 		return err
 	}
-	if err := f.publish(ctx, rq, in); err != nil {
+	if _, err := f.publish(ctx, rq, in); err != nil {
 		return err
 	}
 	w.Header().Set("Location", rq.Host.Links(rq).Path(finalizePath(in.name(), in.version())))
@@ -182,14 +182,15 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error
 // publish checks and stores a read archive (R-PUB-009, R-PUB-010), in the order of R-PUB-009: deploy on the archive's path with the name as
 // the package (403); the name's spelling and the version once (409, or a repeat of the same bytes); the claims and the shadowing check of
 // the package's first version (403); the commit, with the quota and the malware gate. What makes the commit safe runs again in OnCommit.
-func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming) error {
+// created is false for a repeat of the same bytes (R-PUB-011's deploy answers it as no change).
+func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming) (created bool, _ error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
-		return err
+		return false, err
 	}
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: in.path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-		return err
+		return false, err
 	}
 	repo := rq.RepoRef()
 	check := func() (bool, []formats.VersionRow, error) {
@@ -202,14 +203,14 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	}
 	repeat, live, err := check()
 	if err != nil || repeat {
-		return err
+		return false, err
 	}
 	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
-		return err
+		return false, err
 	}
 	shadow, skipped, err := shadowCheck(ctx, rq, in.name(), len(live))
 	if err != nil {
-		return err
+		return false, err
 	}
 	c := formats.Commit{
 		Path: formats.Path{Path: in.path}, MediaType: mediaArchive,
@@ -220,11 +221,11 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		// A version another publish stored meanwhile is the rule of R-PUB-010, not the 403 the item store gives a path that holds other
 		// content; the same bytes are a repeat.
 		if repeat, _, terr := check(); terr != nil || repeat {
-			return terr
+			return false, terr
 		}
-		return err
+		return false, err
 	}
-	return nil
+	return true, nil
 }
 
 // admissible applies R-PUB-003 and R-PUB-010 to a read archive before a publish stores it, as of now; live are the package's live

@@ -2680,8 +2680,8 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- npm, OCI, NuGet, Maven, PyPI, Helm, Go, Debian, Ansible, Terraform, Ollama and the contract's test format have `OnItemsCopied`; every
-  other format with package names declares `NoCopy` and answers `422 copy_not_supported`.
+- npm, OCI, NuGet, Maven, PyPI, Helm, Go, Debian, Ansible, Terraform, Ollama, Cargo, Composer, RubyGems, pub and the contract's test
+  format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers `422 copy_not_supported`.
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
 `FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check

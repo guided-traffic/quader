@@ -36073,6 +36073,8 @@ components:
             - ollama_manifest_unknown
             - ollama_not_cached
             - ollama_referenced
+            - pub_name_taken
+            - pub_version_exists
             - pypi_file_exists
             - pypi_page_stale
             - rubygems_name_taken
@@ -44902,7 +44904,7 @@ components:
         message:
           type: string
           maxLength: 1024
-          description: Plain text; required for npm, optional for NuGet and Ansible Galaxy, refused for Helm.
+          description: Plain text; required for npm, optional for NuGet and Ansible Galaxy, refused for Helm, Composer and pub.
         reasons:
           type: array
           maxItems: 3
@@ -44916,7 +44918,7 @@ components:
       type: object
       additionalProperties: false
       required: [name]
-      description: NuGet only, the package to use instead.
+      description: The package to use instead (NuGet's alternate package, Composer's replacement, pub's replacedBy).
       properties:
         name:
           type: string

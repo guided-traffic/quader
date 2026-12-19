@@ -41329,9 +41329,27 @@
         <target>Ein anderes Modell in der Quelle verwendet es noch, daher kann das Verschieben es nicht aus der Quelle entfernen.</target>
       </segment>
     </unit>
-    <unit id="copy.refusal.pypi-file-exists">
+    <unit id="copy.refusal.pub-name-taken">
       <notes>
         <note category="location">src/app/features/repositories/content/copy-model.ts:317</note>
+      </notes>
+      <segment>
+        <source>The target holds this package, or held it, under another spelling of its name.</source>
+        <target>Das Ziel enthält dieses Paket unter einer anderen Schreibweise seines Namens oder hat es enthalten.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.pub-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:318</note>
+      </notes>
+      <segment>
+        <source>The target holds this package version with other content, or held it.</source>
+        <target>Das Ziel enthält diese Paketversion mit anderem Inhalt oder hat sie enthalten.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.pypi-file-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:319</note>
       </notes>
       <segment>
         <source>The target holds a file of this name with other content, or held it.</source>
@@ -41340,7 +41358,7 @@
     </unit>
     <unit id="copy.refusal.pypi-page-stale">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:318</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:320</note>
       </notes>
       <segment>
         <source>The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.</source>
@@ -41349,7 +41367,7 @@
     </unit>
     <unit id="copy.refusal.rubygems-name-taken">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:319</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:321</note>
       </notes>
       <segment>
         <source>The target holds this gem, or held it, under another spelling of its name.</source>
@@ -41358,7 +41376,7 @@
     </unit>
     <unit id="copy.refusal.rubygems-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:320</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:322</note>
       </notes>
       <segment>
         <source>The target holds this gem version&apos;s file with other content, or held it.</source>
@@ -41367,7 +41385,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:321</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:323</note>
       </notes>
       <segment>
         <source>This module or provider version was deleted in the target; its number is never taken again.</source>
@@ -41376,7 +41394,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:322</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:324</note>
       </notes>
       <segment>
         <source>The target holds this version with other files.</source>
@@ -41385,7 +41403,7 @@
     </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:329</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:331</note>
       </notes>
       <segment>
         <source>The target refused it.</source>

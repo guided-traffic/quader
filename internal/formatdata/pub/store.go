@@ -1,7 +1,8 @@
-// Package pub is the data port of the pub format (Q-ARCH-193, formats/pub.md R-PUB-003, R-PUB-007, R-PUB-009, R-PUB-010): the statements
-// on pub_packages and pub_versions (internal/meta/postgres/queries/pub.sql) behind the Store interface that internal/formats/pub declares,
-// and the event package.published of a publish. The format runs no SQL; this package holds it, and the composition root binds one value per
-// replica. The values that cross it are those of internal/formats/pub/rows, a leaf.
+// Package pub is the data port of the pub format (Q-ARCH-193, formats/pub.md R-PUB-003, R-PUB-007, R-PUB-009, R-PUB-010, R-PUB-012,
+// R-PUB-013): the statements on pub_packages and pub_versions (internal/meta/postgres/queries/pub.sql) behind the Store interface that
+// internal/formats/pub declares, the event package.published of a publish and a copy, and package.metadata_changed of a retraction and a
+// discontinuation. The format runs no SQL; this package holds it, and the composition root binds one value per replica. The values that
+// cross it are those of internal/formats/pub/rows, a leaf.
 package pub
 
 import (
@@ -172,7 +173,7 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	}
 	details := audit.Published{
 		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)}, Format: "pub",
-		Unit: in.Name,
+		Unit: in.Name, CopiedFrom: in.CopiedFrom,
 	}
 	details.Guards(in.Claim, in.ShadowUndetermined)
 	raw, err := details.Data()
@@ -194,6 +195,105 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		return err
 	}
 	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in.RepoKey, in.Name, in.Actor, raw))
+}
+
+// SetRetracted implements the port: the row and package.metadata_changed with the change yank or unyank (R-PUB-012).
+func (s *Store) SetRetracted(ctx context.Context, tx meta.Tx, c rows.Retraction) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.PubSetRetracted(ctx, q.PubSetRetractedParams{
+		Retracted: c.Retracted, RetractReason: c.Reason, RepoID: c.RepoID, NameFold: c.Fold, VersionCanon: c.Canonical,
+	})
+	if err != nil || n == 0 || s.o.Recorder == nil {
+		return n > 0, err
+	}
+	details := map[string]any{"package": c.Name, "version": c.Version, "change": audit.ChangeUnyank}
+	if c.Retracted {
+		details["change"] = audit.ChangeYank
+		if c.Reason != "" {
+			details["reason"] = c.Reason
+		}
+	}
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
+}
+
+// SetDiscontinued implements the port: the row and package.metadata_changed with the change deprecate or undeprecate (R-PUB-012); the
+// format's own clearing of an old mark (R-PUB-013) is the system's.
+func (s *Store) SetDiscontinued(ctx context.Context, tx meta.Tx, c rows.Discontinuation) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.PubSetDiscontinued(ctx, q.PubSetDiscontinuedParams{
+		Discontinued: c.Discontinued, ReplacedBy: c.ReplacedBy, RepoID: c.RepoID, NameFold: c.Fold,
+	})
+	if err != nil || n == 0 || s.o.Recorder == nil {
+		return n > 0, err
+	}
+	details := map[string]any{"package": c.Name, "change": audit.ChangeUndeprecate}
+	if c.Discontinued {
+		details["change"] = audit.ChangeDeprecate
+		if c.ReplacedBy != "" {
+			details["alternatePackage"] = map[string]any{"name": c.ReplacedBy}
+		}
+	}
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return false, err
+	}
+	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
+}
+
+// RemoveVersion implements the port.
+func (s *Store) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64, fold, canonical, version, state string) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.PubRemoveVersion(ctx, q.PubRemoveVersionParams{
+		State: state, RepoID: repoID, NameFold: fold, VersionCanon: canonical, Version: version,
+	})
+	return n > 0, err
+}
+
+// RestoreVersion implements the port.
+func (s *Store) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, fold, canonical, version string) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.PubRestoreVersion(ctx, q.PubRestoreVersionParams{RepoID: repoID, NameFold: fold, VersionCanon: canonical, Version: version})
+	return n > 0, err
+}
+
+// CopyVersion implements the port.
+func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, c rows.CopiedVersion) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.PubCopyVersion(ctx, q.PubCopyVersionParams{
+		ToRepoID: c.ToRepoID, FromRepoID: c.FromRepoID, NameFold: c.Fold, VersionCanon: c.Canonical,
+	})
+	return n > 0, err
+}
+
+// DiscontinuedVersions implements the port.
+func (s *Store) DiscontinuedVersions(ctx context.Context, repos []string, limit int) ([]int64, error) {
+	var out []int64
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.PubDiscontinuedVersions(ctx, q.PubDiscontinuedVersionsParams{
+			Repos: repos, RowLimit: int32(min(max(limit, 0), math.MaxInt32)), //nolint:gosec // bounded above
+		})
+		return err
+	})
+	return out, err
 }
 
 func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details []byte) audit.Event {

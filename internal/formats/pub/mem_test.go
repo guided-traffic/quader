@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -97,6 +98,85 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	t.published = append(t.published, p)
 	return nil
 }
+
+func (t *twin) SetRetracted(_ context.Context, _ formats.Tx, c rows.Retraction) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := slices.IndexFunc(t.versions, func(v rows.Version) bool {
+		return v.RepoID == c.RepoID && v.Fold == c.Fold && v.Canonical == c.Canonical && v.State == rows.StateLive
+	})
+	if i < 0 || (t.versions[i].Retracted == c.Retracted && t.versions[i].RetractReason == c.Reason) {
+		return false, nil
+	}
+	t.versions[i].Retracted, t.versions[i].RetractReason = c.Retracted, c.Reason
+	return true, nil
+}
+
+func (t *twin) SetDiscontinued(_ context.Context, _ formats.Tx, c rows.Discontinuation) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.pkg(c.RepoID, c.Fold)
+	if i < 0 || (t.packages[i].Discontinued == c.Discontinued && t.packages[i].ReplacedBy == c.ReplacedBy) {
+		return false, nil
+	}
+	t.packages[i].Discontinued, t.packages[i].ReplacedBy = c.Discontinued, c.ReplacedBy
+	return true, nil
+}
+
+// row finds the row of a version as written.
+func (t *twin) row(repoID int64, fold, canonical, version string) int {
+	return slices.IndexFunc(t.versions, func(v rows.Version) bool {
+		return v.RepoID == repoID && v.Fold == fold && v.Canonical == canonical && v.Version == version
+	})
+}
+
+func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, fold, canonical, version, state string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.row(repoID, fold, canonical, version)
+	if i < 0 || t.versions[i].State == rows.StateDeleted {
+		return false, nil
+	}
+	if t.versions[i].State != state {
+		t.versions[i].State, t.versions[i].RemovedAt = state, time.Now()
+	}
+	return true, nil
+}
+
+func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, repoID int64, fold, canonical, version string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.row(repoID, fold, canonical, version)
+	if i < 0 || t.versions[i].State != rows.StateTrashed {
+		return false, nil
+	}
+	t.versions[i].State, t.versions[i].RemovedAt = rows.StateLive, time.Time{}
+	return true, nil
+}
+
+func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, c rows.CopiedVersion) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := slices.IndexFunc(t.versions, func(v rows.Version) bool {
+		return v.RepoID == c.FromRepoID && v.Fold == c.Fold && v.Canonical == c.Canonical && v.State == rows.StateLive
+	})
+	if i < 0 {
+		return false, nil
+	}
+	if t.pkg(c.ToRepoID, c.Fold) < 0 {
+		return false, fmt.Errorf("twin: no package %s", c.Fold)
+	}
+	v := t.versions[i]
+	t.versions = slices.DeleteFunc(t.versions, func(x rows.Version) bool {
+		return x.RepoID == c.ToRepoID && x.Fold == c.Fold && x.Canonical == c.Canonical
+	})
+	v.RepoID, v.State, v.RemovedAt = c.ToRepoID, rows.StateLive, time.Time{}
+	t.versions = append(t.versions, v)
+	return true, nil
+}
+
+// DiscontinuedVersions knows no package version ids: the filter is the database's, an integration case.
+func (t *twin) DiscontinuedVersions(context.Context, []string, int) ([]int64, error) { return nil, nil }
 
 // proceedResolver lets every first version through the shadowing check.
 type proceedResolver struct{ formattest.Resolver }
