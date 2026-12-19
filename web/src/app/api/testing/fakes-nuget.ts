@@ -1,5 +1,5 @@
 import { Injectable, Provider } from '@angular/core';
-import { Job, JobReference } from '../jobs-api';
+import { Job } from '../jobs-api';
 import { NuGetApi, NuGetPublished, NuGetPublishOptions, SymbolsRefused } from '../nuget-api';
 import { ApiError } from '../problem';
 
@@ -46,33 +46,6 @@ export class FakeNuGetApi extends NuGetApi {
     options.onSymbols?.();
     if (this.symbolsRefusal) throw new SymbolsRefused({ ...answer, symbols: 'none' }, this.symbolsRefusal);
     return { ...answer, symbols: 'stored' };
-  }
-
-  /** The job the next reindex queues; null answers `409 reindex_running` naming `runningJob`, an `ApiError` is thrown as it is. */
-  reindexJob: JobReference | ApiError | null = { id: NUGET_REINDEX_JOB, kind: 'nuget-reindex', state: 'queued', href: `/api/v1/system/jobs/${NUGET_REINDEX_JOB}` };
-  runningJob: JobReference = { id: 'job-of-another', kind: 'nuget-reindex', state: 'running', href: '/api/v1/system/jobs/job-of-another' };
-  readonly reindexed: { readonly ref: string; readonly key: string }[] = [];
-  /** What `GET …/reindex` answers: the newest reindex job, null, or an `ApiError` thrown as it is. A reindex that queues sets it. */
-  latest: Job | ApiError | null = null;
-  /** How often `GET …/reindex` was read. */
-  latestReads = 0;
-
-  override async reindex(ref: string, key: string): Promise<JobReference> {
-    this.reindexed.push({ ref, key });
-    const answer = this.reindexJob;
-    if (answer instanceof ApiError) throw answer;
-    if (!answer) {
-      throw new ApiError(409, { code: 'reindex_running', detail: `A reindex of ${ref} is queued or running.`, job: this.runningJob }, 'req-1');
-    }
-    this.latest = nugetReindexJob(answer.id, 'queued');
-    return answer;
-  }
-
-  override async latestReindex(): Promise<Job | null> {
-    this.latestReads++;
-    const answer = this.latest;
-    if (answer instanceof ApiError) throw answer;
-    return answer;
   }
 }
 

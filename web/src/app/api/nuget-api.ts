@@ -1,9 +1,6 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
-import { Job, JobReference } from './jobs-api';
 import { ApiError } from './problem';
-import { repositoryUrl } from './repositories-api';
-import { Schema } from './types';
 import { ScreenPublish, TransferOptions, UploadTransfer } from './upload-transfer';
 
 /* The screens' upload of a NuGet package (formats/nuget.md R-NUGET-006, R-NUGET-020): the client's own push, with a token of the session. */
@@ -33,17 +30,6 @@ export abstract class NuGetApi {
    * answer names. A refused symbol package after a stored package rejects with `SymbolsRefused`, which carries what was stored.
    */
   abstract publish(ref: string, pkg: Blob, symbols: Blob | null, options?: NuGetPublishOptions): Promise<NuGetPublished>;
-  /**
-   * `POST …/reindex` of a local repository (R-NUGET-025, Q-NUGET-182): the job that reads every stored package again and brings the
-   * symbol packages to their indexing. A reindex that is queued or running already rejects with `409 reindex_running`, whose problem
-   * names that job.
-   */
-  abstract reindex(ref: string, idempotencyKey: string): Promise<JobReference>;
-  /**
-   * `GET …/reindex` (R-REPO-016, Q-NUGET-183): the repository's newest reindex job, whatever its state, or null when none is kept. It
-   * answers whoever may manage the repository, also for a job another person started, which `GET /api/v1/system/jobs/{id}` does not.
-   */
-  abstract latestReindex(ref: string): Promise<Job | null>;
 }
 
 /** What a finished reindex recorded (R-NUGET-025): the packages read, rewritten and left as stored. */
@@ -79,14 +65,6 @@ export class HttpNuGetApi extends NuGetApi {
   private readonly transfer = inject(UploadTransfer);
   private readonly tokens = inject(ScreenPublish);
   private readonly client = inject(ApiClient);
-
-  override async reindex(ref: string, idempotencyKey: string): Promise<JobReference> {
-    return (await this.client.post<{ job: JobReference }>(`${repositoryUrl(ref)}/reindex`, undefined, { idempotencyKey })).body.job;
-  }
-
-  override async latestReindex(ref: string): Promise<Job | null> {
-    return (await this.client.getJson<Schema<'RepositoryReindex'>>(`${repositoryUrl(ref)}/reindex`)).body.job;
-  }
 
   override async publish(ref: string, pkg: Blob, symbols: Blob | null, options: NuGetPublishOptions = {}): Promise<NuGetPublished> {
     const issued = await this.tokens.issue(ref);

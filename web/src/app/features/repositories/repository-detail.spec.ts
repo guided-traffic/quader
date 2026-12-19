@@ -855,6 +855,37 @@ describe('Repository edit form', () => {
       expect(sectionHeadings(virtual.root)).not.toContain('Package metadata');
       expect(sectionHeadings(virtual.root)).not.toContain('Indexes');
     });
+
+    /** The hint below the heading of the section Indexes. */
+    const indexHint = (root: HTMLElement) => {
+      const toggle = [...root.querySelectorAll<HTMLElement>('quader-disclosure .toggle')].find((b) => text(b).endsWith('Indexes'))!;
+      return text(toggle.closest('quader-disclosure')!.querySelector(':scope > .disclosure > .hint')!);
+    };
+
+    it('R-UI-291 the section\'s hint says what it shows: the state and the rebuild, the rebuild alone, or the state alone', async () => {
+      expect(indexHint((await openIndex(APK, 'local')).root)).toBe("The state of the repository's indexes, and a rebuild.");
+      expect(indexHint((await openIndex(CONDA_FORMAT, 'virtual')).root)).toBe("A rebuild of the repository's indexes.");
+      const reader = await openIndex(DEB_FORMAT, 'local', { manage: false, capabilities: ['repositories:read-config'] });
+      expect(indexHint(reader.root)).toBe("The state of the repository's indexes.");
+      expect(calls(reader)).not.toContain('latestReindex');
+    });
+
+    describe('one read', () => {
+      // Date follows the test's clock: a section opened at once after the page's read asks nothing more, at any load of the machine.
+      beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
+      afterEach(() => void vi.useRealTimers());
+
+      it('R-UI-291 R-NPM-035 R-UI-213 the page reads the newest reindex once as it opens, for the panel that shows it', async () => {
+        const npm = await openIndex(PACKAGE_FORMAT, 'local');
+        await openSection(npm.fixture, npm.root, 'Package metadata');
+        expect(npm.root.querySelector('[data-testid="reindex"]')).not.toBeNull();
+        expect(calls(npm)).toEqual(['latestReindex']);
+        const conda = await openIndex(CONDA_FORMAT, 'virtual');
+        await openSection(conda.fixture, conda.root, 'Indexes');
+        expect(conda.root.querySelector('[data-testid="index-state-reindex"]')).not.toBeNull();
+        expect(calls(conda)).toEqual(['latestReindex']);
+      });
+    });
   });
 
   describe('Ansible Galaxy', () => {

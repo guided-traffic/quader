@@ -21511,10 +21511,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1173 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1174 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1173 questions</summary>
+<summary>Q-UI: 1174 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22691,6 +22691,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2405](spec/api-and-ui.md#q-ui-2405--the-index-panel-offers-the-rebuild-where-get-reindex-answers) | The index panel offers the rebuild where GET …/reindex answers | Decided by the development agent on 2026-12-19 | (a) The panel asks `GET …/reindex` for a holder of `manage` and offers the rebuild only where it answers `200` | — |
 | [Q-UI-2406](spec/api-and-ui.md#q-ui-2406--the-promotion-counts-the-days-of-the-rotation-from-when-the-repository-took-the-next-key) | The promotion counts the days of the rotation from when the repository took the next key | Decided by the development agent on 2026-12-19 | (a) Whole days from `createdAt`, the same time the panel's "announced since" names; for co-sign the days both keys have signed | — |
 | [Q-UI-2407](spec/api-and-ui.md#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes) | Every reindex the server accepts is offered in the section Indexes | Decided by the development agent on 2026-12-19 | (a) A catalog fact `reindex` (the format has a reindexer, from the composition root as `indexState`, [Q-REPO-648](spec/repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract)); the page asks `GET …/reindex` of such a repository and offers one rebuild in **Indexes** where it answers, npm's and NuGet's under **Package metadata** | — |
+| [Q-UI-2408](spec/api-and-ui.md#q-ui-2408--the-page-reads-the-newest-reindex-once-for-every-panel-that-shows-it) | The page reads the newest reindex once for every panel that shows it | Decided by the development agent on 2026-12-19 | (a) The page holds one read; its answer decides whether a panel stands, and the panel shows the job from it and only requests `POST …/reindex` | — |
 
 </details>
 

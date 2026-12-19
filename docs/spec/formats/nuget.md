@@ -7382,10 +7382,11 @@ while the section stayed closed.
 | What it reads | (a) Once as the page opens, also while the section is closed; then `live()` only while a reindex waits or runs (every `LIVE_FAST_MS`), every `LIVE_SLOW_MS` while none does only while the section is open, and at once when it opens (chosen); (b) every `LIVE_SLOW_MS` while closed too | (a): a page whose section stays closed and where nothing runs costs one read, as an opened section did before; a reindex started elsewhere after the page opened shows when the section is opened; (b) costs a read every half minute for a state that is rare |
 | While the section is open | (a) No note: the panel shows the reindex with its progress (chosen); (b) the note as well | (a): the same sentence twice, one above the other |
 
-**Applied in the spec:** R-NUGET-025, [api-and-ui.md](../api-and-ui.md) R-UI-087. Code: `open` and `runningChange` of
-[package-reindex.ts](../../../web/src/app/features/repositories/package-reindex.ts), `reindexNote` of
-[repository-detail.ts](../../../web/src/app/features/repositories/repository-detail.ts). Tests: the case "a closed section reads once" of
-`package-reindex.spec.ts` and the case "the closed section Package metadata says that a reindex runs" of `settings-sections.spec.ts`
+**Applied in the spec:** R-NUGET-025, [api-and-ui.md](../api-and-ui.md) R-UI-087. Code: `reindexRead` of
+[reindex-read.ts](../../../web/src/app/features/repositories/reindex-read.ts), the page's one read since
+[Q-UI-2408](../api-and-ui.md#q-ui-2408--the-page-reads-the-newest-reindex-once-for-every-panel-that-shows-it), `reindexNote` of
+[repository-detail.ts](../../../web/src/app/features/repositories/repository-detail.ts). Tests: the case "closed, it reads once" of
+`reindex-read.spec.ts` and the case "the closed section Package metadata says that a reindex runs" of `settings-sections.spec.ts`
 (Vitest).
 
 ### Q-NUGET-185 · The `.nuspec` is an ordinary item, and a delete of it alone is refused

@@ -7475,8 +7475,9 @@ export const screens: readonly Screen[] = [
     expected: [{ match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/signing-keys\/promote answered 500$/, why: 'the promotion the walk answers as failed' }],
     notices: [{ match: /./, why: "the promotion's failure, which the walk answers in the browser" }],
   },
-  // A Debian repository's index with a current, a pending and a failed suite (R-UI-291), answered in the browser.
-  { id: 'repository-settings-deb-index', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['admin'], walk: debianIndex, de: true },
+  // A Debian repository's index with a current, a pending and a failed suite (R-UI-291), answered in the browser: with its rebuild to the
+  // administrator, the state alone to the auditor, who reads the configuration and may not manage it.
+  { id: 'repository-settings-deb-index', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['admin', 'auditor'], walk: debianIndex, de: true },
   // An apk repository's keys, one key file per served key and the key id in the details (R-APK-011), and its index of two architecture
   // directories with their package counts (R-APK-022).
   { id: 'repository-settings-apk-keys', path: `${O}/repositories/${apkRepos.local}/settings`, kinds: ['admin'], walk: apkKeys, de: true },

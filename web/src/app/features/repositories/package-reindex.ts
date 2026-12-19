@@ -1,11 +1,11 @@
-import { Component, DestroyRef, Injector, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { AgentForms } from '../../shared/agent-fill';
 import { newIdempotencyKey } from '../../api/client';
-import { Job, JobReference, jobActive } from '../../api/jobs-api';
-import { NpmApi, npmReindexResultOf } from '../../api/npm-api';
-import { NuGetApi, reindexResultOf } from '../../api/nuget-api';
+import { IndexStateApi } from '../../api/index-state-api';
+import { JobReference } from '../../api/jobs-api';
+import { npmReindexResultOf } from '../../api/npm-api';
+import { reindexResultOf } from '../../api/nuget-api';
 import { ApiError } from '../../api/problem';
-import { LIVE_FAST_MS, LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -13,15 +13,10 @@ import { JobProgress } from '../../shared/job-progress';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
+import { ReindexRead } from './reindex-read';
 
 /** The formats whose local repository offers the reindex of its package metadata. */
 export type ReindexFormat = 'npm' | 'nuget';
-
-/** What the panel asks of a format's API: the two calls of `…/reindex`. */
-interface ReindexApi {
-  reindex(ref: string, idempotencyKey: string): Promise<JobReference>;
-  latestReindex(ref: string): Promise<Job | null>;
-}
 
 /** A line of a finished reindex's outcome; `kind` names a line of versions left as stored. */
 interface OutcomeLine {
@@ -32,12 +27,11 @@ interface OutcomeLine {
 /**
  * The reindex of a local npm or NuGet repository (formats/npm.md R-NPM-035, formats/nuget.md R-NUGET-025, Q-NUGET-182, Q-NUGET-183), in
  * its settings for whoever may manage it, one panel for both: only the words of what a format's reader keeps and of the outcome differ.
- * It reads the repository's newest reindex (`GET …/reindex`) once as the page opens, also while its section is closed, and reads it again
- * while it is seen (R-UI-213): every few seconds while the job waits or runs, whether the section is open or not, so its heading can say
- * that one runs (`runningChange`, Q-NUGET-184); every half minute while none does and the section is open, and at once when it opens, so a
- * reindex started elsewhere shows in place with its progress. A closed section with no reindex reads nothing. **Read all packages again**
- * asks first, then requests `POST …/reindex`; a request that meets a reindex already queued or running follows that one. A job seen
- * running on this page stays shown when it ends, with what it read and rewrote, and what it left as stored (npm names the versions).
+ * It shows the repository's newest reindex from the page's one read of `GET …/reindex` (`reindexRead`, Q-UI-2408), which reads it again
+ * while it is seen (R-UI-213), also while the section is closed and a reindex waits or runs, so that its heading can say so (Q-NUGET-184).
+ * **Read all packages again** asks first, then requests `POST …/reindex`; a request that meets a reindex already queued or running follows
+ * that one. A job seen running on this page stays shown when it ends, with what it read and rewrote, and what it left as stored (npm names
+ * the versions).
  */
 @Component({
   selector: 'quader-package-reindex',
@@ -67,7 +61,7 @@ interface OutcomeLine {
           class="btn btn-default"
           type="button"
           [disabled]="requesting() || running()"
-          (click)="reindex()"
+          (click)="request()"
           data-testid="reindex"
           i18n="@@reindex.action"
         >
@@ -75,9 +69,9 @@ interface OutcomeLine {
         </button>
       </div>
 
-      @if (loadFailure(); as f) {
-        <quader-error-notice [error]="f" (retry)="load()" />
-      } @else if (!loaded()) {
+      @if (reindex().failure(); as f) {
+        <quader-error-notice [error]="f" (retry)="reindex().load()" />
+      } @else if (reindex().answered() !== true) {
         <quader-loading i18n="@@reindex.loading">Loading the state of the reindex.</quader-loading>
       } @else if (shown(); as j) {
         <div class="state" data-testid="reindex-notice">
@@ -127,41 +121,27 @@ interface OutcomeLine {
   `,
 })
 export class PackageReindexPanel {
-  private readonly injector = inject(Injector);
+  private readonly api = inject(IndexStateApi);
   private readonly confirm = inject(Confirm);
   private readonly notifier = inject(Notifier);
-  private readonly destroyed = inject(DestroyRef);
 
-  /** The format of the repository, which names its API and the words of what its reader keeps. */
+  /** The format of the repository, which names the words of what its reader keeps. */
   readonly format = input.required<ReindexFormat>();
   /** The qualified name `<project>/<key>` of the repository. */
   readonly key = input.required<string>();
-  /** The wait between two reads while a reindex waits or runs. */
-  readonly intervalMs = input(LIVE_FAST_MS);
-  /** Whether the section that holds the panel is open: closed, it reads again only while a reindex waits or runs. */
-  readonly open = input(true);
-  /** Whether a reindex waits or runs, for the section's heading (Q-NUGET-184). */
-  readonly runningChange = output<boolean>();
+  /** The page's read of the newest reindex (`reindexRead`). */
+  readonly reindex = input.required<ReindexRead>();
 
-  /** The repository's newest reindex as last read; null when none is kept. */
-  protected readonly latest = signal<Job | null>(null);
-  protected readonly loaded = signal(false);
-  protected readonly loadFailure = signal<ApiError | null>(null);
   protected readonly requesting = signal(false);
   /** The job this page requested; one its request met running was started elsewhere. */
   protected readonly requested = signal<string | null>(null);
-  /** The job seen waiting or running on this page: it stays shown when it ends, with its outcome. */
-  private readonly watched = signal<string | null>(null);
   protected readonly actionFailure = signal<ApiError | null>(null);
 
-  protected readonly running = computed(() => {
-    const j = this.latest();
-    return j !== null && jobActive(j.state);
-  });
+  protected readonly running = computed(() => this.reindex().running());
   /** The reindex the panel shows: one that waits or runs, or one that ended after this page saw it waiting or running. */
   protected readonly shown = computed(() => {
-    const j = this.latest();
-    return j && (jobActive(j.state) || j.id === this.watched()) ? j : null;
+    const j = this.reindex().latest();
+    return j && (this.running() || j.id === this.reindex().watched()) ? j : null;
   });
   /** What a finished reindex did, in the format's words; null while none is shown or its result carries none of its counts. */
   protected readonly outcome = computed<readonly OutcomeLine[] | null>(() => {
@@ -172,67 +152,16 @@ export class PackageReindexPanel {
 
   protected readonly progressLabel = $localize`:@@reindex.progress:Reading the packages again`;
 
-  private generation = 0;
-  private readonly refresh = live({
-    reload: async () => {
-      if (!this.loaded()) return;
-      await this.read(this.generation);
-    },
-    every: () => (this.running() ? this.intervalMs() : this.open() ? LIVE_SLOW_MS : null),
-  });
-
   constructor() {
-    const forms = inject(AgentForms);
-    const destroyed = inject(DestroyRef);
     // The reindex's confirmation, opened for the assistant as by its button (R-AGENT-011).
-    forms.registerOpener('reindexRepository', () => (this.running() ? 'A reindex of the repository runs already.' : void this.reindex()), destroyed);
-    this.destroyed.onDestroy(() => this.generation++);
-    effect(() => {
-      this.format();
-      this.key();
-      untracked(() => this.load());
-    });
-    // A section that opens shows the reindex as it is now: one started elsewhere while it was closed was not read.
-    let wasOpen: boolean | null = null;
-    effect(() => {
-      const open = this.open();
-      untracked(() => {
-        if (open && wasOpen === false && this.loaded()) void this.refresh.now();
-        wasOpen = open;
-      });
-    });
-    effect(() => {
-      const running = this.running();
-      untracked(() => this.runningChange.emit(running));
-    });
+    inject(AgentForms).registerOpener(
+      'reindexRepository',
+      () => (this.running() ? 'A reindex of the repository runs already.' : void this.request()),
+      inject(DestroyRef),
+    );
   }
 
-  /** The format's API; both answer the same two calls of `…/reindex`. */
-  private api(): ReindexApi {
-    return this.format() === 'npm' ? this.injector.get(NpmApi) : this.injector.get(NuGetApi);
-  }
-
-  /** The first read, and the notice's Retry: a failure stays until the answer, so its notice stays in place (R-UI-216). */
-  protected async load(): Promise<void> {
-    const run = ++this.generation;
-    try {
-      await this.read(run);
-      if (run === this.generation) this.loaded.set(true);
-    } catch (e) {
-      if (run === this.generation) this.loadFailure.set(asApiError(e));
-    }
-  }
-
-  /** Reads the newest reindex; a failure is thrown, so a live read waits longer and keeps what is shown. */
-  private async read(run: number): Promise<void> {
-    const job = await this.api().latestReindex(this.key());
-    if (run !== this.generation) return;
-    this.loadFailure.set(null);
-    this.latest.set(job);
-    if (job && jobActive(job.state)) this.watched.set(job.id);
-  }
-
-  protected async reindex(): Promise<void> {
+  protected async request(): Promise<void> {
     if (this.requesting() || this.running()) return;
     const answer = await this.confirm.ask({
       agentForm: 'reindexRepository',
@@ -248,24 +177,18 @@ export class PackageReindexPanel {
     this.requesting.set(true);
     this.actionFailure.set(null);
     try {
-      const job = await this.api().reindex(this.key(), newIdempotencyKey());
+      const job = await this.api.reindex(this.key(), newIdempotencyKey());
+      this.requested.set(job.id);
       this.notifier.status($localize`:@@reindex.requested:Reading the packages again was requested.`);
-      await this.follow(job.id, true);
+      await this.reindex().follow(job.id);
     } catch (e) {
       const error = asApiError(e);
       const met = error.code === 'reindex_running' ? (error.problem?.['job'] as JobReference | undefined) : undefined;
-      if (met) await this.follow(met.id, false);
+      if (met) await this.reindex().follow(met.id);
       else this.actionFailure.set(error);
     } finally {
       this.requesting.set(false);
     }
-  }
-
-  /** Follows a job this page requested or met, read at once: the button stays busy until it shows. */
-  private async follow(id: string, own: boolean): Promise<void> {
-    if (own) this.requested.set(id);
-    this.watched.set(id);
-    await this.refresh.now();
   }
 }
 

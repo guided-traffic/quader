@@ -45,9 +45,10 @@ rendering and the signing.
 | [app/wire_deb_api.go](../../internal/app/wire_deb_api.go) | `indexStates`: the map from format to service handed to the API (`Options.IndexStates`); Debian's `debIndex`; Alpine's `apkIndex` is in [wire_apk_index.go](../../internal/app/wire_apk_index.go), RPM's `rpmIndex` in [wire_rpm_index.go](../../internal/app/wire_rpm_index.go) |
 | [api/v1/index_state.go](../../internal/api/v1/index_state.go) | `GET …/index`: answers where the format keeps the repository an index of its own, by the reindex's `keepsIndex` (Q-REPO-682); a virtual apk repository and a remote answer `400 not_applicable` |
 | [api/v1/repositories_api.go](../../internal/api/v1/repositories_api.go) | the catalog's `indexState`, true where `Options.IndexStates` holds the format (Q-REPO-648), and `reindex`, true where `Options.Reindexers` does (Q-UI-2407) |
-| [index-state-api.ts](../../web/src/app/api/index-state-api.ts) | the web client: `state`, `reindex`, `latestReindex` |
+| [index-state-api.ts](../../web/src/app/api/index-state-api.ts) | the web client: `state`, `reindex`, `latestReindex`, the one client of `…/reindex` (npm's and NuGet's panel too) |
 | [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) | the units of the section **Indexes**, where `GET …/index` answers: the format's words (`unitWords`), the format's own columns (Debian's end of life), reread every 3 s while a unit is pending |
 | [repository-index-rebuild.ts](../../web/src/app/features/repositories/repository-index-rebuild.ts) | **Rebuild all indexes** below them, or alone for a format without an index state, where `GET …/reindex` answers a holder of `manage` (Q-UI-2405, Q-UI-2407) |
+| [reindex-read.ts](../../web/src/app/features/repositories/reindex-read.ts) | the page's one read of `GET …/reindex`, which the rebuild and **Package metadata** show (Q-UI-2408) |
 
 ## How to give a format an index state
 

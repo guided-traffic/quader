@@ -1,11 +1,8 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
-import { Job, JobReference } from './jobs-api';
 import { readNpmManifest, npmTarballOf, npmTarballPath } from './npm-tarball';
 import { ApiError } from './problem';
 import { encodePath } from './refs';
-import { repositoryUrl } from './repositories-api';
-import { Schema } from './types';
 import { ScreenPublish, TransferAnswer, TransferOptions, UploadTransfer } from './upload-transfer';
 
 /* The screens' upload of an npm package (formats/npm.md R-NPM-036, api-and-ui.md Q-UI-1879): the tarball's deploy through /files/. */
@@ -35,14 +32,6 @@ export abstract class NpmApi {
    * result's `notice`. A refusal rejects with the `ApiError` of the files API's problem.
    */
   abstract publish(ref: string, tarball: Blob, options?: TransferOptions): Promise<NpmPublished>;
-  /**
-   * `POST …/reindex` of a local repository (R-NPM-035): the job that reads every stored tarball again and rewrites what Quader keeps of
-   * each version where it now reads differently. A reindex that is queued or running already rejects with `409 reindex_running`, whose
-   * problem names that job.
-   */
-  abstract reindex(ref: string, idempotencyKey: string): Promise<JobReference>;
-  /** `GET …/reindex` (R-REPO-016): the repository's newest reindex job, whatever its state, or null when none is kept. */
-  abstract latestReindex(ref: string): Promise<Job | null>;
 }
 
 /**
@@ -84,14 +73,6 @@ export class HttpNpmApi extends NpmApi {
   private readonly transfer = inject(UploadTransfer);
   private readonly tokens = inject(ScreenPublish);
   private readonly client = inject(ApiClient);
-
-  override async reindex(ref: string, idempotencyKey: string): Promise<JobReference> {
-    return (await this.client.post<{ job: JobReference }>(`${repositoryUrl(ref)}/reindex`, undefined, { idempotencyKey })).body.job;
-  }
-
-  override async latestReindex(ref: string): Promise<Job | null> {
-    return (await this.client.getJson<Schema<'RepositoryReindex'>>(`${repositoryUrl(ref)}/reindex`)).body.job;
-  }
 
   override async publish(ref: string, tarball: Blob, options: TransferOptions = {}): Promise<NpmPublished> {
     const read = await readNpmManifest(tarball);

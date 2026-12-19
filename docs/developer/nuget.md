@@ -438,14 +438,14 @@ reads them.
 | write | `Store.Reparse` ([reparse.go](../../internal/formatdata/nuget/reparse.go)), one transaction per step | `NuGetReparseWrite` (keeps the row's deprecation), the dependency and runtime rows, `NuGetReparseBump` and the `metadata_changed` signal (`nugetRaised`) |
 
 The progress counts the packages read (`SaveProgress`, unit `packages`). The screen
-([package-reindex.ts](../../web/src/app/features/repositories/package-reindex.ts), one panel with npm's) reads `GET …/reindex` (`GetRepositoryReindex` of
-[reindex.go](../../internal/api/v1/reindex.go): the newest job of `Reindexer.ReindexKind` for the repository, query
-`NewestJobViewOfTarget`) through `live()`, every `LIVE_FAST_MS` while the job waits or runs and every `LIVE_SLOW_MS` while none does
-and its section is open (`open`), so a reindex started elsewhere shows by itself. The panel is created with the page, so its first read
-says whether one runs while the section is closed; it emits `runningChange`, and `reindexNote` of
-[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) puts the note in the closed section's heading
-(Q-NUGET-184); `<quader-job-progress [snapshot]>` shows the job as read, because `GET
-/api/v1/system/jobs/{id}` answers 404 to a manager who did not start it (Q-NUGET-183).
+([package-reindex.ts](../../web/src/app/features/repositories/package-reindex.ts), one panel with npm's) shows the page's one read of
+`GET …/reindex` (`reindexRead` of [reindex-read.ts](../../web/src/app/features/repositories/reindex-read.ts), Q-UI-2408;
+`GetRepositoryReindex` of [reindex.go](../../internal/api/v1/reindex.go): the newest job of `Reindexer.ReindexKind` for the repository,
+query `NewestJobViewOfTarget`), read again through `live()` every `LIVE_FAST_MS` while the job waits or runs and every `LIVE_SLOW_MS`
+while none does and the section is open, so a reindex started elsewhere shows by itself. The first read comes as the page opens, so
+`reindexNote` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) puts the note in the closed
+section's heading (Q-NUGET-184); `<quader-job-progress [snapshot]>` shows the job as read, because `GET /api/v1/system/jobs/{id}` answers
+404 to a manager who did not start it (Q-NUGET-183).
 - **The task `describe`** ([remotedescribe.go](../../internal/packages/remotedescribe/remotedescribe.go)): `SymbolIndexPort` selects the
   packages without `indexed_at` whose key `nuget-symbol-index:<version id>` has no queued or running job, and queues them at priority
   200. A package that ended with `index_error` has `indexed_at` and is never selected.

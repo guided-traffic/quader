@@ -62,9 +62,8 @@
   <quader-disclosure
     i18n-heading="@@repo.settings.index-state"
     heading="Indexes"
-    i18n-hint="@@repo.settings.index-state-hint"
-    hint="The state of the repository's indexes, and a rebuild."
-    (expandedChange)="open('index-state', $event)"
+    [hint]="indexHint()"
+    (expandedChange)="open('index-state', $event); indexesOpen.set($event)"
   >
     @if (isOpened('index-state')) {
       <!-- The index state where GET …/index answers, the rebuild where GET …/reindex does (Q-REPO-682, Q-UI-2407). -->
@@ -72,15 +71,15 @@
         <quader-repository-index-state [key]="ref()" [format]="format" />
       }
       @if (rebuildOffered()) {
-        <quader-index-rebuild [key]="ref()" [source]="repositoryClass()" (built)="rebuilt()" />
+        <quader-index-rebuild [key]="ref()" [source]="repositoryClass()" [reindex]="reindex" />
       }
     }
   </quader-disclosure>
 </ng-template>
 
 <!-- The package metadata and its reindex of a local npm or NuGet repository (R-NPM-035, R-NUGET-025, Q-NUGET-182): to a holder of
-     `manage`, in the place of the index of a format that builds one. The panel reads the newest reindex as the page opens, also while the section is closed,
-     whose heading then says that one runs (Q-NUGET-184). -->
+     `manage`, in the place of the index of a format that builds one. The page's one read of the newest reindex (Q-UI-2408) feeds the panel,
+     also while the section is closed, whose heading then says that one runs (Q-NUGET-184). -->
 <ng-template #reindexPanel let-format>
   <quader-disclosure
     i18n-heading="@@repo.settings.reindex"
@@ -89,7 +88,7 @@
     [note]="reindexNote()"
     (expandedChange)="reindexOpen.set($event)"
   >
-    <quader-package-reindex [format]="format" [key]="ref()" [open]="reindexOpen()" (runningChange)="reindexRunning.set($event)" />
+    <quader-package-reindex [format]="format" [key]="ref()" [reindex]="reindex" />
   </quader-disclosure>
 </ng-template>
 

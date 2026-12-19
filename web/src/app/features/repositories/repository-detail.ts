@@ -55,6 +55,7 @@ import { RepositoryIndexState } from './repository-index-state';
 import { RepositoryIndexRebuild } from './repository-index-rebuild';
 import { IndexStateApi } from '../../api/index-state-api';
 import { PackageReindexPanel, ReindexFormat } from './package-reindex';
+import { reindexRead } from './reindex-read';
 import { RemoteCacheInvalidation, RemoteCacheSection } from './remote-cache';
 import { RepositorySigningKeys } from './repository-signing-keys';
 import { DebUpstreamKeys } from './deb-upstream-keys';
@@ -431,23 +432,27 @@ export class RepositoryDetail implements HasUnsavedChanges {
   /** The index state is shown: its read answered. */
   protected readonly indexShown = computed(() => this.indexCandidate() !== null && valueOf(this.indexRead) === true);
   /**
-   * Whether `GET …/reindex` answered (Q-UI-2405, Q-UI-2407): the server rebuilds this repository's index, by its one rule (`reindexerOf`),
-   * so the page offers the rebuild. Asked for whoever the page offers the acts of `manage`, only for a format with a reindex (`reindex` in
-   * the catalog), and again after each save, which can change the answer (a RubyGems remote's delivery rules, R-GEMS-020). A refusal
-   * (`400` or `405 not_applicable`, `403`) offers nothing.
+   * The repository's newest reindex, read once for the page and shared by the rebuild of **Indexes** and npm's and NuGet's **Package
+   * metadata** (Q-UI-2408): its answer says that the server rebuilds this repository's index, by its one rule (`reindexerOf`), so the page
+   * offers the rebuild (Q-UI-2405, Q-UI-2407). Asked for whoever the page offers the acts of `manage`, only for a format with a reindex
+   * (`reindex` in the catalog), and again after each save, which can change the answer (a RubyGems remote's delivery rules, R-GEMS-020). A
+   * refusal (`400` or `405 not_applicable`, `403`) offers nothing. When a build it saw running ends, the index state is read again.
    */
-  private readonly reindexRead = resource({
-    params: () => (this.formatEntry()?.reindex === true && this.canManage() ? this.ref() : undefined),
-    loader: async ({ params }) => {
-      try {
-        await this.indexApi.latestReindex(params);
-        return true;
-      } catch {
-        return false;
-      }
-    },
+  protected readonly reindex = reindexRead({
+    ref: () => (this.formatEntry()?.reindex === true && this.canManage() ? this.ref() : undefined),
+    open: () => (this.reindexFormat() !== null ? this.reindexOpen() : this.indexesOpen()),
+    ended: () => this.indexTable()?.reload(),
   });
-  protected readonly rebuildOffered = computed(() => valueOf(this.reindexRead) === true);
+  protected readonly rebuildOffered = computed(() => this.reindex.offered());
+  /** Whether the section **Indexes** is open. */
+  protected readonly indexesOpen = signal(false);
+  /** The section's hint says what it shows: the state, the rebuild, or both. */
+  protected readonly indexHint = computed(() => {
+    if (!this.rebuildOffered()) return $localize`:@@repo.settings.index-hint-state:The state of the repository's indexes.`;
+    return this.indexShown()
+      ? $localize`:@@repo.settings.index-hint-both:The state of the repository's indexes, and a rebuild.`
+      : $localize`:@@repo.settings.index-hint-rebuild:A rebuild of the repository's indexes.`;
+  });
   /**
    * The section **Indexes** (R-UI-291, Q-UI-2407): the format's index state where its read answers, and the rebuild where the server
    * accepts it, for every format but npm and NuGet, whose reindex is **Package metadata**; the format, whose words name the units, or
@@ -458,11 +463,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
     if (format === null || this.reindexFormat() !== null) return null;
     return this.indexShown() || this.rebuildOffered() ? format : null;
   });
-  /** The table of the index state, read again when a build the rebuild saw running ended. */
+  /** The table of the index state, read again when a build the page saw running ended. */
   private readonly indexTable = viewChild(RepositoryIndexState);
-  protected rebuilt(): void {
-    this.indexTable()?.reload();
-  }
   /**
    * The signing keys: a local or virtual repository of a format that declares keys (R-UI-290, R-REPO-080), in the settings or, for a
    * holder of `manage`, the consumer view; the format, whose protocol path names the key file, or `null` for a repository without keys.
@@ -489,12 +491,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const format = this.formatEntry()?.name;
     return (format === 'npm' || format === 'nuget') && this.rebuildOffered() ? format : null;
   });
-  /** Whether the section **Package metadata** is open, and whether its panel read a reindex that waits or runs (Q-NUGET-184). */
+  /** Whether the section **Package metadata** is open. */
   protected readonly reindexOpen = signal(false);
-  protected readonly reindexRunning = signal(false);
-  /** The closed section's heading says that a reindex waits or runs; the open one shows it with its progress. */
+  /** The closed section's heading says that a reindex waits or runs (Q-NUGET-184); the open one shows it with its progress. */
   protected readonly reindexNote = computed(() =>
-    this.reindexRunning() && !this.reindexOpen() ? $localize`:@@repo.settings.reindex-running:Reading the packages again` : '',
+    this.reindex.running() && !this.reindexOpen() ? $localize`:@@repo.settings.reindex-running:Reading the packages again` : '',
   );
   /** The section's hint names what the format's reader reads. */
   protected readonly reindexHint = computed(() =>
@@ -1149,7 +1150,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     this.form.set(before && current ? rebaseForm(before, current, next, this.member(), saved) : next);
     this.mirrorRefresh.update((n) => n + 1);
     // A save can change whether the server rebuilds the repository's index (a RubyGems remote's delivery rules): asked again, in place.
-    if (this.reindexRead.hasValue()) this.reindexRead.reload();
+    if (this.reindex.answered() !== undefined || this.reindex.failure() !== null) void this.reindex.load();
   }
 
   /** Saves one section: its members only, as a merge patch with the loaded `ETag` (R-UI-087). */

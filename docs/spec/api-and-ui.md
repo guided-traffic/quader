@@ -15647,6 +15647,12 @@ Built (2026-12-19, package INDEX-PANEL): the section stands where the server ans
 (web unit, 6 cases, about 0.3 s), the cases "Indexes" of `repository-detail.spec.ts` (4 cases, about 1 s). Rendered:
 `repository-settings-apk-virtual` (no section), `repository-settings-conda-index`, `repository-settings-rubygems-index`.
 
+Built (2026-12-19, package INDEX-FOLLOW): the section's hint says what it shows (`indexHint` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts)), and the page reads `GET …/reindex` once for the
+rebuild and npm's and NuGet's **Package metadata** ([reindex-read.ts](../../web/src/app/features/repositories/reindex-read.ts),
+[Q-UI-2408](#q-ui-2408--the-page-reads-the-newest-reindex-once-for-every-panel-that-shows-it)). Tests: `reindex-read.spec.ts` (web unit,
+4 cases, about 0.2 s), the cases "hint" and "one read" of `repository-detail.spec.ts` (2 cases, about 0.3 s).
+
 The page asks, as it opens, `GET …/index` of a local or virtual repository whose format has `indexState` in the catalog, and, for whoever
 it offers the acts of `manage`, `GET …/reindex` of a repository whose format has `reindex`; a refusal is the answer, not an error:
 
@@ -15658,6 +15664,9 @@ it offers the acts of `manage`, `GET …/reindex` of a repository whose format h
 | `400` | `400` | none (a virtual apk repository, which merges at each request; a remote) |
 
 An npm or NuGet repository's reindex stands under **Package metadata** instead (R-NPM-035, R-NUGET-025), shown by the same `GET …/reindex`.
+
+The section's hint names what it holds: "The state of the repository's indexes, and a rebuild.", "The state of the repository's
+indexes." or "A rebuild of the repository's indexes.".
 
 - One row per unit (a suite, a root, a directory): published or pending, when, the generation, the keys that signed it (their fingerprints behind a
   button, R-UI-283), a failure's reason in words (`no_signing_key`: "The repository has no primary signing key, so nothing can be signed.
@@ -44434,6 +44443,32 @@ web. What the API lets a person do, the screen offers (R-UI-087).
 NuGet's panel keeps its own words and outcome. **Applied in the spec:** R-UI-291, R-UI-011;
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016; [formats/conda.md](formats/conda.md) R-CONDA-018;
 [formats/rubygems.md](formats/rubygems.md) R-GEMS-020.
+
+### Q-UI-2408 · The page reads the newest reindex once for every panel that shows it
+
+Status: **Decided by the development agent on 2026-12-19** (package INDEX-FOLLOW) — selected from the options below; it stands until the
+owner objects. Built: `reindexRead` of [reindex-read.ts](../../web/src/app/features/repositories/reindex-read.ts), `reindex` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), the input `reindex` of
+[repository-index-rebuild.ts](../../web/src/app/features/repositories/repository-index-rebuild.ts) and
+[package-reindex.ts](../../web/src/app/features/repositories/package-reindex.ts). Tests: `reindex-read.spec.ts`, the case "one read" of
+`repository-detail.spec.ts` (web unit).
+
+Context: since [Q-UI-2407](#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes) the page asked
+`GET …/reindex` to learn whether to offer a rebuild, and the panel it then showed asked the same again: npm's and NuGet's **Package
+metadata** as the page opened, the rebuild of **Indexes** as the section opened. Three clients of the web (`IndexStateApi`, `NpmApi`,
+`NuGetApi`) read and wrote the one route.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The page holds one read; its answer decides whether a panel stands, and the panel shows the job from it and only requests `POST …/reindex` (chosen) | One request as the page opens; one place for the cadence of R-UI-213 and for "a build seen running ended"; one client of the route (`IndexStateApi`) | The panels need the page's read as an input |
+| (b) A cache in `IndexStateApi` that answers a second read of the same repository from the first | The panels unchanged | A cache of a live state needs an age, and two `live()` loops still run beside each other |
+| (c) The page asks nothing and the panel's first read decides | No second read | A section whose existence depends on its own content: the panel would be created to learn whether it stands |
+
+**Choice:** (a). The read is asked for whoever the page offers the acts of `manage`, as before; a refusal (`400` or `405
+not_applicable`, `403`) is the answer that nothing is offered, and any other failure shows the panel with its notice and its Retry
+(R-UI-216), where the read of before showed nothing. It reads again every 3 s while a reindex waits or runs, every 30 s while none does and
+a section that shows it is open, and at once when such a section opens unless its last answer is younger than 3 s, so a section opened as
+the page opens asks nothing more. **Applied in the spec:** R-UI-291; [formats/nuget.md](formats/nuget.md) Q-NUGET-184.
 
 ## What this does not cover
 

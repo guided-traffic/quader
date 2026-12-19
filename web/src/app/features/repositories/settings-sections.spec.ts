@@ -12,8 +12,9 @@ import {
   NUGET_FORMAT,
   OCI_FORMAT,
 } from '../../api/testing/fakes-catalog';
-import { NuGetApi } from '../../api/nuget-api';
-import { FakeNuGetApi, NUGET_REINDEX_JOB, nugetReindexJob } from '../../api/testing/fakes-nuget';
+import { IndexStateApi } from '../../api/index-state-api';
+import { FakeIndexStateApi } from '../../api/testing/fakes-index-state';
+import { NUGET_REINDEX_JOB, nugetReindexJob } from '../../api/testing/fakes-nuget';
 import {
   button,
   expectAccessible,
@@ -353,7 +354,7 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
           const fake = get(RepositoriesApi) as FakeRepositoriesApi;
           fake.formatsResult = [GENERIC_FORMAT, NUGET_FORMAT];
           fake.repositories.push({ key: 'nuget-local', project: 'web', class: 'local', format: 'nuget', description: '' } as unknown as Repository);
-          (get(NuGetApi) as FakeNuGetApi).latest = nugetReindexJob(NUGET_REINDEX_JOB, 'running', 3);
+          (get(IndexStateApi) as FakeIndexStateApi).latest = nugetReindexJob(NUGET_REINDEX_JOB, 'running', 3);
         },
       });
       const section = () => [...r.root.querySelectorAll<HTMLElement>('quader-disclosure')].find((d) => d.querySelector('quader-package-reindex'))!;
@@ -367,7 +368,7 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
           const fake = get(RepositoriesApi) as FakeRepositoriesApi;
           fake.formatsResult = [GENERIC_FORMAT, NUGET_FORMAT];
           fake.repositories.push({ key: 'nuget-local', project: 'web', class: 'local', format: 'nuget', description: '' } as unknown as Repository);
-          (get(NuGetApi) as FakeNuGetApi).latest = nugetReindexJob(NUGET_REINDEX_JOB, 'succeeded', 3);
+          (get(IndexStateApi) as FakeIndexStateApi).latest = nugetReindexJob(NUGET_REINDEX_JOB, 'succeeded', 3);
         },
       });
       expect(ended.root.querySelector('quader-package-reindex')).not.toBeNull();
