@@ -88,6 +88,7 @@ export function upstreamVersion(over: Partial<UpstreamVersion> = {}): UpstreamVe
 export function upstreamPackage(over: Partial<UpstreamPackage> = {}): UpstreamPackage {
   return {
     name: 'lodash',
+    displayName: null,
     description: 'Lodash modular utilities.',
     tags: { latest: '4.17.21' },
     delivery: DELIVERED,

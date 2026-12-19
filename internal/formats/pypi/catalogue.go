@@ -49,7 +49,7 @@ const pypiURL = "https://pypi.org/simple/"
 
 // lookupProject reads the name Package is handed (R-CUR-029, Q-CUR-277): a project's name as pypi.org shows it, or the requirement
 // <name>==<version>, read without its version. A copied command or a page's address is read by ReadLookup, which the lookup calls first
-// (Q-CUR-286); Package takes the name it answered. Any other shape answers 400 validation_failed on /name.
+// (Q-CUR-286); Package takes the name it answered. Any other shape answers 422 validation_failed on /name.
 func lookupProject(name string) (string, error) {
 	name, _, _ = strings.Cut(strings.TrimSpace(name), "==")
 	name = strings.TrimSpace(name)

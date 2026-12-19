@@ -262,6 +262,10 @@ answered.
 | `TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead` | unit | milliseconds | `gradle-shadow-metadata.xml`, 1.7 KB, captured 2026-12-18 |
 | `TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex` | unit | milliseconds | an index of a few hundred bytes built in the test |
 | `TestR_CUR_007_AGoLookupOfAPackagesPathFindsItsModule`, `TestR_CUR_007_ALookupOfARolesNameFindsTheRole`, `TestR_CUR_007_AGatedModelIsLookedUpWithItsHeadCommit` | unit | milliseconds | answers of a few hundred bytes |
+| `TestR_ANS_056_ARoleLookedUpByTheNameTheRulesSeeIsNamedAsAPersonKnowsIt` (`internal/formats/ansible`): a lookup by `role/<id>` reads the role document once for the display name; no document or a word outside the Galaxy's names gives none (Q-ANS-169) | unit | milliseconds | `role.json`, 2.2 KB, captured 2026-12-19 |
+| `TestR_OCI_038_ATagNamedByADigestIsAFlagOfItsTagNotAVersion` (`internal/formats/oci`): a tag `sha256-<64 hex>` with any suffix is no version and no count; on Docker Hub its flag stands on every tag of its digest or of its platform's manifest (Q-OCI-353) | unit | milliseconds | `hub-tags-bitnami-redis.json`, 2.7 KB, captured 2026-12-19 |
+| `TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores` (`internal/api/v1`): `onlyAllowed` checks the stored name of an answer as well (Q-CUR-280) | unit | milliseconds | a fake engine |
+| "R-ANS-056 a role is titled by its owner and name …", "R-CUR-007 an image's tag carries what the upstream attaches to it as words …" (`remote-upstream.spec.ts`) | Vitest | about 0.06 s and 0.02 s | canned answers |
 | `TestR_CUR_007_ADebianLookupOfANameNoIndexListsSaysItAnswersFromTheIndexes`, `TestR_CUR_007_ADebianLookupBeforeAnyIndexIsReadNamesTheSuiteAFirstReadTakes`, `TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo`, `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo` | unit | milliseconds | the formats' twins, empty or the Debian fixture; settings of a few bytes |
 | `TestR_CUR_007_AReadOfAnRPMIndexNamesOneRoot`, `TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory` | unit | under 1 ms | strings |
 | `TestR_DEB_036_R_CUR_007_…AndALookupFindsThePackage` (`debremote`), the subtests R-CUR-007 of `rpmremote` and `apkremote` | integration | about 1 s each past the stack | the stubs' indexes, under 2 KB |
@@ -269,8 +273,8 @@ answered.
 | "R-CUR-007 a name no index … " and "R-CUR-029 a copied command …" (`remote-upstream.spec.ts`) | Vitest | about 0.2 s each | canned answers |
 | "R-CUR-007 R-UI-217 R-UI-213 a first lookup asked in the field starts the read …", "R-CUR-007 a lookup opened from an address offers the read …" (`remote-upstream.spec.ts`) | Vitest | about 0.3 s and 3 s (one live interval) | canned answers |
 
-What a leg gains: the unit job well under a second; the integration shards about 2 s in three existing tests (no new stack); no
-end-to-end case.
+What a leg gains: the unit job well under a second; the web unit job under 0.1 s for the two cases of the tab; the integration shards
+about 2 s in three existing tests (no new stack); no end-to-end case.
 
 ### A document the remote does not store is kept parsed (R-CUR-008, Q-CUR-296)
 

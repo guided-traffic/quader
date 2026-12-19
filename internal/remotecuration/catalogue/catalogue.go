@@ -477,7 +477,7 @@ func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discove
 	return p.PackageInfo, err
 }
 
-// CheckName reads the name of a lookup: trimmed, not empty and at most 512 bytes; 400 validation_failed on /name otherwise.
+// CheckName reads the name of a lookup: trimmed, not empty and at most 512 bytes; 422 validation_failed on /name otherwise.
 func CheckName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 512 {
@@ -587,6 +587,7 @@ func notIndexed(t Target, name string, info discover.PackageInfo) error {
 // platforms; a README it carried is kept for the README call and not answered with the package.
 func (e *Engine) bound(t Target, p discover.PackageInfo, rq discover.VersionsRequest) discover.PackageInfo {
 	p.Description = discover.CutText(p.Description)
+	p.DisplayName = discover.CutText(p.DisplayName)
 	p.Keywords = discover.CutKeywords(p.Keywords)
 	p.About = discover.CutAbout(p.About)
 	if p.Readme != nil {

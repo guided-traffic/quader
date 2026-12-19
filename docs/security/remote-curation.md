@@ -288,7 +288,7 @@ without a user or a fragment, and a query parameter of letters alone (`discover.
   ([Q-CUR-286](../spec/remote-curation.md#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds)): a pasted install
   command or a page's address reaches the guard and the upstream only as the package name it holds, so pasting a blocked package's
   install command is withheld as its name is. A text of no shape the format reads is refused before a request leaves Quader
-  (`400 validation_failed`), so a host of another registry reaches no upstream. Only the lookup reads copied text; a download, a
+  (`422 validation_failed`), so a host of another registry reaches no upstream. Only the lookup reads copied text; a download, a
   preview and a request take the package's name.
 
 ```text

@@ -7290,7 +7290,7 @@ package, and the screen named neither where to find a name nor in which form to 
 
 **Decision.** The leaf `internal/mirror/discover`, which the contract speaks in, gains `NameGuide` (a closed list, `NameGuides`, `Valid`),
 `SiteKind`, `SiteSearch` and `ValidSiteSearch`, and `CatalogueCaps` the fields `Guide` and `Sites`. The contract gains
-`formats.NameShapeError(detail)`, the answer of `Package` for a name of no shape the format reads: `400 validation_failed` with the field
+`formats.NameShapeError(detail)`, the answer of `Package` for a name of no shape the format reads: `422 validation_failed` with the field
 error `/name`. The catalogue's engine clears an unknown guide, drops an unsafe site and keeps sites only where the search is `none`, and
 passes the refusal on without counting an outcome of the upstream. The surface file is regenerated with `-update-contract`; R-ARCH-008
 names `NameShapeError`. Kit check 22 holds the caps to the rule and a case's `Malformed` name to the refusal without a read of the
@@ -15289,6 +15289,32 @@ with pre-releases alone would not be found.
 **Spec:** [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-035, R-NUGET-045, Q-NUGET-251, Q-NUGET-252, Q-NUGET-253;
 [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-029, Q-CUR-166.
 
+### ADR-757 · A package of the upstream catalogue carries the name a person knows beside the name the rules see
+
+**Status:** Decided by the development agent on 2026-12-19 (package LOOKUP-POLISH), building
+[Q-ANS-169](spec/formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id).
+An addition: `ContractVersion` stays where it stands.
+
+**Context.** A Galaxy role looked up by `geerlingguy.docker` was answered and titled `role/10923`, the name delivery rules, patterns and
+permissions decide it by (Q-ANS-36). The catalogue had one name per package, so a person read an ID they never typed.
+
+**Decision.**
+
+- `discover.PackageInfo` gains `DisplayName string`: the name a person knows where it differs from `Name`, else empty. The engine bounds
+  it as it bounds the description; the API answers it as `displayName` of `UpstreamPackage`, `null` where empty.
+- Ansible fills it with `<owner>.<name>` for a role, from the lookup by name and, for a lookup by `role/<id>`, from one read of the role
+  document `v1/roles/<id>/`.
+- The API checks `onlyAllowed` under the stored name too when it differs from the name asked (Q-CUR-280).
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. Every other format leaves it empty, so its answers do not
+change. The tab Upstream titles a role by its display name and names `role/<id>` in one line beneath.
+
+**Alternatives considered.** Naming the package `<owner>.<name>` in the catalogue: a rule written on the tab would name what no request is
+decided by. A display name computed by the web interface: it would have to know each format's naming.
+
+**Spec:** [spec/formats/ansible.md](spec/formats/ansible.md) R-ANS-047, R-ANS-056, Q-ANS-169;
+[spec/remote-curation.md](spec/remote-curation.md) R-CUR-009, Q-CUR-280, Q-CUR-293.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15378,10 +15404,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-129 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+130 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 129 questions</summary>
+<summary>Q-ANS: 130 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15420,7 +15446,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-33](spec/formats/ansible.md#q-ans-33--the-data-port-speaks-repository-ids-and-the-values-of-a-rows-leaf) | The data port speaks repository ids and the values of a rows leaf | Decided by the development agent | (a) The port's methods take the repository id (`int64`) and the values of `internal/formats/ansible/rows`, a leaf | — |
 | [Q-ANS-34](spec/formats/ansible.md#q-ans-34--a-collection-is-published-through-the-galaxy-route-only-a-raw-body-is-the-scripted-form) | A collection is published through the Galaxy route only; a raw body is the scripted form | Decided by the development agent | (a) The publish route takes the multipart form and, besides it, the archive as the raw body; `/files/` takes nothing | — |
 | [Q-ANS-35](spec/formats/ansible.md#q-ans-35--a-document-is-computed-per-request-and-its-validator-is-a-digest-of-its-bytes) | A document is computed per request and its validator is a digest of its bytes | Decided by the development agent | (a) No rendition cache; the weak `ETag` is a digest of the rendered bytes | — |
-| [Q-ANS-36](spec/formats/ansible.md#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id) | A role is a package of the core's name machinery, named role/ and its id | Decided by the development agent | (a) `Classify` gives the paths of a role's version pages and archive the package `role/<id>`, and the format's name rule takes that name | [ADR-285](#adr-285--a-package-can-be-renamed-on-the-screens-take-an-upstreams-html-readme-and-have-install-snippets-of-its-own) |
+| [Q-ANS-36](spec/formats/ansible.md#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id) | A role is a package of the core's name machinery, named role/ and its id | Decided by the development agent | (a) `Classify` gives the paths of a role's version pages and archive the package `role/<id>`, and the format's name rule takes that name | [ADR-285](#adr-285--a-package-can-be-renamed-on-the-screens-take-an-upstreams-html-readme-and-have-install-snippets-of-its-own), [ADR-757](#adr-757--a-package-of-the-upstream-catalogue-carries-the-name-a-person-knows-beside-the-name-the-rules-see) |
 | [Q-ANS-37](spec/formats/ansible.md#q-ans-37--a-fetched-archive-is-held-to-the-identity-of-its-path-requires_ansible-is-not-compared) | A fetched archive is held to the identity of its path; `requires_ansible` is not compared | Decided by the development agent | (a) The fill hook compares the archive's namespace, name and version with the path and nothing else | — |
 | [Q-ANS-38](spec/formats/ansible.md#q-ans-38--the-first-digest-of-a-version-stays-only-while-its-archive-is-cached) | The first digest of a version stays only while its archive is cached | Decided by the development agent | (a) `RecordAnnounced` keeps the recorded digest while a live item exists at the archive's path, and follows the document when there is none | — |
 | [Q-ANS-39](spec/formats/ansible.md#q-ans-39--a-remote-reads-the-version-list-at-the-upstreams-page-size-starting-with-the-first-page) | A remote reads the version list at the upstream's page size, starting with the first page | Decided by the development agent | (a) Every request reads page 0 for the count, takes the page size from it when the upstream answers fewer than 100 entries, and reads the stored pages that cover the range | — |
@@ -15514,6 +15540,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit) | A restore and a copy reindex their first versions in the request, after the commit | Decided by the development agent on 2026-12-15 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 | [Q-ANS-167](spec/formats/ansible.md#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none) | An archive without documentation records an empty set that reads as none | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-168](spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search) | A caller whose grants name roles or collections reads a remote's API root, role lookup and role search | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
+| [Q-ANS-169](spec/formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id) | The tab Upstream names a role by its owner and name, and the rules keep its ID | Decided by the development agent on 2026-12-19 | (a). | [ADR-757](#adr-757--a-package-of-the-upstream-catalogue-carries-the-name-a-person-knows-beside-the-name-the-rules-see) |
 
 </details>
 
@@ -17730,11 +17757,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-273](spec/remote-curation.md#q-cur-273--the-format-names-the-search-of-a-well-known-upstreams-site-only-where-the-protocol-offers-none) | The format names the search of a well-known upstream's site, only where the protocol offers none | Decided by the development agent on 2026-12-13 | (a) The format's caps name the site's searches per well-known upstream (`CatalogueCaps.Sites`), matched by the preset's URL; the engine keeps them only where the search is `none` and only safe https addresses | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
 | [Q-CUR-274](spec/remote-curation.md#q-cur-274--the-guide-is-a-code-the-screen-writes-in-its-language) | The guide is a code the screen writes in its language | Decided by the development agent on 2026-12-13 | (a) `CatalogueCaps.Guide`, a code of a closed list per kind of upstream; the screen writes steps and shapes with examples | — |
 | [Q-CUR-275](spec/remote-curation.md#q-cur-275--terraform-takes-the-names-its-registrys-pages-show-a-module-included) | Terraform takes the names its registry's pages show, a module included | Decided by the development agent on 2026-12-13 | (a) The lookup reads `<ns>/<type>` (completed with the upstream's host), the origin address with the host in any case, and a module's `<ns>/<name>/<system>` with or without the host; the answer names the stored name | — |
-| [Q-CUR-276](spec/remote-curation.md#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request) | A name of no shape is refused on /name before any request | Decided by the development agent on 2026-12-13 | (a) The format's `Package` answers `formats.NameShapeError`: `400 validation_failed` with the field error `/name` and the shapes in the detail; the engine passes it on without a metric's outcome | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
+| [Q-CUR-276](spec/remote-curation.md#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request) | A name of no shape is refused on /name before any request | Decided by the development agent on 2026-12-13 | (a) The format's `Package` answers `formats.NameShapeError`: `422 validation_failed` with the field error `/name` and the shapes in the detail; the engine passes it on without a metric's outcome | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
 | [Q-CUR-277](spec/remote-curation.md#q-cur-277--the-other-formats-take-what-their-sites-show-and-refuse-what-they-cannot-read) | The other formats take what their sites show and refuse what they cannot read | Decided by the development agent on 2026-12-13 | (a) Each lookup reads the form its site's copy line shows: Maven `g:a:v` and a Gradle plugin ID, PyPI `name==version`, Ollama a bare name, a tag and a site's host, OCI a pull reference; each refuses a name of no shape | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
 | [Q-CUR-278](spec/remote-curation.md#q-cur-278--a-namespace-a-block-covers-whole-is-kept-from-the-upstream-in-search-and-listing) | A namespace a block covers whole is kept from the upstream in search and listing | Decided by the development agent on 2026-12-14 | (a) The catalogue's guard also withholds a namespace whose every name a block, an exclude pattern or a global claim covers (the pattern matches the namespace and `/` alone), for npm the scope with and without `@`; the engine asks it of a level and every level above it, and answers a withheld level from what the repository holds | — |
 | [Q-CUR-279](spec/remote-curation.md#q-cur-279--a-sites-search-carries-the-typed-text-only-where-nothing-can-be-protected) | A site's search carries the typed text only where nothing can be protected | Decided by the development agent on 2026-12-14; kept by the owner on 2026-12-15 | (a) Where the configuration can protect any term from the upstream (a package's or a section's block, an exclude pattern, a global claim under the remote refusal), the engine drops the site's parameter | — |
-| [Q-CUR-280](spec/remote-curation.md#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides) | A lookup is guarded, and hides from a reader what the search hides | Decided by the development agent on 2026-12-15 | (a) The engine asks the guard of the name and each level above it, as of a level, and answers a withheld lookup, its versions and its README from what the repository holds; the API answers a reader's lookup of a package that is not delivered in `onlyAllowed` with its name and state, `note: notAllowed`, and asks the engine nothing | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
+| [Q-CUR-280](spec/remote-curation.md#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides) | A lookup is guarded, and hides from a reader what the search hides | Decided by the development agent on 2026-12-15 | (a) The engine asks the guard of the name and each level above it, as of a level, and answers a withheld lookup, its versions and its README from what the repository holds; the API answers a reader's lookup of a package that is not delivered in `onlyAllowed` with its name and state, `note: notAllowed`, and asks the engine nothing | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note), [ADR-757](#adr-757--a-package-of-the-upstream-catalogue-carries-the-name-a-person-knows-beside-the-name-the-rules-see) |
 | [Q-CUR-281](spec/remote-curation.md#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes) | The explicit act passes the guard, and the notes are codes | Decided by the development agent on 2026-12-15 | (a) `Target.Explicit` (was `DownloadAhead`) marks a person's explicit act, a preview or an ask's check, which the guard passes; a page's `note` is a code (`guarded`, `notAllowed`) and `withheldNote` goes, the screen writes each sentence | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-CUR-282](spec/remote-curation.md#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name) | A reader's ask asks the upstream nothing; the decider's allow checks the name | Decided by the development agent on 2026-12-15 | (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it | — |
 | [Q-CUR-283](spec/remote-curation.md#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has) | A request's examination tells only the deciders what the upstream has | Decided by the development agent on 2026-12-15 | (a) The examination stays and is the deciders' alone: an entry, the queue, the tab, the packages API and the files view show a reader who does not decide nothing of it before a decision | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
@@ -17747,7 +17774,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-290](spec/remote-curation.md#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii) | An XML document declared US-ASCII is read when its bytes are ASCII | Decided by the development agent on 2026-12-18 | (a) A document declared US-ASCII whose bytes are all ASCII is read as UTF-8, of which it is a subset; one with a byte above 127 stays refused | [ADR-752](#adr-752--the-xml-reader-of-untrusted-documents-reads-one-declared-us-ascii-whose-bytes-are-ascii) |
 | [Q-CUR-291](spec/remote-curation.md#q-cur-291--a-go-packages-path-finds-its-module) | A Go package's path finds its module | Decided by the development agent on 2026-12-18 | (a) A path the proxy does not know is asked again as up to three enclosing paths, as `go get` does, and the module found is answered | — |
 | [Q-CUR-292](spec/remote-curation.md#q-cur-292--a-terraform-provider-type-alone-is-hashicorps) | A Terraform provider type alone is HashiCorp's | Decided by the development agent on 2026-12-18 | (a) A provider type alone is `hashicorp/<type>`, as both clients read it | — |
-| [Q-CUR-293](spec/remote-curation.md#q-cur-293--a-galaxy-role-is-found-by-its-name) | A Galaxy role is found by its name | Decided by the development agent on 2026-12-18 | (a) A name no collection holds is asked of the role API by owner and name, and the role is answered with its versions under the name a remote stores a role by, `role/<id>`, its description naming `owner.name` | — |
+| [Q-CUR-293](spec/remote-curation.md#q-cur-293--a-galaxy-role-is-found-by-its-name) | A Galaxy role is found by its name | Decided by the development agent on 2026-12-18 | (a) A name no collection holds is asked of the role API by owner and name, and the role is answered with its versions under the name a remote stores a role by, `role/<id>`, its description naming `owner.name` | [ADR-757](#adr-757--a-package-of-the-upstream-catalogue-carries-the-name-a-person-knows-beside-the-name-the-rules-see) |
 | [Q-CUR-294](spec/remote-curation.md#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) | A gated model is shown by its head where its refs are refused | Decided by the development agent on 2026-12-18 | (a) The model is answered with the head commit its info names, as its one version, where the refs are refused | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-CUR-295](spec/remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) | A name typed in another case finds the package of the case the ecosystem uses | Decided by the development agent on 2026-12-18 | (a) A name not found is asked once more in lower case where the ecosystem names packages so (npm since 2017, Helm's charts); the Hub's answer names the model in its own case | — |
 | [Q-CUR-296](spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed) | A Helm remote that stores no index reads the upstream's index once and keeps it parsed | Decided by the development agent on 2026-12-19 | (b) The catalogue keeps an upstream's document parsed per replica, revalidated with its `ETag` and `Last-Modified` after the period, shared by the lookup and the search, storing nothing | [ADR-754](#adr-754--the-catalogues-upstream-keeps-a-document-a-format-parses-for-every-call) |
@@ -19285,10 +19312,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-180 questions on [spec/formats/oci.md](spec/formats/oci.md).
+181 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 180 questions</summary>
+<summary>Q-OCI: 181 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19472,6 +19499,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row) | A chart's README and values are read once and kept with the manifest's row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 | [Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page) | A chart stored before its text was kept is read by the task describe, not by its page | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 | [Q-OCI-352](spec/formats/oci.md#q-oci-352--a-remote-that-passes-artifacts-through-keeps-a-tags-manifest-and-passes-the-rest) | A remote that passes artifacts through keeps a tag's manifest and passes the rest | Decided by the development agent on 2026-12-16 | (a). | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
+| [Q-OCI-353](spec/formats/oci.md#q-oci-353--a-tag-named-by-a-digest-is-no-version-of-the-upstream-catalogue-and-shows-as-a-flag-of-the-version-it-belongs-to) | A tag named by a digest is no version of the upstream catalogue and shows as a flag of the version it belongs to | Decided by the development agent on 2026-12-19 | (a). | — |
 
 </details>
 

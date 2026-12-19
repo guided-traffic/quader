@@ -806,13 +806,47 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-ANS-056 a role is titled by its owner and name, and the name the rules see stands under it as a detail', async () => {
+    const role = upstreamPackage({ name: 'role/10923', displayName: 'geerlingguy.docker', description: 'Docker for Linux.' });
+    const { root, fixture } = await open({
+      format: 'ansible',
+      url: '/projects/web/repositories/npmjs/upstream?name=geerlingguy.docker',
+      fake: (c) => {
+        c.packages['geerlingguy.docker'] = role;
+        c.packages['role/10923'] = role;
+      },
+    });
+    // The address takes the name the rules see (R-CUR-029); the heading keeps the name a person knows the role by (Q-ANS-169).
+    await waitUntil(fixture, () => TestBed.inject(Router).url === '/projects/web/repositories/npmjs/upstream?name=role%2F10923', 'the stored name');
+    await settle(fixture);
+    expect(text(root.querySelector('[data-testid="upstream-lookup"] h2')!)).toBe('geerlingguy.docker');
+    expect(text(root.querySelector('[data-testid="upstream-rules-name"]')!)).toBe('Delivery rules, patterns and permissions name it role/10923.');
+    await expectAccessible(root);
+  });
+
+  it('R-CUR-007 an image\'s tag carries what the upstream attaches to it as words, and a package without another name has no rules line', async () => {
+    const tags = [
+      upstreamVersion({ version: '8.0.1', flags: ['signature', 'attestation', 'sbom', 'attachment'] }),
+      upstreamVersion({ version: '8.0.0', flags: [] }),
+    ];
+    const { root } = await open({
+      format: 'oci',
+      url: '/projects/web/repositories/npmjs/upstream?name=bitnami%2Fredis',
+      fake: (c) => (c.packages['bitnami/redis'] = upstreamPackage({ name: 'bitnami/redis', tags: {}, versions: tags, total: 2 })),
+    });
+    expect([...versionRow(root, '8.0.1').querySelectorAll('th .badge')].map((b) => text(b))).toEqual(['Signature', 'Attestation', 'SBOM', 'Attachment']);
+    expect(versionRow(root, '8.0.0').querySelectorAll('th .badge').length).toBe(0);
+    expect(text(root.querySelector('[data-testid="upstream-lookup"] h2')!)).toBe('bitnami/redis');
+    expect(root.querySelector('[data-testid="upstream-rules-name"]')).toBeNull();
+  });
+
   it('R-CUR-029 a name of no shape the lookup reads shows the shapes it takes, not the upstream\'s not-found', async () => {
     const { root } = await open({
       format: 'terraform',
       url: '/projects/web/repositories/npmjs/upstream?name=gitlab',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'none', searchHint: 'noSearch', guide: 'terraform', sites: [], levels: [], levelsReason: 'No levels.' });
-        c.packageError = new ApiError(400, { code: 'validation_failed', detail: 'A Terraform lookup takes …', errors: [{ pointer: '/name', code: 'validation_failed', detail: 'x' }] }, 'rid');
+        c.packageError = new ApiError(422, { code: 'validation_failed', detail: 'A Terraform lookup takes …', errors: [{ pointer: '/name', code: 'validation_failed', detail: 'x' }] }, 'rid');
       },
     });
     const shape = root.querySelector<HTMLElement>('[data-testid="upstream-name-shape"]')!;

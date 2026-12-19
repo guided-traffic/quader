@@ -216,7 +216,7 @@ func registryHosts(preset string) []string {
 }
 
 // lookupImage reads a name of the lookup in the shapes the upstream's site shows (R-CUR-029, Q-CUR-277): an image's name, or the
-// reference a pull command names, read without the registry's host in front and without a tag or a digest. Any other shape answers 400
+// reference a pull command names, read without the registry's host in front and without a tag or a digest. Any other shape answers 422
 // validation on /name.
 func lookupImage(base *url.URL, name string) (string, error) {
 	image, _, err := lookupReference(base, name)
@@ -574,19 +574,21 @@ func gitlabProject(ctx context.Context, u discover.Upstream, project string, rq 
 // (R-OCI-031, Q-CUR-180): the versions by the tag order (tagorder), then the tags that are no version, newest first by the upstream's
 // time where it tells one, else by their bytes. Docker Hub's and Quay's APIs tell each tag's time, digest and size but answer in their own
 // order, so up to [wholeTagPages] of their pages are read and sorted here; an image with more tags than those pages hold, and every other
-// upstream, answers the tags list of the distribution API, which tells nothing beyond the tags. An attachment tag (the referrers tag,
-// cosign's .sig, .att, .sbom) is no version and is left out everywhere (signatures.md R-SIG-024, Q-OCI-268).
+// upstream, answers the tags list of the distribution API, which tells nothing beyond the tags. A tag named by a digest (the referrers
+// tag, cosign's .sig, .att, .sbom, a publisher's .metadata) is no version and is left out everywhere, its flag on the version whose
+// digest it names where the API tells the digests (signatures.md R-SIG-024, Q-OCI-268, Q-OCI-353).
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	name, err := lookupImage(u.Base(), name)
 	if err != nil {
 		return discover.PackageInfo{}, err
 	}
 	var all []discover.VersionFacts
+	var platforms map[string][]string
 	whole, found := false, false
 	switch presetOf(u.Base()) {
 	case presetDockerHub:
 		name = hubName(name)
-		all, whole, found, err = hubTags(ctx, u, name)
+		all, platforms, whole, found, err = hubTags(ctx, u, name)
 	case presetQuay:
 		all, whole, found, err = quayTags(ctx, u, name)
 	}
@@ -603,7 +605,7 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 			all = append(all, discover.VersionFacts{Version: t})
 		}
 	}
-	all = slices.DeleteFunc(all, func(f discover.VersionFacts) bool { return !ValidTag(f.Version) || IsAttachmentTag(f.Version) })
+	all = withoutDigestTags(slices.DeleteFunc(all, func(f discover.VersionFacts) bool { return !ValidTag(f.Version) }), platforms)
 	for i := range all {
 		if tagorder.Prerelease(all[i].Version) {
 			all[i].Flags = append(all[i].Flags, "prerelease")
@@ -640,8 +642,11 @@ func newestTagFirst(x, y discover.VersionFacts) int {
 const wholeTagPages = 5
 
 // hubTags reads an image's tags from Docker Hub's API, at most wholeTagPages pages of 100; whole is false when the image has more.
-func hubTags(ctx context.Context, u discover.Upstream, name string) (all []discover.VersionFacts, whole, found bool, err error) {
+// platforms maps the digest of each platform's manifest, without its algorithm, to the tags of its index, which an attachment of a
+// platform's manifest belongs to (Q-OCI-353).
+func hubTags(ctx context.Context, u discover.Upstream, name string) (all []discover.VersionFacts, platforms map[string][]string, whole, found bool, err error) {
 	ns, image, _ := strings.Cut(name, "/")
+	platforms = map[string][]string{}
 	for page := 1; page <= wholeTagPages; page++ {
 		target := &url.URL{Scheme: "https", Host: hubAPI, Path: "/v2/namespaces/" + ns + "/repositories/" + image + "/tags", RawQuery: url.Values{
 			"page_size": {strconv.Itoa(hubPageMax)}, "page": {strconv.Itoa(page)},
@@ -657,16 +662,20 @@ func hubTags(ctx context.Context, u discover.Upstream, name string) (all []disco
 					Architecture string  `json:"architecture"`
 					OS           string  `json:"os"`
 					Variant      *string `json:"variant"`
+					Digest       string  `json:"digest"`
 				} `json:"images"`
 			} `json:"results"`
 		}
 		ok, _, err := getJSON(ctx, u, target, &a)
 		if err != nil || !ok {
-			return nil, true, false, err
+			return nil, nil, true, false, err
 		}
 		for _, r := range a.Results {
 			f := discover.VersionFacts{Version: r.Name, Published: parseTime(r.LastUpdated), Size: max(r.FullSize, 0), Digest: r.Digest}
 			for _, im := range r.Images {
+				if d, ok := strings.CutPrefix(im.Digest, "sha256:"); ok && d != strings.TrimPrefix(r.Digest, "sha256:") {
+					platforms[d] = append(platforms[d], r.Name)
+				}
 				p := im.OS + "/" + im.Architecture
 				if im.Variant != nil && *im.Variant != "" {
 					p += "/" + *im.Variant
@@ -678,10 +687,10 @@ func hubTags(ctx context.Context, u discover.Upstream, name string) (all []disco
 			all = append(all, f)
 		}
 		if a.Next == nil || *a.Next == "" || len(a.Results) == 0 {
-			return all, true, true, nil
+			return all, platforms, true, true, nil
 		}
 	}
-	return nil, false, true, nil
+	return nil, nil, false, true, nil
 }
 
 // quayTags reads an image's active tags from Quay's API, at most wholeTagPages pages of 100; whole is false when the image has more.

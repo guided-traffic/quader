@@ -415,6 +415,9 @@ type VersionFacts struct {
 type PackageInfo struct {
 	Found             bool
 	Name, Description string
+	// DisplayName is the name a person knows the package by where it differs from Name, the one the repository stores and the rules
+	// see: an Ansible role's <owner>.<name> for its package role/<id> (formats/ansible.md Q-ANS-169); "" where Name is that name.
+	DisplayName string
 	// Tags are npm's dist-tags; none for OCI.
 	Tags map[string]string
 	// Popularity is what the upstream tells of the package beside it (R-ANS-047): its tags, its downloads at the upstream, its signed

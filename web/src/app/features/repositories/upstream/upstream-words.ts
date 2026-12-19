@@ -201,7 +201,7 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
     case 'rpmIndex':
       return $localize`:@@upstream.hint.rpm-index:Search for a word of a package's name, for example httpd; Quader searches the folders whose index it has read.`;
     case 'noSearch':
-      return $localize`:@@upstream.hint.no-search:This upstream offers no search; enter a package's exact name.`;
+      return $localize`:@@upstream.hint.no-search:This upstream offers no search; enter a package's exact name, or paste its install command or the address of its page.`;
     case null:
     case undefined:
       return null;
@@ -300,6 +300,16 @@ export function flagText(flag: string): string {
     case 'cloud':
       // An Ollama model that runs at its provider (formats/ollama.md Q-OLL-66, Q-UI-2387).
       return $localize`:@@upstream.flag.cloud:Cloud model`;
+    // What the upstream holds attached to an image's tag, named by the tags of its digest, which the list shows as no version of their
+    // own (formats/oci.md Q-OCI-353): the kind of attachment, never its digest (R-UI-283).
+    case 'signature':
+      return $localize`:@@upstream.flag.signature:Signature`;
+    case 'attestation':
+      return $localize`:@@upstream.flag.attestation:Attestation`;
+    case 'sbom':
+      return $localize`:@@upstream.flag.sbom:SBOM`;
+    case 'attachment':
+      return $localize`:@@upstream.flag.attachment:Attachment`;
     default:
       return flag;
   }

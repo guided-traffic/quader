@@ -46,7 +46,7 @@ type IndexReader interface {
 }
 
 // NameShapeError is the answer of a lookup whose name has no shape the format reads (remote-curation.md R-CUR-029, Q-CUR-276):
-// 400 validation_failed on the field /name, whose detail names the shapes the lookup takes with an example of each. A well-formed name the
+// 422 validation_failed on the field /name, whose detail names the shapes the lookup takes with an example of each. A well-formed name the
 // upstream does not have stays a page that is not found (404 catalogue_not_found).
 func NameShapeError(detail string) error {
 	return errs.E(errs.Invalid, errs.CodeValidation, detail,

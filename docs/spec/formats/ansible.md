@@ -1932,7 +1932,8 @@ R-CUR-007), from the protocol research of 2026-11-23:
 |---|---|
 | Search | `upstream`: `GET <api root>v3/plugin/ansible/search/collection-versions/?keywords=&is_highest=true&limit=50&offset=` (pulp_ansible and Galaxy NG; the public Galaxy ranks the namespace, the name, the tags and the description); an upstream that answers it with `404` has `search: none` for the cache period. The UI search `_ui/v1/search/` answered `500` and is not used. The hint under the search field ([Q-CUR-166](../remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)) is `galaxy`, and `galaxyNoSearch` while the search is off |
 | Levels | `namespace` → collections: the namespaces `v3/namespaces/?limit=&offset=` (the public Galaxy counts 38,639, empty ones included) and a namespace's collections from the collection index with the filter `namespace` (the mirror's listing, R-ANS-021). A namespace whose first page lists nothing is unknown when `HEAD v3/namespaces/{name}/` answers 404; a name with a character outside `[a-z0-9_]` is not asked for, and the name with an underscore for a hyphen, the rest dropped, is suggested when the Galaxy has it (`netbox-community` → `netbox_community`, [Q-CUR-165](../remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it)) |
-| Lookup and versions | the collection document and its version list (`created_at`, `requires_ansible`, `marks`), read as R-ANS-017 reads them, without storing; the collection's `deprecated` and `download_count`; the tags (`metadata.tags`) and the signed state (a non-empty `signatures`) of its highest version, from that version's document, one request more. A name no collection holds is asked of the role API as `ansible-galaxy role install` asks it, and the role is answered as `role/<id>` ([Q-CUR-293](../remote-curation.md#q-cur-293--a-galaxy-role-is-found-by-its-name)); the lookup reads `ansible-galaxy` commands and the Galaxy's pages (R-CUR-029) |
+| Lookup and versions | the collection document and its version list (`created_at`, `requires_ansible`, `marks`), read as R-ANS-017 reads them, without storing; the collection's `deprecated` and `download_count`; the tags (`metadata.tags`) and the signed state (a non-empty `signatures`) of its highest version, from that version's document, one request more. A name no collection holds is asked of the role API as `ansible-galaxy role install` asks it, and the role is answered as `role/<id>` ([Q-CUR-293](../remote-curation.md#q-cur-293--a-galaxy-role-is-found-by-its-name)) with the display name `<owner>.<name>`
+  ([Q-ANS-169](#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id)), a lookup of `role/<id>` reading the role document `v1/roles/<id>/` for it; the lookup reads `ansible-galaxy` commands and the Galaxy's pages (R-CUR-029) |
 | What a hit tells | a hit of the search carries the collection's tags and the Galaxy's `is_signed` of its highest version; a collection of a namespace's listing carries the Galaxy's `download_count`. The keyword search answers no download count (recorded answer of 2026-11-24, verified again 2026-11-26), so a hit of the search shows none ([Q-ANS-129](#q-ans-129--the-upstreams-tags-downloads-and-signed-state-are-optional-members-of-every-formats-catalogue)) |
 | Sizes | `perVersion`: a version list carries no size; the version document does (`artifact.size`), one request per version, read when a version's row is opened |
 | Documentation ([R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) | the facts of the highest version from its version document, which the lookup reads already (`metadata.license` or `license_file`, `homepage`, `repository`, `issues`, `documentation`, `dependencies`), the collection's `deprecated` as a deprecation of it; the README of that version from its `docs-blob/` (`collection_readme.html`, the HTML the Galaxy rendered, sanitized as R-ANS-039 sanitizes it), read through as the fill reads the document (the address the remote derives from the API root, R-ANS-035): one request, bounded by the docs-blob's 16 MiB. A role's README is its content document's `readme_html` (`v1/roles/<id>/content/`, R-ANS-056), one request |
@@ -2252,7 +2253,7 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
 
 | Element | The Galaxy | Quader |
 |---|---|---|
-| Owner and name | `username` and `name` of the role document | The display name `<owner>.<name>` of the package `role/<id>` in the list, the search (which finds the owner and name), the title and the version's page; the page is addressed by `role/<id>` ([api-and-ui.md](../api-and-ui.md) Q-UI-1261) and says that the rules, the patterns and the grants see the role as `role/<id>` |
+| Owner and name | `username` and `name` of the role document | The display name `<owner>.<name>` of the package `role/<id>` in the list, the search (which finds the owner and name), the title, the version's page and the tab Upstream (Q-ANS-169); the page is addressed by `role/<id>` ([api-and-ui.md](../api-and-ui.md) Q-UI-1261) and says that the rules, the patterns and the grants see the role as `role/<id>` |
 | Delivery | — | A version the remote's rules do not deliver says so at the top of its page with the reason and the way to the tab Upstream, and offers no install command ([api-and-ui.md](../api-and-ui.md) Q-UI-1260, for every format) |
 | Description | `description` | The description of the package and of each version |
 | Install command | `ansible-galaxy role install <owner>.<name>` | The install snippets of the client setup for the role's package: `ansible-galaxy role install <owner>.<name>,<version>` and a `requirements.yml` with `roles:` (R-API-030, [Q-ANS-114](#q-ans-114--a-roles-install-snippets-are-its-own-and-name-it-by-its-display-name)); for a role whose owner and name the remote has not read, `<owner>.<name>` stands as the reader's to fill |
@@ -4210,7 +4211,7 @@ answered "not found" for a role.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The catalogue's lookup of `role/<id>` lists every version of the role's list whose archive is on a host of the repository's `extraHosts`, newest first by its date, and a download from the tab names the version's archive (chosen) | The rules' switch, ranges and downloads work for a role | The link of the refusal leads somewhere; one name for a role everywhere a rule is made | The tab shows `role/<id>`, not the owner and name ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)) |
+| (a) The catalogue's lookup of `role/<id>` lists every version of the role's list whose archive is on a host of the repository's `extraHosts`, newest first by its date, and a download from the tab names the version's archive (chosen) | The rules' switch, ranges and downloads work for a role | The link of the refusal leads somewhere; one name for a role everywhere a rule is made | The tab showed `role/<id>`, not the owner and name, until Q-ANS-169 ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)) |
 | (b) Roles stay out of the tab | Nothing | — | A role can be blocked by an API call only |
 
 **Choice:** (a). **Applied in the spec:** R-ANS-047, R-ANS-056.
@@ -4891,6 +4892,31 @@ was not read in the client's source here.
 `TestR_ANS_056_ACallerWhoReadsSomeRolesSearchesAndLooksUpThose`, `TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithTheMembersIdInIt`,
 `TestR_ANS_002_ClassifyAndCanonicalPaths` (unit, milliseconds, documents of a few hundred bytes), the kit's check 3,
 `TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`; integration `ansibleremote` (one more user, eight requests).
+
+### Q-ANS-169 · The tab Upstream names a role by its owner and name, and the rules keep its ID
+
+Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-POLISH) — selected from the options below; it stands until the
+owner objects. It revises the "Against" of [Q-ANS-115](#q-ans-115--a-role-is-looked-up-in-the-tab-upstream-by-the-name-the-rules-see)
+(a). **Built:** `DisplayName` of `discover.PackageInfo` ([catalogue.go](../../../internal/mirror/discover/catalogue.go)), `roleByID` and
+`roleByName` of [catalogue_roles.go](../../../internal/formats/ansible/catalogue_roles.go), `displayName` of the answer
+([upstream_catalogue_api.go](../../../internal/api/v1/upstream_catalogue_api.go)), the title of
+[remote-upstream.html](../../../web/src/app/features/repositories/upstream/remote-upstream.html).
+
+Context: measured on 2026-12-19 through the tab Upstream of a remote of the public Galaxy. `geerlingguy.docker`, the role's Galaxy page
+and `role/10923` all answered the package `role/10923`, titled so, with the description "The role geerlingguy.docker. Docker for Linux."
+or none. A collection (`community.general`) is already named `<namespace>.<name>`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The answer carries `displayName` `<owner>.<name>` beside `name` `role/<id>`; the tab titles the package by it and says in one line that the rules, the patterns and the permissions name it `role/<id>`; a lookup of `role/<id>` reads the role document `v1/roles/<id>/` once for it (chosen)** | A person reads the name they typed; the switch, a range and a download keep the name every rule and request decides by (H-856) | One request more for a lookup by id; `null` where the Galaxy does not answer the document |
+| (b) Name the package `<owner>.<name>` in the catalogue | One name on the tab | A rule written on the tab would name what no request is decided by: the patterns, the rules and the grants see `role/<id>` (Q-ANS-36) |
+| (c) Keep `role/<id>` as the title | Nothing to build | A person reads an id they never typed |
+
+**Choice:** (a). **Applied:** R-ANS-047, R-ANS-056, [remote-curation.md](../remote-curation.md) R-CUR-009 and Q-CUR-293, `UpstreamPackage`
+of [openapi.yaml](../../../api/openapi.yaml), [H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name).
+Tested by `TestR_CUR_007_ALookupOfARolesNameFindsTheRole`, `TestR_ANS_056_ARoleLookedUpByTheNameTheRulesSeeIsNamedAsAPersonKnowsIt`
+(unit, milliseconds, recorded Galaxy answers of 2 KB), `TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores`
+(unit, milliseconds) and the spec of the tab (`R-ANS-056 a role is titled by its owner and name`).
 
 ## What this does not cover
 

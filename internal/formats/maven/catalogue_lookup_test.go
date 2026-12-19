@@ -28,7 +28,7 @@ func (atBase) Document(context.Context, string, string) ([]byte, bool, error) { 
 func (atBase) Artifact(context.Context, string, int64) ([]byte, bool, error) { return nil, false, nil }
 
 // TestR_CUR_029_AMavenLookupTakesTheCoordinatesTheSitesShow: groupId:artifactId, the Gradle notation with its version, and on the Gradle
-// Plugin Portal a plugin's ID, read as its marker; anything else answers 400 validation_failed on /name. Each preset names its site's search,
+// Plugin Portal a plugin's ID, read as its marker; anything else answers 422 validation_failed on /name. Each preset names its site's search,
 // the portal the guide of plugins; a repository without a preset none.
 func TestR_CUR_029_AMavenLookupTakesTheCoordinatesTheSitesShow(t *testing.T) {
 	const central, portal = atBase("https://repo.maven.apache.org/maven2/"), atBase("https://plugins.gradle.org/m2/")
@@ -50,7 +50,7 @@ func TestR_CUR_029_AMavenLookupTakesTheCoordinatesTheSitesShow(t *testing.T) {
 		name string
 	}{{central, "commons-lang3"}, {central, "a:b:c:d"}, {central, "org.apache.commons:"}, {portal, "a:b:c:d"}} {
 		if _, _, err := lookupArtifact(c.u.Base(), c.name); !isNameError(err) {
-			t.Errorf("lookupArtifact(%s, %q) = %v, want 400 validation_failed on /name", c.u, c.name, err)
+			t.Errorf("lookupArtifact(%s, %q) = %v, want 422 validation_failed on /name", c.u, c.name, err)
 		}
 	}
 	for base, want := range map[atBase]struct {
@@ -101,7 +101,7 @@ func TestR_CUR_029_AMavenLookupReadsABuildFilesDependencyAndTheArtifactsPage(t *
 		}
 	}
 	if _, err := (remoteAdapter{}).ReadLookup(atBase(central).Base(), "slf4j-api"); !isNameError(err) {
-		t.Errorf("ReadLookup(slf4j-api) = %v, want 400 validation_failed on /name", err)
+		t.Errorf("ReadLookup(slf4j-api) = %v, want 422 validation_failed on /name", err)
 	}
 }
 

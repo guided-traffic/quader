@@ -25,7 +25,7 @@ func (atBase) Document(context.Context, string, string) ([]byte, bool, error) { 
 func (atBase) Artifact(context.Context, string, int64) ([]byte, bool, error) { return nil, false, nil }
 
 // TestR_CUR_029_AnOllamaLookupTakesTheNamesTheSitesShow: a library model by its name alone, a namespace's model, either with a tag, and
-// the name a preset's command writes with its host in front; anything else answers 400 validation_failed on /name. Each preset names its site.
+// the name a preset's command writes with its host in front; anything else answers 422 validation_failed on /name. Each preset names its site.
 func TestR_CUR_029_AnOllamaLookupTakesTheNamesTheSitesShow(t *testing.T) {
 	const ollama, hub = atBase("https://registry.ollama.ai/"), atBase("https://huggingface.co/")
 	for _, c := range []struct {
@@ -46,7 +46,7 @@ func TestR_CUR_029_AnOllamaLookupTakesTheNamesTheSitesShow(t *testing.T) {
 	for _, in := range []string{"llama 3.2", "a/b/c", "llama3.2:", "llama3.2:3b:x", ""} {
 		_, _, err := lookupModel(ollama, in)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/name" {
-			t.Errorf("lookupModel(%q) = %v, want 400 validation_failed on /name", in, err)
+			t.Errorf("lookupModel(%q) = %v, want 422 validation_failed on /name", in, err)
 		}
 	}
 	for base, want := range map[atBase][]discover.SiteSearch{

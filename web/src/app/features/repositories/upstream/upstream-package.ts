@@ -135,6 +135,11 @@ export class UpstreamPackageView {
   readonly asked = input(false);
   /** The name the repository stores, where the upstream's answer names it otherwise than it was looked up (gitlabhq/gitlab). */
   readonly resolved = output<string>();
+  /**
+   * The name a person knows the package by, where it differs from the one the repository stores (an Ansible role's `<owner>.<name>` for
+   * its package `role/<id>`, formats/ansible.md Q-ANS-169): the heading takes it. Said before `resolved`, for the stored name.
+   */
+  readonly titled = output<{ readonly name: string; readonly title: string }>();
 
   protected readonly pkg = signal<UpstreamPackage | null>(null);
   protected readonly versions = signal<readonly UpstreamVersion[]>([]);
@@ -317,7 +322,7 @@ export class UpstreamPackageView {
     this.firstReadsStarted.delete(JSON.stringify([this.name(), level]));
     void this.startFirstRead(level);
   }
-  /** A name of no shape the lookup reads (400 validation_failed on /name, R-CUR-029): the shapes it takes, where the format names its guide. */
+  /** A name of no shape the lookup reads (422 validation_failed on /name, R-CUR-029): the shapes it takes, where the format names its guide. */
   protected readonly shapeRefused = computed(() => {
     const p = this.failure()?.problem;
     return !!this.guide() && p?.code === 'validation_failed' && (p.errors ?? []).some((e) => e.pointer === '/name');
@@ -433,6 +438,7 @@ export class UpstreamPackageView {
       this.shownFor.add(JSON.stringify([name, shownFilter])).add(JSON.stringify([page.name, shownFilter]));
       // A name looked up in another shape than the one the repository stores (a provider's gitlabhq/gitlab, a copied install command) is
       // named as stored, so that the acts below decide on the stored package (R-CUR-029, Q-CUR-286).
+      if (fresh && page.displayName) this.titled.emit({ name: page.name, title: page.displayName });
       if (fresh && page.name !== name) this.resolved.emit(page.name);
       this.versions.update((vs) => (fresh ? page.versions : [...vs, ...page.versions.filter((v) => !vs.some((x) => x.version === v.version))]));
       this.next.set(page.done ? null : page.nextCursor);

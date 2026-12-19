@@ -60,7 +60,7 @@ func TestR_CUR_029_ANuGetLookupReadsWhatTheGalleriesPagesOfferToCopy(t *testing.
 	for _, in := range []string{"dotnet add package", "Install-Module -Name", "Newtonsoft Json", `<PackageReference Version="1.0.0" />`, "@scope/x"} {
 		_, err := (remoteAdapter{}).ReadLookup(nil, in)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/name" {
-			t.Errorf("ReadLookup(%q) = %v, want 400 validation_failed on /name", in, err)
+			t.Errorf("ReadLookup(%q) = %v, want 422 validation_failed on /name", in, err)
 		}
 	}
 }

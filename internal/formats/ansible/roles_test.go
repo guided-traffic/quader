@@ -3,10 +3,12 @@ package ansible
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -279,21 +281,69 @@ func TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee(t *test
 
 // TestR_CUR_007_ALookupOfARolesNameFindsTheRole: Galaxy answers the version list of a collection it does not have empty; the name
 // ansible-galaxy installs a role by, <owner>.<name>, is then looked up through the role lookup and answers the role's package with its
-// versions, and says which role it is.
+// versions, named as a person knows the role, geerlingguy.docker, with the role's own description (Q-CUR-293, Q-ANS-169). The role
+// lookup the public Galaxy answered (testdata/roles); milliseconds, a few kilobytes.
 func TestR_CUR_007_ALookupOfARolesNameFindsTheRole(t *testing.T) {
 	u := &roleUpstream{hosts: []string{"github.com"}, docs: map[string]string{
 		VersionsDocumentPath("geerlingguy", "docker") + " " + offsetVariant(0): `{"meta":{"count":0},"links":{},"data":[]}`,
-		RoleLookupDocument + " owner=geerlingguy&name=docker":                  `{"count":1,"results":[{"id":16,"description":"Docker for Linux."}]}`,
-		"roles/16/versions.json page=1": `{"count":1,"next_link":null,"results":[
+		RoleLookupDocument + " owner=geerlingguy&name=docker":                  string(roleFixture(t, "lookup.json")),
+		"roles/10923/versions.json page=1": `{"count":1,"next_link":null,"results":[
 			{"name":"7.4.1","download_url":"https://github.com/a/b/archive/7.4.1.tar.gz","commit_date":"2026-01-01T00:00:00Z"}]}`,
 	}}
 	info, err := (remoteAdapter{f: New()}).Package(context.Background(), u, "geerlingguy.docker", discover.VersionsRequest{Limit: 10})
-	if err != nil || !info.Found || info.Name != "role/16" || len(info.Versions) != 1 || info.Description != "The role geerlingguy.docker. Docker for Linux." {
-		t.Fatalf("Package(geerlingguy.docker) = %+v, %v; want role/16 with 7.4.1", info, err)
+	if err != nil || !info.Found || info.Name != "role/10923" || info.DisplayName != "geerlingguy.docker" || len(info.Versions) != 1 ||
+		info.Description != "Docker for Linux." {
+		t.Fatalf("Package(geerlingguy.docker) = %+v, %v; want role/10923 named geerlingguy.docker with 7.4.1", info, err)
 	}
 	if info, err := (remoteAdapter{f: New()}).Package(context.Background(), u, "geerlingguy.absent", discover.VersionsRequest{Limit: 10}); err != nil || info.Found {
 		t.Errorf("Package(geerlingguy.absent) = %+v, %v; want not found", info, err)
 	}
+}
+
+// TestR_ANS_056_ARoleLookedUpByTheNameTheRulesSeeIsNamedAsAPersonKnowsIt: the package role/<id> a rule's refusal names reads the role's
+// document of the API v1 at the address the API root announces, one request, and answers the role named <owner>.<name> as the Galaxy
+// spells it, with its description (Q-ANS-169); a role document that does not answer leaves the versions without a display name, and
+// words that are no role's never become one. The role document the public Galaxy answered (testdata/roles/role.json); milliseconds,
+// a few kilobytes.
+func TestR_ANS_056_ARoleLookedUpByTheNameTheRulesSeeIsNamedAsAPersonKnowsIt(t *testing.T) {
+	const roleURL = "https://galaxy.ansible.com/api/v1/roles/10923/"
+	versions := `{"count":1,"next_link":null,"results":[
+		{"name":"8.0.1","download_url":"https://github.com/a/b/archive/8.0.1.tar.gz","commit_date":"2026-11-15T00:00:00Z"}]}`
+	upstream := func(role *discover.Response) *roleUpstream {
+		u := &roleUpstream{galaxy: galaxy{t: t, answers: map[string]discover.Response{}}, hosts: []string{"github.com"}, docs: map[string]string{
+			RootDocument + " " + documentVariant: string(recordedGalaxy(t, "gal-root.json")),
+			"roles/10923/versions.json page=1":   versions,
+		}}
+		if role != nil {
+			u.answers[roleURL] = *role
+		}
+		return u
+	}
+	read := func(t *testing.T, u *roleUpstream) discover.PackageInfo {
+		t.Helper()
+		info, err := (remoteAdapter{f: New()}).Package(context.Background(), u, "role/10923", discover.VersionsRequest{Limit: 10})
+		if err != nil || !info.Found || info.Name != "role/10923" || len(info.Versions) != 1 {
+			t.Fatalf("Package(role/10923) = %+v, %v", info, err)
+		}
+		return info
+	}
+	t.Run("R-ANS-056 the role document names it", func(t *testing.T) {
+		u := upstream(&discover.Response{Status: http.StatusOK, Body: roleFixture(t, "role.json")})
+		if info := read(t, u); info.DisplayName != "geerlingguy.docker" || info.Description != "Docker for Linux." || !slices.Equal(u.asked, []string{roleURL}) {
+			t.Errorf("display name %q, description %q, asked %v", info.DisplayName, info.Description, u.asked)
+		}
+	})
+	t.Run("R-ANS-056 no role document: the versions without a name", func(t *testing.T) {
+		if info := read(t, upstream(nil)); info.DisplayName != "" {
+			t.Errorf("display name %q, want none", info.DisplayName)
+		}
+	})
+	t.Run("R-ANS-056 words that are no role's are no name", func(t *testing.T) {
+		body := []byte(`{"id":10923,"username":"geerling guy","name":"<docker>","description":"x"}`)
+		if info := read(t, upstream(&discover.Response{Status: http.StatusOK, Body: body})); info.DisplayName != "" {
+			t.Errorf("display name %q, want none", info.DisplayName)
+		}
+	})
 }
 
 // TestR_CUR_029_AnAnsibleLookupReadsAnsibleGalaxyAndGalaxysPage: what Galaxy's pages and a README show to copy reads as the collection

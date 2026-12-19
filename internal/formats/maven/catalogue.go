@@ -73,7 +73,7 @@ const pluginMarkerSuffix = ".gradle.plugin"
 
 // lookupArtifact reads a name of the lookup in the shapes the upstream's site shows (R-CUR-029, Q-CUR-277): groupId:artifactId;
 // groupId:artifactId:version, the Gradle notation Maven Central and the Gradle Plugin Portal show, with its version; and on the Gradle
-// Plugin Portal a plugin's ID, read as its marker <id>:<id>.gradle.plugin. Any other shape answers 400 validation_failed on /name; an
+// Plugin Portal a plugin's ID, read as its marker <id>:<id>.gradle.plugin. Any other shape answers 422 validation_failed on /name; an
 // artifactId alone names no artifact, since its groupId is part of its address.
 func lookupArtifact(base *url.URL, name string) (artifact, version string, err error) {
 	name = strings.TrimSpace(name)

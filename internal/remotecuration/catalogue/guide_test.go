@@ -27,7 +27,7 @@ func (*guideCatalogue) Package(context.Context, discover.Upstream, string, disco
 
 // TestR_CUR_029_TheEngineOffersASiteOnlyWhereThereIsNoSearchAndPassesAShapeError: the capabilities keep a guide of the list and the
 // https searches of a site where the upstream answers no search, and drop an unknown guide, a site of another scheme and every site
-// beside a search; a lookup's 400 validation_failed on /name reaches the caller as it is, not as an upstream error. A fake format in process;
+// beside a search; a lookup's 422 validation_failed on /name reaches the caller as it is, not as an upstream error. A fake format in process;
 // microseconds, no data.
 func TestR_CUR_029_TheEngineOffersASiteOnlyWhereThereIsNoSearchAndPassesAShapeError(t *testing.T) {
 	ctx := context.Background()
@@ -53,8 +53,8 @@ func TestR_CUR_029_TheEngineOffersASiteOnlyWhereThereIsNoSearchAndPassesAShapeEr
 	}
 	l := &fakeLender{}
 	_, err = newEngine(t, cat, l, defaults(), time.Now).Package(ctx, tg, "gitlab", discover.VersionsRequest{})
-	if e, ok := errs.As(err); !ok || e.Kind != errs.Invalid || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/name" {
-		t.Errorf("a name of no shape answers %v, want 400 validation_failed on /name", err)
+	if e, ok := errs.As(err); !ok || e.Status() != 422 || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/name" {
+		t.Errorf("a name of no shape answers %v, want 422 validation_failed on /name", err)
 	}
 	if gets, _ := l.totals(); gets != 0 {
 		t.Errorf("a name of no shape sent %d requests", gets)

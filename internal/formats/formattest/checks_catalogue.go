@@ -27,7 +27,7 @@ import (
 // upstream serves READMEs (discover.Documented, R-CUR-028) answers the README of the version the lookup's About names within two reads
 // of the upstream (the README and the document that names its address), and the lookup's About names the case's licence. A repository
 // whose upstream answers no search names the guide of its names, and a site of the provider only as an https search of the list's kinds;
-// a case's Malformed name answers 400 validation_failed on /name without a read of the upstream, read first as the engine reads it where
+// a case's Malformed name answers 422 validation_failed on /name without a read of the upstream, read first as the engine reads it where
 // the catalogue is a discover.LookupReader, whose reading of Package answers Package (R-CUR-029, Q-CUR-286).
 const CheckCatalogue Check = 22
 
@@ -502,8 +502,8 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 		}
 		e, ok := errs.As(err)
 		switch {
-		case !ok || e.Code != errs.CodeValidation || len(e.Fields) == 0 || e.Fields[0].Pointer != "/name":
-			failf("Package %q, a name of no shape the lookup reads, answers %v, want 400 validation_failed on /name (R-CUR-029)", c.Malformed, err)
+		case !ok || e.Code != errs.CodeValidation || e.Status() != 422 || len(e.Fields) == 0 || e.Fields[0].Pointer != "/name":
+			failf("Package %q, a name of no shape the lookup reads, answers %v, want 422 validation_failed on /name (R-CUR-029)", c.Malformed, err)
 		case u.reads != reads:
 			failf("Package %q, a name of no shape the lookup reads, read the upstream", c.Malformed)
 		}

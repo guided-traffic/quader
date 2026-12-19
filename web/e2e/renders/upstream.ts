@@ -129,7 +129,7 @@ function npmVersions(name: string, level: Decision = notAllowed): Schema<'Upstre
 
 function npmPackage(name: string, over: Partial<Schema<'UpstreamPackage'>> = {}): Schema<'UpstreamPackage'> {
   return {
-    askedVersion: null,
+    askedVersion: null, displayName: null,
     name,
     description: 'An AI SDK provider for GitLab Duo and the GitLab language server',
     // Eight npm tags (Q-UI-1190, Q-UI-1191): five on the pre-release, one of them long, so its row shows three and "+2 more"; `latest`
@@ -540,7 +540,7 @@ export async function* upstreamRefusedWalk(p: Page): AsyncGenerator<string> {
 /** A reader's lookup of a package mode onlyAllowed does not deliver: its name and state, no version, nothing asked of the upstream. */
 function hiddenPackage(name: string): Schema<'UpstreamPackage'> {
   return {
-    askedVersion: null,
+    askedVersion: null, displayName: null,
     name, description: '', tags: {}, delivery: notAllowed, stored: 'none', request: null, versions: [], total: null, nextCursor: null,
     done: true, about: null, readme: false, note: 'notAllowed',
   };
@@ -553,7 +553,7 @@ function guardedPackage(name: string): Schema<'UpstreamPackage'> {
     version: '2.14.0', published: at(-60 * 24 * 40), size: 48213, unpackedSize: null, flags: [], platforms: [], digest: null, delivery: blocked, stored: 'whole', queued: null, request: null,
   };
   return {
-    askedVersion: null,
+    askedVersion: null, displayName: null,
     name, description: 'The billing service client of the customer portal', tags: { latest: '2.14.0' }, delivery: blocked, stored: 'partial',
     request: null, versions: [version], total: 1, nextCursor: null, done: true, about: null, readme: false, note: 'guarded',
   };
@@ -601,13 +601,18 @@ const ghcrCaps: Schema<'UpstreamCatalogue'> = {
   maySetRules: true,
 };
 
+/**
+ * The tags of an image: the newest and latest, one index, with a signature, an attestation and an SBOM attached, the one before with its
+ * signature alone; the tags named by their digests stand as those flags and no row of their own (formats/oci.md Q-OCI-353).
+ */
 function ociTags(): Schema<'UpstreamVersion'>[] {
+  const attached: Record<string, string[]> = { 'v2.4.0': ['signature', 'attestation', 'sbom'], 'v2.3.1': ['signature'], latest: ['signature', 'attestation', 'sbom'] };
   return ['v2.4.0', 'v2.3.1', 'v2.3.0', 'v2.2.3', 'latest'].map((version, i) => ({
     version,
     published: null,
     size: i === 4 ? null : 21_495_808 + i * 4096,
     unpackedSize: null,
-    flags: [],
+    flags: attached[version] ?? [],
     platforms: ['linux/amd64', 'linux/arm64', 'linux/arm/v7'],
     digest: `sha256:${'4f3c2a1b'.repeat(8)}`,
     delivery: allExceptBlocked,
@@ -626,7 +631,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, ghcrCaps));
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(packageUrl, (r) =>
-    answer<'UpstreamPackage'>(r, { askedVersion: null, name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true, note: null }),
+    answer<'UpstreamPackage'>(r, { askedVersion: null, displayName: null, name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true, note: null }),
   );
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
   await p.reload();
@@ -647,7 +652,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.unroute(packageUrl);
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
-      askedVersion: null,
+      askedVersion: null, displayName: null,
       name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: level, level, inherited: allExceptBlocked,
       versionRules: { allow: 0, block: 0 }, stored: 'partial', request: null, versions: ranged, total: 5, nextCursor: null, done: true, note: null,
     }),
@@ -713,7 +718,7 @@ export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string>
     const llama = (new URL(r.request().url()).searchParams.get('name') ?? '').endsWith('llama3.2');
     const versions = llama ? llamaTags() : [ollamaTag('cloud', { flags: ['cloud'], digest: `sha256:${'8699a086'.repeat(8)}` })];
     return answer<'UpstreamPackage'>(r, {
-      askedVersion: null, name: llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama ? 'partial' : 'none',
+      askedVersion: null, displayName: null, name: llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama ? 'partial' : 'none',
       request: null, versions, total: versions.length, nextCursor: null, done: true, note: null,
     });
   });
@@ -787,7 +792,7 @@ export async function* upstreamCopiedWalk(p: Page): AsyncGenerator<string> {
     const name = new URL(r.request().url()).searchParams.get('name') ?? '';
     return answer<'UpstreamPackage'>(r, {
       name: 'library/nginx',
-      askedVersion: name === 'library/nginx' ? null : '1.27',
+      askedVersion: name === 'library/nginx' ? null : '1.27', displayName: null,
       description: 'Official build of Nginx.',
       tags: {},
       delivery: allExceptBlocked,
@@ -850,7 +855,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: debHits(), total: 3, nextCursor: null, done: true, truncated: false, note: null, withheld: null }));
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
-      askedVersion: null,
+      askedVersion: null, displayName: null,
       name: 'libssl3t64',
       note: null,
       description: 'Secure Sockets Layer toolkit - shared libraries',
@@ -990,18 +995,18 @@ const terraformCaps = guideCaps('terraform', [
 export const upstreamGuideExpected = [
   ...upstreamExpected,
   {
-    match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/upstream\/package\?\S* answered (400|404)$/,
+    match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/upstream\/package\?\S* answered (404|422)$/,
     why: 'the walk answers a name of no shape and a name the upstream does not have to render their sentences',
   },
 ];
 
-/** A name of no shape, as the server answers it: 400 validation_failed on /name with the shapes in the detail (Q-CUR-276). */
+/** A name of no shape, as the server answers it: 422 validation_failed on /name with the shapes in the detail (Q-CUR-276). */
 function shapeRefusal(route: Route, detail: string): Promise<void> {
   return problem(route, {
     type: '/api/v1/problems/validation_failed',
     code: 'validation_failed',
     title: 'Validation failed',
-    status: 400,
+    status: 422,
     detail,
     errors: [{ pointer: '/name', code: 'validation_failed', detail }],
   });
@@ -1050,7 +1055,7 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
     if (name === 'gitlabhq/gitlab' || name === 'registry.terraform.io/gitlabhq/gitlab') {
       const versions = providerVersions();
       return answer<'UpstreamPackage'>(r, {
-        askedVersion: null,
+        askedVersion: null, displayName: null,
         name: 'registry.terraform.io/gitlabhq/gitlab',
         note: null,
         description: '',
@@ -1230,7 +1235,7 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
 /** curl as a lookup finds it once the index of stable is read: its versions of the suite. */
 function curlPackage(): Schema<'UpstreamPackage'> {
   return {
-    askedVersion: null,
+    askedVersion: null, displayName: null,
     name: 'curl',
     note: null,
     description: 'command line tool for transferring data with URL syntax',

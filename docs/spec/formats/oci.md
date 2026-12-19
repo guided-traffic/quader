@@ -1870,7 +1870,10 @@ search field, a code the screen says in its language ([Q-CUR-166](../remote-cura
   [Q-CUR-180](../remote-curation.md#q-cur-180--docker-hubs-and-quays-tags-are-listed-in-the-tag-order)): versions by the tag order, newest
   first, then the tags that are no version, newest first by the upstream's time (`last_updated`, `last_modified`) and else by their bytes.
   Docker Hub's and Quay's tags are read whole up to five pages of 100 and sorted; an image with more is listed from `tags/list` in the tag
-  order, without the API's facts. An attachment tag (R-SIG-024) is offered by no upstream (Q-OCI-268).
+  order, without the API's facts. A tag named by a digest (`sha256-<64 hex>` with `.sig`, `.att`, `.sbom`, any other suffix or none)
+  is offered by no upstream and counted in no total (Q-OCI-268, [Q-OCI-353](#q-oci-353--a-tag-named-by-a-digest-is-no-version-of-the-upstream-catalogue-and-shows-as-a-flag-of-the-version-it-belongs-to));
+  where Docker Hub's or Quay's API tells the digests, the version whose digest (on Docker Hub also a platform's) it names shows **Signature**,
+  **Attestation**, **SBOM** or **Attachment**.
 - **The version is the tag** (Q-CUR-10); its canon is the tag as given. A manifest by digest is delivered when the image is delivered with
   no version rule of it and no range of versions of its allow ([remote-curation.md](../remote-curation.md) R-CUR-026, Q-CUR-230), or when a delivered tag's stored
   document names the digest, directly or through a stored index (`oci_references`); otherwise it answers the refusal with the reason an
@@ -6438,6 +6441,39 @@ background: the fetch of an image's signatures stores manifests and layers, and 
 
 **Choice:** (a). **Applied:** R-OCI-022, [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-595's table, Q-REPO-616,
 Q-REPO-617.
+
+### Q-OCI-353 · A tag named by a digest is no version of the upstream catalogue and shows as a flag of the version it belongs to
+
+Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-POLISH) — selected from the options below; it stands until the
+owner objects. **Built:** `withoutDigestTags` of [catalogue_attachments.go](../../../internal/formats/oci/catalogue_attachments.go), the
+platforms' digests of `hubTags` in [catalogue.go](../../../internal/formats/oci/catalogue.go), the flag words of
+[upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts).
+
+Context: measured on 2026-12-19 through the tab Upstream of a Docker Hub remote. `bitnami/redis` answered 66 versions, 64 of them
+`sha256-<64 hex>.metadata`, the first rows of the list; on Docker Hub's own API the same image also carries `.sig` and `.att` tags of the
+image's digest and of a platform manifest's digest. Q-OCI-268 left out only the attachment tag of R-SIG-024 (`.sig`, `.att`, `.sbom` or
+none), whose grammar also decides what a push, the tags list and the signature checks do. `nginx`, `library/redis`, Quay's
+`coreos/etcd` and ghcr.io's `stefanprodan/podinfo` carry no such tag.
+
+```mermaid
+flowchart LR
+  T["the upstream's tags"] --> D{"named sha256-&lt;64 hex&gt;…?"}
+  D -- no --> V["a version"]
+  D -- yes --> X["left out of the list and the count"]
+  X --> F{"the API tells digests?<br/>(Docker Hub, Quay)"}
+  F -- "yes: a tag's digest<br/>or a platform's (Docker Hub)" --> B["a flag of that version:<br/>Signature · Attestation · SBOM · Attachment"]
+  F -- no --> N["nothing shown"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The catalogue leaves out every tag `sha256-<64 hex>` with any `.<suffix>` or none, from the list and the count; where the API tells each tag's digest and its platforms' digests, every tag of that digest gets a flag (`signature`, `attestation`, `sbom`, else `attachment`); the protocol's grammar stays (chosen)** | The list shows only what a person pulls; what is attached stays visible at the version it belongs to, without a hash (R-UI-283); a client's pull, the tags list and the stored listing are untouched | Two grammars: the catalogue's is wider than R-SIG-024's; the tags list path (more than five pages, ghcr.io, GitLab, a registry without a preset) shows no flag |
+| (b) Sort such tags last behind a disclosure "Attachments" | Nothing hidden | A person still scrolls past or opens hashes they cannot read; the count still counts them |
+| (c) Widen R-SIG-024's grammar to any suffix | One grammar | Changes what a push of such a tag records and what a remote lists (migration 00122, the SQL of Q-OCI-268), which this package keeps untouched |
+
+**Choice:** (a). **Applied:** R-OCI-038, the `flags` of `UpstreamVersion` in [openapi.yaml](../../../api/openapi.yaml). Tested by
+`TestR_OCI_038_ATagNamedByADigestIsAFlagOfItsTagNotAVersion` (unit, milliseconds, a cut Docker Hub answer of 2.7 KB) and the spec of the tab
+(`R-CUR-007 an image's tag carries what the upstream attaches to it as words`).
 
 ## What this does not cover
 

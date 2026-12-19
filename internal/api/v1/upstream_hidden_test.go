@@ -107,3 +107,56 @@ func TestR_CUR_009_ALookupHidesFromAReaderWhatTheSearchHides(t *testing.T) {
 		t.Errorf("R-CUR-009 the delivered package and the decider's lookup asked the upstream %d times, want 2", l.lent)
 	}
 }
+
+// storedAs is an upstream that stores every package under another name, as a Galaxy stores the role geerlingguy.docker as role/10923.
+type storedAs struct{ everyPackage }
+
+func (storedAs) Package(_ context.Context, _ discover.Upstream, name string, _ discover.VersionsRequest) (discover.PackageInfo, error) {
+	return discover.PackageInfo{Found: true, Name: "role/10923", DisplayName: name, Description: "upstream text", Versions: []discover.VersionFacts{{Version: "8.0.1"}}, Done: true}, nil
+}
+
+// TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores: a name typed as a person knows the package
+// (geerlingguy.docker) that the rules deliver, whose upstream answers it under the name the repository stores (role/10923, Q-CUR-293),
+// is decided again under that name: a reader in mode onlyAllowed is answered the hidden package under the name typed, with no version and
+// no word of the answer, when the rules do not deliver the stored name, and the package with its display name when they deliver both
+// (Q-ANS-169).
+// A fake format and engine in process; microseconds, no data.
+func TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores(t *testing.T) {
+	ctx := context.Background()
+	base := repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "galaxy"}, Class: repository.Remote, Format: "npm"}
+	eng, err := catalogue.New(catalogue.Options{
+		Catalogues: func(string) (discover.Catalogue, bool) { return storedAs{}, true },
+		Lender:     &countingLender{},
+		Settings:   func() catalogue.Settings { return catalogue.Settings{Timeout: time.Second} },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := func(t *testing.T, allowed ...string) map[string]any {
+		t.Helper()
+		var set []rules.Rule
+		for _, n := range allowed {
+			set = append(set, rules.Rule{Kind: rc.KindPackage, Name: n, Effect: rc.Allow})
+		}
+		repo, err := repository.WithRules(base, rc.OnlyAllowed, set, repository.DeliveryCanon(nil, "npm"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := &Server{}
+		s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng, Decider: setDecider{repo.Delivery()}}
+		c := catalogueCall{ctx: ctx, repo: repo, t: catalogue.Target{RepoID: 7, Repo: "it/galaxy", Format: "npm", Upstream: "https://registry.example/"}}
+		out, err := s.upstreamPackage(c, "geerlingguy.docker", discover.VersionsRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	out := lookup(t, "geerlingguy.docker")
+	if vs, _ := out["versions"].([]map[string]any); out["name"] != "geerlingguy.docker" || out["note"] != noteNotAllowed || len(vs) != 0 || out["displayName"] != nil {
+		t.Errorf("R-CUR-009 the stored name not delivered = %v, want the typed name hidden", out)
+	}
+	out = lookup(t, "geerlingguy.docker", "role/10923")
+	if vs, _ := out["versions"].([]map[string]any); out["name"] != "role/10923" || out["displayName"] != "geerlingguy.docker" || len(vs) != 1 {
+		t.Errorf("R-CUR-009 the stored name delivered = %v, want role/10923 named geerlingguy.docker with its version", out)
+	}
+}

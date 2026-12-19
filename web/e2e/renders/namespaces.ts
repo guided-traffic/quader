@@ -503,7 +503,7 @@ export async function answerGalaxy(page: Page): Promise<void> {
   );
   await page.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
-      askedVersion: null,
+      askedVersion: null, displayName: null,
       name: 'community.docker',
       description: 'Modules and plugins for working with Docker',
       tags: {},
@@ -540,4 +540,30 @@ export async function* galaxyUpstream(page: Page): AsyncGenerator<string> {
   await open(page, '?name=community.docker');
   await expect(page.locator(`${tab} [data-testid="upstream-popularity"]`).first()).toBeVisible();
   yield 'lookup';
+  // A role looked up by the name the rules see, as the refusal of a rule links it (R-ANS-056): the heading names it as a person knows it,
+  // geerlingguy.docker, and the line under it the Galaxy's number the rules, the patterns and the permissions take (Q-ANS-169).
+  await page.unroute(packageUrl);
+  await page.route(packageUrl, (r) =>
+    answer<'UpstreamPackage'>(r, {
+      askedVersion: null,
+      displayName: 'geerlingguy.docker',
+      name: 'role/10923',
+      description: 'Docker for Linux.',
+      tags: {},
+      delivery: delivered,
+      stored: 'none',
+      request: null,
+      level: delivered,
+      inherited: delivered,
+      versionRules: { allow: 0, block: 0 },
+      versions: ['8.0.1', '8.0.0', '7.9.0', '7.8.0'].map((version, i) => ({ ...galaxyVersions()[1]!, version, published: ago(4 + i * 30), platforms: [] })),
+      total: 82,
+      nextCursor: 'bW9yZQ',
+      done: false,
+      note: null,
+    }),
+  );
+  await open(page, '?name=role%2F10923');
+  await expect(page.locator(`${tab} [data-testid="upstream-rules-name"]`)).toBeVisible();
+  yield 'role';
 }

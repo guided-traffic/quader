@@ -88,7 +88,7 @@
          (Q-CUR-14); the refusal's link of R-CUR-004 lands here. -->
     <section class="lookup" aria-labelledby="upstream-lookup-title" data-testid="upstream-lookup">
       <div class="lookup-head">
-        <h2 id="upstream-lookup-title" class="lookup-title" translate="no">{{ name }}</h2>
+        <h2 id="upstream-lookup-title" class="lookup-title" translate="no">{{ lookupTitle() ?? name }}</h2>
         <button class="btn btn-tertiary on-line" type="button" (click)="clearLookup()" i18n="@@upstream.lookup.close">Close</button>
       </div>
       <quader-upstream-package
@@ -99,6 +99,7 @@
         [sites]="sites()"
         [guide]="guide()"
         [asked]="askedHere()"
+        (titled)="titles.set($event)"
         (resolved)="resolveName($event)"
       />
     </section>

@@ -8226,7 +8226,7 @@ ten forms; the PowerShell Gallery's page `Install-Module -Name Az -RequiredVersi
 
 **Choice:** (a). A version range (`[1.0,2.0)`, `1.*`, `$(Var)`) names no version: the lookup answers the ID's first page. `[1.0.0]` is the
 exact version 1.0.0. PowerShell's `-Name` is read as the name, not as a valued flag, and `NuGet\` before `Install-Package` is taken off,
-as the Package Manager Console reads it. A text of no shape (a command without an ID, an ID with a space) answers `400
+as the Package Manager Console reads it. A text of no shape (a command without an ID, an ID with a space) answers `422
 validation_failed` at `/name` with the sentence that names the forms. **Applied in the spec:** R-NUGET-035,
 [remote-curation.md](../remote-curation.md) R-CUR-029.
 

@@ -695,7 +695,7 @@ the mirror are package COMPOSER-5's).
 | `composer_metadata_host` | a `metadata-url` on a host neither the upstream's nor in the extra hosts | The repository's metadata is on <host>, which is not among the remote's hosts. Add it to the extra hosts. |
 
 - **The probe** (R-REPO-065): `HEAD` of an archive, "an archive of a package version".
-- **The catalogue** (R-CUR-007): `Lookup` by exact name (the package document), a name outside R-COMPOSER-003 refused `400
+- **The catalogue** (R-CUR-007): `Lookup` by exact name (the package document), a name outside R-COMPOSER-003 refused `422
   validation_failed` before any request; `Search` through the discovery document's `search` template (`%query%`, `%type%` empty; Packagist's
   on `packagist.org`, a catalogue host of the preset without a credential, Drupal's on its own host), the first 100 hits named by name and
   description, `results[]`, `total` and `next` [V-live]; an upstream without `search` searches `none` with the guide `composer` ("A package",

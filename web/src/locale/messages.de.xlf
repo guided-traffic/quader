@@ -57949,8 +57949,8 @@
     </unit>
     <unit id="upstream.level.root">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:115,117</note>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:117,120</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:116,118</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:118,121</note>
       </notes>
       <segment>
         <source>Upstream</source>
@@ -57959,7 +57959,7 @@
     </unit>
     <unit id="upstream.level.unread">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:141,142</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:142,143</note>
       </notes>
       <segment>
         <source>not read yet</source>
@@ -57968,9 +57968,9 @@
     </unit>
     <unit id="upstream.index.read">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:152,154</note>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:174,176</note>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:195,197</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:153,155</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:175,177</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:196,198</note>
       </notes>
       <segment>
         <source>Read the index</source>
@@ -57979,7 +57979,7 @@
     </unit>
     <unit id="upstream.level.open">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:164,165</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:165,166</note>
       </notes>
       <segment>
         <source>Open</source>
@@ -57988,7 +57988,7 @@
     </unit>
     <unit id="upstream.level.download">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:181,183</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:182,184</note>
       </notes>
       <segment>
         <source>Download this sub-section…</source>
@@ -57997,7 +57997,7 @@
     </unit>
     <unit id="upstream.search.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:235,239</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:236,240</note>
       </notes>
       <segment>
         <source>Clear the search</source>
@@ -58006,8 +58006,8 @@
     </unit>
     <unit id="upstream.cache.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:326,327</note>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:258,259</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:327,328</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:262,263</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -58016,8 +58016,8 @@
     </unit>
     <unit id="upstream.cache.not-stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:328,330</note>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:260,262</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:329,331</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:264,266</note>
       </notes>
       <segment>
         <source>Not stored</source>
@@ -58026,7 +58026,7 @@
     </unit>
     <unit id="upstream.start.search-image">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:350,352</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:351,353</note>
       </notes>
       <segment>
         <source>Search the upstream, or look an image up by its full name, to see its tags.</source>
@@ -58035,7 +58035,7 @@
     </unit>
     <unit id="upstream.start.lookup-image">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:352,354</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:353,355</note>
       </notes>
       <segment>
         <source>Look an image up by its full name to see its tags.</source>
@@ -58044,7 +58044,7 @@
     </unit>
     <unit id="upstream.start.search">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:355,357</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:356,358</note>
       </notes>
       <segment>
         <source>Search the upstream, or look a package up by its exact name, to see its versions.</source>
@@ -58053,7 +58053,7 @@
     </unit>
     <unit id="upstream.start.lookup">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:357,360</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:358,361</note>
       </notes>
       <segment>
         <source>Look a package up by its exact name to see its versions.</source>
@@ -58062,7 +58062,7 @@
     </unit>
     <unit id="upstream.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:362,364</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:363,365</note>
       </notes>
       <segment>
         <source>Reading what the upstream offers.</source>
@@ -58071,7 +58071,7 @@
     </unit>
     <unit id="upstream.results.caption">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:251</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:257</note>
       </notes>
       <segment>
         <source>Packages of the upstream that match the search</source>
@@ -58080,7 +58080,7 @@
     </unit>
     <unit id="upstream.level.caption">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:252</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:258</note>
       </notes>
       <segment>
         <source>Packages of the upstream at this level</source>
@@ -58089,7 +58089,7 @@
     </unit>
     <unit id="upstream.col.latest">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:256</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:262</note>
       </notes>
       <segment>
         <source>Latest</source>
@@ -58098,7 +58098,7 @@
     </unit>
     <unit id="upstream.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:257</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:263</note>
       </notes>
       <segment>
         <source>State</source>
@@ -58107,7 +58107,7 @@
     </unit>
     <unit id="upstream.col.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:258</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:264</note>
       </notes>
       <segment>
         <source>Cache</source>
@@ -58116,7 +58116,7 @@
     </unit>
     <unit id="upstream.index.read-level">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:504</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:510</note>
       </notes>
       <segment>
         <source>Read the index of <ph id="0" equiv="level" disp="levelName(this.childPath(child))"/></source>
@@ -58125,7 +58125,7 @@
     </unit>
     <unit id="upstream.index.reading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:546</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:552</note>
       </notes>
       <segment>
         <source>Reading the index of <ph id="0" equiv="level" disp="levelName(r.path)"/> from the upstream.</source>
@@ -58134,7 +58134,7 @@
     </unit>
     <unit id="upstream.index.current">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:551</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:557</note>
       </notes>
       <segment>
         <source>The index of <ph id="0" equiv="level" disp="levelName(r.path)"/> is up to date: Quader had read its index already.</source>
@@ -58143,7 +58143,7 @@
     </unit>
     <unit id="upstream.index.done">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:553</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:559</note>
       </notes>
       <segment>
         <source>The index of <ph id="0" equiv="level" disp="levelName(r.path)"/> is read, and the search finds its packages. Index files read anew: <ph id="1" equiv="read" disp="r.row.stored"/> of <ph id="2" equiv="files" disp="r.row.files"/>.</source>
@@ -58152,7 +58152,7 @@
     </unit>
     <unit id="upstream.index.failed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:557</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:563</note>
       </notes>
       <segment>
         <source>Reading the index of <ph id="0" equiv="level" disp="levelName(r.path)"/> failed.</source>
@@ -58161,7 +58161,7 @@
     </unit>
     <unit id="upstream.index.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:564</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:570</note>
       </notes>
       <segment>
         <source>The read of the index of <ph id="0" equiv="level" disp="levelName(r.path)"/> was cancelled.</source>
@@ -58170,7 +58170,7 @@
     </unit>
     <unit id="upstream.preview.title-section">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:571</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:577</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="section" disp="path.join(&apos; / &apos;)"/></source>
@@ -58179,7 +58179,7 @@
     </unit>
     <unit id="upstream.row.open">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:590</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:596</note>
       </notes>
       <segment>
         <source>Versions of <ph id="0" equiv="name" disp="h.name"/></source>
@@ -58188,7 +58188,7 @@
     </unit>
     <unit id="upstream.results.total-window">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:622</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:628</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="total" disp="groupedCount(p.total)"/> hits; the upstream shows at most the first <ph id="1" equiv="window" disp="groupedCount(window)"/></source>
@@ -58197,7 +58197,7 @@
     </unit>
     <unit id="upstream.results.total-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:624</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:630</note>
       </notes>
       <segment>
         <source>1 hit</source>
@@ -58206,7 +58206,7 @@
     </unit>
     <unit id="upstream.results.total">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:624</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:630</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="total" disp="groupedCount(p.total)"/> hits</source>
@@ -58215,7 +58215,7 @@
     </unit>
     <unit id="upstream.results.withheld-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:632</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:638</note>
       </notes>
       <segment>
         <source>1 hit is not allowed in this repository; look a package up by its exact name to ask for it.</source>
@@ -58224,7 +58224,7 @@
     </unit>
     <unit id="upstream.results.withheld">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:633</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:639</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> hits are not allowed in this repository; look a package up by its exact name to ask for it.</source>
@@ -58233,7 +58233,7 @@
     </unit>
     <unit id="upstream.results.guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:640</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:646</note>
       </notes>
       <segment>
         <source>The search was not sent to the upstream: a word of it names what this repository keeps away from its upstream.</source>
@@ -58242,7 +58242,7 @@
     </unit>
     <unit id="upstream.level.guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:641</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:647</note>
       </notes>
       <segment>
         <source>This level was not asked of the upstream: it names what this repository keeps away from its upstream. The list shows what the repository holds of it.</source>
@@ -58251,7 +58251,7 @@
     </unit>
     <unit id="upstream.results.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:646</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:652</note>
       </notes>
       <segment>
         <source>Searching the upstream for “<ph id="0" equiv="query" disp="this.q()"/>”.</source>
@@ -58260,7 +58260,7 @@
     </unit>
     <unit id="upstream.level.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:647</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:653</note>
       </notes>
       <segment>
         <source>Reading the upstream&apos;s packages at this level.</source>
@@ -58269,7 +58269,7 @@
     </unit>
     <unit id="upstream.results.empty-guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:654</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:660</note>
       </notes>
       <segment>
         <source>Nothing was searched.</source>
@@ -58278,7 +58278,7 @@
     </unit>
     <unit id="upstream.results.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:655</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:661</note>
       </notes>
       <segment>
         <source>No package of the upstream matches “<ph id="0" equiv="query" disp="this.q()"/>”.</source>
@@ -58287,7 +58287,7 @@
     </unit>
     <unit id="upstream.level.empty-guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:657</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:663</note>
       </notes>
       <segment>
         <source>This repository holds no package of this level.</source>
@@ -58296,7 +58296,7 @@
     </unit>
     <unit id="upstream.level.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:665</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:671</note>
       </notes>
       <segment>
         <source>This level lists no package.</source>
@@ -58305,7 +58305,7 @@
     </unit>
     <unit id="upstream.search.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:680</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:686</note>
       </notes>
       <segment>
         <source>Search the upstream</source>
@@ -58314,7 +58314,7 @@
     </unit>
     <unit id="upstream.search.label-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:682</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:688</note>
       </notes>
       <segment>
         <source>Search the index</source>
@@ -58323,7 +58323,7 @@
     </unit>
     <unit id="upstream.lookup.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:684</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:690</note>
       </notes>
       <segment>
         <source>Look up by name</source>
@@ -59303,9 +59303,18 @@
         <target>Ein Name dieser Form lässt sich nicht nachschlagen. Nachschlagen lassen sich:</target>
       </segment>
     </unit>
+    <unit id="upstream.package.rules-name">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:72,74</note>
+      </notes>
+      <segment>
+        <source>Delivery rules, patterns and permissions name it <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ p.name }}"/></pc>.</pc></source>
+        <target>Auslieferungsregeln, Muster und Berechtigungen nennen es <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ p.name }}"/></pc>.</pc></target>
+      </segment>
+    </unit>
     <unit id="upstream.package.download-every">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:82,84</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:86,88</note>
       </notes>
       <segment>
         <source>Download every version…</source>
@@ -59314,7 +59323,7 @@
     </unit>
     <unit id="upstream.package.request">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:100,103</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:104,107</note>
       </notes>
       <segment>
         <source>Request every version</source>
@@ -59323,8 +59332,8 @@
     </unit>
     <unit id="upstream.rule.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:115</note>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:242</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:119</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:246</note>
       </notes>
       <segment>
         <source>Rule:</source>
@@ -59333,7 +59342,7 @@
     </unit>
     <unit id="upstream.range.limit">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:131</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:135</note>
       </notes>
       <segment>
         <source>Limit versions…</source>
@@ -59342,7 +59351,7 @@
     </unit>
     <unit id="upstream.range.oci-latest">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:138,141</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:142,145</note>
       </notes>
       <segment>
         <source>docker pull without a tag asks for latest, which lies outside the range: switch latest on in its row.</source>
@@ -59351,7 +59360,7 @@
     </unit>
     <unit id="upstream.versions.filter-tags">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:160,162</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:164,166</note>
       </notes>
       <segment>
         <source>Filter versions and npm tags</source>
@@ -59360,7 +59369,7 @@
     </unit>
     <unit id="upstream.versions.filter">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:162,164</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:166,168</note>
       </notes>
       <segment>
         <source>Filter versions</source>
@@ -59369,7 +59378,7 @@
     </unit>
     <unit id="upstream.versions.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:176,177</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:180,181</note>
       </notes>
       <segment>
         <source>Reading the versions from the upstream.</source>
@@ -59378,7 +59387,7 @@
     </unit>
     <unit id="upstream.size.cloud">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:212,213</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:216,217</note>
       </notes>
       <segment>
         <source>Runs at the provider, nothing to download</source>
@@ -59387,7 +59396,7 @@
     </unit>
     <unit id="upstream.size.unpacked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:217,218</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:221,222</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ size(v.unpackedSize) }}"/> unpacked</source>
@@ -59396,7 +59405,7 @@
     </unit>
     <unit id="upstream.size.not-told-line">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:219,221</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:223,225</note>
       </notes>
       <segment>
         <source>Size not told</source>
@@ -59405,7 +59414,7 @@
     </unit>
     <unit id="upstream.act.request">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:235</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:239</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -59414,7 +59423,7 @@
     </unit>
     <unit id="upstream.cache.for-examination">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:256,257</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:260,261</note>
       </notes>
       <segment>
         <source>Stored for examination</source>
@@ -59423,7 +59432,7 @@
     </unit>
     <unit id="upstream.verdicts.open">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:269,270</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:273,274</note>
       </notes>
       <segment>
         <source>Open the version</source>
@@ -59432,7 +59441,7 @@
     </unit>
     <unit id="upstream.package.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.html:289,291</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:293,295</note>
       </notes>
       <segment>
         <source>Reading the package from the upstream.</source>
@@ -59441,7 +59450,7 @@
     </unit>
     <unit id="upstream.rule.own-line">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:169</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:174</note>
       </notes>
       <segment>
         <source>Rule: this version</source>
@@ -59450,7 +59459,7 @@
     </unit>
     <unit id="upstream.rule.package-range-line">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:174</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:179</note>
       </notes>
       <segment>
         <source>Rule: the package&apos;s range</source>
@@ -59459,7 +59468,7 @@
     </unit>
     <unit id="upstream.rule.package-line">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:175</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:180</note>
       </notes>
       <segment>
         <source>Rule: the package</source>
@@ -59468,7 +59477,7 @@
     </unit>
     <unit id="upstream.lookup.not-found">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:193</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:198</note>
       </notes>
       <segment>
         <source>The upstream has no package named <ph id="0" equiv="name" disp="this.name()"/>.</source>
@@ -59477,7 +59486,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how-deb">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:204</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:209</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository, or with Read the index beside a suite once this package is closed.</source>
@@ -59486,7 +59495,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.how">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:205</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:210</note>
       </notes>
       <segment>
         <source>An index is read when a client installs through this repository.</source>
@@ -59495,7 +59504,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.read">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:208</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:213</note>
       </notes>
       <segment>
         <source>None of the package indexes Quader has read of this upstream lists <ph id="0" equiv="name" disp="name"/>. The upstream does not look names up, so it may list it in an index no one has read yet.</source>
@@ -59504,7 +59513,7 @@
     </unit>
     <unit id="upstream.lookup.not-indexed.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:209</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:214</note>
       </notes>
       <segment>
         <source>Quader has not read a package index of this upstream yet. The upstream does not look names up, so <ph id="0" equiv="name" disp="name"/> is found once an index that lists it is read.</source>
@@ -59513,7 +59522,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.start-top">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:235</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:240</note>
       </notes>
       <segment>
         <source>Read the upstream&apos;s package index</source>
@@ -59522,7 +59531,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.start">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:236</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:241</note>
       </notes>
       <segment>
         <source>Read the package index of <ph id="0" equiv="level" disp="level"/></source>
@@ -59531,7 +59540,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.reading-top">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:250</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:255</note>
       </notes>
       <segment>
         <source>Reading the upstream&apos;s package index. It is read once; later lookups answer from it.</source>
@@ -59540,7 +59549,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.reading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:251</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:256</note>
       </notes>
       <segment>
         <source>Reading the package index of <ph id="0" equiv="level" disp="level"/> from the upstream. It is read once; later lookups answer from it.</source>
@@ -59549,7 +59558,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.cancelled-top">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:262</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:267</note>
       </notes>
       <segment>
         <source>The read of the upstream&apos;s package index was cancelled.</source>
@@ -59558,7 +59567,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.cancelled">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:263</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:268</note>
       </notes>
       <segment>
         <source>The read of the package index of <ph id="0" equiv="level" disp="level"/> was cancelled.</source>
@@ -59567,7 +59576,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.failed-top">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:270</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:275</note>
       </notes>
       <segment>
         <source>Reading the upstream&apos;s package index failed.</source>
@@ -59576,7 +59585,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.failed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:271</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:276</note>
       </notes>
       <segment>
         <source>Reading the package index of <ph id="0" equiv="level" disp="level"/> failed.</source>
@@ -59585,7 +59594,7 @@
     </unit>
     <unit id="upstream.versions.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:326</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:331</note>
       </notes>
       <segment>
         <source>The upstream lists no version of this package.</source>
@@ -59594,7 +59603,7 @@
     </unit>
     <unit id="upstream.versions.empty-guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:328</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:333</note>
       </notes>
       <segment>
         <source>This repository holds no version of this package.</source>
@@ -59603,7 +59612,7 @@
     </unit>
     <unit id="upstream.versions.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:331</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:336</note>
       </notes>
       <segment>
         <source>No version matches.</source>
@@ -59612,7 +59621,7 @@
     </unit>
     <unit id="upstream.col.delivery">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:339</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:344</note>
       </notes>
       <segment>
         <source>Delivery</source>
@@ -59621,7 +59630,7 @@
     </unit>
     <unit id="upstream.col.cache">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:340</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:345</note>
       </notes>
       <segment>
         <source>Cache</source>
@@ -59630,7 +59639,7 @@
     </unit>
     <unit id="upstream.versions.showing">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:502</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:508</note>
       </notes>
       <segment>
         <source>Showing <ph id="0" equiv="shown" disp="groupedCount(n)"/> of <ph id="1" equiv="total" disp="groupedCount(p.total)"/></source>
@@ -59639,7 +59648,7 @@
     </unit>
     <unit id="upstream.act.download">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:540</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:546</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -59648,7 +59657,7 @@
     </unit>
     <unit id="upstream.act.examine">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:542</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:548</note>
       </notes>
       <segment>
         <source>Download for examination</source>
@@ -59657,7 +59666,7 @@
     </unit>
     <unit id="upstream.act.discard">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:544</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:550</note>
       </notes>
       <segment>
         <source>Discard</source>
@@ -59666,7 +59675,7 @@
     </unit>
     <unit id="upstream.rule.this-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:594</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:600</note>
       </notes>
       <segment>
         <source>Rule: this package</source>
@@ -59675,7 +59684,7 @@
     </unit>
     <unit id="upstream.preview.title-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:606</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:612</note>
       </notes>
       <segment>
         <source>Every version of <ph id="0" equiv="name" disp="name"/></source>
@@ -59684,7 +59693,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.done-top">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:682</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:688</note>
       </notes>
       <segment>
         <source>Quader has read the upstream&apos;s package index for this lookup.</source>
@@ -59693,7 +59702,7 @@
     </unit>
     <unit id="upstream.lookup.first-read.done">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:683</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:689</note>
       </notes>
       <segment>
         <source>Quader has read the package index of <ph id="0" equiv="level" disp="name"/> for this lookup.</source>
@@ -59702,7 +59711,7 @@
     </unit>
     <unit id="upstream.package.note.guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:694</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:700</note>
       </notes>
       <segment>
         <source>This name was not looked up at the upstream, because this repository keeps it away from its upstream. The versions are those the repository holds.</source>
@@ -59711,7 +59720,7 @@
     </unit>
     <unit id="upstream.package.note.not-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:696</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:702</note>
       </notes>
       <segment>
         <source>This package is not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.</source>
@@ -60191,8 +60200,8 @@
         <note category="location">src/app/features/repositories/upstream/upstream-words.ts:204</note>
       </notes>
       <segment>
-        <source>This upstream offers no search; enter a package&apos;s exact name.</source>
-        <target>Dieser Upstream bietet keine Suche; geben Sie den genauen Namen eines Pakets ein.</target>
+        <source>This upstream offers no search; enter a package&apos;s exact name, or paste its install command or the address of its page.</source>
+        <target>Dieser Upstream bietet keine Suche; geben Sie den genauen Namen eines Pakets ein oder fügen Sie seinen Installationsbefehl oder die Adresse seiner Seite ein.</target>
       </segment>
     </unit>
     <unit id="upstream.level.scope">
@@ -60456,9 +60465,45 @@
         <target>Cloud-Modell</target>
       </segment>
     </unit>
+    <unit id="upstream.flag.signature">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:306</note>
+      </notes>
+      <segment>
+        <source>Signature</source>
+        <target>Signatur</target>
+      </segment>
+    </unit>
+    <unit id="upstream.flag.attestation">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:308</note>
+      </notes>
+      <segment>
+        <source>Attestation</source>
+        <target>Attestierung</target>
+      </segment>
+    </unit>
+    <unit id="upstream.flag.sbom">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:310</note>
+      </notes>
+      <segment>
+        <source>SBOM</source>
+        <target>SBOM</target>
+      </segment>
+    </unit>
+    <unit id="upstream.flag.attachment">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:312</note>
+      </notes>
+      <segment>
+        <source>Attachment</source>
+        <target>Anhang</target>
+      </segment>
+    </unit>
     <unit id="upstream.verdict.none-known">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:315</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:325</note>
       </notes>
       <segment>
         <source>No known vulnerability</source>
@@ -60467,7 +60512,7 @@
     </unit>
     <unit id="upstream.verdict.malicious">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:319</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:329</note>
       </notes>
       <segment>
         <source>Known as malicious</source>
@@ -60476,7 +60521,7 @@
     </unit>
     <unit id="upstream.verdict.triage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:321</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:331</note>
       </notes>
       <segment>
         <source>Blocked in triage</source>
@@ -60485,7 +60530,7 @@
     </unit>
     <unit id="upstream.verdict.missing-data">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:323</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:333</note>
       </notes>
       <segment>
         <source>Vulnerability data incomplete</source>
@@ -60494,7 +60539,7 @@
     </unit>
     <unit id="upstream.verdict.blocked">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:325</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:335</note>
       </notes>
       <segment>
         <source>Blocked: vulnerability</source>
@@ -60503,7 +60548,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered.oci">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:346</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:356</note>
       </notes>
       <segment>
         <source>An image is analysed for vulnerabilities once its platforms are stored.</source>
@@ -60512,7 +60557,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:365</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:375</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are not analysed for vulnerabilities.</source>
@@ -60521,7 +60566,7 @@
     </unit>
     <unit id="upstream.token.huggingface">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:432</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:442</note>
       </notes>
       <segment>
         <source>Hub access token (optional)</source>
@@ -60530,7 +60575,7 @@
     </unit>
     <unit id="upstream.token.huggingface.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:433</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:443</note>
       </notes>
       <segment>
         <source>For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see.</source>
@@ -60539,7 +60584,7 @@
     </unit>
     <unit id="upstream.state.offline-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:452</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:462</note>
       </notes>
       <segment>
         <source>The upstream is assumed offline until <ph id="0" equiv="time" disp="clockAfter(wait)"/>; Quader retries then.</source>
@@ -60548,7 +60593,7 @@
     </unit>
     <unit id="upstream.state.offline-retry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:453</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:463</note>
       </notes>
       <segment>
         <source>The upstream is busy with a client&apos;s fetch or assumed offline; try again in a moment.</source>
@@ -60557,7 +60602,7 @@
     </unit>
     <unit id="upstream.state.offline-mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:455</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:465</note>
       </notes>
       <segment>
         <source>This repository is in offline mode: it asks its upstream nothing.</source>
@@ -60566,7 +60611,7 @@
     </unit>
     <unit id="upstream.state.budget-wait">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:458</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:468</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in <ph id="0" equiv="seconds" disp="wait"/> s.</source>
@@ -60575,7 +60620,7 @@
     </unit>
     <unit id="upstream.state.budget">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:459</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:469</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in a minute.</source>
@@ -60584,7 +60629,7 @@
     </unit>
     <unit id="upstream.state.too-large-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:462</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:472</note>
       </notes>
       <segment>
         <source>This package&apos;s document is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -60593,7 +60638,7 @@
     </unit>
     <unit id="upstream.state.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:463</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:473</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -60602,7 +60647,7 @@
     </unit>
     <unit id="upstream.state.not-offered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:465</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:475</note>
       </notes>
       <segment>
         <source>The upstream of this repository does not answer this.</source>

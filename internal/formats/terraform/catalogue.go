@@ -20,7 +20,7 @@ import (
 //	terraform-aws-modules/vpc/aws            a module, read through the module registry protocol's version list
 //	registry.terraform.io/terraform-aws-modules/vpc/aws   a module's address with the upstream's host
 //
-// Any other shape answers 400 validation_failed on /name (formats.NameShapeError); a well-formed name the upstream does not have is not found.
+// Any other shape answers 422 validation_failed on /name (formats.NameShapeError); a well-formed name the upstream does not have is not found.
 
 // The searches of the registries' own sites (R-CUR-029): the Terraform Registry's take the text as q; OpenTofu's search lists providers
 // and modules and searches as one types, without a query in its address.

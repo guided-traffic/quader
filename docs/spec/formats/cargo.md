@@ -708,7 +708,7 @@ the mirror ([mirror.go](../../../internal/formats/cargo/mirror.go), Q-CARGO-53);
 
 - **The probe** (R-REPO-065): `HEAD` of `cargo.crate.get`, "a HEAD of a crate file".
 - **The catalogue** (R-CUR-007): `Lookup` by exact name (Q-CARGO-48: the crate's index file in the spelling asked, all `_` and all `-`), a
-  name of no crate's shape refused as `400 validation_failed` before any request. `Search` (Q-CARGO-51) where the upstream's
+  name of no crate's shape refused as `422 validation_failed` before any request. `Search` (Q-CARGO-51) where the upstream's
   `config.json` names an `api`: `GET <api>/api/v1/crates?q=&per_page=`, the Book's web API, within a window of the first 100 hits; a hit
   is named by its canonical name with its `max_version`, its description and its downloads; the hint `cargoSearch`. An upstream without
   an `api` searches `none` with the guide `cargo` ("A crate", `serde`); one whose `api` answers the search `404`, `405` or `501` is

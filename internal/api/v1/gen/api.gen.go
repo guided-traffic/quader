@@ -30242,7 +30242,11 @@ type UpstreamPackage struct {
 	// Delivery The decision of R-CUR-001 and what made it.
 	Delivery    DeliveryDecision `json:"delivery"`
 	Description string           `json:"description"`
-	Done        bool             `json:"done"`
+
+	// DisplayName The name a person knows the package by where it differs from `name`, which the screen shows as the package's title: an
+	// Ansible role's `<owner>.<name>` for its package `role/<id>` (formats/ansible.md Q-ANS-169). `null` where `name` is that name.
+	DisplayName *string `json:"displayName"`
+	Done        bool    `json:"done"`
 
 	// Downloads The downloads the upstream counts of the package, all versions (Galaxy's `download_count`), named apart from Quader's own
 	// count; absent where the answer does not carry it (Q-ANS-129).
@@ -30257,8 +30261,8 @@ type UpstreamPackage struct {
 	// Level The package level's decision, which the package's switch shows (R-CUR-024); only to whoever may set rules.
 	Level *DeliveryDecision `json:"level,omitempty"`
 
-	// Name The package's name as the repository stores it: the name the lookup's text holds, a copied install command or a page's
-	// address read as the name in it (R-CUR-029, Q-CUR-286).
+	// Name The package's name as the repository stores it, the one its rules, requests and downloads take: the name the lookup's text
+	// holds, a copied install command or a page's address read as the name in it (R-CUR-029, Q-CUR-286).
 	Name       string  `json:"name"`
 	NextCursor *string `json:"nextCursor"`
 
@@ -30829,7 +30833,10 @@ type UpstreamVersion struct {
 	Delivery DeliveryDecision `json:"delivery"`
 	Digest   *string          `json:"digest"`
 
-	// Flags deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to download).
+	// Flags deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to
+	// download); an image's attachments the upstream holds beside the tag, by the tag named by its digest: signature (cosign's
+	// `.sig`), attestation (`.att`), sbom (`.sbom`), attachment (the referrers tag or another suffix such as `.metadata`), where the
+	// upstream tells each tag's digest (formats/oci.md Q-OCI-353).
 	Flags []string `json:"flags"`
 
 	// Inherited The decision without the version's own rule, its package level's (R-CUR-024); only to whoever may set rules.

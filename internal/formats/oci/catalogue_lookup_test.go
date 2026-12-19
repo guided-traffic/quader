@@ -11,7 +11,7 @@ import (
 )
 
 // TestR_CUR_029_AnImageLookupTakesTheReferenceAPullCommandNames: an image's name, and a reference with the preset's or the upstream's
-// registry host in front and a tag or a digest behind, read as the name; anything else answers 400 validation_failed on /name. ghcr.io and
+// registry host in front and a tag or a digest behind, read as the name; anything else answers 422 validation_failed on /name. ghcr.io and
 // GitLab name their sites' searches and guides.
 func TestR_CUR_029_AnImageLookupTakesTheReferenceAPullCommandNames(t *testing.T) {
 	base := func(s string) *url.URL { u, _ := url.Parse(s); return u }
@@ -31,7 +31,7 @@ func TestR_CUR_029_AnImageLookupTakesTheReferenceAPullCommandNames(t *testing.T)
 	for _, in := range []string{"Gitlab Runner", "ghcr.io/", "a//b", ":latest"} {
 		_, err := lookupImage(base("https://ghcr.io/"), in)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/name" {
-			t.Errorf("lookupImage(%q) = %v, want 400 validation_failed on /name", in, err)
+			t.Errorf("lookupImage(%q) = %v, want 422 validation_failed on /name", in, err)
 		}
 	}
 	for b, want := range map[string]struct {

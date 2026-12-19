@@ -144,6 +144,12 @@ export class RemoteUpstream {
   );
   protected readonly q = computed(() => this.query().q.trim());
   protected readonly lookupName = computed(() => this.query().name.trim());
+  /** The name a person knows the looked-up package by, as its answer named it (an Ansible role's `<owner>.<name>`, Q-ANS-169). */
+  protected readonly titles = signal<{ readonly name: string; readonly title: string } | null>(null);
+  protected readonly lookupTitle = computed(() => {
+    const t = this.titles();
+    return t && t.name === this.lookupName() ? t.title : null;
+  });
   protected readonly level = computed(() => this.query().level);
   protected readonly namesOnly = computed(() => this.query().namesOnly);
   /** The text of the field: what the address holds until the person types. */

@@ -31,3 +31,11 @@ Answers of 2026-11-24, 08:23 local time, for the unknown levels of the fixture a
 | `quay-ns-guidedtraffic.json` | `GET https://quay.io/api/v1/repository?namespace=guidedtraffic&public=true` | 200, an empty list |
 | `quay-org-guidedtraffic.json`, `quay-user-guidedtraffic.json` | `GET https://quay.io/api/v1/organization/guidedtraffic` and `GET https://quay.io/api/v1/users/guidedtraffic` | 404 each; an organization's account answers 200 at the first (`quay-org-coreos.json`, `coreos`), a user's at the second, so both are asked |
 | `gl-project-absent.json` | `GET https://gitlab.com/api/v4/projects/guidedtraffic%2Fabsent/registry/repositories?page=1&per_page=10` | 404 `404 Project Not Found` |
+
+## Tags named by a digest (Q-OCI-353)
+
+For `TestR_OCI_038_ATagNamedByADigestIsAFlagOfItsTagNotAVersion` ([catalogue_test.go](../../catalogue_test.go)):
+
+| File | Request | Cut |
+|---|---|---|
+| `hub-tags-bitnami-redis.json` | `GET https://hub.docker.com/v2/namespaces/bitnami/repositories/redis/tags?page=1&page_size=100` on 2026-12-19 | `results` to nine rows (`latest`, `latest-metadata`, the `sha256-…` tags of their digests and of one platform's manifest, one `.metadata` tag of a digest no tag names), each to `name`, `full_size`, `last_updated`, `digest` and `images` with `architecture`, `os`, `variant`, `digest`; `count` and `next` as for one page |

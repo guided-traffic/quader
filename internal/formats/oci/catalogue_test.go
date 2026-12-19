@@ -295,3 +295,53 @@ func TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder(t *testing.T) {
 		}
 	})
 }
+
+// TestR_OCI_038_ATagNamedByADigestIsAFlagOfItsTagNotAVersion: a tag named by a digest (the referrers tag, cosign's .sig, .att and .sbom,
+// Bitnami's .metadata) is no version of the catalogue in any source and counts in no total; where the API tells each tag's digest, the
+// tags of the digest it names, or of the index whose platform manifest it names, carry what is attached as flags, and one whose digest
+// no tag has is dropped with nothing to show (Q-OCI-353). Docker Hub's answer for bitnami/redis of 2026-12-19, cut to nine of its 642
+// tags (testdata/catalogue), and a distribution tags list; milliseconds, a few kilobytes.
+func TestR_OCI_038_ATagNamedByADigestIsAFlagOfItsTagNotAVersion(t *testing.T) {
+	type row struct {
+		version string
+		flags   []string
+	}
+	rows := func(t *testing.T, c *canned) ([]row, int) {
+		t.Helper()
+		p, err := remoteAdapter{}.Package(context.Background(), c, "bitnami/redis", discover.VersionsRequest{Limit: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []row
+		for _, v := range p.Versions {
+			got = append(got, row{v.Version, v.Flags})
+		}
+		return got, p.Total
+	}
+	t.Run("R-OCI-038 Docker Hub: the attachments are flags of the tags they name", func(t *testing.T) {
+		c := &canned{base: "https://registry-1.docker.io/", answers: map[string]discover.Response{
+			"https://hub.docker.com/v2/namespaces/bitnami/repositories/redis/tags?page=1&page_size=100": recorded(t, 200, "hub-tags-bitnami-redis.json"),
+		}}
+		got, total := rows(t, c)
+		want := []row{
+			{"latest-metadata", []string{flagSignature}},
+			{"latest", []string{flagSignature, flagAttestation, flagAttachment}},
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) || total != 2 {
+			t.Fatalf("got %v, total %d; want %v, total 2", got, total, want)
+		}
+	})
+	t.Run("R-OCI-038 a tags list: no digests, the attachments are left out and flag nothing", func(t *testing.T) {
+		const hexPart = "94663aefa4f26531c1f63dfe3d0ea175c45a6b70cd3d30323324a86d928532b0"
+		c := &canned{base: "https://registry.example/", answers: map[string]discover.Response{
+			"https://registry.example/v2/bitnami/redis/tags/list?n=1000": {Status: 200, Body: []byte(`{"name":"bitnami/redis","tags":["latest","sha256-` +
+				hexPart + `","sha256-` + hexPart + `.metadata","sha256-` + hexPart + `.sig","sha256-1.0","sha256-` + hexPart + `x"]}`)},
+		}}
+		got, total := rows(t, c)
+		want := []row{{"latest", nil}, {"sha256-1.0", nil}, {"sha256-" + hexPart + "x", nil}}
+		slices.SortFunc(got, func(a, b row) int { return strings.Compare(a.version, b.version) })
+		if fmt.Sprint(got) != fmt.Sprint(want) || total != 3 {
+			t.Fatalf("got %v, total %d; want %v, total 3", got, total, want)
+		}
+	})
+}

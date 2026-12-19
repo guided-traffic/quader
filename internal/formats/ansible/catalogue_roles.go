@@ -3,6 +3,7 @@ package ansible
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,7 +14,9 @@ import (
 
 // A role in the tab Upstream (R-ANS-056): the package "role/<id>" the refusal of a rule names (its "Ask for it at …upstream?name=role/16")
 // is looked up there as a collection is, with the versions of the role's version list, so a person sees which of them the rules
-// deliver and allows or blocks the role by the name the rules see. The keyword search and the namespaces stay the collections'.
+// deliver and allows or blocks the role by the name the rules see. The answer names the role as a person knows it, <owner>.<name>, in
+// its display name, whichever of the two names it was looked up by (Q-ANS-169). The keyword search and the namespaces stay the
+// collections'.
 
 // maxCatalogueRolePages bounds the pages of a role's version list the catalogue reads (50 versions a page).
 const maxCatalogueRolePages = 20
@@ -109,9 +112,59 @@ func roleIDOf(name string) string {
 	return id
 }
 
+// roleDisplayName is a role's name as ansible-galaxy installs it, <owner>.<name>, from the words of an upstream's role document; "" where
+// they are not a role's words (R-ANS-020), so nothing else of an answer becomes the name.
+func roleDisplayName(owner, name string) string {
+	if !roleWordOK(owner) || !roleWordOK(name) {
+		return ""
+	}
+	return owner + "." + name
+}
+
+// maxRoleDocumentBytes bounds the role document the catalogue reads: the Galaxy answered geerlingguy.docker's in 2,183 bytes.
+const maxRoleDocumentBytes = 1 << 20
+
+// roleDocument is what the catalogue reads of a role document of the API v1: its id, owner, name and description.
+type roleDocument struct {
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// roleByID reads the role document v1/roles/<id>/ for the name a person knows the role by and its description (Q-ANS-169): one request
+// beside the version list, at the address the remote derives from the API root (R-ANS-016) on the upstream's host. A role the upstream
+// does not answer, an upstream without the API v1 and a document that does not read leave both empty: the versions stand without them.
+func roleByID(ctx context.Context, u discover.Upstream, id string) (display, description string, err error) {
+	root, found, err := u.Document(ctx, RootDocument, documentVariant)
+	if err != nil || !found {
+		return "", "", err
+	}
+	d, err := parseDiscovery(root)
+	if err != nil || d.v1 == "" {
+		return "", "", nil //nolint:nilerr // an API root the remote cannot read leaves the role without its name, not the lookup failed
+	}
+	target, err := galaxyURL(u.Base(), d.v1, "", true, "roles", id)
+	if err != nil {
+		return "", "", err
+	}
+	resp, err := u.Get(ctx, target, "application/json", maxRoleDocumentBytes)
+	if err != nil || resp.Status != http.StatusOK {
+		return "", "", err
+	}
+	var r roleDocument
+	if err := json.Unmarshal(resp.Body, &r); err != nil {
+		return "", "", nil //nolint:nilerr // a role document that does not parse leaves the role without its name, not the lookup failed
+	}
+	if strconv.FormatInt(r.ID, 10) != id {
+		return "", "", nil
+	}
+	return roleDisplayName(r.Username, r.Name), strings.TrimSpace(r.Description), nil
+}
+
 // roleByName looks a role up by the name ansible-galaxy installs it by, <owner>.<name>, through the role lookup of the API v1 a client
 // asks (R-ANS-020): isRole is false where the upstream has no API v1 or no such role. The answer names the role by the package the
-// rules see, role/<id> (R-ANS-056), and says which role it is in its description.
+// rules see, role/<id> (R-ANS-056), and by its display name <owner>.<name> as the upstream spells it (Q-ANS-169).
 func roleByName(ctx context.Context, u discover.Upstream, full string, rq discover.VersionsRequest) (info discover.PackageInfo, isRole bool, err error) {
 	owner, name, ok := strings.Cut(full, ".")
 	if !ok || !roleWordOK(owner) || !roleWordOK(name) {
@@ -122,10 +175,7 @@ func roleByName(ctx context.Context, u discover.Upstream, full string, rq discov
 		return discover.PackageInfo{}, false, err
 	}
 	var page struct {
-		Results []struct {
-			ID          int64  `json:"id"`
-			Description string `json:"description"`
-		} `json:"results"`
+		Results []roleDocument `json:"results"`
 	}
 	if json.Unmarshal(doc, &page) != nil {
 		return discover.PackageInfo{}, false, invalidDocument("a role lookup", "it is not a JSON object")
@@ -139,7 +189,10 @@ func roleByName(ctx context.Context, u discover.Upstream, full string, rq discov
 		if err != nil || !info.Found {
 			return discover.PackageInfo{}, false, err
 		}
-		info.Description = strings.TrimSpace("The role " + owner + "." + name + ". " + r.Description)
+		info.DisplayName, info.Description = roleDisplayName(r.Username, r.Name), strings.TrimSpace(r.Description)
+		if info.DisplayName == "" {
+			info.DisplayName = owner + "." + name
+		}
 		return info, true, nil
 	}
 	return discover.PackageInfo{}, false, nil

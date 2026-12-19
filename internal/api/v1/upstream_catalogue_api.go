@@ -314,7 +314,9 @@ func (s *Server) GetUpstreamPackage(w http.ResponseWriter, r *http.Request, proj
 
 // upstreamPackage answers a lookup by exact name (R-CUR-009). What the search and the levels do not show the caller, its lookup does not
 // either: answered without asking the upstream, the same whether the upstream has the package or not (Q-CUR-280).
-// The text is read as the format reads a lookup (R-CUR-029, Q-CUR-286): what is hidden is decided of the name it holds.
+// The text is read as the format reads a lookup (R-CUR-029, Q-CUR-286): what is hidden is decided of the name it holds, and again of the
+// name the upstream's answer stores the package by where that is another (an Ansible role's role/<id> for its <owner>.<name>, Q-CUR-293):
+// a package the rules do not deliver under that name is answered as hidden under the name typed, which tells nothing of the answer.
 func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.VersionsRequest) (map[string]any, error) {
 	typed, err := s.o.UpstreamCatalogue.Engine.Read(c.t, text)
 	if err != nil {
@@ -326,6 +328,11 @@ func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.Versi
 	page, err := s.o.UpstreamCatalogue.Engine.Package(c.ctx, c.t, text, rq)
 	if err != nil {
 		return nil, err
+	}
+	if page.Name != typed.Name {
+		if d, hide := s.hidden(c, page.Name); hide {
+			return s.hiddenPackage(c, typed.Name, d)
+		}
 	}
 	return s.packageRow(c, page)
 }
@@ -485,7 +492,7 @@ func (s *Server) hiddenPackage(c catalogueCall, name string, d rc.Decision) (map
 	}
 	return map[string]any{
 		"name": name, "description": "", "tags": map[string]string{}, "delivery": toDeliveryDecision(d, c.repo.Delivery().Mode()),
-		"stored": st, "request": requestRow(opened[name]), "versions": []map[string]any{}, "total": nil, "nextCursor": nil, "done": true,
+		"displayName": nil, "stored": st, "request": requestRow(opened[name]), "versions": []map[string]any{}, "total": nil, "nextCursor": nil, "done": true,
 		"about": nil, "readme": false, "note": noteNotAllowed, "askedVersion": nil,
 	}, nil
 }
@@ -564,7 +571,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 		tags = map[string]string{}
 	}
 	out := map[string]any{
-		"name": name, "description": info.Description, "tags": tags,
+		"name": name, "displayName": nullString(info.DisplayName), "description": info.Description, "tags": tags,
 		"delivery": toDeliveryDecision(s.catalogueDecider().Package(c.ctx, repoID, name), mode), "stored": pst,
 		"request": requestRow(openOf(open, "")), "versions": rows, "total": nullTotal(info.Total),
 		"nextCursor": catalogueCursor(info.Cursor, info.Done), "done": info.Done,

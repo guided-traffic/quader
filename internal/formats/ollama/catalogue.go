@@ -104,7 +104,7 @@ func siteHosts(preset string) []string {
 
 // lookupModel reads a name of the lookup in the shapes the upstream's site shows (R-CUR-029, Q-CUR-277): <namespace>/<model>; a model of
 // Ollama's library by its name alone (llama3.2 is library/llama3.2); either with a tag after a colon, which the lookup asks for; and
-// with the host the preset's command names in front (ollama run hf.co/<user>/<repo>:<tag>). Any other shape answers 400 validation_failed on
+// with the host the preset's command names in front (ollama run hf.co/<user>/<repo>:<tag>). Any other shape answers 422 validation_failed on
 // /name.
 func lookupModel(u discover.Upstream, name string) (n, tag string, err error) {
 	name = strings.TrimSpace(name)

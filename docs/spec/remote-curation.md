@@ -837,7 +837,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 | `upstream` | the capabilities (R-CUR-007, with `guide` and `sites` of R-CUR-029) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
 | `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note: guarded` where the guard withheld the level (R-CUR-008) |
-| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `404 catalogue_not_indexed` with `indexesRead` when no index Quader read of an upstream that looks no name up lists it ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)), and while none is read `index`, the level a first read of the index takes ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)); `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)); `name` may be a copied command or a page's address, read as the package it names, and `askedVersion` is the version it named, which filters a first page asked without `filter` or `cursor` ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)) |
+| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `name` is the name the rules, the requests and the downloads use, `displayName` the name a person knows where it differs, else `null` (a Galaxy role's `<owner>.<name>` beside `role/<id>`, [Q-ANS-169](formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id)); `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `404 catalogue_not_indexed` with `indexesRead` when no index Quader read of an upstream that looks no name up lists it ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)), and while none is read `index`, the level a first read of the index takes ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)); `422 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)); `name` may be a copied command or a page's address, read as the package it names, and `askedVersion` is the version it named, which filters a first page asked without `filter` or `cursor` ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)) |
 | `upstream/readme?name=&version=` | the README of a version of the package, read through and not stored, rendered and sanitized, or why there is none (`none`, `unreachable` with the host, `limited` with `until`); asked after the wiki check, `404` for a reader who may not read the wiki; `400 catalogue_not_offered` for a format whose packages carry none ([R-CUR-028](#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) |
 | `upstream/vulnerabilities` (`POST`, `{"name", "versions": [≤ 50]}`) | the vulnerability verdict of each version that is not stored, computed as the miss gate computes it (`Evaluator.EvaluateMiss`, nothing written, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); a format the vulnerability scanning does not cover answers `"notCovered": true` (R-CUR-014) |
 
@@ -932,7 +932,7 @@ Priority: **P1** · Covers: RMT-027
     that NuGet's `1.0` and `1.0.0` meet) whose sort key has the class `Version`. A bound the format does not rank answers
     `422 invalid_version` at `/fromVersion` or `/toVersion`; a range that holds no version (`fromVersion` above `toVersion`, or equal to
     it while `toInclusive` is false) answers `422 validation_failed` at `/toVersion` with the field code `out_of_range` and a sentence; a
-    bound of a `version` or a `section` answers `400 validation_failed` at its pointer. The bounds are kept in their canonical form.
+    bound of a `version` or a `section` answers `422 validation_failed` at its pointer. The bounds are kept in their canonical form.
   - **A string that is no version of the format** (an OCI tag such as `latest` or `main`, the class `NotVersion` of the sort key) lies
     outside every range: with a bound set it is not part of the bulk, and the preview's `notVersions` says how many it left out. Without
     a bound nothing changes for them.
@@ -2426,7 +2426,7 @@ flowchart LR
   P[Person] -- opens --> S["Search on the provider's site<br/>(new tab, the field's text as query)"]
   S -- "copies the name, the install<br/>command or the page's address" --> F[Look up field]
   F -- text --> L{"format reads<br/>the shape?<br/>(Q-CUR-286)"}
-  L -- no --> V["400 validation_failed on /name<br/>screen lists the shapes"]
+  L -- no --> V["422 validation_failed on /name<br/>screen lists the shapes"]
   L -- "name, version" --> U{upstream has it?}
   U -- no --> N["404 catalogue_not_found<br/>screen offers the site again"]
   U -- "not in the indexes read" --> X["404 catalogue_not_indexed<br/>screen says how an index is read"]
@@ -2507,14 +2507,14 @@ flowchart LR
   | NuGet | `dotnet add package`, `dotnet package add`, `paket add`, `nuget install`, `[NuGet\]Install-Package`; PowerShell's `Install-Module`, `Install-PSResource`, `Save-Module` and their kin; `choco install`, `upgrade`, `info`, `download` | `nuget.org/packages/<id>[/<version>]`, `powershellgallery.com/packages/…`, `community.chocolatey.org/packages/…`, each gallery's `api/v2/package/…`; a `PackageReference`, `PackageVersion` or `packages.config` line, `#r "nuget: …"`, `#:package <id>@<version>`, Cake's `#addin`/`#tool nuget:?package=…` |
 
 - **Not found and no shape** ([Q-CUR-276](#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request)): a name of
-  no shape the format reads answers `400 validation_failed` with the field error `/name`, whose detail names the shapes with an example
+  no shape the format reads answers `422 validation_failed` with the field error `/name`, whose detail names the shapes with an example
   (`formats.NameShapeError`), before a request reaches the upstream and without a count of the catalogue's metric. A well-formed name
   the upstream does not have stays `404 catalogue_not_found`; a name a format answers from the indexes it read (Debian, RPM, apk) and
   none lists answers `404 catalogue_not_indexed` with `indexesRead`
   ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)). The screen says the first as "The lookup
   does not read this name. It takes:" with the guide's shapes, the second as "The upstream has no package named …" with the site's
   links, the third as what Quader read and how an index is read ([api-and-ui.md](api-and-ui.md) Q-UI-2389). A request's check of its
-  subject (R-CUR-015) and a bulk's expansion (R-CUR-010) take the package's name, not a copied text, and pass a `400` on.
+  subject (R-CUR-015) and a bulk's expansion (R-CUR-010) take the package's name, not a copied text, and pass a `422` on.
 - **The screen** (R-CUR-018): where the capability is `none`, the sentence under the field is followed by one link per site ("Search
   providers on registry.terraform.io"), opened in a new tab (`rel="nofollow noopener noreferrer"`) with the field's text in the site's parameter;
   below the field the disclosure **How to find a package's name**, closed by default, holds the guide's steps and shapes.
@@ -2523,7 +2523,7 @@ Acceptance criteria:
 
 - Unit (kit check 22, `internal/formats/formattest`, milliseconds per format, no data beyond the case's name): the caps name a guide of
   the list wherever the search is `none`, no site beside a search and only sites `discover.ValidSiteSearch` accepts; a case's
-  `Malformed` name answers `400 validation_failed` on `/name` without a read of the upstream (Terraform, Go, Maven, PyPI, Ollama, OCI's GitLab
+  `Malformed` name answers `422 validation_failed` on `/name` without a read of the upstream (Terraform, Go, Maven, PyPI, Ollama, OCI's GitLab
   case).
 - Unit (one per format, microseconds to milliseconds, canned documents of bytes): Terraform's name forms, a module's versions and the
   probe of a module by the archive its source is stored as, each registry's sites
@@ -2534,7 +2534,7 @@ Acceptance criteria:
   (`TestR_CUR_029_AnImageLookupTakesTheReferenceAPullCommandNames`); PyPI's requirement
   (`TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows`); Go's site (`TestR_CUR_029_TheGoModuleMirrorNamesPkgGoDev`).
 - Unit (`internal/remotecuration/catalogue`, `TestR_CUR_029_TheEngineOffersASiteOnlyWhereThereIsNoSearchAndPassesAShapeError`,
-  milliseconds): a site beside a search, an unsafe site and an unknown guide are dropped; a shape error passes as `400 validation_failed` and
+  milliseconds): a site beside a search, an unsafe site and an unknown guide are dropped; a shape error passes as `422 validation_failed` and
   counts no outcome.
 - Unit (`internal/remotecuration/catalogue`, `TestR_CUR_029_ASiteSearchCarriesNoTextWhereTheGuardCanProtectATerm`, microseconds): a site
   keeps its parameter where nothing can be protected and loses it where something can or the guard cannot be read.
@@ -2591,7 +2591,7 @@ Made in the same change as this page, each named in a decision block below or on
 - R-CUR-028 (2026-11-26, W-30 G2): the catalogue tables of R-NPM-049, R-NUGET-035, R-ANS-047 and R-DEB-036 gain the row
   Documentation and R-OCI-038 a paragraph; [api-and-ui.md](api-and-ui.md) records Q-UI-1340; ADR-291 in
   [decisions.md](../decisions.md); [architecture.md](architecture.md) R-ARCH-008 names `discover.Documented` and `formats.UnreachedHost`.
-- R-CUR-029 (2026-12-13): R-CUR-007 (`guide`, `sites`), R-CUR-009 (the answer `400 validation_failed`), R-CUR-018 (the links and the
+- R-CUR-029 (2026-12-13): R-CUR-007 (`guide`, `sites`), R-CUR-009 (the answer `422 validation_failed`), R-CUR-018 (the links and the
   disclosure); ADR-475 in [decisions.md](../decisions.md); [architecture.md](architecture.md) R-ARCH-008 names `formats.NameShapeError`;
   [terraform.md](formats/terraform.md) R-TF-016, [maven.md](formats/maven.md) R-MVN-015, [pypi.md](formats/pypi.md),
   [ollama.md](formats/ollama.md), [oci.md](formats/oci.md) R-OCI-038 and [go.md](formats/go.md) R-GO-013 name the forms their lookup takes;
@@ -3902,7 +3902,7 @@ word in the name, its Provides or its short description; a suite whose indexes a
 | `condaIndex` | Conda (ADR-694) | Search for a word of a package's name, for example numpy; Quader searches the indexes it has read. | Suchen Sie nach einem Wort aus dem Namen eines Pakets, z. B. numpy; Quader durchsucht die Indizes, die es gelesen hat. |
 | `cargoSearch` | Cargo, an upstream whose `config.json` names an `api` (ADR-701) | Search for a crate's name or a word of its description, for example serde. | Suchen Sie nach dem Namen eines Crates oder einem Wort aus seiner Beschreibung, z. B. serde. |
 | `rpmIndex` | RPM ([Q-RPM-60](formats/rpm.md#q-rpm-60--the-catalogue-is-the-parsed-rows-its-search-hint-is-rpms-own)) | Search for a word of a package's name, for example httpd; Quader searches the folders whose index it has read. | Suchen Sie nach einem Wort aus dem Namen eines Pakets, z. B. httpd; Quader durchsucht die Ordner, deren Index es gelesen hat. |
-| `noSearch` | an upstream without a search and without a hint of its own (the engine's fallback for a search turned off without one) | This upstream offers no search; enter a package's exact name. | Dieser Upstream bietet keine Suche; geben Sie den genauen Namen eines Pakets ein. |
+| `noSearch` | an upstream without a search and without a hint of its own (the engine's fallback for a search turned off without one) | This upstream offers no search; enter a package's exact name, or paste its install command or the address of its page. | Dieser Upstream bietet keine Suche; geben Sie den genauen Namen eines Pakets ein oder fügen Sie seinen Installationsbefehl oder die Adresse seiner Seite ein. |
 
 The upstream's own name (Docker Hub, ghcr.io, GitLab) is not translated. `searchHint` is null where a format names none or one the API
 does not know; the screen then shows no sentence. `levelsReason` and the detail of `400 catalogue_not_offered` stay English sentences
@@ -4318,7 +4318,7 @@ package's versions in that order, newest first (Q-CUR-180 for OCI).
 | (b) The format's own range syntax (`^5.0.0`, `[5.0,6.0)`) through the exposure adapter's `ValidateRange` and `InRange` | A text field per format | An npm user knows `^` | Five syntaxes, Debian and OCI have none, a person must learn the format's; the owner asked for "from" and "up to" |
 | (c) A range for a section's bulk too | Every package of a level bounded alike | One more use | A version means another thing in every package of a level; the preview of a section counts no versions to show what it takes |
 
-**Choice:** (a). A bound of a `version` or `section` download answers `400 validation_failed` at its pointer. **Rationale:** the order every
+**Choice:** (a). A bound of a `version` or `section` download answers `422 validation_failed` at its pointer. **Rationale:** the order every
 list of the format shows is the order the person reads the versions in, so "from 5.0.0" means what the list shows above 5.0.0. The
 development agent would revisit (c) if a level of many packages that share their versions (a Debian suite's source package) asks for it.
 **Applied in the spec:** R-CUR-010 (the members, the order), R-CUR-012 (the bulk's bounds), [api/openapi.yaml](../../api/openapi.yaml)
@@ -4883,7 +4883,7 @@ R-CUR-029, R-CUR-009. Recorded for the contract as
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The format's `Package` answers `formats.NameShapeError`: `400 validation_failed` with the field error `/name` and the shapes in the detail; the engine passes it on without a metric's outcome (chosen) | The shared validation answer | The screen tells a wrong form from a missing package; no request is spent on a name the upstream cannot have | One more answer of the lookup |
+| (a) The format's `Package` answers `formats.NameShapeError`: `422 validation_failed` with the field error `/name` and the shapes in the detail; the engine passes it on without a metric's outcome (chosen) | The shared validation answer | The screen tells a wrong form from a missing package; no request is spent on a name the upstream cannot have | One more answer of the lookup |
 | (b) `404 catalogue_not_found` for both | As before | Nothing new | The owner's complaint: the person cannot tell whether the form or the package is wrong |
 | (c) A code of its own (`catalogue_name_shape`) | A new code | Precise | `validation` with a field pointer is what every other wrong field answers (R-API-009) |
 
@@ -4959,6 +4959,12 @@ guard's answer never says the upstream lacks a name: a lookup nothing holds is t
 `404 catalogue_not_found` with a detail that says it was not looked up. **Applied in the spec:** R-CUR-002, R-CUR-005, R-CUR-008,
 R-CUR-009. Code: `pkg`, `stored` and `Readme` of [the engine](../../internal/remotecuration/catalogue/catalogue.go), `hidden` and
 `hiddenPackage` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go).
+
+**Amended on 2026-12-19** (package LOOKUP-POLISH): a lookup the format answers under another name than the one typed (a Galaxy role
+typed as `geerlingguy.docker`, stored as `role/10923`, Q-CUR-293) is checked again under the name the answer stores, so a reader in
+`onlyAllowed` sees no version of a package the rules do not deliver by that name
+(`TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores`, unit, milliseconds). The check before the lookup
+still sees only the name typed ([H-4268](#h-4268--a-reader-in-onlyallowed-finds-a-role-whose-allow-names-its-id-only-by-that-id)).
 
 ### Q-CUR-281 · The explicit act passes the guard, and the notes are codes
 
@@ -5222,7 +5228,9 @@ role's.
 | (a) A name no collection holds is asked of the role API by owner and name, and the role is answered with its versions under the name a remote stores a role by, `role/<id>`, its description naming `owner.name` (chosen) | The role's page and `ansible-galaxy role install` find it | Two requests more for a name that is neither |
 | (b) Leave roles to the role path `role/<id>` | — | Nobody knows a role's ID |
 
-**Choice:** (a). **Applied in the spec:** R-CUR-007; [formats/ansible.md](formats/ansible.md) R-ANS-047.
+**Choice:** (a). **Applied in the spec:** R-CUR-007; [formats/ansible.md](formats/ansible.md) R-ANS-047. Since
+[Q-ANS-169](formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id)
+the answer carries `owner.name` as its display name and the Galaxy's description as it is.
 
 ### Q-CUR-294 · A gated model is shown by its head where its refs are refused
 
@@ -6216,3 +6224,11 @@ NuGet feed whose template names another host, opened many times within the cache
 Component: the Ansible Galaxy catalogue (R-CUR-028). Subject: the catalogue's budget of bytes and the replica's memory. Live. The Galaxy
 serves the README of a version only inside its `docs-blob/`, which carries the documentation of every plugin (210 KiB for osism.sonic
 2.0.1, several MiB for the largest collections); it is read whole up to its 16 MiB bound, and only the README is kept.
+
+### H-4268 · A reader in `onlyAllowed` finds a role whose allow names its ID only by that ID
+
+Component: the lookup of the catalogue's API (R-CUR-009, Q-CUR-280, Q-ANS-169). Subject: a reader of a remote of the Galaxy in mode
+`onlyAllowed`. Live. The check before the lookup sees the name typed, and the engine is asked nothing for a name the rules do not deliver,
+so a role whose allow names `role/10923` answers `notAllowed` when the reader types `geerlingguy.docker` or pastes its Galaxy page; typed
+as `role/10923` it is found and titled `geerlingguy.docker`. Nothing is shown that the rules withhold. What makes it real: an allow written
+by a role's ID, which is the only way the rules name a role (H-856 of [ansible-remote.md](../security/ansible-remote.md)).

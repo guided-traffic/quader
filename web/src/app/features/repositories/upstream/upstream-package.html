@@ -53,7 +53,7 @@
     </div>
   }
 } @else if (shapeRefused()) {
-  <!-- A name of no shape the lookup reads (400 validation_failed on /name): the shapes it takes, each with an example. -->
+  <!-- A name of no shape the lookup reads (422 validation_failed on /name): the shapes it takes, each with an example. -->
   <div class="lookup-miss" role="status" data-testid="upstream-name-shape">
     <p i18n="@@upstream.lookup.shape">The lookup does not read this name. It takes:</p>
     <quader-upstream-name-shapes [guide]="guide()!" />
@@ -66,6 +66,10 @@
   <div class="package-head">
     @if (p.description && !inRow()) {
       <p class="package-description" translate="no">{{ p.description }}</p>
+    }
+    @if (p.displayName) {
+      <!-- A package shown by another name than the one the rules see (an Ansible role's role/<id>, Q-ANS-169): that name as a detail. -->
+      <p class="secondary rules-name" data-testid="upstream-rules-name" i18n="@@upstream.package.rules-name">Delivery rules, patterns and permissions name it <span class="with-stop"><code translate="no">{{ p.name }}</code>.</span></p>
     }
     <!-- What the upstream tells of the opened package (R-ANS-047): opened in a row, whose line shows the hit's tags and signed state,
          the downloads at the upstream alone, which a hit of a search does not carry. Its keywords are the chips of the facts below
@@ -169,7 +173,7 @@
     </div>
 
     <quader-data-table
-      [caption]="p.name"
+      [caption]="p.displayName ?? p.name"
       [columns]="columns()"
       [loaded]="true"
       [loading]="loading()"

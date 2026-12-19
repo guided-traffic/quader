@@ -11,7 +11,7 @@ import (
 )
 
 // TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows: a project's name, a requirement, an install command and the
-// project's page on pypi.org read as the project and the version they pin; anything else answers 400 validation_failed on /name.
+// project's page on pypi.org read as the project and the version they pin; anything else answers 422 validation_failed on /name.
 // pypi.org names its site's search, a private index none.
 func TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows(t *testing.T) {
 	for _, c := range []struct{ in, name, version string }{
@@ -37,7 +37,7 @@ func TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows(t *testi
 	for _, in := range []string{"six/1.17.0", "-six", "pip install", "==1.0", "https://example.com/project/six"} {
 		_, err := lookupProject(in)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/name" {
-			t.Errorf("lookupProject(%q) = %v, want 400 validation_failed on /name", in, err)
+			t.Errorf("lookupProject(%q) = %v, want 422 validation_failed on /name", in, err)
 		}
 	}
 	for base, want := range map[string][]discover.SiteSearch{

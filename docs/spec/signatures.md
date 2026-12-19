@@ -1226,7 +1226,9 @@ UI they appear in no tag or version list and in no count, but at the image.
   cache entries listed by the rules of R-OCI-036, which leave out an attachment tag by the same name rule, also once a client fetched it
   through the remote (cosign verify does) and in a mirror, which lists every tag it stores, the ones the signature fetch stores
   (R-SIG-026) among them; the upstream catalogue of [remote-curation.md](remote-curation.md) R-CUR-007 offers none of an upstream's
-  attachment tags as a version, so the Upstream tab, its preview and "download every version" never take a signature for a version.
+  attachment tags as a version, so the Upstream tab, its preview and "download every version" never take a signature for a version;
+  it shows them as a flag of the version they belong to and leaves out any other suffix after the digest as well
+  ([Q-OCI-353](formats/oci.md#q-oci-353--a-tag-named-by-a-digest-is-no-version-of-the-upstream-catalogue-and-shows-as-a-flag-of-the-version-it-belongs-to)).
 - **Not a version** (built: the commit hook of a local push, [hooks.go](../../internal/formats/oci/hooks.go); a remote's tags write no
   version rows) ([Q-SIG-32](#q-sig-32--an-attachment-tag-is-recognised-by-its-name-and-gets-no-version)): a tag whose name is
   `sha256-<64 hex>` or `sha256-<64 hex>.sig`, `.att` or `.sbom` gets no row of `package_versions` (its item is a `_tags/` item without a

@@ -5494,7 +5494,7 @@ export const screens: readonly Screen[] = [
   // The loads of R-UI-217 held open (loading.ts): a list's load in the table's place, the busy Search button, an opened row's line, a
   // dialog's line and a page's load, each with the spinner of the mark, in both languages; a held call is not waited for (`isHeld`).
   { id: 'loading-states', path: `${P}/repositories/npmjs/upstream`, kinds: ['power'], walk: loadingWalk, expected: upstreamExpected, de: ['power'], states: { list: { widths: [1440, 390] }, 'search-busy': { widths: [1440, 390] }, package: { widths: [1440, 390] }, preview: { widths: [1440, 390] }, page: { widths: [1440, 390] } } },
-  { id: 'repository-oci-upstream-lookup', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamLookupWalk, expected: upstreamExpected, tables: upstreamVersions },
+  { id: 'repository-oci-upstream-lookup', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamLookupWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // An Ollama remote's lookup by name (formats/ollama.md R-OLL-016): a cloud model, and a model whose tags ollama.com lists.
   // A Composer remote of Packagist (formats/composer.md R-COMPOSER-018, Q-COMPOSER-38): the guide, a pasted composer require found, a
   // package Packagist does not have, a vendor alone.

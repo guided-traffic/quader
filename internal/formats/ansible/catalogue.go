@@ -295,7 +295,13 @@ func (remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq disco
 // deprecated marks every version.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	if id := roleIDOf(name); id != "" {
-		return rolePackageInfo(ctx, u, id, rq) // a role, by the name the rules see (R-ANS-056)
+		// A role, by the name the rules see (R-ANS-056), named as a person knows it (Q-ANS-169).
+		info, err := rolePackageInfo(ctx, u, id, rq)
+		if err != nil || !info.Found {
+			return info, err
+		}
+		info.DisplayName, info.Description, err = roleByID(ctx, u, id)
+		return info, err
 	}
 	full := strings.ToLower(strings.TrimSpace(name))
 	ns, n, ok := collection.SplitName(full)

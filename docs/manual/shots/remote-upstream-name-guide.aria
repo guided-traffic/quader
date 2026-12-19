@@ -3,7 +3,7 @@
   - searchbox "Look up by name"
   - button "Look up"
   - paragraph:
-    - text: This upstream offers no search; enter a package's exact name. ·
+    - text: This upstream offers no search; enter a package's exact name, or paste its install command or the address of its page. ·
     - link "Search providers on registry.terraform.io (opens another site)":
       - /url: https://registry.terraform.io/search/providers
     - text: ·

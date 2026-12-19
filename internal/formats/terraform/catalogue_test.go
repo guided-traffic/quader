@@ -51,7 +51,7 @@ func registryDocs() map[string]string {
 
 // TestR_CUR_029_ATerraformLookupTakesTheNamesTheRegistryShows: a provider as <namespace>/<type> is completed with the upstream's host, its
 // origin address is read in any case, and a module is looked up through the module protocol's version list, also with the host in front;
-// every answer names the package the remote stores. A name of no shape, and one of another registry's host, answers 400 validation_failed on
+// every answer names the package the remote stores. A name of no shape, and one of another registry's host, answers 422 validation_failed on
 // /name without a read of the upstream; a well-formed name the upstream lacks is not found.
 func TestR_CUR_029_ATerraformLookupTakesTheNamesTheRegistryShows(t *testing.T) {
 	ctx := context.Background()
@@ -83,7 +83,7 @@ func TestR_CUR_029_ATerraformLookupTakesTheNamesTheRegistryShows(t *testing.T) {
 		before := u.reads
 		_, err := (remoteAdapter{}).Package(ctx, u, name, discover.VersionsRequest{Limit: 10})
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "/name" {
-			t.Errorf("Package(%q) = %v, want 400 validation_failed on /name", name, err)
+			t.Errorf("Package(%q) = %v, want 422 validation_failed on /name", name, err)
 		}
 		if u.reads != before {
 			t.Errorf("Package(%q) read the upstream before it refused the shape", name)

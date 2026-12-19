@@ -12792,7 +12792,7 @@ export interface paths {
          *     (R-CUR-008). The name is taken in the shapes the provider's site shows (R-CUR-029: a Terraform provider's `<namespace>/<type>`, a module's
          *     `<namespace>/<name>/<system>`), as an install command copied from the site or a README (`docker pull nginx`, `pip install requests`)
          *     and as the address of the package's page (Q-CUR-286); the answer's `name` is the one the repository stores, and a version the text
-         *     names filters the first page (`askedVersion`, Q-CUR-288). The guard and the mode decide of that name. `400 validation_failed` on
+         *     names filters the first page (`askedVersion`, Q-CUR-288). The guard and the mode decide of that name. `422 validation_failed` on
          *     the field `/name` for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found`
          *     when the upstream does not have a well-formed name; `404 catalogue_not_indexed` with `indexesRead` where the format answers
          *     from the indexes Quader has read of an upstream that looks no name up (Debian, RPM, apk) and none of them lists it (Q-CUR-287).
@@ -29787,7 +29787,12 @@ export interface components {
              * @description The unpacked files' size where the upstream tells only that (npm); never counted as a download's size.
              */
             unpackedSize: number | null;
-            /** @description deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to download). */
+            /**
+             * @description deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to
+             *     download); an image's attachments the upstream holds beside the tag, by the tag named by its digest: signature (cosign's
+             *     `.sig`), attestation (`.att`), sbom (`.sbom`), attachment (the referrers tag or another suffix such as `.metadata`), where the
+             *     upstream tells each tag's digest (formats/oci.md Q-OCI-353).
+             */
             flags: string[];
             /**
              * @description What the version is built for, in the format's words: an image's platforms (`linux/amd64`, `linux/arm/v7`), a Debian
@@ -29808,10 +29813,15 @@ export interface components {
         /** @description A package looked up by its exact name and one page of its versions (R-CUR-007, R-CUR-009). */
         UpstreamPackage: {
             /**
-             * @description The package's name as the repository stores it: the name the lookup's text holds, a copied install command or a page's
-             *     address read as the name in it (R-CUR-029, Q-CUR-286).
+             * @description The package's name as the repository stores it, the one its rules, requests and downloads take: the name the lookup's text
+             *     holds, a copied install command or a page's address read as the name in it (R-CUR-029, Q-CUR-286).
              */
             name: string;
+            /**
+             * @description The name a person knows the package by where it differs from `name`, which the screen shows as the package's title: an
+             *     Ansible role's `<owner>.<name>` for its package `role/<id>` (formats/ansible.md Q-ANS-169). `null` where `name` is that name.
+             */
+            displayName: string | null;
             /**
              * @description The version the lookup's text named beside the name (`nginx:1.27`, `pip install requests==2.32.3`, a page's address of one
              *     version): the versions answered are those it matches, as the filter `filter` matches them, and the screen shows it in the
@@ -56172,6 +56182,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "name": "left-pad",
+                     *       "displayName": null,
                      *       "description": "String left pad",
                      *       "tags": {
                      *         "latest": "1.3.0"
