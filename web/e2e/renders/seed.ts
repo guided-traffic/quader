@@ -1063,7 +1063,6 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedApk(ctx, otherProject, token);
   await seedConda(ctx, otherProject, token);
   await seedRubygems(ctx, otherProject, token);
-  await seedComposer(ctx, otherProject, token);
   await seedNugetOutsideLimits(ctx, token);
 }
 
