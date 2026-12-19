@@ -256,9 +256,9 @@ Tests: `TestR_VULN_038_*`, `TestR_VULN_039_*` in [grade_test.go](../../internal/
 image's end of life and OS); `TestR_VULN_020_R_VULN_039_PackageViews` in `test/integration/vulnapi` (the three operations with a
 covered and a not-covered repository); `TestR_VULN_038_AnImageAtTheEndOfLifeOfItsOSGradesCAtBest` and the grade D of
 `TestR_VULN_034_*` in `test/integration/vulnimage`; the UI's `grade-words.spec.ts` and `grade-components.spec.ts`. The waker of
-`vuln-grade`: `TestR_UI_094_AWriteWakesTheGradeJobOncePerCommitAndReplica` of
+`vuln-grade`: `TestR_UI_094_AWriteWakesTheGradeJobOncePerCommitAndReplica` and `TestR_UI_094_ACommitWithinTheDelayIsOwedAWakeAtItsEnd` of
 [wire_vuln_grades_test.go](../../internal/app/wire_vuln_grades_test.go) (unit: one wake-up per committed transaction, none after a rollback,
-one enqueue per replica within 5 s, a retry after a failed enqueue).
+one enqueue per replica within 5 s and one owed at their end, a retry after a failed enqueue).
 
 ### The end of life of a runtime (R-VULN-038, R-VULN-056)
 
@@ -331,7 +331,7 @@ each package row keeps the rank of its newest version's grade in its repository,
 flowchart LR
   W["write of a finding, an image scan,<br/>a version (statement triggers)"] --> D[("package_grade_due<br/>(repository, name)")]
   I["vuln-evaluate after an import,<br/>vuln-rescan"] -->|"every package of the<br/>scanned formats"| D
-  K["commit, removal, finding write<br/>(gradeWaker, at most every 5 s)"] -->|wake| J["vuln-grade"]
+  K["commit, removal, finding write<br/>(gradeWaker, at most every 5 s;<br/>a write within them at their end)"] -->|wake| J["vuln-grade"]
   D --> J
   J -->|"NewestOf + eachGrade,<br/>500 pairs a round"| P[("packages.grade_rank,<br/>grade_version")]
   P --> L["GET /packages?sort=-grade"]
@@ -341,7 +341,7 @@ flowchart LR
 |---|---|
 | [00194_package_grades.sql](../../internal/meta/postgres/migrations/00194_package_grades.sql) | `packages.grade_rank`, `grade_version`; `package_grade_due` (no unique key: a writer never waits for another); the statement triggers of `vuln_finding` (status, severity), `vuln_image_scan` (state, `os_eosl`) and `package_versions` |
 | [stored.go](../../internal/vuln/report/stored.go) | `RunGrades`, the job: reads the pairs in id order, the newest version of each row (`view.NewestOf` over `view.SystemScope`), its grade in its repository (`eachGrade`, the core `grades` folds), and writes rank and version and deletes the pairs in one transaction (`store.StoreGrades`); with the scanning off it stores no grade |
-| [wire_vuln_grades.go](../../internal/app/wire_vuln_grades.go) | `gradeWaker` (after the commit, at most once per replica every 5 s), `gradeHooks` (commit and removal), `gradesFollow` (the evaluation's and the triage's writes of findings), the kind `vuln-grade` (queue `default`, coalesce; wakes itself while pairs are left), `markDue` after every `vuln-evaluate` and `vuln-rescan` |
+| [wire_vuln_grades.go](../../internal/app/wire_vuln_grades.go) | `gradeWaker` (after the commit, at most once per replica every 5 s; a commit within the 5 s is owed one wake at their end, since the job that waits may have read before it, Q-ARCH-1391), `gradeHooks` (commit and removal), `gradesFollow` (the evaluation's and the triage's writes of findings), the kind `vuln-grade` (queue `default`, coalesce; wakes itself while pairs are left), `markDue` after every `vuln-evaluate` and `vuln-rescan` |
 | `queries/package_view.sql` | `PackageViewList` with `sort=grade`: `grade_key` is the worst stored rank of a holder whose `grade_version` is the package's latest visible version, else the key that sorts it last in the order's direction; the cursor carries it |
 | [catalogue/grade.go](../../internal/bastion/catalogue/grade.go) | The Bastion's copy of `Rank` over the summary's `vulnerabilityGrade`; `TestR_UI_094_TheBastionRanksAGradeAsTheMainInstallation` holds the two equal |
 

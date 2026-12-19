@@ -321,6 +321,18 @@ func (s *memStore) NextWake(_ context.Context, id int64, now time.Time) (time.Ti
 	return wake, nil
 }
 
+// slowFeed is a store whose reads of the fill's due names (batch at a time) each take 10 ms: the clock moves on after the read, as it
+// does between two statements, so the instant the pass decides its wake at is later than its last read of the due names.
+type slowFeed struct{ *memStore }
+
+func (s slowFeed) NextPending(ctx context.Context, id int64, now time.Time, after string, limit int) ([]PendingName, error) {
+	rows, err := s.memStore.NextPending(ctx, id, now, after, limit)
+	if limit == batch {
+		s.clock.advance(10 * time.Millisecond)
+	}
+	return rows, err
+}
+
 func (s *memStore) PackageDone(_ context.Context, f Fence, r PackageResult) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

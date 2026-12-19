@@ -21,6 +21,9 @@ const batch = 100
 // retry in the table, one that was pre-empted in memory; the pass waits for the earliest of them before it ends.
 func (p *pass) fill(ctx context.Context) (handled int, err error) {
 	for {
+		// The round's reads of the due names come at or after start, so a name that waits at start is due at one of them or
+		// counted by nextWake: one whose time comes while the round reads is in one of the two (Q-ARCH-1391).
+		start := p.e.o.Clock.Now()
 		n, err := p.fillRound(ctx)
 		handled += n
 		if err != nil {
@@ -29,7 +32,7 @@ func (p *pass) fill(ctx context.Context) (handled int, err error) {
 		if p.isHalted() {
 			return handled, nil
 		}
-		wake, err := p.nextWake(ctx)
+		wake, err := p.nextWake(ctx, start)
 		if err != nil {
 			return handled, &passError{code: CodeInternal, err: err}
 		}
@@ -44,17 +47,17 @@ func (p *pass) fill(ctx context.Context) (handled int, err error) {
 	}
 }
 
-// nextWake returns when the earliest waiting name becomes due, zero when none waits.
-func (p *pass) nextWake(ctx context.Context) (time.Time, error) {
-	now := p.e.o.Clock.Now()
-	wake, err := p.e.o.Store.NextWake(ctx, p.id, now)
+// nextWake returns when the earliest name that waited at start becomes due, zero when none did; a time that passed already
+// makes the next round run at once.
+func (p *pass) nextWake(ctx context.Context, start time.Time) (time.Time, error) {
+	wake, err := p.e.o.Store.NextWake(ctx, p.id, start)
 	if err != nil {
 		return time.Time{}, err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for name, at := range p.deferred {
-		if !at.After(now) {
+		if !at.After(start) {
 			delete(p.deferred, name)
 			continue
 		}

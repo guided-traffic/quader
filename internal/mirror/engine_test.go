@@ -357,6 +357,37 @@ func TestR_REPO_053_AFailingPackageIsRetriedThreeTimesThenLeftToTheNextPass(t *t
 	mustContain(t, "no name left", g.store.names(rigRepoID))
 }
 
+// R-REPO-053 step 3 (Q-ARCH-1391): a pass taken over after its discovery ended, whose only pending name waits for its retry, reads the
+// due names while the name's time comes. The name is filled in the same pass, where a wake decided at the instant after the read found
+// the name neither due nor waiting and ended the pass with it left for the next one. Unit tier, milliseconds, one package of 100 bytes.
+func TestR_REPO_053_ANameWhoseRetryComesWhileThePassReadsIsFilledInThatPass(t *testing.T) {
+	g := newRig(t, nil, "")
+	g.plan("a", "1.0.0")
+	g.store.mu.Lock()
+	g.store.states[rigRepoID] = &State{
+		RepoID: rigRepoID, PassDiscoveryComplete: true, PassStartedAt: g.clock.Now().Add(-time.Hour), PassKind: discover.PassFull,
+		PassMethod: discover.MethodFeed, PassDiscoveryDone: true, PassJobID: "the job of a process that died", PassHolder: "holder-b", PassNames: 1,
+	}
+	g.store.pending[rigRepoID] = map[string]*memPending{
+		"a": {attempts: 1, notBefore: g.clock.Now().Add(5 * time.Millisecond), lastError: "the upstream answered 500"},
+	}
+	g.store.mu.Unlock()
+	e, err := New(Options{
+		Share: testShare, Store: slowFeed{g.store}, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met,
+		Holder: "holder-a", Clock: g.clock, Jitter: fixedJitter(0.5),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := g.runAs(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustEqual(t, "outcome", fmt.Sprint(res.get("outcome")), "complete")
+	mustContain(t, "no name left", g.store.names(rigRepoID))
+	mustEqual(t, "items stored", g.item(ResultStored), 1)
+}
+
 // R-REPO-054: a rate-limit answer with Retry-After makes the pass send nothing for that long, halves its window and repeats
 // the request; nothing is a failure, and the item is stored once.
 func TestR_REPO_054_ARateLimitWaitsForTheHintAndRepeatsTheRequest(t *testing.T) {

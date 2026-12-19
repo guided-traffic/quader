@@ -30,9 +30,14 @@ type gradeWaker struct {
 	log     *slog.Logger
 	formats []string
 	enabled bool
+	// now and after are the clock and the timer; a test replaces them.
+	now   func() time.Time
+	after func(d time.Duration, f func())
 
 	mu   sync.Mutex
 	next time.Time
+	// owed is true while a commit that came within gradeWakeDelay of the last enqueue waits for the enqueue at next.
+	owed bool
 }
 
 // gradeWakeKey marks a transaction whose commit wakes the job already.
@@ -44,7 +49,10 @@ func newGradeWaker(db meta.Runner, queue *jobs.Queue, log *slog.Logger, formats 
 	if queue == nil {
 		return nil
 	}
-	return &gradeWaker{db: db, queue: queue, log: log, formats: formats, enabled: enabled}
+	return &gradeWaker{
+		db: db, queue: queue, log: log, formats: formats, enabled: enabled, now: time.Now,
+		after: func(d time.Duration, f func()) { time.AfterFunc(d, f) },
+	}
 }
 
 // poke wakes the job once tx has committed.
@@ -56,20 +64,38 @@ func (w *gradeWaker) poke(tx meta.Tx) {
 	tx.After(w.fire)
 }
 
-// fire enqueues the job in a transaction of its own, unless this replica did within gradeWakeDelay: that job has not run yet, and it
-// reads every pair committed before it starts.
+// fire enqueues the job in a transaction of its own, at most once per gradeWakeDelay. A commit within the delay is owed one enqueue at
+// its end rather than none: the job that waits may have been enqueued earlier, by another replica or by the job itself, and have read
+// the due pairs before this commit wrote its own (Q-ARCH-1391).
 func (w *gradeWaker) fire() {
-	now := time.Now()
+	now := w.now()
 	w.mu.Lock()
 	if now.Before(w.next) {
+		if !w.owed {
+			w.owed = true
+			w.after(w.next.Sub(now), w.fireOwed)
+		}
 		w.mu.Unlock()
 		return
 	}
 	w.next = now.Add(gradeWakeDelay)
 	w.mu.Unlock()
+	w.wake(gradeWakeDelay)
+}
+
+// fireOwed is the enqueue owed to the commits that came within the delay; they waited for it already, so the job runs at once.
+func (w *gradeWaker) fireOwed() {
+	w.mu.Lock()
+	w.owed = false
+	w.next = w.now().Add(gradeWakeDelay)
+	w.mu.Unlock()
+	w.wake(0)
+}
+
+func (w *gradeWaker) wake(delay time.Duration) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := w.db.InTx(ctx, func(tx meta.Tx) error { return w.enqueue(ctx, tx) }); err != nil {
+	if err := w.db.InTx(ctx, func(tx meta.Tx) error { return w.enqueue(ctx, tx, delay) }); err != nil {
 		w.mu.Lock()
 		w.next = time.Time{}
 		w.mu.Unlock()
@@ -77,8 +103,8 @@ func (w *gradeWaker) fire() {
 	}
 }
 
-func (w *gradeWaker) enqueue(ctx context.Context, tx meta.Tx) error {
-	_, err := w.queue.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: vuln.KindGrade, DedupKey: vuln.DedupGrade, Delay: gradeWakeDelay})
+func (w *gradeWaker) enqueue(ctx context.Context, tx meta.Tx, delay time.Duration) error {
+	_, err := w.queue.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: vuln.KindGrade, DedupKey: vuln.DedupGrade, Delay: delay})
 	return err
 }
 
@@ -92,7 +118,7 @@ func (w *gradeWaker) markDue(ctx context.Context, repoID int64) error {
 		if _, err := store.MarkGradesDue(ctx, tx, w.formats, repoID); err != nil {
 			return err
 		}
-		return w.enqueue(ctx, tx)
+		return w.enqueue(ctx, tx, gradeWakeDelay)
 	})
 }
 
@@ -212,7 +238,7 @@ func (a *App) registerVulnGradeJob(r *jobs.Registry) {
 			if w == nil {
 				return nil
 			}
-			return w.db.InTx(ctx, func(tx meta.Tx) error { return w.enqueue(ctx, tx) })
+			return w.db.InTx(ctx, func(tx meta.Tx) error { return w.enqueue(ctx, tx, gradeWakeDelay) })
 		},
 	})
 }

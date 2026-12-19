@@ -185,7 +185,9 @@ PostgreSQL through `mirror.Store`.
    asks its plan, applies the version bounds
    (`SelectItems`, which counts versions and keeps the items of a version together; a path already filled in the attempt is skipped), checks the byte bound and fills each artifact through `Host.Fill` (a `*RefusedError` is counted `refused` and skipped; a transient failure lets the other
    artifacts go on and the package fails once, Q-REPO-185; `ErrShuttingDown` stops the pass without a write, Q-ARCH-320); a finished
-   package deletes its row and raises the counters in one statement. The snapshot is read before each package: a deleted, disabled, paused, offline or switched
+   package deletes its row and raises the counters in one statement. A round that leaves names waiting (a retry, a pre-empted name) waits
+   for the earliest of the names that waited when the round began, so one whose time comes while the round reads is filled in the pass
+   (Q-ARCH-1391). The snapshot is read before each package: a deleted, disabled, paused, offline or switched
    repository halts the attempt. The pass holds its repository by the id of its arguments (`Reader.ByID`), at its start and at every such read: a move to another project (R-REPO-060) renames the repository and neither halts a running pass nor ends a queued one as `repository_gone`; the audit events carry the name the snapshot holds at that moment, the metric series the name the pass began with. The pass records through a handle (`Metrics.of`, released by `run`): when the repository leaves the snapshot under that name `Metrics.Forget` deletes the series and invalidates the handles of the name under the lock every record takes, so the running pass records nothing more under the old name and a pass that begins under the name later starts with a fresh handle (Q-OPS-176).
 6. **The end** (`finish`): one of the ends in the table below; the summary, the cursor of the last complete pass, the next pass and
    the event are written in one statement.

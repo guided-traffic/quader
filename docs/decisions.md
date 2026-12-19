@@ -16301,10 +16301,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-379 questions on [spec/architecture.md](spec/architecture.md).
+380 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 379 questions</summary>
+<summary>Q-ARCH: 380 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16687,6 +16687,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1388](spec/architecture.md#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does) | Check 28 holds each planned file to the digests its gate announced, as the engine does | Decided by the development agent on 2026-12-19 in building package HELD-FOLLOW | (a) The engine's rule: the gate's SHA-256, SHA-512 and SHA-1 where they bind (`ChecksumAlwaysVerified`, a digest-addressed path, or the remote's policy, `verify-if-available` where the fixture's section names none, as a remote is created), committed with `Host.FillHeld`; the fixtures announce the digests of the bytes they serve | — |
 | [Q-ARCH-1389](spec/architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file) | Check 28 holds a format that admits `require` to a SHA-256 for each planned file | Decided by the development agent on 2026-12-19 in building package ANNOUNCE-DIGESTS | (a) Check 28 fails a planned file without a SHA-256 or stronger from its gate where the format declares neither fact | — |
 | [Q-ARCH-1390](spec/architecture.md#q-arch-1390--check-28-serves-each-planned-file-with-other-bytes-of-its-size-and-wants-them-refused) | Check 28 serves each planned file with other bytes of its size and wants them refused | Decided by the development agent on 2026-12-19 in building package KIT-TAMPER | (a) One byte changed at the start, the middle and the end, each alone; a refusal at any step that stores nothing; a gap declared in `Fixture.Unchecked` by its `H-<n>`, which fails once the bytes are refused | — |
+| [Q-ARCH-1391](spec/architecture.md#q-arch-1391--a-job-reads-the-time-of-its-next-wake-no-later-than-its-last-read-of-the-due-work-and-a-wake-held-back-is-owed) | A job reads the time of its next wake no later than its last read of the due work, and a wake held back is owed | Decided by the development agent on 2026-12-19 in building package SIG-FOLLOW | (a) The next time is read at an instant no later than the last read of the due work (the fill: the round's start); a wake held back is owed at the end of its delay | — |
 
 </details>
 

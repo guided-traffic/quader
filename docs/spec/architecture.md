@@ -5135,6 +5135,10 @@ Normative rules:
     (R-ARCH-017).
   - If a coalesced job returns to `queued` (retry, reaper) while another waits, it ends
     `cancelled` with `error.code = superseded`.
+  - A job that wakes itself for work that waits (a retry's time) reads the time of its next wake no later than its last read of the
+    due work: a row whose time comes between two reads at two instants is in neither. A wake held back to bundle a burst of writes is
+    owed at the end of its delay, never dropped, since the waiting job may have read before the write
+    ([Q-ARCH-1391](#q-arch-1391--a-job-reads-the-time-of-its-next-wake-no-later-than-its-last-read-of-the-due-work-and-a-wake-held-back-is-owed)).
 - The heartbeat extends `locked_until` every `jobs.heartbeat_interval`. One statement per replica
   extends all of its running jobs, on the replica's control connection (R-ARCH-019), so a pool
   drained by busy handlers cannot make a live worker lose its jobs. A heartbeat that no longer
@@ -17777,6 +17781,31 @@ on the kit's version of each of the 18 formats with check 28, each byte changed 
 | (d) Every byte in turn | Every position | Cost grows with each fixture's size; a zip's local header, which Go's `h1:` leaves out by design, would read as a gap |
 
 **Choice:** (a). **Applied in the spec:** check 28 of R-ARCH-010.
+
+### Q-ARCH-1391 · A job reads the time of its next wake no later than its last read of the due work, and a wake held back is owed
+
+Status: **Decided by the development agent** on 2026-12-19 in building package SIG-FOLLOW — selected from the options below; it stands
+until the owner objects. Built: `fill` and `nextWake` of [mirror/fill.go](../../internal/mirror/fill.go), `gradeWaker` of
+[app/wire_vuln_grades.go](../../internal/app/wire_vuln_grades.go); the signing job's `DueWork` before them ([signatures.md](signatures.md)
+Q-SIG-521). Tests: `TestR_REPO_053_ANameWhoseRetryComesWhileThePassReadsIsFilledInThatPass`,
+`TestR_UI_094_ACommitWithinTheDelayIsOwedAWakeAtItsEnd`.
+
+Context: the signing job read its due rows and its next waiting row at two instants, and a row whose time came between them was in
+neither (Q-SIG-521). Every job that wakes itself was read for the same flaw; two had it, the others are woken by the commit of their work,
+by their task, or read once:
+
+| Where | The two instants | What was left waiting, and for what |
+|---|---|---|
+| The fill of a mirror pass ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 step 3) | the reads of the due names, the clock read for the next retry after them | a name whose retry came in between, in a round that handed out nothing: the next pass, `intervalSeconds` later |
+| The waker of `vuln-grade` ([api-and-ui.md](api-and-ui.md) Q-UI-373) | the replica's last enqueue, the job's read of the due pairs | a write within 5 s of the replica's enqueue, when the waiting job, enqueued earlier by another replica, an import or itself, had read before it: the next write |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The next time is read at an instant no later than the last read of the due work (the fill: the round's start); a wake held back is owed at the end of its delay (chosen) | Every row is due at a read or counted in the wake; a burst still costs one enqueue per replica and delay | A wake whose time passed during the round runs the next round at once |
+| (b) A task as every such job's backstop | Nothing to change in the jobs | A row waits up to the task's interval; a task for jobs that have none |
+| (c) Nothing held back: every commit enqueues | Nothing owed | A transaction per commit of a burst |
+
+**Choice:** (a). **Applied in the spec:** R-ARCH-016.
 
 ## What this does not cover
 
