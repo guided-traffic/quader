@@ -2,29 +2,50 @@ package rubygems
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
-// The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/rubygems.md R-GEMS-018): the floor every remote declares, a
-// gem looked up by its exact name over its info file, as Bundler reads it, and the guide of a gem's name under the lookup. The search and
-// rubygems.org's site search are package GEMS-7's.
+// The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/rubygems.md R-GEMS-018): a gem looked up by its exact name
+// over its info file, as Bundler reads it, and searched through the source's search API, as gem search asks rubygems.org, within its
+// first page of 30 hits (Q-GEMS-50). A search for a gem's exact name answers that gem first where the source has it. A source whose
+// search API answers no search offers none for the engine's cache period, and the guide under the lookup says where rubygems.org shows a
+// gem's name.
 //
+//	Search(q)             ─▶ GET <source>api/v1/search.json?query=<q>&page=1 ─▶ a gem the text names exactly first, from the page, else
+//	                         from u.Document(info/<q>) ─▶ the page's other hits from the cursor's offset
 //	Package(name)         ─▶ u.Document(info/<name>) ─▶ its versions, newest first, each with its platforms
 //	VersionProbe(name, v) ─▶ the same ─▶ the version's pure .gem, else each platform's (a probe, R-CUR-011)
 
-// noSearch is the declaration's reason for no search (formats.CatalogueDeclaration).
-const noSearch = "rubygems.org's search is not read yet (package GEMS-7, formats/rubygems.md R-GEMS-018); a gem is looked up by its name"
-
 // noLevels is the declaration's reason for no levels.
 const noLevels = "a gem's name has no levels"
+
+// searchWindow is the deepest hit the catalogue's search reaches: the first page of the search API, 30 gems on rubygems.org [V-live]
+// (Q-GEMS-50).
+const searchWindow = 30
+
+// maxSearchBytes bounds the search API's page: rubygems.org's page of 30 gems with their metadata is about 27 KB [V-live].
+const maxSearchBytes = 1 << 20
+
+// pathSearch is the search API below the source, as gem search asks it [V-doc].
+const pathSearch = "api/v1/search.json"
+
+// noSearchAnswer is why a source whose search API answers no search offers none: the reason of the engine's refusal for the cache period.
+const noSearchAnswer = "The gem source's search API answers no search."
 
 var (
 	_ formats.Catalogue     = remoteAdapter{}
@@ -32,22 +53,182 @@ var (
 	_ formats.VersionProber = remoteAdapter{}
 )
 
-// CatalogueCaps implements [discover.Catalogue]: no search and no levels; an info file tells no size; the guide of a gem's name, and
-// rubygems.org's site search for the preset's upstream (R-CUR-029); another gem server has no known site.
-func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (discover.CatalogueCaps, error) {
-	caps := discover.CatalogueCaps{
-		Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "unknown",
-		Guide: discover.NameGuideRubyGems,
-	}
-	if discover.SameUpstream(u.Base(), presetURL) {
-		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://rubygems.org/search", Query: "query"}}
-	}
-	return caps, nil
+// CatalogueCaps implements [discover.Catalogue]: the search through the source's search API, on the source's own host; no levels; an
+// info file tells no size; the guide of a gem's name.
+func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
+	return discover.CatalogueCaps{
+		Search: discover.SearchUpstream, SearchWindow: searchWindow, SearchHint: discover.SearchHintRubyGemsSearch, LevelsReason: noLevels,
+		Sizes: "unknown", Guide: discover.NameGuideRubyGems,
+	}, nil
 }
 
-// Search implements [discover.Catalogue]: none yet.
-func (remoteAdapter) Search(context.Context, discover.Upstream, discover.SearchQuery) (discover.SearchPage, error) {
-	return discover.SearchPage{}, discover.ErrNotOffered
+// searchURL is the first page of the source's search API for a text.
+func searchURL(base *url.URL, text string) (*url.URL, error) {
+	u, err := upstreamurl.Path(base, pathSearch)
+	if err != nil {
+		return nil, err
+	}
+	u.RawQuery = url.Values{"query": {text}, "page": {"1"}}.Encode()
+	return u, nil
+}
+
+// searchCursor is the position of a search: the hits of the page already answered, and the gem answered first by its name, which the
+// page's later hits leave out.
+type searchCursor struct {
+	Offset int    `json:"offset,omitempty"`
+	Pinned string `json:"pinned,omitempty"`
+}
+
+// searchHit is a gem of the search API's answer, the members Quader reads [V-live].
+type searchHit struct {
+	Name      string `json:"name"`
+	Info      string `json:"info"`
+	Version   string `json:"version"`
+	Downloads *int64 `json:"downloads"`
+}
+
+// Search implements [discover.Catalogue]: the first page of the source's search API, as gem search asks it, answered limit hits a call.
+// A text that is a gem's exact name answers that gem first: from the page where the page names it, else from its info file where the
+// source has it. A hit that is no gem name is left out.
+func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
+	text := strings.TrimSpace(q.Text)
+	limit := q.Limit
+	if limit <= 0 || limit > discover.MaxSearchHits {
+		limit = discover.MaxSearchHits
+	}
+	cur, err := readSearchCursor(q.Cursor)
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	rows, err := searchRows(ctx, u, text)
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	var page discover.SearchPage
+	if len(q.Cursor) == 0 {
+		hit, ok, err := pinnedHit(ctx, u, text, rows)
+		if err != nil {
+			return discover.SearchPage{}, err
+		}
+		if ok {
+			page.Hits, cur.Pinned = append(page.Hits, hit), hit.Name
+		}
+	}
+	i := min(cur.Offset, len(rows))
+	for ; i < len(rows) && len(page.Hits) < limit; i++ {
+		if h, ok := hitOf(rows[i]); ok && h.Name != cur.Pinned {
+			page.Hits = append(page.Hits, h)
+		}
+	}
+	// The page's gems and the pinned one, counted once; a full page may have more behind it, which the search API does not count.
+	page.Total = -1
+	if len(rows) < searchWindow {
+		page.Total = countHits(rows, cur.Pinned)
+		if cur.Pinned != "" {
+			page.Total++
+		}
+	}
+	if i == len(rows) {
+		page.Done, page.Truncated = true, len(rows) >= searchWindow
+		return page, nil
+	}
+	cur.Offset = i
+	page.Cursor, _ = json.Marshal(cur) //nolint:errchkjson // a struct of an int and a string always encodes
+	return page, nil
+}
+
+// searchRows reads the first page of the source's search API for text.
+func searchRows(ctx context.Context, u discover.Upstream, text string) ([]searchHit, error) {
+	target, err := searchURL(u.Base(), text)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := u.Get(ctx, target, "application/json", maxSearchBytes)
+	if err != nil {
+		return nil, err
+	}
+	switch resp.Status {
+	case http.StatusOK:
+	case http.StatusNotFound, http.StatusGone, http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		return nil, &discover.UnavailableError{Reason: noSearchAnswer, Hint: discover.SearchHintNoSearch}
+	default:
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The gem source's search answered "+strconv.Itoa(resp.Status)+".")
+	}
+	var rows []searchHit
+	if err := untrusted.UnmarshalJSON(resp.Body, untrusted.Limits{DocumentBytes: maxSearchBytes}, &rows); err != nil {
+		return nil, &discover.UnavailableError{
+			Reason: "The gem source's search answer is no answer of the RubyGems search API.", Hint: discover.SearchHintNoSearch, Shape: true,
+		}
+	}
+	return rows[:min(len(rows), searchWindow)], nil
+}
+
+// readSearchCursor reads a search's cursor: the start for none.
+func readSearchCursor(c discover.Cursor) (searchCursor, error) {
+	var cur searchCursor
+	if len(c) == 0 {
+		return cur, nil
+	}
+	if err := json.Unmarshal(c, &cur); err != nil || cur.Offset < 0 || cur.Offset > searchWindow || cur.Pinned != "" && !validName(cur.Pinned) {
+		return searchCursor{}, errs.E(errs.Invalid, errs.CodeInvalidCursor, "The search cursor is not one this format wrote.")
+	}
+	return cur, nil
+}
+
+// hitOf is a hit of the search API: its name as written, its summary, the newest version as RubyGems reads it and the source's count of
+// downloads; ok is false for a name that is no gem name.
+func hitOf(r searchHit) (discover.Hit, bool) {
+	name := strings.TrimSpace(r.Name)
+	if !validName(name) {
+		return discover.Hit{}, false
+	}
+	h := discover.Hit{Name: name, Description: strings.TrimSpace(r.Info)}
+	if v, ok := (versionCanon{}).Canonical(r.Version); ok {
+		h.Latest = v
+	}
+	if r.Downloads != nil && *r.Downloads > 0 {
+		n := *r.Downloads
+		h.Downloads = &n
+	}
+	return h, true
+}
+
+// countHits counts the hits of a page a search answers: its gem names, the pinned one once.
+func countHits(rows []searchHit, pinned string) int {
+	n := 0
+	for _, r := range rows {
+		if h, ok := hitOf(r); ok && h.Name != pinned {
+			n++
+		}
+	}
+	return n
+}
+
+// pinnedHit is the hit of a search's text that is a gem's exact name the source has (Q-GEMS-50): the page's hit of that name, else one
+// from the gem's info file, which names its newest version and no summary. ok is false for a text that is no gem name and for a gem the
+// source does not have.
+func pinnedHit(ctx context.Context, u discover.Upstream, text string, rows []searchHit) (h discover.Hit, ok bool, err error) {
+	if !validName(text) {
+		return discover.Hit{}, false, nil
+	}
+	for _, r := range rows {
+		if strings.TrimSpace(r.Name) == text {
+			h, ok := hitOf(r)
+			return h, ok, nil
+		}
+	}
+	lines, found, err := catalogueLines(ctx, u, text)
+	if err != nil || !found || len(lines) == 0 {
+		return discover.Hit{}, false, err
+	}
+	h = discover.Hit{Name: text}
+	var newest gemver.Version
+	for _, l := range lines {
+		if v, err := gemver.Parse(l.Version); err == nil && (h.Latest == "" || gemver.Compare(v, newest) > 0) {
+			newest, h.Latest = v, v.String()
+		}
+	}
+	return h, true, nil
 }
 
 // Children implements [discover.Catalogue]: a gem's name has no levels.

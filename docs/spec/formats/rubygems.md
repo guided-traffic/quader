@@ -137,8 +137,8 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier`, `Yanker`,
   `RawDeployer`, `ScreenPublisher`,
   `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter `RefusalReader` (an upstream's `403` of
-  a `.gem` or a `.rz` is an absence), `FillInspector`, `Catalogue`, `VersionProber`, `VersionLister`, `MirrorLister`, `ProbeHinter` and
-  GEMS-2's append-only documents.
+  a `.gem` or a `.rz` is an absence), `FillInspector`, `Catalogue`, `VersionProber`, `VersionLister`, `MirrorLister`, `ProbeHinter`,
+  `ProbeNamer` and GEMS-2's append-only documents.
   It implements no `Deprecator`: RubyGems knows no deprecation.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/rubygems`, `internal/formatdata/rubygems`
   and the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's two changes of the platform are
@@ -658,28 +658,62 @@ Acceptance criteria:
 ### R-GEMS-018 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-GEMS-017
 
-Status: **Partly built** (GEMS-6, which the contract asks for with the class: the preset, `probePath`, the probe's route (a `HEAD` of a
-`.gem`, which downloads the `.gem` alone), the catalogue's `Lookup` and `VersionProbe` over `info/<name>`, a lookup's text read as a
-gem's name, `gem install`, `gem fetch`, `bundle add` or the gem's page on rubygems.org, the guide of a gem's name and rubygems.org's own
-search as the site's link, [presets.go](../../../internal/formats/rubygems/presets.go),
-[catalogue.go](../../../internal/formats/rubygems/catalogue.go), [catalogue_read.go](../../../internal/formats/rubygems/catalogue_read.go),
-unit `TestR_REPO_065_WhatAProbeOfRubyGemsIs`, `TestR_CUR_029_ARubyGemsLookupReadsACopiedCommandOrPage` and the kit; not built: the
-connection test's stages and `ProbeHinter`, the `.rz` of a probe, `Search`, the shadowing check and the mirror, GEMS-7).
+Status: **Built** (GEMS-6: the preset, `probePath`, the probe's route, the catalogue's `Lookup` and `VersionProbe` over `info/<name>`, a
+lookup's text read as a gem's name, `gem install`, `gem fetch`, `bundle add` or the gem's page on rubygems.org, the guide of a gem's
+name, [presets.go](../../../internal/formats/rubygems/presets.go), [catalogue_read.go](../../../internal/formats/rubygems/catalogue_read.go),
+unit `TestR_REPO_065_WhatAProbeOfRubyGemsIs`, `TestR_CUR_029_ARubyGemsLookupReadsACopiedCommandOrPage`; GEMS-7: the search, the hint
+and the facts of the connection test, the shadowing check, the mirror: [catalogue.go](../../../internal/formats/rubygems/catalogue.go),
+[probe_hint.go](../../../internal/formats/rubygems/probe_hint.go), [mirror.go](../../../internal/formats/rubygems/mirror.go); unit
+`TestR_GEMS_018_*` of [catalogue_test.go](../../../internal/formats/rubygems/catalogue_test.go) and
+[probe_hint_test.go](../../../internal/formats/rubygems/probe_hint_test.go); the kit's probe and catalogue cases; integration
+[rubygemsremote](../../../test/integration/rubygemsremote/catalogue_test.go)).
 
 - **The preset** `rubygems`: "rubygems.org", `https://rubygems.org/`, `extraHosts` `index.rubygems.org` without credential, no terms
-  (Q-GEMS-22; R-REPO-062's row).
-- **The connection test** shows R-UI-288's stages: the address and the policy, DNS, TCP or the proxy, TLS with the certificate, then the
-  format's: `HEAD <index>versions` (the answer, its `Repr-Digest`), then `GET <index>versions` with `Range: bytes=0-4095`, its header
-  and `---` read and the first gem it names, then `GET <index>info/<that gem>`, its MD5 checked against the line. A web site, a source
-  without a compact index and an index without `---` are named by the hint (`ProbeHinter`).
-- **The probe** is a `HEAD` of a `.gem`; it downloads the `.gem` and its `.rz` (R-REPO-065).
-- **The catalogue** (`Lookup`, `Search`, `VersionProbe`) reads `info/<name>`; the shadowing check asks `info/<name>`; a mirror pass lists
-  names from `names` and fills the newest release of each named by its patterns.
+  (Q-GEMS-22; R-REPO-062's row), a switched-off repository of the project `upstream` (R-REPO-066).
+- **The connection test** (R-UI-288) shows the address and the policy, DNS, TCP or the proxy, TLS with the certificate, the credential,
+  then the format's probe, `GET <url>versions`: the first 64 KiB of the compact index's list of every gem, which rubygems.org serves on its
+  own host too [V-live]. A passing stage Format names where the remote reads the compact index (`indexUrl`, `https://index.rubygems.org/`
+  for rubygems.org, Q-GEMS-17), when the upstream wrote the file (`created`, from its line `created_at`) and where the catalogue searches
+  (`searchUrl`). The format's hint fails it (`ProbeHinter`,
+  [Q-GEMS-49](#q-gems-49--the-connection-test-reads-versions-on-the-source-once)):
+
+| Code | When | The words (English) |
+|---|---|---|
+| `rubygems_web_page` | a success, `404` or `410` that is a web page | The address answered with a web page, not as a gem source. A gem source's URL is the one a Gemfile's source line names, such as https://rubygems.org/. |
+| `rubygems_no_compact_index` | another `404` or `410` | The source serves no compact index: versions is not there. Quader reads a gem source's compact index (versions, info/&lt;name&gt;), as Bundler does. |
+| `rubygems_index_unreadable` | another success without the line `---` in its first 4 KiB | The address answered, but not with a compact index's versions, whose line --- stands within its first lines. |
+
+- **The probe** (R-REPO-065) is a `HEAD` of a `.gem`, which downloads the `.gem` alone; its `.rz` is fetched at its first read
+  ([Q-GEMS-51](#q-gems-51--a-probe-downloads-the-gem-not-its-rz)).
+- **The catalogue** (R-CUR-007): `Lookup` and `VersionProbe` read `info/<name>`; `Search` asks the source's search API, the one `gem
+  search` asks rubygems.org, with the hint `rubygemsSearch` ([Q-GEMS-50](#q-gems-50--the-search-is-the-sources-search-api-a-gems-name-first)):
+
+```mermaid
+flowchart LR
+  q["q"] --> s["GET &lt;url&gt;api/v1/search.json?query=q&amp;page=1"] --> name{"a gem named q?"}
+  name -- "on the page" --> pin["first hit: that gem"]
+  name -- "not on the page, a gem's name" --> info["info/&lt;q&gt;: the gem, its newest version"] --> pin
+  name -- no --> hits
+  pin --> hits["the page's other hits: name, summary, version, downloads; 30 at most"]
+```
+
+  The search reaches the first page of 30 hits [V-live]; a full page says the search went no deeper. A search API that answers `404`,
+  `405`, `410` or `501` is `unavailable` with the hint `noSearch`; an answer that is no JSON array is `unavailable` too.
+- **The shadowing check** (R-REPO-048) reads `info/<name>` as the gem's package document: a first push of a name the remote serves is
+  `403 shadows_remote_package`.
+- **The mirror** (R-REPO-051): `names` only, the gem names the include patterns name literally; rubygems.org's `names` of some 190,000
+  gems is not read (Q-GEMS-50). A pass's plan is every line of the gem's `info`, newest version first, each platform's `.gem` and the pure
+  gem first within a version, within the version bounds (R-REPO-052).
 
 Acceptance criteria:
 
-- Unit (`rubygems`): the hint for an HTML page, a `404` of `versions` and a file without `---`.
-- Integration (`rubygemsremote`): the probe, a catalogue lookup, the shadowing check and a mirror pass of two names against the stub.
+- Unit (`rubygems`): the hint for a web page, a `404` of `versions` and a file without `---`, rubygems.org's `versions` none; the facts of
+  rubygems.org's `versions` and of a source on a path; the search's pinned gem from the page and from `info`, its pages by cursor, a full
+  page, a `404`, a forged cursor; the mirror's names of the include patterns.
+- Kit: the probe and the catalogue's two cases (a source with a search, a search that answers `404`).
+- Integration (`rubygemsremote`): the search over two pages with the full name first and no `info` read; a mirror pass with `include:
+  ["rails"]` stores both versions' `.gem` and asks for no other gem; a first push of a name the remote serves `403
+  shadows_remote_package` after one `info` request; the connection test's facts, and a source without a compact index named by its hint.
 
 ## The virtual class
 
@@ -946,7 +980,7 @@ kind `rubygems-index` in architecture.md's jobs (GEMS-9).
 | Catalog ID | Priority | Note |
 |---|---|---|
 | PKG-GEMS-009 | P2 | rubygems.org's gem document `api/v1/gems/<name>.json`: neither `gem` nor Bundler reads it [V-doc]; a version's facts are Quader's API and page (R-GEMS-024) (Q-GEMS-32). |
-| PKG-GEMS-010 | P2 | rubygems.org's search API `api/v1/search.json`: `gem search -r` reads `latest_specs.4.8.gz`, which every class serves (R-GEMS-006) [V-run]; Quader's own search covers the rest (Q-GEMS-32). |
+| PKG-GEMS-010 | P2 | rubygems.org's search API `api/v1/search.json`: `gem search -r` reads `latest_specs.4.8.gz`, which every class serves (R-GEMS-006) [V-run]; Quader's own search covers the rest (Q-GEMS-32); a remote's catalogue asks the upstream's (R-GEMS-018). |
 | PKG-GEMS-011 | P2 | The dependency API: rubygems.org removed it in 2023 [V-live]; Bundler reads the compact index first (Q-GEMS-32). |
 | PKG-GEMS-012 | P2 | A gem's version list in rubygems.org's JSON: the same list is Quader's version list of a package (R-API-030); no client reads `api/v1/versions/<name>.json` (Q-GEMS-32). |
 | PKG-GEMS-018 | P2 | A companion client's wrapper for `gem` and `bundle`: the setup's snippets and the clients themselves (Q-GEMS-31). |
@@ -1592,6 +1626,57 @@ served a stored document by `Open`, from its first byte ([types.go](../../../int
 **Choice:** (a). **Applied in the spec:** R-GEMS-016;
 [ADR-763](../../decisions.md#adr-763--a-stored-remote-document-is-read-by-a-range).
 
+### Q-GEMS-49 · The connection test reads `versions` on the source once
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-7.
+
+Context: the test's stage Format asks `<url><probePath>` on the upstream's host and hands the format the first 64 KiB of the one answer
+(`ProbeHinter`, `ProbeNamer`, [probe.go](../../../internal/proxy/upstream/probe.go) [V]); a fact reads the answer alone
+([ADR-761](../../decisions.md#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint)).
+rubygems.org serves `versions` on its own host too, `200 text/plain`, the line `created_at` before `---` [V-live 2026-12-19].
+
+| Option | For | Against |
+|---|---|---|
+| (a) One `GET <url>versions`: the hint reads the answer; the facts name the compact index's address, the file's `created_at` and the search (chosen) | The contract as it stands; one request; the person sees where the remote reads | The test does not reach `index.rubygems.org` itself (H-4279) |
+| (b) The three requests the spec planned: `HEAD` and a ranged `GET` of `versions` on the index host, then the `info` of the first gem with its MD5 | Proves the index host and one info file | A format's stage of several requests and another host is a change of the contract and of the test's engine for one format |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-018.
+
+### Q-GEMS-50 · The search is the source's search API, a gem's name first
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-7.
+
+Context: rubygems.org's `api/v1/search.json?query=<q>&page=<n>` answers a JSON array of 30 gems a page, each with `name`, `info`,
+`version` and `downloads` (about 27 KB for `nokogiri` [V-live 2026-12-19]); its rate limit is 10 requests a second (Q-GEMS-22). `names`
+lists some 190,000 gems [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first page of the search API; a text that is a gem's name pins that gem first, from the page or from its `info`; the mirror reads no `names`, only the names its include patterns name (chosen) | One request a search, as `gem search` asks; the hits carry a summary and downloads; Composer's shape (Q-COMPOSER-40) | 30 hits at most; a pattern with a wildcard mirrors only the gems the repository already holds |
+| (b) A search over `names`, stored | Every gem, offline | 190,000 names held per remote, no summary; a mirror of `*` would plan the whole registry |
+| (c) No search, the site's link | Nothing to build | The person leaves Quader to find a name |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-018; remote-curation.md's hint `rubygemsSearch`.
+
+### Q-GEMS-51 · A probe downloads the `.gem`, not its `.rz`
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-7.
+
+Context: R-GEMS-018 asked the probe to fetch a version's `.rz` with its `.gem`. A version plan names only files the format's one
+classification of a path calls content (the kit's check of the plan), and that classification is the same for every class: a `.rz` is
+`computed`, the document a local repository renders from its rows (R-GEMS-006) [V]. `gem install` fetches the `.rz` of the version it
+resolves; Bundler reads `info` and never a `.rz` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `.gem` alone; the `.rz` is fetched at its first read (chosen) | No change of the classification; the client most remotes serve never asks a `.rz` | A `gem install` of a probed version after the upstream is gone misses the `.rz` |
+| (b) Classify a `.rz` as content for a remote | The probe holds both | A path classified by class, against the contract's one classification and its kit check |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-018; R-REPO-065's row.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -1665,3 +1750,10 @@ Component: the remote (R-GEMS-015, Q-GEMS-43). Subject: a remote with a rule on 
 is filtered by name alone, so it still lists the refused version and the upstream's MD5 of the gem's info file; the info file is served
 without the version's line, its MD5 differs, and Bundler asks it on every run (one request per such gem, answered `304`). The version
 is not installable: its `.gem` is `403`. What makes it real: a rule that refuses one version of a gem every project uses.
+
+### H-4279 · The connection test does not reach `index.rubygems.org`
+
+Component: the connection test (R-GEMS-018, Q-GEMS-49). Subject: a remote of rubygems.org. Live since GEMS-7. The test reads `versions` on
+`rubygems.org` and names `https://index.rubygems.org/` as a fact, but asks nothing of that host; the remote reads its compact index there
+(Q-GEMS-17). A test passes where the egress policy or a proxy refuses `index.rubygems.org`, or where the repository's `extraHosts` lost it,
+and every request for `info` and `versions` then fails. What makes it real: an egress policy that lists `rubygems.org` alone.

@@ -106,6 +106,29 @@ func holdRefused(h *formattest.Host) error {
 	})
 }
 
+// kitSearchAnswer is the kit source's search API's first page for "kit" in rubygems.org's shape [V-live]: three gems, one of them the kit's,
+// and a name that is no gem name, which the search leaves out (R-GEMS-018).
+const kitSearchAnswer = `[{"name":"kit-tools","info":"Tools of the kit.","version":"0.3.0","downloads":1200},` +
+	`{"name":"kitcore","info":"The kit's core.","version":"1.9.7","downloads":56000},` +
+	`{"name":".hidden","info":"No gem name.","version":"1.0.0","downloads":1},` +
+	`{"name":"Kit_Extra","info":"","version":"2.0.0.rc1","downloads":0}]`
+
+// catalogueFixture is check 22's cases (R-GEMS-018): a source whose search API answers, whose gems the lookup reads by their info file,
+// and one whose search API answers 404, which the engine turns off.
+func catalogueFixture() *formattest.CatalogueFixture {
+	lookup := formattest.CatalogueCase{
+		Base: kitUpstream, Limit: 1, Documents: map[string][]byte{names.InfoPath(kitGem): kitInfo("1.0.0", kitKept, kitRefused)},
+		Package: kitGem, Absent: "kitabsent", Malformed: "kit core", Search: "kit",
+	}
+	searching, absent := lookup, lookup
+	searching.Name = "a gem source with a search"
+	searching.Answers = map[string]formattest.CannedAnswer{
+		kitUpstream + pathSearch + "?page=1&query=kit": {Body: []byte(kitSearchAnswer), Header: http.Header{"Content-Type": {"application/json"}}},
+	}
+	absent.Name, absent.ExpectSearchUnavailable = "a gem source whose search answers 404", true
+	return &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{searching, absent}}
+}
+
 // remoteConformance adds the class remote's fixtures to the kit's: check 4 (the documents pass as they came), 22 (the lookup over the
 // info file), 23 and 24 (the delivery rules and the held version over the info file) and 28 (the version plan: a version's .gem and .rz).
 func remoteConformance(fx *formattest.Fixture) {
@@ -120,11 +143,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		Identity: "every path of the compact index is relative to the source, so a document names no address of the upstream and is " +
 			"served as it came (formats/rubygems.md R-GEMS-015)",
 	}
-	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "a gem source's info file", Base: kitUpstream, Limit: 1,
-		Documents: map[string][]byte{info: kitInfo("1.0.0", kitKept, kitRefused)},
-		Package:   kitGem, Absent: "kitabsent", Malformed: "kit core",
-	}}}
+	fx.Catalogue = catalogueFixture()
 	fx.Delivery = &formattest.DeliveryFixture{
 		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
 		Upstream: kitUpstream,

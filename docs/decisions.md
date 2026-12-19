@@ -18232,10 +18232,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-44 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+47 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 44 questions</summary>
+<summary>Q-GEMS: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18283,6 +18283,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-42](spec/formats/rubygems.md#q-gems-42--a-gem-without-its-line-is-filled-unchecked-and-marked-one-quader-does-not-read-is-stored-without-a-row) | A `.gem` without its line is filled unchecked and marked; one Quader does not read is stored without a row | Decided by the development agent on 2026-12-19 | (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row | — |
 | [Q-GEMS-43](spec/formats/rubygems.md#q-gems-43--a-caller-who-reads-some-names-gets-versions-and-names-filtered-while-sent-and-no-specs-file) | A caller who reads some names gets `versions` and `names` filtered while sent, and no specs file | Decided by the development agent on 2026-12-19 | (a) `versions` and `names` without the hidden names' lines, filtered while sent without `ETag` or `Range`; the specs files `404` to that caller | — |
 | [Q-GEMS-44](spec/formats/rubygems.md#q-gems-44--the-stored-versions-is-served-by-a-ranged-read-of-the-stored-object) | The stored `versions` is served by a ranged read of the stored object | Decided by the development agent on 2026-12-19 | (a) The engine's stored document gains `OpenRange`, a ranged read of the object store or the replica's cache; the format serves the asked range from it | [ADR-763](#adr-763--a-stored-remote-document-is-read-by-a-range) |
+| [Q-GEMS-49](spec/formats/rubygems.md#q-gems-49--the-connection-test-reads-versions-on-the-source-once) | The connection test reads `versions` on the source once | Decided by the development agent on 2026-12-19 | (a) One `GET <url>versions`: the hint reads the answer; the facts name the compact index's address, the file's `created_at` and the search | [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
+| [Q-GEMS-50](spec/formats/rubygems.md#q-gems-50--the-search-is-the-sources-search-api-a-gems-name-first) | The search is the source's search API, a gem's name first | Decided by the development agent on 2026-12-19 | (a) The first page of the search API; a text that is a gem's name pins that gem first, from the page or from its `info`; the mirror reads no `names`, only the names its include patterns name | — |
+| [Q-GEMS-51](spec/formats/rubygems.md#q-gems-51--a-probe-downloads-the-gem-not-its-rz) | A probe downloads the `.gem`, not its `.rz` | Decided by the development agent on 2026-12-19 | (a) The `.gem` alone; the `.rz` is fetched at its first read | — |
 
 </details>
 

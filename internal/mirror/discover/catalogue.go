@@ -82,6 +82,9 @@ const (
 	// SearchHintComposerSearch: a package's name or a word of its description, through the search the repository's packages.json names
 	// (Composer: Packagist, Drupal's repository).
 	SearchHintComposerSearch SearchHint = "composerSearch"
+	// SearchHintRubyGemsSearch: a gem's name or a word of its summary, through the source's search API, a gem's exact name first
+	// (RubyGems: rubygems.org).
+	SearchHintRubyGemsSearch SearchHint = "rubygemsSearch"
 	// SearchHintRpmIndex: words of a package's name, over the roots whose repomd.xml Quader read (RPM).
 	SearchHintRpmIndex SearchHint = "rpmIndex"
 
@@ -95,7 +98,7 @@ func SearchHints() []SearchHint {
 		SearchHintDockerHub, SearchHintDockerHubUnavailable, SearchHintQuay, SearchHintGHCR, SearchHintGitLab, SearchHintOCIRegistry,
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintNuGetV2Search, SearchHintGalaxy,
 		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintCondaIndex, SearchHintApkIndex,
-		SearchHintCargoSearch, SearchHintComposerSearch, SearchHintRpmIndex, SearchHintNoSearch,
+		SearchHintCargoSearch, SearchHintComposerSearch, SearchHintRubyGemsSearch, SearchHintRpmIndex, SearchHintNoSearch,
 	}
 }
 

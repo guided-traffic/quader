@@ -1165,36 +1165,68 @@ function railsVersions(): Schema<'UpstreamVersion'>[] {
   }));
 }
 
-/**
- * A RubyGems remote of rubygems.org (the seed's, answered in the browser as the server answers): the field with no search and the link
- * to rubygems.org's own, the guide opened, then a gem found by its name.
- */
-export async function* upstreamRubyGemsGuideWalk(p: Page): AsyncGenerator<string> {
+/** A RubyGems remote of rubygems.org: the search API on the source's own host, its first page of 30 gems (Q-GEMS-50). */
+const rubygemsCaps: Schema<'UpstreamCatalogue'> = {
+  ...npmCaps({ searchWindow: 30, searchHint: 'rubygemsSearch', guide: 'rubygems', levels: [], levelsReason: "A gem's name has no levels.", hosts: [] }),
+  mode: 'allExceptBlocked', rules: 0, openRequests: 0, queue: { waiting: 0, running: 0, failed: 0, done: 0 },
+};
+
+/** The first hits of "nokogiri" on rubygems.org's search API [V-live 2026-12-19], with their summaries and downloads; a full page of 30. */
+function nokogiriHits(): Schema<'UpstreamHit'>[] {
+  const d = allExceptBlocked;
+  const hit = (name: string, latest: string, downloads: number, description: string, stored: 'none' | 'partial' = 'none'): Schema<'UpstreamHit'> =>
+    ({ name, description, latest, updated: null, flags: [], downloads, delivery: d, stored, request: null });
+  return [
+    hit('nokogiri', '1.19.7', 1_325_935_191, 'Nokogiri (鋸) makes it easy and painless to work with XML and HTML from Ruby. It provides a sensible, easy-to-understand API for reading, writing, modifying, and querying documents.', 'partial'),
+    hit('nokogiri-happymapper', '0.10.1', 8_493_778, "Object to XML Mapping Library, using Nokogiri (fork from John Nunemaker's Happymapper)"),
+    hit('nokogiri-diff', '0.3.0', 2_549_934, 'Nokogiri::Diff adds the ability to calculate the differences (added or removed nodes) between two XML/HTML documents.'),
+    hit('nokogiri-styles', '0.1.2', 1_682_289, 'NokgiriStyles lets you decompose inline CSS styling (the style attribute) in HTML elements so you don’t have to bother with regexes and such.'),
+    hit('nokogiri-xmlsec-instructure', '0.12.0', 1_022_931, 'Adds support to Ruby for encrypting, decrypting, signing and validating the signatures of XML documents.'),
+    hit('nokogiri-pretty', '0.1.0', 852_885, 'Pretty-prints the contents of a Nokogiri document (as opposed to the object itself). Great to use in irb.'),
+    hit('nokogiri-plist', '0.5.0', 764_864, 'Allows Nokogiri objects to be converted to PLists'),
+  ];
+}
+
+/** The capabilities of the seed's rubygems.org remote, answered before the screen's first load so that its server asks no registry. */
+export async function answerRubyGems(p: Page): Promise<void> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, (r) =>
-    answer<'UpstreamCatalogue'>(r, guideCaps('rubygems', [{ kind: 'packages', url: 'https://rubygems.org/search', query: 'query' }])),
-  );
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, rubygemsCaps));
+}
+
+/**
+ * A RubyGems remote of rubygems.org (the seed's, answered in the browser as the server answers): the field with rubygems.org's search and
+ * its hint; a search for nokogiri with its hits, the gem of that exact name first; gem install pasted, read as rails, its versions as
+ * RubyGems writes them; and a gem rubygems.org does not have.
+ */
+export async function* upstreamRubyGemsWalk(p: Page): AsyncGenerator<string> {
+  await answerRubyGems(p);
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: nokogiriHits(), total: null, nextCursor: 'bW9yZQ', done: false, truncated: false, note: null, withheld: null }));
   await p.route(packageUrl, (r) => {
     const name = new URL(r.request().url()).searchParams.get('name') ?? '';
-    if (name === 'rails') {
+    if (name.includes('rails')) {
       const versions = railsVersions();
       return answer<'UpstreamPackage'>(r, {
         askedVersion: null, partial: false, commitTags: 0, name: 'rails', displayName: null, note: null, description: '', tags: {},
-        delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
+        delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: 488, nextCursor: 'bW9yZQ', done: false,
       });
     }
     return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/rubygems does not have a package named ${name}.`);
   });
   await p.reload();
-  await expect(p.locator(`${tab} [data-testid="upstream-search-hint"] quader-upstream-site-links a`).first()).toBeVisible();
+  await expect(p.locator(`${tab} form.search`)).toBeVisible();
   yield '';
-  await openGuide(p);
-  yield 'guide';
-  await open(p, '?name=rails');
+  await open(p, '?q=nokogiri');
+  await expect(p.locator(`${tab} quader-data-table tbody tr`).first()).toBeVisible();
+  yield 'search';
+  await open(p, `?name=${encodeURIComponent('gem install rails -v 8.1.1')}`);
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('rails');
   yield 'found';
+  await open(p, '?name=nokogiri-unknown');
+  await expect(p.locator(`${tab} [data-testid="upstream-not-found"]`)).toBeVisible();
+  yield 'not-found';
   await leaveRoutes(p);
 }
 

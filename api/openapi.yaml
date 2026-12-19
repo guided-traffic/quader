@@ -47222,7 +47222,7 @@ components:
             `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
             `conda_anaconda_terms`, `conda_channel_expected`, `cargo_sparse_index_expected`, `cargo_git_index`,
             `cargo_config_unreadable`, `composer_web_page`, `composer_v1_only`, `composer_root_unreadable`, `rpm_root_expected`,
-            `rpm_root_absent`.
+            `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`.
         detail:
           type: [string, "null"]
         facts:
@@ -57417,7 +57417,7 @@ components:
           description: The deepest hit the upstream's search reaches; null when it says nothing.
         searchHint:
           type: [string, "null"]
-          enum: [dockerHub, dockerHubUnavailable, quay, ghcr, gitlab, ociRegistry, npmRegistry, npmNoSearch, nugetSearch, nugetNoSearch, nugetV2Search, galaxy, galaxyNoSearch, aptIndex, huggingFace, helmIndex, condaIndex, apkIndex, cargoSearch, composerSearch, rpmIndex, noSearch, null]
+          enum: [dockerHub, dockerHubUnavailable, quay, ghcr, gitlab, ociRegistry, npmRegistry, npmNoSearch, nugetSearch, nugetNoSearch, nugetV2Search, galaxy, galaxyNoSearch, aptIndex, huggingFace, helmIndex, condaIndex, apkIndex, cargoSearch, composerSearch, rubygemsSearch, rpmIndex, noSearch, null]
 
           description: |
             The code of the sentence the screen shows under the search field, in its own language (Q-CUR-166): what a person can type
@@ -57429,7 +57429,8 @@ components:
             (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
             remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
             names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
-            (formats/composer.md R-COMPOSER-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
+            (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018);
+            `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
             upstream without a search and without a hint of its own.
             Null where the format names none.
 

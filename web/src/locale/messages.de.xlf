@@ -110480,5 +110480,50 @@
         <target>Finanzierung</target>
       </segment>
     </unit>
+    <unit id="upstream.hint.rubygems-search">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:200</note>
+      </notes>
+      <segment>
+        <source>Search for a gem&apos;s name or a word of its summary, for example nokogiri; a gem&apos;s exact name is found first.</source>
+        <target>Suchen Sie nach dem Namen eines Gems oder einem Wort aus seiner Zusammenfassung, z. B. nokogiri; der genaue Name eines Gems wird zuerst gefunden.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.rubygems-web-page">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:104</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as a gem source. A gem source&apos;s URL is the one a Gemfile&apos;s source line names, such as https://rubygems.org/.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als Gem-Quelle. Die URL einer Gem-Quelle ist die, die die source-Zeile eines Gemfiles nennt, etwa https://rubygems.org/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.rubygems-no-compact-index">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:105</note>
+      </notes>
+      <segment>
+        <source>The source serves no compact index: versions is not there. Quader reads a gem source&apos;s compact index (versions, info/&lt;name&gt;), as Bundler does.</source>
+        <target>Die Quelle liefert keinen Compact Index: versions gibt es dort nicht. Quader liest den Compact Index einer Gem-Quelle (versions, info/&lt;name&gt;), wie Bundler es tut.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.rubygems-index-unreadable">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:106</note>
+      </notes>
+      <segment>
+        <source>The address answered, but not with a compact index&apos;s versions, whose line --- stands within its first lines.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit der versions eines Compact Index, deren Zeile --- unter ihren ersten Zeilen steht.</target>
+      </segment>
+    </unit>
+    <unit id="conntest.fact.index-url">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:179</note>
+      </notes>
+      <segment>
+        <source>Compact index at</source>
+        <target>Compact Index unter</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

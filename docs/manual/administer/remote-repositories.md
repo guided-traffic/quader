@@ -57,8 +57,8 @@ reason, a log line and `quader_remote_secret_unresolved{repo} = 1`, before a cli
 
 ## Test connection
 
-**Test connection** sends the section as it stands, with the password you typed, never the stored one, and shows each stage as it
-is decided; a failed stage names its reason, its **Technical details** the upstream's answer. 60 tests an hour per person.
+**Test connection** sends the section as it stands, with the typed password, never the stored one, and shows each stage as
+decided; a failed stage names its reason, **Technical details** the upstream's answer. 60 tests an hour per person.
 
 | Stage | Fails when |
 |---|---|
@@ -75,6 +75,7 @@ is decided; a failed stage names its reason, its **Technical details** the upstr
 | npm | `https://www.npmjs.com/` (the site) | `https://registry.npmjs.org/` |
 | Container images | `https://docker.io/`, `https://hub.docker.com/` | `https://registry-1.docker.io/` |
 | Composer | `https://packagist.org/` (the site) | `https://repo.packagist.org/` |
+| RubyGems | `https://rubygems.org/gems/rails` | `https://rubygems.org/` |
 
 Allow a token service's host only when it is the registry's own.
 

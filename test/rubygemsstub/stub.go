@@ -10,8 +10,11 @@
 //	GET https://rubygems.org/gems/<full>.gem     ─▶ the .gem; Tampered: its last byte flipped; one it does not hold: 403 application/xml
 //	GET https://rubygems.org/quick/Marshal.4.8/<full>.gemspec.rz ─▶ a few deflated bytes; one it does not hold: 403 application/xml
 //	GET https://rubygems.org/specs.4.8.gz        ─▶ a few gzipped bytes
+//	GET https://rubygems.org/versions            ─▶ the same versions, as rubygems.org serves it on its own host too [V-live]: the
+//	                                                connection test's probe, counted apart from the remote's reads (KindSourceVersions)
+//	GET https://rubygems.org/api/v1/search.json  ─▶ the gems whose name holds the query, as gem search reads them, 30 at most
 //
-// A path of the index on the files host, or of a file on the index host, is 404: a remote that asks the wrong host fails.
+// Any other path of the index on the files host, or of a file on the index host, is 404: a remote that asks the wrong host fails.
 package rubygemsstub
 
 import (
@@ -24,6 +27,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -53,6 +57,9 @@ const (
 	KindGem      = "gem"
 	KindRZ       = "rz"
 	KindSpecs    = "specs"
+	// KindSourceVersions is versions asked of the files host, which the connection test asks; KindSearch the search API.
+	KindSourceVersions = "source-versions"
+	KindSearch         = "search"
 )
 
 // Version is one version of a gem with its .gem, of the platform ruby.
@@ -235,6 +242,10 @@ func kindOf(host, p string) string {
 		return KindRZ
 	case host == FilesHost && p == "specs.4.8.gz":
 		return KindSpecs
+	case host == FilesHost && p == "versions":
+		return KindSourceVersions
+	case host == FilesHost && p == "api/v1/search.json":
+		return KindSearch
 	}
 	return "other"
 }
@@ -247,8 +258,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch kind {
-	case KindVersions:
+	case KindVersions, KindSourceVersions:
 		serveDoc(w, r, "text/plain; charset=utf-8", s.versions)
+	case KindSearch:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(s.search(r.URL.Query().Get("query")))
 	case KindNames:
 		serveDoc(w, r, "text/plain; charset=utf-8", []byte("---\n"+strings.Join(s.names(), "\n")+"\n"))
 	case KindInfo:
@@ -285,6 +299,27 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// searchHit is a gem of the search API's answer, the members gem search reads.
+type searchHit struct {
+	Name      string `json:"name"`
+	Info      string `json:"info"`
+	Version   string `json:"version"`
+	Downloads int    `json:"downloads"`
+}
+
+// search is the page of the search API for a query: the gems whose name holds it, in the order of their names, 30 at most.
+func (s *Server) search(query string) []searchHit {
+	out := []searchHit{}
+	for _, name := range s.names() {
+		vs := s.gems[name]
+		if len(out) == 30 || len(vs) == 0 || !strings.Contains(strings.ToLower(name), strings.ToLower(query)) {
+			continue
+		}
+		out = append(out, searchHit{Name: name, Info: "The gem " + name + ".", Version: vs[len(vs)-1].Version, Downloads: 100 * len(vs)})
+	}
+	return out
 }
 
 // find is the version of a gem whose file the stub holds, by "<name>-<version>".

@@ -66,8 +66,8 @@ func remoteFacts(d *formats.Descriptor) {
 	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests = true, true
 	// A HEAD of a .gem names one platform's file of a version (R-GEMS-018).
 	d.Probes = []formats.ProbeRoute{{Route: routeGem, Method: http.MethodHead, What: "a HEAD of a .gem", File: true}}
-	// The upstream catalogue: the lookup by exact name over the gem's info (catalogue.go).
-	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels}
+	// The upstream catalogue: the lookup by exact name over the gem's info, the search through the source's search API (catalogue.go).
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{} // the version as RubyGems reads it (R-GEMS-003): delivery rules and the catalogue
 	// One platform's .gem of a version, the one a client installs (R-OPS-049).
 	d.DownloadUnit = formats.DownloadUnitVersion
@@ -389,8 +389,8 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 }
 
 // ProbeContent implements [formats.RemoteAdapter]: a probe's download is its .gem (R-REPO-065). The .rz gem install reads beside it is
-// fetched at its first read: a plan names files of the class content, and a .rz is classified as a computed document (R-GEMS-018 decides
-// it with the probe, package GEMS-7).
+// fetched at its first read (Q-GEMS-51): a plan names files of the class content, and a .rz is a document Quader renders on a local
+// repository, which the format's one classification of a path, for every class, names computed.
 func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p formats.Probe) ([]discover.Item, error) {
 	return formats.ProbeFiles(p), nil
 }

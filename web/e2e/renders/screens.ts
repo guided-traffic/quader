@@ -284,7 +284,8 @@ import {
 import {
   answerComposer,
   upstreamComposerWalk,
-  upstreamRubyGemsGuideWalk,
+  upstreamRubyGemsWalk,
+  answerRubyGems,
   upstreamCopiedWalk,
   upstreamDebWalk,
   upstreamExpected,
@@ -3206,8 +3207,11 @@ const terraformCreate: Screen[] = [
   { id: 'new-cargo-remote', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: cargoRemoteForm, de: true },
   // A Composer remote (formats/composer.md R-COMPOSER-018): Packagist in the field, Drupal beside it, Drupal pressed and tested, a site's hint.
   { id: 'new-composer-remote', path: `/ui/projects/${mainProject}/repositories/new/composer`, kinds: ['power'], walk: composerRemoteForm, de: true },
-  // A RubyGems remote (formats/rubygems.md R-GEMS-018, Q-GEMS-22): rubygems.org, the one preset, in the field.
+  // A RubyGems remote (formats/rubygems.md R-GEMS-018, Q-GEMS-22, Q-GEMS-49): rubygems.org, the one preset, in the field and tested, the
+  // stage Format naming the compact index's host; a gem's page typed, the format's hint.
   { id: 'new-rubygems-remote', path: `/ui/projects/${mainProject}/repositories/new/rubygems`, kinds: ['power'], walk: rubygemsRemoteForm, de: true },
+  // The remote's settings: its connection test in stages (R-UI-288).
+  { id: 'repository-settings-rubygems-remote', path: `/ui/projects/${otherProject}/repositories/${rubygemsRepos.remote}/settings`, kinds: ['admin'], walk: rubygemsRemoteSettings, de: true },
   { id: 'new-cargo-virtual', path: `/ui/projects/${otherProject}/repositories/new/cargo`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A Conda repository (formats/conda.md R-CONDA-022): a local one asks nothing else and refuses a subdir as its key under the field; a
   // remote offers conda-forge in the field, its channels as one-click choices and the connection test's hint for anaconda.org's web page; a
@@ -3513,11 +3517,59 @@ async function* composerRemoteForm(page: Page): AsyncGenerator<string> {
   await page.unroute('**/upstream-tests');
 }
 
+/** A passed test of rubygems.org as the server answers it: versions read on rubygems.org, the compact index on index.rubygems.org. */
+const rubygemsPassed = passedTest({
+  asked: 'https://rubygems.org/versions',
+  status: '200 OK',
+  format: {
+    probePath: 'versions',
+    contentType: 'text/plain; charset=utf-8',
+    indexUrl: 'https://index.rubygems.org/',
+    created: '2026-12-01T00:00:04Z',
+    searchUrl: 'https://rubygems.org/api/v1/search.json',
+  },
+});
+
+/**
+ * A new RubyGems remote (formats/rubygems.md R-GEMS-018): rubygems.org in the field, tested in stages (answered by the route, so
+ * rubygems.org is not contacted); then a gem's page typed, whose test answers with the format's hint.
+ */
 async function* rubygemsRemoteForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
   await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
   await expect(page.locator('#f-remote-url')).toHaveValue('https://rubygems.org/');
   yield 'presets';
+  await page.route('**/upstream-tests', (route) => testStream(route, rubygemsPassed));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="format"]')).toBeVisible();
+  yield 'test';
+  await page.unroute('**/upstream-tests');
+  await page.locator('#f-remote-url').fill('https://rubygems.org/gems/rails/');
+  const body = hintTest(
+    'https://rubygems.org/gems/rails/versions',
+    '200 OK',
+    'text/html; charset=utf-8',
+    'rubygems_web_page',
+    "https://rubygems.org/gems/rails/versions answered with a web page, not as a gem source. A gem source's URL is the one a Gemfile's source line names, such as https://rubygems.org/.",
+    'versions',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
+  await upstream.locator('.test > button').click();
+  await hintShown(upstream);
+  yield 'test-hint';
+  await page.unroute('**/upstream-tests');
+}
+
+/** The settings of the rubygems.org remote: its connection test in stages, answered by the route. */
+async function* rubygemsRemoteSettings(page: Page): AsyncGenerator<string> {
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(upstream.locator('#f-remote-url')).toBeVisible();
+  await page.route('**/upstream-tests', (route) => testStream(route, rubygemsPassed));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="format"]')).toBeVisible();
+  yield 'test';
+  await page.unroute('**/upstream-tests');
 }
 
 async function* cargoRemoteForm(page: Page): AsyncGenerator<string> {
@@ -5565,8 +5617,9 @@ export const screens: readonly Screen[] = [
   { id: 'repository-composer-upstream', path: `${O}/repositories/${composerRepos.remote}/upstream`, kinds: ['power'], walk: upstreamComposerWalk, answers: answerComposer, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   // A Composer remote's settings (formats/composer.md R-COMPOSER-021): the format's section with its security advisories.
   { id: 'repository-settings-composer-remote', path: `${O}/repositories/${composerRepos.remote}/settings`, kinds: ['admin'], walk: allSections, de: true },
-  // A RubyGems remote of rubygems.org (formats/rubygems.md R-GEMS-018): the link to rubygems.org's search, the guide, a gem found.
-  { id: 'repository-rubygems-upstream-guide', path: `${O}/repositories/${rubygemsRepos.remote}/upstream`, kinds: ['power'], walk: upstreamRubyGemsGuideWalk, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
+  // A RubyGems remote of rubygems.org (formats/rubygems.md R-GEMS-018, Q-GEMS-50): rubygems.org's search and its hits, a pasted gem install
+  // found with its versions as RubyGems writes them and a gem rubygems.org does not have.
+  { id: 'repository-rubygems-upstream', path: `${O}/repositories/${rubygemsRepos.remote}/upstream`, kinds: ['power'], walk: upstreamRubyGemsWalk, answers: answerRubyGems, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-ollama-upstream-lookup', path: `${O}/repositories/${ollamaRepos.remote}/upstream`, kinds: ['power'], walk: upstreamOllamaLookupWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // An upstream without a search (R-CUR-029): the links to the provider's own search, the guide under the field, a name the upstream
   // does not have and one of no shape (a Terraform remote), and the guides of a Go and a Maven remote.

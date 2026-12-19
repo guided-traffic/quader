@@ -4,8 +4,10 @@
 // test/rubygemsstub (formats/rubygems.md R-GEMS-015 to R-GEMS-017): a source on the host rubygems.org read from its index host, an info
 // file read twice with one request, versions refreshed by its tail and fetched whole after the upstream rewrote it, served to a client by
 // a Range, a .gem fetched once and held to its line's checksum, a store's 403 read as an absence and remembered, an upstream's 500, a
-// version the upstream drops kept in info, and a delivery rule. The readers of a document, the held lines' order, the host map and the
-// refusal's shapes are the unit tests' and the kit's (internal/formats/rubygems). The stub runs in the test process on TLS as
+// version the upstream drops kept in info, a delivery rule, and of R-GEMS-018 the search API, a mirror pass, the shadowing check of a
+// local's first push and the connection test (catalogue_test.go). The readers of a document, the held lines' order, the host map and the
+// refusal's shapes, the hint, the search's pin and paging and the mirror's plan are the unit tests' and the kit's
+// (internal/formats/rubygems). The stub runs in the test process on TLS as
 // rubygems.org and index.rubygems.org; the replica reaches them through app.Options.DialOverride, and the egress rules admit the loopback
 // address the stub listens on, as an operator would. Gems of a few kilobytes built in the test, a versions file of a few hundred bytes.
 //

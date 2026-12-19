@@ -206,6 +206,9 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'composer_web_page',
       'composer_v1_only',
       'composer_root_unreadable',
+      'rubygems_web_page',
+      'rubygems_no_compact_index',
+      'rubygems_index_unreadable',
     ];
     const said = codes.filter((c) => reasonText(c) === general);
     expect(said).toEqual([]);

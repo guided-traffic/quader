@@ -54,9 +54,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name over the package's two documents and the search through the template of the upstream's packages.json;
 		// a package name has no levels (formats/composer.md R-COMPOSER-018).
 		"composer": {search: "search", built: true},
-		// A lookup by exact name over the gem's info file; the search is package GEMS-7's, and a gem name has no levels
+		// A lookup by exact name over the gem's info file and the search through the source's search API; a gem name has no levels
 		// (formats/rubygems.md R-GEMS-018).
-		"rubygems": {built: true},
+		"rubygems": {search: "search", built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
