@@ -20,7 +20,7 @@ this page covers what is built on it.
 | `internal/jobs/kinds.go` | `Registry`, `RegisterKind`, `RegisterTask`, `Freeze`; `KindSpec`, `TaskSpec`, `DedupMode` |
 | `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, spec, e)`: the same insert for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180); the spec is the kind's, without the handler, from the owning package (`vuln.RescanKindSpec()`), and `paramsFor` and `normalize` make its row equal the one `Enqueue` writes; it sends no wake-up, so the workers find the row by polling `jobs.poll_interval` |
 | `internal/jobs/worker.go` | `Worker`: claim loop, handler runs, completion, heartbeat, release; the Component phases `Start`, `Drain`, `Settle`, `Quiesce`, `Stop` |
-| `internal/jobs/run.go` | `Run`, the handle a handler gets: `LoadCheckpoint`, `SaveCheckpoint`, `SaveProgress`, `SetResult`, `DB` |
+| `internal/jobs/run.go` | `Run`, the handle a handler gets: `LoadCheckpoint`, `SaveCheckpoint`, `SaveProgress`, `SetResult`, `DB`, and the claimed `Job` with `LastAttempt` |
 | `internal/jobs/unit.go` | `Unit`, what `SaveProgress` counts: the closed list the API sends as `progress.unit` and the screens translate (Q-UI-1885) |
 | `internal/jobs/reaper.go` | Reaper pass and retention of finished jobs |
 | `internal/jobs/scheduler.go` | Scheduler under the `scheduler` lease; task and schedule-source resolution; `ValidateSchedules` |
@@ -90,7 +90,8 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
    | `jobs.ErrTimeout` | `KindSpec.Timeout` | counts as a failed attempt |
 
    A returned error fails the attempt: the job goes back to `queued` after `min(2^attempt s, 1 h)` ± 20 % (computed in SQL, on the database's
-   clock), or to `failed` when `attempt >= max_attempts`. `jobs.Permanent(err)` fails it at once. A panic is a failed attempt.
+   clock), or to `failed` when `attempt >= max_attempts` (`r.LastAttempt()`). `jobs.Permanent(err)` fails it at once. A panic is a failed
+   attempt.
 
 3. A long handler checkpoints: `r.SaveCheckpoint(ctx, state)` after every batch, `r.LoadCheckpoint(&state)` at the start. A
    checkpoint is a cursor, not a transaction: it is saved in its own statement on the main pool. `SaveCheckpoint` returns

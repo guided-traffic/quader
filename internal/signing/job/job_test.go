@@ -105,9 +105,14 @@ func (r *recorder) Record(_ context.Context, ev audit.Event) {
 	r.mu.Unlock()
 }
 
-type runResult struct{ v any }
+// runResult is a run's handle: the result it set, and whether it is the job's last attempt.
+type runResult struct {
+	v    any
+	last bool
+}
 
 func (r *runResult) SetResult(v any) error { r.v = v; return nil }
+func (r *runResult) LastAttempt() bool     { return r.last }
 
 // uploaded is a current uploaded identity whose key the holder has opened already.
 func uploaded(t *testing.T, h *Holder) signing.Identity {
@@ -346,6 +351,90 @@ func TestR_SIG_049_AKeyThatFailsToOpenIsTriedAgainAfterTheJobsBackOff(t *testing
 	}
 	if len(signed) != 1 || signed[0] != 1 || opens != 2 {
 		t.Errorf("the retry signed %v after %d opens", signed, opens)
+	}
+}
+
+// TestR_SIG_049_AWorkerWithoutTheKeyOfTheFilesLeavesTheRunToOneThatHoldsIt: cert-manager replaced the files, so the identity of the
+// old pair is current and the new one announced until the switch five minutes on. Worker 1 started after the change and holds only the
+// new key; worker 2 ran through it and holds both. The run on worker 1 fails while the job has attempts left, signs nothing and wakes
+// nothing, so the job's back-off retries it within seconds; the retry on worker 2 signs the row with the current identity's key, where
+// a skip would have left it to the switch. On the last attempt worker 1 skips and wakes the job at the switch, as before, rather than
+// end the job failed with no run at the switch. An uploaded identity whose stored key is missing is the same on every worker and skips
+// at once (Q-SIG-523). Unit, milliseconds, one row per run, two P-256 keys.
+func TestR_SIG_049_AWorkerWithoutTheKeyOfTheFilesLeavesTheRunToOneThatHoldsIt(t *testing.T) {
+	oldKey, newKey := key.Wrap(signingtest.Key(t)), key.Wrap(signingtest.Key(t))
+	switchAt := time.Now().Add(5 * time.Minute)
+	st := &fakeStore{deferred: map[string]deferral{}, reports: map[string]int{}, next: switchAt}
+	st.ids = []signing.Identity{
+		{ID: 3, Source: signing.SourceConfiguration, State: signing.StateCurrent, KeySHA256: sha(t, oldKey), NotAfter: time.Now().Add(48 * time.Hour)},
+		{ID: 4, Source: signing.SourceConfiguration, State: signing.StateAnnounced, KeySHA256: sha(t, newKey), NotAfter: time.Now().Add(90 * 24 * time.Hour)},
+	}
+	var woke []time.Duration
+	var signed []string
+	worker := func(name string, keys ...key.Private) *Job {
+		t.Helper()
+		h := NewHolder(nil, nil)
+		for _, k := range keys {
+			if err := h.AddFileKey(k); err != nil {
+				t.Fatal(err)
+			}
+		}
+		j, err := New(Options{
+			DB: fakeRunner{}, Store: st, Keys: h, Enabled: true, Concurrency: 1, MaxAttempts: 3, Audit: &recorder{},
+			Kinds: []Kind{{Name: signing.WorkNPM, Sign: func(_ context.Context, _ meta.Tx, s Session, w store.Work) error {
+				if s.Identity.ID != 3 || sha(t, s.Key) != sha(t, oldKey) {
+					t.Errorf("%s signed with identity %d", name, s.Identity.ID)
+				}
+				signed = append(signed, name)
+				return nil
+			}}},
+			Wake: func(_ context.Context, d time.Duration) error { woke = append(woke, d); return nil },
+			hold: held, lock: func(context.Context, meta.Tx, store.Work) (bool, error) { return true, nil },
+			done: func(context.Context, meta.Tx, store.Work) error { return nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j
+	}
+	restarted, through := worker("worker 1", newKey), worker("worker 2", oldKey, newKey)
+	ctx := context.Background()
+
+	st.due = []store.Work{{Kind: signing.WorkNPM, ItemID: 1}}
+	err := restarted.RunSigning(ctx, &runResult{})
+	if err == nil || jobs.IsPermanent(err) || len(signed) != 0 || len(woke) != 0 || len(st.due) != 1 {
+		t.Fatalf("worker 1 with attempts left: error %v, signed %v, woke %v, due %d", err, signed, woke, len(st.due))
+	}
+	if err := through.RunSigning(ctx, &runResult{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(signed) != 1 || signed[0] != "worker 2" || len(st.due) != 0 {
+		t.Fatalf("the retry on worker 2: signed %v, due %d", signed, len(st.due))
+	}
+
+	woke = nil
+	st.due = []store.Work{{Kind: signing.WorkNPM, ItemID: 2}}
+	last := &runResult{last: true}
+	if err := restarted.RunSigning(ctx, last); err != nil {
+		t.Fatalf("worker 1 on the last attempt: %v", err)
+	}
+	if r := last.v.(result); r.Skipped == "" || len(signed) != 1 || len(st.due) != 1 {
+		t.Errorf("worker 1 on the last attempt: result %+v, signed %v, due %d", r, signed, len(st.due))
+	}
+	if len(woke) != 1 || woke[0] < 4*time.Minute || woke[0] > 5*time.Minute {
+		t.Errorf("worker 1 on the last attempt woke the job %v; the switch is in 5 minutes", woke)
+	}
+
+	upload := NewHolder(nil, nil)
+	upload.load = func(context.Context, int64) (key.Private, bool, error) { return key.Private{}, false, nil }
+	j, err := New(Options{DB: fakeRunner{}, Store: st, Keys: upload, Enabled: true, Kinds: restarted.o.Kinds})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.ids = []signing.Identity{{ID: 7, Source: signing.SourceUpload, State: signing.StateCurrent, KeySHA256: sha(t, oldKey), NotAfter: time.Now().Add(48 * time.Hour)}}
+	skipped := &runResult{}
+	if err := j.RunSigning(ctx, skipped); err != nil || skipped.v.(result).Skipped == "" {
+		t.Errorf("an upload without its stored key, attempts left: error %v, result %+v", err, skipped.v)
 	}
 }
 

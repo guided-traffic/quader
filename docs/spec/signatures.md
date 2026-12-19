@@ -2409,8 +2409,9 @@ Priority: **P1** · Covers: quader-only
   before a signature made with it reaches that cache; the current one keeps signing meanwhile. The job `signing` then switches in one
   transaction: the announced identity becomes `current`, the current one `previous` with `expires_at = clock_timestamp()`. An
   installation's first identity, with none current, is current at once. With the Helm way the old key stays in the memory of the workers
-  that loaded it, after cert-manager has replaced the files; a worker that starts during the announce period holds only the new key and
-  signs nothing until the switch.
+  that loaded it, after cert-manager has replaced the files; a worker that starts during the announce period holds only the new key, leaves
+  a run to a worker that holds the old one while the job has attempts left, and signs from the switch
+  ([Q-SIG-523](#q-sig-523--a-worker-without-the-key-of-the-files-leaves-the-run-to-another-while-attempts-are-left)).
 - **No signature with a key after its switch.** A signing transaction holds a shared lock on the current identity's row and checks its
   state before it writes; the switch locks the row exclusively; so every npm signature of an identity is on a version published before its
   `expires_at`. That is what npm's client compares, `time[<version>]` against the key's `expires`, and an expired key aborts the whole run
@@ -2470,10 +2471,10 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
   CREATE INDEX signing_work_due ON signing_work (priority, not_before) WHERE NOT failed;
   ```
 
-- **The job** `signing` (queue `signing`, `coalesce`; `jobs.workers.signing`, default 1; `signing.concurrency`, default 4, operations in
-  flight) takes due rows by priority: 0 an npm signature of a publish (a pipeline may run `npm audit signatures` next), 1 the attestation of
-  an upload, 2 the attestation of a fill and what a retirement left, 3 discovery and the attestations a rotation left. It is woken by the
-  commit, by the verdicts R-SIG-053 waits for, and by an identity's change.
+- **The job** `signing` (queue `signing`, `coalesce`, 3 attempts; `jobs.workers.signing`, default 1; `signing.concurrency`, default 4,
+  operations in flight) takes due rows by priority: 0 an npm signature of a publish (a pipeline may run `npm audit signatures` next), 1 the
+  attestation of an upload, 2 the attestation of a fill and what a retirement left, 3 discovery and the attestations a rotation left. It is
+  woken by the commit, by the verdicts R-SIG-053 waits for, and by an identity's change.
 - **Discovery** (the job's first step and the task `signing`, default `*/10 * * * *`) finds, in batches of 10,000 in item order, the npm
   versions of local repositories without a served signature and the attestation subjects without an attestation of the current identity:
   what was stored before an identity existed, what a restore of the database loaded, what a rotation or a retirement left.
@@ -2481,6 +2482,8 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
   (default 5) and is due again after a doubling back-off from one minute; after the last it is `failed`, recorded once an hour per kind and
   code (`signing.failed`), and discovery makes it due once a day. A current identity's key that does not open fails the run, and the job's
   own back-off tries it again within seconds ([Q-SIG-522](#q-sig-522--a-key-that-does-not-open-fails-the-run-and-the-jobs-back-off-tries-it-again)).
+  So does a worker whose files lack the current identity's key, except on the job's last attempt, which skips and wakes the job at the
+  switch ([Q-SIG-523](#q-sig-523--a-worker-without-the-key-of-the-files-leaves-the-run-to-another-while-attempts-are-left)).
 - **Replicas.** Every worker replica holds the same key; the job runs once in the installation (`coalesce`), so no two replicas sign the same
   item. Should a lost lease ever let two sign, ECDSA's two signatures differ and both verify, npm checks every entry of `dist.signatures`
   (verified in pacote) and both pass, and a second attestation replaces the first: no coordination is needed beyond the switch's lock of
@@ -2491,12 +2494,15 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
 - **Built:** the frame ([job/job.go](../../internal/signing/job/job.go)): the table `signing_work`, `store.Enqueue` (in the commit's transaction, waking the job), the job `signing` on the queue `signing` with its task, the order by priority and time, the attempts with their back-off and the daily retry, `signing.failed`, the metrics, and `job.Kind` that a package registers ([Q-SIG-150](#q-sig-150--the-jobs-frame-kinds-the-packages-register-one-discovery-step-per-run-a-job-that-only-switches-without-a-kind)). Only the roles worker and all build the holder and the job; `internal/archtest` holds the importers of `internal/signing/key` and `internal/signing/job` (`CheckSigningKey`).
 - **Built** (package 2 of stage 2): the kind `npm` ([npmsign](../../internal/signing/npmsign/npmsign.go)): a publish to a local repository writes its row (reason `upload`, priority 0) in the commit's transaction through the npm data port, only while signing is on and an identity is current ([Q-SIG-158](#q-sig-158--a-publish-writes-its-work-only-while-signing-is-on-and-an-identity-is-current)) whose key is P-256 ([Q-SIG-429](#q-sig-429--npms-work-is-written-only-while-the-current-identity-signs-npm)); one operation signs the versions of a package that have due rows together and raises the package's revision once ([Q-SIG-157](#q-sig-157--one-operation-signs-the-due-versions-of-a-package-together)); discovery finds the tarballs of the live versions of local repositories without a served signature. The frame gained `Kind.Served`, called once per run whatever the identity's state (Q-SIG-160). Measured on the development machine: a publish's signature stood in the document 0.33 s after the publish's answer (the integration test asserts 5 s, so that a loaded runner does not fail it).
 - **Built** (package SIG-FOLLOW): a key that does not open is an error of the run (Q-SIG-522).
+- **Built** (package SIG-HELD): a worker whose files lack the current identity's key fails the run while the job has attempts left, and
+  every run of the job, woken or scheduled, has the task's 3 attempts (Q-SIG-523).
 
 Acceptance criteria:
 
 - Unit (`internal/signing/job`, under a second): the order by priority and time, the back-off, the attempts, a key that opens only on the
-  retry; `internal/archtest` (milliseconds): only `internal/signing` opens `signing_identities.sealed_key` and reads
-  `signing.identity.key_file`, and the wiring of `api` and `packages` builds no signer.
+  retry, a worker without the key of the files that leaves the run to one that holds it; `internal/archtest` (milliseconds): only
+  `internal/signing` opens `signing_identities.sealed_key` and reads `signing.identity.key_file`, and the wiring of `api` and `packages`
+  builds no signer.
 - Integration (area `signing`, `TestR_SIG_049_…`, about 2 s): a publish to `npm-local` carries `dist.signatures` within 2 s of its answer;
   a version stored before the identity existed is signed by discovery.
 
@@ -8658,6 +8664,36 @@ the next commit or the task, up to 10 minutes later, and the due rows waited as 
 that fails so enqueues no next run, since a waiting job would take the retry's place (a coalesced job that returns to the queue beside one
 ends `superseded`); an announce period that ends while the key fails is switched by the next run, at the latest the task's.
 **Applied in the spec:** R-SIG-049.
+
+### Q-SIG-523 · A worker without the key of the files leaves the run to another while attempts are left
+
+Status: **Decided by the development agent on 2026-12-19** in building package SIG-HELD; it stands until the owner objects. Built:
+`current` of [job/job.go](../../internal/signing/job/job.go), `KindSpec` of [job/kinds.go](../../internal/signing/job/kinds.go),
+`jobs.Job.LastAttempt`. Tests: `TestR_SIG_049_AWorkerWithoutTheKeyOfTheFilesLeavesTheRunToOneThatHoldsIt`,
+`TestR_SIG_049_TheJobIsRegisteredWithTheSpecItsWakeUpsWrite`.
+
+Context: a worker holds the keys of the files it read (Q-SIG-153). One that started after cert-manager replaced them, or that refused the
+new pair, lacks the key of the identity of the files that is still current, and its run skipped while a worker that ran through the change
+could have signed. During an announce period the skip still wakes the job at the switch, from when the worker holds the current key; with a
+refused pair nothing wakes it before the next commit or the task, up to 10 minutes. A wake-up's job also carried the default 10 attempts,
+since `KindSpec` lacked the task's 3.
+
+| Worker | Holds the current key of the files | Run |
+|---|---|---|
+| Ran through the change | yes, the newest key and the one before it | signs |
+| Started during the announce period | no, only the announced one | fails, the retry may land on the one above; the last attempt skips and wakes the job at the switch |
+| Started with a refused pair | no | fails, the retry may land on a worker that still holds the key it loaded before; the last attempt skips |
+
+| Option | For | Against |
+|---|---|---|
+| (a) An error while attempts are left, the skip on the last (chosen) | The retries after about 2 s and 4 s run on whichever worker claims the job, so one that holds the key signs within seconds; when none does, the last attempt still wakes the job at the switch and nothing ends `failed` for a state the switch or `QuaderSigningIdentityNotLoaded` covers | Which worker a retry lands on is chance (the queue has no affinity): with two workers, a run that starts on the one without the key still waits when both retries land on it, about one case in four; a wake no worker can serve costs two runs more |
+| (b) Every "not held" while an identity is current is an error of the run | One rule | When no worker holds the key (every worker restarted during the announce period, one worker, a pair every worker refused), every wake ends `failed`, and a failed run wakes nothing, so the switch and the signing wait for the task, up to 10 minutes past the period's end; an upload's missing or other key is the same on every worker |
+| (c) The skip as it was | Nothing to build | The due rows wait for the switch or the next run although a worker holds the key |
+| (d) A worker without the key stops claiming the queue `signing` | Deterministic | Needs each worker's keys in the database and an affinity the queue lacks; with no holder nothing would switch |
+
+**Choice:** (a). An upload whose stored key is missing or another skips at once, as Q-SIG-522 decided: every worker reads the same row.
+The wake-ups' `KindSpec` carries the 3 attempts, so a woken job's last attempt comes within seconds, not after a back-off of minutes.
+**Applied in the spec:** R-SIG-048, R-SIG-049.
 
 ## What this does not cover
 

@@ -60,6 +60,10 @@ func (j Job) Terminal() bool {
 	return j.State == StateSucceeded || j.State == StateFailed || j.State == StateCancelled
 }
 
+// LastAttempt reports whether the claimed attempt is the job's last: an error now ends it failed. A handler that fails only to hand
+// its run to another replica does so while attempts are left.
+func (j Job) LastAttempt() bool { return j.Attempt >= j.MaxAttempts }
+
 func fromRow(r q.Job) Job {
 	j := Job{
 		ID: r.ID.String(), Kind: r.Kind, Queue: r.Queue, Args: r.Args, State: r.State,

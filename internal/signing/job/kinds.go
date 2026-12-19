@@ -24,10 +24,15 @@ const (
 	DedupSigning = KindSigning
 	// TaskSchedule is the default schedule of the task signing: discovery, the switch and the daily retry run at least this often.
 	TaskSchedule = "*/10 * * * *"
+	// RunAttempts is how often a run of the job is tried: a failed run is tried again after about 2 s and 4 s (R-ARCH-016's back-off).
+	RunAttempts = 3
 )
 
-// KindSpec is the spec of KindSigning without its handler: queue signing, coalesce.
-func KindSpec() jobs.KindSpec { return jobs.KindSpec{Queue: QueueSigning, DedupMode: jobs.Coalesce} }
+// KindSpec is the spec of KindSigning without its handler: queue signing, coalesce, three attempts. The application registers the kind
+// with it plus the handler, and the wake-ups pass it to jobs.EnqueueTx, so a woken job's row is the task's.
+func KindSpec() jobs.KindSpec {
+	return jobs.KindSpec{Queue: QueueSigning, DedupMode: jobs.Coalesce, MaxAttempts: RunAttempts}
+}
 
 // Wake enqueues KindSigning in tx: the store's wake-up after an identity's change and after work was enqueued (store.Options.Wake).
 func Wake(ctx context.Context, tx meta.Tx) error { return WakeAfter(ctx, tx, 0) }

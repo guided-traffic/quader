@@ -41,6 +41,8 @@ const (
 // Run is the part of a job's run handle the job uses; *jobs.Run implements it.
 type Run interface {
 	SetResult(v any) error
+	// LastAttempt is true on the job's last attempt, whose error ends the job failed.
+	LastAttempt() bool
 }
 
 var _ Run = (*jobs.Run)(nil)
@@ -166,7 +168,8 @@ type result struct {
 // RunSigning is the handler of the job signing (R-SIG-048, R-SIG-049): the switch of an announced identity once its announce period
 // passed, the daily retry of failed work, then, while signing is on and this worker holds the current identity's key, discovery and the
 // due work by priority and time until nothing is due or the slice ended. It enqueues itself for the end of an announce period, for the
-// earliest row that waits, and for the rest of the work.
+// earliest row that waits, and for the rest of the work. A worker whose files lack the current identity's key fails the run while
+// attempts are left, so that another worker may take it (Q-SIG-523).
 func (j *Job) RunSigning(ctx context.Context, run Run) error {
 	var res result
 	switched, next, err := j.o.Store.SwitchDue(ctx)
@@ -180,7 +183,7 @@ func (j *Job) RunSigning(ctx context.Context, run Run) error {
 	if err := j.served(ctx); err != nil {
 		return err
 	}
-	more, due, err := j.sign(ctx, &res)
+	more, due, err := j.sign(ctx, &res, run.LastAttempt())
 	if err != nil {
 		return err
 	}
@@ -218,8 +221,9 @@ func (j *Job) served(ctx context.Context) error {
 }
 
 // sign runs discovery and the due work with the current identity; more is true when the slice ended with work left, due is when the
-// earliest row that waits becomes due once nothing is due (zero when none waits or the work did not run to its end).
-func (j *Job) sign(ctx context.Context, res *result) (more bool, due time.Time, err error) {
+// earliest row that waits becomes due once nothing is due (zero when none waits or the work did not run to its end). last is true on
+// the job's last attempt.
+func (j *Job) sign(ctx context.Context, res *result, last bool) (more bool, due time.Time, err error) {
 	switch {
 	case !j.o.Enabled:
 		res.Skipped = "signing.enabled is false"
@@ -228,7 +232,7 @@ func (j *Job) sign(ctx context.Context, res *result) (more bool, due time.Time, 
 		res.Skipped = "no kind of work is registered"
 		return false, time.Time{}, nil
 	}
-	cur, ok, err := j.current(ctx)
+	cur, ok, err := j.current(ctx, last)
 	if err != nil || !ok {
 		if err == nil {
 			res.Skipped = "no signing identity is current, or this worker does not hold its key"
@@ -244,7 +248,13 @@ func (j *Job) sign(ctx context.Context, res *result) (more bool, due time.Time, 
 }
 
 // current answers the identity that signs now and its key, when this worker holds it and its certificate has not expired.
-func (j *Job) current(ctx context.Context) (Session, bool, error) {
+//
+// A key that cannot be opened is an error of the run: the job's back-off tries it again within seconds, where a skip would wait for
+// the next wake or the task (Q-SIG-522). So is an identity of the files whose key this worker's files lack (it started after they
+// changed, or refused them) while attempts are left: a retry may run on a worker that loaded the key before, and the last attempt
+// skips, so that the run still wakes the job at the end of the announce period (Q-SIG-523). An upload's key that is missing or
+// another is the same on every worker and skips at once.
+func (j *Job) current(ctx context.Context, last bool) (Session, bool, error) {
 	ids, err := j.o.Store.Identities(ctx)
 	if err != nil {
 		return Session{}, false, err
@@ -254,10 +264,12 @@ func (j *Job) current(ctx context.Context) (Session, bool, error) {
 			continue
 		}
 		k, ok, err := j.o.Keys.For(ctx, i)
-		if err != nil {
-			// An error of the run: the job's back-off tries the key again within seconds, where a skip would wait for the next wake
-			// or the task (Q-SIG-522).
+		switch {
+		case err != nil:
 			return Session{}, false, fmt.Errorf("the key of the current signing identity %d cannot be opened: %w", i.ID, err)
+		case !ok && i.Source == signing.SourceConfiguration && !last:
+			return Session{}, false, fmt.Errorf("this worker does not hold the key of the current signing identity %d of the Helm values; "+
+				"the next attempt may run on a worker that does", i.ID)
 		}
 		return Session{Identity: i, Key: k}, ok, nil
 	}

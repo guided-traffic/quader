@@ -162,7 +162,6 @@ func (p npmSigningPort) Restored(ctx context.Context, tx meta.Tx, itemIDs []int6
 // finds the job at run time; a role that builds none answers the run as skipped.
 func (a *App) registerSigningJobs(r *jobs.Registry) {
 	spec := job.KindSpec()
-	spec.MaxAttempts = 3
 	spec.Handler = func(ctx context.Context, rr *jobs.Run) error {
 		j := part[signingArea](a.parts).job
 		if j == nil {

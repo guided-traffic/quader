@@ -144,4 +144,7 @@ func TestPermanent(t *testing.T) {
 	if IsPermanent(base) || !IsPermanent(Permanent(base)) || !errors.Is(Permanent(base), base) || Permanent(nil) != nil {
 		t.Fatal("Permanent / IsPermanent")
 	}
+	if (Job{Attempt: 2, MaxAttempts: 3}).LastAttempt() || !(Job{Attempt: 3, MaxAttempts: 3}).LastAttempt() {
+		t.Fatal("LastAttempt")
+	}
 }
