@@ -138,9 +138,8 @@ import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
-import { rubygemsGem, rubygemsRails, rubygemsTeamGem } from './rubygems';
-import { composerRepos } from './composer';
-import { rubygemsRepos } from './rubygems';
+import { rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem } from './rubygems';
+import { composerPackage, composerRepos } from './composer';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
@@ -6084,6 +6083,12 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-rubygems-many', path: `${ver(O, rubygemsRails, rubygemsRails.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-development', path: `${ver(O, rubygemsTeamGem, rubygemsTeamGem.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-yanked', path: ver(O, rubygemsGem, rubygemsGem.yanked), kinds: ['plain'], de: true },
+  // A Composer version (formats/composer.md R-COMPOSER-025, composer.ts): the README first; the block Package with the PHP it needs and the
+  // archive's SHA-1 as a detail with its copy action, require and require-dev with the platform packages apart, one held here and linked,
+  // what it provides, five conflicts and what it suggests; the package's versions.
+  { id: 'package-version-composer', path: ver(O, composerPackage, composerPackage.version), kinds: ['plain'], de: true },
+  { id: 'package-version-composer-details', path: `${ver(O, composerPackage, composerPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-composer-versions', path: pkg(O, composerPackage), kinds: ['plain'], de: true, tables: versionList },
   // A conda version (formats/conda.md R-CONDA-022, conda.ts): its three files of two subdirs, each with its subdir, its build and its MD5,
   // SHA-256 and SHA-1 behind the checksums button; the details with the subdirs, the links of about.json and twelve depends per build, one
   // held here and linked, a virtual package as text, and two constrains; a remote's file no upstream record named, marked; the versions.

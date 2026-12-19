@@ -43,6 +43,7 @@ import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/p
 import { ImageDetails } from './image-details';
 import { checksumStateHint, checksumStateText, goModule, goRequires } from './go-facts';
 import { cargoCrate, cargoDependencies, cargoFeatures, cargoLinks } from './cargo-facts';
+import { composerDependencies, composerLinks, composerMetadataLinks, composerPackage, composerSuggests } from './composer-facts';
 import { MavenFileRow, mavenDependencies, mavenEarlierBuilds, mavenFacts, mavenFiles, mavenLicenseUrl, mavenLinks } from './maven-facts';
 import { MavenBuildsBlock } from './maven-builds';
 import { ChartDependency, ImagePart, chartImages, chartOf, chartProvenanceStored, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
@@ -224,8 +225,9 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   rpm: false,
   // A dependency names a crate, which a Cargo repository holds by its canonical name (formats/cargo.md R-CARGO-023).
   cargo: true,
-  // The dependencies are read for the screens with the view data (formats/composer.md R-COMPOSER-026, package COMPOSER-7).
-  composer: false,
+  // A require names a package, which a Composer repository holds by its name in lower case; a platform package (php, ext-…) is held
+  // nowhere and stays text (formats/composer.md R-COMPOSER-025, R-COMPOSER-026).
+  composer: true,
   // A dependency names a gem, which a RubyGems repository holds by its name as written (formats/rubygems.md R-GEMS-003).
   rubygems: true,
 };
@@ -731,8 +733,9 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
-      case 'composer':
         return [];
+      case 'composer':
+        return composerDependencies(m);
       case 'rpm':
         return rpmDependencies(m);
       case 'conda':
@@ -964,6 +967,18 @@ export class PackageVersionView {
   protected readonly crate = computed(() => (this.format() === 'cargo' ? cargoCrate(this.metadata()) : null));
   protected readonly crateFeatures = computed(() => (this.format() === 'cargo' ? cargoFeatures(this.metadata()) : []));
   protected readonly copyCrateChecksum = $localize`:@@pkg.cargo.copy-checksum:Copy the checksum`;
+  /**
+   * A Composer version's block **Package**, what it provides, replaces and conflicts with, and what it suggests (formats/composer.md
+   * R-COMPOSER-025): its type, the PHP it needs, a dev version's branch, its authors, and the dist's reference and SHA-1, details with
+   * their copy actions (R-UI-283); its dependencies are the block of dependencies.
+   */
+  protected readonly composer = computed(() => (this.format() === 'composer' ? composerPackage(this.metadata()) : null));
+  protected readonly composerProvides = computed(() => (this.format() === 'composer' ? composerLinks(this.metadata(), 'provides') : []));
+  protected readonly composerReplaces = computed(() => (this.format() === 'composer' ? composerLinks(this.metadata(), 'replaces') : []));
+  protected readonly composerConflicts = computed(() => (this.format() === 'composer' ? composerLinks(this.metadata(), 'conflicts') : []));
+  protected readonly composerSuggests = computed(() => (this.format() === 'composer' ? composerSuggests(this.metadata()) : []));
+  protected readonly copyReference = $localize`:@@pkg.composer.copy-reference:Copy the reference`;
+  protected readonly copyShasum = $localize`:@@pkg.composer.copy-shasum:Copy the SHA-1`;
   /** A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054); null for anything else. */
   protected readonly wasm = computed(() => (this.format() === 'oci' ? wasmOf(this.metadata()) : null));
   /** The images an OCI tag named before a push moved it, below the image's content (R-OCI-058); null for a tag never moved. */
@@ -1040,6 +1055,7 @@ export class PackageVersionView {
     if (d.format === 'pypi') return pypiLinks(d.metadata);
     if (d.format === 'maven') return mavenLinks(d.metadata);
     if (d.format === 'cargo') return cargoLinks(d.metadata);
+    if (d.format === 'composer') return composerMetadataLinks(d.metadata);
     if (d.format === 'conda') return condaLinks(d.metadata);
     if (d.format === 'rubygems') return rubygemsLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses;

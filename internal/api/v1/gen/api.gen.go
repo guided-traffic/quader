@@ -6950,7 +6950,6 @@ const (
 	RemoteFormatNameOllama      RemoteFormatName = "ollama"
 	RemoteFormatNamePypi        RemoteFormatName = "pypi"
 	RemoteFormatNameRpm         RemoteFormatName = "rpm"
-	RemoteFormatNameRubygems    RemoteFormatName = "rubygems"
 	RemoteFormatNameTerraform   RemoteFormatName = "terraform"
 )
 
@@ -6990,8 +6989,6 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNamePypi:
 		return true
 	case RemoteFormatNameRpm:
-		return true
-	case RemoteFormatNameRubygems:
 		return true
 	case RemoteFormatNameTerraform:
 		return true
@@ -9918,7 +9915,6 @@ const (
 	UpstreamCatalogueGuideOciImage     UpstreamCatalogueGuide = "ociImage"
 	UpstreamCatalogueGuideOllama       UpstreamCatalogueGuide = "ollama"
 	UpstreamCatalogueGuidePypi         UpstreamCatalogueGuide = "pypi"
-	UpstreamCatalogueGuideRubygems     UpstreamCatalogueGuide = "rubygems"
 	UpstreamCatalogueGuideTerraform    UpstreamCatalogueGuide = "terraform"
 )
 
@@ -9954,8 +9950,6 @@ func (e UpstreamCatalogueGuide) Valid() bool {
 	case UpstreamCatalogueGuideOllama:
 		return true
 	case UpstreamCatalogueGuidePypi:
-		return true
-	case UpstreamCatalogueGuideRubygems:
 		return true
 	case UpstreamCatalogueGuideTerraform:
 		return true
@@ -10008,7 +10002,6 @@ const (
 	UpstreamCatalogueSearchHintApkIndex             UpstreamCatalogueSearchHint = "apkIndex"
 	UpstreamCatalogueSearchHintAptIndex             UpstreamCatalogueSearchHint = "aptIndex"
 	UpstreamCatalogueSearchHintCargoSearch          UpstreamCatalogueSearchHint = "cargoSearch"
-	UpstreamCatalogueSearchHintComposerSearch       UpstreamCatalogueSearchHint = "composerSearch"
 	UpstreamCatalogueSearchHintCondaIndex           UpstreamCatalogueSearchHint = "condaIndex"
 	UpstreamCatalogueSearchHintDockerHub            UpstreamCatalogueSearchHint = "dockerHub"
 	UpstreamCatalogueSearchHintDockerHubUnavailable UpstreamCatalogueSearchHint = "dockerHubUnavailable"
@@ -10028,7 +10021,6 @@ const (
 	UpstreamCatalogueSearchHintOciRegistry          UpstreamCatalogueSearchHint = "ociRegistry"
 	UpstreamCatalogueSearchHintQuay                 UpstreamCatalogueSearchHint = "quay"
 	UpstreamCatalogueSearchHintRpmIndex             UpstreamCatalogueSearchHint = "rpmIndex"
-	UpstreamCatalogueSearchHintRubygemsSearch       UpstreamCatalogueSearchHint = "rubygemsSearch"
 )
 
 // Valid indicates whether the value is a known member of the UpstreamCatalogueSearchHint enum.
@@ -10039,8 +10031,6 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintAptIndex:
 		return true
 	case UpstreamCatalogueSearchHintCargoSearch:
-		return true
-	case UpstreamCatalogueSearchHintComposerSearch:
 		return true
 	case UpstreamCatalogueSearchHintCondaIndex:
 		return true
@@ -10079,8 +10069,6 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintQuay:
 		return true
 	case UpstreamCatalogueSearchHintRpmIndex:
-		return true
-	case UpstreamCatalogueSearchHintRubygemsSearch:
 		return true
 	default:
 		return false
@@ -18239,8 +18227,7 @@ type ConnectionTestStage struct {
 	// `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
 	// `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
 	// `conda_anaconda_terms`, `conda_channel_expected`, `cargo_sparse_index_expected`, `cargo_git_index`,
-	// `cargo_config_unreadable`, `composer_web_page`, `composer_v1_only`, `composer_root_unreadable`, `rpm_root_expected`,
-	// `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`.
+	// `cargo_config_unreadable`, `rpm_root_expected`, `rpm_root_absent`.
 	Reason *string                  `json:"reason"`
 	State  ConnectionTestStageState `json:"state"`
 }
@@ -25115,10 +25102,6 @@ type RemoteDownloadPreviewNote string
 // architecture); any other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`.
 // Preview answers `422` at `/level` for it.
 type RemoteDownloadRequest struct {
-	// Again With `index`: start the read though a read of the level failed within the hour, the person's explicit **Try again**
-	// (remote-curation.md Q-CUR-301); absent or false, such a start answers `409 index_read_failed`. Refused with any other level.
-	Again *bool `json:"again,omitempty"`
-
 	// FromVersion The lowest version of a package's bulk, included (Q-CUR-190); absent for no lower bound.
 	FromVersion        *string                    `json:"fromVersion,omitempty"`
 	IncludePrereleases *bool                      `json:"includePrereleases,omitempty"`
@@ -29982,9 +29965,7 @@ type UpstreamCatalogue struct {
 	// `galaxyNoSearch` Ansible Galaxy's; `aptIndex` Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
 	// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
 	// remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
-	// names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
-	// (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018);
-	// `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
+	// names (formats/cargo.md R-CARGO-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
 	// upstream without a search and without a hint of its own.
 	// Null where the format names none.
 	SearchHint *UpstreamCatalogueSearchHint `json:"searchHint"`
@@ -30017,9 +29998,7 @@ type UpstreamCatalogueSearch string
 // `galaxyNoSearch` Ansible Galaxy's; `aptIndex` Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
 // (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
 // remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
-// names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
-// (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018);
-// `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
+// names (formats/cargo.md R-CARGO-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
 // upstream without a search and without a hint of its own.
 // Null where the format names none.
 type UpstreamCatalogueSearchHint string
@@ -30301,11 +30280,6 @@ type UpstreamPackage struct {
 	// version): the versions answered are those it matches, as the filter `filter` matches them, and the screen shows it in the
 	// version filter (Q-CUR-288). `null` where the text named none, and for a page asked with a `filter` or a `cursor`.
 	AskedVersion *string `json:"askedVersion"`
-
-	// CommitTags How many of the versions the filter keeps are an image's tags that are a hash, a git commit's or a SHA-256 (formats/oci.md
-	// Q-OCI-356): each is flagged `commit` and listed after every other version, so a page holds them only once the other versions
-	// are listed. The screen shows them as a detail of the list (R-UI-283). 0 for a format without them.
-	CommitTags int `json:"commitTags"`
 
 	// Delivery The decision of R-CUR-001 and what made it.
 	Delivery    DeliveryDecision `json:"delivery"`
@@ -30910,7 +30884,7 @@ type UpstreamVersion struct {
 	// Flags deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to
 	// download); an image's attachments the upstream holds beside the tag, by the tag named by its digest: signature (cosign's
 	// `.sig`), attestation (`.att`), sbom (`.sbom`), attachment (the referrers tag or another suffix such as `.metadata`), where the
-	// upstream tells each tag's digest (formats/oci.md Q-OCI-353); commit, an image's tag that is a hash (Q-OCI-356).
+	// upstream tells each tag's digest (formats/oci.md Q-OCI-353).
 	Flags []string `json:"flags"`
 
 	// Inherited The decision without the version's own rule, its package level's (R-CUR-024); only to whoever may set rules.
@@ -32121,10 +32095,10 @@ type VulnerabilityRuntime struct {
 	// Declared The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`, a Terraform module's required_version `~> 1.5.0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`).
 	Declared string `json:"declared"`
 
-	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu, Ruby; for a suite the release it names (Debian 12, Ubuntu 22.04).
+	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu; for a suite the release it names (Debian 12, Ubuntu 22.04).
 	Name string `json:"name"`
 
-	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu, ruby; debian or ubuntu for a suite.
+	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu, php; debian or ubuntu for a suite.
 	Product string `json:"product"`
 
 	// Since `end_of_life`: the day the last line that runs the version ended; null when the data names no such day (a range below the oldest line, lines ended without a day) and otherwise.

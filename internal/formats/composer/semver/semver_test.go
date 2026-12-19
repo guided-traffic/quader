@@ -310,3 +310,35 @@ func TestR_COMPOSER_018_AVersionIsShownAsPackagistShowsIt(t *testing.T) {
 		seen[d] = c.want
 	}
 }
+
+// R-COMPOSER-026: a constraint's ceiling, which the end-of-life verdict of a version's PHP reads (Q-VULN-378): ^7.4 admits nothing from
+// 8.0 on, an or only when every alternative is below, an and when one part is; a lower bound, "*" and a branch have none.
+func TestR_COMPOSER_026_AConstraintIsBelowAVersionAtItsCeiling(t *testing.T) {
+	for _, c := range []struct {
+		constraint, version string
+		want                bool
+	}{
+		{"^7.4", "8.0.0.0", true},
+		{"^7.4", "7.4.0.0", false},
+		{"^7.4 || ^8.0", "8.0.0.0", false},
+		{"^7.4 || ^8.0", "9.0.0.0", true},
+		{">=7.2 <8.1", "8.1.0.0", true},
+		{">=7.2 <8.1", "8.0.0.0", false},
+		{"7.4.*", "7.5.0.0", true},
+		{"<=8.0.30", "8.0.30.0", false},
+		{"8.0.30", "8.0.31.0", true},
+		{">=8.1", "99.0.0.0", false},
+		{"*", "1.0.0.0", false},
+		{"!=8.0.0", "9.0.0.0", false},
+		{"dev-main", "1.0.0.0", false},
+		{"^8.0", "dev-main", false},
+	} {
+		parsed, err := ParseConstraints(c.constraint)
+		if err != nil {
+			t.Fatalf("%s: %v", c.constraint, err)
+		}
+		if got := Below(parsed, c.version); got != c.want {
+			t.Errorf("Below(%s, %s) = %v, want %v", c.constraint, c.version, got, c.want)
+		}
+	}
+}

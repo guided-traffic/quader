@@ -476,7 +476,7 @@ This requirement is the one place that says what is wiki; a format page marks it
 | Conda | none: `about.json`'s summary and description are facts of the version ([formats/conda.md](formats/conda.md) R-CONDA-005) | — |
 | RPM | none: a package's summary and description are facts of the version ([formats/rpm.md](formats/rpm.md) R-RPM-003) | — |
 | Cargo | none: the description and the README a publish sends are facts of the version ([formats/cargo.md](formats/cargo.md) R-CARGO-007) | — |
-| Composer | none until a version's README is read from its archive ([formats/composer.md](formats/composer.md) R-COMPOSER-025); the description is a fact of the version | — |
+| Composer | A version's README, read from its archive ([formats/composer.md](formats/composer.md) R-COMPOSER-025); the description is a fact of the version | The README operation and `hasReadme` of R-API-029; the documents carry the description, which is no wiki content; the `README.md` inside the archive is a file of the artifact (H-880) |
 | RubyGems | none: a gem carries no README apart from its files; its summary and description are facts of the version ([formats/rubygems.md](formats/rubygems.md) R-GEMS-001) | — |
 | Debian | none ([formats/debian.md](formats/debian.md): there is no README) | — |
 | Ollama | none: a model has no README Quader reads; its licence and template are layers of the artifact | — |

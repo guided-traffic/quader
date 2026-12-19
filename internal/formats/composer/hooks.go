@@ -20,7 +20,8 @@ type upload struct {
 // OnCommit runs in the transaction that wrote an item (R-COMPOSER-009, R-COMPOSER-011). The archive of an upload takes the package's row
 // lock, so that the checks after it run alone among the commits that could break them: the version once and the bound of a package's
 // versions (another upload may have taken either meanwhile). It creates the version (claiming the package for its first one), sets the
-// archive's properties and records the version's row with its entry and package.published. A remote's archive is commitFill's
+// archive's properties and records the version's row with its entry, the PHP and the packages it requires (R-COMPOSER-026) and
+// package.published. A remote's archive is commitFill's
 // (hooks_remote.go). Anything else is refused: a version enters a local Composer repository through its upload; a file that reached it any
 // other way would be one no document lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
@@ -79,9 +80,13 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		}
 		claim = res.String()
 	}
-	if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-		Version: in.version, DisplayVersion: in.version, LeadItem: &c.Item, CreatedBy: c.Actor,
-	}); err != nil {
+	id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: in.version, DisplayVersion: in.version, LeadItem: &c.Item, Attributes: versionAttributes(in.entry), CreatedBy: c.Actor,
+	})
+	if err != nil {
+		return err
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), in.entry); err != nil {
 		return err
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, properties(in.name, in)); err != nil {

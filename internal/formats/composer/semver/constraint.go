@@ -261,3 +261,40 @@ func Satisfies(c Constraint, normalized string) bool {
 }
 
 func quote(s string) string { return `"` + short(s) + `"` }
+
+// Below reports whether no version from the normalized version on meets c: the constraint's ceiling lies at or below it. "< 9.0.0.0-dev"
+// admits nothing from 9.0.0.0 on, "<= 7.4.99.0" and "== 7.4.0.0" nothing above them; ">=", ">", "!=" and "*" have no ceiling, and an or is
+// below only when each of its parts is, an and when one of its parts is. A dev- branch is ordered against no number, so a part that
+// names one, or a version that is one, has no ceiling here. The end-of-life verdict of a version's PHP reads it (Q-VULN-378).
+func Below(c Constraint, normalized string) bool {
+	if IsBranch(normalized) {
+		return false
+	}
+	switch x := c.(type) {
+	case MatchNone:
+		return true
+	case *Single:
+		if IsBranch(x.version) {
+			return false
+		}
+		switch x.op {
+		case opLT:
+			return phpCompare(normalized, x.version) >= 0
+		case opLE, opEQ:
+			return phpCompare(normalized, x.version) > 0
+		}
+		return false
+	case *Multi:
+		for _, part := range x.constraints {
+			below := Below(part, normalized)
+			if x.conjunctive && below {
+				return true
+			}
+			if !x.conjunctive && !below {
+				return false
+			}
+		}
+		return !x.conjunctive
+	}
+	return false
+}

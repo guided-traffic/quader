@@ -5,8 +5,9 @@
 // gzip, Last-Modified and 304 (R-COMPOSER-005), the dist of an uploaded version and its archive (R-COMPOSER-006), the two credentials
 // Composer sends and the public repository (R-COMPOSER-007), an error's body as Composer prints it (R-COMPOSER-008), the upload by PUT
 // and through /files/ with its refusals (R-COMPOSER-009), a version uploaded once and its tombstone (R-COMPOSER-011), the abandoned mark
-// (R-COMPOSER-012) and the delete, restore, copy and move (R-COMPOSER-013). The readers, the renderer, the date rule and every status's
-// body are the unit tests' and the kit's. Archives of a few hundred bytes built in the test.
+// (R-COMPOSER-012), the delete, restore, copy and move (R-COMPOSER-013), the version's page with its dependents and README
+// (R-COMPOSER-025, R-COMPOSER-026) and an endpoint with exposure rules (R-COMPOSER-027). The readers, the renderer, the date rule and every
+// status's body are the unit tests' and the kit's. Archives of a few hundred bytes built in the test.
 package composerlocal
 
 import (
@@ -35,6 +36,11 @@ const (
 	release = "composer-release"
 	base    = "/api/composer/" + project + "/" + repo + "/"
 	files   = "/files/" + project + "/" + repo + "/"
+
+	// customers is an endpoint with exposure rules (R-COMPOSER-027, R-EP-018), with a listener and a host of its own, which accepts the
+	// tokens bound to it (R-EP-010).
+	customersHost     = "composer.acme.test"
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
 )
 
 // cred is how a request carries a token: as Composer's http-basic sends it (any user name, the token as password), or as its bearer.
@@ -46,7 +52,8 @@ const (
 )
 
 // env is one installation with a private, a public and a release local Composer repository and three people: alice may read, deploy and
-// delete, carol may only read, ops administers the instance (the trash can's restore).
+// delete, carol may only read, ops administers the instance (the trash can's restore). The replica serves the endpoint customers beside the
+// default one.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -70,7 +77,7 @@ func newEnv(t *testing.T) *env {
 	st.Bind("admin", ops)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	return e
 }
 
@@ -130,6 +137,27 @@ func (e *env) get(token, p string, hdr ...string) testenv.Answer {
 func (e *env) put(token, p string, body []byte) testenv.Answer {
 	e.t.Helper()
 	return e.send(http.MethodPut, base+p, token, bearer, body)
+}
+
+// customers sends a GET to the endpoint customers with the token as the password of a Basic header and the headers of hdr in pairs.
+func (e *env) customers(token, p string, hdr ...string) testenv.Answer {
+	e.t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+e.r.Addr("customers")+p, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Host = customersHost
+	req.SetBasicAuth("composer-user", token)
+	for i := 0; i+1 < len(hdr); i += 2 {
+		req.Header.Set(hdr[i], hdr[i+1])
+	}
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
 }
 
 // status checks an answer's status, and for a refusal the code of Composer's error body (formats/composer.md R-COMPOSER-008).

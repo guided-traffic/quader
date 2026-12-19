@@ -500,6 +500,41 @@ func (q *Queries) ComposerVersionBySHA256(ctx context.Context, arg ComposerVersi
 	return items, nil
 }
 
+const composerVersionEntries = `-- name: ComposerVersionEntries :many
+SELECT pv.id, c.entry
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN composer_versions c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
+ WHERE pv.id = ANY($1::bigint[]) AND c.state = 'live'
+`
+
+type ComposerVersionEntriesRow struct {
+	ID    int64
+	Entry []byte
+}
+
+// The entries of the given package versions, for the task describe's reading of their dependencies and their PHP (R-API-086, R-VULN-056):
+// the live row of the version's repository, package and version as written. A version without a live row is absent.
+func (q *Queries) ComposerVersionEntries(ctx context.Context, ids []int64) ([]ComposerVersionEntriesRow, error) {
+	rows, err := q.db.Query(ctx, composerVersionEntries, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ComposerVersionEntriesRow{}
+	for rows.Next() {
+		var i ComposerVersionEntriesRow
+		if err := rows.Scan(&i.ID, &i.Entry); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const composerViewAbandoned = `-- name: ComposerViewAbandoned :many
 SELECT pv.id AS version_id
   FROM composer_abandoned a
@@ -532,6 +567,102 @@ func (q *Queries) ComposerViewAbandoned(ctx context.Context, arg ComposerViewAba
 			return nil, err
 		}
 		items = append(items, version_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const composerViewFind = `-- name: ComposerViewFind :many
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ WHERE pv.trashed_at IS NULL AND r.format = 'composer'
+   AND (rp.key || '/' || r.key) = ANY($1::text[])
+   AND (($2::text <> '' AND COALESCE(pv.attributes ->> 'description', '') ~ $2::text)
+     OR ($3::text <> '' AND jsonb_typeof(pv.attributes -> 'keywords') = 'array'
+         AND (pv.attributes -> 'keywords') @> to_jsonb($3::text)))
+ ORDER BY pv.id
+ LIMIT $4::int
+`
+
+type ComposerViewFindParams struct {
+	Repos   []string
+	Text    string
+	Keyword string
+	MaxRows int32
+}
+
+// Versions of the given Composer repositories (qualified names, <project>/<key>) whose description contains the text in any case (text is
+// textfold.Pattern of it, Q-HA-511) or whose keywords hold the keyword; one of text and keyword is set (R-COMPOSER-025, R-API-062). The
+// description and the keywords are the version's attributes, which its upload, fill or copy wrote from its entry. At most max_rows rows;
+// the caller asks for one more than it accepts and intersects the ids with what the subject may read.
+func (q *Queries) ComposerViewFind(ctx context.Context, arg ComposerViewFindParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, composerViewFind,
+		arg.Repos,
+		arg.Text,
+		arg.Keyword,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const composerViewVersions = `-- name: ComposerViewVersions :many
+SELECT pv.id, c.entry, c.sha1, c.sha256, b.size
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN composer_versions c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
+  JOIN blobs b ON b.sha256 = c.sha256
+ WHERE pv.id = ANY($1::bigint[]) AND c.state = 'live'
+`
+
+type ComposerViewVersionsRow struct {
+	ID     int64
+	Entry  []byte
+	Sha1   []byte
+	Sha256 []byte
+	Size   int64
+}
+
+// What the screens show of package versions by their ids (formats/composer.md R-COMPOSER-025): the live row's entry, the archive's
+// digests and size (the README is read from the stored archive) and when the version was stored. A version without a live row is absent.
+func (q *Queries) ComposerViewVersions(ctx context.Context, ids []int64) ([]ComposerViewVersionsRow, error) {
+	rows, err := q.db.Query(ctx, composerViewVersions, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ComposerViewVersionsRow{}
+	for rows.Next() {
+		var i ComposerViewVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Entry,
+			&i.Sha1,
+			&i.Sha256,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

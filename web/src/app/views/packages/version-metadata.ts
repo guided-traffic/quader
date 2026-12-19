@@ -618,8 +618,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   rpm: false,
   // A crate's dependencies name it by its canonical name already, the package's key (formats/cargo.md R-CARGO-004, cargo-facts.ts).
   cargo: false,
-  // A package's name is compared as written; the dependencies, which Composer folds to lower case, come with the view data
-  // (formats/composer.md R-COMPOSER-003, package COMPOSER-7).
+  // A package's dependencies name it in lower case already, the package's key, as Composer folds a name (formats/composer.md
+  // R-COMPOSER-003, composer-facts.ts).
   composer: false,
   // A gem's name is the identity as written, case and all; a repository holds one spelling per name (formats/rubygems.md R-GEMS-003).
   rubygems: false,

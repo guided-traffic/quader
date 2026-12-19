@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -446,5 +447,38 @@ func TestR_COMPOSER_021_TheRoutesAnswerFromQuadersData(t *testing.T) {
 	}
 	if r := post(form("acme/http")); r.Code != http.StatusNotFound {
 		t.Errorf("off: %d %s", r.Code, r.Body)
+	}
+}
+
+// TestR_COMPOSER_027_TheAdvisoriesWithholdANameTheEndpointHides: on an endpoint whose exposure rules hide a package, the advisories'
+// answer withholds its name as the package's documents do, and asks the store for none of it; a name the rules let through is answered.
+func TestR_COMPOSER_027_TheAdvisoriesWithholdANameTheEndpointHides(t *testing.T) {
+	d := &fakeData{enabled: true, byDefault: true, complete: true, records: fourRecords(t)}
+	o := hostOptions()
+	o.Vulnerabilities = d
+	h := formattest.NewHost(New(), o)
+	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "customers"}, authz.ExposureRuleInput{
+		Name: "no-http", Enabled: true, Packages: authz.PatternLists{Exclude: []string{"acme/http"}}, Prereleases: true,
+	})
+	for _, c := range []struct {
+		name string
+		want int
+	}{{"acme/http", 0}, {"acme/listed", 1}} {
+		r, err := send(h, http.MethodGet, pathAdvisories+"?packages%5B%5D="+c.name, nil)
+		if err != nil || r.Code != http.StatusOK {
+			t.Fatalf("%s: %v %d %s", c.name, err, r.Code, r.Body)
+		}
+		var got struct {
+			Advisories map[string][]composerAdvisory `json:"advisories"`
+		}
+		if err := json.Unmarshal(r.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Advisories[c.name]) != c.want {
+			t.Errorf("%s on the endpoint: %d advisories, want %d (%s)", c.name, len(got.Advisories[c.name]), c.want, r.Body)
+		}
+	}
+	if slices.ContainsFunc(d.asked, func(ns []string) bool { return slices.Contains(ns, "acme/http") }) {
+		t.Errorf("the store was asked for the hidden name: %v", d.asked)
 	}
 }

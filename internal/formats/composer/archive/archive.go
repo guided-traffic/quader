@@ -1,7 +1,7 @@
 // Package archive reads the composer.json of a Composer package's zip as Composer 2.11.4 finds it (formats/composer.md R-COMPOSER-010,
 // Q-COMPOSER-12): Zip::getComposerJson and Zip::locateFile of src/Composer/Util/Zip.php, with the metadata entries of
-// Platform::isMetadataPath, over internal/formats/untrusted's zip reader. Nothing is extracted. A leaf: it imports errs,
-// internal/formats/untrusted and the standard library only.
+// Platform::isMetadataPath, over internal/formats/untrusted's zip reader; and the README beside it for the package screens (R-COMPOSER-025).
+// Nothing is extracted. A leaf: it imports errs, internal/formats/untrusted and the standard library only.
 package archive
 
 import (
@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -149,4 +150,86 @@ func refusal(ctx context.Context, err error) error {
 
 func invalid(sentence string) *errs.Error {
 	return errs.E(errs.Unprocessable, errs.CodeComposerInvalidArchive, fmt.Sprintf("The archive is not one Quader reads: %s.", sentence))
+}
+
+// MaxReadme bounds the README the screens show of a version, as an npm, a NuGet or a Cargo README is bounded (64 KiB); the rest is cut.
+const MaxReadme = 64 << 10
+
+// defaultReadme is the README Packagist reads where composer.json names none.
+const defaultReadme = "README.md"
+
+// Readme is a version's README read from its archive.
+type Readme struct {
+	// Text is the file's bytes, at most MaxReadme of them; File its name below the package's root.
+	Text []byte
+	File string
+	// Cut says that the file is longer than Text.
+	Cut bool
+}
+
+// ReadReadme reads the README of the zip in ra, size bytes long, within l (formats/composer.md R-COMPOSER-025): the file composer.json's
+// readme names, relative to the directory composer.json is in, else README.md there in any case, at most MaxReadme bytes of it. found is
+// false for an archive that holds neither, a readme that leaves the package's directory, and an archive or a file the untrusted reader
+// refuses; the end of ctx and a failure of the source pass through.
+func ReadReadme(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits, named string) (r Readme, found bool, err error) {
+	z, err := untrusted.NewZip(ctx, ra, size, l)
+	if err != nil {
+		return Readme{}, false, passThrough(ctx, err)
+	}
+	cj, err := locate(z.Entries())
+	if err != nil {
+		return Readme{}, false, nil //nolint:nilerr // an archive without composer.json where Composer looks has no README either
+	}
+	root := strings.TrimSuffix(cj.Name, fileName)
+	e, ok := readmeEntry(z.Entries(), root, named)
+	if !ok {
+		return Readme{}, false, nil
+	}
+	rc, err := z.OpenEntry(e, 0)
+	if err != nil {
+		return Readme{}, false, passThrough(ctx, err)
+	}
+	defer func() { _ = rc.Close() }()
+	data, err := io.ReadAll(io.LimitReader(rc, MaxReadme+1))
+	if err != nil {
+		return Readme{}, false, passThrough(ctx, err)
+	}
+	r = Readme{Text: data, File: strings.TrimPrefix(e.Name, root)}
+	if len(data) > MaxReadme {
+		r.Text, r.Cut = data[:MaxReadme], true
+	}
+	return r, true, nil
+}
+
+// passThrough is nil for what the untrusted reader refuses, a bound included: such an archive or file has no README to show. The end of
+// ctx and a failure of the source pass through.
+func passThrough(ctx context.Context, err error) error {
+	if cerr := ctx.Err(); cerr != nil {
+		return cerr
+	}
+	if untrusted.IsTooLarge(err) || untrusted.IsRefused(err) {
+		return nil
+	}
+	return err
+}
+
+// readmeEntry finds the README below root: the file named, else README.md in any case.
+func readmeEntry(entries []untrusted.ZipEntry, root, named string) (untrusted.ZipEntry, bool) {
+	want, fold := defaultReadme, true
+	if named = strings.TrimPrefix(strings.ReplaceAll(named, `\`, "/"), "./"); named != "" {
+		if strings.HasPrefix(named, "/") || slices.Contains(strings.Split(named, "/"), "..") {
+			return untrusted.ZipEntry{}, false
+		}
+		want, fold = named, false
+	}
+	for _, e := range entries {
+		if e.Dir || !strings.HasPrefix(e.Name, root) {
+			continue
+		}
+		rel := e.Name[len(root):]
+		if rel == want || fold && strings.EqualFold(rel, want) {
+			return e, true
+		}
+	}
+	return untrusted.ZipEntry{}, false
 }

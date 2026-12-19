@@ -11,7 +11,7 @@
 // its row and a case of the verdict table (runtimeeol_test.go).
 //
 // It is a leaf: it imports the standard library, the error kinds, the bounded JSON reader, the version rules of npm, Ansible Galaxy,
-// PyPI and RubyGems, which are leaves too, and github.com/hashicorp/go-version, the constraint reader of Terraform and OpenTofu.
+// PyPI, RubyGems and Composer, which are leaves too, and github.com/hashicorp/go-version, the constraint reader of Terraform and OpenTofu.
 package runtimeeol
 
 import (
@@ -24,6 +24,7 @@ import (
 	goversion "github.com/hashicorp/go-version"
 
 	ansibleversion "github.com/guided-traffic/quader/internal/formats/ansible/version"
+	composersemver "github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/formats/npm/semver"
 	"github.com/guided-traffic/quader/internal/formats/pypi/pep440"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
@@ -43,6 +44,7 @@ const (
 	ProductTerraform     = "terraform"
 	ProductOpenTofu      = "opentofu"
 	ProductRuby          = "ruby"
+	ProductPHP           = "php"
 	maxCodename          = 32
 	maxDeclared          = 256
 	maxNeedsPerVersion   = 20
@@ -173,6 +175,9 @@ func products() []product {
 		// constraints joined by ", " as a gemspec writes them. RubyGems judges it with Ruby's own version, pre-releases included, so a
 		// constraint is matched as written.
 		{ProductRuby, "Ruby", rangeRule(gemRequirementReader)},
+		// A Composer version's require.php, a constraint of composer/semver read as Composer reads it (formats/composer.md R-COMPOSER-004,
+		// Q-COMPOSER-28).
+		{ProductPHP, "PHP", rangeRule(composerReader)},
 		// A Debian or an Ubuntu suite ("bookworm", "jammy-security"): the one line whose codename's first word is the suite's codename.
 		{ProductDebian, "Debian", suiteRule},
 		{ProductUbuntu, "Ubuntu", suiteRule},
@@ -229,6 +234,25 @@ func goVersionReader(declared string) (reader, bool) {
 	return reader{contains: read(c.Check), below: read(func(v *goversion.Version) bool {
 		return slices.ContainsFunc(caps, func(cp ceiling) bool { return cp.below(v) })
 	})}, true
+}
+
+// composerReader reads a Composer constraint (">=8.1", "^7.4 || ^8.0"): a line's version is normalized as Composer normalizes it and
+// matched as a provider of that version, and the ceiling is the constraint's own (composer/semver Below).
+func composerReader(declared string) (reader, bool) {
+	c, err := composersemver.ParseConstraints(declared)
+	if err != nil {
+		return reader{}, false
+	}
+	read := func(judge func(normalized string) bool) func(string) bool {
+		return func(v string) bool {
+			n, err := composersemver.Normalize(v)
+			return err == nil && judge(n)
+		}
+	}
+	return reader{
+		contains: read(func(n string) bool { return composersemver.Satisfies(c, n) }),
+		below:    read(func(n string) bool { return composersemver.Below(c, n) }),
+	}, true
 }
 
 // ceiling is the bound above which a comparator admits nothing: no version from at on, or, inclusive, none above at.

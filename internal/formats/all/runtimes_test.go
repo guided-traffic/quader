@@ -43,8 +43,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"rpm": nil,
 		// rust_version is the oldest Rust that builds the crate, and every newer Rust builds it (formats/cargo.md R-CARGO-024, Q-CARGO-23)
 		"cargo": nil,
-		// the PHP of a version's require is declared with the version's facts by package COMPOSER-7 (formats/composer.md R-COMPOSER-026)
-		"composer": nil,
+		// the PHP of require.php in the version's entry (formats/composer.md R-COMPOSER-026, Q-COMPOSER-28)
+		"composer": {runtimeeol.ProductPHP},
 		// required_ruby_version of the specifications of the version's files (formats/rubygems.md R-GEMS-025, Q-GEMS-28)
 		"rubygems": {runtimeeol.ProductRuby},
 	}

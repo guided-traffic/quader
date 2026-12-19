@@ -1146,6 +1146,89 @@
                     </dl>
                   }
                 }
+                <!-- A Composer version (formats/composer.md R-COMPOSER-025): its type, the PHP it needs, a dev version's branch, the date
+                     its composer.json names, its authors, and the dist's reference and the archive's SHA-1, details with their copy actions
+                     (R-UI-283). Its require and require-dev are the block of dependencies above, the platform packages apart; what it
+                     provides, replaces and conflicts with, and what it suggests, follow. -->
+                @if (composer(); as c) {
+                  <h2 i18n="@@pkg.composer.heading">Package</h2>
+                  <dl class="facts" data-testid="composer-package">
+                    <dt i18n="@@pkg.composer.name">Name</dt>
+                    <dd translate="no">{{ c.name }}</dd>
+                    @if (c.type !== '') {
+                      <dt i18n="@@pkg.composer.type">Type</dt>
+                      <dd translate="no">{{ c.type }}</dd>
+                    }
+                    @if (c.php !== '') {
+                      <dt i18n="@@pkg.composer.php">PHP</dt>
+                      <dd><code translate="no">{{ c.php }}</code></dd>
+                    }
+                    @if (c.branch !== '') {
+                      <dt i18n="@@pkg.composer.branch">Branch</dt>
+                      <dd><code translate="no">{{ c.branch }}</code></dd>
+                    }
+                    @if (c.released !== '') {
+                      <dt i18n="@@pkg.composer.released">Released</dt>
+                      <dd><time [attr.datetime]="c.released">{{ c.released | time }}</time></dd>
+                    }
+                    @if (c.authors.length > 0) {
+                      <dt i18n="@@pkg.meta.authors">Authors</dt>
+                      <dd translate="no">{{ c.authors.join(', ') }}</dd>
+                    }
+                    @if (c.reference !== '' && c.reference !== c.shasum) {
+                      <dt i18n="@@pkg.composer.reference">Reference</dt>
+                      <dd class="composer-digest">
+                        <code translate="no">{{ c.reference }}</code>
+                        <quader-copy-button class="on-line" [value]="c.reference" [label]="copyReference" />
+                      </dd>
+                    }
+                    @if (c.shasum !== '') {
+                      <dt i18n="@@pkg.composer.shasum">Checksum (SHA-1)</dt>
+                      <dd class="composer-digest">
+                        <code translate="no">{{ c.shasum }}</code>
+                        <quader-copy-button class="on-line" [value]="c.shasum" [label]="copyShasum" />
+                      </dd>
+                    }
+                  </dl>
+                  @if (composerProvides().length > 0 || composerReplaces().length > 0) {
+                    <h2 i18n="@@pkg.composer.provides-replaces">Provides and replaces</h2>
+                    <dl class="facts" data-testid="composer-provides">
+                      @if (composerProvides().length > 0) {
+                        <dt i18n="@@pkg.composer.provides">Provides</dt>
+                        <dd translate="no">
+                          @for (l of composerProvides(); track $index) {
+                            <div>{{ l.name }}&ngsp;<span class="muted">{{ l.constraint }}</span></div>
+                          }
+                        </dd>
+                      }
+                      @if (composerReplaces().length > 0) {
+                        <dt i18n="@@pkg.composer.replaces">Replaces</dt>
+                        <dd translate="no">
+                          @for (l of composerReplaces(); track $index) {
+                            <div>{{ l.name }}&ngsp;<span class="muted">{{ l.constraint }}</span></div>
+                          }
+                        </dd>
+                      }
+                    </dl>
+                  }
+                  @if (composerConflicts().length > 0) {
+                    <h2 i18n="@@pkg.composer.conflicts">Conflicts</h2>
+                    <ul class="plain" data-testid="composer-conflicts" translate="no">
+                      @for (l of composerConflicts(); track $index) {
+                        <li>{{ l.name }}&ngsp;<span class="muted">{{ l.constraint }}</span></li>
+                      }
+                    </ul>
+                  }
+                  @if (composerSuggests().length > 0) {
+                    <h2 i18n="@@pkg.composer.suggests">Suggests</h2>
+                    <dl class="facts" data-testid="composer-suggests">
+                      @for (s of composerSuggests(); track $index) {
+                        <dt translate="no">{{ s.name }}</dt>
+                        <dd translate="no">{{ s.reason }}</dd>
+                      }
+                    </dl>
+                  }
+                }
                 <!-- A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054): its form, world and platform,
                      and the interfaces it exports and imports, as text. -->
                 @if (wasmHeld(); as held) {

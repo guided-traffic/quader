@@ -17681,10 +17681,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-44 questions on [spec/formats/composer.md](spec/formats/composer.md).
+46 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 44 questions</summary>
+<summary>Q-COMPOSER: 46 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17732,6 +17732,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-42](spec/formats/composer.md#q-composer-42--the-hint-reads-the-answer-alone-a-metadata-url-on-another-host-is-the-first-documents-502) | The hint reads the answer alone; a metadata-url on another host is the first document's 502 | Decided by the development agent on 2026-12-19 (package COMPOSER-5) | (a) No such hint: the stage Format names the documents' address (`metadataUrl`, ADR-761), and the first document answers `502 foreign_host_denied` with the host | [ADR-329](#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
 | [Q-COMPOSER-43](spec/formats/composer.md#q-composer-43--the-advisories-answer-is-rendered-per-request) | The advisories' answer is rendered per request | Decided by the development agent on 2026-12-19 (package COMPOSER-6) | (a) Render per request, `Cache-Control: private, max-age=600` | — |
 | [Q-COMPOSER-44](spec/formats/composer.md#q-composer-44--affectedversions-names-the-versions-as-the-record-writes-them-and-only-constraints-composer-reads) | `affectedVersions` names the versions as the record writes them and only constraints Composer reads | Decided by the development agent on 2026-12-19 (package COMPOSER-6) | (a) Versions as written, ordered by R-COMPOSER-004; an explicit version only when no range of its entry holds it; a part composer/semver cannot parse left out, and a record without parts not listed; ` \|\| ` | — |
+| [Q-COMPOSER-45](spec/formats/composer.md#q-composer-45--a-versions-readme-is-read-from-its-stored-archive-when-its-page-asks) | A version's README is read from its stored archive when its page asks | Decided by the development agent on 2026-12-19 (package COMPOSER-7) | (a) Read at the request from the stored archive, at most 16 MiB of it, the README cut at 64 KiB | — |
+| [Q-COMPOSER-46](spec/formats/composer.md#q-composer-46--every-numbered-version-is-in-one-version-line) | Every numbered version is in one version line | Decided by the development agent on 2026-12-19 (package COMPOSER-7) | (a) One line for every numbered version, the first three of the normalized version's numbers; a dev branch a line of its own, `dev-<branch>` | — |
 
 </details>
 

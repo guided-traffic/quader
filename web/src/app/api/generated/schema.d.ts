@@ -12317,9 +12317,7 @@ export interface paths {
          *     the action of `cacheFillAction`; the session cookie is no refusal here, Q-CUR-27) and is charged to the caller's budget: a
          *     refusal by the limits answers `429` and queues nothing. One version the rules do not deliver, a package and a sub-section need
          *     `manage` on the repository or the system role `admin` and are system work. `409 already_queued` names the row of a version that
-         *     waits or runs; `409 index_read_failed` names the row of a read of the same level's index that failed within the hour, with
-         *     `retryAt` and `Retry-After`, unless the read is started with `again` (remote-curation.md Q-CUR-301); `429 download_queue_full`
-         *     when the repository's waiting rows reach their bound. Writes `remote.download.started`.
+         *     waits or runs; `429 download_queue_full` when the repository's waiting rows reach their bound. Writes `remote.download.started`.
          */
         post: operations["startRemoteDownload"];
         delete?: never;
@@ -19690,7 +19688,7 @@ export interface components {
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
          */
-        RemoteFormatName: "ansible" | "apk" | "cargo" | "composer" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "rpm" | "rubygems" | "terraform";
+        RemoteFormatName: "ansible" | "apk" | "cargo" | "composer" | "conda" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "rpm" | "terraform";
         /**
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
@@ -22565,8 +22563,7 @@ export interface components {
              *     `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
              *     `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
              *     `conda_anaconda_terms`, `conda_channel_expected`, `cargo_sparse_index_expected`, `cargo_git_index`,
-             *     `cargo_config_unreadable`, `composer_web_page`, `composer_v1_only`, `composer_root_unreadable`, `rpm_root_expected`,
-             *     `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`.
+             *     `cargo_config_unreadable`, `rpm_root_expected`, `rpm_root_absent`.
              */
             reason: string | null;
             detail: string | null;
@@ -26370,9 +26367,9 @@ export interface components {
         };
         /** @description A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340). */
         VulnerabilityRuntime: {
-            /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu, ruby; debian or ubuntu for a suite. */
+            /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu, php; debian or ubuntu for a suite. */
             product: string;
-            /** @description The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu, Ruby; for a suite the release it names (Debian 12, Ubuntu 22.04). */
+            /** @description The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu; for a suite the release it names (Debian 12, Ubuntu 22.04). */
             name: string;
             /** @description The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`, a Terraform module's required_version `~> 1.5.0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`). */
             declared: string;
@@ -29433,11 +29430,6 @@ export interface components {
              * @default true
              */
             toInclusive: boolean;
-            /**
-             * @description With `index`: start the read though a read of the level failed within the hour, the person's explicit **Try again**
-             *     (remote-curation.md Q-CUR-301); absent or false, such a start answers `409 index_read_failed`. Refused with any other level.
-             */
-            again?: boolean;
         };
         RemoteDownloadBounds: {
             maxVersions: number;
@@ -29611,21 +29603,19 @@ export interface components {
              *     `galaxyNoSearch` Ansible Galaxy's; `aptIndex` Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
              *     (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
              *     remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
-             *     names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
-             *     (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018);
-             *     `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
+             *     names (formats/cargo.md R-CARGO-018); `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
              *     upstream without a search and without a hint of its own.
              *     Null where the format names none.
              * @enum {string|null}
              */
-            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "nugetV2Search" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "cargoSearch" | "composerSearch" | "rubygemsSearch" | "rpmIndex" | "noSearch" | null;
+            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "nugetV2Search" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "cargoSearch" | "rpmIndex" | "noSearch" | null;
             /**
              * @description The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
              *     Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every
              *     repository whose upstream answers no search names one; null where the format names none.
              * @enum {string|null}
              */
-            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | "cargo" | "composer" | "rubygems" | null;
+            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | "cargo" | "composer" | null;
             /**
              * @description The searches of the provider's own site, offered where the upstream answers no search (R-CUR-029, Q-CUR-273); empty for an
              *     upstream with a search and for one without a known site (a registry without a preset, a private index).
@@ -29818,7 +29808,7 @@ export interface components {
              * @description deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to
              *     download); an image's attachments the upstream holds beside the tag, by the tag named by its digest: signature (cosign's
              *     `.sig`), attestation (`.att`), sbom (`.sbom`), attachment (the referrers tag or another suffix such as `.metadata`), where the
-             *     upstream tells each tag's digest (formats/oci.md Q-OCI-353); commit, an image's tag that is a hash (Q-OCI-356).
+             *     upstream tells each tag's digest (formats/oci.md Q-OCI-353).
              */
             flags: string[];
             /**
@@ -29890,12 +29880,6 @@ export interface components {
              *     never cached.
              */
             partial: boolean;
-            /**
-             * @description How many of the versions the filter keeps are an image's tags that are a hash, a git commit's or a SHA-256 (formats/oci.md
-             *     Q-OCI-356): each is flagged `commit` and listed after every other version, so a page holds them only once the other versions
-             *     are listed. The screen shows them as a detail of the list (R-UI-283). 0 for a format without them.
-             */
-            commitTags: number;
             about?: components["schemas"]["UpstreamAbout"];
             /**
              * @description Whether the screen asks `upstream/readme` for the package (R-CUR-028): the format's upstream serves a README (npm, NuGet,
@@ -56260,7 +56244,6 @@ export interface operations {
                      *       "nextCursor": null,
                      *       "done": true,
                      *       "partial": false,
-                     *       "commitTags": 0,
                      *       "about": {
                      *         "version": "1.3.0",
                      *         "license": "WTFPL",

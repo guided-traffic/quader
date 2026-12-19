@@ -1,6 +1,6 @@
 // Package composertest builds the archives of Composer packages for the format's tests and its integration tests (formats/composer.md
-// R-COMPOSER-009, R-COMPOSER-010): a zip of a few hundred bytes with composer.json and src/<file>.php, at the root or in one top-level
-// directory as a forge's archive of a tag holds them. The same spec gives the same bytes. Nothing of the product imports it.
+// R-COMPOSER-009, R-COMPOSER-010, R-COMPOSER-025): a zip of a few hundred bytes with composer.json, src/<file>.php and a README.md if
+// the spec has one, at the root or in one top-level directory as a forge's archive of a tag holds them. The same spec gives the same bytes. Nothing of the product imports it.
 package composertest
 
 import (
@@ -26,6 +26,8 @@ type Spec struct {
 	Data string
 	// Manifest replaces the generated composer.json when it is not "".
 	Manifest string
+	// Readme is the content of README.md beside composer.json; "" for none.
+	Readme string
 }
 
 // Member is a member of composer.json.
@@ -52,6 +54,9 @@ func Archive(s Spec) []byte {
 		data = "<?php\n// " + s.Name + "\n"
 	}
 	entry(w, prefix+"src/Hello.php", []byte(data))
+	if s.Readme != "" {
+		entry(w, prefix+"README.md", []byte(s.Readme))
+	}
 	if err := w.Close(); err != nil {
 		panic(err) // a zip in memory always closes
 	}

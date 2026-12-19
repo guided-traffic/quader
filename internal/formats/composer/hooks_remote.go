@@ -11,12 +11,13 @@ import (
 )
 
 // What a remote records of an archive it stores (R-COMPOSER-014, R-COMPOSER-016): the version with the archive as its lead file, its
-// properties, and the version's row with the upstream's entry as it came and the stored archive's digests, so that the screens, the
+// properties, the PHP and the packages its entry requires (R-COMPOSER-026), and the version's row with the upstream's entry as it came
+// and the stored archive's digests, so that the screens, the
 // cleanup rules and the held entries see a remote's versions as a local's, and its documents state the stored archive's SHA-1. A later
 // archive of the same dev version (a branch that moved) joins the version and updates the row. No event is recorded and nothing is
 // claimed: no one in Quader published anything.
 //
-//	archive fill (OnCommit) ─▶ the stored document's entry of the token ─▶ the package, the version, the properties, the row
+//	archive fill (OnCommit) ─▶ the stored document's entry of the token ─▶ the package, the version, the properties, the facts, the row
 
 // commitFill records an archive a remote stored. The entry is the one the stored document lists, which BeforeArtifact read the shasum
 // from; a document that no longer lists the archive (the upstream dropped the version between the two) refuses the fill with 502, and the
@@ -57,14 +58,24 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 			break
 		}
 	}
+	raw := e.entry.AppendJSON(nil)
+	var id formats.VersionID
 	if held != nil {
+		id = held.ID
 		err = c.Packages.LinkItem(ctx, c.Item, held.ID, held.LeadItem == 0)
+		if err == nil {
+			// A dev version's later archive brings the entry of the branch's new commit.
+			err = c.Packages.SetVersionAttributes(ctx, held.ID, versionAttributes(raw))
+		}
 	} else {
-		_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-			Version: e.version, DisplayVersion: e.version, LeadItem: &c.Item, CreatedBy: c.Actor,
+		id, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+			Version: e.version, DisplayVersion: e.version, LeadItem: &c.Item, Attributes: versionAttributes(raw), CreatedBy: c.Actor,
 		})
 	}
 	if err != nil {
+		return err
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), raw); err != nil {
 		return err
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, map[string]string{
@@ -77,7 +88,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	row := rows.Version{
 		RepoID: c.Repo.ID, Name: name, Normalized: e.normalized, Version: e.version, SortKey: semver.Key(e.version),
-		Entry: e.entry.AppendJSON(nil), State: rows.StateLive, PublishedAt: publishedOf(e),
+		Entry: raw, State: rows.StateLive, PublishedAt: publishedOf(e),
 	}
 	copy(row.SHA1[:], c.Digests.SHA1)
 	copy(row.SHA256[:], c.Digests.SHA256)

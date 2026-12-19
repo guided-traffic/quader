@@ -76,7 +76,7 @@ count.
 | **S** | Checked, no open finding; an image's operating system and a package's runtime still supported |
 | **A** | At most 10 Low, None or Unknown, nothing worse |
 | **B** | Medium and nothing worse, or more than 10 Low, None or Unknown |
-| **C** | High and no Critical, or an image whose operating system reached its end of life, or a package that runs on no supported release of the runtime it declares (npm's `engines.node` such as `^14`, NuGet's target framework, Ansible's `requires_ansible`, PyPI's `Requires-Python`) |
+| **C** | High and no Critical, or an image whose operating system reached its end of life, or a package that runs on no supported release of the runtime it declares (npm's `engines.node`, NuGet's target framework, Ansible's `requires_ansible`, PyPI's `Requires-Python`, Composer's `require.php`) |
 | **D** | 1 to 5 Critical |
 | **E** | More than 5 Critical |
 | **N/A** | Not checked; the word beside it says why |

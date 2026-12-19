@@ -3,6 +3,7 @@ package composer
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -13,9 +14,10 @@ import (
 // conformance is the fixture of the kit over the classes local and remote (R-COMPOSER-001, R-COMPOSER-002): an upload goes through its
 // route into the in-memory twin of the data port and is read back through the package's documents and the archive; a removal, a restore
 // and a copy keep the rows in step (R-COMPOSER-013); a remote's documents and archives are read over a fake upstream
-// (remoteConformance). The class virtual joins with package COMPOSER-8, the view's facts with COMPOSER-7.
+// (remoteConformance); the README in the archive is wiki content (R-COMPOSER-025, R-AUTHZ-034). The class virtual joins with package
+// COMPOSER-8.
 func conformance() formattest.Fixture {
-	hello := composertest.Spec{Name: "acme/hello", Description: "Says hello."}
+	hello := composertest.Spec{Name: "acme/hello", Description: "Says hello.", Readme: readmeSample}
 	other := composertest.Spec{Name: "acme/other"}
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
@@ -76,7 +78,7 @@ func conformance() formattest.Fixture {
 			{Name: "a package's document, HEAD", Method: http.MethodHead, Path: "p2/acme/hello.json", Seed: held},
 			{Name: "a package's document of dev versions", Path: "p2/acme/hello~dev.json", Seed: held},
 			{Name: "the document of a package the repository does not hold", Path: "p2/acme/absent.json", Seed: held, Status: http.StatusNotFound},
-			{Name: "an archive", Path: "acme/hello/1.0.0.zip", Seed: held},
+			{Name: "an archive", Path: "acme/hello/1.0.0.zip", Seed: held, WikiInArtifact: "the README inside the archive is the archive's"},
 			{Name: "an archive, HEAD", Method: http.MethodHead, Path: "acme/hello/1.0.0.zip", Seed: held},
 			{Name: "an archive the repository does not hold", Path: "acme/hello/9.0.0.zip", Seed: held, Status: http.StatusNotFound},
 			{Name: "a remote's archive in a local repository", Path: "dist/acme/hello/0a1b.zip", Seed: held, Status: http.StatusNotFound},
@@ -103,10 +105,45 @@ func conformance() formattest.Fixture {
 		GateCases: []formattest.GateCase{
 			{Name: "an archive is attested and judged by no gate", Seed: held, Path: archive, Want: formats.GateNone, Attested: true},
 		},
+		WikiSamples: []string{readmeSample},
+		Exposure: &formattest.ExposureFixture{
+			// A constraint of R-COMPOSER-004 as composer's solver reads it, a pre-release in its release's range: the rule's prereleases
+			// decides a pre-release (R-COMPOSER-027).
+			Ranges: []formattest.ExposureRange{
+				{Range: ">=1.0 <2.0", In: []string{"1.0.0", "v1.0.1", "1.9.9", "1.0.0-RC1"}, Out: []string{"2.0.0.0", "0.1.0", "2.0.0-beta1"}},
+				{Range: "~1.0.0", In: []string{"1.0.0-alpha1", "1.0.0", "v1.0.1"}, Out: []string{"1.1.0", "2.0.0.0"}},
+				{Range: "~0.1.0 || ^2.0", In: []string{"0.1.0", "2.0.0.0"}, Out: []string{"1.0.0", "0.2.0"}},
+			},
+			Refused: []string{"", "  ", ">=", "1.0 <<2", ">=1.0 " + strings.Repeat("<9.9.9 ", 40)},
+			// Check 35 (R-COMPOSER-027): the package's document of releases, with the newest hidden.
+			Documents: []string{"p2/acme/hello.json"},
+			Hidden:    "2.0.0.0",
+		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme/hello", Prereleases: []string{"1.0.0-alpha1", "1.0.0-beta.2", "1.0.0-RC1"},
-			NoVersionLine:  "the version line of a Composer version is package COMPOSER-7's (formats/composer.md R-COMPOSER-025)",
-			NoDependencies: "the dependencies of a version are package COMPOSER-7's (formats/composer.md R-COMPOSER-026)",
+			// One line for every numbered version, the first three numbers of the normalized version, a pre-release in its release's; a dev
+			// branch is a line of its own (R-COMPOSER-026).
+			Lines: map[string]formattest.Line{
+				"0.1.0": {Major: "0", Minor: "1", Patch: "0"}, "1.0.0-alpha1": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0.0-beta.2": {Major: "1", Minor: "0", Patch: "0"}, "1.0.0-RC1": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0.0": {Major: "1", Minor: "0", Patch: "0"}, "v1.0.1": {Major: "1", Minor: "0", Patch: "1"},
+				"2.0.0.0": {Major: "2", Minor: "0", Patch: "0"},
+			},
+			// A constraint as composer's solver reads it (R-COMPOSER-004): a caret and a tilde by their next significant release, an
+			// "or" of ranges; a pre-release in the range of its release, whose stability composer judges apart.
+			Ranges: []formattest.RangeCase{
+				{Range: "^1.2", Version: "1.9.0", Want: formats.RangeHolds},
+				{Range: "^1.2", Version: "2.0.0", Want: formats.RangeOutside},
+				{Range: "~1.2.0", Version: "1.2.9", Want: formats.RangeHolds},
+				{Range: "~1.2.0", Version: "1.3.0", Want: formats.RangeOutside},
+				{Range: ">=1.0 <1.5 || ^2.0", Version: "2.3.0", Want: formats.RangeHolds},
+				{Range: ">=1.0 <1.5 || ^2.0", Version: "1.5.0", Want: formats.RangeOutside},
+				{Range: "^1.0", Version: "1.1.0-RC1", Want: formats.RangeHolds},
+				{Range: "<1.0", Version: "1.0.0-RC1", Want: formats.RangeOutside},
+				{Range: "", Version: "1.0.0", Want: formats.RangeUnknown},
+				{Range: ">=", Version: "1.0.0", Want: formats.RangeUnknown},
+				{Range: "^1.0", Version: "not-a-version", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := stored(hello, v)(h); err != nil {
@@ -118,13 +155,16 @@ func conformance() formattest.Fixture {
 		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the class virtual joins with package COMPOSER-8 (formats/composer.md R-COMPOSER-019)",
-			formattest.CheckWiki:  "no wiki content until the readme of package COMPOSER-7 (formats/composer.md R-COMPOSER-025)",
 			formattest.CheckSetup: "the setup snippets are package COMPOSER-9's (formats/composer.md R-COMPOSER-024)",
 		},
 	}
 	remoteConformance(&fx)
 	return fx
 }
+
+// readmeSample is the README of the fixture's package: wiki content, so check 15 looks for it in every answer to a caller who may not
+// read the wiki.
+const readmeSample = "Hello greets the world from its README."
 
 // TestR_COMPOSER_001_Conformance runs the conformance kit over the format (R-COMPOSER-001, R-COMPOSER-002, R-ARCH-010): the routes and
 // their examples, the error shape, the crafted zips of check 6, the package rows of an upload, the documents for every caller, the

@@ -5,8 +5,9 @@ Status: the leaves (package COMPOSER-1 of [composer-plan.md](../projektplan/plan
 COMPOSER-3 added `abandoned`, the delete with the trash can and the tombstone, the restore, copy and move, and the receipt attestation;
 COMPOSER-4 the class `remote`: the upstream's documents, the rewrite, the archives with their `shasum`, the held versions, the filter
 lists, the presets, the probe and the catalogue's lookup; COMPOSER-5 the search, the versions in display form, the connection test's
-hint and facts, the shadowing check and the mirror; COMPOSER-6 [the advisories](#the-advisories). The view data (COMPOSER-7), the virtual
-(COMPOSER-8), the setup and the screens (COMPOSER-9) and the e2e set (COMPOSER-10) are not. The requirements are in [spec/formats/composer.md](../spec/formats/composer.md).
+hint and facts, the shadowing check and the mirror; COMPOSER-6 [the advisories](#the-advisories); COMPOSER-7
+[the view, the dependencies, the runtime and the exposure](#the-view-the-dependencies-the-runtime-and-the-exposure). The virtual
+(COMPOSER-8), the setup and the other screens (COMPOSER-9) and the e2e set (COMPOSER-10) are not. The requirements are in [spec/formats/composer.md](../spec/formats/composer.md).
 
 ## The local class
 
@@ -55,16 +56,16 @@ flowchart LR
 | [delete.go](../../internal/formats/composer/delete.go) | `LockRemoval`, `OnItemsRemoved` and `OnItemsRestored` (R-COMPOSER-013): the packages locked in name order, the row `trashed` (the trash can) or `deleted` (a delete, a purge, a move away: the tombstone), back to `live` at a restore, the package's revision; a remote's archive takes the row of its SHA-256 (`VersionBySHA256`), an earlier archive of a dev version none |
 | [copy.go](../../internal/formats/composer/copy.go) | `OnItemsCopied`: the archive the lead, its SHA-256 against the source's row, the target's `admitVersion`, the bound, the claim, the source's row with its entry and dates (Q-COMPOSER-35), `package.published` with `copiedFrom`; a remote's version promoted into a local keeps its entry less `source`, `notification-url` and what a local writes itself (`promotedEntry`) |
 | [deprecate.go](../../internal/formats/composer/deprecate.go) | `Deprecator` and `DeprecationFinder` with the subject `package` (R-COMPOSER-012): what `abandoned` can carry, `deploy` on the package, the row of `composer_abandoned`, `package.metadata_changed`, the revision; the package list's filter |
-| [filter.go](../../internal/formats/composer/filter.go) | `readable`, the one filter of every list: the endpoint's and the delivery rules' view and the caller's read of each version's archive |
+| [filter.go](../../internal/formats/composer/filter.go) | `readable`, the one filter of every list: the endpoint's and the delivery rules' view by the normalized version (`visibleVersion`) and the caller's read of each version's archive; `listedName` for the advisories |
 | [errors.go](../../internal/formats/composer/errors.go) | `{"error", "code"}` as `application/json`, the shape `npm` (R-COMPOSER-008); the absent package's `404` without a body; `composer_archive_mismatch`, `composer_version_exists`, `composer_too_many_versions` |
 | [store.go](../../internal/formats/composer/store.go) | The data port `Store`, implemented by [formatdata/composer](../../internal/formatdata/composer/store.go) over [composer.sql](../../internal/meta/postgres/queries/composer.sql); the documents' read streams through `q.ComposerEntriesSQL`; its row types in [rows](../../internal/formats/composer/rows/rows.go) |
-| [view.go](../../internal/formats/composer/view.go) | The version screens' order by the sort key, the stored versions, the deprecation of an abandoned package's versions, a remote's as its upstream's documents state it; the view data is COMPOSER-7's |
+| [view.go](../../internal/formats/composer/view.go) | The version screens' order by the sort key, the stored versions, the deprecation of an abandoned package's versions, a remote's as its upstream's documents state it; the view data ([below](#the-view-the-dependencies-the-runtime-and-the-exposure)) |
 | [signatures.go](../../internal/formats/composer/signatures.go), [bastion.go](../../internal/formats/composer/bastion.go) | No signature, the receipt attestation of every archive under its name and version (R-COMPOSER-028); the Bastion's facts: the shape `npm` and the advisories' `POST` as a read with a body |
 | [composertest](../../internal/formats/composer/composertest/composertest.go) | A deterministic archive of a few hundred bytes for the tests of the format and of the integration tier |
 
 The leaves: [names](../../internal/formats/composer/names/names.go) (Composer's name rule), [semver](../../internal/formats/composer/semver/version.go)
 (versions, constraints, stability and the sort key `Key`, whose byte order is Composer's order), [minify](../../internal/formats/composer/minify/minify.go)
-(the minifier and the expander), [archive](../../internal/formats/composer/archive/archive.go) (`composer.json` in the zip) and
+(the minifier and the expander), [archive](../../internal/formats/composer/archive/archive.go) (`composer.json` and the README in the zip) and
 [entry](../../internal/formats/composer/entry/entry.go) (the entry and its check).
 
 The migration [00312_composer.sql](../../internal/meta/postgres/migrations/00312_composer.sql) holds the versions:
@@ -137,6 +138,36 @@ upstream's entry as it came (`source` included), so a promotion into a local (`p
 needs from it. A remote's delete is permanent (R-STOR-018): the archive's row becomes the tombstone, and the next request fetches and
 stores the archive again, the row live (`ComposerPutRemoteVersion`).
 
+## The view, the dependencies, the runtime and the exposure
+
+Every write of a version (the upload's `OnCommit`, a fill's `commitFill`, a copy's `storeCopied`) writes the version's attributes
+(description and keywords, which the search reads) and, through `PutVersionFacts`, its rows of `package_runtimes` and
+`package_dependencies`; the task `describe` writes them for what a restore left without (`RuntimeSource`, `DependencySource`). The
+screens read the entry of the row and, for a version's page, the README out of the stored archive (Q-COMPOSER-45).
+
+```mermaid
+flowchart LR
+  w["OnCommit · commitFill · storeCopied"] --> a[("package_versions.attributes<br/>description, keywords")]
+  w --> f["facts.go PutVersionFacts"]
+  f --> rt[("package_runtimes<br/>php: require.php")]
+  f --> dp[("package_dependencies<br/>require, no platform")]
+  page["a version's page"] --> v["view.go Describe"]
+  v --> rows[("composer_versions.entry")]
+  v --> rd["facts.go ViewReadme<br/>archive ≤ 16 MiB, README ≤ 64 KiB"]
+  rd --> blobs[("blob store")]
+```
+
+| File | Responsibility |
+|---|---|
+| [view.go](../../internal/formats/composer/view.go) | `Describe`: description and keywords; the licences and the metadata `composer-package` (the package's facts, require and require-dev with the platform packages marked, provide, replace, conflict, suggest, reference and shasum); `HasReadme` and the README; `Find` over the attributes |
+| [entry/facts.go](../../internal/formats/composer/entry/facts.go) | `ReadFacts`: what the screens and the extractors read of an entry, tolerant of a member of the wrong type; `IsPlatform` |
+| [archive.go](../../internal/formats/composer/archive/archive.go) | `ReadReadme`: the file `readme` names beside `composer.json`, else `README.md` in any case, through the untrusted zip reader |
+| [dependencies.go](../../internal/formats/composer/dependencies.go), [cleanup.go](../../internal/formats/composer/cleanup.go) | `RangeHolds` by composer/semver's constraints; `VersionLine`: one line of the normalized numbers, a dev branch its own (Q-COMPOSER-46) |
+| [exposure.go](../../internal/formats/composer/exposure.go) | `Exposure()`: names and versions; a range is a constraint of at most 256 bytes |
+| [formatdata/composer/facts.go](../../internal/formatdata/composer/facts.go) | The extractors `Dependencies` and `Runtimes`, the sources of the task `describe`, `PutVersionFacts`, the view's statements and `ViewReadme` |
+| [runtimeeol.go](../../internal/vuln/runtimeeol/runtimeeol.go) | The product `php` and `composerReader`: a line runs a version when its first or newest version meets the constraint; `semver.Below` says a constraint's ceiling is under the oldest line |
+| [composer-facts.ts](../../web/src/app/views/packages/composer-facts.ts) | The page's blocks **Package**, the dependencies with **Platform** apart, provides, replaces, conflicts and suggests; the links of `homepage` and `support` |
+
 ## The advisories
 
 Composer posts the names of a tree to the `api-url` of `packages.json`; Quader answers from its OSV data of `Packagist` and sends nothing out
@@ -155,17 +186,18 @@ flowchart LR
 |---|---|
 | [vulnerability.go](../../internal/formats/composer/vulnerability.go) | The adapter (R-COMPOSER-026): `Packagist`, the name in lower case, Drupal's qualifier `https://packages.drupal.org/8` and no other, versions in R-COMPOSER-004's order |
 | [settings.go](../../internal/formats/composer/settings.go), [settings.schema.json](../../internal/formats/composer/settings.schema.json) | `composer.securityAdvisories`: `local` or `off` |
-| [advisories.go](../../internal/formats/composer/advisories.go) | The mode (`advisoriesModeOf`), the root document's member, the route: 1,000 names in 256 KiB, `503` before the data is complete, `404` for `off`; the rendering in Packagist's key order, `affectedVersions` from the ranges (Q-COMPOSER-44), no cache (Q-COMPOSER-43) |
+| [advisories.go](../../internal/formats/composer/advisories.go) | The mode (`advisoriesModeOf`), the root document's member, the route: 1,000 names in 256 KiB, `503` before the data is complete, `404` for `off`; a claimed name and one an endpoint hides withheld; the rendering in Packagist's key order, `affectedVersions` from the ranges (Q-COMPOSER-44), no cache (Q-COMPOSER-43) |
 
 ## Tests
 
 | Tier | Where | What | Time, data |
 |---|---|---|---|
-| Kit | [conformance_test.go](../../internal/formats/composer/conformance_test.go), [remote_conformance_test.go](../../internal/formats/composer/remote_conformance_test.go) | `TestR_COMPOSER_001_Conformance` for the classes `local` and `remote`: with the revision's delete, trash and restore cases, the copy and the attestation; the remote's discovery, delivery, held versions, catalogue, probes and documents over the kit's upstream; a remote's archive answered by the integration tier (the kit's upstream bypasses `Host.Serve`); the merge, the wiki and the setup skipped with their package | about 0.15 s, archives under 1 KB |
+| Kit | [conformance_test.go](../../internal/formats/composer/conformance_test.go), [remote_conformance_test.go](../../internal/formats/composer/remote_conformance_test.go) | `TestR_COMPOSER_001_Conformance` for the classes `local` and `remote`: with the revision's delete, trash and restore cases, the copy and the attestation; the remote's discovery, delivery, held versions, catalogue, probes and documents over the kit's upstream; a remote's archive answered by the integration tier (the kit's upstream bypasses `Host.Serve`); the view's lines and ranges, the exposure (checks 29 and 35) and the README as wiki content (check 15); the merge and the setup skipped with their package | about 0.3 s, archives under 1 KB |
 | Unit | [documents_test.go](../../internal/formats/composer/documents_test.go), [errors_test.go](../../internal/formats/composer/errors_test.go), [upload_test.go](../../internal/formats/composer/upload_test.go), [deprecate_test.go](../../internal/formats/composer/deprecate_test.go), [delete_test.go](../../internal/formats/composer/delete_test.go) | the renderer's order and split, minified output expanded back, the date rule, gzip, every status's body, the kept `time` in UTC, `abandoned` in every entry and what it cannot carry, a trashed and a deleted version uploaded again | under 1 s |
 | Unit, the remote | [remote_test.go](../../internal/formats/composer/remote_test.go), [probe_test.go](../../internal/formats/composer/probe_test.go), [metrics_test.go](../../internal/formats/composer/metrics_test.go), [catalogue_test.go](../../internal/formats/composer/catalogue_test.go), [probe_hint_test.go](../../internal/formats/composer/probe_hint_test.go) | the rewrite over a stub document and its left-out counts and their series leaving with the repository, the tokens and the `~dev` address, a name outside the rule asked of no upstream, the upstream addresses, `shasum` announced and the stored one stated, the fill's row and a moved dev branch, the permanent delete and the next fill, an absent document, the filter lists, the upstream's `abandoned`, a promotion, the probe; the search's pinned name, pages and forged cursor, the lookup's display versions, the hint and the facts | under 0.1 s, archives of a few hundred bytes |
 | Unit, the advisories | [advisories_test.go](../../internal/formats/composer/advisories_test.go) | the mode, the adapter over two of Drupal's OSV records, four kinds of record rendered and their constraints against the matcher, the key order of Packagist's recorded answer ([testdata](../../internal/formats/composer/testdata/)), the routes over a fake of the data | 0.3 s, records of 2 KB |
-| Integration | [composerlocal](../../test/integration/composerlocal/) | the routes, the documents with gzip and `304`, the `dist` and the archive, both credentials, the public repository, uploads and their refusals, a version once; `abandoned` set and cleared, delete and restore, the tombstone, a copy and a move ([delete_test.go](../../test/integration/composerlocal/delete_test.go)); the advisories over three seeded records ([advisories_test.go](../../test/integration/composerlocal/advisories_test.go), 2.5 s with a second replica) | about 10 s, archives of 300 to 400 bytes |
+| Unit, the view | [view_test.go](../../internal/formats/composer/view_test.go), [exposure_test.go](../../internal/formats/composer/exposure_test.go), [archive_test.go](../../internal/formats/composer/archive/archive_test.go), [facts_test.go](../../internal/formatdata/composer/facts_test.go), [runtimeeol_test.go](../../internal/vuln/runtimeeol/runtimeeol_test.go) | a version described with its README, the range's edges, the README beside `composer.json` and its cut, the extractors, PHP's verdicts | under 0.5 s a package, zips of a few hundred bytes and one of 64 KiB |
+| Integration | [composerlocal](../../test/integration/composerlocal/) | the routes, the documents with gzip and `304`, the `dist` and the archive, both credentials, the public repository, uploads and their refusals, a version once; `abandoned` set and cleared, delete and restore, the tombstone, a copy and a move ([delete_test.go](../../test/integration/composerlocal/delete_test.go)); the advisories over three seeded records ([advisories_test.go](../../test/integration/composerlocal/advisories_test.go), 2.5 s with a second replica); a version's page, its README and dependents, and an endpoint with a range ([view_test.go](../../test/integration/composerlocal/view_test.go), 4.5 s with the stack) | about 15 s, archives of 300 to 600 bytes |
 | Integration | [composerremote](../../test/integration/composerremote/) over the counting stub [composerstub](../../test/composerstub/stub.go) | each document asked once per period, the rendered document, an archive once through the API host's `302` to the files host without the credential, a `shasum` mismatch, a delivery rule, a `dist` and a `metadata-url` outside `extraHosts`, a `404` remembered, `500` and `429`, a dropped package, `abandoned`, the filter lists, `require` refused, the permanent delete, a promotion, the purge; the search over two pages and a full name first, a mirror pass, the shadowing check ([catalogue_test.go](../../test/integration/composerremote/catalogue_test.go)) | 6.5 to 8.9 s measured, archives of a few hundred bytes, search pages of two hits |
 
 The in-memory port `twin` of [mem_test.go](../../internal/formats/composer/mem_test.go) stands in for PostgreSQL in the kit and the unit

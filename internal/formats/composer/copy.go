@@ -66,8 +66,8 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 //     at the same version being the same copy again; a version in the target's trash and a tombstone refuse it, as they refuse an upload;
 //     the bound of a package's versions;
 //   - the package's ownership and, for its first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762);
-//   - the version with the archive as its lead, the source's row with its entry, its digests and its dates (Q-COMPOSER-35), and
-//     package.published with the source repository.
+//   - the version with the archive as its lead, the source's row with its entry, its digests and its dates (Q-COMPOSER-35), the PHP and
+//     the packages the entry requires (R-COMPOSER-026), and package.published with the source repository.
 //
 // The bytes and the entry do not change, so the target's dist names its own address with the same SHA-1 as reference and shasum, and
 // every composer.lock that pinned the version holds against the target too. A remote's stored version (VersionClosure) keeps its entry
@@ -151,16 +151,24 @@ func (f *Format) storeCopied(ctx context.Context, tx formats.Tx, st Store, e for
 		}
 		claim = res.String()
 	}
-	if _, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-		Version: src.Version, DisplayVersion: src.Version, LeadItem: &lead.Target, Attributes: e.SourceVersion.Attributes, CreatedBy: e.Actor,
-	}); err != nil {
-		return err
-	}
 	var entry []byte
 	if e.Source.Class == formats.Remote {
 		if entry, err = promotedEntry(src.Entry, f.limits()); err != nil {
 			return err
 		}
+	}
+	kept := src.Entry
+	if entry != nil {
+		kept = entry
+	}
+	id, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: src.Version, DisplayVersion: src.Version, LeadItem: &lead.Target, Attributes: versionAttributes(kept), CreatedBy: e.Actor,
+	})
+	if err != nil {
+		return err
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), kept); err != nil {
+		return err
 	}
 	found, err := st.CopyVersion(ctx, tx, e.Source.ID, e.Target.ID, name, src.Normalized, entry)
 	if err != nil {

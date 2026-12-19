@@ -110525,5 +110525,212 @@
         <target>Compact Index unter</target>
       </segment>
     </unit>
+    <unit id="pkg.composer.dev-only">
+      <notes>
+        <note category="location">src/app/views/packages/composer-facts.ts:96</note>
+      </notes>
+      <segment>
+        <source>require-dev</source>
+        <target>require-dev</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.platform">
+      <notes>
+        <note category="location">src/app/views/packages/composer-facts.ts:100</note>
+      </notes>
+      <segment>
+        <source>Platform</source>
+        <target>Plattform</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.support.issues">
+      <notes>
+        <note category="location">src/app/views/packages/composer-facts.ts:128</note>
+      </notes>
+      <segment>
+        <source>Issues</source>
+        <target>Fehlermeldungen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.support.forum">
+      <notes>
+        <note category="location">src/app/views/packages/composer-facts.ts:134</note>
+      </notes>
+      <segment>
+        <source>Forum</source>
+        <target>Forum</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.support.wiki">
+      <notes>
+        <note category="location">src/app/views/packages/composer-facts.ts:136</note>
+      </notes>
+      <segment>
+        <source>Wiki</source>
+        <target>Wiki</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.support.chat">
+      <notes>
+        <note category="location">src/app/views/packages/composer-facts.ts:138</note>
+      </notes>
+      <segment>
+        <source>Chat</source>
+        <target>Chat</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.support.security">
+      <notes>
+        <note category="location">src/app/views/packages/composer-facts.ts:140</note>
+      </notes>
+      <segment>
+        <source>Security policy</source>
+        <target>Sicherheits&#xAD;richtlinie</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.support.email">
+      <notes>
+        <note category="location">src/app/views/packages/composer-facts.ts:142</note>
+      </notes>
+      <segment>
+        <source>Support e-mail</source>
+        <target>Support-E-Mail</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.heading">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1150,1151</note>
+      </notes>
+      <segment>
+        <source>Package</source>
+        <target>Paket</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.name">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1152,1153</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+        <target>Name</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.type">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1155,1156</note>
+      </notes>
+      <segment>
+        <source>Type</source>
+        <target>Typ</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.php">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1160</note>
+      </notes>
+      <segment>
+        <source>PHP</source>
+        <target>PHP</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.branch">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1163,1164</note>
+      </notes>
+      <segment>
+        <source>Branch</source>
+        <target>Branch</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.released">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1167,1168</note>
+      </notes>
+      <segment>
+        <source>Released</source>
+        <target>Erschienen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.reference">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1175,1176</note>
+      </notes>
+      <segment>
+        <source>Reference</source>
+        <target>Referenz</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.shasum">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1182,1183</note>
+      </notes>
+      <segment>
+        <source>Checksum (SHA-1)</source>
+        <target>Prüfsumme (SHA-1)</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.provides-replaces">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1190,1191</note>
+      </notes>
+      <segment>
+        <source>Provides and replaces</source>
+        <target>Stellt bereit und ersetzt</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.provides">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1193,1194</note>
+      </notes>
+      <segment>
+        <source>Provides</source>
+        <target>Stellt bereit</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.replaces">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1201,1202</note>
+      </notes>
+      <segment>
+        <source>Replaces</source>
+        <target>Ersetzt</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.conflicts">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1211,1212</note>
+      </notes>
+      <segment>
+        <source>Conflicts</source>
+        <target>Konflikte</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.suggests">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1219,1220</note>
+      </notes>
+      <segment>
+        <source>Suggests</source>
+        <target>Empfiehlt</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.copy-reference">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:974</note>
+      </notes>
+      <segment>
+        <source>Copy the reference</source>
+        <target>Referenz kopieren</target>
+      </segment>
+    </unit>
+    <unit id="pkg.composer.copy-shasum">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.ts:975</note>
+      </notes>
+      <segment>
+        <source>Copy the SHA-1</source>
+        <target>SHA-1 kopieren</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

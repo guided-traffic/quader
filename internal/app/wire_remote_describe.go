@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	cargodata "github.com/guided-traffic/quader/internal/formatdata/cargo"
+	composerdata "github.com/guided-traffic/quader/internal/formatdata/composer"
 	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
@@ -22,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
 	cargoformat "github.com/guided-traffic/quader/internal/formats/cargo"
+	composerformat "github.com/guided-traffic/quader/internal/formats/composer"
 	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
@@ -228,6 +230,7 @@ func runtimeSources() map[string]runtimes.Source {
 		string(helmformat.ID): helmdata.RuntimeSource, string(mavenformat.ID): mavendata.RuntimeSource,
 		string(terraformformat.ID): terraformdata.RuntimeSource, string(condaformat.ID): condadata.RuntimeSource,
 		string(rubygemsformat.ID): rubygemsdata.RuntimeSource,
+		string(composerformat.ID): composerdata.RuntimeSource,
 	}
 }
 
@@ -239,5 +242,6 @@ func dependencySources() map[string]dependents.Source {
 		string(gomodformat.ID): gomoddata.DependencySource, string(mavenformat.ID): mavendata.DependencySource,
 		string(cargoformat.ID): cargodata.DependencySource, string(condaformat.ID): condadata.DependencySource,
 		string(rubygemsformat.ID): rubygemsdata.DependencySource,
+		string(composerformat.ID): composerdata.DependencySource,
 	}
 }

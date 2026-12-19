@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -168,4 +170,68 @@ func FuzzR_COMPOSER_010_ComposerJSON(f *testing.F) {
 			t.Fatalf("%q of %d bytes", name, len(got))
 		}
 	})
+}
+
+// zipOf writes a zip of the files, by name.
+func zipOf(t testing.TB, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for _, n := range slices.Sorted(maps.Keys(files)) {
+		f, err := w.CreateHeader(&zip.FileHeader{Name: n, Method: zip.Deflate})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write([]byte(files[n])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// TestR_COMPOSER_025_TheReadmeIsReadBesideComposerJSON: the README is the file composer.json's readme names, relative to the directory
+// composer.json is in, else README.md there in any case; a name that leaves the directory and a missing file are none; a README over
+// 64 KiB is cut.
+func TestR_COMPOSER_025_TheReadmeIsReadBesideComposerJSON(t *testing.T) {
+	long := strings.Repeat("x", MaxReadme+10)
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		named string
+		file  string
+		text  string
+		cut   bool
+	}{
+		{name: "README.md at the root", files: map[string]string{"composer.json": doc, "README.md": "# Hello"}, file: "README.md", text: "# Hello"},
+		{
+			name: "in a forge's top directory, in another case", files: map[string]string{"acme-1a2b/composer.json": doc, "acme-1a2b/Readme.MD": "hi"},
+			file: "Readme.MD", text: "hi",
+		},
+		{
+			name: "the file readme names", files: map[string]string{"composer.json": doc, "README.md": "md", "docs/README.rst": "rst"},
+			named: "docs/README.rst", file: "docs/README.rst", text: "rst",
+		},
+		{name: "a named file that is not there", files: map[string]string{"composer.json": doc, "README.md": "md"}, named: "README.txt"},
+		{name: "a name that leaves the package", files: map[string]string{"pkg/composer.json": doc, "README.md": "outside"}, named: "../README.md"},
+		{name: "a README outside composer.json's directory", files: map[string]string{"pkg/composer.json": doc, "other/README.md": "no"}},
+		{name: "no composer.json", files: map[string]string{"README.md": "no"}},
+		{name: "cut at 64 KiB", files: map[string]string{"composer.json": doc, "README.md": long}, file: "README.md", text: long[:MaxReadme], cut: true},
+	} {
+		data := zipOf(t, c.files)
+		r, found, err := ReadReadme(context.Background(), bytes.NewReader(data), int64(len(data)), untrusted.Limits{}, c.named)
+		switch {
+		case err != nil:
+			t.Errorf("%s: %v", c.name, err)
+		case found != (c.file != ""):
+			t.Errorf("%s: found %v (%q)", c.name, found, r.File)
+		case r.File != c.file || string(r.Text) != c.text || r.Cut != c.cut:
+			t.Errorf("%s: %q, %d bytes, cut %v", c.name, r.File, len(r.Text), r.Cut)
+		}
+	}
+	if _, found, err := ReadReadme(context.Background(), bytes.NewReader([]byte("not a zip")), 9, untrusted.Limits{}, ""); found || err != nil {
+		t.Errorf("an archive the reader refuses: found %v, %v", found, err)
+	}
 }

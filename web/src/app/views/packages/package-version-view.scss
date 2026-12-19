@@ -299,8 +299,10 @@ tr.expansion td {
   white-space: pre-wrap;
 }
 
-// A crate's checksum is 64 hexadecimal digits without a break (formats/cargo.md R-CARGO-023): on a narrow screen it wraps anywhere.
-.tab dl.facts dd.crate-checksum > code {
+// A crate's checksum is 64 hexadecimal digits without a break (formats/cargo.md R-CARGO-023), a Composer dist's reference and SHA-1 40
+// (formats/composer.md R-COMPOSER-025): on a narrow screen they wrap anywhere.
+.tab dl.facts dd.crate-checksum > code,
+.tab dl.facts dd.composer-digest > code {
   overflow-wrap: anywhere;
 }
 

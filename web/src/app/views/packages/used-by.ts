@@ -50,8 +50,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   rpm: null,
   // Cargo's requirements decide a crate's dependents (formats/cargo.md R-CARGO-024).
   cargo: 'Cargo',
-  // The dependents of a package are read with the view data (formats/composer.md R-COMPOSER-026, package COMPOSER-7).
-  composer: null,
+  // Composer's constraints decide a package's dependents (formats/composer.md R-COMPOSER-026).
+  composer: 'Composer',
   // Bundler's requirements decide a gem's dependents (formats/rubygems.md R-GEMS-025).
   rubygems: 'Bundler',
 };

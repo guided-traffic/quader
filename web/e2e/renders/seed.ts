@@ -26,8 +26,7 @@ import { goRemoteSettings, goRepos, seedGo } from './go';
 import { mavenRepos, seedMaven } from './maven';
 import { cargoRepos, seedCargo } from './cargo';
 import { apkRepos, seedApk } from './apk';
-import { composerRepos } from './composer';
-import { rubygemsRepos } from './rubygems';
+import { composerRepos, seedComposer } from './composer';
 import { condaRepos, seedConda } from './conda';
 import { rubygemsRepos, seedRubygems } from './rubygems';
 import { seedNugetOutsideLimits } from './nuget-limits';
@@ -348,7 +347,9 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: condaRepos.remote, format: 'conda', class: 'remote', description: 'conda-forge, cached.', downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: condaRepos.virtual, format: 'conda', class: 'virtual', members: [condaRepos.local, condaRepos.remote], description: 'Conda packages of the platform team and conda-forge in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // A remote of Packagist (formats/composer.md R-COMPOSER-018): it fetches nothing in the profile; its tab Upstream is answered in the browser.
+  // The PHP packages of the platform team (formats/composer.md R-COMPOSER-025, composer.ts), uploaded by its pipelines.
   { project: otherProject, key: composerRepos.remote, format: 'composer', class: 'remote', description: 'Packagist, cached.', downloadOnProbe: false },
+  { project: otherProject, key: composerRepos.local, format: 'composer', class: 'local', description: 'PHP packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   // A remote of rubygems.org (formats/rubygems.md R-GEMS-015): it fetches nothing in the profile; its tab Upstream is answered in the browser.
   { project: otherProject, key: rubygemsRepos.remote, format: 'rubygems', class: 'remote', description: 'rubygems.org, cached.', downloadOnProbe: false },
   // The gems of the platform team (formats/rubygems.md R-GEMS-024, rubygems.ts), at Public: a gem of three platforms, a yanked version,
@@ -1042,6 +1043,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedMaven(ctx, otherProject, token);
   await seedRpm(ctx, otherProject, token);
   await seedCargo(ctx, otherProject, token);
+  await seedComposer(ctx, otherProject, token);
   await seedApk(ctx, otherProject, token);
   await seedConda(ctx, otherProject, token);
   await seedRubygems(ctx, otherProject, token);

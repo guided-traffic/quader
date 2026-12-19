@@ -77,6 +77,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			OwnershipDefault: catalog.OwnershipEnforce,
 			// composer.securityAdvisories, the mode of the advisories' answer (R-COMPOSER-021).
 			SettingsSchema: settingsSchema,
+			// The README read from a version's archive is wiki content (R-COMPOSER-025, R-AUTHZ-034); the documents carry the description
+			// alone.
+			Wiki: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           packageNames{},

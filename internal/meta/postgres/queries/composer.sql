@@ -127,3 +127,40 @@ SELECT pv.id AS version_id
  WHERE (p.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
  ORDER BY pv.id
  LIMIT sqlc.arg(row_limit)::int;
+
+-- name: ComposerVersionEntries :many
+-- The entries of the given package versions, for the task describe's reading of their dependencies and their PHP (R-API-086, R-VULN-056):
+-- the live row of the version's repository, package and version as written. A version without a live row is absent.
+SELECT pv.id, c.entry
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN composer_versions c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND c.state = 'live';
+
+-- name: ComposerViewVersions :many
+-- What the screens show of package versions by their ids (formats/composer.md R-COMPOSER-025): the live row's entry, the archive's
+-- digests and size (the README is read from the stored archive) and when the version was stored. A version without a live row is absent.
+SELECT pv.id, c.entry, c.sha1, c.sha256, b.size
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN composer_versions c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
+  JOIN blobs b ON b.sha256 = c.sha256
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND c.state = 'live';
+
+-- name: ComposerViewFind :many
+-- Versions of the given Composer repositories (qualified names, <project>/<key>) whose description contains the text in any case (text is
+-- textfold.Pattern of it, Q-HA-511) or whose keywords hold the keyword; one of text and keyword is set (R-COMPOSER-025, R-API-062). The
+-- description and the keywords are the version's attributes, which its upload, fill or copy wrote from its entry. At most max_rows rows;
+-- the caller asks for one more than it accepts and intersects the ids with what the subject may read.
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ WHERE pv.trashed_at IS NULL AND r.format = 'composer'
+   AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
+   AND ((sqlc.arg(text)::text <> '' AND COALESCE(pv.attributes ->> 'description', '') ~ sqlc.arg(text)::text)
+     OR (sqlc.arg(keyword)::text <> '' AND jsonb_typeof(pv.attributes -> 'keywords') = 'array'
+         AND (pv.attributes -> 'keywords') @> to_jsonb(sqlc.arg(keyword)::text)))
+ ORDER BY pv.id
+ LIMIT sqlc.arg(max_rows)::int;

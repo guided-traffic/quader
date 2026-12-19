@@ -27,8 +27,8 @@ import (
 //	POST <repo>/api/security-advisories  packages[0]=a/b&packages[1]=c/d (Composer's) or packages[]=a/b&packages[]=c/d
 //	  ─▶ mode local and the Packagist data complete, else 404 (off) or 503 (not imported)
 //	  ─▶ at most 1,000 names and 256 KiB, else 413; a name outside R-COMPOSER-003 ignored
-//	  ─▶ the internal names withheld, one query for the others, each advisory rendered with its Composer constraint, at every request
-//	     as npm's local audit is (Q-COMPOSER-43)
+//	  ─▶ the internal names and the names an endpoint's rules hide withheld, one query for the others, each advisory rendered with its
+//	     Composer constraint, at every request as npm's local audit is (Q-COMPOSER-43)
 //	  ◀─ {"advisories": {"a/b": [ … ]}}
 
 // Bounds of a request (R-COMPOSER-021): Composer posts at most 500 names a request [V-doc].
@@ -112,7 +112,8 @@ func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w ht
 	return err
 }
 
-// answerAdvisories renders the answer: the internal names withheld, the advisories of the others read in one query.
+// answerAdvisories renders the answer: the internal names and those the request's view hides withheld (R-COMPOSER-027), the advisories
+// of the others read in one query.
 func answerAdvisories(ctx context.Context, d formats.VulnerabilityData, rq *formats.Request, repoURL string, asked []string) ([]byte, error) {
 	internal, err := d.InternalNames(ctx, ID, rq.Repo.Name, asked)
 	if err != nil {
@@ -120,7 +121,7 @@ func answerAdvisories(ctx context.Context, d formats.VulnerabilityData, rq *form
 	}
 	ask := make([]string, 0, len(asked))
 	for _, n := range asked {
-		if !internal[n] {
+		if !internal[n] && listedName(rq, n) {
 			ask = append(ask, n)
 		}
 	}

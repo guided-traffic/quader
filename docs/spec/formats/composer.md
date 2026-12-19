@@ -101,9 +101,9 @@ Status: **Partly built** (COMPOSER-2: the format registered with the class `loca
 `name`, claims and the ownership check, the raw deploy and the screen's upload (`RawDeployer`, `ScreenPublisher`), the store port and
 `FetchLeadFile`, [format.go](../../../internal/formats/composer/format.go), kit `TestR_COMPOSER_001_Conformance` for the class `local`;
 COMPOSER-4: the class `remote` with the presets, the probe path, the periods, `ChecksumRequireUnsupported`, the probe, the catalogue's
-lookup and the download unit, `remoteFacts` of [remote.go](../../../internal/formats/composer/remote.go), the kit for both classes; the
-class `virtual` comes with COMPOSER-8, whose adapter its registration requires, the ecosystem and the runtime with COMPOSER-6 and
-COMPOSER-7).
+lookup and the download unit, `remoteFacts` of [remote.go](../../../internal/formats/composer/remote.go), the kit for both classes;
+COMPOSER-6: the ecosystem; COMPOSER-7: the runtime PHP and the README as wiki content (`Wiki`); the class `virtual` comes with COMPOSER-8,
+whose adapter its registration requires).
 
 - **The format** `composer` (Q-COMPOSER-1): repositories of the classes `local`, `remote` and `virtual`, served at
   `/api/composer/<p>/<r>/`, for Composer 2 (Q-COMPOSER-2). Composer 1's provider files are neither served nor read; a Composer 1 client
@@ -930,7 +930,14 @@ Acceptance criteria:
 ### R-COMPOSER-025 · The screens of a Composer repository
 Priority: **P2** · Covers: PKG-COMPOSER-001
 
-Status: **Not built** (package COMPOSER-9).
+Status: **Partly built** (COMPOSER-7: the view data, [view.go](../../../internal/formats/composer/view.go), the README read from the stored
+archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go), `ViewReadme` of
+[facts.go](../../../internal/formatdata/composer/facts.go), Q-COMPOSER-45), the search by description and keyword from the version's
+attributes, and a version's page with **Package**, the dependencies, **Provides and replaces**, **Conflicts** and **Suggests**,
+[composer-facts.ts](../../../web/src/app/views/packages/composer-facts.ts); unit `TestR_COMPOSER_025_AVersionIsDescribedByItsEntryAndItsArchivesReadme`,
+`TestR_COMPOSER_025_TheReadmeIsReadBesideComposerJSON`, web unit `composer-facts.spec.ts`, integration `composerlocal`, renders
+`package-version-composer`, `package-version-composer-details`, `package-composer-versions`; the creation flows, the upload and the other
+renders with COMPOSER-9).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -942,8 +949,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   (R-COMPOSER-009).
 - **A version's page** shows **Package** (name, version, type, released, published, license, PHP it needs, homepage and support links),
   **Dependencies** grouped as `require` and `require-dev`, each with its constraint, platform packages (`php`, `ext-…`) apart, linked to its
-  page where the repository holds it, **Provides and replaces** where there are any, **Suggests**, the README first where the archive has
-  one, and **Download** of the archive; an abandoned package carries the deprecation mark with its replacement (R-API-085), a held version
+  page where the repository holds it, **Provides and replaces** and **Conflicts** where there are any, **Suggests**, the README first where
+  the archive has one (wiki content, [authorization.md](../authorization.md) R-AUTHZ-034), and **Download** of the archive; an abandoned package carries the deprecation mark with its replacement (R-API-085), a held version
   R-REPO-079's mark, a dev version its branch. `reference` and `shasum` stand in the version's details with a copy action, never as a
   column or a title (R-UI-283).
 - Package lists, the search and the suggestions find packages by name and by description (R-API-062).
@@ -960,11 +967,16 @@ Acceptance criteria:
 ### R-COMPOSER-026 · Advisory matching, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (COMPOSER-6: the advisories and their attribution,
+Status: **Built** (COMPOSER-6: the advisories and their attribution,
 [vulnerability.go](../../../internal/formats/composer/vulnerability.go), `SourceOf` of
 [source.go](../../../internal/vuln/advisory/source.go), the ecosystem and the default of `public_upstreams` in
 [vulnerabilities.go](../../../internal/config/vulnerabilities.go); unit `TestR_COMPOSER_026_AnAdvisoryMeetsAPackageByItsNameInLowerCase`
-over two of Drupal's records trimmed from OSV, `TestR_VULN_003_SourceOf`; the rest with COMPOSER-7).
+over two of Drupal's records trimmed from OSV, `TestR_VULN_003_SourceOf`; COMPOSER-7: the runtime, `ProductPHP` and `composerReader` of
+[runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go), the dependencies and the runtime of
+[facts.go](../../../internal/formatdata/composer/facts.go), written by the upload, the fill and the copy and by the task describe,
+[dependencies.go](../../../internal/formats/composer/dependencies.go), [cleanup.go](../../../internal/formats/composer/cleanup.go); unit
+`TestR_COMPOSER_026_TheEntryNamesItsDependenciesAndItsPHP`, `TestR_COMPOSER_026_AConstraintIsBelowAVersionAtItsCeiling`,
+`TestR_VULN_038_TheVerdictOnARuntime` over endoflife.date's `php` of 2026-12-19, the kit's ranges and lines, integration `composerlocal`).
 
 - **Advisories** (R-VULN-009, Q-COMPOSER-26): `VulnerabilityAdapter` with the OSV ecosystem `Packagist` [V-live]; a record's package is
   matched by its name in lower case, its ranges by R-COMPOSER-004's order (`ECOSYSTEM` and `SEMVER` alike). Drupal's records under
@@ -981,8 +993,9 @@ over two of Drupal's records trimmed from OSV, `TestR_VULN_003_SourceOf`; the re
   ([runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go) [V]); a version without `require.php` declares none.
 - **Dependencies** (R-API-086): `require` by name with its constraint, platform packages left out; `DependencyRanges` answers `RangeHolds`
   for a candidate the constraint admits and `RangeOutside` for one it does not. `require-dev` is shown and never matched.
-- **Cleanup rules** read R-COMPOSER-004's order; `VersionLiner` gives major, minor, patch and the line `<major>.<minor>` of a numbered
-  version; a dev version is its own line `dev-<branch>`. No version is protected by the format. Quotas count every archive as every stored
+- **Cleanup rules** read R-COMPOSER-004's order; `VersionLiner` gives major, minor and patch, the first three numbers of the normalized
+  version, a pre-release those of its release, and every numbered version is in the package's one line; a dev version is its own line
+  `dev-<branch>` (Q-COMPOSER-46). No version is protected by the format. Quotas count every archive as every stored
   file.
 - **Malware**: every archive is scanned and gated as every stored file (R-MAL-013); ClamAV reads zip. When the gate holds a file back the
   answer is `403` with R-COMPOSER-008's body (R-MAL-016's row).
@@ -990,20 +1003,23 @@ over two of Drupal's records trimmed from OSV, `TestR_VULN_003_SourceOf`; the re
 Acceptance criteria:
 
 - Unit (`composer`): the advisory's names and ranges, a Drupal record under its qualified ecosystem, a qualifier of another registry left
-  out; the kit's ranges and lines (`1.2.3.0` in `1.2`); `DependencyRanges` over `^1.2`, `~1.2.0`, `>=1.0 <1.5 || ^2.0`; the runtime of
+  out; the kit's ranges and lines (`2.0.0.0` major 2, minor 0, patch 0); `DependencyRanges` over `^1.2`, `~1.2.0`, `>=1.0 <1.5 || ^2.0`; the runtime of
   `>=8.1`, `^7.4 || ^8.0` and a version without `require.php`. Unit (`vuln/advisory`): the attribution of `DRUPAL-CORE-2018-001`.
 
 ### R-COMPOSER-027 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package COMPOSER-7).
+Status: **Built** (COMPOSER-7: [exposure.go](../../../internal/formats/composer/exposure.go), the view in `readable` and `listedName` of
+[filter.go](../../../internal/formats/composer/filter.go) over both documents, the archives and the advisories; unit
+`TestR_COMPOSER_027_ARangeIsAConstraintOfAtMost256Bytes`, `TestR_COMPOSER_027_TheAdvisoriesWithholdANameTheEndpointHides`, the kit's checks
+29 and 35, integration `composerlocal`).
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-COMPOSER-31):
 
 | Dimension (R-EP-012) | For Composer |
 |---|---|
 | `packages` | globs over the name |
-| `versions` | globs over the version as written, and `range`: a constraint of R-COMPOSER-004, at most 256 bytes (`^1.2`, `>=1.0 <2.0`) |
+| `versions` | globs over the normalized version, the canon a rule's version is written in (`1.2.0.0`, R-EP-012), and `range`: a constraint of R-COMPOSER-004, at most 256 bytes (`^1.2`, `>=1.0 <2.0`), a pre-release in the range of its release |
 | `prereleases` | a version of stability `RC`, `beta` or `alpha`; `dev` versions are prereleases too |
 | `distTags` | none: Composer has no tags |
 
@@ -1047,7 +1063,10 @@ counting stub [composerstub](../../../test/composerstub/stub.go), 6.5 and 8.9 s 
 its eleven cases and the rest the stack's start, archives of a few hundred bytes; COMPOSER-5: the catalogue's, the hint's and the
 display's unit tests, under 0.1 s, and three cases in `composerremote`, 0.8 s measured, search pages of two hits; COMPOSER-6: the advisories' unit tests, 0.3 s measured
 for the package's four, two OSV records and Packagist's trimmed answer of 2 to 3 KB, and R-COMPOSER-021 in `composerlocal`, 2.5 s
-measured, of which 0.03 s its five cases and the rest the stack's and a second replica's start, three records).
+measured, of which 0.03 s its five cases and the rest the stack's and a second replica's start, three records; COMPOSER-7: the view's, the range's, the README's, the
+extractor's and the runtime's unit tests, under 0.5 s each package measured, zips of a few hundred bytes and 64 KiB for the cut, the
+runtime over a 7 KB endoflife.date file; R-COMPOSER-025 to R-COMPOSER-027 in `composerlocal`, 4.5 s measured of which the three cases
+take under a second, three archives of 400 to 600 bytes).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1109,9 +1128,12 @@ of PKG-COMPOSER-008 (Q-COMPOSER-20: the metadata names every archive), `search`,
 - **Credentials stay out of URLs, arguments and files the setup writes**: Composer's prompt or `COMPOSER_AUTH` (R-COMPOSER-024); every
   archive is on the repository's origin, so the credential goes nowhere else (R-COMPOSER-007).
 - **Archives are untrusted input**: read with the untrusted zip reader, never extracted; `composer.json` within R-ARCH-028's bounds
-  (R-COMPOSER-010). The upstream's documents are streamed within bounds (R-COMPOSER-005).
+  (R-COMPOSER-010), the README the same way, at most 64 KiB of it, and a `readme` that leaves the package's directory is none
+  (R-COMPOSER-025). The upstream's documents are streamed within bounds (R-COMPOSER-005).
+- **The README is wiki content** ([authorization.md](../authorization.md) R-AUTHZ-034): a caller who reads the artifacts and not the wiki
+  gets no README and no `hasReadme`; the documents carry the description alone.
 - **Advisories leak no internal name**: Composer posts every name of a tree; Quader answers from its own data and sends nothing out
-  (R-COMPOSER-021), and a claimed name is withheld (R-VULN-010).
+  (R-COMPOSER-021), and a claimed name is withheld (R-VULN-010), as is a name an endpoint's exposure rules hide (R-COMPOSER-027).
 
 ## Decisions
 
@@ -1776,6 +1798,37 @@ Drupal's records list every affected version in `versions[]` beside the range th
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-021.
 
+### Q-COMPOSER-45 · A version's README is read from its stored archive when its page asks
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-7) — selected from the options below; it stands until the
+owner objects.
+
+Context: Packagist shows the README of a package's archive; composer.json's `readme` names it, `README.md` by default [V-doc]. Quader keeps a
+version's entry and its archive, no README. Cargo and npm receive theirs with the publish and keep it in their rows.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read at the request from the stored archive, at most 16 MiB of it, the README cut at 64 KiB (chosen) | No migration, nothing to keep in step, a remote's version shows its README as a local's | Each view of a version's page reads the archive once for the facts and once for the README; a larger archive shows none (H-4278) |
+| (b) A column of the README, written by the upload, the fill and the copy | One read of a row | A migration and a fill of every stored version; the text held twice |
+| (c) The README in the version's generic attributes | No migration | 64 KiB in a row every list reads |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-025.
+
+### Q-COMPOSER-46 · Every numbered version is in one version line
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-7) — selected from the options below; it stands until the
+owner objects.
+
+Context: the cleanup's conditions compare a version only with the versions of its own line ([storage.md](../storage.md) R-STOR-038); a
+line is a group of versions, not their major and minor. R-COMPOSER-026 had named `<major>.<minor>` as the line.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One line for every numbered version, the first three of the normalized version's numbers; a dev branch a line of its own, `dev-<branch>` (chosen) | "Not in the current major" and "older patch of an older minor" compare across majors and minors, as for npm and Cargo | — |
+| (b) A line per `<major>.<minor>` | As first written | Each line holds one minor: neither condition ever selects a version |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-026.
+
 ## What this does not cover
 
 ### H-4210 · A remote's archive from a version-control host is checked against nothing its publisher stated
@@ -1865,3 +1918,10 @@ Component: the presets (R-COMPOSER-018, Q-COMPOSER-23). Subject: `upstream/packa
 custom header. **Live** once it is switched on: its requests carry `quader/<version>` and no contact, which Packagist's API documentation
 asks for [V-live]. What makes it real: Packagist limiting or blocking an installation it cannot reach; a team's own remote of Packagist
 can send one (R-REPO-036).
+
+### H-4278 · A version whose archive is larger than 16 MiB shows no README
+
+Component: the version's page (R-COMPOSER-025, Q-COMPOSER-45). Subject: archives over 16 MiB, which the page does not read for its README,
+and every view of a version's page, which reads the archive from the object store once for its facts and once for its README. **Live** for
+such archives: the page shows no README while the archive holds one. What makes the cost real: a page viewed often, of a large archive;
+Packagist's archives are mostly well below 1 MiB [I].

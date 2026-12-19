@@ -203,7 +203,7 @@ func (f *Format) handleRemoteDist(ctx context.Context, rq *formats.Request, w ht
 	if err := formats.Undelivered(rq, name, version, rules.KindArtifact); err != nil {
 		return err
 	}
-	if view := formats.DocumentView(rq); view != nil && !view.Version(name, version) {
+	if !visibleVersion(formats.DocumentView(rq), name, version) {
 		return notFound("archive " + p.Path)
 	}
 	if err := rq.Host.Remote().Artifact(ctx, rq, p, formats.Digests{}, immutableWriter{w}); err != nil {
