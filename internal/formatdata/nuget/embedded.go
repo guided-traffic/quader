@@ -61,3 +61,27 @@ func (s *Store) EmbeddedFile(ctx context.Context, sha256 []byte, size int64, pat
 	}
 	return b, nil
 }
+
+// StoredNuspec reads the .nuspec entry of the stored package with the SHA-256 digest and the size given, at most max bytes, with ranged
+// reads through nupkg.Open as EmbeddedFile does: the .nuspec a remote of a v2 upstream answers out of its cached .nupkg (formats/nuget.md
+// Q-NUGET-256). A package that cannot be opened and a .nuspec larger than max are none (nil); an object store that fails is an error.
+func (s *Store) StoredNuspec(ctx context.Context, sha256 []byte, size int64, max int64) ([]byte, error) {
+	if s.o.Blobs == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "nuget: the data port reads no stored package")
+	}
+	a, err := nupkg.Open(ctx, s.o.Blobs.ReaderAt(ctx, sha256, size), size, nupkg.Limits{})
+	if err != nil {
+		if nupkg.IsRefusal(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	b, err := a.Read(ctx, a.NuspecEntry(), max)
+	if err != nil {
+		if nupkg.IsRefusal(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return b, nil
+}

@@ -29,6 +29,9 @@ type incoming struct {
 	lowerVersion string
 	// within says which of the icon and the license file the .nuspec names are within R-NUGET-024's limits; nil when it names neither.
 	within *rows.WithinLimits
+	// fromV2 says a remote filled the package from an upstream that speaks v2, whose feed states no deprecation: its fill queues no
+	// description (R-NUGET-036, R-NUGET-045).
+	fromV2 bool
 }
 
 // nupkgPath and nuspecPath are the canonical paths of the lead item and of the generated

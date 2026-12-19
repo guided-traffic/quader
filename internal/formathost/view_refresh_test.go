@@ -168,8 +168,9 @@ func refreshFormats() []refreshFormat {
 		{name: "PyPI: the project's page", format: "pypi", rf: pypiRefresher(), pkg: "six", version: "1.16.0", pages: []string{"simple/six#"}},
 		{name: "npm: the package's full document", format: "npm", rf: npmRefresher(), pkg: "@acme/ui", version: "1.0.0", pages: []string{"@acme/ui#full"}},
 		{
-			name: "NuGet: the registration index and the version list", format: "nuget", rf: nugetRefresher(), pkg: "acme.widgets", version: "1.0.0",
-			pages: []string{nuget.RegistrationIndexPath("acme.widgets") + "#doc", "acme.widgets/index.json#doc"},
+			name: "NuGet: the registration index, the version list and a v2 upstream's first page", format: "nuget", rf: nugetRefresher(),
+			pkg: "acme.widgets", version: "1.0.0",
+			pages: []string{nuget.RegistrationIndexPath("acme.widgets") + "#doc", "acme.widgets/index.json#doc", nuget.V2PagePath("acme.widgets", 0) + "#doc"},
 			// The registration is read as nuget-remote-describe reads it: only for an ID the remote holds a version of.
 			data: func() any {
 				st := nugettest.New()

@@ -43,6 +43,9 @@ type EmbeddedReader interface {
 	// EmbeddedFile reads one file of the stored package with the SHA-256 digest and the size, at most max bytes, with ranged reads;
 	// nil for a package that cannot be opened, a path it does not hold and a file above max.
 	EmbeddedFile(ctx context.Context, sha256 []byte, size int64, path string, max int64) ([]byte, error)
+	// StoredNuspec reads the .nuspec entry of the stored package with the SHA-256 digest and the size, at most max bytes, as the archive
+	// holds it (a v2 remote's .nuspec, Q-NUGET-256); nil for a package that cannot be opened or a .nuspec above max.
+	StoredNuspec(ctx context.Context, sha256 []byte, size int64, max int64) ([]byte, error)
 }
 
 func embeddedPortOf(ports formats.DataPorts) (EmbeddedReader, error) {
@@ -142,18 +145,8 @@ func (f *Format) embeddedIn(ctx context.Context, rq *formats.Request, w http.Res
 	if !found || entry == "" {
 		return errNoSuchResource()
 	}
-	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: NupkgPath(lowerID, ver)})
+	it, err := f.servedPackage(ctx, rq, lowerID, ver)
 	if err != nil {
-		return err
-	}
-	if !found || it.Folder {
-		return errNoSuchResource()
-	}
-	// The serve-time check of the .nupkg (a tombstoned or unknown version of a local repository), then the checks of its download.
-	if err := f.ServeCheck(ctx, rq.Host, it.Ref.Repo, it.Ref, formats.ServeMayRevalidate); err != nil {
-		return err
-	}
-	if err := rq.Host.Items().Check(ctx, rq, it); err != nil {
 		return err
 	}
 	etag := `"` + hex.EncodeToString(it.Digests.SHA256) + "." + file + `"`
@@ -172,6 +165,67 @@ func (f *Format) embeddedIn(ctx context.Context, rq *formats.Request, w http.Res
 	}
 	h := w.Header()
 	h.Set("Content-Type", mediaType)
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	h.Set("ETag", etag)
+	w.WriteHeader(http.StatusOK)
+	if rq.Method == http.MethodHead {
+		return nil
+	}
+	_, err = w.Write(body)
+	return err
+}
+
+// servedPackage is the stored .nupkg of a version of the repository of rq whose content a read out of it serves: the serve-time check
+// of the .nupkg (a tombstoned or unknown version of a local repository), then the checks of its download. A version whose package is not
+// stored is a 404.
+func (f *Format) servedPackage(ctx context.Context, rq *formats.Request, lowerID, ver string) (formats.Item, error) {
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: NupkgPath(lowerID, ver)})
+	if err != nil {
+		return formats.Item{}, err
+	}
+	if !found || it.Folder {
+		return formats.Item{}, errNoSuchResource()
+	}
+	if err := f.ServeCheck(ctx, rq.Host, it.Ref.Repo, it.Ref, formats.ServeMayRevalidate); err != nil {
+		return formats.Item{}, err
+	}
+	if err := rq.Host.Items().Check(ctx, rq, it); err != nil {
+		return formats.Item{}, err
+	}
+	return it, nil
+}
+
+// v2Nuspec answers the .nuspec of a version of a remote whose upstream speaks v2 (R-NUGET-045, Q-NUGET-256): the upstream serves none, so
+// the entry of the cached .nupkg is read out of it, as an embedded file is (Q-NUGET-135), and never stored as an item of its own. The
+// read decides the checks of a download of that .nupkg and the remote's delivery rules. A version the remote has not cached is a 404:
+// the .nuspec is a probe (Q-NUGET-124), which fetches none of the package.
+func (f *Format) v2Nuspec(ctx context.Context, rq *formats.Request, w http.ResponseWriter, lowerID, ver string) error {
+	if err := formats.Undelivered(rq, lowerID, ver, rules.KindArtifact); err != nil {
+		return err
+	}
+	port, err := embeddedPortOf(rq.Host)
+	if err != nil {
+		return err
+	}
+	it, err := f.servedPackage(ctx, rq, lowerID, ver)
+	if err != nil {
+		return err
+	}
+	etag := `"` + hex.EncodeToString(it.Digests.SHA256) + `.nuspec"`
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		w.Header().Set("ETag", etag)
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	body, err := port.StoredNuspec(ctx, it.Digests.SHA256, it.Size, f.replicaOf(rq.Host).archiveLimits().WithDefaults().MaxNuspecBytes)
+	if err != nil {
+		return err
+	}
+	if body == nil {
+		return errNoSuchResource() // a cached package that does not read holds no .nuspec Quader can answer
+	}
+	h := w.Header()
+	h.Set("Content-Type", nuspecMediaType)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	h.Set("ETag", etag)
 	w.WriteHeader(http.StatusOK)

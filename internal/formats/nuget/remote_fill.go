@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/id"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nuspec"
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/symbols"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
@@ -93,6 +94,9 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	// the item finds them by; the declared spelling stays the display name and the catalog
 	// entry's ID.
 	got.lowerID = t.id
+	if d, ok := rc.Discovery.(*remote.Discovery); ok && d != nil {
+		got.fromV2 = d.V2
+	}
 	return &formats.Inspection{
 		Package: t.id, Version: t.version,
 		Properties: map[string]string{"nuget.id": t.id, "nuget.version": t.version},
@@ -189,7 +193,9 @@ func readCached(ctx context.Context, sp formats.Spooled, lim nupkg.Limits) (*inc
 // anything, and a remote has neither owners nor deletes of its own. A version that is recorded
 // already (the item was evicted and fetched again) keeps its row and takes the item back. Either
 // way the fill queues the job that reads the ID's registration through the remote and writes the
-// deprecation of the versions the remote holds (R-NUGET-036): a restore reads no registration.
+// deprecation of the versions the remote holds (R-NUGET-036): a restore reads no registration. A
+// fill from a v2 upstream queues none: its feed states no deprecation, and the rows the screens
+// read are the .nuspec's, written here (R-NUGET-045).
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent, in *incoming) error {
 	st, err := storeOf(c.Data)
 	if err != nil {
@@ -199,8 +205,10 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	if err := st.QueueDescribe(ctx, tx, c.Repo.ID, in.lowerID); err != nil {
-		return err
+	if !in.fromV2 {
+		if err := st.QueueDescribe(ctx, tx, c.Repo.ID, in.lowerID); err != nil {
+			return err
+		}
 	}
 	props := map[string]string{"nuget.id": in.lowerID, "nuget.version": in.lowerVersion}
 	live, err := c.Packages.Versions(ctx, pkg)

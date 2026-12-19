@@ -302,7 +302,7 @@ func (f *Format) remoteFile(ctx context.Context, rq *formats.Request, w http.Res
 	if view := viewOf(rq); view != nil && (!view.Package(lowerID) || !view.Version(lowerID, ver)) {
 		return errNoSuchResource()
 	}
-	if err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: path}, formats.Digests{}, mediaTypeWriter{ResponseWriter: w, mediaType: mediaType}); err != nil {
+	if err := f.remoteFetch(ctx, rq, w, lowerID, ver, path, mediaType); err != nil {
 		return err
 	}
 	// The .nuspec names a version and is not its content, and a HEAD of the package fetches none of it: both are probes of the
@@ -311,6 +311,19 @@ func (f *Format) remoteFile(ctx context.Context, rq *formats.Request, w http.Res
 		probeVersion(ctx, rq, lowerID, ver)
 	}
 	return nil
+}
+
+// remoteFetch answers a package file of a remote from its cache or through one fetch; the .nuspec of a remote whose upstream speaks v2,
+// which serves none of its own, from the cached .nupkg (Q-NUGET-256).
+func (f *Format) remoteFetch(ctx context.Context, rq *formats.Request, w http.ResponseWriter, lowerID, ver, path, mediaType string) error {
+	if path == NuspecPath(lowerID, ver) {
+		// A discovery document that cannot be read leaves the answer to the engine's fetch, as before: a cached .nuspec of a v3
+		// upstream is served offline, and the fetch answers the failure.
+		if v2, err := upstreamSpeaksV2(ctx, rq.Host, rq); err == nil && v2 {
+			return f.v2Nuspec(ctx, rq, w, lowerID, ver)
+		}
+	}
+	return rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: path}, formats.Digests{}, mediaTypeWriter{ResponseWriter: w, mediaType: mediaType})
 }
 
 // probeVersion tells the host of a probe of a version of a remote repository (R-REPO-065, Q-NUGET-124): its content is the .nupkg.

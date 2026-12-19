@@ -70,3 +70,26 @@ func (s *Store) EmbeddedFile(ctx context.Context, sha []byte, size int64, path s
 	}
 	return b, err
 }
+
+// StoredNuspec reads the .nuspec of a package the test put, at most max bytes.
+func (s *Store) StoredNuspec(ctx context.Context, sha []byte, size int64, max int64) ([]byte, error) {
+	s.mu.Lock()
+	s.packageReads++
+	data, ok := s.packages[hex.EncodeToString(sha)]
+	s.mu.Unlock()
+	if !ok || int64(len(data)) != size {
+		return nil, nil
+	}
+	a, err := nupkg.Open(ctx, bytes.NewReader(data), size, nupkg.Limits{})
+	if err != nil {
+		if nupkg.IsRefusal(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	b, err := a.Read(ctx, a.NuspecEntry(), max)
+	if err != nil && nupkg.IsRefusal(err) {
+		return nil, nil
+	}
+	return b, err
+}
