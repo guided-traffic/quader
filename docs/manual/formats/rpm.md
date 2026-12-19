@@ -42,8 +42,8 @@ metadata_expire=300
 | `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
 
-When the repository's key changes, every client fetches the key file again before the new key is promoted: while a next key is
-announced, **Signing keys** in the repository's settings shows the command.
+When the repository's key changes, clients fetch the key file again before the new key is promoted. While a next key is announced,
+**Signing keys** in the settings shows the command; **Promote** says how many days it was announced.
 
 On an endpoint with exposure rules the same snippet works ([below](#on-a-customer-endpoint)).
 

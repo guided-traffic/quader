@@ -344,14 +344,16 @@ Acceptance criteria:
 ### R-RPM-008 · Rotation: announce the next key, then promote it
 Priority: **P2** · Covers: PKG-RPM-013
 
-Built in part: the platform's rotation model `announce` (2026-12-17, package RPM-1; unit test
+Built: the platform's rotation model `announce` (2026-12-17, package RPM-1; unit test
 `TestR_RPM_008_AnnounceServesTheNextKeyAndSignsWithThePrimaryAlone` of [custody_test.go](../../../internal/repokeys/custody_test.go)); the
 format's use (2026-12-17, package RPM-5): a build signs with the custody's `Signers`, the primary alone, and a key change builds every
 root without delay (`KeysChanged` of [store.go](../../../internal/formatdata/rpm/store.go)); integration
 `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The key panel's command (2026-12-17, package RPM-11):
 `keyRefetchCommand` of [repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts) (Q-RPM-75), and
-beside it since when the next key is announced. Not built: the promotion's confirmation "says how many days the next key has been
-announced"; it names the date the next key was created (`promote` of the same file).
+beside it since when the next key is announced. The promotion's days (2026-12-19, package SPEC-FOLLOW): `rotationSpanText` of the same
+file, counted from when the repository took the next key
+([Q-UI-2406](../api-and-ui.md#q-ui-2406--the-promotion-counts-the-days-of-the-rotation-from-when-the-repository-took-the-next-key)); web unit
+`repository-signing-keys.spec.ts`.
 
 dnf 4.20 and dnf5 refuse a `.asc` with two signatures [V-run], so an RPM repository cannot co-sign with its next key as Debian's
 does (Q-RPM-9). Its rotation model is **announce**:

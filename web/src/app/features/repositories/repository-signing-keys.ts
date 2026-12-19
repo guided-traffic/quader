@@ -55,6 +55,26 @@ export function keyRefetchCommand(format: string | undefined, key: string, url: 
   ].join('\n');
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * How long the next key has been served, in the promotion's confirmation (formats/rpm.md R-RPM-008, R-UI-290, Q-UI-2406): whole days
+ * from `createdAt`, when the repository took the key as its next key. From that transaction the key file serves it (a key change builds
+ * at once), so it is the announcement; `keyCreatedAt`, the key's own creation, may lie years back for an imported key. For co-sign the
+ * same span is how long both keys have signed.
+ */
+export function rotationSpanText(rotation: KeyRotation, since: string, now: number): string {
+  const days = Math.max(0, Math.floor((now - Date.parse(since)) / DAY_MS));
+  if (rotation === 'co-sign') {
+    if (days === 0) return $localize`:@@signing-keys.promote.span.co-sign.none:Both keys have signed for less than a day.`;
+    if (days === 1) return $localize`:@@signing-keys.promote.span.co-sign.one:Both keys have signed for 1\u00a0day.`;
+    return $localize`:@@signing-keys.promote.span.co-sign:Both keys have signed for ${days}:days:\u00a0days.`;
+  }
+  if (days === 0) return $localize`:@@signing-keys.promote.span.announce.none:The key file has announced the next key for less than a day.`;
+  if (days === 1) return $localize`:@@signing-keys.promote.span.announce.one:The key file has announced the next key for 1\u00a0day.`;
+  return $localize`:@@signing-keys.promote.span.announce:The key file has announced the next key for ${days}:days:\u00a0days.`;
+}
+
 function stateSentence(state: SigningKeyState, rotation: KeyRotation): string {
   switch (state) {
     case 'primary':
@@ -562,6 +582,7 @@ export class RepositorySigningKeys {
       title: $localize`:@@signing-keys.promote.title:Promote the next key`,
       lines: [
         $localize`:@@signing-keys.promote.line1:The next key, created ${keyDate(k)}:date:, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.`,
+        rotationSpanText(this.rotation(), k.createdAt, Date.now()),
         $localize`:@@signing-keys.promote.line2:A client that never replaced its key file fails to update from then on.`,
       ],
       confirmLabel: $localize`:@@signing-keys.promote.confirm:Promote`,

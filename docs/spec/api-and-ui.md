@@ -15603,16 +15603,18 @@ Priority: **P2** · Covers: quader-only
 
 Built (2026-12-17, package RPM-1): [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
 shown by [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format
-has `signingKeys` in the catalog. Tests: `repository-signing-keys.spec.ts` (web unit, a co-sign and an announce list, the key file's
-address, apk's key files and key id). Rendered for Debian and apk (`repository-settings-apk-keys`, Q-UI-2365); RPM's renders and its command
-come with RPM's panel of packages. One panel, **Signing keys**, in the
+has `signingKeys` in the catalog; the days of the rotation in the promotion (2026-12-19, package SPEC-FOLLOW, Q-UI-2406). Tests:
+`repository-signing-keys.spec.ts` (web unit, a co-sign and an announce list, the key file's address, apk's key files and key id, the days
+of the rotation). Rendered for Debian, apk (`repository-settings-apk-keys`, Q-UI-2365) and RPM (`repository-settings-rpm-keys`, the
+command and the promotion's confirmation). One panel, **Signing keys**, in the
 details of every repository whose format declares keys (R-API-089), made from Debian's (`deb-signing-keys.ts`), which it replaces:
 
 - The keys, the primary first, each named by its state and creation date; the fingerprint is a detail with a copy action (R-UI-283).
 - **Rotate**: create the next key (generate, or import in the advanced part), then promote it. The panel says what the format's
   rotation model means for clients in one sentence: for `co-sign`, that clients keep working through the promotion; for `announce`, that
   clients which keep the key in a file fetch it again before the promotion, with the format's command, and how long the next key has
-  been announced. The promotion asks for confirmation.
+  been announced. The promotion asks for confirmation and says how many whole days the next key has been announced (for `co-sign`:
+  both keys have signed), counted from when the repository took it ([Q-UI-2406](#q-ui-2406--the-promotion-counts-the-days-of-the-rotation-from-when-the-repository-took-the-next-key)).
 - A key the journal replay withheld after a restore shows why, with **Reinstate** and **Retire** in its menu and their consequence in
   words.
 - The public block's URL and a copy of it, as the setup names it: `signing-key.asc` below the repository's protocol path, which every
@@ -44338,6 +44340,26 @@ a team's notes, **Open repository** of R-UI-188 and the settings link of its pag
 **Choice:** (a). **Rationale:** an address the caller already holds is not a listing; the owner's rule is about what the main area shows
 unasked. The page's package list is empty, as the package views leave the registry out (Q-UI-2396), and every client request answers
 `404 repository_disabled` as before. **Applied in the spec:** R-UI-190.
+
+### Q-UI-2406 · The promotion counts the days of the rotation from when the repository took the next key
+
+Status: **Decided by the development agent on 2026-12-19** (package SPEC-FOLLOW) — selected from the options below; it stands until the
+owner objects. Built: `rotationSpanText` of [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts).
+Tests: `repository-signing-keys.spec.ts`.
+
+Context: the promotion's confirmation says how many days the next key has been announced (R-RPM-008). A key answer carries `keyCreatedAt`,
+the key's own creation, and `createdAt`, when the repository took it as its next key; it carries no time of the first build that served
+it. A key change builds every root at once (R-RPM-008), so the key file serves the next key from `createdAt` on.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Whole days from `createdAt`, the same time the panel's "announced since" names; for co-sign the days both keys have signed (chosen) | The answer carries it; the dialog and the panel name one start; one sentence for every format's model | A build that failed after the creation is not seen |
+| (b) From `keyCreatedAt` | Already shown in the dialog | An imported key made years ago reads as long announced |
+| (c) A new member with the first build that served the key | Exact | An API member and a column for the minutes between a creation and its build |
+
+**Choice:** (a). **Rationale:** the span is what a client had to fetch the key file, and the key file serves the key from the transaction
+that took it; a failed build shows in the index panel (R-UI-291). Under one day the dialog says "less than a day", never "0 days".
+**Applied in the spec:** R-UI-290, [formats/rpm.md](formats/rpm.md) R-RPM-008.
 
 ## What this does not cover
 

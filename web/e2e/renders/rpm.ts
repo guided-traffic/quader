@@ -632,7 +632,8 @@ async function section(page: Page, id: string): Promise<ReturnType<Page['locator
 
 /**
  * The signing keys and the index of the local repository (R-UI-290, R-UI-291, R-RPM-021), answered in the browser: a next key announced
- * three days ago, with the command each client fetches the key file again with (Q-RPM-75); then the index with a folder in each state,
+ * three days ago, with the command each client fetches the key file again with (Q-RPM-75), and the promotion's confirmation that counts
+ * those days (R-RPM-008), cancelled; then the index with a folder in each state,
  * the failed one for a primary key younger than the server's clock. Nothing is changed on the server.
  */
 export async function* rpmKeysAndIndex(page: Page): AsyncGenerator<string> {
@@ -698,6 +699,15 @@ export async function* rpmKeysAndIndex(page: Page): AsyncGenerator<string> {
   await expect(keys.locator('[data-testid="signing-refetch"]')).toBeVisible();
   await still(page);
   yield 'keys';
+  // The promotion's confirmation names how many days the key file has announced the next key (R-RPM-008); cancelled, nothing changes.
+  await keys.locator('tr[data-state="next"] td.actions button').click();
+  await page.locator('.cdk-overlay-container [role="menu"] [role=menuitem]').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await still(page);
+  yield 'promote';
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
   await keys.locator('button.toggle').first().click();
   const index = await section(page, 'repo.settings.index-state');
   await expect(index.locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(3);

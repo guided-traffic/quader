@@ -21367,10 +21367,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1170 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1171 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1170 questions</summary>
+<summary>Q-UI: 1171 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22544,6 +22544,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag) | An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag" | Decided by the development agent on 2026-12-19 | (a). | [ADR-764](#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags) |
 | [Q-UI-2396](spec/api-and-ui.md#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area) | A registry that is off is not shown in the main area | Decided by the owner on 2026-12-19 | (a) Filter on the server, in the operations the main area reads, with one predicate; the views' scopes without the registry | [ADR-770](#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area) |
 | [Q-UI-2397](spec/api-and-ui.md#q-ui-2397--the-page-of-a-registry-that-is-off-reached-by-its-address-answers-with-its-notice) | The page of a registry that is off, reached by its address, answers with its notice | Decided by the development agent on 2026-12-19 | (a) The page answers as for any disabled repository: the header with **Disabled** (a retired registry's **No longer offered** and its sentence), its settings page as R-UI-190 says, no package | [ADR-770](#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area) |
+| [Q-UI-2406](spec/api-and-ui.md#q-ui-2406--the-promotion-counts-the-days-of-the-rotation-from-when-the-repository-took-the-next-key) | The promotion counts the days of the rotation from when the repository took the next key | Decided by the development agent on 2026-12-19 | (a) Whole days from `createdAt`, the same time the panel's "announced since" names; for co-sign the days both keys have signed | — |
 
 </details>
 

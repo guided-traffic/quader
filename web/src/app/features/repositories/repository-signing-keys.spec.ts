@@ -5,7 +5,7 @@ import { DEB_FORMAT } from '../../api/testing/fakes-catalog';
 import { FakeSigningKeysApi, PRIMARY_KEY, signingKey } from '../../api/testing/fakes-signing-keys';
 import { buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
 import { formatTime } from '../../shared/time-format';
-import { RepositorySigningKeys, keyErrorText, keyRefetchCommand } from './repository-signing-keys';
+import { RepositorySigningKeys, keyErrorText, keyRefetchCommand, rotationSpanText } from './repository-signing-keys';
 
 const NEXT = signingKey('B7C1000000000000000000000000000000001122', 'next', { keyCreatedAt: '2026-11-05T08:00:00Z', createdAt: '2026-11-05T09:00:00Z' });
 const WITHHELD = signingKey('C9D2000000000000000000000000000000003344', 'withheld', { keyCreatedAt: '2026-10-20T08:00:00Z', withheldAt: '2026-11-07T09:00:00Z' });
@@ -188,6 +188,30 @@ describe('Signing keys panel', () => {
     expect(fake.calls).toContain('promote');
     expect(states(r.root)).toEqual(['primary', 'retired']);
     expect(rows(r.root)[0]!.querySelector('th time')?.getAttribute('datetime')).toBe(NEXT.keyCreatedAt);
+  });
+
+  it('R-RPM-008 R-UI-290 the promotion of an announced key says for how many days the key file has served it, counted from its announcement and not from the key\'s own creation', async () => {
+    const announced = signingKey(NEXT.fingerprint, 'next', {
+      keyCreatedAt: '2024-03-01T08:00:00Z',
+      createdAt: new Date(Date.now() - 12.5 * 86_400_000).toISOString(),
+    });
+    const { r, body } = await render([PRIMARY_KEY, announced], true, undefined, 'announce');
+    await chooseFor(r, announced, 'Promote');
+    const dialog = text(body.querySelector('[role="dialog"]')!);
+    expect(dialog).toContain('The key file has announced the next key for 12 days.');
+    expect(dialog).toContain(`The next key, created ${formatTime(announced.keyCreatedAt, { part: 'date' })}, becomes the primary key.`);
+  });
+
+  it('R-RPM-008 R-UI-290 the span of the rotation is in whole days, in the words of the format\'s model', () => {
+    const since = '2026-12-01T10:00:00Z';
+    const at = (days: number) => Date.parse(since) + days * 86_400_000;
+    expect(rotationSpanText('announce', since, at(0.9))).toBe('The key file has announced the next key for less than a day.');
+    expect(rotationSpanText('announce', since, at(1.2))).toBe('The key file has announced the next key for 1\u00a0day.');
+    expect(rotationSpanText('announce', since, at(30))).toBe('The key file has announced the next key for 30\u00a0days.');
+    expect(rotationSpanText('co-sign', since, at(0))).toBe('Both keys have signed for less than a day.');
+    expect(rotationSpanText('co-sign', since, at(2.99))).toBe('Both keys have signed for 2\u00a0days.');
+    // A clock behind the announcement reads as less than a day, never as a negative span.
+    expect(rotationSpanText('announce', since, at(-1))).toBe('The key file has announced the next key for less than a day.');
   });
 
   it('R-UI-290 cancelling the dialog changes nothing, and removing the next key retires it', async () => {
