@@ -13,7 +13,8 @@ import (
 // The model card (R-HF-018, R-HF-019): the file README.md of a commit, a YAML front matter of facts and a Markdown body. A remote holds
 // it with the commit: every background download of a commit fetches it, optionally (Q-HF-47, Q-HF-60), and the version's README answer
 // is its body. A model the remote does not hold shows the card the upstream serves (catalogue_card.go). Of the front matter the plain
-// view shows the licence, the base model and the task; the rest stays the upstream's.
+// view shows the licence, and the base model and the task of a model, the tasks and the rows of a dataset (R-HF-047); the rest stays the
+// upstream's.
 
 const (
 	// CardFile is the model card's path in a commit.
@@ -62,39 +63,36 @@ func cardText(text string) string {
 	return strings.ToValidUTF8(body, "\uFFFD")
 }
 
-// cardFacts are what the plain view shows of a card's front matter (R-HF-019): the licence, the base model and the task.
+// cardFacts are what the plain view shows of a card's front matter: the licence, a model's base models and task (R-HF-019), a dataset's
+// tasks and size category (R-HF-047).
 type cardFacts struct {
-	Licenses   []string
-	BaseModels []string
-	Task       string
+	Licenses     []string
+	BaseModels   []string
+	Task         string
+	Tasks        []string
+	SizeCategory string
+}
+
+// sizeCategory reports whether v is a value of a dataset card's size_categories that the Hub offers, the number of rows of the dataset
+// (R-HF-047).
+func sizeCategory(v string) bool {
+	switch v {
+	case "n<1K", "1K<n<10K", "10K<n<100K", "100K<n<1M", "1M<n<10M", "10M<n<100M", "100M<n<1B", "1B<n<10B", "10B<n<100B", "100B<n<1T", "n>1T":
+		return true
+	}
+	return false
 }
 
 // readCardFacts reads the facts of a card's front matter: license (a name, or a list of them; "other" is replaced by license_name
-// where the card names one), base_model (a model ID or a list of them) and pipeline_tag. The front matter is decoded into a node tree,
-// never into Go values, and walked, not interpreted: one larger than maxFrontMatterBytes, of more than maxFrontMatterNodes nodes, with
-// an anchor, an alias, an explicit tag or a merge key, or that is no mapping gives no facts. A value that is no short printable text is
+// where the card names one); of a model's card base_model (a model ID or a list of them) and pipeline_tag, of a dataset's
+// task_categories (a list) and size_categories, its first value of the Hub's set. The front matter is decoded into a node tree, never
+// into Go values, and walked, not interpreted: one larger than maxFrontMatterBytes, of more than maxFrontMatterNodes nodes, with an
+// anchor, an alias, an explicit tag or a merge key, or that is no mapping gives no facts. A value that is no short printable text is
 // left out; a list keeps its first maxFactValues.
-func readCardFacts(front string) cardFacts {
-	if front == "" || len(front) > maxFrontMatterBytes {
+func readCardFacts(front string, t repoType) cardFacts {
+	members := frontMatter(front)
+	if members == nil {
 		return cardFacts{}
-	}
-	var root yaml.Node
-	if yaml.Unmarshal([]byte(front), &root) != nil || !plainTree(&root) {
-		return cardFacts{}
-	}
-	top := &root
-	if top.Kind == yaml.DocumentNode && len(top.Content) == 1 {
-		top = top.Content[0]
-	}
-	if top.Kind != yaml.MappingNode {
-		return cardFacts{}
-	}
-	members := map[string]*yaml.Node{}
-	for i := 0; i+1 < len(top.Content); i += 2 {
-		k := top.Content[i]
-		if _, seen := members[k.Value]; k.Kind == yaml.ScalarNode && !seen {
-			members[k.Value] = top.Content[i+1]
-		}
 	}
 	var f cardFacts
 	f.Licenses = factValues(members["license"])
@@ -102,6 +100,16 @@ func readCardFacts(front string) cardFacts {
 		if name := factValues(members["license_name"]); len(name) == 1 {
 			f.Licenses = name
 		}
+	}
+	if t == typeDataset {
+		f.Tasks = factValues(members["task_categories"])
+		for _, c := range factValues(members["size_categories"]) {
+			if sizeCategory(c) {
+				f.SizeCategory = c
+				break
+			}
+		}
+		return f
 	}
 	for _, m := range factValues(members["base_model"]) {
 		if ValidID(m) {
@@ -112,6 +120,33 @@ func readCardFacts(front string) cardFacts {
 		f.Task = task[0]
 	}
 	return f
+}
+
+// frontMatter decodes a front matter into its top-level members, the first of a key that is written twice; nil for a front matter that
+// gives no facts (readCardFacts).
+func frontMatter(front string) map[string]*yaml.Node {
+	if front == "" || len(front) > maxFrontMatterBytes {
+		return nil
+	}
+	var root yaml.Node
+	if yaml.Unmarshal([]byte(front), &root) != nil || !plainTree(&root) {
+		return nil
+	}
+	top := &root
+	if top.Kind == yaml.DocumentNode && len(top.Content) == 1 {
+		top = top.Content[0]
+	}
+	if top.Kind != yaml.MappingNode {
+		return nil
+	}
+	members := map[string]*yaml.Node{}
+	for i := 0; i+1 < len(top.Content); i += 2 {
+		k := top.Content[i]
+		if _, seen := members[k.Value]; k.Kind == yaml.ScalarNode && !seen {
+			members[k.Value] = top.Content[i+1]
+		}
+	}
+	return members
 }
 
 // plainTree reports whether a node tree is within maxFrontMatterNodes and uses no anchor, alias, explicit tag or merge key, so that

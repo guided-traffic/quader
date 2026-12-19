@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/test/hfstub"
 )
 
 // recordedCard reads a model card the Hub served (testdata/card/, recorded once: Qwen/Qwen2.5-0.5B-Instruct at main, 4.9 KB).
@@ -69,11 +70,11 @@ func TestR_HF_018_AFrontMatterIsStripped(t *testing.T) {
 func TestR_HF_019_TheFactsOfAFrontMatter(t *testing.T) {
 	front, _, _ := splitCard(recordedCard(t, "qwen2.5-0.5b-instruct.md"))
 	want := cardFacts{Licenses: []string{"apache-2.0"}, BaseModels: []string{"Qwen/Qwen2.5-0.5B"}, Task: "text-generation"}
-	if got := readCardFacts(front); !reflect.DeepEqual(got, want) {
+	if got := readCardFacts(front, typeModel); !reflect.DeepEqual(got, want) {
 		t.Errorf("the recorded card: %+v, want %+v", got, want)
 	}
 	sd, _, _ := splitCard(string(recorded(CardFile)))
-	if got := readCardFacts(sd); !reflect.DeepEqual(got, cardFacts{Licenses: []string{"creativeml-openrail-m"}}) {
+	if got := readCardFacts(sd, typeModel); !reflect.DeepEqual(got, cardFacts{Licenses: []string{"creativeml-openrail-m"}}) {
 		t.Errorf("the recorded card of the catalogue: %+v", got)
 	}
 	many := "tags:\n" + strings.Repeat("- a\n", maxFrontMatterNodes)
@@ -99,9 +100,79 @@ func TestR_HF_019_TheFactsOfAFrontMatter(t *testing.T) {
 		{"no mapping", "- license\n- mit\n", cardFacts{}},
 		{"no YAML", "license: [mit\n", cardFacts{}},
 	} {
-		if got := readCardFacts(tc.front); !reflect.DeepEqual(got, tc.want) {
+		if got := readCardFacts(tc.front, typeModel); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// TestR_HF_047_TheFactsOfADatasetCard: a dataset card gives the licence, its tasks and its size category: the test upstream's card and
+// imdb's front matter as the Hub serves it, the first size of the Hub's set where the card names several or one outside it, the first 16
+// tasks, and a model's facts left out; the refusals of R-HF-019 give none, and a model's card reads no dataset's facts. Unit tier,
+// microseconds to a millisecond; texts of bytes to 64 KiB and the test upstream's card of 317 bytes.
+func TestR_HF_047_TheFactsOfADatasetCard(t *testing.T) {
+	stub, err := hfstub.New(hfstub.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := stub.Commit(hfstub.DatasetTickets, hfstub.DefaultBranch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(c.Files, func(f hfstub.File) bool { return f.Path == CardFile })
+	if i < 0 {
+		t.Fatal("the test upstream's dataset has no card")
+	}
+	front, _, _ := splitCard(string(c.Files[i].Body))
+	want := cardFacts{Licenses: []string{"mit"}, Tasks: []string{"text-classification"}, SizeCategory: "n<1K"}
+	if got := readCardFacts(front, typeDataset); !reflect.DeepEqual(got, want) {
+		t.Errorf("the test upstream's card: %+v, want %+v", got, want)
+	}
+	var tasks strings.Builder
+	for n := range maxFactValues + 2 {
+		fmt.Fprintf(&tasks, "- task-%d\n", n)
+	}
+	firstTasks := make([]string, maxFactValues)
+	for n := range firstTasks {
+		firstTasks[n] = fmt.Sprintf("task-%d", n)
+	}
+	for _, tc := range []struct {
+		name, front string
+		want        cardFacts
+	}{
+		{
+			"imdb", "license:\n- other\ntask_categories:\n- text-classification\nsize_categories:\n- 10K<n<100K\nconfigs: []\n",
+			cardFacts{Licenses: []string{"other"}, Tasks: []string{"text-classification"}, SizeCategory: "10K<n<100K"},
+		},
+		{"other, named", "license: other\nlicense_name: tickets-terms\n", cardFacts{Licenses: []string{"tickets-terms"}}},
+		{"a size and a task as one value", "task_categories: translation\nsize_categories: n>1T\n", cardFacts{Tasks: []string{"translation"}, SizeCategory: "n>1T"}},
+		{"the first size of the set", "size_categories:\n- unknown\n- 1M<n<10M\n- n<1K\n", cardFacts{SizeCategory: "1M<n<10M"}},
+		{"a size outside the set", "size_categories: [10K<n<50K, 1k<n<10k]\n", cardFacts{}},
+		{"the first tasks", "task_categories:\n" + tasks.String(), cardFacts{Tasks: firstTasks}},
+		{"a model's facts", "base_model: a/b\npipeline_tag: text-generation\nlicense: mit\n", cardFacts{Licenses: []string{"mit"}}},
+		{"an alias", "s: &s n<1K\nsize_categories: *s\n", cardFacts{}},
+		{"too large", "size_categories: n<1K\nx: " + strings.Repeat("y", maxFrontMatterBytes) + "\n", cardFacts{}},
+		{"no mapping", "- n<1K\n", cardFacts{}},
+	} {
+		if got := readCardFacts(tc.front, typeDataset); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+	if got := readCardFacts(front, typeModel); !reflect.DeepEqual(got, cardFacts{Licenses: []string{"mit"}}) {
+		t.Errorf("a model's card of a dataset's front matter: %+v", got)
+	}
+
+	// The version's page: the tasks and the size category are members of the metadata beside the licence; a list reads no card.
+	st := &memStore{files: map[string][]byte{FilePath(testDataset, keptCommit, CardFile): c.Files[i].Body}}
+	vs := []formats.ViewVersion{{ID: 1, Repo: formats.RepoRef{ID: 7, Class: formats.Remote, Format: ID}, Package: testDataset, Version: keptCommit}}
+	got, err := Format{}.View().Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary|formats.ViewDetails|formats.ViewFacts, nil)
+	if d := got[1]; err != nil || !reflect.DeepEqual(d.Licenses, want.Licenses) || !reflect.DeepEqual(d.Metadata["tasks"], want.Tasks) ||
+		d.Metadata["sizeCategory"] != want.SizeCategory || d.Metadata["task"] != nil || d.Metadata["baseModels"] != nil {
+		t.Errorf("the dataset's version: %v %+v", err, d)
+	}
+	list, err := Format{}.View().Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary|formats.ViewDetails, nil)
+	if d := list[1]; err != nil || d.Metadata["tasks"] != nil || d.Metadata["sizeCategory"] != nil {
+		t.Errorf("a list reads the dataset's card: %v %+v", err, d)
 	}
 }
 

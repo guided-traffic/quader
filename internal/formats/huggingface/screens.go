@@ -163,10 +163,10 @@ func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows
 // repository's copy of it holds the same files and one copy's card is every copy's.
 func contentKey(v formats.ViewVersion) string { return "commit " + v.Version }
 
-// addCard adds what a stored commit's model card gives (R-HF-018, R-HF-019): whether there is a card to show, with ViewReadme its body
-// without the front matter, and with ViewFacts the licence, the base models (baseModels) and the task of its front matter. A commit
-// without a card, or whose card is all front matter, has no README; its front matter's facts stand all the same. stored says that the
-// copy holds a card.
+// addCard adds what a stored commit's card gives (R-HF-018, R-HF-019, R-HF-047): whether there is a card to show, with ViewReadme its
+// body without the front matter, and with ViewFacts the facts of its front matter: the licence, a model's base models (baseModels) and
+// task, a dataset's tasks and size category (sizeCategory). A commit without a card, or whose card is all front matter, has no README;
+// its front matter's facts stand all the same. stored says that the copy holds a card.
 func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewVersion, want formats.ViewFields) (stored bool) {
 	text, ok := storedCard(ctx, st, int64(v.ID), v.Package, v.Version)
 	if !ok {
@@ -182,13 +182,19 @@ func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewV
 	if !want.Has(formats.ViewFacts) {
 		return true
 	}
-	f := readCardFacts(front)
+	f := readCardFacts(front, nameOf(v.Package).typ)
 	d.Licenses = f.Licenses
 	if len(f.BaseModels) > 0 {
 		d.Metadata["baseModels"] = f.BaseModels
 	}
 	if f.Task != "" {
 		d.Metadata["task"] = f.Task
+	}
+	if len(f.Tasks) > 0 {
+		d.Metadata["tasks"] = f.Tasks
+	}
+	if f.SizeCategory != "" {
+		d.Metadata["sizeCategory"] = f.SizeCategory
 	}
 	return true
 }

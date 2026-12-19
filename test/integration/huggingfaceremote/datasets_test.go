@@ -173,7 +173,11 @@ func TestR_HF_043_ARemoteServesTheHubsDatasets(t *testing.T) {
 		}
 		id := view.ID("huggingface", hfstub.DatasetTickets)
 		d := e.st.Do(r, http.MethodGet, "/api/v1/packages/"+id+"/versions/"+c.SHA, e.admin, nil)
-		if detail := d.JSON(t); d.Status != http.StatusOK || detail["hasReadme"] != true || !slices.Equal(strs(detail["licenses"]), []string{"mit"}) {
+		// The card's facts (R-HF-047): the licence, the tasks and the size category, read from the probe's copy.
+		detail := d.JSON(t)
+		md := obj(detail["metadata"])
+		if d.Status != http.StatusOK || detail["hasReadme"] != true || !slices.Equal(strs(detail["licenses"]), []string{"mit"}) ||
+			!slices.Equal(strs(md["tasks"]), []string{"text-classification"}) || md["sizeCategory"] != "n<1K" || md["task"] != nil {
 			t.Errorf("the version: %d %s", d.Status, d.Body)
 		}
 		rd := e.st.Do(r, http.MethodGet, "/api/v1/packages/"+id+"/versions/"+c.SHA+"/readme", e.admin, nil)

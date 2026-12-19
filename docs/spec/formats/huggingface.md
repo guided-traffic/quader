@@ -1994,7 +1994,11 @@ the target with the virtual's `commitUrl`.
 ### R-HF-047 · The dataset card and its facts
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HFDS-5).
+Status: **Built** (HFDS-5): `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go) reads a dataset's facts by its
+type, `addCard` of [screens.go](../../../internal/formats/huggingface/screens.go) writes `metadata.tasks` and `metadata.sizeCategory`;
+unit `TestR_HF_047_TheFactsOfADatasetCard`; integration `TestR_HF_043_ARemoteServesTheHubsDatasets`' case "R-HF-044 a probe of the
+dataset's info stores its card alone" reads the three facts from the probe's copy. The words **Tasks** and **Rows** of the version page
+are R-HF-049's (HFDS-6).
 
 A dataset's card is the `README.md` of its commit, held and shown as a model card (R-HF-018): every probe holds it (R-HF-044), at most
 1 MiB, its body the version's README and wiki content, its relative images the commit's stored files, and the tab **Upstream** shows the
@@ -4127,7 +4131,7 @@ verified (R-HF-002).
 
 Stage: R-HF-047 with R-HF-019's bounds. A dataset card's front matter lists `configs` and `dataset_info` for each configuration: GLUE's
 card, of eleven configurations, is 35,296 bytes in all, body included [V-live]; from some twenty configurations on, a front matter like GLUE's passes 64 KiB [I], and the
-licence, the tasks and the rows are not shown, while the card's body still is. Live once HFDS-5 lands. What makes it real: benchmark
+licence, the tasks and the rows are not shown, while the card's body still is. Live since HFDS-5 (2026-12-19). What makes it real: benchmark
 collections of many configurations.
 
 ### H-4305 · A commit of more than 100,000 files cannot be read through a remote
