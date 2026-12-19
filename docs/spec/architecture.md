@@ -17883,7 +17883,7 @@ R-NPM-010 to the nightly run; every other integration test that bounds a tail (a
 | `TestR_HA_057_SlowValkeyBoundsEachRequest` (`valkey`) | the longest command within `command_timeout` + 150 ms, the p99 of a request within twice it | unchanged: every call ends at its timer (Q-HA-569), the regression it found was one call in a run at twice the timeout, which a count would pass; 32 callers share a stall |
 | `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind` (`bastion`) | each revocation within 5 s | unchanged: the bound is five feed polls of 1 s |
 | `TestR_DEB_010_DelayBound`, `TestR_DEB_026_…`, `TestR_NPM_010_ThousandVersions` | the p50 with a margin of 5 s; skipped; a bound relative to the load | already this form |
-| `TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun` (`vulnapi`), `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | the p99 with the switch only | unchanged; `make test-performance` does not run them, V-7b and V-4 are held by the vulnerability performance run |
+| `TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun` (`vulnapi`), `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | the p99 with the switch only, which no job set for them | per change the page's statements, and that every publish is evaluated; the p99 is dropped (2026-12-20): V-7b and V-4 are bounded by the vulnerability performance run (`perf/vuln`) |
 
 | Option | What it means | For | Against |
 |---|---|---|---|

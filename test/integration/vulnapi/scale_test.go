@@ -5,8 +5,6 @@ package vulnapi
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -83,9 +81,8 @@ func TestR_VULN_020_TheFirstPageAtScale(t *testing.T) {
 
 // TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun: 100,000 findings in the shape of the performance run (90,000 npm
 // in two repositories, 10,000 NuGet, ten versions of every package, one finding per version) and a caller whose grants are the
-// package patterns of V-7b. With the performance gate (QUADER_PERF_GATE) it takes 100 requests like the run, the first included, and
-// bounds their p99 at the V-7 target of R-VULN-028; without it, ten, and logs the first, the median and the slowest. The statements
-// of the page are asserted always (F-121): the shared stack's load is not the reference environment's.
+// package patterns of V-7b. Ten requests, the first included, log the first, the median and the slowest, and the statements of the
+// page are asserted on the first, a middle and the last (F-121). The p99 of V-7b is the vulnerability performance run's (perf/vuln).
 func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) {
 	e := newEnv(t)
 	grace := e.st.User("grace")
@@ -164,14 +161,9 @@ func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) 
 			break
 		}
 	}
-	// The run takes the p99 of 100 requests, the first of them included: that one meets the caller's cold caches. Without the gate
-	// the p99 bounds nothing, and ten requests show the page's statements on the first, a middle and the last one as a hundred do
-	// (which took 9.5 s on the development machine).
-	gate := os.Getenv("QUADER_PERF_GATE") != ""
-	n := 10
-	if gate {
-		n = 100
-	}
+	// The first request meets the caller's cold caches. Ten show the page's statements on the first, a middle and the last one as the
+	// run's hundred do (which took 9.5 s on the development machine).
+	const n = 10
 	rt.Count(true)
 	defer rt.Count(false)
 	var samples []time.Duration
@@ -185,10 +177,8 @@ func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) 
 		}
 		ids = append(ids, a.Header.Get("X-Request-Id"))
 	}
-	first := samples[0]
-	sorted := slices.Clone(samples)
-	slices.Sort(sorted)
-	t.Logf("pattern grant at the shape of the run, %d requests: first %s, median %s, slowest %s", n, first, sorted[n/2], sorted[n-1])
+	t.Logf("pattern grant at the shape of the run, %d requests: first %s, median %s, slowest %s", n, samples[0],
+		testenv.Percentile(samples, 0.5), testenv.Percentile(samples, 1))
 	// The page costs two statements in two transactions, the pair read and the page (Q-VULN-77, Q-VULN-81), besides the withheld read
 	// below; another one, or the triples instead of the pairs, is the regression that would move V-7b before any runner's load does.
 	// The authentication stage reloads the caller's token, principal and groups when its caches pass their safety TTL
@@ -201,9 +191,6 @@ func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) 
 		if got := describeCost(withoutIdentityLoads(rt.Of(ids[i]))); got != wantCost {
 			t.Errorf("request %d ran %s, want %s", i, got, wantCost)
 		}
-	}
-	if gate && sorted[98] > 300*time.Millisecond {
-		t.Errorf("the p99 of the first page was %s, the bound is 300ms", sorted[98])
 	}
 }
 

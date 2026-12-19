@@ -4,12 +4,12 @@ package vulnfindings
 
 import (
 	"fmt"
-	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // histogramTotals returns the _sum and _count of the series of a histogram whose line holds selector; scraped before and after
@@ -35,12 +35,12 @@ func histogramTotals(text, name, selector string) (sum float64, count int64, ok 
 
 // TestR_VULN_028_TheEvaluationOfAPublishIsMeasured: the evaluation a publish adds (V-4 of R-VULN-028, p99 5 ms) against
 // advisory data at the size of the npm archive (231,000 records, one affected entry each, so that the name lookup reads an index
-// of the real depth). 300 versions (30 without the gate), each the first publish of a name the data holds at version 1.0.0 only, are
-// published to a repository that claims a name at its first publish, so that the name is internal and its advisory is recorded as a
-// claimed-name match (R-VULN-010): the shape of nine publishes in ten of the performance run's V-4 (Q-VULN-382), the evaluation's
-// heavier one, and no publish gets a finding. The evaluation of each is read from the change of the duration histogram's sum
-// between two scrapes, as the performance run does (Q-VULN-76). The median and the p99 are logged and bounded with the
-// performance gate (QUADER_PERF_GATE) only: the shared stack's load is not the reference environment's. The evaluation reads and
+// of the real depth). 30 versions, each the first publish of a name the data holds at version 1.0.0 only, are published to a
+// repository that claims a name at its first publish, so that the name is internal and its advisory is recorded as a claimed-name
+// match (R-VULN-010): the shape of nine publishes in ten of the performance run's V-4 (Q-VULN-382), the evaluation's heavier one, and
+// no publish gets a finding. The evaluation of each is read from the change of the duration histogram's sum between two scrapes, as
+// the performance run does (Q-VULN-76); each must be evaluated, and the median and the tail are logged. The p99 of V-4 is the
+// vulnerability performance run's (perf/vuln): the shared stack's load is not the reference environment's. The evaluation reads and
 // writes the claimed-name match of an internal name in one round trip (Q-VULN-82, Q-VULN-384), and a round trip is the cost a
 // loaded host multiplies; before the pipeline it took eight, before Q-VULN-384 two.
 func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
@@ -57,13 +57,9 @@ func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
 	const metric, series = "quader_vuln_evaluation_duration_seconds", `trigger="publish"`
 	e.publish("npm-local", "quader-test-filler-warm", "1.0.0")
 	sum, count, _ := histogramTotals(e.rep.Metrics(t), metric, series)
-	// The gate's p99 takes 300 publishes, as the performance run. Without the gate the p99 bounds nothing, and 30 show that every
-	// publish is evaluated as 300 do: the test took 30 to 63 s with 300 on a loaded development machine, 8 to 27 s with 30.
-	gate := os.Getenv("QUADER_PERF_GATE") != ""
-	n := 30
-	if gate {
-		n = 300
-	}
+	// 30 show that every publish is evaluated as the run's 300 do: the test took 30 to 63 s with 300 on a loaded development machine,
+	// 8 to 27 s with 30.
+	const n = 30
 	var samples []time.Duration
 	for i := range n {
 		name := fmt.Sprintf("quader-test-filler-%04d", 100000+i) // in the data, as every name up to 230999
@@ -75,10 +71,5 @@ func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
 		samples = append(samples, time.Duration((nextSum-sum)*float64(time.Second)))
 		sum, count = nextSum, nextCount
 	}
-	slices.Sort(samples)
-	p := func(q float64) time.Duration { return samples[min(int(q*float64(len(samples))), len(samples)-1)] }
-	t.Logf("evaluation of a publish: median %s, p90 %s, p99 %s, max %s", p(0.5), p(0.9), p(0.99), p(1))
-	if gate && p(0.99) > 5*time.Millisecond {
-		t.Errorf("the p99 of the evaluation of a publish is %s, the bound is 5ms", p(0.99))
-	}
+	testenv.Report(t, "evaluation of a publish", samples)
 }
