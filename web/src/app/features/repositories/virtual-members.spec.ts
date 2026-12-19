@@ -321,6 +321,35 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-022 R-REPO-019 a path that names nothing a member stores is said so, without Retry; the next path is explained', async () => {
+    const { fixture, root, api } = await render({ members: ['npm-local'] });
+    api.resolutionError = new ApiError(
+      400,
+      { code: 'not_applicable', detail: 'The path "-/v1/search" names no file or document a member stores.' },
+      'rid-400',
+      null,
+      { call: { method: 'GET', path: '/api/v1/projects/web/repositories/npm-all/resolution?path=-%2Fv1%2Fsearch' } },
+    );
+    type(root.querySelector<HTMLInputElement>('input[name="samplePath"]')!, '-/v1/search');
+    await settle(fixture);
+    button(root, 'Explain').click();
+    await settle(fixture);
+    const notice = root.querySelector('[data-testid="error-notice"]')!;
+    expect(text(notice.querySelector('.text')!)).toBe(
+      "This path names no file or document that a member stores: the virtual repository answers it itself, as a service index, a listing or a search does. Explain the path of a package's file or document instead.",
+    );
+    expect([...notice.querySelectorAll('.actions button')].map((b) => b.textContent!.replace('content_copy', '').trim())).toEqual(['Copy report']);
+    await expectAccessible(root);
+
+    api.resolutionError = null;
+    type(root.querySelector<HTMLInputElement>('input[name="samplePath"]')!, 'lodash');
+    await settle(fixture);
+    button(root, 'Explain').click();
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="error-notice"]')).toBeNull();
+    expect(root.querySelector('[data-testid="vm-explanation"]')).not.toBeNull();
+  });
+
   it('R-UI-022 every decision of the explanation has words, and an unknown one is shown as sent', () => {
     for (const d of ['hit', 'miss', 'negative', 'disabled', 'not_admitted', 'pinned-out', 'claimed-elsewhere', 'refused-claimed', 'no-read', 'no-cache-fill', 'offline', 'circuit-open']) {
       expect(decisionText(d), d).not.toBe(d);

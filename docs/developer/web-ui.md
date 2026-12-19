@@ -1775,7 +1775,9 @@ a failed read's failure is cleared by the read's answer, never by its start, so 
    [Q-UI-1199](../spec/api-and-ui.md#q-ui-1199--a-read-the-page-works-without-lets-a-failure-that-may-pass-through-and-a-store-reads-again-after-one)).
 5. Every notice of a read binds `(retry)`: without a binding the notice offers no Retry and reads nothing again (it reads
    `retry.observed` of its decorated `EventEmitter` output). The rule cannot see a missing binding
-   ([H-1965](../spec/api-and-ui.md#h-1965--the-rule-of-a-kept-failure-reads-text-not-types)).
+   ([H-1965](../spec/api-and-ui.md#h-1965--the-rule-of-a-kept-failure-reads-text-not-types)). A refusal of the request as it was
+   asked (400, 405, 406, 413, 414, 415, 422, `refusedAsAsked`) gets no Retry whatever the binding: the same request gets the same answer
+   ([Q-UI-2409](../spec/api-and-ui.md#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).
 6. A write: `<quader-error-notice [error]="saveError()" />`, with `(retry)` only where repeating it is the person's act (the notice offers
    it after no answer or a gateway's, 0, 502, 503, 504, never by itself). A write's failure may be cleared when it starts.
 7. A toast of a failed action: `inject(FailureToasts).alert(e)` (or `.alert(e, sentence)` where the screen knows better), never

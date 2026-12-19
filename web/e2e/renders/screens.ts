@@ -182,6 +182,7 @@ import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
+import { explainPath } from './explain-path';
 import { nestedMembers } from './nested-members';
 import { runningJob } from './job-units';
 import { debUpload } from './deb-upload';
@@ -6952,6 +6953,16 @@ export const screens: readonly Screen[] = [
   // A virtual member and the effective order through it (R-REPO-018, Q-UI-2101): npm-team in the members, npm-internal reached through it;
   // a virtual repository that contains npm is not offered.
   { id: 'repository-settings-npm-nested', path: `${P}/repositories/npm/settings`, kinds: admins, walk: nestedMembers, de: true },
+  // Explain a path (R-UI-022, Q-UI-2409): the search refused as naming nothing a member stores, without Retry; a package explained.
+  {
+    id: 'repository-settings-npm-explain',
+    path: `${P}/repositories/npm/settings`,
+    kinds: admins,
+    walk: explainPath,
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/npm\/resolution\?\S* answered 400$/, why: 'the refusal of the search, the state the walk renders' }],
+    notices: [{ match: /./, why: 'the refusal of a path that names nothing a member stores, the state the walk renders' }],
+  },
   { id: 'repository-settings-generic', path: `${P}/repositories/assets/settings`, kinds: owners, walk: allSections },
   { id: 'repository-settings-generic-advanced', path: `${P}/repositories/assets/settings`, kinds: admins, de: true, walk: advancedOpen },
   // Delete cache of a disabled remote under Advanced (Q-REPO-505): its figure, the question and the job in the button's place.

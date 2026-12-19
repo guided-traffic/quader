@@ -349,6 +349,16 @@ export class VirtualMembers {
     }
   }
 
+  /**
+   * The sentence of a path that names nothing a member stores (`400 not_applicable`, R-REPO-019) in place of the code's, which speaks of a
+   * setting: the virtual repository answers such a path itself. The notice offers no Retry for it (Q-UI-2409).
+   */
+  protected explainRefusal(e: ApiError): string | null {
+    return e.code === 'not_applicable'
+      ? $localize`:@@virtual.explain-not-applicable:This path names no file or document that a member stores: the virtual repository answers it itself, as a service index, a listing or a search does. Explain the path of a package's file or document instead.`
+      : null;
+  }
+
   protected decision(m: RepositoryResolution['members'][number]): string {
     return m.upstreamState ? placeholderDecisionText(m.upstreamState) : decisionText(m.decision);
   }

@@ -43,6 +43,25 @@ import { TechnicalDetails } from './technical-details';
 const RETRY_WRITE = new Set([0, 502, 503, 504]);
 
 /**
+ * The refusals of what was asked, which the same request gets again however often it is sent: a request that is malformed or names
+ * nothing the operation applies to (400, `invalid_path`, `not_applicable`), a method or a media type the operation does not take (405,
+ * 406, 415), a request too large or too long (413, 414), a field problem (422). A 403, a 404 or a 409 may change with what another
+ * person does meanwhile, and stay offered again.
+ */
+const REFUSED_AS_ASKED = new Set([400, 405, 406, 413, 414, 415, 422]);
+
+/** The server refused the request as it was asked (`REFUSED_AS_ASKED`): no Retry is offered for it, read or write (Q-UI-2409). */
+export function refusedAsAsked(error: ApiError): boolean {
+  return error.answer.fault === null && !error.answer.unreadable && REFUSED_AS_ASKED.has(error.status);
+}
+
+/** The person may offer the failed call again: a read, or a write that got no answer or a gateway's; never a refusal as asked. */
+function offeredAgain(error: ApiError): boolean {
+  if (refusedAsAsked(error)) return false;
+  return error.isRead || error.answer.fault !== null || RETRY_WRITE.has(error.status);
+}
+
+/**
  * A failure that may pass by itself: no answer, a server's or a gateway's failure, a timeout, a rate limit, an answer that could
  * not be read. A refusal of the request (403, 404, 422) does not pass by reading again, and a failure of the page's own code repeats.
  */
@@ -66,7 +85,8 @@ export function retryWaitMs(error: ApiError): number {
  * visible below it (its status, the call, the time, the request ID with Copy, the code, the server's own sentence, Retry-After, a
  * call sent twice, the failures in a row), what can be long folded under **Technical details** (the body of an answer that is no
  * problem document as text, its content type, its headers, the field problems, the problem's other members), **Copy report** for
- * the whole of it as plain text, and **Retry** for every failed read and for a write that got no answer or a gateway's.
+ * the whole of it as plain text, and **Retry** for every failed read and for a write that got no answer or a gateway's, never for a
+ * refusal of the request as it was asked (400, 422 …), which a repeat cannot change.
  *
  * A failed read whose failure may pass reads its view again by itself while the window is seen, after 3 s, 6 s, 12 s … up to 5
  * minutes, and says so; a write is never repeated by itself. Notices of one cause in one place are one notice (`FailureGroups`):
@@ -357,12 +377,12 @@ export class ErrorNotice implements OnInit {
     return a.body !== null && a.bodyLength !== null ? cutNote(a.body.length, a.bodyLength, this.locale) : null;
   });
 
-  /** The failures of the group whose views may be read again: every read, a write only after no answer or a gateway's. */
-  private readonly retried = computed(() => this.errors().filter((e) => e.isRead || e.answer.fault !== null || RETRY_WRITE.has(e.status)));
+  /** The failures of the group whose views may be read again: every read, a write only after no answer or a gateway's (`offeredAgain`). */
+  private readonly retried = computed(() => this.errors().filter(offeredAgain));
   protected readonly retryable = computed(() => {
+    if (refusedAsAsked(this.error())) return false;
     const g = this.group();
-    const own = this.bound() && (this.error().isRead || this.error().answer.fault !== null || RETRY_WRITE.has(this.error().status));
-    return own || g.some((m) => m.id !== this.id && m.retry !== null);
+    return (this.bound() && offeredAgain(this.error())) || g.some((m) => m.id !== this.id && m.retry !== null);
   });
   /** The notice reads its view again by itself: a failed read that may pass, with a view to read (Q-UI-1184). */
   private readonly automatic = computed(() => this.retryable() && this.error().isRead && passes(this.error()));

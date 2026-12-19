@@ -111,7 +111,7 @@
     </button>
   </form>
   @if (explainError(); as e) {
-    <quader-error-notice [error]="e" (retry)="explainAgain()" />
+    <quader-error-notice [error]="e" [text]="explainRefusal(e)" (retry)="explainAgain()" />
   }
   @if (explanation(); as x) {
     <div data-testid="vm-explanation">

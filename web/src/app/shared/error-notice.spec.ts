@@ -217,6 +217,16 @@ describe('the error notice (R-UI-216)', () => {
     expect(host.retried).toEqual([]);
   });
 
+  it('R-UI-216 a read the server refused as it was asked (400, 422) offers no Retry and reads nothing again; a 403 or 404 does', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const asked = (status: number, code: string): ApiError =>
+      new ApiError(status, { code, detail: 'The path names nothing a member stores.' }, null, null, read('/api/v1/a/resolution?path=v3%2Findex.json'));
+    const { host, shown, buttons } = await show([asked(400, 'not_applicable'), asked(422, 'validation_failed'), asked(404, 'not_found')]);
+    expect(shown().map(buttons)).toEqual([['Copy report'], ['Copy report'], ['Retry', 'Copy report']]);
+    vi.advanceTimersByTime(600_000);
+    expect(host.retried).toEqual([]);
+  });
+
   it('R-UI-216 the person\'s Retry keeps the notice in place saying that it tries again, until the read fails again', async () => {
     const refused = new ApiError(403, { code: 'forbidden' }, null, null, read('/api/v1/a'));
     const { host, fixture, shown } = await show([refused]);

@@ -6285,7 +6285,9 @@ Priority: **MVP** · Covers: UI-032
   with the class `virtual`, [explain_examples.json](../../internal/api/v1/explain_examples.json), which the screen imports
   (`EXPLAIN_EXAMPLES` of [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts)) and the server's test
   `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided` explains; a new such format fails the build and that test until
-  it adds its row.
+  it adds its row. A path that names nothing a member stores (`400 not_applicable`) is said in a sentence of the screen's own, "This path
+  names no file or document that a member stores: the virtual repository answers it itself, …", without Retry
+  ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).
 - Default deployment target: picker over the selected local repositories, or none.
 - A live region announces each change ("npm-remote moved to position 2 of 3").
 - A cycle reported by the server (422 with pointer) is shown on the offending member.
@@ -12205,7 +12207,8 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
 - **Retry for every failed read, and the read again by itself**
   ([Q-UI-1184](#q-ui-1184--a-failed-read-is-offered-again-and-a-failure-that-may-pass-is-read-again-by-itself)): **Retry** stands for
   every failed read (GET, HEAD) and for a write that got no answer, a gateway's or a starting server's (0, 502, 503, 504), where the
-  screen binds `(retry)`. A failed read whose failure may pass (0, 408, 429, 5xx, an unreadable answer) reads its view again by itself
+  screen binds `(retry)`; never for a refusal of the request as it was asked (400, 405, 406, 413, 414, 415, 422), which the same request
+  gets again ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)). A failed read whose failure may pass (0, 408, 429, 5xx, an unreadable answer) reads its view again by itself
   while the window is seen: after 3 s, then twice as long after each further failure of the call, up to 5 minutes (R-UI-213's back-off),
   never before Retry-After; at once when the window is seen again; never while it is hidden. The notice says when it tries ("This page
   tries again by itself in 6 seconds.") and stays in place while it does, on every screen: a failed read's failure is cleared by the
@@ -44477,6 +44480,25 @@ not_applicable`, `403`) is the answer that nothing is offered, and any other fai
 (R-UI-216), where the read of before showed nothing. It reads again every 3 s while a reindex waits or runs, every 30 s while none does and
 a section that shows it is open, and at once when such a section opens unless its last answer is younger than 3 s, so a section opened as
 the page opens asks nothing more. **Applied in the spec:** R-UI-291; [formats/nuget.md](formats/nuget.md) Q-NUGET-184.
+
+### Q-UI-2409 · A refusal of the request as it was asked offers no Retry
+
+Status: **Decided by the development agent** on 2026-12-19 (package STORED-PATH-2) — it stands until the owner objects. Code:
+`refusedAsAsked` of [error-notice.ts](../../web/src/app/shared/error-notice.ts); the sentence of
+[virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts) (`explainRefusal`). Tests: `error-notice.spec.ts`,
+`virtual-members.spec.ts` (web unit).
+
+Context: Explain a path answered a path that names nothing stored (`400 not_applicable`, R-REPO-019) with the notice's Retry, which
+sends the same path again and gets the same answer, under the code's sentence for a setting ("This setting does not apply to this class
+or format."). Every read a screen binds `(retry)` to had the same Retry after a 400 or a 422.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The notice offers no Retry for 400, 405, 406, 413, 414, 415 and 422, on every screen (chosen) | One rule, where Retry is decided; a 403, 404 or 409 keeps it, since another person's act may change them | None found |
+| (b) Explain a path binds no `(retry)` | One screen | Its read that got no answer loses its Retry too; every other screen keeps the fault |
+
+**Choice:** (a). The screen says the refusal in its own sentence, through the notice's `text`. **Applied in the spec:** R-UI-216,
+R-UI-022.
 
 ## What this does not cover
 

@@ -23115,7 +23115,7 @@
         <note category="location">src/app/features/login/key-failure.ts:160</note>
         <note category="location">src/app/features/permissions/explanation.ts:365</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
-        <note category="location">src/app/shared/error-notice.ts:425</note>
+        <note category="location">src/app/shared/error-notice.ts:445</note>
         <note category="location">src/app/shared/ui/connection-test.ts:327</note>
       </notes>
       <segment>
@@ -23129,7 +23129,7 @@
         <note category="location">src/app/features/login/key-failure.ts:162</note>
         <note category="location">src/app/features/permissions/explanation.ts:367</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
-        <note category="location">src/app/shared/error-notice.ts:427</note>
+        <note category="location">src/app/shared/error-notice.ts:447</note>
         <note category="location">src/app/shared/ui/connection-test.ts:330</note>
       </notes>
       <segment>
@@ -30267,7 +30267,7 @@
     <unit id="error.copy-report">
       <notes>
         <note category="location">src/app/features/login/key-failure.ts:86,87</note>
-        <note category="location">src/app/shared/error-notice.ts:209,210</note>
+        <note category="location">src/app/shared/error-notice.ts:229,230</note>
         <note category="location">src/app/shared/ui/connection-test-words.ts:214</note>
       </notes>
       <segment>
@@ -62030,6 +62030,15 @@
         <target>Änderungen verworfen.</target>
       </segment>
     </unit>
+    <unit id="virtual.explain-not-applicable">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.ts:358</note>
+      </notes>
+      <segment>
+        <source>This path names no file or document that a member stores: the virtual repository answers it itself, as a service index, a listing or a search does. Explain the path of a package&apos;s file or document instead.</source>
+        <target>Dieser Pfad nennt keine Datei und kein Dokument, das ein Mitglied speichert: Das virtuelle Repository beantwortet ihn selbst, wie einen Dienstindex, eine Auflistung oder eine Suche. Lassen Sie stattdessen den Pfad einer Datei oder eines Dokuments eines Pakets erklären.</target>
+      </segment>
+    </unit>
     <unit id="wellknown.inactive.named">
       <notes>
         <note category="location">src/app/features/repositories/well-known-members.ts:149</note>
@@ -92092,7 +92101,7 @@
     </unit>
     <unit id="error.retry">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:205,207</note>
+        <note category="location">src/app/shared/error-notice.ts:225,227</note>
       </notes>
       <segment>
         <source>Retry</source>
@@ -92101,7 +92110,7 @@
     </unit>
     <unit id="error.copy-request-id">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:314</note>
+        <note category="location">src/app/shared/error-notice.ts:334</note>
         <note category="location">src/app/shared/no-access.ts:157</note>
       </notes>
       <segment>
@@ -92111,7 +92120,7 @@
     </unit>
     <unit id="error.trying">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:370</note>
+        <note category="location">src/app/shared/error-notice.ts:390</note>
       </notes>
       <segment>
         <source>Trying again.</source>
@@ -92120,7 +92129,7 @@
     </unit>
     <unit id="error.tries-again">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:372</note>
+        <note category="location">src/app/shared/error-notice.ts:392</note>
       </notes>
       <segment>
         <source>This page tries again by itself in <ph id="0" equiv="wait" disp="secondsText(Math.round(retryWaitMs(this.error()) / 1000))"/>.</source>
