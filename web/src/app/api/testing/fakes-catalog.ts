@@ -190,7 +190,12 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   name: 'generic',
   displayName: 'Generic',
   classes: ['local', 'remote', 'virtual'],
-  clients: [{ id: 'curl', displayName: 'curl' }],
+  // The server's clients (internal/formats/generic/generic.go), in its order.
+  clients: [
+    { id: 'curl', displayName: 'curl' },
+    { id: 'wget', displayName: 'wget' },
+    { id: 'powershell', displayName: 'PowerShell (Invoke-WebRequest)' },
+  ],
   layout: 'generic',
   protocolBasePath: '/files/{project}/{key}/',
   upstreamPresets: [...GENERIC_PRESETS],
@@ -437,7 +442,7 @@ export const NUGET_FORMAT: FormatDescriptor = {
 
 /**
  * OCI as the catalog lists it (internal/formats/oci/format.go): the three classes, the four registries of its presets, the
- * periods of 300 s, the Docker CLI and Podman, the registry root as base path. Its settings schema is not copied.
+ * periods of 300 s, the server's eight clients, the registry root as base path. Its settings schema is not copied.
  */
 export const OCI_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
@@ -457,9 +462,16 @@ export const OCI_FORMAT: FormatDescriptor = {
   yanks: false,
   displayName: 'OCI (Docker)',
   classes: ['local', 'remote', 'virtual'],
+  // The server's clients (internal/formats/oci/setup.go), in its order.
   clients: [
     { id: 'docker', displayName: 'Docker CLI (with Buildx)' },
     { id: 'podman', displayName: 'Podman' },
+    { id: 'helm', displayName: 'Helm' },
+    { id: 'docker-model', displayName: 'Docker Model Runner (docker model)' },
+    { id: 'modctl', displayName: 'modctl' },
+    { id: 'kit', displayName: 'KitOps (kit)' },
+    { id: 'wkg', displayName: 'wkg' },
+    { id: 'oras', displayName: 'ORAS' },
   ],
   protocolBasePath: '/v2/{project}/{key}/',
   upstreamPresets: [...OCI_PRESETS],

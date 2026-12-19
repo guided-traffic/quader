@@ -305,7 +305,16 @@ describe('Set up client', () => {
     });
 
     it('R-UI-120 a format with one client asks nothing', async () => {
-      const r = await open({ project: 'web', key: 'generic-local' });
+      // Generic offers curl, wget and PowerShell; with curl alone it is a format of one client.
+      const r = await open(
+        { project: 'web', key: 'generic-local' },
+        {
+          setup: (get) => {
+            const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+            repos.formatsResult = repos.formatsResult.map((f) => (f.name === 'generic' ? { ...f, clients: f.clients.slice(0, 1) } : f));
+          },
+        },
+      );
       expect(r.root.querySelector('select#setup-client')).toBeNull();
       expect(r.setup.calls.at(-1)).toMatchObject({ repository: 'web/generic-local', query: { client: 'curl' } });
       expect(snippets(r, 'configure')[0]).toContain('quader_curl() {');
@@ -646,7 +655,16 @@ describe('Set up client', () => {
     expect(snippets(choco, 'configure').join('\n')).toContain('choco source add --name quader --source https://quader.example.net/api/nuget/web/nuget-all/v2');
 
     const oci = await open({ project: 'web', key: 'oci-local' });
-    expect([...oci.root.querySelectorAll<HTMLOptionElement>('select#setup-client option')].map((o) => o.value)).toEqual(['docker', 'podman']);
+    expect([...oci.root.querySelectorAll<HTMLOptionElement>('select#setup-client option')].map((o) => o.value)).toEqual([
+      'docker',
+      'podman',
+      'helm',
+      'docker-model',
+      'modctl',
+      'kit',
+      'wkg',
+      'oras',
+    ]);
     expect(snippets(oci, 'configure')[0]).toContain('--password-stdin');
   });
 });
