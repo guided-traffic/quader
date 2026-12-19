@@ -2104,7 +2104,7 @@ Status: **Partly built** (HFDS-2 to HFDS-5, HFDS-7): the test upstream's dataset
 `huggingfacelocal` cases (R-HF-045), the virtual's unit and `huggingfacevirtual` cases (R-HF-046), the card's and the catalogue's unit
 cases (R-HF-047, R-HF-048), and the e2e case `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne`
 ([huggingface_datasets_test.go](../../../test/e2e/huggingface_datasets_test.go), HFDS-7; 9.0 s, up to 18 s under load,
-[test-cost.md](../../developer/test-cost.md#63-what-the-hugging-face-datasets-client-case-adds-hfds-7-2026-12-19)). Not built yet: the
+[test-cost.md](../../developer/test-cost.md#65-what-the-hugging-face-datasets-client-case-adds-hfds-7-2026-12-19)). Not built yet: the
 renders and the web unit tier (HFDS-6).
 
 Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seconds estimated [I] until the packages measure them in

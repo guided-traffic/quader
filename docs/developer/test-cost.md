@@ -2953,7 +2953,7 @@ README's text, and is copied into a local repository with it (formats/npm.md Q-N
 
 The two copies and the reads share the test's installation, so the area gains no stack. With 25 formats the cost stays npm's own.
 
-## 63. What a copy refused for a source without its row adds (COPY-WORDS, 2026-12-19)
+## 64. What a copy refused for a source without its row adds (COPY-WORDS, 2026-12-19)
 
 A copy of a remote's npm version or Debian file whose description has not written its row queues that description again; a PyPI or
 Ansible Galaxy source without its row is refused without a promise (formats/npm.md Q-NPM-132). Measured on the development machine
@@ -2969,7 +2969,7 @@ Ansible Galaxy source without its row is refused without a promise (formats/npm.
 No integration case: each hop is shown at the unit tier, and `*jobs.Queue` is held to the queue the ports need at compile time. With 25
 formats the cost stays each format's own.
 
-## 63. What the Hugging Face datasets' client case adds (HFDS-7, 2026-12-19)
+## 65. What the Hugging Face datasets' client case adds (HFDS-7, 2026-12-19)
 
 `hf` and `HfFileSystem` read the test upstream's dataset through a remote, and `hf` uploads a dataset into a local repository and reads it
 through a virtual one. Measured on the development machine (`make e2e SET=huggingface` on a fresh `make dev-up` of the worktree's own
