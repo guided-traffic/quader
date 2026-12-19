@@ -9309,13 +9309,18 @@ closed. Every list screen has one row above its table, built by one component, `
 - **The filters that are set**, one chip each, to the right of the button
   ([Q-UI-422](#q-ui-422--a-set-filter-is-a-chip-beside-filters-and-what-does-not-fit-folds-into-n-more)): the filter's name muted,
   its value, and a button that removes that filter alone, named "Remove the filter Format: npm". Chips that do not fit beside the
-  button fold into one **+N more** button that opens the drawer; the first chip always stands, squeezed with an ellipsis where it does
-  not fit whole ([Q-UI-2134](#q-ui-2134--the-first-chip-always-stands-squeezed-where-it-does-not-fit-whole)). The search text is the
+  button fold into one **+N more** button that opens the drawer; the first chip always stands whole: the button and the chips ask the
+  row for its room, and the row wraps them to a line of their own before it squeezes the chip, and where that line has no room either,
+  the chips take the line below the button. Only where not even a line of the chips' own holds it is the chip squeezed, its value
+  ending in an ellipsis and its filter's name whole
+  ([Q-UI-2134](#q-ui-2134--the-first-chip-always-stands-squeezed-where-it-does-not-fit-whole),
+  [Q-UI-2412](#q-ui-2412--a-filter-chips-name-is-never-cut-and-the-renders-find-a-controls-words-cut-by-an-ellipsis)). The search text is the
   field's and no chip.
 - **The list's own controls** at the row's end: the selection's action (**Revoke selected**, **Change status**), the bulk revoke of
   the issued CI tokens, the audit log's time zone and exports, the start page's **Your projects**.
 
-Below 36 rem of content the field takes its own line and the button and the chips the next. A list's table keeps its whole width.
+Below 36 rem of content the field takes its own line and the button and the chips the next, the chips the line below the button where
+the button's line has no room for the first chip whole. A list's table keeps its whole width.
 
 Acceptance criteria:
 
@@ -9324,7 +9329,9 @@ Acceptance criteria:
 - Each list's spec: the head stands before the table; an applied filter is a chip and the drawer stays closed; removing a chip
   changes only its filter.
 - Rendered (`make ui-renders`): the head of every list in both schemes at 1440, 1024 and 390 px, with several filters set
-  (`repositories-chips`, `packages-chips`, `vulnerabilities-chips`, `admin-users-chips`) and, at 390 px, more chips than fit.
+  (`repositories-chips`, `packages-chips`, `vulnerabilities-chips`, `admin-users-chips`) and, at 390 px, more chips than fit; the audit
+  log's chip beside its growing search (`admin-audit-unknown-filter`) and the chips on a line below **Filters** at 390 px
+  (`packages-chips`, `packages-namespace`, `vulnerabilities-chips`), each filter's name whole at every width. The renders' check `label-cut` (R-UI-171) finds a chip's name cut.
 
 ### R-UI-101 · The filters open in a drawer over the page
 Priority: **MVP** · Covers: quader-only
@@ -10447,7 +10454,10 @@ hint under its name (`qdr_sat_BfSE`) in every list of tokens (a person's, a serv
 is one too: on one line, cut with an ellipsis at its edge only where its line is narrower, its whole hint the title (`.token-hint`,
 [Q-UI-1902](#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower)); as a value of running text it
 stood as "qdr_sat_" / "BfSE" beside the token's actions at 390 px until 2026-12-10. The toggle of an inline fold is a button, so its label stays on one line
-too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810). Not covered: a name that breaks inside itself beside its icon
+too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810). A chip's or a button's words are cut by an
+ellipsis only where they are a name or a value longer than the control's room, whose whole text the control offers as its title or its
+tooltip; a filter chip's name is never cut, only its value (the audit log's chip "Outcome: maybe" stood as "Outco…" at 1,440 px,
+[Q-UI-2412](#q-ui-2412--a-filter-chips-name-is-never-cut-and-the-renders-find-a-controls-words-cut-by-an-ellipsis)). Not covered: a name that breaks inside itself beside its icon
 (Q-UI-425), a key a list lets break after its hyphens (`th.wrap-name`, Q-UI-303), and the name of a row that stands as a block
 (R-UI-174).
 
@@ -10494,7 +10504,13 @@ on the page Malware, "/ Set up client" the second line of a breadcrumb at 390 px
 Acceptance criteria:
 
 - The render run's report names no `broken` finding (the check `broken` of [layout.ts](../../web/e2e/renders/layout.ts)), no
-  `heading-broken` finding (a heading broken between two letters of a word) and no `separator-start` finding.
+  `heading-broken` finding (a heading broken between two letters of a word), no `separator-start` finding and no `label-cut` finding (a
+  chip's or a button's words cut by an ellipsis without their whole text in a title or a tooltip, or a filter chip's name cut).
+- Fixtures (`layout-checks.spec.ts`, three engines, the app's stylesheet): the audit log's chip squeezed into 96 px by the rule as it was
+  before 2026-12-19 ("Outco…", its whole text the tooltip) is found; the stylesheet's squeezed chip with its name whole and its value cut
+  passes; in a room narrower than its name and its button the name gives up room and is found; a button's version cut without a title
+  is found, with a title or a tooltip's description it passes (`R-UI-171 a filter chip's name cut by an ellipsis …`, `R-UI-171 a
+  button's words cut by an ellipsis …`).
 - Fixtures (`layout-checks.spec.ts`, three engines): a malware find's "· found 1 hour ago" wrapped to the start of a line is found; the
   same on one line, the place and the time a line each, and a wrapped line of facts whose first dots the clip hides pass. The web lint
   refuses a separator drawn by CSS in any other way (`separator-rule.mjs`, tested by `lint-rules.test.mjs`).
@@ -44653,6 +44669,34 @@ flowchart LR
 **Choice:** (a). While **Copy again** runs, its button is busy and the choices stay as they were; a run that passes closes the dialog as
 a first run does, and one that refuses again shows its report with the button. A refusal that waits for an upstream or a person
 (`pypi_page_stale`, `go_not_cached`) stays out of the list. **Applied in the spec:** R-UI-013.
+
+### Q-UI-2412 · A filter chip's name is never cut, and the renders find a control's words cut by an ellipsis
+
+Status: **Decided by the development agent** on 2026-12-19 (package AUDIT-FILTER) — it stands until the owner objects. Code:
+`ListHead.fit` of [list-head.ts](../../web/src/app/shared/ui/list-head.ts), `.list-filters` and `.chip-squeezed` of
+[_list-screens.scss](../../web/src/styles/_list-screens.scss), the check `label-cut` of [layout.ts](../../web/e2e/renders/layout.ts).
+Tests: the fixtures of `label-cut` in `layout-checks.spec.ts`; the renders `admin-audit-unknown-filter`, `packages-chips`,
+`packages-namespace`, `vulnerabilities-chips` and, in German, `vulnerabilities-epss`.
+
+Context: in the render `admin-audit-unknown-filter` (`?outcome=maybe`) the one chip stood as "Outco…" at 1,440 px. The head's row is
+one flex line, and the audit log's search grows three times as fast as the filters (`flex: 3 1 24rem` beside `1 1 14rem`): the button
+and the chip kept 15 rem, 96 px of it for a chip of 150, and the squeezed chip's ellipsis (Q-UI-2134) cut its whole text, name first.
+No check found it: `broken` counts lines and the ellipsis kept one; `clipped` finds an ellipsis only beside free room, and the row had
+none, the room was the search's; `cut` leaves an ellipsis to `clipped`. The ellipsis was not the design: Q-UI-2134 cuts a value, and
+only where not even the first chip fits. The first pass of the renders with `label-cut` found the same at 390 px, where the button and
+its chips have a line of their own: beside **Filters** and **+N more** the first chip had less room than its name, which lost 4 to 21 px
+("Package type" stood as "Package …" and "Package t…" in `packages-chips`, `packages-namespace` and `packages-depends-on`;
+"Repository" was 4 px short in `vulnerabilities-chips`). The German pass found one name that not even a line of the chips' own holds
+beside **+1 weitere**: "Ausnutzungswahrscheinlichkeit mindestens" lost 74 px at 390 px (`vulnerabilities-epss`); its German name is
+now "EPSS mindestens", the name under which the list's rows show the value.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The filters' basis is the button with its first chip whole (and **+N more** where more are set), measured by the list head: the row wraps before it squeezes the chip, and where a line of their own has no room, the chips take the line below the button; a chip squeezed alone on its line cuts its value and keeps its filter's name; the check `label-cut` finds a chip's or a button's words cut by an ellipsis without their whole text in a title or a tooltip, and a filter chip's name cut (chosen) | One rule for every list's head; a filter's name is always read; the defect is found on every screen | The audit log's time zone and exports take a second line at 1,440 px with a filter set; at 390 px a list with filters set has one line more |
+| (b) The audit log's search grows no faster than the filters | Its row stays one line | Fixes one screen; another list with a growing search squeezes again, and nothing finds it |
+| (c) A shorter filter name | Nothing to build | "Outcome" is one word: no shorter name fits a chip of 96 px |
+
+**Choice:** (a). **Applied in the spec:** R-UI-100, R-UI-171.
 
 ## What this does not cover
 

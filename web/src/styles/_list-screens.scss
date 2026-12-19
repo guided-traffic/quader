@@ -8,7 +8,8 @@
 
 // One row above every list (Q-UI-420 to Q-UI-422): the search by name, as wide as a name (R-UI-085), the Filters button and the
 // chips of the filters that are set, then the list's own controls at the row's end. The list below keeps its whole width: the
-// filters open in a drawer over the page. Below 36 rem of content the search takes its own line, the button and the chips the next.
+// filters open in a drawer over the page. Below 36 rem of content the search takes its own line, the button and the chips the next,
+// the chips the line below the button where its line has no room for the first chip whole.
 .quader-list-head {
   display: block;
   margin-block-end: var(--quader-space-3);
@@ -44,19 +45,23 @@
   }
 }
 
-// The button and the chips beside it: one line that never wraps; what does not fit folds into "+N more" (Q-UI-422).
+// The button and the chips beside it; what does not fit folds into "+N more" (Q-UI-422). Its basis is the room of its first chip whole
+// (`--list-filters-least` of ListHead.fit, Q-UI-2412), so the head's row wraps before it squeezes the chip: beside the audit log's
+// search, which grows, the chip stood as "Outco…" at 1,440 px. Where a line of their own has no room for that, the chips take the line
+// below the button (`--list-chips-least`): at 390 px the package list's chip stood as "Package t…".
 .list-filters {
   display: flex;
-  flex: 1 1 14rem;
+  flex: 1 1 max(14rem, var(--list-filters-least, 0px));
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--quader-space-3);
+  gap: var(--quader-space-2) var(--quader-space-3);
   min-inline-size: 0;
 
   // The chips (28 px) on the middle of the line of **+N more** (a button of 32 px): stretched to the row, they stood at its top, 2 px off
   // their line (the audit log at 1,280 px with two filters set, 2026-12-02).
   > .chip-row {
     position: relative;
-    flex: 1 1 0;
+    flex: 1 1 var(--list-chips-least, 0px);
     flex-wrap: nowrap;
     align-items: center;
     min-inline-size: 0;
@@ -111,20 +116,38 @@
     color: var(--quader-text-muted);
   }
 
-  // The first chip where not even it fits beside **+N more** (Q-UI-2134): it takes the room left and its text ends in an ellipsis,
-  // the button that removes it stays whole.
+  // The first chip where not even a line of the chips' own holds it beside **+N more** (Q-UI-2134): it takes the room left and its value ends
+  // in an ellipsis, its filter's name whole (Q-UI-2412: the name stood as "Outco…") and the button that removes it whole. The value
+  // has no width of its own (a basis of 0) and takes what the name leaves; the name gives up room only where the value has none left,
+  // which the renders' check `label-cut` finds. The name keeps the space after its colon (`pre`), which a flex item's line would drop.
   &.chip-squeezed {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-inline-size: 0;
 
     .chip {
-      max-inline-size: 100%;
+      inline-size: 100%;
     }
 
     .chip-text {
+      display: flex;
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+
+    .chip-label,
+    .chip-value {
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .chip-label {
+      flex: 0 1 auto;
+      white-space: pre;
+    }
+
+    .chip-value {
+      flex: 1 1 0;
     }
   }
 }

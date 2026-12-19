@@ -10,7 +10,7 @@
 export interface LayoutFinding {
   /**
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
-   * `empty-cell`, `cell-overflow`, `card-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
+   * `empty-cell`, `cell-overflow`, `card-overflow`, `clipped`, `label-cut`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
    * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`, `sidebar-scroll`,
    * `contrast` (contrast.ts).
@@ -141,6 +141,21 @@ export function layoutFindings(): LayoutFinding[] {
         return '';
       })
       .join(' ');
+
+  /** The words an element shows a sighted reader, one space between them: without an icon's glyph and text for assistive technology. */
+  function visibleText(el: Element): string {
+    let words = '';
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (!parent || inIcon(parent) || parent.closest('.visually-hidden, .cdk-visually-hidden, [hidden]')) continue;
+      words += n.nodeValue ?? '';
+    }
+    return words.replace(/\s+/g, ' ').trim();
+  }
+
+  /** Measures a text in a face (the width of an ellipsis), without a change of the page. */
+  const measureCanvas = document.createElement('canvas').getContext('2d')!;
 
   // ---- icon-apart and off-line: a control or an icon off the line of its text (R-UI-170, R-UI-175) ---------------------------
   // A unit is a control or an icon: what a person sees as one thing beside a text (UNIT below). A unit inside a unit is a part of
@@ -1237,17 +1252,22 @@ export function layoutFindings(): LayoutFinding[] {
     // A control after it on its line (a copy button beside a cut digest) holds its room: the room ends where it starts, and the gap
     // of the flex or grid row they share is spacing, not room (a squeezed filter chip's text cut by the 4 px of the gap before its
     // remove button, chain 18's run on Linux, 2026-12-14).
+    // A control after a box the text ends (a squeezed filter chip's value, the end of its text, beside the button that removes the
+    // chip, Q-UI-2412) holds its room the same way.
     const own = el.getBoundingClientRect();
-    const row = el.parentElement ? getComputedStyle(el.parentElement) : null;
-    const gap = row && /flex|grid/.test(row.display) ? parseFloat(row.columnGap) || 0 : 0;
-    for (let next = el.nextElementSibling; next; next = next.nextElementSibling) {
-      // A host of `display: contents` (the deprecation mark beside a suggestion's name) has no box: its first child's is on the line.
-      const boxed = getComputedStyle(next).display === 'contents' ? next.firstElementChild : next;
-      if (!boxed) continue;
-      const r = boxed.getBoundingClientRect();
-      if (r.width > 0 && r.top < own.bottom && r.bottom > own.top && r.left >= own.right - 1) {
-        right = Math.min(right, r.left - gap);
-        break;
+    let held = false;
+    for (let at: Element | null = el; at && at !== box && !held; at = at.parentElement) {
+      const row = at.parentElement ? getComputedStyle(at.parentElement) : null;
+      const gap = row && /flex|grid/.test(row.display) ? parseFloat(row.columnGap) || 0 : 0;
+      for (let next = at.nextElementSibling; next && !held; next = next.nextElementSibling) {
+        // A host of `display: contents` (the deprecation mark beside a suggestion's name) has no box: its first child's is on the line.
+        const boxed = getComputedStyle(next).display === 'contents' ? next.firstElementChild : next;
+        if (!boxed) continue;
+        const r = boxed.getBoundingClientRect();
+        if (r.width > 0 && r.top < own.bottom && r.bottom > own.top && r.left >= own.right - 1) {
+          right = Math.min(right, r.left - gap);
+          held = true;
+        }
       }
     }
     // The padding and border of a box the text fills to its end (a badge whose name is cut at the cell's edge) are that box's, not room
@@ -1270,7 +1290,11 @@ export function layoutFindings(): LayoutFinding[] {
       el.readOnly &&
       /^(text|url|search|email|)$/.test(el.type) &&
       el.value !== '';
-    if (!isField && getComputedStyle(el).textOverflow !== 'ellipsis') continue;
+    // An inline box has no ellipsis of its own (`text-overflow` applies to a block container), though Firefox gives it a scroll width.
+    if (!isField) {
+      const s = getComputedStyle(el);
+      if (s.textOverflow !== 'ellipsis' || s.display === 'inline') continue;
+    }
     const cut = el.scrollWidth - el.clientWidth;
     if (cut <= 1 || !shown(el)) continue;
     const free = room(el.closest('quader-address-field') ?? el);
@@ -1280,6 +1304,58 @@ export function layoutFindings(): LayoutFinding[] {
         el,
         isField ? (el as HTMLInputElement).value : (el.textContent ?? ''),
         `${cut} px of it cut, ${Math.round(free)} px free beside it`,
+      );
+    if (!isField) labelCut(el, cut);
+  }
+
+  // ---- label-cut: a chip's or a button's words cut by an ellipsis (R-UI-171, Q-UI-2412) --------------------------------------------
+  // A chip and a button keep their words on one line (R-UI-171), and `clipped` passes an ellipsis wherever its box has no room beside
+  // it. A control's words are cut only where the ellipsis is the design: a name or a value longer than the control has room for (a
+  // principal's chip, a version in its switch, a filter's value in a chip squeezed alone on its line, Q-UI-2134), whose whole text the
+  // control offers as a title or a tooltip. Found: a cut whose whole text no title and no tooltip of the control offers, and a cut that
+  // reaches a filter chip's name (`.chip-label`), which stands whole beside its cut value: the audit log's chip "Outcome: maybe" stood
+  // as "Outco…" at 1,440 px, its whole text in the tooltip and no room beside it (Q-UI-2412).
+  function labelCut(el: HTMLElement, cut: number): void {
+    const control = el.closest('button, a.btn, [role="button"], [role="tab"], .chip, .search-chip');
+    if (!control) return;
+    const words = visibleText(el);
+    if (!words) return;
+    // The whole text a sighted reader reaches: a title, or the tooltip's description (`quaderTooltip` links it with
+    // `aria-describedby`), of the cut element or of a box up to the control.
+    let offered = false;
+    for (let e: Element | null = el; e && !offered; e = e === control ? null : e.parentElement) {
+      const described = (e.getAttribute('aria-describedby') ?? '')
+        .split(/\s+/)
+        .map((id) => (id ? (document.getElementById(id)?.textContent ?? '') : ''))
+        .join(' ');
+      offered = [e.getAttribute('title') ?? '', described].some((t) => t.replace(/\s+/g, ' ').includes(words));
+    }
+    const kind = control.matches('.chip, .search-chip') ? 'a chip' : 'a button';
+    if (!offered) {
+      add('label-cut', el, words, `the words of ${kind} cut by an ellipsis (${cut} px of them), its whole text in no title and no tooltip`);
+      return;
+    }
+    // A filter chip's name cut by an ellipsis of its own, or reaching into the place of the ellipsis that cuts the chip's text, which
+    // takes the place of the last letters before the line's end.
+    if (el.matches('.chip-label')) {
+      add('label-cut', el, words, `a filter chip's name cut by an ellipsis (${cut} px of it); its value is what a squeezed chip cuts`);
+      return;
+    }
+    const name = el.querySelector('.chip-label');
+    if (!name) return;
+    const s = getComputedStyle(el);
+    const end = el.getBoundingClientRect().right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+    const r = document.createRange();
+    r.selectNodeContents(name);
+    const reach = Math.max(...Array.from(r.getClientRects()).map((b) => b.right), -Infinity);
+    measureCanvas.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    const ellipsis = measureCanvas.measureText('\u2026').width;
+    if (reach > end - ellipsis + 0.5)
+      add(
+        'label-cut',
+        el,
+        words,
+        `a filter chip's name cut by an ellipsis: it reaches ${Math.round(reach - (end - ellipsis))} px into the ellipsis's place; its value is what a squeezed chip cuts`,
       );
   }
 

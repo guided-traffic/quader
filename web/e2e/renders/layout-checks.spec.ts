@@ -430,6 +430,67 @@ test.describe('a text cut with room beside it (R-UI-173)', () => {
   });
 });
 
+test.describe("a chip's or a button's words cut by an ellipsis (R-UI-171)", () => {
+  // The audit log's one filter chip squeezed into the 96 px its row kept beside the search at 1,440 px, with the app's stylesheet: the
+  // rule of a squeezed chip as it was before 2026-12-19 put the ellipsis on the chip's whole text, so its name stood as "Outco…", its
+  // whole text the tooltip (here its title) and no room beside it, which `clipped` passes.
+  const chipRow = (room: number): string =>
+    `.list-filters > .chip-row { flex: none; inline-size: ${room}px; }`;
+  const whole = '.list-filters .chip-item.chip-squeezed .chip-text { display: block; overflow: hidden; text-overflow: ellipsis; }';
+  const filterChip = (title: string): string =>
+    '<div class="list-filters" style="inline-size: 600px"><button type="button" class="btn btn-default">Filters</button>' +
+    '<ul class="chip-row"><li class="chip-item chip-squeezed"><span class="chip">' +
+    `<span class="chip-text"${title}><span class="chip-label">Outcome: </span><span class="chip-value">maybe-or-maybe-not</span></span>` +
+    '<button type="button" aria-label="Remove the filter Outcome: maybe-or-maybe-not"><span class="material-icons">close</span></button>' +
+    '</span></li></ul></div>';
+  const tooltip = ' title="Outcome: maybe-or-maybe-not"';
+
+  test("R-UI-171 a filter chip's name cut by an ellipsis is found though its whole text is the tooltip; squeezed to its value it passes", async ({
+    page,
+  }) => {
+    const name = await check(page, filterChip(tooltip), chipRow(96) + whole, true);
+    expect(only(name, 'label-cut').map((f) => f.text), describe(name)).toEqual(['Outcome: maybe-or-maybe-not']);
+    expect(only(name, 'clipped'), describe(name)).toEqual([]);
+    // The stylesheet's squeezed chip: its name whole, its value cut, and nothing found.
+    const value = await check(page, filterChip(tooltip), chipRow(150), true);
+    expect(value, describe(value)).toEqual([]);
+    const cuts = await page.evaluate(() =>
+      ['.chip-label', '.chip-value'].map((s) => {
+        const el = document.querySelector(s)!;
+        return el.scrollWidth - el.clientWidth;
+      }),
+    );
+    expect(cuts[0]).toBeLessThanOrEqual(0);
+    expect(cuts[1]).toBeGreaterThan(1);
+    // Where the row holds less than the name and the button, the name gives up room and is found; the button stays whole.
+    const narrow = await check(page, filterChip(tooltip), chipRow(80), true);
+    expect(only(narrow, 'label-cut').map((f) => f.what), describe(narrow)).toEqual([
+      'li.chip-item.chip-squeezed > span.chip > span.chip-text > span.chip-label',
+    ]);
+  });
+
+  // A button whose name is a value longer than its room: a version in its switch, cut at the button's end.
+  const versionButton = (title: string): string =>
+    '<button type="button" class="btn btn-default" style="inline-size: 120px">' +
+    `<span style="min-inline-size: 0; overflow: hidden; text-overflow: ellipsis"${title}>2.0.0-rc.1+build.20261219</span>` +
+    '<span class="material-icons">expand_more</span></button>';
+
+  test("R-UI-171 a button's words cut by an ellipsis are found where no title and no tooltip offers their whole text", async ({ page }) => {
+    const bare = await check(page, versionButton(''));
+    expect(only(bare, 'label-cut').map((f) => f.detail), describe(bare)).toEqual([
+      expect.stringMatching(/^the words of a button cut by an ellipsis \(\d+ px of them\), its whole text in no title and no tooltip$/),
+    ]);
+    const titled = await check(page, versionButton(' title="2.0.0-rc.1+build.20261219"'));
+    expect(only(titled, 'label-cut'), describe(titled)).toEqual([]);
+    // A tooltip offers it as the element's description (`quaderTooltip`, the CDK's hidden message).
+    const described = await check(
+      page,
+      versionButton(' aria-describedby="tip"') + '<div class="visually-hidden" id="tip">2.0.0-rc.1+build.20261219</div>',
+    );
+    expect(only(described, 'label-cut'), describe(described)).toEqual([]);
+  });
+});
+
 test.describe("a technical token's name fits its column (R-UI-171)", () => {
   // A token's name of 63 characters in the first column of a list, with the app's stylesheet: the column declares its least width
   // (9.5 rem, as the token lists do) and the list is as wide as its room. The header of the actions is for assistive technology only, as

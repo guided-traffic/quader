@@ -32,10 +32,12 @@ export const SEARCH_DEBOUNCE_MS = 250;
 /**
  * The head of every list (Q-UI-420 to Q-UI-422): one row of the search by name, the **Filters** button that opens the list's
  * drawer, and the filters that are set as chips, each with its value and a button that removes it. Chips that do not fit beside
- * the button fold into one **+N more** button that opens the drawer, where every filter stands open; the first chip always stands, and
- * where it does not fit whole it is squeezed to the room left, its value ending in an ellipsis. A list's own controls (a
- * selection's action, an export) are projected with `headEnd` and stand at the row's end; a search of its own (the audit log's) is
- * projected with `headSearch` and stands where the search by name would.
+ * the button fold into one **+N more** button that opens the drawer, where every filter stands open; the first chip always stands whole:
+ * the button and its chips take a line of their own where the row has no room for them, the chips the line below the button where
+ * that line has none either (Q-UI-2412), and only where not even a line of the chips' own holds it is it squeezed to the room left, its
+ * value ending in an ellipsis and its filter's name whole. A list's own controls (a selection's action, an export) are projected with
+ * `headEnd` and stand at the row's end; a search of its own (the audit log's) is projected with `headSearch` and stands where the search
+ * by name would.
  *
  * The search field filters as the list's name filter did: 250 ms after the last key, or at once on Enter, through
  * `searchChange`, with the text trimmed. The list keeps the applied text and passes it back as `search`; a text the list applies
@@ -66,7 +68,10 @@ export const SEARCH_DEBOUNCE_MS = 250;
       <!-- A list whose search is more than a name (the audit log's people, tokens and addresses, R-UI-037) projects its own field. -->
       <ng-content select="[headSearch]" />
       @if (filters()) {
-        <div class="list-filters">
+        <!-- As wide at least as the button and its first chip whole (beside **+N more** where more are set): where the row has no
+             room for that beside the search and the list's controls, the row wraps, and where a line of their own has none, the chips
+             take the line below the button; the chip keeps its name (Q-UI-2412). -->
+        <div class="list-filters" [style.--list-filters-least]="least() + 'px'" [style.--list-chips-least]="chipsLeast() + 'px'">
           <quader-filter-toggle [(open)]="filtersOpen" [activeCount]="chips().length" [controls]="controls()" />
           @if (chips().length > 0) {
             <ul #chipBox class="chip-row" [attr.aria-label]="chipsLabel">
@@ -78,7 +83,7 @@ export const SEARCH_DEBOUNCE_MS = 250;
                   [attr.aria-hidden]="i >= shown() ? 'true' : null"
                 >
                   <span class="chip">
-                    <!-- A squeezed chip ends its value in an ellipsis; its whole text is the tooltip. -->
+                    <!-- A squeezed chip ends its value in an ellipsis, its filter's name whole; its whole text is the tooltip. -->
                     <span class="chip-text" [quaderTooltip]="i === 0 && squeezed() ? c.label + ': ' + c.value : ''"
                       ><span class="chip-label">{{ c.label }}:&ngsp;</span><span class="chip-value">{{ c.value }}</span></span
                     >
@@ -139,6 +144,10 @@ export class ListHead {
   protected readonly hidden = computed(() => Math.max(0, this.chips().length - this.shown()));
   /** The first chip does not fit whole beside **+N more** (or alone in the row) and is squeezed to the room left. */
   protected readonly squeezed = signal(false);
+  /** The least width of the button and its chips in px: the button with its first chip whole, and **+N more** where more are set. */
+  protected readonly least = signal(0);
+  /** The least width of the chips in px: the first chip whole, and **+N more** where more are set. */
+  protected readonly chipsLeast = signal(0);
   protected readonly chipsLabel = $localize`:@@list-head.chips:Filters that are set`;
 
   private readonly chipBox = viewChild<ElementRef<HTMLElement>>('chipBox');
@@ -211,23 +220,44 @@ export class ListHead {
    * As many chips as fit beside the button stand in the row, in their order; when not all fit, the last place is the **+N more**
    * button. A hidden chip keeps its box out of the flow, so it can be measured when the row grows again. The first chip always
    * stands: where not even it fits, it is squeezed to the room left (Q-UI-2134), so the row never shows **+N more** alone. A squeezed
-   * chip is measured at its whole width: its box plus the text its ellipsis cuts.
+   * chip is measured at its whole width: its box plus the text its ellipsis cuts. The button and the chips ask the head's row for the
+   * room of the first chip whole (`least`, Q-UI-2412): the audit log's search, which grows into the row, squeezed its one chip to
+   * "Outco…" at 1,440 px. The chips ask the same of their line (`chipsLeast`): at 390 px beside the button the package list's chip
+   * stood as "Package t…".
    */
   private fit(): void {
     const box = this.chipBox()?.nativeElement;
-    if (!box) return;
+    if (!box) {
+      if (this.least() !== 0) this.least.set(0);
+      if (this.chipsLeast() !== 0) this.chipsLeast.set(0);
+      return;
+    }
     const items = Array.from(box.querySelectorAll<HTMLElement>(':scope > li.chip-item:not(.chip-more-item)'));
     const more = box.querySelector<HTMLElement>(':scope > li.chip-more-item');
     const room = box.clientWidth;
     const gap = Number.parseFloat(getComputedStyle(box).columnGap) || 0;
-    const widths = items.map((i) => {
-      const text = i.querySelector<HTMLElement>('.chip-text');
-      return i.getBoundingClientRect().width + (text ? Math.max(0, text.scrollWidth - text.clientWidth) : 0);
-    });
+    // A squeezed chip cuts its value, and its name only where the value has no room left: the cut of each is added back. The parts of
+    // a chip that is not squeezed are inline and cut nothing (Firefox gives an inline box a scroll width).
+    const widths = items.map((i) =>
+      Array.from(i.querySelectorAll<HTMLElement>('.chip-label, .chip-value')).reduce(
+        (w, part) => (getComputedStyle(part).display === 'inline' ? w : w + Math.max(0, part.scrollWidth - part.clientWidth)),
+        i.getBoundingClientRect().width,
+      ),
+    );
     const all = widths.reduce((a, w) => a + w, 0) + gap * Math.max(0, widths.length - 1);
+    const moreWidth = more?.getBoundingClientRect().width ?? 0;
+    // The button and the gap after it, whether the chips stand beside it or on the line below.
+    const filters = box.parentElement;
+    const before =
+      (box.previousElementSibling?.getBoundingClientRect().width ?? 0) +
+      (filters ? Number.parseFloat(getComputedStyle(filters).columnGap) || 0 : 0);
+    const first = widths.length > 1 ? Math.min(all, (widths[0] ?? 0) + gap + moreWidth) : (widths[0] ?? 0);
+    const chipsLeast = Math.ceil(first);
+    if (chipsLeast !== this.chipsLeast()) this.chipsLeast.set(chipsLeast);
+    const least = Math.ceil(before + first);
+    if (least !== this.least()) this.least.set(least);
     let count = widths.length;
     if (all > room + 0.5) {
-      const moreWidth = more?.getBoundingClientRect().width ?? 0;
       let used = 0;
       count = 0;
       for (const w of widths) {
