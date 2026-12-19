@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ClientSnippet } from '../app/api/packages-api';
 import { VulnerabilityReads } from '../app/api/vulnerability-reads';
+import { FormatCatalog } from '../app/core/format-names';
 import { FACTORY_TIME_FORMAT, timeFormat } from '../app/shared/time-format';
 import { germanTranslations } from '../app/testing/german';
 import { bastionDataInterceptor } from './data/http';
@@ -13,6 +14,7 @@ import { BastionStateStore } from './data/state';
 import { PackageListPage } from './pages/package-list-page';
 import { SetupPage } from './pages/setup-page';
 import { StartPage } from './pages/start-page';
+import { CATALOGUE_FORMATS, answerFormats } from './testing/formats';
 
 // What a visitor of the Bastion met without (bastion.md R-BAS-128, R-BAS-129; api-and-ui.md Q-UI-1467 to Q-UI-1470) against the HTTP
 // testing backend: a package's grade per version from its catalogue document, the projects by their names, the installation's form of
@@ -36,9 +38,11 @@ function setup(): HttpTestingController {
 const turn = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const ID = '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10';
 
+/** Lets the page settle; the formats a view asked for are answered with the catalogue's document. */
 async function settled<T>(fixture: ComponentFixture<T>): Promise<void> {
   fixture.detectChanges();
   await turn();
+  if (backend) answerFormats(backend);
   await fixture.whenStable();
   fixture.detectChanges();
 }
@@ -190,7 +194,8 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
     // The repository's own answer (bastion.md R-BAS-132), and the project's name for the way to the page.
     http.expectOne('/ui/data/v1/repositories/platform/downloads').flush({ name: 'platform/downloads', format: 'generic', class: 'local', description: '' });
     http.expectOne('/ui/data/v1/projects').flush(PROJECTS);
-    // The formats are the Bastion's own table (a promise), then the set-up of the chosen client is asked.
+    // The formats are the catalogue's document (Q-BAS-590), then the set-up of the chosen client is asked.
+    answerFormats(http);
     for (let i = 0; i < 3; i++) {
       await turn();
       fixture.detectChanges();
@@ -235,6 +240,7 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
     fixture.detectChanges();
     http.expectOne('/ui/data/v1/repositories/platform/images').flush({ name: 'platform/images', format: 'oci', class: 'local', description: '' });
     http.expectOne('/ui/data/v1/projects').flush(PROJECTS);
+    answerFormats(http);
     for (let i = 0; i < 3; i++) {
       await turn();
       fixture.detectChanges();
@@ -264,6 +270,7 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
     fixture.detectChanges();
     http.expectOne('/ui/data/v1/repositories/platform/nuget').flush({ name: 'platform/nuget', format: 'nuget', class: 'local', description: '' });
     http.expectOne('/ui/data/v1/projects').flush(PROJECTS);
+    answerFormats(http);
     for (let i = 0; i < 3; i++) {
       await turn();
       fixture.detectChanges();
@@ -297,6 +304,7 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
     fixture.detectChanges();
     http.expectOne('/ui/data/v1/repositories/platform/choco').flush({ name: 'platform/choco', format: 'nuget', class: 'local', description: '' });
     http.expectOne('/ui/data/v1/projects').flush(PROJECTS);
+    answerFormats(http);
     for (let i = 0; i < 3; i++) {
       await turn();
       fixture.detectChanges();
@@ -324,6 +332,45 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
       'chocolatey',
     ]);
     expect(root.textContent).toContain('choco install acme-tool --source quader -y');
+  });
+
+  it('R-BAS-129 Set up client of a format that names no client ends its load: it says so, with no spinner, and asks for no set-up', async () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(SetupPage);
+    fixture.componentRef.setInput('project', 'platform');
+    fixture.componentRef.setInput('key', 'gems');
+    fixture.detectChanges();
+    http.expectOne('/ui/data/v1/repositories/platform/gems').flush({ name: 'platform/gems', format: 'rubygems', class: 'local', description: '' });
+    http.expectOne('/ui/data/v1/projects').flush(PROJECTS);
+    answerFormats(http);
+    await settled(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="setup-no-client"]')?.textContent).toContain('There is no client to set up for this format.');
+    expect(root.querySelector('quader-loading')).toBeNull();
+    expect(root.querySelector('#setup-client')).toBeNull();
+    expect(root.textContent).not.toContain('Everything here is public');
+    http.expectNone((r) => r.url.startsWith('/ui/data/v1/setup/'));
+  });
+
+  it("R-BAS-129 the formats are the catalogue's document: one read for every caller, the names the UI shows, a failed read asked again", async () => {
+    const http = setup();
+    const catalog = TestBed.inject(FormatCatalog);
+    const first = catalog.formats();
+    http.expectOne('/ui/data/v1/formats').flush(
+      { type: 'about:blank', title: 'Service Unavailable', status: 503, code: 'not_ready' },
+      { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'application/problem+json' } },
+    );
+    await expect(first).rejects.toBeTruthy();
+    const [a, b] = [catalog.formats(), catalog.formats()];
+    http.expectOne('/ui/data/v1/formats').flush(CATALOGUE_FORMATS);
+    const formats = await a;
+    expect(await b).toBe(formats);
+    expect(formats.map((f) => f.name)).toEqual(CATALOGUE_FORMATS.formats.map((f) => f.name));
+    expect(formats.find((f) => f.name === 'pypi')?.clients.map((c) => c.id)).toEqual(['pip', 'uv', 'poetry']);
+    expect(formats.find((f) => f.name === 'npm')?.namespaces?.kind).toBe('scope');
+    expect(formats.find((f) => f.name === 'generic')?.displayName).toBe('Generic');
+    // What only a form of the main installation reads stays neutral at the Bastion.
+    expect(formats.every((f) => f.upstreamPresets.length === 0 && f.settingsSchema === null && f.protocolBasePath === '')).toBe(true);
   });
 
   it('R-BAS-129 Set up client of a repository the Bastion does not offer says so and asks for no set-up', async () => {

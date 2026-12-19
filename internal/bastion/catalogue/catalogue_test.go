@@ -537,6 +537,22 @@ func TestR_BAS_112_DocsOffHidesTheDocumentationAtOnce(t *testing.T) {
 	}
 }
 
+// TestR_BAS_129_TheReaderServesTheFormatsWhateverThePublicSetHolds: the document formats arrives with a round and is served as the
+// main installation wrote it, also while the public set holds no repository and with docs off: it names the formats, no repository.
+// Milliseconds, bytes.
+func TestR_BAS_129_TheReaderServesTheFormatsWhateverThePublicSetHolds(t *testing.T) {
+	r := newRig(t)
+	r.main.SetPublic(public())
+	r.publish()
+	formats := `{"formats":[{"name":"pypi","displayName":"PyPI","classes":["local"],"clients":[{"id":"pip","displayName":"pip"}]}]}`
+	r.main.PutDocument(iface.CataloguePath{Kind: iface.CatalogueFormats}.String(), []byte(formats))
+	r.on(true, false)
+	r.tick()
+	if got, ok := r.doc("formats"); !ok || got != formats {
+		t.Fatalf("the formats: %q %v", got, ok)
+	}
+}
+
 // TestR_BAS_109_AReplicaOfASharedStoreTakesTheStateAnotherWrote: a replica that does not hold the lease of a shared store takes the
 // state the syncing one wrote, without a request of its own to the main installation.
 func TestR_BAS_109_AReplicaOfASharedStoreTakesTheStateAnotherWrote(t *testing.T) {

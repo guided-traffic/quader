@@ -14,6 +14,10 @@ import { expandHoldsColumns } from './expand-holds';
 import { badgeHead, rowCommandFromList } from './version-heads';
 import { Api, ansiblePackage, expectStatus, nugetPackage, otherProject, publicDownloads, remoteImage, remoteSource, terraformModule, terraformProvider } from './seed';
 import { model } from './models';
+import { pypiRepos } from './pypi';
+import { cargoRepos } from './cargo';
+import { composerRepos } from './composer';
+import { rubygemsRepos } from './rubygems';
 import type { Screen } from './screens';
 
 /**
@@ -125,6 +129,16 @@ async function* v2Clients(page: Page): AsyncGenerator<string> {
   await page.locator('#setup-client').selectOption('powershell');
   await expect(steps.first()).toContainText('PSResource');
   yield 'powershell';
+}
+
+/** Set up client of an image repository at the Bastion: its eight clients in the select, then ORAS chosen from it. */
+async function* ociClients(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-setup-steps quader-code-window').first()).toBeVisible();
+  await expect(page.locator('#setup-client option')).toHaveCount(8);
+  yield '';
+  await page.locator('#setup-client').selectOption('oras');
+  await expect(page.locator('main quader-setup-steps quader-code-window').first()).toContainText('oras');
+  yield 'oras';
 }
 
 const notReadyAnswer = [{ match: /^GET \/ui\/data\/v1\/state answered 503$/, why: 'the walk answers the state as a replica without a catalogue does' }];
@@ -375,6 +389,13 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-setup-generic', path: `${downloads}/setup?client=curl`, kinds: ['anonymous'], walk: setupSteps, de: true },
   // NuGet's v2 clients at a Bastion (formats/nuget.md R-NUGET-048): Chocolatey as a Chocolatey package's link opens it, then PowerShell.
   { id: 'bastion-setup-nuget', path: `${P}/repositories/${nugetPackage.repo}/setup?client=chocolatey`, kinds: ['anonymous'], walk: v2Clients, de: true },
+  // The clients are the catalogue's document of the formats (bastion.md Q-BAS-590): PyPI's, Cargo's and Composer's, which the Bastion's
+  // own table had none of, OCI's eight with ORAS chosen, and a format whose descriptor names no client, which says so and ends its load.
+  { id: 'bastion-setup-pypi', path: `${P}/repositories/${pypiRepos.local}/setup`, kinds: ['anonymous'], walk: setupSteps, de: true },
+  { id: 'bastion-setup-cargo', path: `${P}/repositories/${cargoRepos.local}/setup`, kinds: ['anonymous'], walk: setupSteps, de: true },
+  { id: 'bastion-setup-composer', path: `${P}/repositories/${composerRepos.local}/setup`, kinds: ['anonymous'], walk: setupSteps, de: true },
+  { id: 'bastion-setup-oci-clients', path: `${P}/repositories/${remoteSource.key}/setup?client=docker`, kinds: ['anonymous'], walk: ociClients, de: true },
+  { id: 'bastion-setup-rubygems', path: `${P}/repositories/${rubygemsRepos.local}/setup`, kinds: ['anonymous'], de: true },
   { id: 'bastion-time-iso', path: `${P}/packages`, kinds: ['anonymous'], walk: isoTime, de: true },
   { id: 'bastion-not-ready', path: `${B}/`, kinds: ['anonymous'], walk: notReady, expected: notReadyAnswer, de: true },
   { id: 'bastion-not-found', path: `${B}/projects/${otherProject}/nothing-here`, kinds: ['anonymous'], de: true },

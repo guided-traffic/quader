@@ -1128,7 +1128,7 @@ and writes its row there.
    README table and the dependencies' headings of `features/repositories/upstream/upstream-docs.ts`, `notScannedText` of
    `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the linked dependencies, the dependencies and the
    facts of `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `CASE_FOLDED` of
-   `views/packages/version-metadata.ts`, and the Bastion's `BASTION_FORMATS` of `bastion/data/formats.ts`. A format with nothing of its
+   `views/packages/version-metadata.ts`. The Bastion needs no line: its pages read the formats from the catalogue (bastion.md Q-BAS-590). A format with nothing of its
    own writes so: `[]`, `false`, `null`, or a `case` that falls to the general answer. A format with `catalog.Facts.RefusedKeys` gives
    `refusedKeyText` of `features/repositories/repository-model.ts` its case, the unit `repo.key.refused.<id>` in English and German.
    **Held:** these lists by `ng build` of `make web-embed` (job `web (Angular)`; `ng test` does not check types); the snippet IDs of every

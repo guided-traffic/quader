@@ -46,7 +46,8 @@ import { SystemClients } from '../../app/core/system-clients';
 import { narrowDocTree } from '../../app/views/packages/docs-model';
 import { seg } from '../../app/api/query';
 import { BastionData, DATA_ROOT } from './http';
-import { BASTION_FORMATS } from './formats';
+import type { CatalogueFormats } from './answers';
+import { descriptorOf } from './formats';
 import { VersionTimes } from './times';
 
 /** The path of a package's documents in the catalogue's grammar (R-BAS-103). */
@@ -361,13 +362,24 @@ export class BastionLegalApi extends LegalApi {
 }
 
 /**
- * The formats as the Bastion's application names them: the product's own table (./formats.ts), since the catalogue holds no
- * descriptor of the main installation's formats (Q-UI-1436), with the names the UI shows (R-UI-272).
+ * The formats as the Bastion's application names them: the catalogue's document `formats` (bastion.md R-BAS-103, Q-BAS-590), the main
+ * installation's formats with their clients, read once per page load for every caller, with the names the UI shows (R-UI-272). A failed
+ * read is not remembered, so the next caller asks again, as the main installation's `HttpFormatCatalog` does.
  */
 @Injectable()
 export class BastionFormatCatalog extends FormatCatalog {
+  private readonly data = inject(BastionData);
+  private pending: Promise<readonly FormatDescriptor[]> | null = null;
+
   override formats(): Promise<readonly FormatDescriptor[]> {
-    return Promise.resolve(withFormatWords(BASTION_FORMATS));
+    this.pending ??= this.data
+      .get<CatalogueFormats>('formats')
+      .then((doc) => withFormatWords(doc.formats.map(descriptorOf)))
+      .catch((e: unknown) => {
+        this.pending = null;
+        throw e;
+      });
+    return this.pending;
   }
 }
 

@@ -694,7 +694,9 @@ The Bastion interface has a version of its own, separate from the release number
   28, the format table's member `matrixParameters` (R-BAS-018, R-BAS-057, formats/maven.md Q-MVN-51, built on 2026-12-15 by LO-90);
   29, the catalogue's kinds of a Terraform version's documentation, a provider's index and pages and a module's views (R-BAS-103,
   R-BAS-124, [Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does), built on
-  2026-12-15 by LO-51). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  2026-12-15 by LO-51); 30, the catalogue's document of the formats with their clients (R-BAS-103, R-BAS-129,
+  [Q-BAS-590](#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes), built on 2026-12-19
+  by BASTION-CATALOGUE). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -7035,6 +7037,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 | `packages/<id>/versions/<v>/module-views/<kind>/<name>` | a Terraform module version's submodule or example with its README (R-TF-022; interface version 29) |
 | `packages/<id>/versions/<v>/state` | the times of the version's documents (built, checked, scanned) |
 | `state` | the catalogue's state (`iface.CatalogueStateDocument`): the time of the last run that changed a document, today's signatures of the malware scan ([malware-scanning.md](malware-scanning.md) R-MAL-042) and today's vulnerability database of the image scanning ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-052) |
+| `formats` | the main installation's formats (`iface.CatalogueFormatsDocument`): every format of `GET /api/v1/formats` in its order with its key, name, classes, clients (id and name), pattern subject, package names, system only, namespaces, signature kinds, whether it is scanned and whether it has a wiki; nothing else of that answer (interface version 30, [Q-BAS-590](#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes)) |
 | `setup/<project>/<repo>/<client>[/<id>[/<v>]]` | the client set-up of a repository, of a package without a version (an image's, the pull by digest; R-BAS-130), or of a package's version (by the package's catalogue ID) |
 | `files/<project>/<repo>/folder[/<path...>]` | a folder's listing of a generic repository (the root without a path) |
 | `files/<project>/<repo>/file/<path...>` | a generic file's description |
@@ -7071,6 +7074,9 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 
 *Built on 2026-11-26 (P5 with E7):* the grammar as pure functions. *Built on 2026-11-26 (P6):* the builder's documents and its duty
 above: every time member goes into the version's state by JSON pointer (R-BAS-106, Q-BAS-359; `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck`). *Built on 2026-12-04 (H-2328):* the form of a signed generic file's report, interface version 23.
+*Built on 2026-12-19 (BASTION-CATALOGUE):* the document `formats`, interface version 30 (`FormatsDocument` of
+[formats.go](../../internal/bastionmain/catalogue/formats.go), written with the registration's other documents by `wholeRegistration`;
+the Bastion's reader serves it whatever the public set holds).
 
 Acceptance criteria:
 
@@ -8257,7 +8263,9 @@ the same gap, since the Bastion had no page Set up client and its panels of comm
   At the main installation's address, `/projects/<project>/repositories/<key>/setup?client=<client>`, the target of **Set up client** in every
   panel of commands of the Bastion's pages. Its header names the repository (a link to its files for a generic repository, to the project's
   packages otherwise), its format and its class, the client address of the set-up; a select **Client** where the format has several (the
-  Bastion's format table, now with the server's clients); one line that the snippets need no credentials; the steps Configure (where the
+  clients of the catalogue's document `formats`, the main installation's own, Q-BAS-590); one line that the snippets need no credentials;
+  where the format names no client, "There is no client to set up for this format." in place of the steps, so the page never loads
+  without end (R-UI-217); the steps Configure (where the
   set-up has configure snippets: an OCI repository's has none, so its page starts at Install, Q-OCI-277), Install and, where the
   installation signs, Verify, from the shared view `views/setup/setup-steps.ts` (Q-UI-1469). No token, no **More options**, no
   Bastion to choose, no Publish and no guide: the guide describes the main installation (R-BAS-120).
@@ -8276,12 +8284,15 @@ the same gap, since the Bastion had no page Set up client and its panels of comm
 *Built on 2026-11-27 (W35-P9e):* [setup-page.ts](../../web/src/bastion/pages/setup-page.ts), the route of
 [app.routes.ts](../../web/src/bastion/app.routes.ts), [setup-steps.ts](../../web/src/app/views/setup/setup-steps.ts) (composed by both
 applications), the panel's link of [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts) in both applications
-(`SETUP_PAGES` removed), the clients of [formats.ts](../../web/src/bastion/data/formats.ts), the address `Setup` of
+(`SETUP_PAGES` removed), the address `Setup` of
 [address.go](../../internal/bastion/gui/page/address.go) and `setupPage` of [seo.go](../../internal/bastion/gui/seo.go).
 *Built on 2026-11-27 (W40-P3):* an OCI repository's page starts at Install: `{{else if not .Bastion}}` of the configure templates of
 [setup.go](../../internal/formats/oci/setup.go), the empty snippet dropped by `renderSnippets` of
 [setup_snippets.go](../../internal/api/v1/setup_snippets.go), the step Configure only with snippets in
-[setup-steps.ts](../../web/src/app/views/setup/setup-steps.ts).
+[setup-steps.ts](../../web/src/app/views/setup/setup-steps.ts). *Revised on 2026-12-19 (BASTION-CATALOGUE, Q-BAS-590):* the clients
+are the catalogue's document `formats`, which `BastionFormatCatalog` of [reads.ts](../../web/src/bastion/data/reads.ts) reads; the
+Bastion's own table of the formats is gone. Before, the table named three of OCI's eight clients and none of PyPI, Helm, Go, Maven,
+Alpine, Conda, RPM, Cargo, Composer and RubyGems, whose page asked for no set-up and kept its spinner.
 
 Acceptance criteria:
 
@@ -8290,7 +8301,14 @@ Acceptance criteria:
   no token, nothing that names the main installation, the repository's link to its files), `R-BAS-129 Set up client of a repository the
   Bastion does not offer …`, `R-BAS-129 R-OCI-030 Set up client of a public image repository starts at Install …` (no step Configure, no
   login, Install numbered 1), `R-BAS-129 R-NUGET-048 Set up client of a NuGet repository offers PowerShell and Chocolatey …` (the five
-  clients of the main installation, the client a panel's link names chosen); the main installation's page with the shared view: the specs of `features/setup/` unchanged.
+  clients of the catalogue's document, the client a panel's link names chosen), `R-BAS-129 Set up client of a format that names no client
+  ends its load …` (the sentence, no spinner, no set-up asked), `R-BAS-129 the formats are the catalogue's document …` (one read for every
+  caller, the names the UI shows); the main installation's page with the shared view: the specs of `features/setup/` unchanged.
+- Unit (milliseconds, bytes to kilobytes): `TestR_BAS_129_TheCatalogueNamesTheFormatsAndTheirClients` (the builder's document: the
+  answer's order, the members above, no preset, default, schema or base URL),
+  `TestR_BAS_129_TheFormatsDocumentNamesEveryFormatWithTheServersClients` (this server's `GET /api/v1/formats` through the document: every
+  registered format with every client of its descriptor by id and name), `TestR_BAS_129_TheReaderServesTheFormatsWhateverThePublicSetHolds`
+  (the Bastion's reader, a public set without a repository and docs off).
 - Unit ([bastion_setup_test.go](../../internal/api/v1/bastion_setup_test.go), milliseconds):
   `TestR_OCI_030_ABastionsSetUpOfAPublicRepositoryHasNoLogin` (Docker, Podman and Helm of a public OCI repository with `bastion=<name>`, with
   and without a credential: no configure snippet; a private one keeps the login with the token; the main installation's own set-up keeps the
@@ -8298,8 +8316,11 @@ Acceptance criteria:
 - Unit ([page_test.go](../../internal/bastion/gui/page/page_test.go), [seo_test.go](../../internal/bastion/gui/seo_test.go), microseconds):
   the address read and written; a public repository's page `200`, `noindex`, titled "Client einrichten" in German, canonical without the
   client; a repository the public set does not hold `404`.
-- Rendered (rule 11, R-UI-230): Set up client of an npm, an OCI and a generic repository, both schemes, 390, 1,024 and 1,440 px, English
-  and German.
+- Integration ([catalogue_sync_test.go](../../test/integration/bastion/catalogue_sync_test.go), one read of a few kilobytes in the walk
+  of the web interface): `/ui/data/v1/formats` at the Bastion answers `200` with npm's client of the main installation's registry and
+  names nothing of the main installation.
+- Rendered (rule 11, R-UI-230): Set up client of an npm, an OCI (its eight clients, ORAS chosen), a NuGet, a generic, a PyPI, a Cargo, a
+  Composer and a RubyGems repository (the sentence of no client), both schemes, 390, 1,024 and 1,440 px, English and German.
 
 ## The catalogue of the project view: the interface version 12
 
@@ -18936,6 +18957,30 @@ answer to one form is never another form's. A bare token on any other path, belo
 without a request and counts as a failed authentication (R-BAS-036). **Applied in the spec:** R-BAS-019. Test:
 `TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt` ([baretoken_test.go](../../internal/bastion/engine/baretoken_test.go),
 unit).
+
+### Q-BAS-590 · The main installation publishes its formats in the catalogue, and the Bastion's table goes
+
+Status: **Decided by the development agent** on 2026-12-19 (BASTION-CATALOGUE) — selected from the options below; it stands until the
+owner objects. It revises [Q-UI-1436](api-and-ui.md#q-ui-1436--the-bastion-names-the-formats-from-a-table-of-its-own), which named this
+revisit.
+
+Context: R-BAS-129, R-UI-228. The Bastion's pages named the formats and their clients from a table of their own
+(`web/src/bastion/data/formats.ts`), held by a spec to the web's fakes, not to the server. The server added formats and clients the table did
+not follow: OCI named three of its eight clients, and ten formats none, so the page Set up client of a public PyPI or Cargo repository asked
+for no set-up and kept its spinner. The builder already read `GET /api/v1/formats` and rendered a set-up document for every client it names.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A document `formats` of the catalogue, the main installation's formats narrowed to what a visitor's page reads; the Bastion's application reads it as its `FormatCatalog` (chosen) | One kind of the grammar, interface version 30 | One source: the clients a page offers are the clients whose set-up the builder rendered; a new format or client needs no change of the Bastion | One document more per registration, of a few kilobytes |
+| (b) Keep the table and complete it by hand | — | No interface change | It falls behind again with the next format; the fakes, not the server, hold it |
+| (c) The handshake's format table carries the clients | — | The table exists already | It serves the Bastion's engine; a page reads the catalogue, and a format's names would reach the engine for nothing |
+
+**Choice:** (a). The document holds each format's key, name, classes, clients, pattern subject, package names, system only, namespaces,
+signature kinds, whether it is scanned and whether it has a wiki, in the answer's order; nothing else of the answer travels (the
+presets, the defaults, the settings' schema and the installation's base URL are the main installation's forms', R-BAS-120). No table
+stays as a fallback and no second path serves an older main installation: both sides speak version 30. A format whose descriptor names no
+client (RubyGems on 2026-12-19) gets a page that says so (R-BAS-129). **Applied in the spec:** R-BAS-009, R-BAS-103, R-BAS-129,
+[api-and-ui.md](api-and-ui.md) R-UI-228.
 
 ## What this does not cover
 

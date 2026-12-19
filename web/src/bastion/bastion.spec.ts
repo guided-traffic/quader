@@ -13,24 +13,14 @@ import { BASTION_MARK } from '../app/shared/brand/mark-geometry';
 import { formatTime } from '../app/shared/time-format';
 import { SignatureReads } from '../app/api/signature-reads';
 import { VulnerabilityReads } from '../app/api/vulnerability-reads';
-import {
-  ANSIBLE_FORMAT,
-  CLAMAV_DEFINITIONS_FORMAT,
-  DEB_FORMAT,
-  GENERIC_FORMAT,
-  HUGGINGFACE_FORMAT,
-  NUGET_FORMAT,
-  OCI_FORMAT,
-  PACKAGE_FORMAT,
-} from '../app/api/testing/fakes-catalog';
 import { NamespaceOf } from '../app/views/packages/namespace-of';
 import { PackageName } from '../app/views/packages/package-name';
 import { BastionApp } from './app';
 import { bastionConfig } from './app.config';
-import { BASTION_FORMATS } from './data/formats';
 import { seg } from '../app/api/query';
 import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
+import { answerFormats } from './testing/formats';
 import indexHtml from './index.html' with { loader: 'text' };
 
 // The Bastion's application (bastion.md R-BAS-116 to R-BAS-118, api-and-ui.md R-UI-227, R-UI-228) against the HTTP testing backend: the
@@ -189,27 +179,6 @@ describe('The Bastion application (R-UI-228)', () => {
     expect((e as ApiError).problem?.code).toBe('not_found');
     expect((e as ApiError).answer?.call).toEqual({ method: 'GET', path: `/ui/data/v1/packages/${ID}/versions/9.9.9` });
   });
-
-  it('R-UI-228 the format table names every format as the main installation does', () => {
-    for (const f of [
-      PACKAGE_FORMAT,
-      NUGET_FORMAT,
-      OCI_FORMAT,
-      DEB_FORMAT,
-      ANSIBLE_FORMAT,
-      GENERIC_FORMAT,
-      CLAMAV_DEFINITIONS_FORMAT,
-      HUGGINGFACE_FORMAT,
-    ]) {
-      const ours = BASTION_FORMATS.find((b) => b.name === f.name);
-      expect(ours?.displayName, f.name).toBe(f.displayName);
-      expect(ours?.systemOnly, f.name).toBe(f.systemOnly);
-      // The fakes give NuGet and Debian npm's rule by their spread; the server's formats name a namespace for npm, OCI and Ansible alone.
-      if (['npm', 'oci', 'ansible'].includes(f.name)) expect(ours?.namespaces, f.name).toEqual(f.namespaces);
-      else expect(ours?.namespaces, f.name).toBeNull();
-      expect(ours?.signatureKinds, f.name).toEqual(f.signatureKinds);
-    }
-  });
 });
 
 describe("The Bastion's pages (R-UI-229)", () => {
@@ -218,12 +187,13 @@ describe("The Bastion's pages (R-UI-229)", () => {
     backend = null;
   });
 
-  /** A view's namespace as the Bastion's pages draw it, once the format table is read. */
+  /** A view's namespace as the Bastion's pages draw it, once the catalogue's formats are read (Q-BAS-590). */
   async function drawn<T>(component: Type<T>, inputs: Record<string, unknown>): Promise<HTMLElement> {
     const fixture = TestBed.createComponent(component);
     for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
     fixture.detectChanges();
     await turn();
+    answerFormats(backend!);
     await fixture.whenStable();
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;

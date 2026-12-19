@@ -114,4 +114,7 @@ package iface
 // Version 29 (R-BAS-103, R-BAS-124, Q-BAS-584): the catalogue's kinds [CatalogueProviderDocs], [CatalogueProviderDocPage] and
 // [CatalogueModuleView], a Terraform version's provider index and pages and a module's views, documentation a Bastion serves while
 // docs is on.
-const InterfaceVersion = 29
+//
+// Version 30 (R-BAS-103, R-BAS-129, Q-BAS-590): the catalogue's kind [CatalogueFormats], the main installation's formats with their
+// clients as a [CatalogueFormatsDocument], which the Bastion's pages read in place of a table of their own.
+const InterfaceVersion = 30

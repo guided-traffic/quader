@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { REPOSITORIES_SHOWN } from '../app/core/repositories-shown';
 import { bastionConfig } from './app.config';
 import { BastionTrail } from './data/trail';
+import { CATALOGUE_FORMATS } from './testing/formats';
 
 // A Bastion's project view (api-and-ui.md R-UI-273, R-UI-274; W-40's D1 to D5, D14, D20) through the application's own routes and
 // providers against the HTTP testing backend: a project opens on its repositories, a repository by its format, the way above each page,
@@ -72,6 +73,7 @@ function catalogue(hidden: boolean, projects: object = PROJECTS): Record<string,
     [`packages/${ID}/vulnerabilities`]: { packageId: ID, versions: [] },
     'malware/signatures': NOT_FOUND,
     'vulnerabilities/database': NOT_FOUND,
+    formats: CATALOGUE_FORMATS,
   };
 }
 

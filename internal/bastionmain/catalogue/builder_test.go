@@ -107,9 +107,12 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		return `{"scanner":"vuln-scanner-trivy","digest":"sha256:5a0c` + strconv.Itoa(f.daily) + `","builtAt":"2026-11-26T06:12:40Z",
 			"syncedAt":"2026-11-26T06:23:05Z","stale":false}`, true
 	case "/api/v1/formats":
-		return `{"formats":[{"name":"npm","wiki":true,"clients":[{"id":"npm"}],"upstreamPresets":[{"url":"https://registry.npmjs.org"}]},
-			{"name":"oci","clients":[{"id":"docker"}],"upstreamPresets":[]},
-			{"name":"generic","patternSubject":"path","clients":[{"id":"curl"}],"upstreamPresets":[]}]}`, true
+		return `{"formats":[{"name":"npm","displayName":"npm","wiki":true,"clients":[{"id":"npm","displayName":"npm"}],
+				"upstreamPresets":[{"url":"https://registry.npmjs.org"}],"defaultMetadataTtlSeconds":600,"settingsSchema":{"type":"object"},
+				"namespaces":{"kind":"scope","separator":"/","marker":"@","nested":false},"signatureKinds":[{"name":"registry signature","role":"registry"}]},
+			{"name":"oci","displayName":"OCI (Docker)","clients":[{"id":"docker","displayName":"Docker CLI"}],"upstreamPresets":[]},
+			{"name":"generic","displayName":"Generic","patternSubject":"path","clients":[{"id":"curl","displayName":"curl"}],"upstreamPresets":[]}],
+			"baseUrl":"` + mainOrigin + `"}`, true
 	case "/api/v1/projects":
 		return `{"items":[{"key":"acme","displayName":"Acme platform","description":"See ` + mainOrigin + `/ui/en/projects/acme",
 			"owners":["user:alice"],"visibility":"public","members":3}],"nextCursor":null}`, true
@@ -253,7 +256,7 @@ func TestR_BAS_104_TheBuilderRendersEveryDocumentOnTheBastionsBase(t *testing.T)
 		"index/0", "packages/" + pkgID, "packages/" + pkgID + "/versions", "packages/" + pkgID + "/vulnerabilities", v, v + "/readme", v + "/vulnerabilities", v + "/signatures",
 		v + "/state", "setup/acme/npm-local/npm/" + pkgID + "/1.0.0", "setup/acme/npm-local/npm", "setup/acme/files/curl",
 		"files/acme/files/folder", "files/acme/files/file/tool.bin", "files/acme/files/setup/curl/tool.bin",
-		"signatures/objects/" + sigObject, "state",
+		"signatures/objects/" + sigObject, "state", "formats",
 	} {
 		if _, ok := docs[p]; !ok {
 			t.Errorf("no document %s; the catalogue holds %v", p, keys(docs))
@@ -262,6 +265,32 @@ func TestR_BAS_104_TheBuilderRendersEveryDocumentOnTheBastionsBase(t *testing.T)
 	pub, err := store.Public(context.Background(), regID)
 	if err != nil || len(pub.Repositories) != 2 || !pub.Repositories[1].Wiki || pub.Repositories[0].Wiki {
 		t.Fatalf("the public set: %+v %v", pub, err)
+	}
+}
+
+// TestR_BAS_129_TheCatalogueNamesTheFormatsAndTheirClients: the document formats is the main installation's formats in their order,
+// each with its name, its clients by id and name, its namespaces and signature kinds, and every list written; nothing else of the
+// answer travels: no preset, no default, no settings' schema and not the installation's base URL. Microseconds, bytes.
+func TestR_BAS_129_TheCatalogueNamesTheFormatsAndTheirClients(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	run(t, builder(store, api), reg(true, false))
+	raw, ok := store.Raw(regID)["formats"]
+	if !ok {
+		t.Fatalf("no document formats; the catalogue holds %v", keys(store.Raw(regID)))
+	}
+	want := `{"formats":[` +
+		`{"name":"npm","displayName":"npm","classes":[],"clients":[{"id":"npm","displayName":"npm"}],"patternSubject":"","packageNames":false,` +
+		`"systemOnly":false,"namespaces":{"kind":"scope","separator":"/","marker":"@","nested":false},` +
+		`"signatureKinds":[{"name":"registry signature","role":"registry"}],"vulnerabilityScanning":false,"wiki":true},` +
+		`{"name":"oci","displayName":"OCI (Docker)","classes":[],"clients":[{"id":"docker","displayName":"Docker CLI"}],"patternSubject":"",` +
+		`"packageNames":false,"systemOnly":false,"namespaces":null,"signatureKinds":[],"vulnerabilityScanning":false,"wiki":false},` +
+		`{"name":"generic","displayName":"Generic","classes":[],"clients":[{"id":"curl","displayName":"curl"}],"patternSubject":"path",` +
+		`"packageNames":false,"systemOnly":false,"namespaces":null,"signatureKinds":[],"vulnerabilityScanning":false,"wiki":false}]}`
+	if string(raw) != want {
+		t.Fatalf("the document formats:\n%s\nwant\n%s", raw, want)
+	}
+	if none, err := catalogue.FormatsDocument(nil); err != nil || string(none) != `{"formats":[]}` {
+		t.Fatalf("no answer gives %s %v", none, err)
 	}
 }
 

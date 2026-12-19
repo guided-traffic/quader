@@ -247,7 +247,8 @@ func (s *snapshot) entry(id string) *Entry {
 // a project's index while the project is public, a repository's while the repository is and the repositories are shown (R-BAS-130,
 // R-BAS-131); a package's documents while the package is public (an image's list by content and its set-up without a version among
 // them), its documentation while its wiki is too and docs is on; a repository's set-up and files, a signed file's report of its
-// signatures among them, while the repository is public; the anchors, the signature objects and the catalogue's state always.
+// signatures among them, while the repository is public; the anchors, the signature objects, the formats (R-BAS-129) and the
+// catalogue's state always.
 func (s *snapshot) shows(p iface.CataloguePath) bool {
 	switch p.Kind {
 	case iface.CatalogueIndex:
@@ -257,7 +258,7 @@ func (s *snapshot) shows(p iface.CataloguePath) bool {
 	case iface.CatalogueRepositoryIndex:
 		_, ok := s.repos[p.Project+"/"+p.Repository]
 		return ok && !s.hide
-	case iface.CatalogueState, iface.CatalogueSignatureObject, iface.CatalogueTrustedRoot, iface.CatalogueChain:
+	case iface.CatalogueState, iface.CatalogueFormats, iface.CatalogueSignatureObject, iface.CatalogueTrustedRoot, iface.CatalogueChain:
 		return true
 	case iface.CatalogueSetup:
 		if _, ok := s.repos[p.Project+"/"+p.Repository]; !ok {

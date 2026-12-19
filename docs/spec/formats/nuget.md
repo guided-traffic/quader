@@ -3682,8 +3682,9 @@ Status: **Built** (NV2-3: the kinds, `kindOf` of [view.go](../../../internal/for
 row, `rows.IsChocolatey`; NV2-7: the clients and their templates, `v2Templates` of
 [setup.go](../../../internal/formats/nuget/setup.go), the guide's v2 texts `configure-v2.md` and `install-v2.md` beside the client
 branches of [guide/](../../../internal/formats/nuget/guide/), the clients and their forms in
-[clients.ts](../../../web/src/app/features/setup/clients.ts); the clients' runs by R-NUGET-052, NV2-8; UI-FOLLOW: the two clients in the
-Bastion's table [formats.ts](../../../web/src/bastion/data/formats.ts), web unit `R-BAS-129 R-NUGET-048 …` of `visitor.spec.ts`).
+[clients.ts](../../../web/src/app/features/setup/clients.ts); the clients' runs by R-NUGET-052, NV2-8; the Bastion's page Set up client
+offers the five from the catalogue's document `formats` ([bastion.md](../bastion.md) Q-BAS-590), web unit `R-BAS-129 R-NUGET-048 …` of
+`visitor.spec.ts`).
 
 **Kinds**, added to R-NUGET-037's, read after the declared package types, in this order
 ([Q-NUGET-229](#q-nuget-229--the-kind-of-a-package-is-read-from-its-tags-and-files-the-galleries-own-properties-are-not-carried)):

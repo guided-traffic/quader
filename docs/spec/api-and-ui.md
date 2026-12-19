@@ -13218,8 +13218,9 @@ Priority: **P1** · Covers: quader-only
   at most 100, the bound of the Bastion's data path, whatever the view asks
   ([Q-UI-1445](#q-ui-1445--the-bastions-reads-keep-to-its-bounds-pages-of-at-most-100-and-no-retry-of-not_ready)).
 - **What a view reaches is bound per application** ([Q-UI-1434](#q-ui-1434--what-a-view-reaches-beyond-its-reads-is-abstract-and-each-application-binds-it)).
-  `FormatCatalog` and `SystemClients` are abstract; the main installation binds the reads of its API (`provideViewReads`), the Bastion its
-  format table ([Q-UI-1436](#q-ui-1436--the-bastion-names-the-formats-from-a-table-of-its-own)) and "a system repository it shows serves
+  `FormatCatalog` and `SystemClients` are abstract; the main installation binds the reads of its API (`provideViewReads`), the Bastion the
+  catalogue's document `formats` ([bastion.md](bastion.md) R-BAS-103, [Q-BAS-590](bastion.md#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes),
+  revising [Q-UI-1436](#q-ui-1436--the-bastion-names-the-formats-from-a-table-of-its-own)) and "a system repository it shows serves
   its clients". The memory of an opened section asks `MEMORY_OWNER`, which the main installation binds to its session and the Bastion
   leaves anonymous. The legal read's HTTP class is a module of its own (`legal-api-http.ts`), and the pure helpers the views take from API
   modules live in modules without a client ([Q-UI-1435](#q-ui-1435--a-helper-a-view-takes-lives-in-a-module-without-a-client)).
@@ -13236,8 +13237,9 @@ Acceptance criteria:
 
 - Unit ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts)): a version with a `+`, a documentation file with `'()`, the lookup, a
   page of versions without the view's filters, a README the catalogue lacks as none, what it holds no document for as `404` without a
-  request; a version's set-up found by the package's catalogue ID; a failed read with its status, code and call; the format table names
-  every format as the main installation's fakes do.
+  request; a version's set-up found by the package's catalogue ID; a failed read with its status, code and call. The formats are the
+  catalogue's document `formats` since 2026-12-19 (Q-BAS-590): [visitor.spec.ts](../../web/src/bastion/visitor.spec.ts) `R-BAS-129 the
+  formats are the catalogue's document …`.
 - Unit (`lint-rules.test.mjs`, milliseconds): `R-UI-228 R-BAS-119 the Bastion bundle check names the client, the session, a screen and a dialog
   that put bytes into the build`.
 - The specs of every package screen of the main installation pass unchanged (2,408 tests, measured 2026-11-26).
@@ -35685,6 +35687,8 @@ view that imported one brought the module, and esbuild kept its decorated class 
 ### Q-UI-1436 · The Bastion names the formats from a table of its own
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
+**Revised on 2026-12-19** by [bastion.md Q-BAS-590](bastion.md#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes):
+option (b), the catalogue's document `formats`, replaced the table.
 
 Context: R-UI-228. A screen shows a format's name, never its key (R-UI-006); the main installation reads `GET /api/v1/formats`, and the
 catalogue holds no document of the formats (R-BAS-103).

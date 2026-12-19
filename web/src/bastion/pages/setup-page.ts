@@ -23,7 +23,8 @@ import { BastionTrail, TrailStep, projectTrail, repositoryTrail } from '../data/
 /**
  * **Set up client** of a public repository at the Bastion (bastion.md R-BAS-129, api-and-ui.md R-UI-120 at the Bastion, Q-UI-1468): the
  * main installation's page without what a visitor cannot do. The address is the main installation's (`/projects/<project>/repositories/
- * <key>/setup?client=<client>`), the target of **Set up client** in a panel of commands and on a repository's page. The snippets are the
+ * <key>/setup?client=<client>`), the target of **Set up client** in a panel of commands and on a repository's page. The clients are the
+ * catalogue's document of the formats (bastion.md Q-BAS-590); a format that names none says so in place of the steps. The snippets are the
  * catalogue's set-up document of the repository and the client, which the main installation rendered for this Bastion's address without a
  * credential and without publish lines (R-BAS-104): Configure, Install and, where the installation signs, Verify, on the rail of the
  * shared view (views/setup/setup-steps.ts). No token, no **More options**, no Bastion to choose and no guide: the guide describes the main
@@ -58,6 +59,8 @@ import { BastionTrail, TrailStep, projectTrail, repositoryTrail } from '../data/
       <quader-error-notice [error]="f" (retry)="failure.retry()" />
     } @else if (read.hasValue() && !repository()) {
       <p data-testid="setup-unknown" i18n="@@bastion.setup.unknown">This address offers no repository of that name.</p>
+    } @else if (noClient()) {
+      <p data-testid="setup-no-client" i18n="@@bastion.setup.no-client">There is no client to set up for this format.</p>
     } @else {
       @if (clients().length > 1) {
         <p class="client-choice">
@@ -149,8 +152,13 @@ export class SetupPage {
     return r?.class ? shownClass({ class: r.class, format: r.format }, valueOf(this.formats)) : null;
   });
   protected readonly accent = computed(() => formatAccent(this.repository()?.format ?? null));
-  /** The format's clients; a format with one asks nothing (Q-UI-482). */
+  /** The format's clients, the catalogue's (Q-BAS-590); a format with one asks nothing (Q-UI-482). */
   protected readonly clients = computed(() => this.descriptor()?.clients ?? []);
+  /**
+   * The formats read and the repository's names no client (bastion.md R-BAS-129): the page says so, since no set-up is asked and a
+   * spinner would stand without end (R-UI-217).
+   */
+  protected readonly noClient = computed(() => !!this.repository() && this.formats.hasValue() && this.clients().length === 0);
   /** A client by the UI's name, in the reader's words (R-UI-272). */
   protected clientName(id: string, served: string): string {
     return clientLabel(this.repository()?.format ?? '', id, served);

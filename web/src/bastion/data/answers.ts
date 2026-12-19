@@ -37,3 +37,26 @@ export interface PublicRepository {
   readonly class?: string;
   readonly description?: string;
 }
+
+/**
+ * The catalogue's document of the main installation's formats, `/ui/data/v1/formats` (bastion.md R-BAS-103, R-BAS-129, Q-BAS-590): every
+ * format in the server's order with what a visitor's page reads of it, the members of `GET /api/v1/formats` of the same names.
+ */
+export interface CatalogueFormats {
+  readonly formats: readonly CatalogueFormat[];
+}
+
+/** One format of {@link CatalogueFormats}: its key and name, its clients by the id a set-up document is named by, and its facts. */
+export interface CatalogueFormat {
+  readonly name: string;
+  readonly displayName: string;
+  readonly classes: readonly string[];
+  readonly clients: readonly { readonly id: string; readonly displayName: string }[];
+  readonly patternSubject: string;
+  readonly packageNames: boolean;
+  readonly systemOnly: boolean;
+  readonly namespaces: { readonly kind: string; readonly separator: string; readonly marker: string; readonly nested: boolean } | null;
+  readonly signatureKinds: readonly { readonly name: string; readonly role: string }[];
+  readonly vulnerabilityScanning: boolean;
+  readonly wiki: boolean;
+}

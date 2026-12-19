@@ -11,6 +11,7 @@ import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
 import { FilesPage } from './pages/files-page';
 import { PackageListPage } from './pages/package-list-page';
+import { answerFormats } from './testing/formats';
 
 // A public generic repository's folders and files at the Bastion (api-and-ui.md R-UI-229, Q-UI-1454 to Q-UI-1457; bastion.md R-BAS-118,
 // Q-BAS-400) against the HTTP testing backend: the reads ask the catalogue's documents of the repository, the page decides a file from a
@@ -59,9 +60,11 @@ const agent: Item = {
   itemUrl: null,
 } as unknown as Item;
 
+/** Lets the page settle; the formats a view asked for are answered with the catalogue's document. */
 async function settled<T>(fixture: ComponentFixture<T>): Promise<void> {
   fixture.detectChanges();
   await turn();
+  if (backend) answerFormats(backend);
   await fixture.whenStable();
   fixture.detectChanges();
 }

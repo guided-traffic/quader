@@ -98935,15 +98935,23 @@
     </unit>
     <unit id="bastion.setup.unknown">
       <notes>
-        <note category="location">src/bastion/pages/setup-page.ts:60,62</note>
+        <note category="location">src/bastion/pages/setup-page.ts:61,63</note>
       </notes>
       <segment>
         <source>This address offers no repository of that name.</source>
       </segment>
     </unit>
+    <unit id="bastion.setup.no-client">
+      <notes>
+        <note category="location">src/bastion/pages/setup-page.ts:63,65</note>
+      </notes>
+      <segment>
+        <source>There is no client to set up for this format.</source>
+      </segment>
+    </unit>
     <unit id="bastion.setup.no-credentials">
       <notes>
-        <note category="location">src/bastion/pages/setup-page.ts:72,74</note>
+        <note category="location">src/bastion/pages/setup-page.ts:75,77</note>
       </notes>
       <segment>
         <source>Everything here is public: the snippets need no credentials.</source>

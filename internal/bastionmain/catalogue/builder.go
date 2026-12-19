@@ -273,10 +273,12 @@ type run struct {
 	rd      reader
 	rw      Rewrite
 	formats map[string]format
-	salt    []byte
-	rep     *Report
-	mu      sync.Mutex
-	changed bool
+	// formatsDoc is the document of the formats (FormatsDocument), one of the registration as a whole.
+	formatsDoc []byte
+	salt       []byte
+	rep        *Report
+	mu         sync.Mutex
+	changed    bool
 }
 
 func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) error {
@@ -294,7 +296,14 @@ func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) erro
 	var fl struct {
 		Formats []format `json:"formats"`
 	}
-	if _, _, err := r.rd.json(ctx, "/api/v1/formats", &fl); err != nil {
+	answer, ok, err := r.rd.json(ctx, "/api/v1/formats", &fl)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		answer.Body = nil
+	}
+	if r.formatsDoc, err = FormatsDocument(answer.Body); err != nil {
 		return err
 	}
 	r.formats = map[string]format{}
@@ -319,12 +328,12 @@ func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) erro
 	if err != nil {
 		return err
 	}
-	formatsDoc, err := json.Marshal(fl)
+	formatFacts, err := json.Marshal(fl)
 	if err != nil {
 		return err
 	}
 	r.salt = digest(revision, string(pub), boolText(reg.Docs), boolText(reg.HideRepositories), reg.BaseURL, b.o.PolicyHash, b.o.DocsPolicy,
-		string(formatsDoc))
+		string(formatFacts))
 	if !bytes.Equal(st.Salt, r.salt) {
 		b.o.Log.Info("the public catalogue of a Bastion is rendered whole", "bastion", reg.Name)
 	}
@@ -1658,13 +1667,15 @@ func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]r
 	return out, nil
 }
 
-// wholeRegistration renders the documents that belong to no package: the index of every project and repository (R-BAS-130), the
-// set-up of every public repository per client, the anchors to verify signatures offline, and the signature objects the units name.
+// wholeRegistration renders the documents that belong to no package: the formats (FormatsDocument), the index of every project and
+// repository (R-BAS-130), the set-up of every public repository per client of its format, the anchors to verify signatures offline,
+// and the signature objects the units name.
 func (r *run) wholeRegistration(ctx context.Context, repos []repo, refs map[string][]string) ([]rendered, error) {
 	out, err := r.scopedIndexes(ctx, repos)
 	if err != nil {
 		return nil, err
 	}
+	out = append(out, rendered{path: iface.CataloguePath{Kind: iface.CatalogueFormats}.String(), body: r.formatsDoc})
 	var none []string
 	for _, rp := range repos {
 		f := r.formats[rp.format]

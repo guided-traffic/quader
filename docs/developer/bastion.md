@@ -2067,6 +2067,12 @@ the bounds changed; the change areas `malware_database` and `malware_settings` s
 next run (Q-BAS-491). The Bastion answers the members at `/ui/data/v1/malware/signatures` and `/ui/data/v1/vulnerabilities/database`
 (Q-BAS-492).
 
+**The formats** (`formats`, `iface.CatalogueFormatsDocument`, interface version 30, Q-BAS-590): `FormatsDocument` of
+[formats.go](../../internal/bastionmain/catalogue/formats.go) narrows the `GET /api/v1/formats` the run reads anyway to what a
+visitor's page reads (key, name, classes, clients, pattern subject, package names, system only, namespaces, signature kinds, scanned,
+wiki), in the answer's order; `wholeRegistration` writes it with the indexes. The Bastion's reader serves it always, and the application's
+`BastionFormatCatalog` reads it once per page load: a new format or client reaches a Bastion's pages without a change of the Bastion.
+
 **The renderer** runs every read through the management API's handlers as the anonymous caller of the default endpoint: an
 `http.Request` from `127.0.0.1` with `X-Forwarded-Proto` and `X-Forwarded-Host` of the Bastion's base URL, which the renderer's own
 resolver (trusting only the loopback) turns into the response base URL, so every link a handler renders is the Bastion's. It never

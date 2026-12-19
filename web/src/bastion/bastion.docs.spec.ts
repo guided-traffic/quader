@@ -13,11 +13,12 @@ import { SIGNED_IN } from '../app/core/signed-in';
 import { SystemClients } from '../app/core/system-clients';
 import { renderScreen, settle, text } from '../app/testing/screen';
 import { bastionDataInterceptor } from './data/http';
-import { BastionFormatCatalog, BastionSystemClients, provideBastionReads } from './data/reads';
+import { BastionSystemClients, provideBastionReads } from './data/reads';
 import { BastionState } from './data/answers';
 import { BastionStateStore } from './data/state';
 import { DocumentationHits } from './pages/documentation-hits';
 import { VersionPage } from './pages/package-pages';
+import { CatalogueFormatsAtOnce } from './testing/formats';
 
 // The documentation at a Bastion (bastion.md R-BAS-124 to R-BAS-126, api-and-ui.md R-UI-232): a version's search narrows the catalogue's
 // tree in the browser, a project's search finds the documentation's entries below its packages, and the switch docs off takes the
@@ -123,7 +124,7 @@ describe('The documentation at a Bastion (R-UI-232)', () => {
         provideRouter([{ path: '**', children: [] }]),
         provideHttpClient(withInterceptors([bastionDataInterceptor])),
         provideHttpClientTesting(),
-        { provide: FormatCatalog, useClass: BastionFormatCatalog },
+        { provide: FormatCatalog, useClass: CatalogueFormatsAtOnce },
         { provide: BastionStateStore, useClass: HeldState },
       ],
     });
@@ -172,7 +173,7 @@ describe('The documentation at a Bastion (R-UI-232)', () => {
 
   describe("a version's page by the switch docs (R-BAS-126)", () => {
     const providers = [
-      { provide: FormatCatalog, useClass: BastionFormatCatalog },
+      { provide: FormatCatalog, useClass: CatalogueFormatsAtOnce },
       { provide: SystemClients, useClass: BastionSystemClients },
       { provide: SIGNED_IN, useValue: signal(false).asReadonly() },
       { provide: BastionStateStore, useClass: HeldState },

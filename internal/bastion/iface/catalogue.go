@@ -154,6 +154,53 @@ type CatalogueStateDocument struct {
 	Vulnerabilities *CatalogueVulnerabilityDatabase `json:"vulnerabilities"`
 }
 
+// CatalogueFormatsDocument is the document of the main installation's formats ([CatalogueFormats], path "formats"), which the
+// Bastion's pages read where the main installation's read GET /api/v1/formats (R-BAS-129): every format of the installation in that
+// answer's order, with what a page of a visitor shows of it. What only a form of the main installation reads (presets, defaults, the
+// settings' schema, the installation's base URL) stays there.
+type CatalogueFormatsDocument struct {
+	Formats []CatalogueFormat `json:"formats"`
+}
+
+// CatalogueFormat is one format as the Bastion's pages read it: its key and name, its classes, its clients (the ids the set-up
+// documents are named by, R-BAS-103, and their names), what its pattern subject is and whether its content has package names, whether
+// only the product declares a repository of it, how a name holds a namespace (null for none), the kinds of signature it knows, whether
+// it is scanned and whether it has wiki content: the members of GET /api/v1/formats of the same names.
+type CatalogueFormat struct {
+	Name                  string                   `json:"name"`
+	DisplayName           string                   `json:"displayName"`
+	Classes               []string                 `json:"classes"`
+	Clients               []CatalogueClient        `json:"clients"`
+	PatternSubject        string                   `json:"patternSubject"`
+	PackageNames          bool                     `json:"packageNames"`
+	SystemOnly            bool                     `json:"systemOnly"`
+	Namespaces            *CatalogueNamespaces     `json:"namespaces"`
+	SignatureKinds        []CatalogueSignatureKind `json:"signatureKinds"`
+	VulnerabilityScanning bool                     `json:"vulnerabilityScanning"`
+	Wiki                  bool                     `json:"wiki"`
+}
+
+// CatalogueClient is a client of a format: the id a set-up document is named by and the name the main installation gives it.
+type CatalogueClient struct {
+	ID          string `json:"id"`
+	DisplayName string `json:"displayName"`
+}
+
+// CatalogueNamespaces is how a format's names group into namespaces (api-and-ui.md R-UI-220): the kind, the separator, the marker a
+// namespace starts with, and whether namespaces nest.
+type CatalogueNamespaces struct {
+	Kind      string `json:"kind"`
+	Separator string `json:"separator"`
+	Marker    string `json:"marker"`
+	Nested    bool   `json:"nested"`
+}
+
+// CatalogueSignatureKind is a kind of a format's signature declaration (signatures.md R-SIG-022): its name and role.
+type CatalogueSignatureKind struct {
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
 // CatalogueVulnerabilityDatabase is what a Bastion shows of the main installation's vulnerability database in use (Q-BAS-490): the unit
 // that scans with it, the digest of its layer and its build time. When the main installation last confirmed it and whether that is stale
 // are facts of its operation and stay there, as the malware scan's time of import does.
@@ -227,6 +274,9 @@ const (
 	CatalogueVersionState CatalogueKind = "versionState" // packages/<id>/versions/<v>/state
 	// CatalogueState is the state of the catalogue as a whole, a [CatalogueStateDocument].
 	CatalogueState CatalogueKind = "state" // state
+	// CatalogueFormats is the formats of the main installation as the Bastion's pages name them, a [CatalogueFormatsDocument]
+	// (R-BAS-103, R-BAS-129).
+	CatalogueFormats CatalogueKind = "formats" // formats
 	// The generic files of a raw repository (/files/): a folder's listing, a file's description, a file's set-up per client and a
 	// signed file's report of its signatures (the main installation's anonymous answer of
 	// GET /api/v1/projects/{p}/repositories/{r}/signatures?path=, only for a file whose badge state is not none).
@@ -338,6 +388,8 @@ func (p CataloguePath) String() string {
 		return version + "/state"
 	case CatalogueState:
 		return "state"
+	case CatalogueFormats:
+		return "formats"
 	case CatalogueFolder:
 		s := "files/" + e(p.Project) + "/" + e(p.Repository) + "/folder"
 		if p.File != "" {
@@ -408,6 +460,10 @@ func ParseCataloguePath(s string) (CataloguePath, error) {
 	case "state":
 		if n == 1 {
 			return CataloguePath{Kind: CatalogueState}, nil
+		}
+	case "formats":
+		if n == 1 {
+			return CataloguePath{Kind: CatalogueFormats}, nil
 		}
 	case "files":
 		return parseFilesPath(raw, segs, bad)

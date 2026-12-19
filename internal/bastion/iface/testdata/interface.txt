@@ -1,4 +1,4 @@
-interface version 29
+interface version 30
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -13,6 +13,7 @@ const CatalogueFile CatalogueKind = "file"
 const CatalogueFileSetup CatalogueKind = "fileSetup"
 const CatalogueFileSignatures CatalogueKind = "fileSignatures"
 const CatalogueFolder CatalogueKind = "folder"
+const CatalogueFormats CatalogueKind = "formats"
 const CatalogueIndex CatalogueKind = "index"
 const CatalogueModuleView CatalogueKind = "moduleView"
 const CataloguePackage CatalogueKind = "package"
@@ -288,6 +289,23 @@ type CatalogueChanges: field Cursor int64 `json:"cursor"`
 type CatalogueChanges: field Entries []CatalogueChange `json:"entries"`
 type CatalogueChanges: field More bool `json:"more"`
 type CatalogueChanges: field Reset bool `json:"reset"`
+type CatalogueClient struct
+type CatalogueClient: field DisplayName string `json:"displayName"`
+type CatalogueClient: field ID string `json:"id"`
+type CatalogueFormat struct
+type CatalogueFormat: field Classes []string `json:"classes"`
+type CatalogueFormat: field Clients []CatalogueClient `json:"clients"`
+type CatalogueFormat: field DisplayName string `json:"displayName"`
+type CatalogueFormat: field Name string `json:"name"`
+type CatalogueFormat: field Namespaces *CatalogueNamespaces `json:"namespaces"`
+type CatalogueFormat: field PackageNames bool `json:"packageNames"`
+type CatalogueFormat: field PatternSubject string `json:"patternSubject"`
+type CatalogueFormat: field SignatureKinds []CatalogueSignatureKind `json:"signatureKinds"`
+type CatalogueFormat: field SystemOnly bool `json:"systemOnly"`
+type CatalogueFormat: field VulnerabilityScanning bool `json:"vulnerabilityScanning"`
+type CatalogueFormat: field Wiki bool `json:"wiki"`
+type CatalogueFormatsDocument struct
+type CatalogueFormatsDocument: field Formats []CatalogueFormat `json:"formats"`
 type CatalogueFrame struct
 type CatalogueFrame: field GzipSize int64 `json:"gzipSize"`
 type CatalogueFrame: field Missing bool `json:"missing"`
@@ -302,6 +320,11 @@ type CatalogueMalware: field Daily *int64 `json:"daily"`
 type CatalogueMalware: field OverdueAfterDays float64 `json:"overdueAfterDays"`
 type CatalogueMalware: field Scanner string `json:"scanner"`
 type CatalogueMalware: field Version *string `json:"version"`
+type CatalogueNamespaces struct
+type CatalogueNamespaces: field Kind string `json:"kind"`
+type CatalogueNamespaces: field Marker string `json:"marker"`
+type CatalogueNamespaces: field Nested bool `json:"nested"`
+type CatalogueNamespaces: field Separator string `json:"separator"`
 type CataloguePath struct
 type CataloguePath: field Client string
 type CataloguePath: field EntryName string
@@ -329,6 +352,9 @@ type CatalogueRepository: field Description string `json:"description"`
 type CatalogueRepository: field Format string `json:"format"`
 type CatalogueRepository: field Name string `json:"name"`
 type CatalogueRepository: field Wiki bool `json:"wiki"`
+type CatalogueSignatureKind struct
+type CatalogueSignatureKind: field Name string `json:"name"`
+type CatalogueSignatureKind: field Role string `json:"role"`
 type CatalogueStateDocument struct
 type CatalogueStateDocument: field BaseURL string `json:"baseUrl"`
 type CatalogueStateDocument: field BuiltAt string `json:"builtAt"`
