@@ -422,7 +422,7 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 				round = append(round, time.Duration((nextSum-sum)*float64(time.Second)))
 				sum, count = nextSum, nextCount
 			}
-			p99s = append(p99s, percentile(round, 0.99))
+			p99s = append(p99s, testenv.Percentile(round, 0.99))
 			samples = append(samples, round...)
 		}
 		rounds := make([]string, len(p99s))
@@ -430,9 +430,9 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 			rounds[i] = fmt.Sprintf("%.2f", ms(p))
 		}
 		bound := histogramBound(web.Metrics(t), metric, series, 0.99)
-		rep.record("V-4", ms(percentile(p99s, 0.5)),
+		rep.record("V-4", ms(testenv.Percentile(p99s, 0.5)),
 			fmt.Sprintf("%d rounds of %d publishes, p99 per round %s ms, median %.2f ms, max %.2f ms, %d evaluated more than once, histogram bucket bound of the p99 %.0f ms",
-				publishRounds, publishes, strings.Join(rounds, ", "), ms(percentile(samples, 0.5)), ms(percentile(samples, 1)), repeated, bound*1000))
+				publishRounds, publishes, strings.Join(rounds, ", "), ms(testenv.Percentile(samples, 0.5)), ms(testenv.Percentile(samples, 1)), repeated, bound*1000))
 	})
 
 	// V-5: the block check of a download of a stored item. One replica has the scanning on, one off; the same stored
@@ -483,8 +483,8 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 		database := float64((x1-x0)-(idle1-idle0)) / float64(2*cachedDownloads)
 		onCost := in.downloadCosts(t, web.Name+" (scanning on)", loaded, onIDs)
 		offCost := in.downloadCosts(t, off.Name+" (scanning off)", loaded, offIDs)
-		rep.record("V-5a", ms(percentile(on, 0.99))-ms(percentile(offS, 0.99)),
-			fmt.Sprintf("p99 on %.2f ms, off %.2f ms", ms(percentile(on, 0.99)), ms(percentile(offS, 0.99))))
+		rep.record("V-5a", ms(testenv.Percentile(on, 0.99))-ms(testenv.Percentile(offS, 0.99)),
+			fmt.Sprintf("p99 on %.2f ms, off %.2f ms", ms(testenv.Percentile(on, 0.99)), ms(testenv.Percentile(offS, 0.99))))
 		rep.recordCount("V-5b", float64(max(onCost.largest(), offCost.largest())), append(onCost.misses(), offCost.misses()...),
 			fmt.Sprintf("%s; %s; database-wide over the window, background included: %.3f transactions per download", onCost, offCost, database))
 	})
@@ -505,7 +505,7 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 			}
 			samples = append(samples, time.Since(start))
 		}
-		rep.record("V-6", ms(percentile(samples, 0.99)), "")
+		rep.record("V-6", ms(testenv.Percentile(samples, 0.99)), "")
 	})
 
 	// V-7 and V-8 need the findings of a completed installation at their size, and the NuGet cache.
@@ -539,9 +539,9 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 		a, slowA := list(in.tokAdmin)
 		b, slowB := list(in.tokGrantee)
 		after := vacuum()
-		rep.record("V-7a", ms(percentile(a, 0.99)), fmt.Sprintf("%d findings; the slowest: %s; vuln_finding before the lists: %s; after: %s",
+		rep.record("V-7a", ms(testenv.Percentile(a, 0.99)), fmt.Sprintf("%d findings; the slowest: %s; vuln_finding before the lists: %s; after: %s",
 			in.st.Number(`SELECT count(*) FROM vuln_finding`), slowA, before, after))
-		rep.record("V-7b", ms(percentile(b, 0.99)), "the slowest: "+slowB)
+		rep.record("V-7b", ms(testenv.Percentile(b, 0.99)), "the slowest: "+slowB)
 	})
 
 	rep.scenario(t, "V-8 NuGet vulnerability page from the replica's cache", []string{"V-8"}, evaluated, func(t *testing.T) {
@@ -568,7 +568,7 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 			}
 			samples = append(samples, time.Since(start))
 		}
-		rep.record("V-8", ms(percentile(samples, 0.99)), "")
+		rep.record("V-8", ms(testenv.Percentile(samples, 0.99)), "")
 	})
 }
 

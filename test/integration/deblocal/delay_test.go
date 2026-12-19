@@ -5,10 +5,8 @@ package deblocal
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"reflect"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,20 +16,6 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
-
-// perfGate switches the p99 bound on, as for P-13 and P-14 (Q-ARCH-220): the per-change tier asserts that every upload is published and
-// the p50, and the nightly performance run, which sets QUADER_PERF_GATE=1, also the p99 under the reference load.
-func perfGate() bool { return os.Getenv("QUADER_PERF_GATE") == "1" }
-
-func percentile(d []time.Duration, q float64) time.Duration {
-	if len(d) == 0 {
-		return 0
-	}
-	s := append([]time.Duration(nil), d...)
-	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
-	i := int(q*float64(len(s))+0.5) - 1
-	return s[min(max(i, 0), len(s)-1)]
-}
 
 // seed stores n package files of distinct packages in the suites as the upload leaves them (an item with its blob row, the package file
 // and its coordinate), by SQL: a build reads rows and no package file (R-DEB-010), so this is the load a repository of that size puts on
@@ -125,11 +109,11 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 		{"with Valkey stopped", false, indexDelay + poll + 5*time.Second},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
-			if !mode.valkey && !perfGate() {
+			if !mode.valkey && !testenv.PerfGate() {
 				t.Skip("runs with QUADER_PERF_GATE=1 (make test-performance, the nightly) only")
 			}
 			files, perSecond, duration := 150, 5, 4*time.Second
-			if perfGate() {
+			if testenv.PerfGate() {
 				files, perSecond, duration = 10_000, 10, 90*time.Second
 			}
 			e := newEnvOpts(t, envOpts{valkey: mode.valkey, replicas: 3, env: append(productDatabase(t), "QUADER_JOBS_POLL_INTERVAL="+poll.String())})
@@ -184,7 +168,7 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 			}
 			wg.Wait()
 			// The upload's own answer is not the bound's; it says whether the uploads waited for each other (Q-REPO-624).
-			t.Logf("answers of %d uploads: p50 %s p99 %s max %s", len(answers), percentile(answers, 0.5), percentile(answers, 0.99), percentile(answers, 1))
+			testenv.Report(t, "answers of the uploads", answers)
 			if cut > 0 {
 				t.Logf("%d reads of the index state ended at the handler's bound before the suite published and were read again (Q-DEB-167)", cut)
 			}
@@ -195,18 +179,11 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 			if len(delays) != total {
 				t.Fatalf("%d of %d uploads were published", len(delays), total)
 			}
-			p50, p99 := percentile(delays, 0.5), percentile(delays, 0.99)
-			t.Logf("delay of %d uploads on %d files: p50 %s p99 %s max %s (bound %s)", len(delays), files, p50, p99, percentile(delays, 1), mode.bound)
+			p50, p99 := testenv.Report(t, fmt.Sprintf("delay on %d files (bound %s)", files, mode.bound), delays)
 			if p50 > mode.bound {
 				t.Errorf("p50 %s is above the bound %s", p50, mode.bound)
 			}
-			switch {
-			case p99 <= mode.bound:
-			case !perfGate():
-				t.Logf("p99 %s is above %s; enforced with QUADER_PERF_GATE=1 (Q-ARCH-220)", p99, mode.bound)
-			default:
-				t.Errorf("p99 %s is above the bound %s", p99, mode.bound)
-			}
+			testenv.CheckTail(t, "p99", p99, mode.bound)
 
 			if n := e.metric("quader_index_build_seconds_count", ""); n > 0 {
 				t.Logf("%v builds, mean %.2f s each, %v of them published; mean delay measured %.2f s", n, e.metric("quader_index_build_seconds_sum", "")/n,

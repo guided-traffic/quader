@@ -155,7 +155,7 @@ func (r *report) record(id string, value float64, note string) {
 	v := round(value)
 	r.add(result{ID: id, Name: w.name, Outcome: outcomeMeasured, Value: &v, Unit: w.unit, Target: w.target, Met: met, Note: note})
 	r.t.Logf("%s %s: %.3f %s (target %.3f %s) met=%t %s", id, w.name, value, w.unit, w.target, w.unit, met, note)
-	if !met && os.Getenv("QUADER_PERF_GATE") == "1" {
+	if !met && testenv.PerfGate() {
 		r.t.Errorf("%s %s: %.3f %s misses the target of %.3f %s", id, w.name, value, w.unit, w.target, w.unit)
 	}
 }
@@ -247,7 +247,7 @@ func (r *report) write() {
 	doc := map[string]any{
 		"requirement": "R-VULN-028",
 		"environment": fmt.Sprintf("integration stack, in-process web and worker replica, %s/%s, GOMAXPROCS %d", runtime.GOOS, runtime.GOARCH, runtime.GOMAXPROCS(0)),
-		"gate":        os.Getenv("QUADER_PERF_GATE") == "1",
+		"gate":        testenv.PerfGate(),
 		"takenAt":     time.Now().UTC().Format(time.RFC3339),
 		"results":     r.rows,
 	}
@@ -276,17 +276,6 @@ func repoRoot() string {
 }
 
 func round(v float64) float64 { return math.Round(v*1000) / 1000 }
-
-// percentile returns the p-th percentile (0 to 1) of the samples, by the nearest rank.
-func percentile(samples []time.Duration, p float64) time.Duration {
-	if len(samples) == 0 {
-		return 0
-	}
-	s := append([]time.Duration(nil), samples...)
-	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
-	i := int(math.Ceil(p*float64(len(s)))) - 1
-	return s[max(0, min(i, len(s)-1))]
-}
 
 func ms(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
 

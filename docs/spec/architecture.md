@@ -17893,7 +17893,8 @@ R-NPM-010 to the nightly run; every other integration test that bounds a tail (a
 
 **Choice:** (a). Samples taken in parallel share a stall, so a one-in-ten rule does not fit them; their per-change bound keeps a margin
 instead (`TestIdempotentCreate`, `TestR_HA_057_SlowValkeyBoundsEachRequest`). `Percentile` is the nearest rank, so P-13's p99 of 200
-samples is the third largest; the helper before returned the maximum, against its comment. **Applied in the spec:**
+samples is the third largest; the helper before returned the maximum, against its comment. `deblocal` and `perf/vuln` use it and the
+switch instead of copies of their own since 2026-12-20. **Applied in the spec:**
 [operations-and-observability.md](operations-and-observability.md) R-OPS-021 (the mechanism). Code: `CheckWoken`, `CheckPolled`,
 `CheckTail`, `PerfGate` and `Percentile` of [testenv/latency.go](../../test/integration/testenv/latency.go); `RequestTransactions.Ran`
 keeps a statement's arguments, and `Stack.RowsRead` and `Stack.SubPlanLoops` take them. Tests: the table's, and
