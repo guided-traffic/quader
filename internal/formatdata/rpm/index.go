@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // IndexJobKind builds the metadata of every changed root of a local rpm repository on the shared frame (indexjob: queue index,
@@ -70,11 +71,19 @@ func (s *Store) RootSeq(_ context.Context, tx meta.Tx, repoID int64, root string
 	return nil
 }
 
-// ReindexKind is the kind of the job Reindex enqueues (R-REPO-016). It implements api/v1.Reindexer.
+// ReindexKind is the kind of the job Reindex enqueues, of every build of an rpm repository's metadata (R-REPO-016). It implements
+// api/v1.Reindexer.
 func (s *Store) ReindexKind() string { return IndexJobKind }
 
+// KeepsIndex reports that a local rpm repository keeps the metadata it builds from its rows and a virtual one its merged and signed
+// roots (R-RPM-012, R-RPM-021), which their reindex builds again; a remote serves the upstream's (R-REPO-016, Q-REPO-681). It implements
+// api/v1.OwnIndexer.
+func (s *Store) KeepsIndex(r *repository.Repository) bool {
+	return r.Class == repository.Local || r.Class == repository.Virtual
+}
+
 // Reindex enqueues the full build of every root the reindex endpoint asks for on the shared frame (indexjob.Reindex, R-RPM-012,
-// R-REPO-016), in the caller's transaction.
+// R-REPO-016), in the caller's transaction: a virtual repository's merges its members again, whether or not its inputs changed (R-RPM-021).
 func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string) (job jobs.Job, conflict bool, err error) {
 	if s.o.Jobs == nil {
 		return jobs.Job{}, false, errs.E(errs.Unavailable, errs.CodeUnavailable, "rpm: this replica runs no index build queue")

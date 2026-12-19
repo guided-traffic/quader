@@ -848,7 +848,8 @@ By the owner's "simple by default" (R-UI-067):
   keys come with the preset and stand behind the advanced settings. The virtual's is the key, **Members** and **Deploy target**. Remote and
   virtual say in one sentence which key their clients trust.
 - **The repository's index** lists the architecture directories with their package counts and the state of their indexes (the platform's
-  index state).
+  index state). **Rebuild all indexes** stands on a local repository alone: a virtual one merges at each request and its reindex answers
+  `400` ([Q-UI-2405](../api-and-ui.md#q-ui-2405--the-index-panel-offers-the-rebuild-where-get-reindex-answers)).
 - **A package version** shows the name, the version, the description, **Origin**, the architecture directories that hold it, **License**,
   the maintainer, the installed size, the build time, the provider priority, the URL and the relations (**Depends**, **Provides**,
   **Install if**, **Replaces**) as written, a `!` marked as a conflict, none linked and no **Used by** (Q-APK-57); each file's SHA-256, index

@@ -21,8 +21,9 @@ import (
 
 // Reindexer is what a format with a job-built index offers the reindex endpoint (R-REPO-016, R-ARCH-012 item 2, Q-ARCH-384). The
 // composition root offers every data port that implements it, by format ID (Options.Reindexers); a format that does not has no
-// reindex and answers 405 not_applicable; which classes it reindexes is OwnIndexer's. The Debian, Conda and RubyGems data ports implement
-// it (formatdata/deb/enqueue.go, formatdata/conda/build.go, formatdata/rubygems/build.go) and the index builder's job does the work; the Ansible Galaxy, npm, NuGet and Terraform data ports implement it with a reindex job of their own
+// reindex and answers 405 not_applicable; which classes it reindexes is OwnIndexer's. The Debian, Conda, RubyGems, RPM and apk data ports
+// implement it (formatdata/deb/enqueue.go, formatdata/conda/build.go, formatdata/rubygems/build.go, formatdata/rpm/index.go,
+// formatdata/apk/index.go) and the index builder's job does the work; the Ansible Galaxy, npm, NuGet and Terraform data ports implement it with a reindex job of their own
 // (formatdata/ansible/reindex.go, formatdata/npm/reindex.go, formatdata/nuget/symbols_reindex.go, formatdata/terraform/reindex.go).
 type Reindexer interface {
 	// Reindex enqueues, in tx, the full rebuild of the repository's index and returns its job. A build that waits automatically is
@@ -34,10 +35,10 @@ type Reindexer interface {
 }
 
 // OwnIndexer is a Reindexer whose format decides which of its repositories keep a job-built index of their own, by class and the
-// repository's state (Q-REPO-681): Debian's and Conda's local and virtual ones (R-DEB-026, R-CONDA-018), RubyGems' virtual ones and
-// remotes with delivery rules (R-GEMS-020). A Reindexer that does not implement it keeps one for a local repository alone: a virtual
-// repository of its format merges its members per request and a remote serves the upstream's index, so a cache invalidation is what
-// either needs (R-REPO-045).
+// repository's state (Q-REPO-681): Debian's, Conda's and RPM's local and virtual ones (R-DEB-026, R-CONDA-018, R-RPM-021), RubyGems'
+// virtual ones and remotes with delivery rules (R-GEMS-020). A Reindexer that does not implement it, apk's among them, keeps one for a
+// local repository alone: a virtual repository of its format merges its members per request (R-APK-018) and a remote serves the
+// upstream's index, so a cache invalidation is what either needs (R-REPO-045).
 type OwnIndexer interface {
 	KeepsIndex(r *repository.Repository) bool
 }

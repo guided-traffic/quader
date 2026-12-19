@@ -237,7 +237,7 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	if !full && in.row.Generation > 0 && in.row.Inputs == fp && in.row.ChangeSeq <= in.row.BuiltSeq {
+	if inputsUnchanged(in.row, fp, full) {
 		return indexbuild.OutcomeUnchanged, x.Store.recordInputs(ctx, nil, repo.ref.ID, d.Root, fp)
 	}
 	readSeq := in.row.ChangeSeq
@@ -261,6 +261,13 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	return x.publishRoot(ctx, repo, d.Root, in, readSeq, gen, date, keys, full, func(ctx context.Context, tx meta.Tx) error {
 		return x.Store.recordInputs(ctx, tx, repo.ref.ID, d.Root, fp)
 	})
+}
+
+// inputsUnchanged reports whether a virtual root's build only records its check (Q-RPM-68): it has a generation, nothing changed since
+// it and the fingerprint fp of what the merge would read is the one recorded with it. A full build (a restore's fix-up, a reindex,
+// R-REPO-016) merges and publishes again whatever its inputs are.
+func inputsUnchanged(row q.RpmRootRow, fp string, full bool) bool {
+	return !full && row.Generation > 0 && row.Inputs == fp && row.ChangeSeq <= row.BuiltSeq
 }
 
 // inputs reads each member's repomd.xml of a root, in the members' order, and the fingerprint of what the merge would read.

@@ -4,7 +4,7 @@
 // a virtual repository over a local member and a remote member that reads the counting tree of test/rpmstub. It shows the roots of both
 // members, the merge in the members' order with a local <NEVRA> shadowing the remote's, the member paths, a claim that hides a remote's
 // name, the merged advisories and modules, the signature by the virtual repository's own key, the gate, the rebuild after a remote
-// member's changed repomd.xml, the upload through the deployment target, and the shadowing check over a path of rpm.paths the upstream
+// member's changed repomd.xml, a reindex that merges the roots again (R-REPO-016), the upload through the deployment target, and the shadowing check over a path of rpm.paths the upstream
 // lacks (Q-RPM-70), and the cut an endpoint with rules that does not fill serves, which lists a remote member's package once its cache
 // holds it (R-RPM-029, Q-RPM-96), as a reader who may not fill the remote member reads it on the default endpoint (Q-RPM-98). The merge, the relocation and the renderer are the unit tests' (internal/formats/rpm/repodata, build);
 // the handlers' probes and refusals the kit's. The replica is the production composition root in the role all, so that its jobs run. Packages of a

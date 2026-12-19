@@ -1010,6 +1010,7 @@ var (
 	_ v1.OwnIndexer = (*debdata.Store)(nil)
 	_ v1.OwnIndexer = (*condadata.Store)(nil)
 	_ v1.OwnIndexer = (*rubygemsdata.Store)(nil)
+	_ v1.OwnIndexer = (*rpmdata.Store)(nil)
 )
 
 // reindexers are the formats with a reindex, by format ID: every data port that implements v1.Reindexer (R-REPO-016). A replica

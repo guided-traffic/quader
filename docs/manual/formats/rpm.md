@@ -73,7 +73,8 @@ The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky
 with **Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.
 
 **Upload package** on a local repository's page asks for the file and the folder, offers the repository's folders and refuses a folder
-above the depth before anything is sent. **Indexes** in the settings lists every folder with the state of its index.
+above the depth before anything is sent. **Indexes** in the settings lists every folder with the state of its index; **Rebuild all
+indexes** builds them again.
 
 ## A version's page
 

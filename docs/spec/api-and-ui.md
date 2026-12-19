@@ -15627,7 +15627,7 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17, package RPM-2): [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) over
 [index-state-api.ts](../../web/src/app/api/index-state-api.ts), shown by
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format has
-`indexState` in the catalog. Tests: `repository-index-state.spec.ts` (web unit, 12 cases, about 1.3 s), the Debian cases of
+`indexState` in the catalog. Tests: `repository-index-state.spec.ts` (web unit, 13 cases, about 0.4 s), the Debian cases of
 `repository-detail.spec.ts`. Rendered for Debian (`repository-settings-deb-index`) and apk, whose directories show their package counts
 (`repository-settings-apk-index`, [Q-UI-2366](#q-ui-2366--the-index-panel-names-apks-units-directories-with-their-package-counts)); RPM's words and renders come with RPM's screens
 (package RPM-11). One panel, **Indexes**, in the details of every repository whose format builds its index (R-API-090), made from Debian's
@@ -15641,7 +15641,9 @@ Built (2026-12-17, package RPM-2): [repository-index-state.ts](../../web/src/app
   Reinstate a withheld key, or create a next key and promote it."; a code without a sentence is shown as it is), and the format's own
   facts of the unit (Debian: the release its codename names, with its end of life).
 - It reads the state again by itself every 3 s while a unit is pending and every 30 s after (R-UI-213), and shows the spinner while it
-  loads (R-UI-217); **Rebuild all indexes** runs the reindex (R-REPO-016) for a holder of `manage`, after a confirmation.
+  loads (R-UI-217); **Rebuild all indexes** runs the reindex (R-REPO-016) for a holder of `manage`, after a confirmation, where
+  `GET …/reindex` answers ([Q-UI-2405](#q-ui-2405--the-index-panel-offers-the-rebuild-where-get-reindex-answers)): not on a virtual apk
+  repository, which merges at each request.
 - Rendered in both schemes, wide and narrow, with a pending and a failed unit.
 
 ### R-UI-292 · The repository list stays a table longer, and its cards are compact
@@ -44360,6 +44362,26 @@ it. A key change builds every root at once (R-RPM-008), so the key file serves t
 **Choice:** (a). **Rationale:** the span is what a client had to fetch the key file, and the key file serves the key from the transaction
 that took it; a failed build shows in the index panel (R-UI-291). Under one day the dialog says "less than a day", never "0 days".
 **Applied in the spec:** R-UI-290, [formats/rpm.md](formats/rpm.md) R-RPM-008.
+
+### Q-UI-2405 · The index panel offers the rebuild where GET …/reindex answers
+
+Status: **Decided by the development agent on 2026-12-19** (package RPM-REINDEX) — selected from the options below; it stands until the
+owner objects. Built: `readReindexable` of [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts),
+`latestReindex` of [index-state-api.ts](../../web/src/app/api/index-state-api.ts). Tests: `repository-index-state.spec.ts` (web unit).
+
+Context: the panel **Indexes** offered **Rebuild all indexes** for every repository it shows, a local or virtual one of a format with
+`indexState` (Q-UI-2320). The server reindexes what the format's data port says ([Q-REPO-681](repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)):
+a virtual apk repository merges at each request and answered the button with `400 not_applicable`, as a virtual RPM repository did until
+[Q-RPM-102](formats/rpm.md#q-rpm-102--a-virtual-repository-is-reindexed-by-its-own-build).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The panel asks `GET …/reindex` for a holder of `manage` and offers the rebuild only where it answers `200` (chosen) | The server's one rule (`reindexerOf`) decides both answers; a new format needs nothing in the web; the read needs `manage`, as the button does | One request more when the panel opens |
+| (b) A field `reindex` in the repository's reads | No request more | The reads of a reader who may not manage it tell whether a RubyGems remote has delivery rules (R-REPO-010); a field to keep in two documents |
+| (c) A rule of class and format in the web | No request, no field | A second copy of the server's rule, which drifted already |
+
+**Choice:** (a). A refusal of the read is the answer, not an error the panel shows. **Applied in the spec:** R-UI-291;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016.
 
 ## What this does not cover
 

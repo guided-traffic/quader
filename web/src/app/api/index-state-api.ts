@@ -1,6 +1,6 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
-import { JobReference } from './jobs-api';
+import { Job, JobReference } from './jobs-api';
 import { repositoryUrl } from './repositories-api';
 import { Schema } from './types';
 
@@ -21,6 +21,11 @@ export abstract class IndexStateApi {
   abstract state(ref: string): Promise<IndexState>;
   /** `POST …/reindex`: a full build of every unit; the job that was queued. */
   abstract reindex(ref: string, idempotencyKey: string): Promise<JobReference>;
+  /**
+   * `GET …/reindex` (R-REPO-016): the newest job of the format's index builds, or null. It answers `400` or `405 not_applicable` where
+   * the repository has no index of its own to rebuild, which is how the panel learns whether to offer the rebuild (Q-UI-2405).
+   */
+  abstract latestReindex(ref: string): Promise<Job | null>;
 }
 
 @Injectable()
@@ -34,5 +39,9 @@ export class HttpIndexStateApi extends IndexStateApi {
   override async reindex(ref: string, idempotencyKey: string): Promise<JobReference> {
     const r = await this.client.post<{ job: JobReference }>(`${repositoryUrl(ref)}/reindex`, undefined, { idempotencyKey });
     return r.body.job;
+  }
+
+  override async latestReindex(ref: string): Promise<Job | null> {
+    return (await this.client.getJson<Schema<'RepositoryReindex'>>(`${repositoryUrl(ref)}/reindex`)).body.job;
   }
 }

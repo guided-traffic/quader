@@ -4,6 +4,7 @@ package rpmvirtual
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
@@ -230,4 +231,48 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		}
 		e.waitListed(rVirtual, shared, 20*time.Second, viaLocal(libfoo), viaRemote(tool), viaRemote(rpmstub.Added))
 	})
+
+	// R-REPO-016, Q-REPO-681: the virtual repository keeps its merged roots, which a reindex builds again. The root of rpm.paths the stub
+	// lacks has no member's metadata, so nothing but a full build gives it a new generation; the remote member answers 400.
+	t.Run("R-RPM-021 a reindex of the virtual repository merges its roots again", func(t *testing.T) {
+		e := e.at(t)
+		api := "/api/v1/projects/" + project + "/repositories/"
+		status(t, e.st.Do(e.r, http.MethodPost, api+rRemote+"/reindex", e.admin, nil), http.StatusBadRequest, "")
+		before := e.generation(missing)
+		a := e.st.Do(e.r, http.MethodPost, api+rVirtual+"/reindex", e.admin, nil)
+		var ref struct {
+			Job struct{ ID, Kind string } `json:"job"`
+		}
+		if status(t, a, http.StatusAccepted, ""); json.Unmarshal(a.Body, &ref) != nil || ref.Job.Kind != "rpm-index" {
+			t.Fatalf("the reindex's job: %s", a.Body)
+		}
+		testenv.WaitFor(t, "the reindex's job to succeed", 15*time.Second, func() bool {
+			return e.st.Text(`SELECT state::text FROM job WHERE id = $1`, ref.Job.ID) == "succeeded"
+		})
+		if after := e.generation(missing); after <= before {
+			t.Errorf("the generation of %s is %d after the reindex, %d before", missing, after, before)
+		}
+	})
+}
+
+// generation is the published generation of a root of the virtual repository, as its index state reads it (R-API-090).
+func (e *env) generation(root string) int64 {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+rVirtual+"/index", e.admin, nil)
+	var state struct {
+		Units []struct {
+			Unit       string `json:"unit"`
+			Generation int64  `json:"generation"`
+		} `json:"units"`
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &state) != nil {
+		e.t.Fatalf("the index state of %s: %d %s", rVirtual, a.Status, a.Body)
+	}
+	for _, u := range state.Units {
+		if u.Unit == root {
+			return u.Generation
+		}
+	}
+	e.t.Fatalf("the index state of %s has no unit %s: %s", rVirtual, root, a.Body)
+	return 0
 }

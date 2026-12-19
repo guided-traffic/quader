@@ -534,7 +534,7 @@ sequenceDiagram
 - **A restore** raises every root's sequences (R-ARCH-009), and the fixup `rpm-index` builds every root of every local and virtual
   repository once the restore is done.
 - **Recalculation** is the platform's `POST /api/v1/projects/{p}/repositories/{r}/reindex` (R-REPO-016), which rebuilds every root of
-  the repository from its rows; a build never reads a package file (PKG-RPM-006).
+  the repository from its rows, and a virtual repository's from its members (R-RPM-021); a build never reads a package file (PKG-RPM-006).
 - **Cost** [I]: a root of 10,000 packages writes about 25 MB of `primary`, 110 MB of `filelists` and 20 MB of `other` uncompressed,
   about 15 MB as frames, copied without compressing; 100,000 packages about 150 MB per build. The build's time grows with the root's
   compressed size, not with the number of changes (H-4008).
@@ -930,7 +930,9 @@ Priority: **P2** · Covers: PKG-RPM-013, PKG-RPM-015
 Built (2026-12-17, package RPM-8): [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go),
 [virtual_store.go](../../../internal/formatdata/rpm/virtual_store.go), the task `rpm-index-refresh` of
 [index.go](../../../internal/formatdata/rpm/index.go), the wiring of [wire_rpm_virtual.go](../../../internal/app/wire_rpm_virtual.go),
-migration `00306_rpm_virtual.sql`; unit `TestR_RPM_019_RenderAMergedGeneration`, integration `rpmvirtual`.
+migration `00306_rpm_virtual.sql`; unit `TestR_RPM_019_RenderAMergedGeneration`, integration `rpmvirtual`. The reindex of a virtual
+repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/formatdata/rpm/index.go) and `inputsUnchanged` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), [Q-RPM-102](#q-rpm-102--a-virtual-repository-is-reindexed-by-its-own-build).
 
 - A virtual repository signs its merged `repomd.xml` with its own key (R-RPM-007), as Debian's (Q-RPM-27): its clients trust one key
   whatever its members are. A remote member's upstream signature is checked by that remote (R-RPM-017) before the virtual merges it.
@@ -945,12 +947,17 @@ migration `00306_rpm_virtual.sql`; unit `TestR_RPM_019_RenderAMergedGeneration`,
   signing keys and each member's `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
   the refresh does not make clients download new metadata every interval. Besides the triggers above, a change of the virtual or of a
   member, a claim and a key change enqueue the build at once.
+- **The reindex** (R-REPO-016) of a virtual repository is this build, full: every root is merged, signed and published again whether or
+  not its inputs changed, and it answers `202` with the job `rpm-index`, as a local repository's does. A remote answers `400`.
 
 Acceptance criteria:
 
 - Integration `rpmvirtual`: the virtual's `repomd.xml.asc` verifies with the virtual's key and not with a member's; a new package of the
   local member is listed by the virtual within `rpm.index_delay` + 5 s; the stub's changed tree is listed after the period and the
-  interval.
+  interval; a reindex of the virtual answers `202`, its job succeeds and gives the root of `rpm.paths` no member holds a new generation,
+  and a reindex of the remote member answers `400`.
+- Unit `TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain` (`formatdata/rpm`): a local and a virtual repository keep an index
+  of their own and a remote does not; a reindex's build of a root whose inputs did not change publishes, an automatic one records the check.
 
 ### R-RPM-022 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: quader-only
@@ -2929,6 +2936,25 @@ architecture [V-live, 2026-12-19]. The catalogue had no level (Q-RPM-60 lists pa
 **Choice:** (a). CRB is named though a default installation leaves it off, as EPEL's packages need it. A root not named is listed once
 a client read it ([H-4260](../remote-curation.md#h-4260--a-lookup-on-an-rpm-or-apk-remote-reads-only-the-roots-or-directories-the-remote-names)).
 **Applied in the spec:** R-RPM-016; [remote-curation.md](../remote-curation.md) Q-CUR-298.
+
+### Q-RPM-102 · A virtual repository is reindexed by its own build
+
+Status: **Decided by the development agent** on 2026-12-19 (package RPM-REINDEX) — selected from the options below; it stands until the
+owner objects. Built: `KeepsIndex` of [index.go](../../../internal/formatdata/rpm/index.go), `inputsUnchanged` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go). Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`
+and `TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain` (unit), the reindex case of `rpmvirtual` (integration).
+
+Context: a virtual repository keeps merged and signed roots built by the job `rpm-index` (R-RPM-021), and the index panel offered
+**Rebuild all indexes** for it, but the data port did not answer `KeepsIndex` ([Q-REPO-681](../repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)),
+so the reindex answered `400 not_applicable` as for a repository that merges at each request.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `KeepsIndex` answers for the local and the virtual class; the reindex enqueues the virtual's own build, full, which merges every root again whatever its inputs (chosen) | The job already builds a virtual by its class and honours a full build; one kind and key, so a reindex and the refresh never run at once | A reindex of a large remote member's root costs the merge's CPU (R-RPM-021) |
+| (b) A reindex of a virtual reindexes its local members | No merge on request | It rebuilds what the virtual does not keep and leaves its own roots as they were |
+| (c) Keep `400` and hide the button | Nothing to build | A failed root (`member_invalid`) waits for a member's next change, with no way to ask again |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-012, R-RPM-021; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016.
 
 ## What this does not cover
 

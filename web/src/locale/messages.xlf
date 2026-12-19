@@ -45791,7 +45791,7 @@
     </unit>
     <unit id="index-state.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:132,133</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:134,135</note>
       </notes>
       <segment>
         <source>Index state</source>
@@ -45799,7 +45799,7 @@
     </unit>
     <unit id="index-state.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:134,138</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:136,140</note>
       </notes>
       <segment>
         <source> The indexes are built from the stored packages a moment after a change. A client that must see an upload at once waits for the change number the upload answered with. </source>
@@ -45807,7 +45807,7 @@
     </unit>
     <unit id="index-state.behind">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:174</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:176</note>
       </notes>
       <segment>
         <source>behind by</source>
@@ -45815,7 +45815,7 @@
     </unit>
     <unit id="index-state.reindex">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:202,203</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:204,205</note>
       </notes>
       <segment>
         <source> Rebuild all indexes </source>
@@ -45823,7 +45823,7 @@
     </unit>
     <unit id="index-state.reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:206,209</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:208,211</note>
       </notes>
       <segment>
         <source> Rebuilds every index from the stored packages, drops those without packages and removes rows of items that no longer exist. </source>
@@ -45831,7 +45831,7 @@
     </unit>
     <unit id="index-state.started">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:212,213</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:214,215</note>
       </notes>
       <segment>
         <source>The rebuild is queued.</source>
@@ -45839,7 +45839,7 @@
     </unit>
     <unit id="index-state.running">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:214,216</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:216,218</note>
       </notes>
       <segment>
         <source>A rebuild is already queued or running.</source>
@@ -45847,7 +45847,7 @@
     </unit>
     <unit id="index-state.job-link">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:217,218</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:219,220</note>
       </notes>
       <segment>
         <source>Open the jobs</source>
@@ -45855,7 +45855,7 @@
     </unit>
     <unit id="index-state.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:226,228</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:228,230</note>
       </notes>
       <segment>
         <source>Loading the index state.</source>
@@ -45863,7 +45863,7 @@
     </unit>
     <unit id="index-state.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:279</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:283</note>
       </notes>
       <segment>
         <source>State</source>
@@ -45871,7 +45871,7 @@
     </unit>
     <unit id="index-state.deb.col.end-of-life">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:284</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:288</note>
       </notes>
       <segment>
         <source>End of life</source>
@@ -45879,7 +45879,7 @@
     </unit>
     <unit id="index-state.deb.help.end-of-life">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:285</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:289</note>
       </notes>
       <segment>
         <source>The release of Debian or Ubuntu whose codename the suite&apos;s name is, and whether it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release.</source>
@@ -45887,7 +45887,7 @@
     </unit>
     <unit id="index-state.col.packages">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:290</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:294</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -45895,7 +45895,7 @@
     </unit>
     <unit id="index-state.col.change">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:293</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:297</note>
       </notes>
       <segment>
         <source>Change number</source>
@@ -45903,7 +45903,7 @@
     </unit>
     <unit id="index-state.help.change">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:295</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:299</note>
       </notes>
       <segment>
         <source>The number an upload answered with. It rises with every change of the index&apos;s packages.</source>
@@ -45911,7 +45911,7 @@
     </unit>
     <unit id="index-state.col.published">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:299</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:303</note>
       </notes>
       <segment>
         <source>Published number</source>
@@ -45919,7 +45919,7 @@
     </unit>
     <unit id="index-state.help.published">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:301</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:305</note>
       </notes>
       <segment>
         <source>The change number the published index was built from. It is current when it reaches the change number.</source>
@@ -45927,7 +45927,7 @@
     </unit>
     <unit id="index-state.col.generation">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:303</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:307</note>
       </notes>
       <segment>
         <source>Generation</source>
@@ -45935,7 +45935,7 @@
     </unit>
     <unit id="index-state.col.published-at">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:304</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:308</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -45943,7 +45943,7 @@
     </unit>
     <unit id="index-state.col.signed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:307</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:311</note>
       </notes>
       <segment>
         <source>Signed by</source>
@@ -45951,7 +45951,7 @@
     </unit>
     <unit id="index-state.help.signed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:308</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:312</note>
       </notes>
       <segment>
         <source>The keys that signed the published index. Their fingerprints stand behind the button, to compare with the signing keys.</source>
@@ -45959,7 +45959,7 @@
     </unit>
     <unit id="index-state.signed.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:349</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:368</note>
       </notes>
       <segment>
         <source>1 key</source>
@@ -45967,7 +45967,7 @@
     </unit>
     <unit id="index-state.signed.other">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:349</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:368</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> keys</source>
@@ -45975,7 +45975,7 @@
     </unit>
     <unit id="index-state.signed.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:357</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:376</note>
       </notes>
       <segment>
         <source>Fingerprints of the keys that signed <ph id="0" equiv="unit" disp="unitName(unit)"/></source>
@@ -45983,7 +45983,7 @@
     </unit>
     <unit id="index-state.reindex.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:396</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:426</note>
       </notes>
       <segment>
         <source>Rebuild all indexes</source>
@@ -45991,7 +45991,7 @@
     </unit>
     <unit id="index-state.reindex.line">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:398</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:428</note>
       </notes>
       <segment>
         <source>Every index is built again from the stored packages. Those without packages are dropped. Clients keep reading the published indexes until the new ones are ready.</source>
@@ -45999,7 +45999,7 @@
     </unit>
     <unit id="index-state.reindex.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:400</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:430</note>
       </notes>
       <segment>
         <source>Rebuild</source>
@@ -46007,7 +46007,7 @@
     </unit>
     <unit id="index-state.reindex.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:409</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:439</note>
       </notes>
       <segment>
         <source>The rebuild was requested.</source>

@@ -20456,10 +20456,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-93 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+94 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 93 questions</summary>
+<summary>Q-RPM: 94 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20556,6 +20556,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-99](spec/formats/rpm.md#q-rpm-99--the-cut-follows-the-members-caches-once-per-period-the-virtuals-merged-metadata-period) | The cut follows the members' caches once per period, the virtual's merged-metadata period | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) The virtual's `virtual.mergedMetadataTtlSeconds`: the state is read once per period and replica, in periods counted from the epoch, and kept for the period in the rendition cache | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 | [Q-RPM-100](spec/formats/rpm.md#q-rpm-100--without-keys-the-test-offers-the-key-quader-ships-that-the-signature-names) | Without keys, the test offers the key Quader ships that the signature names | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (c) The shipped key the signature names, by its fingerprint or by its key ID where the packet names no fingerprint, offered only where it verifies the pair at the test and the keys field would keep it, with the preset that carries it; before the file's, whose request is then not made | — |
 | [Q-RPM-101](spec/formats/rpm.md#q-rpm-101--a-preset-names-the-roots-of-its-release-a-lookup-reads-baseos-first) | A preset names the roots of its release a lookup reads, BaseOS first | Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS) | (a) Per preset the roots a default installation enables, for the probe's release and architecture, the probe's root first: Rocky and Alma BaseOS, AppStream, CRB, extras; CentOS Stream BaseOS, AppStream, CRB; Fedora rawhide's Everything; EPEL's Everything; openSUSE `repo/oss`, `repo/non-oss`, `update`; the catalogue's level is a root | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
+| [Q-RPM-102](spec/formats/rpm.md#q-rpm-102--a-virtual-repository-is-reindexed-by-its-own-build) | A virtual repository is reindexed by its own build | Decided by the development agent on 2026-12-19 (package RPM-REINDEX) | (a) `KeepsIndex` answers for the local and the virtual class; the reindex enqueues the virtual's own build, full, which merges every root again whatever its inputs | — |
 
 </details>
 
@@ -21367,10 +21368,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1171 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1172 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1171 questions</summary>
+<summary>Q-UI: 1172 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22544,6 +22545,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag) | An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag" | Decided by the development agent on 2026-12-19 | (a). | [ADR-764](#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags) |
 | [Q-UI-2396](spec/api-and-ui.md#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area) | A registry that is off is not shown in the main area | Decided by the owner on 2026-12-19 | (a) Filter on the server, in the operations the main area reads, with one predicate; the views' scopes without the registry | [ADR-770](#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area) |
 | [Q-UI-2397](spec/api-and-ui.md#q-ui-2397--the-page-of-a-registry-that-is-off-reached-by-its-address-answers-with-its-notice) | The page of a registry that is off, reached by its address, answers with its notice | Decided by the development agent on 2026-12-19 | (a) The page answers as for any disabled repository: the header with **Disabled** (a retired registry's **No longer offered** and its sentence), its settings page as R-UI-190 says, no package | [ADR-770](#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area) |
+| [Q-UI-2405](spec/api-and-ui.md#q-ui-2405--the-index-panel-offers-the-rebuild-where-get-reindex-answers) | The index panel offers the rebuild where GET …/reindex answers | Decided by the development agent on 2026-12-19 | (a) The panel asks `GET …/reindex` for a holder of `manage` and offers the rebuild only where it answers `200` | — |
 | [Q-UI-2406](spec/api-and-ui.md#q-ui-2406--the-promotion-counts-the-days-of-the-rotation-from-when-the-repository-took-the-next-key) | The promotion counts the days of the rotation from when the repository took the next key | Decided by the development agent on 2026-12-19 | (a) Whole days from `createdAt`, the same time the panel's "announced since" names; for co-sign the days both keys have signed | — |
 
 </details>

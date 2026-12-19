@@ -122,7 +122,9 @@ export function behindBy(unit: IndexUnit): number {
  * generation, when it was published, how many keys signed it with their fingerprints behind a button (R-UI-283) and, for a failed build,
  * the reason in words, plus the format's own facts of the unit: for a Debian suite the release its codename names with the server's verdict
  * on its end of life (Q-VULN-340). While a unit waits for its build the state is read again every few seconds; the polling ends when the
- * panel is left. **Rebuild all indexes** requests the full build of `POST …/reindex` (R-REPO-016) and answers the refusals in words.
+ * panel is left. **Rebuild all indexes** requests the full build of `POST …/reindex` (R-REPO-016) and answers the refusals in words. It is
+ * offered to a holder of `manage` where `GET …/reindex` answers, so only where the server rebuilds the repository's index: an apk
+ * virtual repository merges at each request and has none (Q-UI-2405).
  */
 @Component({
   selector: 'quader-repository-index-state',
@@ -196,7 +198,7 @@ export function behindBy(unit: IndexUnit): number {
           }
         </quader-data-table>
 
-        @if (canManage()) {
+        @if (canManage() && reindexable()) {
           <div class="buttons">
             <button quaderBusy class="btn btn-default" type="button" [disabled]="requesting()" (click)="reindex()" data-testid="index-state-reindex" i18n="@@index-state.reindex">
               Rebuild all indexes
@@ -267,6 +269,8 @@ export class RepositoryIndexState {
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly actionFailure = signal<ApiError | null>(null);
   protected readonly requesting = signal(false);
+  /** Whether the server rebuilds this repository's index: `GET …/reindex` answered (Q-UI-2405). */
+  protected readonly reindexable = signal(false);
   protected readonly notice = signal<{ readonly kind: 'started' | 'running'; readonly job: JobReference | null } | null>(null);
 
   protected readonly words = computed(() => unitWords(this.format()?.name));
@@ -322,11 +326,26 @@ export class RepositoryIndexState {
     const forms = inject(AgentForms);
     const destroyed = inject(DestroyRef);
     // The rebuild's confirmation, opened for the assistant as by its button (R-AGENT-011).
-    forms.registerOpener('reindexRepository', () => (this.canManage() ? void this.reindex() : 'Only a manager of the repository rebuilds its indexes.'), destroyed);
+    forms.registerOpener(
+      'reindexRepository',
+      () =>
+        !this.canManage()
+          ? 'Only a manager of the repository rebuilds its indexes.'
+          : this.reindexable()
+            ? void this.reindex()
+            : 'This repository has no index of its own to rebuild.',
+      destroyed,
+    );
     this.destroyed.onDestroy(() => this.stop());
     effect(() => {
       this.key();
       untracked(() => this.load());
+    });
+    // The server says whether it rebuilds this repository's index (Q-UI-2405); only a holder of `manage` may ask.
+    effect(() => {
+      const key = this.key();
+      const manage = this.canManage();
+      untracked(() => void this.readReindexable(key, manage));
     });
     // Read again in place (R-UI-213): every few seconds while a unit waits for its build, every half minute after, so a push that
     // changes a unit shows without a reload. A failed read keeps the state shown.
@@ -386,6 +405,17 @@ export class RepositoryIndexState {
       this.failure.set(null);
     } catch (e) {
       if (run === this.generation) this.failure.set(asApiError(e));
+    }
+  }
+
+  private async readReindexable(key: string, manage: boolean): Promise<void> {
+    this.reindexable.set(false);
+    if (!manage) return;
+    try {
+      await this.api.latestReindex(key);
+      if (key === this.key()) this.reindexable.set(true);
+    } catch {
+      // 400 or 405 not_applicable: the server rebuilds no index of this repository; any other failure offers nothing either.
     }
   }
 

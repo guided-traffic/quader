@@ -1,12 +1,12 @@
 import { Injectable, Provider } from '@angular/core';
 import { IndexState, IndexStateApi } from '../index-state-api';
-import { JobReference } from '../jobs-api';
+import { Job, JobReference } from '../jobs-api';
 import { ApiError } from '../problem';
 import { PRIMARY_KEY } from './fakes-signing-keys';
 
 /*
  * The in-memory fake of the index of a repository (R-UI-047 component tier): the state of its units and the reindex. Its units are a
- * Debian repository's suites, the one format that builds its index today.
+ * Debian repository's suites.
  */
 
 function problem(status: number, code: string, detail: string): ApiError {
@@ -43,6 +43,8 @@ export class FakeIndexStateApi extends IndexStateApi {
   calls: string[] = [];
   /** The job a reindex queues; a failure to set instead answers 409 `reindex_running`. */
   reindexJob: JobReference | null = null;
+  /** What `GET …/reindex` throws for a repository without an index of its own to rebuild (400 `not_applicable`); null answers no job. */
+  reindexRefusal: ApiError | null = null;
 
   private enter(call: string): void {
     this.calls.push(call);
@@ -56,6 +58,13 @@ export class FakeIndexStateApi extends IndexStateApi {
   override async state(): Promise<IndexState> {
     this.enter('state');
     return this.index;
+  }
+
+  /** Kept apart from `failure`, which the state read it runs beside would otherwise take. */
+  override async latestReindex(): Promise<Job | null> {
+    this.calls.push('latestReindex');
+    if (this.reindexRefusal) throw this.reindexRefusal;
+    return null;
   }
 
   override async reindex(): Promise<JobReference> {

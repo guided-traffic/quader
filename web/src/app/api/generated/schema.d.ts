@@ -11133,11 +11133,11 @@ export interface paths {
          * @description The newest job of the kind that rebuilds the repository's derived metadata (R-REPO-016), whatever its state, or `null` when
          *     none is kept: the job a reindex started on another screen, by another administrator or through this API runs as, with its
          *     progress and, once it ended, its result. A screen that offers the reindex reads it again while it is seen, so a reindex
-         *     started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian, Conda or RubyGems repository the kind is that of every
-         *     index build, also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
+         *     started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian, Conda, RubyGems, RPM or apk repository the kind is that
+         *     of every index build, also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
          *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. It is refused where the `POST` is: `400 not_applicable`
          *     for a remote or a virtual repository without an index of its own, `405 not_applicable` for a local one of a format without a
-         *     reindex. Needs `manage` on the repository.
+         *     reindex. The index panel offers the reindex where this answers (Q-UI-2405). Needs `manage` on the repository.
          */
         get: operations["getRepositoryReindex"];
         put?: never;
@@ -11160,7 +11160,9 @@ export interface paths {
          *     its rows under a new revision; a virtual Conda repository builds the classic index of every subdir it holds a build of again
          *     from its members' stored indexes (R-CONDA-018, Q-REPO-668). A virtual RubyGems repository, or a RubyGems remote with delivery
          *     rules, writes its built index anew: every name from its first member, each remote member read whole, `versions` with a new
-         *     `created_at` (R-GEMS-020, Q-REPO-681). A
+         *     `created_at` (R-GEMS-020, Q-REPO-681). A local RPM repository builds every root from its rows again, a virtual one merges its
+         *     members into every root again whether or not they changed (R-RPM-012, R-RPM-021, Q-RPM-102); a local apk repository builds both
+         *     indexes of every architecture directory again (R-APK-009). A
          *     reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
          *     that meets a waiting or running reindex answers `409 reindex_running` naming the job. Any other remote repository serves the
          *     upstream's index and any other virtual one merges its members at each request, so both answer `400 not_applicable`

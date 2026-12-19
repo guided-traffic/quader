@@ -9,12 +9,16 @@ import { INDEX_POLL_INTERVAL_MS, RepositoryIndexState, behindBy, failureReasonTe
 
 const JOB = { id: '0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10', kind: 'reindex', state: 'queued' as const, href: '/api/v1/system/jobs/x' };
 
-async function render(index?: IndexState, options: { canManage?: boolean; intervalMs?: number; format?: typeof DEB_FORMAT } = {}) {
+async function render(
+  index?: IndexState,
+  options: { canManage?: boolean; intervalMs?: number; format?: typeof DEB_FORMAT; reindexRefusal?: ApiError } = {},
+) {
   const r = await renderScreen(RepositoryIndexState, {
     inputs: { key: 'web/deb-local', format: options.format ?? DEB_FORMAT, canManage: options.canManage ?? true, intervalMs: options.intervalMs ?? 60_000 },
     setup: (get) => {
       const fake = get(IndexStateApi) as FakeIndexStateApi;
       if (index) fake.index = index;
+      fake.reindexRefusal = options.reindexRefusal ?? null;
     },
   });
   return { r, fake: r.get(IndexStateApi) as FakeIndexStateApi, body: r.root.ownerDocument.body };
@@ -202,9 +206,24 @@ describe('Repository index state panel', () => {
     expect(r.root.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('R-UI-291 without manage there is no rebuild', async () => {
-    const { r } = await render(undefined, { canManage: false });
+  it('R-UI-291 without manage there is no rebuild, and the server is not asked whether it rebuilds', async () => {
+    const { r, fake } = await render(undefined, { canManage: false });
     expect(r.root.querySelector('[data-testid="index-state-reindex"]')).toBeNull();
     expect(rows(r.root).length).toBe(2);
+    expect(fake.calls).not.toContain('latestReindex');
+  });
+
+  it('R-UI-291 R-REPO-016 the rebuild is offered only where the server rebuilds the index: an apk virtual repository has none', async () => {
+    const apk = { ...GENERIC_FORMAT, name: 'apk' };
+    const refusal = new ApiError(400, { code: 'not_applicable', detail: 'it merges its members at each request' }, null);
+    const { r, fake } = await render({ units: [] }, { format: apk, reindexRefusal: refusal });
+    expect(fake.calls).toContain('latestReindex');
+    expect(r.root.querySelector('[data-testid="index-state-reindex"]')).toBeNull();
+    expect(text(r.root)).not.toContain('Rebuilds every index');
+    // The refusal is the answer, not an error of the panel.
+    expect(r.root.querySelector('[role="alert"]')).toBeNull();
+    r.fixture.destroy();
+    const offered = await render({ units: [] }, { format: apk });
+    expect(offered.r.root.querySelector('[data-testid="index-state-reindex"]')).not.toBeNull();
   });
 });

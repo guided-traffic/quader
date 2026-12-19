@@ -20,6 +20,7 @@ flowchart TB
   S --> R[(format's unit rows)]
   C["GET /api/v1/formats<br/>indexState"] -.->|true where a service is wired| UI[repository-index-state.ts]
   UI --> A
+  UI -->|"GET …/reindex answers:<br/>offer the rebuild (Q-UI-2405)"| RX["api/v1 reindex.go<br/>reindexerOf, OwnIndexer"]
 ```
 
 Shared: the rules without a database in the leaf `indexbuild` (time, retention, outcomes, the `waitFor` parser); the frame in
@@ -43,8 +44,8 @@ rendering and the signing.
 | [app/wire_index.go](../../internal/app/wire_index.go) | `indexObserver`: the three metrics, registered once per replica, labelled with the format |
 | [app/wire_deb_api.go](../../internal/app/wire_deb_api.go) | `indexStates`: the map from format to service handed to the API (`Options.IndexStates`); Debian's `debIndex`; Alpine's `apkIndex` is in [wire_apk_index.go](../../internal/app/wire_apk_index.go), RPM's `rpmIndex` in [wire_rpm_index.go](../../internal/app/wire_rpm_index.go) |
 | [api/v1/repositories_api.go](../../internal/api/v1/repositories_api.go) | the catalog's `indexState`, true where `Options.IndexStates` holds the format (Q-REPO-648) |
-| [index-state-api.ts](../../web/src/app/api/index-state-api.ts) | the web client: `state`, `reindex` |
-| [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) | the panel **Indexes**: units in the format's words (`unitWords`), the format's own columns (Debian's end of life), reread every 3 s while a unit is pending |
+| [index-state-api.ts](../../web/src/app/api/index-state-api.ts) | the web client: `state`, `reindex`, `latestReindex` |
+| [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) | the panel **Indexes**: units in the format's words (`unitWords`), the format's own columns (Debian's end of life), reread every 3 s while a unit is pending; **Rebuild all indexes** for a holder of `manage` where `GET …/reindex` answers (`readReindexable`, Q-UI-2405) |
 
 ## How to give a format an index state
 
@@ -53,6 +54,8 @@ rendering and the signing.
    each build to an `Observer` made by `app.indexObserver(<format ID>)`.
 2. Implement `v1.IndexStateService` over the format's unit rows (`State`, `Wait` without a transaction, `MaxWait` from the format's
    `index_wait_max`) and add it to the map `indexStates` returns. The catalog then says `indexState: true` and the screen shows the panel.
+   Its rebuild is offered where the reindex answers: implement `v1.OwnIndexer` on the data port when a class other than local keeps a
+   job-built index (Q-REPO-681).
 3. If a unit carries facts of the format, add a member named after the format to `IndexUnitState` and to the schema `IndexUnit` of
    [openapi.yaml](../../api/openapi.yaml), with its own schema (as `DebIndexUnit`); give the panel the format's words in `unitWords` and its
    columns where it needs them.
@@ -67,4 +70,4 @@ rendering and the signing.
 | unit | [indexjob_test.go](../../internal/formatdata/indexjob/indexjob_test.go) | the raise's order, its slot per format, its rewind with a savepoint; the unit states | milliseconds, no I/O |
 | unit | [index_state_test.go](../../internal/api/v1/index_state_test.go), [index_state_deb_test.go](../../internal/api/v1/index_state_deb_test.go) | the wait under the handler's bound, a remote and a format without an index, Debian's member releases | under 2 s |
 | integration | [deblocal](../../test/integration/deblocal), [debvirtual](../../test/integration/debvirtual) | Debian's state, wait and metric cases on the shared route and metrics | unchanged |
-| web unit | `repository-index-state.spec.ts` | the panel for Debian and for another format, the reasons, the reread, the rebuild | about 1.3 s |
+| web unit | `repository-index-state.spec.ts` | the panel for Debian and for another format, the reasons, the reread, the rebuild and where it is offered | about 0.4 s |

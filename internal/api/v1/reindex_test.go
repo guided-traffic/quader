@@ -9,6 +9,9 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
+	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -31,8 +34,8 @@ func (f *fakeReindexer) Reindex(_ context.Context, _ meta.Tx, repoID int64, _ st
 
 func (f *fakeReindexer) ReindexKind() string { return f.kind }
 
-// ownReindexer is the reindexer of a format that says which of its repositories keep an index of their own (OwnIndexer): Debian's
-// answer, or the RubyGems data port's own.
+// ownReindexer is the reindexer of a format that says which of its repositories keep an index of their own (OwnIndexer), with its
+// data port's answer.
 type ownReindexer struct {
 	*fakeReindexer
 	keeps func(*repository.Repository) bool
@@ -40,8 +43,17 @@ type ownReindexer struct {
 
 func (o ownReindexer) KeepsIndex(r *repository.Repository) bool { return o.keeps(r) }
 
-// reindexRepos holds a repository of each class of npm, Debian and RubyGems, a RubyGems remote with delivery rules, and a repository of
-// each class of the generic format, which has no reindex.
+// asPort is f answering KeepsIndex as the format's real data port does: with the port's own answer where it implements OwnIndexer, else
+// as a Reindexer without it (a local repository's alone).
+func asPort(port any, f *fakeReindexer) Reindexer {
+	if oi, ok := port.(OwnIndexer); ok {
+		return ownReindexer{f, oi.KeepsIndex}
+	}
+	return f
+}
+
+// reindexRepos holds a repository of each class of npm, Debian, RubyGems, RPM and apk, a RubyGems remote with delivery rules, and a
+// repository of each class of the generic format, which has no reindex.
 type reindexRepos struct{ repository.Reader }
 
 // gemsRules is a RubyGems remote with delivery rules: only what a rule allows, and no rule.
@@ -67,6 +79,12 @@ var reindexRepoRows = map[string]repository.Repository{
 	"gems-remote":   {ID: "11", Class: repository.Remote, Format: "rubygems"},
 	"gems-all":      {ID: "12", Class: repository.Virtual, Format: "rubygems"},
 	"gems-rules":    gemsRules,
+	"rpm-local":     {ID: "14", Class: repository.Local, Format: "rpm"},
+	"rpm-remote":    {ID: "15", Class: repository.Remote, Format: "rpm"},
+	"rpm-all":       {ID: "16", Class: repository.Virtual, Format: "rpm"},
+	"apk-local":     {ID: "17", Class: repository.Local, Format: "apk"},
+	"apk-remote":    {ID: "18", Class: repository.Remote, Format: "apk"},
+	"apk-all":       {ID: "19", Class: repository.Virtual, Format: "apk"},
 }
 
 func (reindexRepos) ByName(_ context.Context, name qname.Repo) (repository.Repository, error) {
@@ -78,15 +96,16 @@ func (reindexRepos) ByName(_ context.Context, name qname.Repo) (repository.Repos
 	return r, nil
 }
 
-// TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed: a local repository of a format with a reindex, a virtual Debian
-// repository, and the RubyGems repositories with a built index (a virtual one and a remote with delivery rules, as the RubyGems data
-// port's KeepsIndex says, Q-REPO-681) are reindexed (202) and read (200); any other remote repository, and a virtual one of a format
-// without a built index, answer 400 not_applicable; a local repository of a format without a reindex, RubyGems' among them, answers 405
-// not_applicable. A refusal queues nothing and commits nothing. Every answer is validated against the document. Unit, milliseconds.
+// TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed: a local repository of a format with a reindex, a virtual Debian or RPM
+// repository, and the RubyGems repositories with a built index (a virtual one and a remote with delivery rules) are reindexed (202) and
+// read (200), as the real data ports' KeepsIndex say (Q-REPO-681); any other remote repository, and a virtual one of a format without a
+// built index, apk's among them, answer 400 not_applicable; a local repository of a format without a reindex, RubyGems' among them,
+// answers 405 not_applicable. A refusal queues nothing and commits nothing. Every answer is validated against the document. Unit,
+// milliseconds.
 func TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed(t *testing.T) {
 	val := newValidator(t)
 	npm, deb, gems := &fakeReindexer{kind: "npm-reindex"}, &fakeReindexer{kind: "deb-index"}, &fakeReindexer{kind: "rubygems-index"}
-	debKeeps := func(r *repository.Repository) bool { return r.Class != repository.Remote }
+	rpm, apk := &fakeReindexer{kind: "rpm-index"}, &fakeReindexer{kind: "apk-index"}
 	store := &mirrorStore{}
 	s := newSetup(t, func(o *Options) {
 		o.Access = allowAll{}
@@ -95,11 +114,12 @@ func TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed(t *testing.T) 
 		o.API.Store = store
 		o.Repositories = RepositoryServices{Reader: reindexRepos{}}
 		o.Reindexers = map[string]Reindexer{
-			"npm": npm, "deb": ownReindexer{deb, debKeeps}, "rubygems": ownReindexer{gems, (&rubygemsdata.Store{}).KeepsIndex},
+			"npm": npm, "deb": asPort(&debdata.Store{}, deb), "rubygems": asPort(&rubygemsdata.Store{}, gems),
+			"rpm": asPort(&rpmdata.Store{}, rpm), "apk": asPort(&apkdata.Store{}, apk),
 		}
 	}, authed)
 	s.handler = val.Handler(t, s.handler)
-	asked := func() int { return len(npm.asked) + len(deb.asked) + len(gems.asked) }
+	asked := func() int { return len(npm.asked) + len(deb.asked) + len(gems.asked) + len(rpm.asked) + len(apk.asked) }
 
 	for _, c := range []struct {
 		key  string
@@ -113,6 +133,12 @@ func TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed(t *testing.T) 
 		{"gems-rules", 202, ""},
 		{"gems-remote", 400, errs.CodeNotApplicable},
 		{"gems-local", 405, errs.CodeNotApplicable},
+		{"rpm-local", 202, ""},
+		{"rpm-all", 202, ""},
+		{"rpm-remote", 400, errs.CodeNotApplicable},
+		{"apk-local", 202, ""},
+		{"apk-all", 400, errs.CodeNotApplicable},
+		{"apk-remote", 400, errs.CodeNotApplicable},
 		{"npm-remote", 400, errs.CodeNotApplicable},
 		{"apt-remote", 400, errs.CodeNotApplicable},
 		{"files-remote", 400, errs.CodeNotApplicable},
