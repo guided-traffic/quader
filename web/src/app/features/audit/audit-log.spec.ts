@@ -710,6 +710,25 @@ describe('Audit log', () => {
       await expectAccessible(root);
     });
 
+    it('R-UI-037 R-UI-216 counts that failed are read again with the list; counts the server refused as asked say that the filter it does not take reads them again', async () => {
+      const read = { call: { method: 'GET', path: '/api/v1/audit/timeline?outcome=maybe' } };
+      const failed = await open({}, (audit) => {
+        audit.timeline = () => Promise.reject(new ApiError(503, { code: 'unavailable' }, 'rid-1', null, read));
+      });
+      expect(text(failed.root.querySelector('.strip-failed')!)).toBe('The counts could not be read. They are read again with the list.');
+      const refused = await open({ outcome: 'maybe' }, (audit) => {
+        const malformed = new ApiError(400, { code: 'malformed_request', detail: 'The query parameter "outcome" must be success, failure, denied or warning.' }, 'rid-2', null, read);
+        audit.timeline = () => Promise.reject(malformed);
+        audit.rows = () => () => Promise.reject(malformed);
+      });
+      expect(text(refused.root.querySelector('.strip-failed')!)).toBe(
+        'The counts could not be read. They are read with the list once the filter the server does not take is removed or corrected.',
+      );
+      // The list's notice offers no Retry for the refusal, so the line names the act that reads both again.
+      expect(refused.root.querySelector('quader-error-notice button')?.textContent).not.toContain('Retry');
+      await expectAccessible(refused.root);
+    });
+
     it('R-UI-037 the horizon: 24 hours in the control by default, another in the address, read by the list and the strip alike', async () => {
       const { root, fixture, router } = await open();
       const pressed = () => [...root.querySelectorAll<HTMLButtonElement>('.horizon button[aria-pressed="true"]')].map((b) => text(b));

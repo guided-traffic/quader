@@ -7101,7 +7101,10 @@ darstellt."
   interval and count; a legend names the counts of each shade, the axis the first and the last moment. A cell is no click target. A new
   question shows the spinner in the strip's place (R-UI-217); the live cycle reads it with the list while a cell is an hour or shorter,
   every 5 minutes for longer cells; a count the database does not finish within the request's bound says so in the strip's place and
-  points to the search and a shorter range. The log of one row's events (`?group=`) has no strip.
+  points to the search and a shorter range. A count that failed is read again with the list; one the server refused as asked (a filter
+  of the address it does not take, `?outcome=maybe`) says that removing or correcting that filter reads it, since nothing reads it
+  again by itself and no Retry is offered (R-UI-216, [Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence)).
+  The log of one row's events (`?group=`) has no strip.
 - **The row** in five columns, the target first, then time, actor, action and outcome with the row's **Details** under it; one form at 1,440 and
   1,024 px whatever the events hold and blocks only at 390 px ([Q-UI-997](#q-ui-997--the-audit-log-keeps-five-columns-and-an-opened-event-stands-beside-it-only-where-both-keep-their-form)).
   The **target** is its lines: a repository's project and key, then the package (each level of its namespace by its format's rule,
@@ -7179,8 +7182,10 @@ Acceptance criteria:
   actor; the address's actor, token and network are chips in the field, the token named by its description, they reach the list's and
   the strip's question alike, and a chip's removal clears its filter; the strip of a spread and a burst shades the burst's cell 4 and a
   single event 1, never 0, with a legend of the counts and a summary, and no button; **24 h** is pressed by default, **30 d** goes into
-  the address, **90 d** is the list's and the strip's range; a pull's target links its project, its repository, its image's namespace,
-  the image and its tag, each in a new tab, and names the project once. The columns are Target, Time, Actor, Action and Outcome; the
+  the address, **90 d** is the list's and the strip's range; counts that failed with a 503 are read again with the list, and counts
+  refused as asked (`400 malformed_request` of `?outcome=maybe`) say that the filter the server does not take reads them again, beside
+  a notice without Retry; a pull's target links its project, its repository, its image's namespace, the image and its tag, each in a
+  new tab, and names the project once. The columns are Target, Time, Actor, Action and Outcome; the
   action holds no link; Details under the outcome opens the event in the same tab and keeps the address. The pure words
   ([audit-search-words.spec.ts](../../web/src/app/features/audit/audit-search-words.spec.ts)): an address or a network as typed, a
   count's level and the legend's ranges, a cell's interval, a resource's page.
@@ -44535,8 +44540,9 @@ Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-FOLL
 `readPath` of [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts), `itemRefusal` of
 [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts), `documentationRefusal` of
 [search-results.ts](../../web/src/app/features/search/search-results.ts), `malformed_request` of
-[problem-messages.ts](../../web/src/app/core/http/problem-messages.ts). Tests: `virtual-members.spec.ts`, `repository-content.spec.ts`,
-`search-results.spec.ts`, `problem-messages.spec.ts` (web unit).
+[problem-messages.ts](../../web/src/app/core/http/problem-messages.ts), `readStrip` of
+[audit-log.ts](../../web/src/app/features/audit/audit-log.ts). Tests: `virtual-members.spec.ts`, `repository-content.spec.ts`,
+`search-results.spec.ts`, `problem-messages.spec.ts`, `audit-log.spec.ts` (web unit).
 
 Context: Explain a path showed each member's decision but not which stored document it looked up (`lodash/1.2.0` reads `lodash`). And
 since Q-UI-2409 a read refused as asked shows no Retry, so the sentence is all a person has; the screens whose reads a 400 or 422 can
@@ -44549,6 +44555,7 @@ refuse were checked against the code:
 | Search, tab Documentation, `GET /api/v1/search/documentation` | `400 malformed_request`: a text too long, or one that matches too many collections | the tab's own: type a shorter or more specific text |
 | Search, tab Files | `400 malformed_request` of a search without a selective filter | none shown: the empty state says "Type a name, a checksum or a path." |
 | Any other read refused as malformed (the audit log's `?outcome=maybe`) | `400 malformed_request` | a read's: a value of the address or a filter is not taken; the server's message names it |
+| The audit log's counts, `GET /api/v1/audit/timeline`, beside that list | `400 malformed_request` | the strip's own: the counts are read with the list once the filter the server does not take is removed or corrected; "They are read again with the list" could not come true |
 | Explain access's holders, the package list, Set up client, usage | values of the address are checked against what the page knows before they are sent, or a typed path's `invalid_path`, whose sentence names the rule | the code's |
 
 | Option | For | Against |

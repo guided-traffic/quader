@@ -25,7 +25,7 @@ import { filesCommands } from '../../core/project-links';
 import { SessionStore } from '../../core/session-store';
 import { NamespaceRules } from '../../views/packages/namespaces';
 import { CopyButton } from '../../shared/copy-button';
-import { ErrorNotice } from '../../shared/error-notice';
+import { ErrorNotice, refusedAsAsked } from '../../shared/error-notice';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
@@ -553,9 +553,10 @@ export class AuditLog {
   protected readonly strip = signal<AuditTimeline | null>(null);
   /**
    * Why the counts are missing: `timeout` where the database did not count them within the request's bound (a long range of every
-   * event; the search or a shorter range counts fewer), `failed` for any other failure.
+   * event; the search or a shorter range counts fewer), `refused` where the server refused the question as it was asked (a filter of
+   * the address it does not take, `?outcome=maybe`), which no read again changes (R-UI-216), `failed` for any other failure.
    */
-  protected readonly stripFailed = signal<'timeout' | 'failed' | null>(null);
+  protected readonly stripFailed = signal<'timeout' | 'refused' | 'failed' | null>(null);
   private stripGeneration = 0;
   private stripReadAt = 0;
 
@@ -579,7 +580,7 @@ export class AuditLog {
       this.stripFailed.set(null);
     } catch (e) {
       if (generation !== this.stripGeneration) return;
-      this.stripFailed.set(e instanceof ApiError && e.code === 'database_timeout' ? 'timeout' : 'failed');
+      this.stripFailed.set(!(e instanceof ApiError) ? 'failed' : e.code === 'database_timeout' ? 'timeout' : refusedAsAsked(e) ? 'refused' : 'failed');
     }
   }
 

@@ -49,6 +49,10 @@
       <quader-audit-strip [timeline]="t" [zone]="timeZone()" />
     } @else if (stripFailed() === 'timeout') {
       <p class="strip-failed" i18n="@@audit.strip.timeout">There are too many events in this time range to count them in time. Search for a person, a token or an address, or choose a shorter time range.</p>
+    } @else if (stripFailed() === 'refused') {
+      <!-- A question the server refused as asked is never read again by itself and offers no Retry (R-UI-216): what reads the counts
+           again is the person's change of the filter. -->
+      <p class="strip-failed" i18n="@@audit.strip.refused">The counts could not be read. They are read with the list once the filter the server does not take is removed or corrected.</p>
     } @else if (stripFailed()) {
       <p class="strip-failed" i18n="@@audit.strip.failed">The counts could not be read. They are read again with the list.</p>
     } @else {
