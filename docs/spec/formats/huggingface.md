@@ -2099,9 +2099,13 @@ Acceptance criteria: kit check 8 (templates and guide); `TestR_API_053_EveryForm
 ### R-HF-051 · The tests of datasets
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (HFDS-2, HFDS-3): the test upstream's datasets (unit `TestR_HF_051_TheStubsDatasets` of
+Status: **Partly built** (HFDS-2 to HFDS-5, HFDS-7): the test upstream's datasets (unit `TestR_HF_051_TheStubsDatasets` of
 [test/hfstub](../../../test/hfstub/stub_test.go)), the cases of `huggingfaceremote` (R-HF-043, R-HF-044), the local's unit, kit and
-`huggingfacelocal` cases (R-HF-045). Not built yet: each later package's tier with it, the e2e case (HFDS-7).
+`huggingfacelocal` cases (R-HF-045), the virtual's unit and `huggingfacevirtual` cases (R-HF-046), the card's and the catalogue's unit
+cases (R-HF-047, R-HF-048), and the e2e case `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne`
+([huggingface_datasets_test.go](../../../test/e2e/huggingface_datasets_test.go), HFDS-7; 9.0 s, up to 18 s under load,
+[test-cost.md](../../developer/test-cost.md#63-what-the-hugging-face-datasets-client-case-adds-hfds-7-2026-12-19)). Not built yet: the
+renders and the web unit tier (HFDS-6).
 
 Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seconds estimated [I] until the packages measure them in
 [test-cost.md](../../developer/test-cost.md):
@@ -2114,7 +2118,7 @@ Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seco
 | Integration `huggingfaceremote` | R-HF-040, R-HF-043, R-HF-044, R-HF-047; the recorded sequences of `hf download`, `load_dataset` and `HfFileSystem` replayed as transformers' are ([sequences_test.go](../../../test/integration/huggingfaceremote/sequences_test.go)) | the test upstream's datasets | 5.4 to 7.5 more (HFDS-2, measured) |
 | Integration `huggingfacelocal` | R-HF-045 | a text file and a binary file of 1 KiB by LFS; the recorded Xet xorb of 51 KiB and shard of 1 KiB | 3.1 to 3.8 more (HFDS-3, measured) |
 | Integration `huggingfacevirtual` | R-HF-046 | the same | about 1.5 more |
-| e2e set `huggingface` | one case: `hf download --repo-type dataset t/tickets` through the private remote, again from the client's cache, and with `--revision refs/convert/parquet`; `HfFileSystem` reads a Parquet file's first four bytes (`PAR1`) by a range; `hf upload --repo-type dataset` of one file into the local repository and its `hf download` through the virtual | the test upstream's dataset; one file of 1 KiB | about 10 more for the set |
+| e2e set `huggingface` | one case: `hf download --repo-type dataset t/tickets` through the private remote, again from the client's cache, and with `--revision refs/convert/parquet`; `HfFileSystem` reads a Parquet file's first four bytes (`PAR1`) by a range; `hf upload --repo-type dataset` of one file into the local repository and its `hf download` through the virtual | the test upstream's dataset; one file of 1 KiB | 9.0 more for the set, up to 18 under load (HFDS-7, measured) |
 | Renders | R-HF-049 | the seed's dataset | about 6 tests |
 | Web unit | the kind, the words, the upload's choice | bytes | about 1 |
 
@@ -2137,14 +2141,15 @@ Acceptance criteria: the rows above; the format's section of test-cost.md with t
 | Integration (`test/integration/huggingfacelocal`) | R-HF-020: the read routes over two commits seeded through the item store and the data port, by branch, tag and commit | four files of a few dozen bytes | 3.4 to 6.8 for the package [V], weight 7 |
 | Unit and integration, the class virtual (FC-18; `test/integration/huggingfacevirtual`) | R-HF-035: the resolution over a local and a remote member, a pin to the remote, the writes on the target and their addresses, the probe; R-HF-022's shadowing check; over HTTP a commit through the virtual, a remote's model read through it, a create a remote serves refused to `deploy` and audited for `manage` | the kit's twin; files of a few bytes | unit under 10 ms; the package 3.7 [V], weight 5 |
 | Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process, a cleanup rule that keeps `main`'s commit | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
-| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN`; L3's case of R-HF-039 (FC-20, 10.9 to 11.5 s more) | four files of 1.5 KB, one GGUF of 112 bytes; L3's files of a few KiB and one of 2 MiB | the set 9 to 10 s (20.6 to 21.4 s with L3's case), the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
+| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN`; L3's case of R-HF-039 (FC-20, 10.9 to 11.5 s more); the dataset case of R-HF-051 (HFDS-7, 9.0 s more, up to 18 s under load) | four files of 1.5 KB, one GGUF of 112 bytes; L3's files of a few KiB and one of 2 MiB; the stub's dataset and one file of 1 KiB | the set 9 to 10 s (20.6 to 21.4 s with L3's case, 28.3 s with the dataset's), the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
 
 L3 adds R-HF-039's rows, measured: under 1 unit package second, about 20 integration seconds in two new areas and one existing, 11
 seconds in the format's own e2e set, and about 8 renders; no other format's leg gains a second.
 
-Datasets add R-HF-051's rows, estimated [I]: under 0.5 unit package seconds, about 7.5 integration seconds in the three existing areas,
-about 10 seconds in the format's own e2e set with its images unchanged, and about 6 renders; no other format's leg gains a second.
+Datasets add R-HF-051's rows, estimated [I] where no package measured them: under 0.5 unit package seconds, about 7.5 integration
+seconds in the three existing areas, 9 seconds in the format's own e2e set with its images unchanged (measured), and about 6
+renders; no other format's leg gains a second.
 
 ## Catalog coverage
 

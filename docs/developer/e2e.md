@@ -4832,8 +4832,8 @@ of `e2e.sh`). CI runs `terraform` as the job `e2e (terraform)` of Test and Relea
 The Hugging Face format ([R-HF-017](../spec/formats/huggingface.md#r-hf-017--test-suites),
 [Q-HF-14](../spec/formats/huggingface.md#q-hf-14--the-e2e-clients-are-hf-and-llamacpp)) has a set of its own, `huggingface`, with `hf` of
 `huggingface_hub` and llama.cpp's `llama-cli -hf`. Its downloads read remotes of the Hub test upstream
-[test/hfstub](../../test/hfstub); its uploads (L3) go into a local repository, read back also through a virtual one over it and a
-remote. `deploy/dev/e2e.sh` (marker `HF-5 huggingface`, switch `QUADER_E2E_HFSTUB=1` of the set) builds the stub
+[test/hfstub](../../test/hfstub), models and the dataset `t/tickets`; its uploads (L3, and one dataset) go into a local repository,
+read back also through a virtual one over it and a remote. `deploy/dev/e2e.sh` (marker `HF-5 huggingface`, switch `QUADER_E2E_HFSTUB=1` of the set) builds the stub
 (`make hf-stub-image`), loads it into kind and starts it from [deploy/dev/hfstub.yaml](../../deploy/dev/hfstub.yaml): the Hub on
 `hfstub.<ns>.svc` and the host its LFS files redirect to on `hfstub-cdn.<ns>.svc`, both on 443 with one certificate of the dev CA. The
 stub generates its models in code and no test of the set moves a branch, so the set does not meet
@@ -4842,7 +4842,7 @@ the set reaches `huggingface.co`: the remote's upstream is the stub, the clients
 and the `hf` image switches off the update check and the telemetry.
 
 Each test makes the repositories it uses and deletes them at its end; the reader's policy names them by the glob `huggingface*`, the
-writer's (read and deploy) the upload case's by `huggingface-up*`. The dev profile sets `huggingface.xet_read_threshold` to 1 MiB
+writer's (read and deploy) those of the two cases that write by `huggingface-up*`. The dev profile sets `huggingface.xet_read_threshold` to 1 MiB
 ([values-dev.yaml](../../deploy/dev/values-dev.yaml)): the one file of 2 MiB is read by Xet, every other file of the set by HTTP. Every
 command runs in a clean home with the snippets the client setup API renders for the repository (`hf.configure.env`, `hf.install`,
 `llama.cpp.configure.env`, `llama.cpp.install`), unchanged. What Quader served is read from `quader_http_requests_total` of every serving
@@ -4878,6 +4878,7 @@ constraints file, the build arguments), and `TestHuggingFaceClients` compares `h
 | `TestHuggingFaceClients` | [huggingface_clients_test.go](../../test/e2e/huggingface_clients_test.go) | each pod runs the release its pin names (`hf` with `hf_xet` importable), reaches the edge's port with the edge's certificate verified, and starts every command in a clean home |
 | `TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache` | [huggingface_downloads_test.go](../../test/e2e/huggingface_downloads_test.go) | on a private remote with the reader's token: `hf download` of the stub's `t/tiny` writes its four files into the snapshot of the commit `main` names, each with the listing's size and SHA-256 or git blob SHA-1; Quader answered the revision info, one tree page, four `HEAD` and four `GET` of `resolve`: every file by HTTP although `hf_xet` is installed (R-HF-008). One file in a home of its own: one `HEAD`, one `GET`. That file again: only its `HEAD` reaches Quader, and the stub receives no request (R-HF-006) |
 | `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual` | [huggingface_upload_test.go](../../test/e2e/huggingface_upload_test.go) | [R-HF-039](../spec/formats/huggingface.md#r-hf-039--the-test-suites-of-l3), with the writer's token, one `kubectl exec` per step: (1) `HF_HUB_DISABLE_XET=1 hf upload` creates `e2e/model` in the local repository by preupload, LFS batch, one `PUT` and the commit, and `hf download` reads both files back; (2) `hf upload` of a 2 MiB file by Xet (write token, a xorb and a shard, no LFS batch), its SHA-256 in `main`'s tree; (3) `hf upload --revision dev` creates the branch, `hf repos tag create` the tag `v1` on it, `hf download --revision v1` reads the file, `main` lacks it; (4) `hf download` of the 2 MiB file: read token, reconstruction and a xorb's range, no `GET` of `resolve`; (5) through the virtual repository, `config.json` of the local member's model and of the remote member's `t/tiny` |
+| `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne` | [huggingface_datasets_test.go](../../test/e2e/huggingface_datasets_test.go) | [R-HF-051](../spec/formats/huggingface.md#r-hf-051--the-tests-of-datasets), with the writer's token and the setup's `hf.configure.env` (no image holds the library `datasets`, [Q-HF-149](../spec/formats/huggingface.md#q-hf-149--the-e2e-set-reads-datasets-with-hf-and-hffilesystem-and-datasets-is-replayed-at-the-integration-tier)), one `kubectl exec` per step, each reaching only a dataset's routes and the shared `create_repo`: (1) `hf download --repo-type dataset t/tickets` through a private remote writes the four files into `datasets--t--tickets/snapshots/<commit of main>/` as the listing declares them, its blobs named by the ETags Quader sent (the SHA-256 or git blob SHA-1): the revision, one tree page, four `HEAD`, four `GET`; (2) again from that cache: only the revision reaches Quader, nothing the stub; (3) `--revision refs/convert/parquet`: the conversion's three files in its commit's snapshot; (4) `HfFileSystem` with the cache `none` reads four bytes, `PAR1`: the range was served, since that cache returns the answer whole; (5) `hf upload --repo-type dataset e2e/tickets` of 1 KiB into the local repository by Xet, and the commit URL it prints is a dataset's below `HF_ENDPOINT`; (6) `hf download` of that dataset through the virtual repository reads the file of that commit |
 | `TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache` | [huggingface_downloads_test.go](../../test/e2e/huggingface_downloads_test.go) | on a private remote, with the setup's `HF_TOKEN`: the reader's token in the Hub's spelling, the one form llama.cpp sends ([R-HF-009](../spec/formats/huggingface.md#r-hf-009--credentials-the-clients-and-the-upstreams)): `llama-cli -hf t/tiny-gguf` writes `tiny-Q4_K_M.gguf` (112 bytes, the listing's SHA-256) into `models--t--tiny-gguf/snapshots/<commit>/`; Quader answered `refs`, one tree page, one `HEAD` and one `GET`. The stub's GGUF is a header without tensors, so the step ends by design with exit status 1 and `failed to load model` for that file, which the test pins: a client that stopped before the download, or loaded another file, fails it |
 
 Measured locally on `linux/arm64` on 2026-12-11 (`make e2e SET=huggingface` on a fresh `make dev-up` of the worktree's own cluster, which
@@ -4891,10 +4892,16 @@ L3's case (FC-20, 2026-12-14, the same command on the worktree's own cluster): `
 runs (the three repositories, the writer and the replicas' read 1.1 s; the steps 2.3 to 2.6, 1.9 to 2.0, 2.6 to 2.8, 1.1 and 1.7 to 2.0 s),
 the set's go test 21.4 and 20.6 s, the step 3 min 3 s and 2 min 34 s with the client images built. Data: files of 0.1 to 4 KiB and one of 2 MiB, written in the pod.
 
+The dataset case (HFDS-7, 2026-12-19, the same command on the worktree's own cluster, beside other sessions' runs): `TestHuggingFace_R_HF_051_…`
+9.0 s (the three repositories, the writer and the replicas' read 1.6 s; the steps 1.0 to 1.4 s), the set's go test 28.3 s, 22.2 s before;
+two more runs at a load average of 45 to 50, in which every test of the set ran slower: the case 11.8 and 18.1 s, the set 43.8 and 47.9 s.
+Data: the stub's dataset (four files of 46 to 825 bytes, its conversion's three) and one file of 1 KiB written in the pod.
+
 What the remote does between the client and the Hub (the listing's pages, the redirects, the Xet signals, a wrong byte, a gated model) and
 what the classes local and virtual do with a commit, an upload and a name (refusals, multipart, codecs, resolution) is tested once, in
 process, at the integration tier (`huggingfaceremote`, `huggingfacelocal`, `huggingfacevirtual` under
-[test/integration](../../test/integration)); the set shows only the clients' request sequences.
+[test/integration](../../test/integration)), and so are `load_dataset`'s recorded requests; the set shows only the clients' request
+sequences.
 
 ### Running the Hugging Face clients
 

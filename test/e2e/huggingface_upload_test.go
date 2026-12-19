@@ -26,10 +26,10 @@ import (
 )
 
 const (
-	// The repositories of the upload case: the virtual one's members are the local one and a remote of the test upstream, its deployment
-	// target the local one. The writer's policy names the three by the glob huggingface-up*.
-	hfUpLocal, hfUpRemote, hfUpVirtual = "huggingface-up-local", "huggingface-up-remote", "huggingface-up"
-	// hfWriter reads and deploys on the three.
+	// hfUpKey names the upload case's repositories (newHFUpEnv). The writer's policy names every repository of a case that writes by the
+	// glob huggingface-up*.
+	hfUpKey = "huggingface-up"
+	// hfWriter reads and deploys on them.
 	hfWriter = "e2e-huggingface-writer"
 	// hfUpModel is the model hf creates by its first upload; hfUpCache is its directory in the client's cache.
 	hfUpModel = "e2e/model"
@@ -40,36 +40,42 @@ const (
 	hfBigSize = 2 << 20
 )
 
-// hfUpEnv is the upload case's installation: the writer's token and the environment of the setup snippets, per repository.
+// hfUpEnv is the installation of a case that writes: the writer's token, three repositories and the environment of the setup snippets,
+// per repository.
 type hfUpEnv struct {
 	adm   *api
 	token string
-	env   map[string]string // the snippet hf.configure.env of each repository
+	// local, remote and virtual are the repositories' keys: the virtual one's members are the local one and a remote of the test
+	// upstream, its deployment target the local one.
+	local, remote, virtual string
+	env                    map[string]string // the snippet hf.configure.env of each repository
 }
 
-func newHFUpEnv(t *testing.T) *hfUpEnv {
+// newHFUpEnv makes a case's three repositories again, the virtual one named key and its members key-local and key-remote, which go
+// with the test; key begins with hfUpKey, so the writer's policy names them.
+func newHFUpEnv(t *testing.T, key string) *hfUpEnv {
 	t.Helper()
-	e := &hfUpEnv{adm: adminAPI(t), env: map[string]string{}}
+	e := &hfUpEnv{adm: adminAPI(t), local: key + "-local", remote: key + "-remote", virtual: key, env: map[string]string{}}
 	ensureSA(t, e.adm, hfWriter)
-	ensurePolicy(t, e.adm, hfWriter, []string{"huggingface-up*"}, [2]any{"sa:" + hfWriter, []string{"read", "deploy"}})
+	ensurePolicy(t, e.adm, hfWriter, []string{hfUpKey + "*"}, [2]any{"sa:" + hfWriter, []string{"read", "deploy"}})
 	e.token = freshSAToken(t, e.adm, hfWriter, 3600, map[string]any{"inherit": true}).Token
 
-	for _, key := range []string{hfUpVirtual, hfUpLocal, hfUpRemote} {
-		deleteRepository(t, e.adm, key)
+	for _, k := range []string{e.virtual, e.local, e.remote} {
+		deleteRepository(t, e.adm, k)
 	}
-	e.create(t, map[string]any{"key": hfUpLocal, "class": "local", "format": "huggingface"})
+	e.create(t, map[string]any{"key": e.local, "class": "local", "format": "huggingface"})
 	e.create(t, map[string]any{
-		"key": hfUpRemote, "class": "remote", "format": "huggingface",
+		"key": e.remote, "class": "remote", "format": "huggingface",
 		"remote": map[string]any{"url": "https://" + hfStubHost(t) + "/"},
 	})
 	e.create(t, map[string]any{
-		"key": hfUpVirtual, "class": "virtual", "format": "huggingface",
-		"virtual": map[string]any{"members": []string{hfUpLocal, hfUpRemote}, "deployTarget": hfUpLocal},
+		"key": e.virtual, "class": "virtual", "format": "huggingface",
+		"virtual": map[string]any{"members": []string{e.local, e.remote}, "deployTarget": e.local},
 	})
+	hfReadableOnEveryReplica(t, e.token, e.local, e.remote, e.virtual)
 	fx := &hfFixture{adm: e.adm}
-	for _, key := range []string{hfUpLocal, hfUpVirtual} {
-		hfReadableOnEveryReplica(t, e.token, key)
-		e.env[key] = hfSnippets(t, fx.setupSnippets(t, key, "hf", hfUpModel), "hf.configure.env")[0]
+	for _, k := range []string{e.local, e.remote, e.virtual} {
+		e.env[k] = hfSnippets(t, fx.setupSnippets(t, k, "hf", hfUpModel), "hf.configure.env")[0]
 	}
 	return e
 }
@@ -92,9 +98,13 @@ func (e *hfUpEnv) create(t *testing.T, body map[string]any) {
 // Quader answered meanwhile. hf's own output is shown only on a failure.
 func (e *hfUpEnv) hf(t *testing.T, home, key string, extra []string, script string) (string, hfServed) {
 	t.Helper()
+	setup, ok := e.env[key]
+	if !ok {
+		t.Fatalf("%s is no repository of the case: without its setup hf would ask huggingface.co", key)
+	}
 	before := hfServedNow(t)
 	env := append([]string{"QUADER_TOKEN=" + e.token}, extra...)
-	out := hfMust(t, hfHF, home, env, "set -e\n"+e.env[key]+script)
+	out := hfMust(t, hfHF, home, env, "set -e\n"+setup+script)
 	return out, hfServedNow(t).since(t, before)
 }
 
@@ -111,7 +121,7 @@ func (e *hfUpEnv) tree(t *testing.T, rev string) map[string]string {
 			OID string `json:"oid"`
 		} `json:"lfs"`
 	}
-	newAPI(t).withToken(e.token).get(hfRepoPath(hfUpLocal)+"/api/models/"+hfUpModel+"/tree/"+rev+"?recursive=true").
+	newAPI(t).withToken(e.token).get(hfRepoPath(e.local)+"/api/models/"+hfUpModel+"/tree/"+rev+"?recursive=true").
 		want(t, "the tree of "+rev, 200).JSON(t, &entries)
 	out := map[string]string{}
 	for _, f := range entries {
@@ -153,7 +163,7 @@ func hfBlob(n int, seed byte) []byte {
 // e2e, set huggingface: seven hf commands in five `kubectl exec`; files of 0.2 to 4 KiB and one of 2 MiB.
 func TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual(t *testing.T) {
 	start := time.Now()
-	e := newHFUpEnv(t)
+	e := newHFUpEnv(t, hfUpKey)
 	t.Logf("huggingface: the upload case's repositories and token took %s", time.Since(start).Round(100*time.Millisecond))
 
 	config := []byte(`{"architectures": ["E2EModel"], "hidden_size": 8, "model_type": "e2e"}` + "\n")
@@ -173,7 +183,7 @@ func TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual(t
 		script := hfWrite("m/config.json", config) + hfWrite("m/weights.bin", weights) +
 			"HF_HUB_DISABLE_XET=1 hf upload " + hfUpModel + " m . --commit-message 'by LFS' >hf.log 2>&1 || { cat hf.log; exit 1; }\n" +
 			"hf download " + hfUpModel + " >>hf.log 2>&1 || { cat hf.log; exit 1; }\n" + hfFilesScript(hfUpCache)
-		out, served := e.hf(t, home, hfUpLocal, nil, script)
+		out, served := e.hf(t, home, e.local, nil, script)
 		t.Logf("hf upload and download by LFS: %s", served)
 		got := hfFiles(t, out)
 		if len(got) != 2 || !bytes.Equal(nameOf(got, "config.json"), config) || !bytes.Equal(nameOf(got, "weights.bin"), weights) {
@@ -200,7 +210,7 @@ func TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual(t
 			"    x = (x * 1664525 + 1013904223) & 0xffffffff\n    b[i] = x >> 24\nb[0] = 0\nopen('" + hfBigFile + "', 'wb').write(b)\nEOF\n" +
 			"sha256sum " + hfBigFile + "\n" +
 			"hf upload " + hfUpModel + " " + hfBigFile + " " + hfBigFile + " --commit-message 'by Xet' >hf.log 2>&1 || { cat hf.log; exit 1; }\n"
-		out, served := e.hf(t, home, hfUpLocal, nil, script)
+		out, served := e.hf(t, home, e.local, nil, script)
 		t.Logf("hf upload by Xet: %s", served)
 		bigSHA = sha256Hex(hfBlob(hfBigSize, 39))
 		if !strings.Contains(out, bigSHA+"  "+hfBigFile) {
@@ -223,7 +233,7 @@ func TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual(t
 			"hf upload " + hfUpModel + " notes.txt notes.txt --revision dev --commit-message 'on dev' >hf.log 2>&1 || { cat hf.log; exit 1; }\n" +
 			"hf repos tag create " + hfUpModel + " v1 --revision dev >>hf.log 2>&1 || { cat hf.log; exit 1; }\n" +
 			"rm -rf .cache\nhf download " + hfUpModel + " notes.txt --revision v1 >>hf.log 2>&1 || { cat hf.log; exit 1; }\n" + hfFilesScript(hfUpCache)
-		out, served := e.hf(t, home, hfUpLocal, nil, script)
+		out, served := e.hf(t, home, e.local, nil, script)
 		t.Logf("hf upload --revision dev, tag, download by the tag: %s", served)
 		if got := hfFiles(t, out); len(got) != 1 || !bytes.Equal(nameOf(got, "notes.txt"), notes) {
 			t.Errorf("hf read %v by the tag v1, want notes.txt as uploaded", slices.Sorted(maps.Keys(got)))
@@ -243,7 +253,7 @@ func TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual(t
 		if bigSHA == "" {
 			t.Fatal("the upload by Xet did not finish")
 		}
-		out, served := e.hf(t, "", hfUpLocal, nil, "hf download "+hfUpModel+" "+hfBigFile+" >hf.log 2>&1 || { cat hf.log; exit 1; }\n"+
+		out, served := e.hf(t, "", e.local, nil, "hf download "+hfUpModel+" "+hfBigFile+" >hf.log 2>&1 || { cat hf.log; exit 1; }\n"+
 			"cd "+hfUpCache+" && sha256sum */"+hfBigFile+"\n")
 		t.Logf("hf download by Xet: %s", served)
 		if !strings.Contains(out, bigSHA+"  ") {
@@ -258,8 +268,8 @@ func TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual(t
 	})
 
 	t.Run("R-HF-035 hf downloads through a virtual repository its local member's model and its remote member's", func(t *testing.T) {
-		tiny := hfModel(t, hfstub.ModelTiny)
-		out, served := e.hf(t, "", hfUpVirtual, nil, "hf download "+hfUpModel+" config.json >hf.log 2>&1 || { cat hf.log; exit 1; }\n"+
+		tiny := hfCommit(t, hfstub.ModelTiny, hfstub.DefaultBranch)
+		out, served := e.hf(t, "", e.virtual, nil, "hf download "+hfUpModel+" config.json >hf.log 2>&1 || { cat hf.log; exit 1; }\n"+
 			"hf download "+hfstub.ModelTiny+" config.json >>hf.log 2>&1 || { cat hf.log; exit 1; }\n"+
 			hfFilesScript(`"$HOME/.cache/huggingface/hub"`))
 		t.Logf("hf download through the virtual repository: %s", served)

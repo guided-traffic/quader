@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/hfstub"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 const (
@@ -87,24 +88,39 @@ func hfStub(t testing.TB) *stubControl {
 	return hfStubVal
 }
 
-// hfModel is a model of the test upstream as it stands: the commit its branch main names, with the files the listing declares.
-func hfModel(t testing.TB, id string) hfstub.Commit {
+// hfStubAsked is how many requests the test upstream counted since its last reset.
+func hfStubAsked(t testing.TB) int {
+	t.Helper()
+	var c stubkit.Counts
+	if err := json.Unmarshal(hfStub(t).send(t, http.MethodGet, "/-/stub/counts", nil), &c); err != nil {
+		t.Fatal(err)
+	}
+	return c.Total()
+}
+
+// hfCommit is a model or a dataset of the test upstream as it stands, by its package name (t/tiny, datasets/t/tickets): the commit a
+// branch or a convert ref names (main, refs/convert/parquet), with the files the listing declares.
+func hfCommit(t testing.TB, pkg, rev string) hfstub.Commit {
 	t.Helper()
 	var models []hfstub.ModelState
 	if err := json.Unmarshal(hfStub(t).send(t, http.MethodGet, "/-/stub/models", nil), &models); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range models {
-		if m.ID != id {
+		if m.ID != pkg {
 			continue
 		}
+		sha, ok := m.Branches[rev]
+		if !ok {
+			sha = m.Converts[rev]
+		}
 		for _, c := range m.Commits {
-			if c.SHA == m.Branches[hfstub.DefaultBranch] {
+			if c.SHA == sha {
 				return c
 			}
 		}
 	}
-	t.Fatalf("the test upstream has no model %s with a commit on %s", id, hfstub.DefaultBranch)
+	t.Fatalf("the test upstream has no %s with a commit named %s", pkg, rev)
 	return hfstub.Commit{}
 }
 
@@ -125,25 +141,27 @@ func (fx *hfFixture) remoteRepo(t *testing.T, key string) {
 	hfReadableOnEveryReplica(t, fx.token, key)
 }
 
-// hfReadableOnEveryReplica waits until each packages replica lets the token read a new repository (the bound of R-AUTHZ-028 plus one
-// second for the poll and the request): whoami-v2 answers 200, a route that asks the upstream nothing.
-func hfReadableOnEveryReplica(t testing.TB, token, key string) {
+// hfReadableOnEveryReplica waits until each packages replica lets the token read each new repository (the bound of R-AUTHZ-028 plus
+// one second for the poll and the request): whoami-v2 answers 200, a route that asks the upstream nothing.
+func hfReadableOnEveryReplica(t testing.TB, token string, keys ...string) {
 	t.Helper()
 	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	const within = 10 * time.Second
 	for i, addr := range addrs {
 		a := apiAtPod(t, addr, token)
-		start := time.Now()
-		for {
-			r := a.getOverForward(hfRepoPath(key) + "/api/whoami-v2")
-			if r.Status == 200 {
-				break
+		for _, key := range keys {
+			start := time.Now()
+			for {
+				r := a.getOverForward(hfRepoPath(key) + "/api/whoami-v2")
+				if r.Status == 200 {
+					break
+				}
+				if time.Since(start) > within {
+					t.Fatalf("replica %d: repository %s answered %s after its creation, want 200 within %s (R-AUTHZ-028)", i, key, r, within)
+				}
+				time.Sleep(100 * time.Millisecond)
 			}
-			if time.Since(start) > within {
-				t.Fatalf("replica %d: repository %s answered %s after its creation, want 200 within %s (R-AUTHZ-028)", i, key, r, within)
-			}
-			time.Sleep(100 * time.Millisecond)
 		}
 	}
 }

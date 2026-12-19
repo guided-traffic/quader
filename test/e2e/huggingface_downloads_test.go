@@ -10,7 +10,6 @@ package e2e
 // the serving replicas: the routes are the format's (internal/formats/huggingface).
 
 import (
-	"encoding/json"
 	"maps"
 	"net/http"
 	"slices"
@@ -20,7 +19,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/huggingface"
 	"github.com/guided-traffic/quader/test/hfstub"
-	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 const (
@@ -44,7 +42,7 @@ const (
 func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *testing.T) {
 	fx := hfFx(t)
 	fx.remoteRepo(t, hfRemoteRepo)
-	model := hfModel(t, hfstub.ModelTiny)
+	model := hfCommit(t, hfstub.ModelTiny, hfstub.DefaultBranch)
 	steps := hfSnippets(t, fx.setupSnippets(t, hfRemoteRepo, "hf", hfstub.ModelTiny), "hf.configure.env", "hf.install")
 	env, install := steps[0], steps[1]
 	if !strings.Contains(env, "HF_ENDPOINT=") || !strings.Contains(env, "HF_TOKEN=") {
@@ -106,18 +104,13 @@ func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *t
 	})
 
 	t.Run("R-HF-006 hf takes the file again from its cache, and only its HEAD reaches Quader", func(t *testing.T) {
-		stub := hfStub(t)
-		stub.send(t, http.MethodPost, "/-/stub/reset", nil)
+		hfStub(t).send(t, http.MethodPost, "/-/stub/reset", nil)
 		files, served := download(t, home, one)
 		same(t, files, "config.json")
 		if want := (hfServed{hfFileHEAD: 1}); served.String() != want.String() {
 			t.Errorf("the second download of one file reached Quader as %s, want %s: the client's cache answers the file", served, want)
 		}
-		var c stubkit.Counts
-		if err := json.Unmarshal(stub.send(t, http.MethodGet, "/-/stub/counts", nil), &c); err != nil {
-			t.Fatal(err)
-		}
-		if n := c.Total(); n != 0 {
+		if n := hfStubAsked(t); n != 0 {
 			t.Errorf("the second download sent %d requests to the upstream, want none: the HEAD is answered from the stored listing (R-HF-006)", n)
 		}
 	})
@@ -135,7 +128,7 @@ func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *t
 func TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache(t *testing.T) {
 	fx := hfFx(t)
 	fx.remoteRepo(t, hfLlamaCppRepo)
-	model := hfModel(t, hfstub.ModelGGUF)
+	model := hfCommit(t, hfstub.ModelGGUF, hfstub.DefaultBranch)
 	snippets := fx.setupSnippets(t, hfLlamaCppRepo, "llama.cpp", hfstub.ModelGGUF)
 	steps := hfSnippets(t, snippets, "llama.cpp.configure.env", "llama.cpp.install")
 	if !strings.Contains(steps[0], "MODEL_ENDPOINT=") || !strings.Contains(steps[0], "HF_TOKEN=") {

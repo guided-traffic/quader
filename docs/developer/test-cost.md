@@ -2968,3 +2968,18 @@ Ansible Galaxy source without its row is refused without a promise (formats/npm.
 
 No integration case: each hop is shown at the unit tier, and `*jobs.Queue` is held to the queue the ports need at compile time. With 25
 formats the cost stays each format's own.
+
+## 63. What the Hugging Face datasets' client case adds (HFDS-7, 2026-12-19)
+
+`hf` and `HfFileSystem` read the test upstream's dataset through a remote, and `hf` uploads a dataset into a local repository and reads it
+through a virtual one. Measured on the development machine (`make e2e SET=huggingface` on a fresh `make dev-up` of the worktree's own
+cluster, `linux/arm64` in kind, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| e2e, set `huggingface` | `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne`: six steps of one `kubectl exec` each, three repositories, the writer | the test 9.0 s (setup 1.6 s, the steps 1.0 to 1.4 s), the set's go test 28.3 s, 22.2 s before; two more runs at a load average of 45 to 50, in which every test of the set ran slower: the test 11.8 and 18.1 s, the set 43.8 and 47.9 s [V] | the stub's dataset of four files of 46 to 825 bytes and its conversion's three; one file of 1 KiB written in the pod | `e2e (huggingface)` and the nightly's `format-huggingface`: about 9 s, under load up to 18 s [V locally]; no other leg |
+| Client images | unchanged: `hf` brings `HfFileSystem` and fsspec; no image gains `datasets` (Q-HF-149) | — | 222 MB | nothing |
+
+The plan estimated about 10 s. The L3 case makes its three repositories through the same helper, which now waits for the replicas once
+for the three and also reads the remote's setup: 10.8 s, 11.9 s before [V], inside the noise. With 25 formats the cost stays
+the format's own: one test in its own set, started only by its own files and in the nightly.
