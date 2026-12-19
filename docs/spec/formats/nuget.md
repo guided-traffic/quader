@@ -8548,10 +8548,12 @@ installed with `Install-PSResource` from a v2 feed, nuget.org's as well.
 
 Stage: the search of a remote of a v2 upstream (R-NUGET-045, Q-NUGET-240). Subject: a client that names a `$top` larger than 8 of the
 upstream's pages and pages by `$skip` + `$top`, as PSResourceGet does with 6,000: the entries between the 8th upstream page and the
-next `$skip` are not shown. A client without `$top` follows the next link and misses nothing. Not measured: the page size of the
-galleries' `Search()` (their `FindPackagesById` answers 100 and 40 a page [V-live]). Live from NV2-5 on; real for a search whose
-answer holds more than 8 of the upstream's pages, a name pattern or a tag of the PowerShell Gallery with many modules; installing by
-name is not affected.
+next `$skip` are not shown. A client without `$top` follows the next link and misses nothing. Measured on 2026-12-19 with one request
+each, PSResourceGet's query with `$top=6000` [V-live]: the PowerShell Gallery answered `searchTerm='az'` with all 1,725 entries in one
+page (11.9 MB, `m:count` 1725), so its search stays far below the bound; Chocolatey's community repository answered `searchTerm='git'`
+with 40 entries and a `$skiptoken` next link, so a page of a Chocolatey remote holds at most 320 entries. The Chocolatey CLI asks
+`$top=30` [V-run] and is not affected. Live from NV2-5 on; real for PSResourceGet against a remote of Chocolatey's repository, or of
+another upstream that pages its search, whose answer holds more than 320 entries; installing by name is not affected.
 
 ### H-4266 · A guarded lookup of a v2 ID whose feed the remote holds in part answers nothing held
 
