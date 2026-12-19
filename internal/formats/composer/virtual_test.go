@@ -156,6 +156,7 @@ func mergeFixture() *formattest.MergeFixture {
 					{Member: vRemote, Tier: formats.TierRemote, Position: 1, Doc: upstreamDoc("", "1.1.0", "7.3.1")},
 				},
 				Sources: []string{vLocal.Name.String(), vRemote.Name.String()},
+				Hidden:  "7.3.1",
 			},
 			{
 				Name: "two remote members", Path: path,
