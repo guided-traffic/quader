@@ -135,7 +135,8 @@ flowchart LR
   rq["GET versions, names<br/>specs files"] --> hb["handlers_built.go<br/>builtAccess, currentBuild"]
   hb -- "fingerprint differs" --> rb["RequestBuild<br/>the job on index:&lt;id&gt;"]
   rb --> job["build.go RunIndex<br/>members' states, cursors"]
-  job --> ap["a line appended per changed name<br/>anew on the month's first run"]
+  rx["POST …/reindex<br/>Reindex: whole"] --> job
+  job --> ap["a line appended per changed name<br/>anew on the month's first run or a reindex"]
   ap --> tb[("rubygems_builds<br/>rubygems_build_files")]
   tb --> hb
   hb -- "a filtered caller<br/>or an exposure" --> fs["serveBuiltFiltered<br/>from the state, no validators"]
@@ -147,9 +148,9 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [virtual.go](../../internal/formats/rubygems/virtual.go) | The class's facts and adapter (the core merges no path); `owner`, the first member of the plan whose `info/<name>` answers the caller, which serves the info, the `.rz` and the `.gem` (Q-GEMS-54); `writeTarget`, the push's and the yank's deploy target |
-| [build.go](../../internal/formats/rubygems/build.go) | The job's run (R-GEMS-020): the members a build reads, their states and the fingerprint, each changed name's member and served lines under its rules and claims, the remote members' tails from their cursors, the appended `versions` line, the month's rewrite, `names`, the specs files and the `state` file |
+| [build.go](../../internal/formats/rubygems/build.go) | The job's run (R-GEMS-020): the members a build reads, their states and the fingerprint, each changed name's member and served lines under its rules and claims, the remote members' tails from their cursors, the appended `versions` line, the month's rewrite and a reindex's (`whole`), `names`, the specs files and the `state` file |
 | [handlers_built.go](../../internal/formats/rubygems/handlers_built.go) | The stored build served with `ETag`, `Repr-Digest` and `Range`; the build asked for where the members changed (Q-GEMS-53); the first request's wait of 8 s and its `503`, a failed build's `503`; a filtered caller's and an exposure's `versions` and `names` read from the `state`, the specs files `404` (Q-GEMS-52) |
-| [formatdata/rubygems/build.go](../../internal/formatdata/rubygems/build.go) | The build's rows and blobs over [rubygems_build.sql](../../internal/meta/postgres/queries/rubygems_build.sql); the job kind, its queue and dedup key; a blob read whole or by range |
+| [formatdata/rubygems/build.go](../../internal/formatdata/rubygems/build.go) | The build's rows and blobs over [rubygems_build.sql](../../internal/meta/postgres/queries/rubygems_build.sql); the job kind on the shared frame of [indexjob](../../internal/formatdata/indexjob/frame.go); the reindex of R-REPO-016 (`Reindex`, `KeepsIndex`: a virtual repository and a remote with rules, Q-REPO-681); a blob read whole or by range |
 | [wire_rubygems_index.go](../../internal/app/wire_rubygems_index.go) | The job's handler, the repository and its members from the routing with each member's claims, the interval `rubygems.virtual_index_interval` |
 
 The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migrations/00317_rubygems_builds.sql) holds two tables:

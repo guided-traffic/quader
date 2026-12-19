@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // Jobs enqueues a job in the caller's transaction; *jobs.Queue implements it.
@@ -54,9 +55,12 @@ func (s *Store) EnqueueVirtualBuilds(ctx context.Context, tx meta.Tx, memberID i
 // ReindexKind is the kind of the job of every build of a Debian repository's index, the automatic ones and the reindex (R-REPO-016, Q-NUGET-183). It implements api/v1.Reindexer.
 func (s *Store) ReindexKind() string { return IndexJobKind }
 
-// IndexesVirtual reports that a virtual Debian repository keeps a job-built index of its own, its merged and signed suites (R-DEB-026),
-// which its reindex merges again (R-REPO-016, Q-REPO-603). It implements api/v1.VirtualIndexer.
-func (s *Store) IndexesVirtual() bool { return true }
+// KeepsIndex reports that a local and a virtual Debian repository keep a job-built index of their own, the virtual one its merged and
+// signed suites (R-DEB-026), which their reindex builds again; a remote serves the upstream's (R-REPO-016, Q-REPO-603, Q-REPO-681). It
+// implements api/v1.OwnIndexer.
+func (s *Store) KeepsIndex(r *repository.Repository) bool {
+	return r.Class == repository.Local || r.Class == repository.Virtual
+}
 
 // Reindex enqueues the full build the reindex endpoint asks for on the shared frame (indexjob.Reindex, R-REPO-016, Q-ARCH-384), in the
 // caller's transaction.

@@ -6,18 +6,19 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The built index of a virtual repository and of a remote with delivery rules (formats/rubygems.md R-GEMS-020): the rows of
@@ -31,25 +32,16 @@ func init() {
 	tables.Register("rubygems_build_files", tables.Transient, tables.Options{})
 }
 
-// IndexJobKind is the kind of the job that builds a repository's index (queue index, coalesce, key "index:<repository id>").
+// IndexJobKind is the kind of every job of a repository's built index (queue index, coalesce, key "index:<repository id>", the key
+// R-REPO-016 uses for a reindex): the build a request asks for, which reads what each member appended, and the reindex, which rewrites the
+// build whole. Its arguments are indexjob.Args: Full (implied by Reindex) asks for the whole rewrite.
 const IndexJobKind = "rubygems-index"
 
-// IndexDedupKey is the dedup key of a repository's index job: "index:<repository id>".
-func IndexDedupKey(repoID int64) string { return "index:" + strconv.FormatInt(repoID, 10) }
+// IndexJobSpec is the kind's registration on the shared frame (indexjob.KindSpec); handler is the composition root's.
+func IndexJobSpec(handler jobs.Handler) jobs.KindSpec { return indexjob.KindSpec(handler) }
 
-// indexTimeout bounds one attempt: a build reads what the members appended and writes the files once, holding no transaction meanwhile;
-// the bound only stops a run that hangs.
-const indexTimeout = 30 * time.Minute
-
-// IndexJobSpec is the kind's registration; handler is the composition root's.
-func IndexJobSpec(handler jobs.Handler) jobs.KindSpec {
-	return jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: indexTimeout, Handler: handler}
-}
-
-// Jobs enqueues a job in the caller's transaction; *jobs.Queue implements it.
-type Jobs interface {
-	Enqueue(ctx context.Context, tx meta.Tx, e jobs.EnqueueSpec) (jobs.Result, error)
-}
+// Jobs enqueues a job in the caller's transaction and finds the one that runs under a key; *jobs.Queue implements it.
+type Jobs interface{ indexjob.Queue }
 
 // BuildBlobs stores a build's files; *blob.Store implements it.
 type BuildBlobs interface {
@@ -164,8 +156,8 @@ func (s *Store) FailBuild(ctx context.Context, repoID int64, fingerprint, reason
 }
 
 // RequestBuild implements the port: the job of the repository is enqueued, after the delay that keeps rubygems.virtual_index_interval
-// since its last build. A job that waits under the key moves to the earlier run time; a running one is not touched, and the new job waits
-// behind it. Without a queue it does nothing.
+// since its last build. A job that waits under the key moves to the earlier run time and keeps its arguments, a reindex's too; a running
+// one is not touched, and the new job waits behind it. Without a queue it does nothing.
 func (s *Store) RequestBuild(ctx context.Context, repoID int64) error {
 	if s.b.Jobs == nil {
 		return nil
@@ -179,12 +171,29 @@ func (s *Store) RequestBuild(ctx context.Context, repoID int64) error {
 		if err != nil {
 			return err
 		}
-		_, err = s.b.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
-			Kind: IndexJobKind, DedupKey: IndexDedupKey(repoID), Args: struct{}{}, Delay: time.Duration(delay) * time.Microsecond,
-			TargetKind: "repository", TargetKey: strconv.FormatInt(repoID, 10),
-		})
+		_, err = s.b.Jobs.Enqueue(ctx, tx, indexjob.Spec(IndexJobKind, repoID, time.Duration(delay)*time.Microsecond, indexjob.Args{}, nil, ""))
 		return err
 	})
+}
+
+// ReindexKind is the kind of every job of a RubyGems repository's built index, the requested builds and the reindex (R-REPO-016). It
+// implements api/v1.Reindexer.
+func (s *Store) ReindexKind() string { return IndexJobKind }
+
+// KeepsIndex reports that a virtual RubyGems repository and a remote with delivery rules keep a built index of their own (R-GEMS-020),
+// which their reindex rewrites whole (R-REPO-016, Q-REPO-681). A local repository's index is rendered from its rows at each request
+// (R-GEMS-005) and a remote without rules serves its stored upstream index: neither has a reindex. It implements api/v1.OwnIndexer.
+func (s *Store) KeepsIndex(r *repository.Repository) bool {
+	return r.Class == repository.Virtual || (r.Class == repository.Remote && r.Delivery() != nil)
+}
+
+// Reindex enqueues the whole rewrite of the build the reindex endpoint asks for on the shared frame (indexjob.Reindex, R-REPO-016,
+// Q-ARCH-384), in the caller's transaction: a build that waits is upgraded to it and moved to now.
+func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string) (job jobs.Job, conflict bool, err error) {
+	if s.b.Jobs == nil {
+		return jobs.Job{}, false, errs.E(errs.Unavailable, errs.CodeUnavailable, "The reindex of a RubyGems repository is not available on this replica.")
+	}
+	return indexjob.Reindex(ctx, tx, s.b.Jobs, IndexJobKind, repoID, by)
 }
 
 // ClaimsFingerprint implements the port.

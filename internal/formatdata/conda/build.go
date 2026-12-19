@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The built classic index (formats/conda.md R-CONDA-018): the rows of conda_builds (migration 00305), the blobs they name, and the job
@@ -223,9 +224,12 @@ func (s *Store) ClaimsFingerprint(ctx context.Context) (string, error) {
 // api/v1.Reindexer.
 func (s *Store) ReindexKind() string { return IndexJobKind }
 
-// IndexesVirtual reports that a virtual Conda repository keeps a job-built index of its own, its classic index (R-CONDA-018), which its
-// reindex builds again (R-REPO-016). It implements api/v1.VirtualIndexer.
-func (s *Store) IndexesVirtual() bool { return true }
+// KeepsIndex reports that a local Conda repository keeps its shards and a virtual one its built classic index (R-CONDA-018), which their
+// reindex builds again (R-REPO-016, Q-REPO-668, Q-REPO-681); a remote's build under delivery rules follows its upstream by itself. It
+// implements api/v1.OwnIndexer.
+func (s *Store) KeepsIndex(r *repository.Repository) bool {
+	return r.Class == repository.Local || r.Class == repository.Virtual
+}
 
 // Reindex enqueues the reindex the endpoint asks for (R-REPO-016, Q-ARCH-384), in the caller's transaction: a waiting job is upgraded to
 // the reindex and moved to now, and the job it returns is that one; a reindex that meets a reindex that waits or runs enqueues nothing and

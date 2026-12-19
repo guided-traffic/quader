@@ -750,7 +750,9 @@ Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubyge
 [wire_rubygems_index.go](../../../internal/app/wire_rubygems_index.go); the build served,
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go); the key `rubygems.virtual_index_interval`,
 [config/rubygems.go](../../../internal/config/rubygems.go); unit `TestR_GEMS_020_*` (`rubygems`, `config`), integration `rubygemsvirtual`
-`TestR_GEMS_020_TheVirtualIndex`.
+`TestR_GEMS_020_TheVirtualIndex`. The reindex (GEMS-REINDEX): `KeepsIndex` and `Reindex` of
+[formatdata/rubygems/build.go](../../../internal/formatdata/rubygems/build.go), `RunIndex`'s `whole`; unit
+`TestR_GEMS_020_AReindexRewritesTheBuildWhole`, `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`.
 
 `versions`, `names` and the three specs files of a virtual repository, and of a remote repository with delivery rules, are built by a job
 (an endpoint's exposure filters the build while it is sent, Q-GEMS-52), as a Conda virtual's classic index is (R-CONDA-018; Q-GEMS-24): the files are the size of the upstream's
@@ -770,6 +772,11 @@ Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubyge
 - **MD5s.** A name served from a local member carries the local's info MD5; from a remote member the upstream's MD5 when the remote serves
   its stored info unchanged, and `00000000000000000000000000000000` when the remote appends held lines or a rule removes lines, an MD5 no
   file has, so Bundler revalidates that `info` on every run and gets `304` [V-doc].
+- **A reindex** (`POST …/reindex`, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016,
+  [Q-REPO-681](../repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)) of a
+  virtual repository or a remote with rules answers `202` with the job `rubygems-index` and writes the build anew, current or not: every
+  name from its first member, each remote member read whole and its cursor set anew, `versions` with the run's `created_at`, as the
+  month's first run does. A waiting build is upgraded to it. A local repository answers `405`, a remote without rules `400`.
 - **Before the first build** a request waits up to 8 s, below Bundler's 10 s timeout [V-doc], then answers `503` with `Retry-After` and
   the sentence "The index of <repo> is being built; try again in a minute." (H-4231). Afterwards a request is served the last build while
   the next runs. Without a build, a build that failed for the same state answers `503` at once with "The index of <repo> could not be
@@ -798,7 +805,8 @@ Acceptance criteria:
   the first request's `503` after its wait and a failed build's `503` at once.
 - Integration (`rubygemsvirtual`): the first request is served the build; a push to the local member appends one line within the
   interval; a Bundler-shaped `Range` request returns only that line and its digest checks; a filtered caller's `versions` without the
-  hidden name.
+  hidden name; a reindex answers `202` and the next `versions` is written anew, without the lines of a yanked gem.
+- Unit (`rubygems`): a reindex's run writes the build anew where a run of the same state does nothing.
 
 ### R-GEMS-021 · Virtual: push and yank go to the deploy target
 Priority: **P2** · Covers: PKG-GEMS-006, PKG-GEMS-008, PKG-GEMS-016

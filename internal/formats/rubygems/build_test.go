@@ -92,7 +92,13 @@ func (fx *buildFixture) upstream(body string) { fx.t.storeDocument(brID, pathVer
 // run is one run of the job; the build's interval is no bound here.
 func (fx *buildFixture) run() rows.Build {
 	fx.tb.Helper()
-	if err := RunIndex(context.Background(), fx.t, fx, bvID, 0, fx.now); err != nil {
+	return fx.runAs(false, 0)
+}
+
+// runAs is one run of the job with a reindex's whole and the interval.
+func (fx *buildFixture) runAs(whole bool, interval time.Duration) rows.Build {
+	fx.tb.Helper()
+	if err := RunIndex(context.Background(), fx.t, fx, bvID, whole, interval, fx.now); err != nil {
 		fx.tb.Fatalf("run: %v", err)
 	}
 	b, found, err := fx.t.Build(context.Background(), bvID)
@@ -228,5 +234,43 @@ func TestR_GEMS_020_ANameWhoseServedInfoDiffersCarriesTheZeroMD5(t *testing.T) {
 	want := "---\nrack 3.0.0 " + upMD5 + "\nrails 7.0.0 " + zeroMD5 + "\nsinatra 4.0.0 " + zeroMD5 + "\n"
 	if got := fx.file(b, rows.BuildVersions); !strings.HasSuffix(got, want) {
 		t.Errorf("versions:\n%s\nwant the lines\n%s", got, want)
+	}
+}
+
+// TestR_GEMS_020_AReindexRewritesTheBuildWhole: a reindex's run (R-REPO-016) writes the build anew mid-month, where a run of the same
+// state does nothing and one within the interval only asks again: versions with the run's time and one line per name served now, so a name
+// whose versions the remote's upstream removed is gone instead of listed and removed again; the remote's cursor set anew at the end of
+// its whole file. Unit, over the twin, a versions file of a few hundred bytes; milliseconds.
+func TestR_GEMS_020_AReindexRewritesTheBuildWhole(t *testing.T) {
+	fx := newBuildFixture(t, nil)
+	fx.publish("acme", "1.0.0")
+	up := upHeader + "rack 3.0.0 " + upMD5 + "\nrails 8.0.0 " + upMD5 + "\n"
+	fx.upstream(up)
+	fx.run()
+	fx.now = fx.now.Add(time.Hour)
+	up += "rails -8.0.0 " + upMD5 + "\n"
+	fx.upstream(up)
+	appended := fx.run()
+	if got := fx.file(appended, rows.BuildVersions); !strings.HasSuffix(got, "rails 8.0.0 "+upMD5+"\nrails -8.0.0 "+zeroMD5+"\n") {
+		t.Fatalf("the run before the reindex did not append the removal:\n%s", got)
+	}
+
+	fx.now = fx.now.Add(time.Minute)
+	if again := fx.runAs(false, time.Hour); again.Files[rows.BuildVersions] != appended.Files[rows.BuildVersions] {
+		t.Fatalf("a run of the same state within the interval changed versions")
+	}
+	b := fx.runAs(true, time.Hour)
+	want := "created_at: 2026-12-10T13:01:00Z\n---\nacme 1.0.0 " + fx.md5("acme") + "\nrack 3.0.0 " + upMD5 + "\n"
+	if got := fx.file(b, rows.BuildVersions); got != want {
+		t.Errorf("the reindex's versions:\n%s\nwant:\n%s", got, want)
+	}
+	if got := fx.file(b, rows.BuildNames); got != "---\nacme\nrack\n" {
+		t.Errorf("the reindex's names %q", got)
+	}
+	if len(b.Cursors) != 1 || b.Cursors[0].Member != brID || b.Cursors[0].Offset != int64(len(up)) || !b.CreatedAt.Equal(fx.now) {
+		t.Errorf("the reindex's cursors %+v and time %v, want the remote's at %d and %v", b.Cursors, b.CreatedAt, len(up), fx.now)
+	}
+	if fx.now = fx.now.Add(time.Minute); fx.run().Files[rows.BuildVersions] != b.Files[rows.BuildVersions] {
+		t.Errorf("the run after the reindex changed versions, which nothing changed")
 	}
 }

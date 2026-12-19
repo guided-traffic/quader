@@ -168,7 +168,7 @@ The management operations of the format, below `/api/v1/projects/{projectKey}/re
 [reindex.go](../../internal/api/v1/reindex.go)); the signing keys are the shared `signing-keys` operations of every format that declares keys
 ([signing_keys.go](../../internal/api/v1/signing_keys.go), [repokeys.md](repokeys.md)). A remote repository answers the key
 operations and the reindex with `400 not_applicable`; a virtual repository has keys, an index state and a reindex (which
-merges the members again, the one virtual reindex of any format: `VirtualIndexer`); a package moves between suites in the local member that holds it:
+merges the members again: `OwnIndexer`, Q-REPO-681); a package moves between suites in the local member that holds it:
 
 | Request | Permission | Answer |
 |---|---|---|

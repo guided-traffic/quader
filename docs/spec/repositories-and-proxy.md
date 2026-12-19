@@ -1112,10 +1112,11 @@ Priority: **P1** · Covers: REPO-009, API-041, OPS-070
 |---|---|
 | Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex`, no body (`{}` is taken as none) |
 | Success | 202 with a job reference |
-| Errors | 400 `not_applicable` for a remote repository and for a virtual one other than Debian's and Conda's; 400 `malformed_request` at the member's pointer for a body that asks for anything, such as `{"dryRun": true}` ([api-and-ui.md](api-and-ui.md) [Q-API-580](api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)); 404; 405 `not_applicable` for a format without a reindex; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
+| Errors | 400 `not_applicable` for a remote or a virtual repository without an index of its own (the table below); 400 `malformed_request` at the member's pointer for a body that asks for anything, such as `{"dryRun": true}` ([api-and-ui.md](api-and-ui.md) [Q-API-580](api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)); 404; 405 `not_applicable` for a format without a reindex; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
 | Permission | `manage` on the repository (an administrator's `content:bypass` holds it everywhere) |
 
-What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed)):
+What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed)); which
+repositories keep an index of their own is the format's to say ([Q-REPO-681](#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)):
 
 | Repository | Answer | What the job rebuilds |
 |---|---|---|
@@ -1126,9 +1127,10 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
 | local or virtual Debian (`deb-index`, the kind of every index build) | 202 | every suite, from the rows; a virtual repository merges its members again ([formats/debian.md](formats/debian.md) R-DEB-026) |
 | local Conda (`conda-index`) | 202 | writes every name's shard again from the rows, under a new revision ([formats/conda.md](formats/conda.md) R-CONDA-018, [Q-REPO-668](#q-repo-668--a-conda-repository-is-reindexed-by-the-job-that-builds-its-classic-index)) |
 | virtual Conda (`conda-index`, the kind of every build of its classic index) | 202 | every subdir it holds a build of, from its members' stored indexes (R-CONDA-018) |
-| any remote | 400 | nothing: its index is the upstream's; a Conda remote with delivery rules builds its classic index by itself (R-CONDA-018) |
+| virtual RubyGems, or a RubyGems remote with delivery rules (`rubygems-index`, the kind of every build) | 202 | the build written anew: every name from its first member, each remote member read whole and its cursor set anew, `versions` with a new `created_at` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-020) |
+| any other remote | 400 | nothing: its index is the upstream's; a Conda remote with delivery rules builds its classic index by itself (R-CONDA-018) |
 | a virtual one of another format | 400 | nothing: it merges its members at each request (R-REPO-020) |
-| a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012), a local RubyGems repository's compact and classic index among them ([formats/rubygems.md](formats/rubygems.md) R-GEMS-005, R-GEMS-006) |
+| a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012), a local RubyGems repository's compact and classic index among them (R-GEMS-005, R-GEMS-006) |
 
 - npm and NuGet metadata is rendered per request from package rows ([architecture.md](architecture.md) R-ARCH-012), so a reindex
   rebuilds those rows from the repository's items and the next request renders from them. Neither creates rows for items without one.
@@ -1137,7 +1139,7 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
   were dropped when it was merged here: a reindex steps through the repository with a checkpoint and is cheap enough to run whole, the
   formats that store files already reread them (R-OPS-022's `deep`), and a dry run would do the same work as the run.
 - A reindex is a job of [architecture.md](architecture.md) R-ARCH-016 on the key `index:<repository id>`, with progress and a result
-  of its format's own. For a format with a job-built index (the exception of R-ARCH-012; the Debian and the Conda format) it is a `coalesce` enqueue
+  of its format's own. For a format with a job-built index (the exception of R-ARCH-012; Debian, Conda and RubyGems) it is a `coalesce` enqueue
   of the build's own kind with arguments that mark it a full reindex ([Q-ARCH-384](architecture.md#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it)):
   a reindex while an automatic rebuild waits upgrades that job to a full reindex and moves it to now, and the answer is `202` with
   that job; a reindex while one runs automatically waits as the one job behind it. Only a reindex that meets a waiting or running
@@ -1146,19 +1148,19 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
   previous metadata until the rebuilt metadata commits.
 - The request is recorded as the job (its target is the repository and its creator the caller); there is no audit event of its own.
 - `GET` on the same path answers `200` with `{"job": …}`, the newest job of the format's reindex kind for the repository whatever its
-  state (for Debian and Conda the kind of every index build, also the automatic ones), or `{"job": null}` when none is kept. It needs `manage`
+  state (for Debian, Conda and RubyGems the kind of every index build, also the automatic ones), or `{"job": null}` when none is kept. It needs `manage`
   on the repository and answers `400` and `405` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
   `settings:read` or started the job, the readers of `GET /api/v1/system/jobs/{id}` (R-API-015). A screen that offers the reindex
   reads it while it is seen, so a reindex started elsewhere shows in place ([api-and-ui.md](api-and-ui.md) R-UI-213,
-  [formats/nuget.md](formats/nuget.md) Q-NUGET-183). The screens offer it for a local npm or NuGet repository and a local or virtual
-  Debian one.
+  [formats/nuget.md](formats/nuget.md) Q-NUGET-183). The screens offer it for a local npm or NuGet repository and in the index panel of
+  a format with an index state (R-UI-291); the reindex of a Conda or RubyGems build is the API's alone.
 
-Built: [reindex.go](../../internal/api/v1/reindex.go) (`reindexerOf` decides the class and the format; `VirtualIndexer` marks
-Debian's and Conda's; `asksNothing` refuses a body), the formats' data ports named in the table. Tests:
+Built: [reindex.go](../../internal/api/v1/reindex.go) (`reindexerOf` decides; `OwnIndexer` is the format's answer for a class other
+than local, Debian's, Conda's and RubyGems'; `asksNothing` refuses a body), the formats' data ports named in the table. Tests:
 `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` ([reindex_test.go](../../internal/api/v1/reindex_test.go), every answer
 validated against the document), `TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything` (the same file), the formats' reindexes in
-their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `repokeys`, `debvirtual`), and Conda's in the unit
-tests of [build_test.go](../../internal/formats/conda/build_test.go).
+their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `repokeys`, `debvirtual`, `rubygemsvirtual`), and Conda's in
+the unit tests of [build_test.go](../../internal/formats/conda/build_test.go).
 
 Acceptance criteria:
 
@@ -1167,7 +1169,7 @@ Acceptance criteria:
 - A second `POST …/repositories/npm-local/reindex` while the first job is queued or running
   returns 409 `reindex_running` naming that job.
 - `POST …/reindex` on `npm-remote` or `npm-all` answers 400 `not_applicable` and queues nothing; on a virtual Debian repository it
-  answers 202 with its index build.
+  answers 202 with its index build; on a virtual RubyGems repository 202, and the next `versions` is the build written anew.
 
 ## Virtual repositories
 
@@ -13523,7 +13525,7 @@ Q-DEB-162). No metric carries a refusal's reason (Q-REPO-185); the job's error a
 
 Status: **Decided by the development agent** on 2026-12-15 (sweep package SW-18) — selected from the options below; it stands until the
 owner objects ([ADR-584](../decisions.md#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own)). Built:
-`reindexerOf` and `VirtualIndexer` of [reindex.go](../../internal/api/v1/reindex.go). Test:
+`reindexerOf` and `OwnIndexer` of [reindex.go](../../internal/api/v1/reindex.go) (Q-REPO-681). Test:
 `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit).
 
 Context: two requirements specified one route. R-OPS-022 promised a path scope, `mode: derived`/`deep`, a dry run and `400` on remote
@@ -14503,7 +14505,7 @@ a 404 of another spelling says nothing, so Cargo marked no crate with `-` or `_`
 ### Q-REPO-668 · A Conda repository is reindexed by the job that builds its classic index
 
 Status: **Decided by the development agent** on 2026-12-17 (package CONDA-9) — selected from the options below; it stands until the owner
-objects. Built: `Reindex` and `IndexesVirtual` of [build.go](../../internal/formatdata/conda/build.go), `RunIndex` of
+objects. Built: `Reindex` and `KeepsIndex` of [build.go](../../internal/formatdata/conda/build.go), `RunIndex` of
 [build.go](../../internal/formats/conda/build.go). Tests: `TestR_CONDA_018_TheBuildMakesTheChoiceOfTheVirtualRepository`,
 `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain` (unit).
 
@@ -14556,6 +14558,27 @@ configuration said `use_system_roots: true`.
 
 **Choice:** (a). Go means to remove the setting in Go 1.31; the go.mod line then fails the build and this is decided again. **Applied
 in the spec:** R-REPO-035; [ADR-753](../decisions.md#adr-753--the-system-roots-are-the-platforms-own-trust-store).
+
+### Q-REPO-681 · A format says which of its repositories keep an index of their own
+
+Status: **Decided by the development agent** on 2026-12-19 (package GEMS-REINDEX) — selected from the options below; it stands until the
+owner objects ([ADR-775](../decisions.md#adr-775--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)). Built:
+`OwnIndexer` and `reindexerOf` of [reindex.go](../../internal/api/v1/reindex.go), `KeepsIndex` of the Debian, Conda and RubyGems data
+ports. Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit), `TestR_GEMS_020_AReindexRewritesTheBuildWhole`
+(unit), `TestR_GEMS_020_TheVirtualIndex` (integration, `rubygemsvirtual`).
+
+Context: R-REPO-016 reindexed a local repository of a format with a reindex, and a virtual one where the format's data port said
+`IndexesVirtual`; a remote always answered `400`. A RubyGems virtual repository and a RubyGems remote with delivery rules keep a built
+index ([formats/rubygems.md](formats/rubygems.md) R-GEMS-020) that nothing rebuilt at once, and a local RubyGems repository has none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The data port answers for the repository, `KeepsIndex(repository)`, by its class and state; a port that does not answer keeps one for a local repository alone (chosen) | One question for every class; the state a format needs (the delivery rules) is the repository's; the API names no format | Debian's and Conda's ports answer for their local class too |
+| (b) A second flag beside `IndexesVirtual`, `IndexesRemote(rules bool)` | Debian's and Conda's ports unchanged | A flag per class, and the API decides which state a format may look at |
+| (c) A switch on the format in `reindexerOf` | Small | The API knows a format's storage; the next format adds a case |
+
+**Choice:** (a). A RubyGems local repository answers `405`, its index rendered from its rows; a RubyGems remote without rules `400`.
+**Applied in the spec:** R-REPO-016; [formats/rubygems.md](formats/rubygems.md) R-GEMS-020.
 
 ## What this does not cover
 

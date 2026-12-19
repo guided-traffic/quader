@@ -447,7 +447,7 @@ func (t *twin) buildsFor(h *formattest.Host) {
 	defer t.mu.Unlock()
 	t.onRequest = func(repoID int64) error {
 		// The job keeps a build's error and tries again; the request that asked sees only the failure FailBuild recorded.
-		_ = RunIndex(context.Background(), t, hostSource{h}, repoID, 0, t.clock())
+		_ = RunIndex(context.Background(), t, hostSource{h}, repoID, false, 0, t.clock())
 		return nil
 	}
 }

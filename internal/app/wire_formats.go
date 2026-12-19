@@ -1005,11 +1005,15 @@ func (a *App) debContentsStore() v1.DebContentsStore {
 	return nil
 }
 
-// Debian's virtual repositories keep an index of their own, so their reindex is not refused (R-REPO-016, Q-REPO-603).
-var _ v1.VirtualIndexer = (*debdata.Store)(nil)
+// The formats that keep an index of their own beyond a local repository's say which repositories keep one (R-REPO-016, Q-REPO-681).
+var (
+	_ v1.OwnIndexer = (*debdata.Store)(nil)
+	_ v1.OwnIndexer = (*condadata.Store)(nil)
+	_ v1.OwnIndexer = (*rubygemsdata.Store)(nil)
+)
 
-// reindexers are the formats with a reindex, by format ID: every data port that implements v1.Reindexer (Debian, Ansible Galaxy, npm,
-// NuGet and Terraform; R-REPO-016). A replica without the ports offers none.
+// reindexers are the formats with a reindex, by format ID: every data port that implements v1.Reindexer (R-REPO-016). A replica
+// without the ports offers none.
 func (a *App) reindexers() map[string]v1.Reindexer {
 	fp := part[formatPortsArea](a.parts)
 	if fp.bindings == nil {

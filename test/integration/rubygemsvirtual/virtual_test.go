@@ -8,10 +8,12 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -119,6 +121,30 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		status(t, e.get(local, "info/acme-new"), http.StatusNotFound, "the deploy target's info of the yanked gem")
 		e.backdate(all)
 		e.versionsUntil("acme-new -1.0.0 ")
+	})
+
+	// R-REPO-016, R-GEMS-020, Q-REPO-681: a reindex of the virtual repository answers 202 with the job rubygems-index, which writes the
+	// build anew: the next versions holds no line of acme-new, whose push and yank the runs before appended; the remote without rules
+	// answers 400.
+	t.Run("a reindex writes the build anew", func(t *testing.T) {
+		e := e.at(t)
+		path := "/api/v1/projects/" + project + "/repositories/"
+		status(t, e.st.Do(e.r, http.MethodPost, path+remote+"/reindex", e.admin, nil), http.StatusBadRequest, "the reindex of the remote")
+		a := e.st.Do(e.r, http.MethodPost, path+all+"/reindex", e.admin, nil)
+		var ref struct {
+			Job struct{ ID, Kind string } `json:"job"`
+		}
+		if status(t, a, http.StatusAccepted, "the reindex"); json.Unmarshal(a.Body, &ref) != nil || ref.Job.Kind != "rubygems-index" {
+			t.Fatalf("the reindex's job: %s", a.Body)
+		}
+		testenv.WaitFor(t, "the reindex's job to succeed", 15*time.Second, func() bool {
+			return e.st.Text(`SELECT state::text FROM job WHERE id = $1`, ref.Job.ID) == "succeeded"
+		})
+		v := e.get(all, "versions")
+		if status(t, v, http.StatusOK, "versions after the reindex"); strings.Contains(string(v.Body), "acme-new") ||
+			!strings.Contains(string(v.Body), "\nshared 9.0.0 ") {
+			t.Errorf("versions after the reindex is not written anew:\n%s", v.Body)
+		}
 	})
 
 	// R-GEMS-020, H-4238: narrow reads acme-* of the members: versions and names without the other names, without validators; no specs.

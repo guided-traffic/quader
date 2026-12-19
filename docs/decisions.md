@@ -15554,6 +15554,37 @@ replica's cache would be skipped.
 
 **Spec:** [spec/formats/rubygems.md](spec/formats/rubygems.md) R-GEMS-016, Q-GEMS-44; [spec/architecture.md](spec/architecture.md)
 R-ARCH-008.
+
+### ADR-775 · A format says which of its repositories keep an index of their own
+
+**Status:** Decided by the development agent on 2026-12-19, building package GEMS-REINDEX
+([Q-REPO-681](spec/repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own));
+it stands until the owner objects.
+
+**Context.** R-REPO-016 reindexed a local repository of a format with a reindex, and a virtual one where the data port implemented
+`v1.VirtualIndexer` ([ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own)); every remote answered
+`400`. A RubyGems virtual repository and a RubyGems remote with delivery rules keep a built index, which only a change of the members'
+state rebuilt; a local RubyGems repository renders its index from its rows.
+
+**Decision.**
+
+- `v1.VirtualIndexer` becomes `v1.OwnIndexer`: `KeepsIndex(*repository.Repository)`, the format's answer for every class by the
+  repository's class and state. A `v1.Reindexer` that does not implement it reindexes a local repository alone.
+- `reindexerOf` reindexes where the answer is yes; otherwise a remote or a virtual repository answers `400 not_applicable` and a local one
+  `405 not_applicable`, as before.
+- Debian and Conda answer yes for local and virtual. RubyGems answers yes for a virtual repository and a remote with rules: its job
+  `rubygems-index` moves to the shared frame of `indexjob` (`Args`, `Reindex`, `Target`), and a reindex's run (`Full`) writes the build
+  anew, every remote member read whole.
+
+**Consequences.** The API names no format. A format that one day keeps a remote's index answers for it in its data port. The screens
+offer no reindex of a Conda or a RubyGems build yet.
+
+**Alternatives considered.** A flag per class beside `IndexesVirtual`: the API would decide which state a format may consult. A switch
+on the format in the API: the next format adds a case.
+
+**Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-016, Q-REPO-681;
+[spec/formats/rubygems.md](spec/formats/rubygems.md) R-GEMS-020.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20047,10 +20078,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-342 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+343 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 342 questions</summary>
+<summary>Q-REPO: 343 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20396,6 +20427,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-673](spec/repositories-and-proxy.md#q-repo-673--an-apk-directorys-unit-names-its-package-count) | An apk directory's unit names its package count | Decided by the development agent on 2026-12-17 (package APK-8) | (a) The unit's member `apk` with `packages`, the live rows of the directory, counted in the state's query by the index `apk_packages_dir` | — |
 | [Q-REPO-678](spec/repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key) | The stage Signature asks the key file beside the signature and may offer its key | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (a) An optional interface on the verifier names a key suffix and says per answer whether it wants it; the stage asks it after the signature through the test's client, bounded at 64 KiB; the verdict may carry an offer, a setting's pointer inside the format's member with its value and facts, which the stage carries as `offer` | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-REPO-680](spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store) | The system roots are the platform's own trust store | Decided by the development agent on 2026-12-19 (package GITLAB-TLS) | (a) `godebug x509sslcertoverrideplatform=0` in go.mod: on macOS and Windows the platform's verifier; on Linux, as always, the files the variables name, else the distribution's | [ADR-753](#adr-753--the-system-roots-are-the-platforms-own-trust-store) |
+| [Q-REPO-681](spec/repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own) | A format says which of its repositories keep an index of their own | Decided by the development agent on 2026-12-19 (package GEMS-REINDEX) | (a) The data port answers for the repository, `KeepsIndex(repository)`, by its class and state; a port that does not answer keeps one for a local repository alone | [ADR-775](#adr-775--a-format-says-which-of-its-repositories-keep-an-index-of-their-own) |
 
 </details>
 

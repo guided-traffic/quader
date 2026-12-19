@@ -181,7 +181,9 @@ func fingerprint(r BuildRepo, claims string, ms []mstate) (fp, cfg string) {
 
 // RunIndex is the job rubygems-index of a repository at the time now (R-GEMS-020): the build of a virtual repository's or a filtered
 // remote's index, unless it is current; a build less than interval after the last is asked for again after the rest of the interval.
-func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, interval time.Duration, now time.Time) error {
+// whole is a reindex's (R-REPO-016): the build is written anew whether current or not, as if none were stored, every name from its first
+// member, each remote member read whole and its cursor set anew, versions with the time of this run.
+func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whole bool, interval time.Duration, now time.Time) error {
 	r, ok, err := src.BuildRepository(ctx, repoID)
 	if err != nil || !ok || !r.serves() {
 		return err
@@ -200,14 +202,12 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, inte
 	switch {
 	case err != nil:
 		return err
-	case !found || !old.Built():
+	case whole || !found || !old.Built():
+		old = rows.Build{}
 	case old.Fingerprint == fp:
 		return nil
 	case now.Sub(old.BuiltAt) < interval:
 		return st.RequestBuild(ctx, repoID)
-	}
-	if !found || !old.Built() {
-		old = rows.Build{}
 	}
 	b := &builder{st: st, keepsAway: r.KeepsAway, ms: states, old: old, cfg: cfg, now: now.UTC()}
 	nb, files, err := b.run(ctx)

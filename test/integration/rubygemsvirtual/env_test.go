@@ -5,10 +5,10 @@
 // test/rubygemsstub. The first request of the built index waiting and answering 503 while the job rubygems-index cannot store it, then
 // the build; a name both a local and the remote hold served from the local whole, a claim keeping the remote's versions of a name out, a
 // name only the remote holds from the remote, its info and .gem from that member; a push through the virtual repository landing in its
-// deploy target and appended to versions as one line, read by a Bundler-shaped Range whose digest checks; a yank through it; a caller
-// whose names are filtered; an endpoint that exposes rack ~> 3.0; a virtual repository without a deploy target. The run's append over
-// fakes, the MD5 rule and the choice of a name's member are the unit tests' (internal/formats/rubygems). Gems of a few kilobytes built in
-// the test, a versions file of a few hundred bytes.
+// deploy target and appended to versions as one line, read by a Bundler-shaped Range whose digest checks; a yank through it; a reindex
+// writing the build anew (R-REPO-016); a caller whose names are filtered; an endpoint that exposes rack ~> 3.0; a virtual repository
+// without a deploy target. The run's append over fakes, the MD5 rule and the choice of a name's member are the unit tests'
+// (internal/formats/rubygems). Gems of a few kilobytes built in the test, a versions file of a few hundred bytes.
 //
 // What these tests do not prove, and who does: that gem and Bundler install through a virtual repository, which is package GEMS-11's e2e
 // set.

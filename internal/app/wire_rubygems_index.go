@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	"github.com/guided-traffic/quader/internal/formats"
 	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
@@ -35,7 +35,7 @@ func (a *App) bindRubyGemsBuilds(in infra, ports map[formats.ID]any) {
 }
 
 // startRubyGemsIndex builds the handler of the job rubygems-index on a replica that claims jobs; the kind is registered earlier, with a
-// handler that finds this one when a run starts.
+// handler that finds this one when a run starts. A reindex's job (indexjob.Args Full) rewrites the build whole (R-REPO-016).
 func (a *App) startRubyGemsIndex(ports map[formats.ID]any) {
 	st, ok := ports[rubygemsformat.ID].(*rubygemsdata.Store)
 	if !ok {
@@ -44,11 +44,11 @@ func (a *App) startRubyGemsIndex(ports map[formats.ID]any) {
 	src := rubygemsBuildSource{a: a}
 	interval := a.cfg.RubyGems.VirtualIndexInterval
 	a.rubygemsIndex.set(func(ctx context.Context, run *jobs.Run) error {
-		id, err := strconv.ParseInt(run.TargetKey, 10, 64)
+		id, args, err := indexjob.Target(run)
 		if err != nil {
-			return jobs.Permanent(fmt.Errorf("rubygems-index: the target %q is no repository id", run.TargetKey))
+			return err
 		}
-		return rubygemsformat.RunIndex(ctx, st, src, id, interval, time.Now())
+		return rubygemsformat.RunIndex(ctx, st, src, id, args.Full, interval, time.Now())
 	})
 }
 
