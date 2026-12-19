@@ -135,12 +135,16 @@ const (
 	// {"errors": [{"status": "<status>", "code": "<code>", "title": "<status phrase>.", "detail": "<detail>"}]}, which
 	// ansible-galaxy reads and problem details are not (measured 2026-11-26, Q-BAS-337).
 	ErrorShapeGalaxy ErrorShape = "galaxy"
+	// ErrorShapePub is the error of a pub repository's API: {"error": {"code": "<code>", "message": "<detail>"}},
+	// application/vnd.pub.v2+json, and on a 401 and a 403 the challenge WWW-Authenticate: Bearer realm="pub",
+	// message="<detail>", the only text dart pub prints of either (formats/pub.md R-PUB-023, Q-PUB-11).
+	ErrorShapePub ErrorShape = "pub"
 )
 
-// Valid reports whether s is one of the five shapes.
+// Valid reports whether s is one of the six shapes.
 func (s ErrorShape) Valid() bool {
 	switch s {
-	case ErrorShapeProblem, ErrorShapeNPM, ErrorShapeText, ErrorShapeDistribution, ErrorShapeGalaxy:
+	case ErrorShapeProblem, ErrorShapeNPM, ErrorShapeText, ErrorShapeDistribution, ErrorShapeGalaxy, ErrorShapePub:
 		return true
 	}
 	return false
@@ -252,7 +256,7 @@ func (t HandshakeFormats) RegistryRoot() (HandshakeFormat, bool) {
 // Validate checks the table as the Bastion reads it: every entry has an ID, once;
 // at most one declares the registry root; a rate-limit status is 429 or 503; the
 // longest wait is not negative; a replay header is a canonical header name without the prefix "Quader-"; a bound
-// prefix starts with "/"; the error shape is one of the five; a read route with a body has a method other than GET and
+// prefix starts with "/"; the error shape is one of the six; a read route with a body has a method other than GET and
 // HEAD and a pattern of whole segments. The main installation's catalog holds the formats to
 // stricter rules (catalog.BastionFacts); this is what the Bastion relies on.
 func (t HandshakeFormats) Validate() error {

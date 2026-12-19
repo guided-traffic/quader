@@ -218,7 +218,8 @@ Acceptance criteria:
 ### R-PUB-005 · Errors: JSON, the Bearer challenge and the upload's XML
 Priority: **P2** · Covers: PKG-PUB-003
 
-Status: **Not built** (packages PUB-1, PUB-4).
+Status: **Not built** (package PUB-4). PUB-1 built what the format's `WriteError` shares with the Bastion's shape `pub` (R-PUB-023):
+the challenge `errs.PubChallenge` and the reader of the body, `errs.ReadShape`, which kit check 19 holds `WriteError` to.
 
 The format's `WriteError` renders every refusal in the form the client prints (Q-PUB-10):
 
@@ -613,7 +614,10 @@ Acceptance criteria:
 ### R-PUB-023 · Signatures and the Bastion
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Not built** (packages PUB-1, PUB-5).
+Status: **Partly built** (PUB-1): the Bastion's shape `pub` in [shape.go](../../../internal/bastion/engine/shape.go) (`writeShaped`),
+its reader and challenge in [shape.go](../../../internal/errs/shape.go) (`errs.ReadShape`, `errs.PubChallenge`), `iface.ErrorShapePub`,
+`catalog.ShapePub` and the interface version 31 ([ADR-792](../../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub)). The
+format's declaration of the shape and kit check 19 wait for PUB-4, the signatures for PUB-5.
 
 - **No signature** (R-SIG-002's row; Q-PUB-31): neither pub.dev nor the client knows a signature of a package; the client checks the
   archive against `archive_sha256`, which is no signature. The repository specification's optional attestation (`attestationUrl`) is
@@ -622,14 +626,22 @@ Status: **Not built** (packages PUB-1, PUB-5).
 - **The Bastion** serves the format with a sixth error shape, `pub` (Q-PUB-11; PUB-1, the ADR ADR-792): its own answers carry the JSON
   body of R-PUB-005 and, on a `401` and a `403`, `WWW-Authenticate: Bearer realm="pub", message="<detail>"`, so the client prints the
   Bastion's reason (a `403 read_only` of a publish names the main installation) after its own lines; with the shape `npm` a refusal of
-  `versions/new` would print "Invalid server response" and a `403` nothing of the reason [V-doc]. The shape raises the Bastion's
-  interface version (`iface.InterfaceVersion`, 30 [V] to 31). The upload is a body route the Bastion refuses (R-BAS-095); the Bastion reads
-  the Bearer token on `/api/pub/…` as on every format's paths (R-BAS-019).
+  `versions/new` would print "Invalid server response" and a `403` nothing of the reason [V-doc]. The challenge replaces the one the
+  error names (a Bastion's `401` otherwise takes `Basic realm="quader"`); a `429` and a `503` carry none. The detail is one line of ASCII
+  in a quoted-string: `"` and `\` escaped, a control character a space, a character outside ASCII `?` (`errs.PubChallenge`, which the
+  format's `WriteError` uses too); the client parses the challenge with http_parser, whose quoted-string takes no control character
+  (its `_quotedString`, read on 2026-12-19), and then prints no reason. The shape raises the Bastion's interface version (`iface.InterfaceVersion`, 30 to 31). The upload is a body route the Bastion
+  refuses (R-BAS-095); the Bastion reads the Bearer token on `/api/pub/…` as on every format's paths (R-BAS-019).
 
 Acceptance criteria:
 
-- Unit (`bastion/engine`, PUB-1): the shape's body and challenge for `401`, `403 read_only`, `429` and `503`.
-- Kit (check 19): the format declares the shape `pub`.
+- Unit (`bastion/engine`, PUB-1): the shape's body and challenge for `401`, `403 read_only`, `429` and `503`. *As built:*
+  `TestR_PUB_023_TheBastionAnswersInThePubShape` (the four answers, `GET` and `HEAD`, the body byte for byte, read back with
+  `errs.ReadShape` and as none of the other five shapes), `TestR_PUB_023_ThePubChallengeKeepsADetailToOneQuotedString` (a quote, a
+  backslash, control characters, characters outside ASCII, an invalid byte), `TestR_PUB_023_EveryShapeOfTheCatalogIsOneOfTheInterface`;
+  `TestR_PUB_023_TheFormatTableTakesTheShapePub` (`bastion/iface`) and `TestR_PUB_023_RegisterTakesTheShapePub` (`formats/catalog`);
+  together under 0.01 s of test time, no data.
+- Kit (check 19, PUB-4): the format declares the shape `pub`.
 
 ## Clients and screens
 

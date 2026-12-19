@@ -4060,6 +4060,8 @@ type UploadSession struct {
 // CommitEvent also gains Verified (ADR-783, Q-ARCH-1381): the digests the content was held to before the commit, each equal to the
 // stored one's; for a fill those the format announced where the engine compared them, for an upload IngestOptions.Expect; empty where
 // nothing held it. It is an addition: ContractVersion stays 28.
+// ErrorShape also gains ShapePub, the sixth of ErrorShapes() (ADR-792, bastion.md R-BAS-095, formats/pub.md R-PUB-023): a pub
+// repository's JSON error with the challenge Bearer realm="pub" on a 401 and a 403. It is an addition: ContractVersion stays 28.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)

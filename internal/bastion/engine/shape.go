@@ -22,7 +22,7 @@ func writeShaped(w http.ResponseWriter, r *http.Request, shape iface.ErrorShape,
 	case iface.ErrorShapeDistribution:
 		writeRegistryError(w, r, err)
 		return
-	case iface.ErrorShapeNPM, iface.ErrorShapeText, iface.ErrorShapeGalaxy:
+	case iface.ErrorShapeNPM, iface.ErrorShapeText, iface.ErrorShapeGalaxy, iface.ErrorShapePub:
 	default:
 		httpserver.Problem(w, r, err)
 		return
@@ -34,36 +34,55 @@ func writeShaped(w http.ResponseWriter, r *http.Request, shape iface.ErrorShape,
 	if text == "" {
 		text = p.Title
 	}
-	status := p.Status
-	var body []byte
-	switch shape {
-	case iface.ErrorShapeNPM:
-		// npm prints the member error (measured 2026-11-26); the code serves curl and the logs.
-		body, _ = json.Marshal(struct {
-			Error string `json:"error"`
-			Code  string `json:"code"`
-		}{text, p.Code})
-		h.Set("Content-Type", "application/json")
-	case iface.ErrorShapeText:
-		// dotnet prints the status alone; the line serves curl and the logs.
-		body = []byte(oneLine(p.Code + ": " + text))
-		h.Set("Content-Type", "text/plain; charset=utf-8")
-	case iface.ErrorShapeGalaxy:
-		// ansible-galaxy prints the detail and the code of the list's entries, never problem details (measured 2026-11-26). A
-		// gateway failure answers 503: the client retries a 502 of the version list into the empty entry of its own response cache
-		// and ends with exit 250 (Q-BAS-451, measured 2026-11-26), as Ansible's WriteError answers at the main installation.
-		status = galaxyStatus(status)
-		body, _ = json.Marshal(struct {
-			Errors []galaxyError `json:"errors"`
-		}{[]galaxyError{{Status: strconv.Itoa(status), Code: p.Code, Title: http.StatusText(status) + ".", Detail: text}}})
-		h.Set("Content-Type", "application/json")
+	status, body, contentType := shapedBody(shape, p.Status, p.Code, text)
+	if shape == iface.ErrorShapePub && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
+		// dart pub prints a reason of a 401 and a 403 only from this challenge, never from the body (formats/pub.md R-PUB-023).
+		h.Set("WWW-Authenticate", errs.PubChallenge(text))
 	}
+	h.Set("Content-Type", contentType)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(body)
 	}
+}
+
+// shapedBody is the status, the body and the media type of an answer in one of the shapes writeShaped renders itself: npm,
+// text, galaxy and pub.
+func shapedBody(shape iface.ErrorShape, status int, code, text string) (int, []byte, string) {
+	switch shape {
+	case iface.ErrorShapeNPM:
+		// npm prints the member error (measured 2026-11-26); the code serves curl and the logs.
+		body, _ := json.Marshal(struct {
+			Error string `json:"error"`
+			Code  string `json:"code"`
+		}{text, code})
+		return status, body, "application/json"
+	case iface.ErrorShapeText:
+		// dotnet prints the status alone; the line serves curl and the logs.
+		return status, []byte(oneLine(code + ": " + text)), "text/plain; charset=utf-8"
+	case iface.ErrorShapePub:
+		// dart pub prints the message where it reads a body: at versions/new and the finalize (formats/pub.md R-PUB-005).
+		body, _ := json.Marshal(struct {
+			Error pubError `json:"error"`
+		}{pubError{Code: code, Message: text}})
+		return status, body, errs.PubContentType
+	}
+	// ansible-galaxy prints the detail and the code of the list's entries, never problem details (measured 2026-11-26). A gateway
+	// failure answers 503: the client retries a 502 of the version list into the empty entry of its own response cache and ends
+	// with exit 250 (Q-BAS-451, measured 2026-11-26), as Ansible's WriteError answers at the main installation.
+	status = galaxyStatus(status)
+	body, _ := json.Marshal(struct {
+		Errors []galaxyError `json:"errors"`
+	}{[]galaxyError{{Status: strconv.Itoa(status), Code: code, Title: http.StatusText(status) + ".", Detail: text}}})
+	return status, body, "application/json"
+}
+
+// pubError is the member error of a pub repository's error answer (the shape pub).
+type pubError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // galaxyStatus is the status of the galaxy shape: a gateway failure (502, 504) is 503, which ansible-galaxy prints and does not

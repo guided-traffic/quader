@@ -109,3 +109,23 @@ func TestR_BAS_058_TheCoresHeaderListsAreCanonicalAndApart(t *testing.T) {
 		}
 	}
 }
+
+// TestR_PUB_023_RegisterTakesTheShapePub: a format may declare the sixth error shape pub (formats/pub.md R-PUB-023), and Register
+// still refuses a shape outside ErrorShapes, naming the six. Microseconds.
+func TestR_PUB_023_RegisterTakesTheShapePub(t *testing.T) {
+	r := NewRegistry()
+	e := valid("pub")
+	e.Bastion = BastionFacts{ErrorShape: ShapePub}
+	r.Register(e)
+	if got, _ := r.Lookup("pub"); got.Bastion.Shape() != ShapePub || !slices.Contains(ErrorShapes(), ShapePub) {
+		t.Fatalf("the shape %q", got.Bastion.Shape())
+	}
+	defer func() {
+		if msg, _ := recover().(string); !strings.Contains(msg, "galaxy and pub") {
+			t.Fatalf("the panic %q does not name the six shapes", msg)
+		}
+	}()
+	other := valid("pubx")
+	other.Bastion = BastionFacts{ErrorShape: "pub2"}
+	NewRegistry().Register(other)
+}

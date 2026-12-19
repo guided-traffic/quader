@@ -117,4 +117,7 @@ package iface
 //
 // Version 30 (R-BAS-103, R-BAS-129, Q-BAS-590): the catalogue's kind [CatalogueFormats], the main installation's formats with their
 // clients as a [CatalogueFormatsDocument], which the Bastion's pages read in place of a table of their own.
-const InterfaceVersion = 30
+//
+// Version 31 (R-BAS-095, formats/pub.md R-PUB-023, Q-PUB-11): the format table's sixth error shape [ErrorShapePub], a pub repository's
+// JSON error with the challenge Bearer realm="pub" that carries the detail on a 401 and a 403.
+const InterfaceVersion = 31

@@ -696,7 +696,9 @@ The Bastion interface has a version of its own, separate from the release number
   R-BAS-124, [Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does), built on
   2026-12-15 by LO-51); 30, the catalogue's document of the formats with their clients (R-BAS-103, R-BAS-129,
   [Q-BAS-590](#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes), built on 2026-12-19
-  by BASTION-CATALOGUE). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  by BASTION-CATALOGUE); 31, the format table's sixth error shape `pub` (R-BAS-095, [formats/pub.md](formats/pub.md) R-PUB-023,
+  [ADR-792](../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub), built on 2026-12-19 by PUB-1). The version is
+  `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -4236,7 +4238,7 @@ The contract a format keeps so that every Bastion serves it without a decision o
 | A rate limit of the format answers the status `catalog.Facts.Bastion.RateLimitedStatus` (429 unless declared) | the Bastion's own rate-limit refusals of the format's family take that status | kit check 19 (through `WriteError`) |
 | A rate limit of the format tells the client the wait capped by `catalog.Facts.Bastion.RetryAfterMax` (the whole wait unless declared): a wait of a second as one second, a wait of a day as the cap or as a day | the Bastion's own refusals of the format's family tell the declared wait (R-BAS-091); a cap `WriteError` applies and the facts do not declare would reach the format's clients from a Bastion uncapped | kit check 19 (through `WriteError`) |
 | A write has a writing kind or an action other than `read`; a read route that takes a body is `Volatile` with `read` | the main installation's backstop (R-BAS-095); until E15 the probe of R-BAS-014 | built (R-BAS-014) |
-| *Built on 2026-11-26 by E7 (Q-BAS-353):* a route with a writing method whose kind is a read is listed in `catalog.Facts.Bastion.ReadWithBody`, and no entry lists a route the format does not have; the format declares `catalog.Facts.Bastion.ErrorShape`. *Built on 2026-11-26 by E15 (Q-BAS-453):* `WriteError` renders the backstop's refusal of a write in the declared shape (`problem`, `npm`, `text`, `distribution`, `galaxy`) as `errs.ReadShape` reads it | the Bastion's own refusal of a write and every answer of its own in the format's shape, and the backstop's alike (R-BAS-095, [Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)) | kit check 19 |
+| *Built on 2026-11-26 by E7 (Q-BAS-353):* a route with a writing method whose kind is a read is listed in `catalog.Facts.Bastion.ReadWithBody`, and no entry lists a route the format does not have; the format declares `catalog.Facts.Bastion.ErrorShape`. *Built on 2026-11-26 by E15 (Q-BAS-453):* `WriteError` renders the backstop's refusal of a write in the declared shape (`problem`, `npm`, `text`, `distribution`, `galaxy`, `pub` since PUB-1) as `errs.ReadShape` reads it | the Bastion's own refusal of a write and every answer of its own in the format's shape, and the backstop's alike (R-BAS-095, [Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)) | kit check 19 |
 | `absent` comes from the core's lookups | the negative cache (R-BAS-024) | built (Q-BAS-70) |
 | Every rights decision of a content route is made through the host before its status line; a response that draws on packages other than the one it was decided for also decides a package-less read; a reader of only the response's package receives the same status, body and validators as a reader of the whole repository | a document marked `shared` for a reader of one package is served to every reader of that package in full (R-BAS-081, R-BAS-082) | kit check 21 (R-BAS-086) |
 
@@ -6061,7 +6063,7 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
   in its shape and takes a declared read route with a body as a read (`503 unavailable` while the main installation cannot be reached),
   never as a write. The first handshake replaces either table.
 - **The shape** ([Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)). The format table
-  gains `errorShape`, one of five the Bastion renders, and the Bastion uses it for every answer of its own on the format's family (this
+  gains `errorShape`, one of six the Bastion renders, and the Bastion uses it for every answer of its own on the format's family (this
   refusal, the limits of R-BAS-096, the table of R-BAS-029), so a client receives a body it parses:
 
 | `errorShape` | Formats | Body |
@@ -6071,6 +6073,7 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
 | `text` | NuGet | one line `read_only: <detail>`, `text/plain; charset=utf-8` |
 | `distribution` | the registry root | `{"errors": [{"code": "DENIED", "message": "<detail>", "detail": {"code": "read_only"}}]}` (R-BAS-029's mapping of the other codes) |
 | `galaxy` | Ansible Galaxy | `{"errors": [{"status": "403", "code": "read_only", "title": "Forbidden.", "detail": "<detail>"}]}`, `application/json`, the list a Galaxy's API answers |
+| `pub` | none yet (pub with PUB-4) | `{"error": {"code": "read_only", "message": "<detail>"}}`, `application/vnd.pub.v2+json`; on a `401` and a `403` also `WWW-Authenticate: Bearer realm="pub", message="<detail>"` in place of the error's own challenge, the detail one line of ASCII with `"` and `\` escaped (`errs.PubChallenge`; [formats/pub.md](formats/pub.md) R-PUB-023, interface version 31) |
 
 What each format's clients print, measured on 2026-11-26 against a stub that answered the shapes (developer/bastion.md, "What each client
 prints for a refusal"), and why each format declares its shape:
@@ -6081,6 +6084,7 @@ prints for a refusal"), and why each format declares its shape:
 | NuGet | `text` | the status and reason phrase only, never a body; retries five times about 1 s apart | the body changes nothing dotnet shows; the line serves curl and logs, and is what `WriteError` writes |
 | OCI (docker, podman) | `distribution` | podman and docker print the message (`denied: <detail>`); a refusal of a `HEAD` reaches docker without a body | the registries' own shape (R-OCI-008) |
 | Ansible Galaxy | `galaxy` | with problem details `Message: <status phrase> Code: Unknown`; with the `galaxy` list `ERROR! Error when getting available collection versions for e4.app … (HTTP Code: 503, Message: <detail> Code: <code>)`, exit 1 (E15's run, below). A `429` on a document it caches (the version list) made ansible-galaxy 2.17.14 exit 250 ("Unexpected Exception … 'results'") whatever the body: it retries 429, 502 and 520 and reads the empty entry its first attempt left in its response cache; so the format answers a rate limit `503` ([Q-BAS-451](#q-bas-451--ansible-galaxy-answers-a-rate-limit-503-because-ansible-galaxy-does-not-survive-the-retry-of-a-429)), and a gateway failure `503` too (a `502` measured the same way, below) | none of the other four is a list ansible-galaxy reads |
+| pub (from PUB-4) | `pub` | `dart pub` prints its own lines of a `401` or `403` and then the challenge's `message`, never a body; at `versions/new` and the finalize it prints the body's `message` as "Message from server: …" (read in the client's source, not run against a Bastion; formats/pub.md) | npm's `{"error": "<text>"}` is an invalid answer to it, and without the challenge a `403` says nothing of its reason |
 | Debian | `problem` | APT prints the reason phrase only; `apt-get update` exits 0 when refused | the body changes nothing APT shows; problem details serve curl |
 | ClamAV definitions | `problem` | freshclam acts on the status alone | as Debian |
 | generic (`/files/`) | `problem` | curl prints the body as it is | the core's shape of `/files/` |
@@ -6090,7 +6094,7 @@ prints for a refusal"), and why each format declares its shape:
   headers `Quader-Bastion-Probe` and `Quader-Bastion-Route`.
 - **Kit check 19** gains two duties for every format (R-BAS-058): each route with a writing method whose kind is a read is listed in
   `readWithBody`, and the format's `WriteError` renders the declared `errorShape`.
-- **What is given up:** the format's own refusal body beyond the five shapes; the `404` of a write to a path without a route; a read route
+- **What is given up:** the format's own refusal body beyond the six shapes; the `404` of a write to a path without a route; a read route
   with a body that a format forgets to declare, which is refused and so fails closed (H-2293).
 
 *Built on 2026-11-26 by E7:* the members `errorShape` (five shapes, [Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares))
@@ -6141,7 +6145,9 @@ Acceptance criteria:
   credential, reachable and unreachable; none of the body read; 0.03 s), `TestR_BAS_095_EachShapeRenders` (five shapes, five answers,
   `GET` and `HEAD`, read back with `errs.ReadShape`; under 0.01 s), `TestR_BAS_095_ARouteThatTakesABodyIsForwardedWithTheCallersCredential`;
   `POST /v2/_token` in `TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion`, its anonymous form in
-  `TestR_BAS_094_TheBastionAnswersAnAnonymousTokenRequestItself`.
+  `TestR_BAS_094_TheBastionAnswersAnAnonymousTokenRequestItself`. The sixth shape, `pub` (PUB-1): `TestR_PUB_023_TheBastionAnswersInThePubShape`
+  and `TestR_PUB_023_ThePubChallengeKeepsADetailToOneQuotedString` in [shape_test.go](../../internal/bastion/engine/shape_test.go)
+  (formats/pub.md R-PUB-023; under 0.01 s).
 - Kit (every format, about 20 ms each): the two duties; a `testformat` defect each. *As built:* the shape duty takes well under a
   millisecond per format; its defect is `DeclaresAnotherErrorShape` in `TestR_BAS_058_KitCheck19`, the read routes' are E7's.
 - Integration (area `bastion`): `write_test` asserts the Bastion's refusal and no request at the main installation; the probe's cases go, so

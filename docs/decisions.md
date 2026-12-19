@@ -15699,6 +15699,39 @@ Each format borrowing itself: it does not know which repositories the reader may
 **Spec:** [spec/api-and-ui.md](spec/api-and-ui.md) R-API-029, Q-UI-2413; [spec/formats/cargo.md](spec/formats/cargo.md) R-CARGO-023,
 H-4135; [spec/formats/npm.md](spec/formats/npm.md) R-NPM-050; [spec/formats/ollama.md](spec/formats/ollama.md) R-OLL-018.
 
+### ADR-792 · The Bastion gains a sixth error shape, pub
+
+**Status:** Decided by the development agent on 2026-12-19, building package PUB-1
+([Q-PUB-11](spec/formats/pub.md#q-pub-11--a-bastion-error-shape-of-its-own-pub)); it stands until the owner objects. It raises the
+Bastion's interface version to 31; an addition to the format contract: `ContractVersion` stays 28.
+
+**Context.** A Bastion answers its own refusals in the error shape a format declares (R-BAS-095). `dart pub` reads none of the five: it
+prints the reason of a `401` or a `403` only from `WWW-Authenticate: Bearer realm="pub", message="…"`, and reads `{"error": "<text>"}`
+at `versions/new` as an invalid answer. Behind a Bastion with npm's shape a publish would end in "Invalid server response" and every
+`403` without its reason.
+
+**Decision.**
+
+- `iface.ErrorShapePub` and `catalog.ShapePub` (`"pub"`), the sixth of `catalog.ErrorShapes()` and of `ErrorShape.Valid`; interface
+  version 31.
+- `writeShaped` renders it as `{"error": {"code": "<code>", "message": "<detail>"}}`, `application/vnd.pub.v2+json`, with the
+  error's status; on a `401` and a `403` it sets `WWW-Authenticate` to `errs.PubChallenge(detail)` in place of the error's own
+  challenge. A `429` and a `503` keep their `Retry-After` and carry no challenge.
+- `errs.PubChallenge` writes the detail as one line of ASCII in a quoted-string: `"` and `\` escaped, a control character a space, a
+  character outside ASCII `?`. The client's parser takes no control character in a quoted-string and would print no reason. The format's
+  `WriteError` (PUB-4) uses the same function; `errs.ReadShape` reads the body.
+
+**Consequences.** Main installation and Bastion upgrade together, as for every raise. No format declares the shape until PUB-4; the
+shapes of npm, NuGet, OCI, Ansible Galaxy, Debian and the rest answer as before. The engine names no format: the shape is a value of
+the format table. Kit check 19 reads the body through `errs.ReadShape`, not the challenge; the format's own unit test holds that
+(R-PUB-005).
+
+**Alternatives considered.** npm's shape for pub: no platform change, but the client prints nothing of a refusal. A challenge only on
+`401`: a `403 read_only`, the refusal a Bastion answers most, would say nothing.
+
+**Spec:** [spec/bastion.md](spec/bastion.md) R-BAS-009, R-BAS-058, R-BAS-095; [spec/formats/pub.md](spec/formats/pub.md) R-PUB-005,
+R-PUB-023, Q-PUB-11; [spec/architecture.md](spec/architecture.md) R-ARCH-009.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20234,7 +20267,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-8](spec/formats/pub.md#q-pub-8--the-upload-does-the-work-the-finalize-confirms-it) | The upload does the work; the finalize confirms it | Decided by the development agent on 2026-12-19 | (a) The upload spools, checks and commits in one request, refusals in the XML the client prints; the finalize names the version and confirms it; 100 MiB at most | — |
 | [Q-PUB-9](spec/formats/pub.md#q-pub-9--a-version-once-the-same-bytes-again-succeed-a-tombstone-keeps-the-sha-256) | A version once; the same bytes again succeed; a tombstone keeps the SHA-256 | Decided by the development agent on 2026-12-19 | (a) The same archive again succeeds, other bytes `409`; after a delete the same bytes may return, other bytes not for 90 days | — |
 | [Q-PUB-10](spec/formats/pub.md#q-pub-10--401-only-without-a-valid-credential-every-401-and-403-carries-pubs-challenge-with-the-sentence) | `401` only without a valid credential; every `401` and `403` carries pub's challenge with the sentence | Decided by the development agent on 2026-12-19 | (a) `401` for a missing or refused credential, `403` for a missing permission, both with `WWW-Authenticate: Bearer realm="pub", message="<sentence>"` and the JSON body | — |
-| [Q-PUB-11](spec/formats/pub.md#q-pub-11--a-bastion-error-shape-of-its-own-pub) | A Bastion error shape of its own, `pub` | Decided by the development agent on 2026-12-19 | (a) A sixth shape `pub`: the JSON body and, on `401` and `403`, the `Bearer realm="pub"` challenge with the detail; the interface version rises (chosen; PUB-1, ADR-792) | ADR-792 |
+| [Q-PUB-11](spec/formats/pub.md#q-pub-11--a-bastion-error-shape-of-its-own-pub) | A Bastion error shape of its own, `pub` | Decided by the development agent on 2026-12-19 | (a) A sixth shape `pub`: the JSON body and, on `401` and `403`, the `Bearer realm="pub"` challenge with the detail; the interface version rises (chosen; PUB-1, ADR-792) | [ADR-792](#adr-792--the-bastion-gains-a-sixth-error-shape-pub) |
 | [Q-PUB-12](spec/formats/pub.md#q-pub-12--retraction-through-the-yanker-without-a-window) | Retraction through the `Yanker`, without a window | Decided by the development agent on 2026-12-19 | (a) The `Yanker`; the version stays listed with `retracted: true`; no window; undo allowed | — |
 | [Q-PUB-13](spec/formats/pub.md#q-pub-13--discontinuation-through-the-deprecator-of-the-package) | Discontinuation through the `Deprecator` of the package | Decided by the development agent on 2026-12-19 | (a) The `Deprecator`, the alternate as `replacedBy` | — |
 | [Q-PUB-14](spec/formats/pub.md#q-pub-14--a-locals-listing-is-rendered-per-request-from-rows) | A local's listing is rendered per request from rows | Decided by the development agent on 2026-12-19 | (a) Rendered per request from rows, with an `ETag` and `304` | — |

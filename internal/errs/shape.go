@@ -34,9 +34,11 @@ func ReadShape[S ~string](declared S, contentType string, body []byte) (Shaped, 
 		want = ProblemContentType
 	case iface.ErrorShapeText:
 		want = "text/plain"
+	case iface.ErrorShapePub:
+		want = PubContentType
 	case iface.ErrorShapeNPM, iface.ErrorShapeDistribution, iface.ErrorShapeGalaxy:
 	default:
-		return Shaped{}, fmt.Errorf("%q is none of the five error shapes", shape)
+		return Shaped{}, fmt.Errorf("%q is none of the six error shapes", shape)
 	}
 	if media != want {
 		return Shaped{}, fmt.Errorf("the Content-Type is %s, the shape %s is %s", media, shape, want)
@@ -65,6 +67,8 @@ func ReadShape[S ~string](declared S, contentType string, body []byte) (Shaped, 
 			return Shaped{}, errors.New(`the body has no member "error", which npm prints`)
 		}
 		return Shaped{Code: n.Code, Detail: n.Error}, nil
+	case iface.ErrorShapePub:
+		return readPub(body)
 	case iface.ErrorShapeDistribution:
 		var d struct {
 			Errors []struct {
@@ -105,4 +109,48 @@ func readText(body []byte) (Shaped, error) {
 		return Shaped{}, errors.New(`the body is no line "<code>: <detail>"`)
 	}
 	return Shaped{Code: code, Detail: detail}, nil
+}
+
+// PubContentType is the media type of the error shape pub, the type of version 2 of a pub repository's API.
+const PubContentType = "application/vnd.pub.v2+json"
+
+// readPub reads the shape pub: {"error": {"code": "<code>", "message": "<detail>"}}, whose message dart pub prints where it reads
+// a body (formats/pub.md R-PUB-005).
+func readPub(body []byte) (Shaped, error) {
+	var p struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil || p.Error.Message == "" {
+		return Shaped{}, errors.New(`the body has no object "error" with a message, which dart pub prints`)
+	}
+	return Shaped{Code: p.Error.Code, Detail: p.Error.Message}, nil
+}
+
+// PubChallenge is the WWW-Authenticate value of the error shape pub on a 401 and a 403 (formats/pub.md R-PUB-005, R-PUB-023):
+// Bearer realm="pub", message="<detail>", the only text dart pub prints of either. The detail is one line of ASCII in a
+// quoted-string (RFC 9110 section 5.6.4): a quote and a backslash are escaped, a control character becomes a space and a
+// character outside ASCII a question mark, so no detail breaks the header or the client's parser, which refuses a control
+// character in a quoted-string and then prints no reason. The Bastion's renderer and the format's WriteError both use it.
+func PubChallenge(detail string) string {
+	var b strings.Builder
+	b.Grow(len(detail) + 32)
+	b.WriteString(`Bearer realm="pub", message="`)
+	for _, r := range detail {
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r < 0x20 || r == 0x7f:
+			b.WriteByte(' ')
+		case r > 0x7e:
+			b.WriteByte('?')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }

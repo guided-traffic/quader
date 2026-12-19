@@ -1,4 +1,4 @@
-interface version 30
+interface version 31
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -66,6 +66,7 @@ const ErrorShapeDistribution ErrorShape = "distribution"
 const ErrorShapeGalaxy ErrorShape = "galaxy"
 const ErrorShapeNPM ErrorShape = "npm"
 const ErrorShapeProblem ErrorShape = "problem"
+const ErrorShapePub ErrorShape = "pub"
 const ErrorShapeText ErrorShape = "text"
 const FactoryTimeFormat = "dmy-weekday"
 const FeedCatalogue FeedKind = "catalogue"

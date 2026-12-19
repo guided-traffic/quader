@@ -63,6 +63,9 @@ const (
 	ShapeDistribution ErrorShape = "distribution"
 	// ShapeGalaxy is the error list of a Galaxy's API, which ansible-galaxy reads.
 	ShapeGalaxy ErrorShape = "galaxy"
+	// ShapePub is a pub repository's error, {"error": {"code", "message"}}, with the challenge Bearer realm="pub" that carries the
+	// detail on a 401 and a 403, which dart pub prints (formats/pub.md R-PUB-023).
+	ShapePub ErrorShape = "pub"
 )
 
 // Shape returns the declared error shape, or problem when none is declared.
@@ -73,9 +76,9 @@ func (b BastionFacts) Shape() ErrorShape {
 	return b.ErrorShape
 }
 
-// ErrorShapes are the five shapes.
+// ErrorShapes are the six shapes.
 func ErrorShapes() []ErrorShape {
-	return []ErrorShape{ShapeProblem, ShapeNPM, ShapeText, ShapeDistribution, ShapeGalaxy}
+	return []ErrorShape{ShapeProblem, ShapeNPM, ShapeText, ShapeDistribution, ShapeGalaxy, ShapePub}
 }
 
 // BodyRoute is a read route that takes a body: the method and the path pattern below the repository,
@@ -193,7 +196,7 @@ const reservedHeaderPrefix = "Quader-"
 // checkBastion applies the rules of [BastionFacts] to a format's facts.
 func checkBastion(f Facts) error {
 	if f.Bastion.ErrorShape != "" && !slices.Contains(ErrorShapes(), f.Bastion.ErrorShape) {
-		return fmt.Errorf("%q declares the error shape %q; declare one of problem, npm, text, distribution and galaxy, the shape its clients print a reason from (R-BAS-095)", f.ID, f.Bastion.ErrorShape)
+		return fmt.Errorf("%q declares the error shape %q; declare one of problem, npm, text, distribution, galaxy and pub, the shape its clients print a reason from (R-BAS-095)", f.ID, f.Bastion.ErrorShape)
 	}
 	seenRoutes := map[BodyRoute]bool{}
 	for _, b := range f.Bastion.ReadWithBody {
