@@ -212,12 +212,15 @@ func conformance(t testing.TB) formattest.Fixture {
 				"the upstream's signature: a package the upstream dropped stays downloadable by its pool path, and a virtual repository over the " +
 				"remote, whose index Quader signs, keeps listing it (R-DEB-025, test/integration/debvirtual)",
 			// A pool file is decided by the version its parsed index lists, never by its file name (R-DEB-036); the plan of a version
-			// reads the rows through the format's bound data port (check 28, R-CUR-011).
+			// reads the rows through the format's bound data port, and the gate announces the SHA-256 a row lists, the one of the file
+			// the upstream serves (check 28, R-CUR-011, R-DEB-022).
 			Seed: func(h *formattest.Host) error {
 				tw := h.FormatData(ID).(twinPort).twinStore
 				for _, v := range []string{"1.0", "2.0"} {
 					p := "pool/main/h/hello/hello_" + v + "_amd64.deb"
-					tw.listed(rows.Entry{Package: "hello", Version: v, Architecture: "amd64", Path: p, Size: int64(len(pool[p]))})
+					tw.listed(rows.Entry{
+						Package: "hello", Version: v, Architecture: "amd64", Path: p, SHA256: sha256.Sum256(pool[p]), Size: int64(len(pool[p])),
+					})
 				}
 				if f, ok := h.Format().(*Format); ok {
 					f.Bind(h, nil, nil)

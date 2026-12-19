@@ -318,8 +318,8 @@ func conformance(t *testing.T) formattest.Fixture {
 		Remote: &formattest.RemoteFixture{
 			Upstream: "https://registry.example.org",
 			Docs: []formattest.RemoteDoc{
-				{Name: "an unscoped package", Path: "lodash", Variant: "full", Body: upstreamDocument("lodash", "https://registry.example.org/lodash/-/", "4.17.20", "4.17.21")},
-				{Name: "a scoped package", Path: "@acme%2fui", Variant: "full", Body: upstreamDocument("@acme/ui", "https://registry.example.org/@acme/ui/-/", "1.0.0", "1.1.0-beta.1", "2.0.0")},
+				{Name: "an unscoped package", Path: "lodash", Variant: "full", Body: upstreamDocument(t, "lodash", "https://registry.example.org/lodash/-/", "4.17.20", "4.17.21")},
+				{Name: "a scoped package", Path: "@acme%2fui", Variant: "full", Body: upstreamDocument(t, "@acme/ui", "https://registry.example.org/@acme/ui/-/", "1.0.0", "1.1.0-beta.1", "2.0.0")},
 			},
 			DownloadLinks: tarballLinks,
 		},
@@ -331,7 +331,7 @@ func conformance(t *testing.T) formattest.Fixture {
 		Delivery: &formattest.DeliveryFixture{
 			Remote: func() *formattest.MemRemote {
 				return &formattest.MemRemote{
-					Docs: map[string][]byte{"left-pad": upstreamDocument("left-pad", "https://registry.example.org/left-pad/-/", "1.0.0", "2.0.0")},
+					Docs: map[string][]byte{"left-pad": upstreamDocument(t, "left-pad", "https://registry.example.org/left-pad/-/", "1.0.0", "2.0.0")},
 					Artifacts: map[string][]byte{
 						"left-pad/-/left-pad-1.0.0.tgz": tgzFor(t, "left-pad", "1.0.0"), "left-pad/-/left-pad-2.0.0.tgz": tgzFor(t, "left-pad", "2.0.0"),
 					},
@@ -343,7 +343,7 @@ func conformance(t *testing.T) formattest.Fixture {
 			// Check 24 (R-NPM-026, Q-REPO-494): the upstream dropped 2.0.0, whose tarball the remote cached and described.
 			Held: &formattest.HeldFixture{
 				Dropped: func() *formattest.MemRemote {
-					return &formattest.MemRemote{Docs: map[string][]byte{"left-pad": upstreamDocument("left-pad", "https://registry.example.org/left-pad/-/", "1.0.0")}}
+					return &formattest.MemRemote{Docs: map[string][]byte{"left-pad": upstreamDocument(t, "left-pad", "https://registry.example.org/left-pad/-/", "1.0.0")}}
 				},
 				Hold: func(h *formattest.Host) error {
 					st, ok := h.FormatData(ID).(*npmtest.Store)
@@ -388,8 +388,10 @@ func conformance(t *testing.T) formattest.Fixture {
 }
 
 // upstreamDocument is a full document as the public registry serves it: the tarball
-// addresses name the upstream.
-func upstreamDocument(pkg, prefix string, versions ...string) []byte {
+// addresses name the upstream, and each integrity is the SHA-512 of the tarball the fixtures'
+// upstream serves (tgzFor), which the engine holds a fill to (R-NPM-025, kit check 28).
+func upstreamDocument(t testing.TB, pkg, prefix string, versions ...string) []byte {
+	t.Helper()
 	vs := map[string]any{}
 	times := map[string]string{"created": "2020-01-01T00:00:00.000Z", "modified": "2024-01-01T00:00:00.000Z"}
 	base := pkg
@@ -397,7 +399,7 @@ func upstreamDocument(pkg, prefix string, versions ...string) []byte {
 		base = pkg[i+1:]
 	}
 	for _, v := range versions {
-		sum := sha512.Sum512([]byte(pkg + v))
+		sum := sha512.Sum512(tgzFor(t, pkg, v))
 		vs[v] = map[string]any{
 			"name": pkg, "version": v, "description": "upstream " + v,
 			"dist": map[string]any{

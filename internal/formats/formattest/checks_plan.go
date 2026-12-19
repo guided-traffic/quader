@@ -440,21 +440,65 @@ func (r *run) fillPlanned(ctx context.Context, w *planWorld, what, p string) {
 	}
 	path := formats.Path{Path: p}
 	rq := w.h.bareRequest(ctx, http.MethodGet, p)
-	if _, err := w.u.ra.BeforeArtifact(ctx, w.h, rq, path); err != nil {
+	announced, err := w.u.ra.BeforeArtifact(ctx, w.h, rq, path)
+	if err != nil {
 		fail("the format's gate refuses it: %v", err)
+		return
+	}
+	held := r.heldTo(w.h, path, announced)
+	if alg, want := differs(held, data); alg != "" {
+		fail("the gate announces the %s %x and the upstream's file has another: the engine holds the fill to it and stores nothing "+
+			"(R-REPO-041); the fixture's documents announce the digests of the files its upstream serves", alg, want)
 		return
 	}
 	var ins *formats.Inspection
 	if fi := formats.CapabilitiesOf(r.f).Remote.Fill; fi != nil && fi.InspectsFill(path) {
-		var err error
 		if ins, err = fi.InspectFill(ctx, w.u.rc, path, Spool(data)); err != nil {
 			fail("the format's fill inspection refuses it: %v", err)
 			return
 		}
 	}
-	if _, err := w.h.Fill(ctx, path, "", data, ins); err != nil {
+	if _, err := w.h.FillHeld(ctx, path, "", data, ins, held); err != nil {
 		fail("the fill commit fails: %v", err)
 	}
+}
+
+// heldTo is what the engine holds the fill at p to before its commit (proxy heldTo, R-REPO-041), which the format's hook reads as
+// CommitEvent.Verified: the SHA-256, SHA-512 and SHA-1 the gate announced where they bind, by the format's ChecksumAlwaysVerified, a
+// digest-addressed path or the remote's checksum policy, nothing under ignore and pass-through. A remote is created with
+// verify-if-available where its document names no policy; the host's section, built from the fixture's document, keeps none, and a
+// fixture without an upstream URL builds none.
+func (r *run) heldTo(h *Host, p formats.Path, announced formats.Digests) formats.Digests {
+	binding := r.d.VerifyAnnouncedDigests
+	if da := formats.CapabilitiesOf(r.f).Remote.Digests; da != nil && da.AddressedByDigest(p) {
+		binding = true
+	}
+	var policy string
+	if rs, ok := h.Repo().Remote(); ok {
+		policy = rs.Integrity.ChecksumPolicy
+	}
+	switch policy {
+	case "", repository.ChecksumVerifyIfAvailable, repository.ChecksumRequire:
+		binding = true
+	}
+	if !binding {
+		return formats.Digests{}
+	}
+	return formats.Digests{SHA256: announced.SHA256, SHA512: announced.SHA512, SHA1: announced.SHA1}
+}
+
+// differs names the first digest held that data does not have, "" when data has every one.
+func differs(held formats.Digests, data []byte) (alg string, want []byte) {
+	have := digests(data)
+	for _, c := range []struct {
+		alg        string
+		want, have []byte
+	}{{"SHA-256", held.SHA256, have.SHA256}, {"SHA-512", held.SHA512, have.SHA512}, {"SHA-1", held.SHA1, have.SHA1}} {
+		if c.want != nil && !bytes.Equal(c.want, c.have) {
+			return c.alg, c.want
+		}
+	}
+	return "", nil
 }
 
 // versionKey is a version of the host's rows.

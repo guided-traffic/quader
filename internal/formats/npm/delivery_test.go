@@ -19,18 +19,18 @@ import (
 )
 
 // deliveryUpstream is an upstream document of left-pad whose latest and next point to 2.0.0 and whose old points to 1.0.0.
-func deliveryUpstream() []byte {
+func deliveryUpstream(t testing.TB) []byte {
 	var d map[string]any
-	_ = json.Unmarshal(upstreamDocument("left-pad", "https://registry.example.org/left-pad/-/", "1.0.0", "1.1.0", "2.0.0"), &d)
+	_ = json.Unmarshal(upstreamDocument(t, "left-pad", "https://registry.example.org/left-pad/-/", "1.0.0", "1.1.0", "2.0.0"), &d)
 	d["dist-tags"] = map[string]string{"latest": "2.0.0", "next": "2.0.0", "old": "1.0.0"}
 	b, _ := json.Marshal(d)
 	return b
 }
 
-func deliveryHost(d *formattest.DeliveryRules) *formattest.Host {
+func deliveryHost(t testing.TB, d *formattest.DeliveryRules) *formattest.Host {
 	return formattest.NewHost(New(), formattest.HostOptions{
 		Class: formats.Remote, RepoKey: "npm-remote", Delivery: d, Data: npmtest.New(),
-		Remote: &formattest.MemRemote{Docs: map[string][]byte{"left-pad": deliveryUpstream()}},
+		Remote: &formattest.MemRemote{Docs: map[string][]byte{"left-pad": deliveryUpstream(t)}},
 	})
 }
 
@@ -66,7 +66,7 @@ func wantRefusal(t *testing.T, resp *formattest.Response, what string) {
 // document of 2.0.0 answers the refusal and the one of the dropped tag a 404. The rules join the rendition's key and validator, so the
 // document of the same remote without rules is another one (R-NPM-049, R-CUR-003). Unit, milliseconds, bytes.
 func TestR_NPM_049_ARemoteDocumentListsTheDeliveredVersions(t *testing.T) {
-	h := deliveryHost(blockVersion("2.0.0"))
+	h := deliveryHost(t, blockVersion("2.0.0"))
 	resp := getOn(t, h, "left-pad")
 	var doc struct {
 		Versions map[string]json.RawMessage `json:"versions"`
@@ -98,7 +98,7 @@ func TestR_NPM_049_ARemoteDocumentListsTheDeliveredVersions(t *testing.T) {
 	if r := getOn(t, h, "left-pad/latest"); r.Code != 200 || !strings.Contains(r.Body.String(), `"version":"1.1.0"`) {
 		t.Fatalf("the document of latest: %d %s", r.Code, r.Body)
 	}
-	plain := getOn(t, deliveryHost(nil), "left-pad")
+	plain := getOn(t, deliveryHost(t, nil), "left-pad")
 	if plain.Code != 200 || plain.Header().Get("ETag") == resp.Header().Get("ETag") {
 		t.Fatalf("the document without rules has the validator of the filtered one: %d %q", plain.Code, plain.Header().Get("ETag"))
 	}
@@ -115,7 +115,7 @@ func TestR_NPM_049_APackageWithoutADeliveredVersionAnswersTheRefusal(t *testing.
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			h := deliveryHost(d)
+			h := deliveryHost(t, d)
 			wantRefusal(t, getOn(t, h, "left-pad"), "the package document")
 			wantRefusal(t, getOn(t, h, "-/package/left-pad/dist-tags"), "the dist-tags")
 		})

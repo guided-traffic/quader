@@ -282,6 +282,9 @@ const (
 	// GetIsAProbe lets a GET of a remote's tarball hand the host a probe: a client's fetch of a file starts a second download of it.
 	// Check 28 (R-REPO-065).
 	GetIsAProbe Defect = "get-is-a-probe"
+	// GateAnnouncesOtherBytes lets BeforeArtifact announce for a remote's tarball the SHA-256 of other bytes than its upstream serves:
+	// the engine holds every fill of it to that digest and stores nothing. Check 28 (repositories-and-proxy.md R-REPO-041).
+	GateAnnouncesOtherBytes Defect = "gate-announces-other-bytes"
 	// FileProbeTakesTheVersion lets the HEAD of a remote's tarball, declared a probe of one file (it implies ProbesAFile), hand the host
 	// the version's signature file beside the tarball: a request of one file downloads the whole version. Check 28 (R-REPO-065, ADR-552).
 	FileProbeTakesTheVersion Defect = "file-probe-takes-the-version"
@@ -1876,7 +1879,7 @@ func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (for
 	return formats.FillByFetchTime, nil
 }
 
-// ExpectsType and BeforeArtifact are the defaults of the contract.
+// ExpectsType is the default of the contract; BeforeArtifact is too, but under GateAnnouncesOtherBytes.
 func (remoteAdapter) ExpectsType(formats.Path, string) bool { return false }
 
 var _ formats.DocumentNamedArtifacts = remoteAdapter{}
@@ -1895,7 +1898,11 @@ func (a remoteAdapter) NamingDocument(p formats.Path) (formats.Path, bool) {
 	return formats.Path{}, false
 }
 
-func (remoteAdapter) BeforeArtifact(context.Context, formats.Host, *formats.Request, formats.Path) (formats.Digests, error) {
+func (a remoteAdapter) BeforeArtifact(_ context.Context, _ formats.Host, _ *formats.Request, p formats.Path) (formats.Digests, error) {
+	if a.f.has(string(GateAnnouncesOtherBytes)) && strings.HasSuffix(p.Path, ".tgz") {
+		other := sha256.Sum256([]byte("other bytes"))
+		return formats.Digests{SHA256: other[:]}, nil
+	}
 	return formats.Digests{}, nil
 }
 

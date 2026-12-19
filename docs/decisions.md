@@ -15607,7 +15607,8 @@ engine's check and the commit recorded a checked gem as unchecked, and an unchec
 **Consequences.** A hook reads what was checked from the event, never from a document read again. No other format reads the field yet;
 Composer still reads its stored document in the hook and refuses a fill whose entry is gone (`502`). (HELD-FOLLOW: Composer's hook reads it
 too and records an entry only where it names the SHA-1 the fill was held to,
-[R-COMPOSER-016](spec/formats/composer.md#r-composer-016--remote-archives-their-hosts-and-their-checksums).)
+[R-COMPOSER-016](spec/formats/composer.md#r-composer-016--remote-archives-their-hosts-and-their-checksums); the kit's check 28 commits
+every planned file held to its gate's digests, [R-ARCH-010](spec/architecture.md#r-arch-010--format-registry-and-conformance-kit).)
 
 **Alternatives considered.** The announced digests passed to `InspectFill`: no use to a format that does not inspect, and not compared
 under a policy that ignores digests. A lock of the document from the gate to the commit: every reader of the gem's `info` would wait on a
@@ -16214,10 +16215,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-376 questions on [spec/architecture.md](spec/architecture.md).
+377 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 376 questions</summary>
+<summary>Q-ARCH: 377 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16597,6 +16598,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1361](spec/architecture.md#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row) | The run of every job with a dedup key waits for the enqueues that shared its row | Decided by the development agent on 2026-12-18 (package SIG-WAKE) | (a) The run of every job with a dedup key takes its row `FOR UPDATE` before its handler; (b) The scheduler writes a task's job in its kind's mode | — |
 | [Q-ARCH-1380](spec/architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart) | A setup template can write a package's head and its leaf apart | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-3 of [sbt-plan.md](projektplan/plans/sbt-plan.md)) | (a) A placeholder of the core, `<package-head>`, the package before its last `/` or `:`; `<package-leaf>` becomes the part after it; an install template places the package by `<package>` or by the two together | [ADR-745](#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart) |
 | [Q-ARCH-1381](spec/architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) | The commit of a fill carries the digests the engine held it to | Decided by the development agent on 2026-12-19 in building package GEMS-RACE | (a) `CommitEvent.Verified`: the digests the content was held to, set by the committer that compared them, the engine for a fill, the upload's spool for an upload | [ADR-783](#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) |
+| [Q-ARCH-1388](spec/architecture.md#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does) | Check 28 holds each planned file to the digests its gate announced, as the engine does | Decided by the development agent on 2026-12-19 in building package HELD-FOLLOW | (a) The engine's rule: the gate's SHA-256, SHA-512 and SHA-1 where they bind (`ChecksumAlwaysVerified`, a digest-addressed path, or the remote's policy, `verify-if-available` where the fixture's section names none, as a remote is created), committed with `Host.FillHeld`; the fixtures announce the digests of the bytes they serve | — |
 
 </details>
 

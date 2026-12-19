@@ -4410,22 +4410,24 @@ Check 27 is specified with the ownership rule and the shadowing check ([authoriz
 Check 28 is specified with the download ahead, the mirror pass and the probes ([remote-curation.md](remote-curation.md) R-CUR-011,
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-051, R-REPO-065, built in `checks_plan.go`,
 [Q-ARCH-1092](#q-arch-1092--check-28-stores-a-versions-plan-on-the-in-memory-host-as-the-engine-stores-it),
-[Q-ARCH-1093](#q-arch-1093--a-later-download-is-the-delivery-fixtures-file-and-the-requests-the-fixture-names)):
+[Q-ARCH-1093](#q-arch-1093--a-later-download-is-the-delivery-fixtures-file-and-the-requests-the-fixture-names),
+[Q-ARCH-1388](#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does)):
 
 28. Version plan, for a format with the class remote, over check 23's fixture and its version `Refused`, on a remote repository of the
-    in-memory host whose upstream is the fixture's: what a download ahead plans for the version (`VersionProbe`, then `ProbeContent`) and,
-    where the format mirrors, what a mirror pass plans for it (`MirrorPlan`) names files of that version only, each a `Content` path of
-    the package and version `Classify` gives it, at most `MaxProbeFiles`, none twice. Storing the plan as the engine stores it (the
-    documents the plan read filled with `PrepareFill` and `OnFill` and their aliases, each file through `BeforeArtifact`, the fill
-    inspection where the format declares one, and a commit of the origin `fill`) stores those files and nothing of another version, and
-    raises no version but this one; with `VersionFetch` `FetchLeadFile` or `FetchAnyFile` the version is listed after it. A later download
-    of the version (the fixture's `Artifact` and `Fixture.Download`, a GET each) answers `200` from what was stored, the upstream's files
-    out of reach. The download ahead and the mirror pass store the same; `VersionProbe` of a version the upstream does not have answers
-    not found and no error. The probe hand-off: a GET and a HEAD of the version's file and of each `Fixture.Probes` request and a GET of
-    each of the package's documents hand the host one probe of the package if the format declares the request's method and route as a probe
-    (`Descriptor.Probes`), and none otherwise; the probe's files are the version's plan, or a part of it for a probe of one file whose
-    version the format cannot tell (an OCI manifest by digest). Every declared probe of the class remote is sent, or
-    `Fixture.UnsentProbes` says why not. In process, bytes, milliseconds.
+    in-memory host whose upstream is the fixture's: what a download ahead plans for the version (`VersionProbe`, then `ProbeContent`)
+    and, where the format mirrors, what a mirror pass plans for it (`MirrorPlan`) names files of that version only, each a `Content`
+    path of the package and version `Classify` gives it, at most `MaxProbeFiles`, none twice. Storing the plan as the engine stores it
+    (the documents the plan read filled with `PrepareFill` and `OnFill` and their aliases, each file through `BeforeArtifact` and held
+    to the digests it announces where they bind, as the engine holds a fill (R-REPO-041): a file without them fails; the fill inspection
+    where the format declares one, and a commit of the origin `fill` whose hook reads those digests as `CommitEvent.Verified`) stores
+    those files and nothing of another version, and raises no version but this one; with `VersionFetch` `FetchLeadFile` or
+    `FetchAnyFile` the version is listed after it. A later download of the version (the fixture's `Artifact` and `Fixture.Download`, a
+    GET each) answers `200` from what was stored, the upstream's files out of reach. The download ahead and the mirror pass store the
+    same; `VersionProbe` of a version the upstream does not have answers not found and no error. The probe hand-off: a GET and a HEAD of
+    the version's file and of each `Fixture.Probes` request and a GET of each of the package's documents hand the host one probe of the
+    package if the format declares the request's method and route as a probe (`Descriptor.Probes`), and none otherwise; the probe's
+    files are the version's plan, or a part of it for a probe of one file whose version the format cannot tell (an OCI manifest by
+    digest). Every declared probe of the class remote is sent, or `Fixture.UnsentProbes` says why not. In process, bytes, milliseconds.
 
 Check 29 is specified with the exposure adapters ([endpoints.md](endpoints.md) R-EP-012, R-EP-018, built in `checks_exposure.go`):
 
@@ -17680,6 +17682,26 @@ sequenceDiagram
 shared content where it matched them; a companion carries its own. Recorded in
 [ADR-783](../decisions.md#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to). **Applied in the spec:** R-ARCH-008's
 contract block; [formats/rubygems.md](formats/rubygems.md) R-GEMS-017.
+
+### Q-ARCH-1388 · Check 28 holds each planned file to the digests its gate announced, as the engine does
+
+Status: **Decided by the development agent** on 2026-12-19 in building package HELD-FOLLOW — selected from the options below; it stands
+until the owner objects. Built: `heldTo` and `differs` of [checks_plan.go](../../internal/formats/formattest/checks_plan.go) with
+`Host.FillHeld`; the test format's defect `GateAnnouncesOtherBytes` in `TestR_CUR_011_KitCheck28`.
+
+Context: check 28 stored each planned file with `Host.Fill`, which holds it to nothing. A gate that announced a digest the upstream's
+file does not have passed the kit, though the engine refuses every fill of that file (R-REPO-041), and a hook that reads
+`CommitEvent.Verified` ([Q-ARCH-1381](#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to)) never got what
+the engine hands it. npm's fixture announced the SHA-512 of the package's name and version, not of its tarball, and Debian's seeded
+index rows listed no SHA-256, so its gate announced a digest of zeros.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine's rule: the gate's SHA-256, SHA-512 and SHA-1 where they bind (`ChecksumAlwaysVerified`, a digest-addressed path, or the remote's policy, `verify-if-available` where the fixture's section names none, as a remote is created), committed with `Host.FillHeld`; the fixtures announce the digests of the bytes they serve (chosen) | Every format whose gate announces a digest is held, 14 of the 18 that run check 28; a hook gets `Verified` as in production | npm's and Debian's fixtures change |
+| (b) `ChecksumAlwaysVerified` formats only | No policy to read | Composer, Debian and RPM, whose digests bind under the default policy, stay unheld |
+| (c) The kit host's remote takes the creation defaults | One remote for every check | Debian's gate reads the policy and would wait for an index parse wherever its kit fetches a file |
+
+**Choice:** (a). **Applied in the spec:** check 28 of R-ARCH-010.
 
 ## What this does not cover
 

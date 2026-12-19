@@ -62,6 +62,10 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			"R-REPO-065 a GET of a file that hands over a probe", testformat.GetIsAProbe, base,
 			`GET left-pad/-/left-pad-2.0.0.tgz (GET tf.tarball.get) is no declared probe and handed the host 1 probes`,
 		},
+		{
+			"R-REPO-041 a gate that announces the digest of other bytes", testformat.GateAnnouncesOtherBytes, fresh,
+			`the download ahead: storing left-pad/-/left-pad-2.0.0.tgz: the gate announces the SHA-256`,
+		},
 	} {
 		t.Run(c.name+" fails check 28 and no other check", func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
