@@ -81,6 +81,36 @@ func TestR_BAS_003_OnlyThePackagePathFamiliesReachTheReadFlow(t *testing.T) {
 	}
 }
 
+// TestR_BAS_003_TheNuGetV2FeedPassesAsSent: the requests the v2 clients send (formats/nuget.md R-NUGET-040: the service document,
+// $metadata, FindPackagesById() and Search() with their OData queries, Packages(Id,Version) and the download) are /api/nuget/ paths
+// the Bastion classifies as it classifies the v3 documents: each reaches the main installation with its path and its query as the
+// client sent them, so a Bastion serves the v2 feed of a repository it serves (checked for NV2-8, R-NUGET-052).
+func TestR_BAS_003_TheNuGetV2FeedPassesAsSent(t *testing.T) {
+	const feed = "/api/nuget/web/npm-all/v2"
+	for _, target := range []string{
+		feed,
+		feed + "/",
+		feed + "/$metadata",
+		feed + "/FindPackagesById()?id='Az.Accounts'&semVerLevel=2.0.0",
+		feed + "/Search()?$filter=IsLatestVersion&searchTerm='az'&targetFramework=''&includePrerelease=false&$skip=0&$top=6000",
+		feed + "/Packages()?$filter=(tolower(Id)%20eq%20'acme-tool')%20and%20IsLatestVersion",
+		feed + "/Packages(Id='Az.Accounts',Version='5.3.0')",
+		feed + "/package/Az.Accounts/5.3.0",
+	} {
+		s := newSiteHarness(t, options{})
+		s.get(target, "Authorization", bearer(s.full))
+		var forwarded []string
+		for _, r := range s.main.requests() {
+			if r.Kind != mainclient.KindCheck {
+				forwarded = append(forwarded, r.Target)
+			}
+		}
+		if len(forwarded) != 1 || forwarded[0] != target {
+			t.Errorf("%s reached the main installation as %q", target, forwarded)
+		}
+	}
+}
+
 func TestR_BAS_003_ACookieIsIgnoredAndNeverForwarded(t *testing.T) {
 	s := newSiteHarness(t, options{})
 	s.site.artifacts["/api/npm/web/npm-all/lodash"] = []byte("doc")
