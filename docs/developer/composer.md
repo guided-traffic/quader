@@ -7,7 +7,8 @@ COMPOSER-4 the class `remote`: the upstream's documents, the rewrite, the archiv
 lists, the presets, the probe and the catalogue's lookup; COMPOSER-5 the search, the versions in display form, the connection test's
 hint and facts, the shadowing check and the mirror; COMPOSER-6 [the advisories](#the-advisories); COMPOSER-7
 [the view, the dependencies, the runtime and the exposure](#the-view-the-dependencies-the-runtime-and-the-exposure); COMPOSER-8
-[the virtual class](#the-virtual-class); COMPOSER-9 [the setup and the screens](#the-setup-and-the-screens). The e2e set (COMPOSER-10) is not. The requirements are in [spec/formats/composer.md](../spec/formats/composer.md).
+[the virtual class](#the-virtual-class); COMPOSER-9 [the setup and the screens](#the-setup-and-the-screens); COMPOSER-10 the e2e set
+`composer` ([the Composer tests](e2e.md#the-composer-tests)). The requirements are in [spec/formats/composer.md](../spec/formats/composer.md).
 
 ## The local class
 
@@ -256,7 +257,9 @@ flowchart LR
 | Integration | [composerlocal](../../test/integration/composerlocal/) | the routes, the documents with gzip and `304`, the `dist` and the archive, both credentials, the public repository, uploads and their refusals, a version once; `abandoned` set and cleared, delete and restore, the tombstone, a copy and a move ([delete_test.go](../../test/integration/composerlocal/delete_test.go)); the advisories over three seeded records ([advisories_test.go](../../test/integration/composerlocal/advisories_test.go), 2.5 s with a second replica); a version's page, its README and dependents, and an endpoint with a range ([view_test.go](../../test/integration/composerlocal/view_test.go), 4.5 s with the stack) | about 15 s, archives of 300 to 600 bytes |
 | Integration | [composervirtual](../../test/integration/composervirtual/) over the counting stub and two locals | the merge and each archive from its member, a caller who may not fill, an upload through the virtual and without a target, a claim that keeps the stub unasked, the root's lists and advisories, a claimed name withheld | 4.1 s measured, archives of a few hundred bytes, two advisory records |
 | Integration | [composerremote](../../test/integration/composerremote/) over the counting stub [composerstub](../../test/composerstub/stub.go) | each document asked once per period, the rendered document, an archive once through the API host's `302` to the files host without the credential, a `shasum` mismatch, a delivery rule, a `dist` and a `metadata-url` outside `extraHosts`, a `404` remembered, `500` and `429`, a dropped package, `abandoned`, the filter lists, `require` refused, the permanent delete, a promotion, the purge; the search over two pages and a full name first, a mirror pass, the shadowing check ([catalogue_test.go](../../test/integration/composerremote/catalogue_test.go)) | 6.5 to 8.9 s measured, archives of a few hundred bytes, search pages of two hits |
+| Unit, the stub in the cluster | [stub_test.go](../../test/composerstub/stub_test.go) | `NewE2E` behind Services on 443 names its configured hosts without a port, states its package's SHA-1 and answers the archive's address with a `302` to the files host | 0.2 s, an archive of a few hundred bytes |
+| e2e, set `composer` | [composer_test.go](../../test/e2e/composer_test.go) | the client pod's release and edge; an upload by curl, a require, the lock's `dist` and SHA-1, `304` on an update, a locked install through `composer-all`; a revoked token; an archive through a signed link and its altered bytes refused ([the Composer tests](e2e.md#the-composer-tests)) | go test about 11 s, the step about 76 s with the client image loaded; archives under 1 KB |
 
 The in-memory port `twin` of [mem_test.go](../../internal/formats/composer/mem_test.go) stands in for PostgreSQL in the kit and the unit
-tests. Composer itself runs nowhere yet: the e2e set `composer` is COMPOSER-10's, and until then a change of the format's files renders
-its screens as a format without a leg does ([e2e-legs.sh](../../.github/scripts/e2e-legs.sh) rule 3).
+tests. Run the e2e set with `make e2e SET=composer` on a running `make dev-up`; CI runs it as `e2e (composer)` when Composer's own files
+change ([e2e-legs.sh](../../.github/scripts/e2e-legs.sh)) and as `format-composer` in lane 3 of the nightly.

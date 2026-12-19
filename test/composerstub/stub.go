@@ -2,7 +2,8 @@
 // a repository host that serves a registry's packages.json and each package's two documents, minified as Packagist serves them, and the
 // archives on two further hosts as GitHub serves them, an API host that answers each archive's address with a 302 to a files host. Every
 // request is counted by host, path and authorization scheme (test/stubkit), so a test asserts what the remote asked. It runs on TLS in the
-// test process of the integration area composerremote, where a client reaches its hosts through DialOverride.
+// test process of the integration areas composerremote and composervirtual, where a client reaches its hosts through DialOverride, and as
+// the program cmd/composerstub behind three Services in the e2e set composer (NewE2E, deploy/dev/composerstub.yaml).
 //
 //	GET https://repo.composer.localhost/<reg>/packages.json            ─▶ metadata-url, and the filter of the malware list when Lists
 //	GET https://repo.composer.localhost/<reg>/p2/<name>.json           ─▶ the tagged versions; Fail: the status set for the package
@@ -12,7 +13,7 @@
 //	GET https://files.composer.localhost/<reg>/archive/<name>/<ref>.zip ─▶ the archive; Tampered: its last byte flipped
 //
 // A version's reference is the SHA-1 of its archive in hexadecimal; its shasum is empty, as GitHub's archives have none, unless Shasum
-// is set. The host names are the defaults of the package; ForeignHost is a host a remote names in no extraHosts.
+// is set. The three host names are the defaults of [Config]; ForeignHost is a host a remote names in no extraHosts.
 package composerstub
 
 import (
@@ -96,16 +97,51 @@ type registry struct {
 	fail map[string]int
 }
 
-// Server is the stub. Its zero value is not usable; call [New].
-type Server struct {
-	mu     sync.Mutex
-	regs   map[string]*registry
-	port   string
-	counts stubkit.Counter
+// Config names the stub's hosts and the port its documents name them with.
+type Config struct {
+	// RepoHost, APIHost and FilesHost are the host names of the repository, the archives' addresses and their files; empty is RepoHost,
+	// APIHost and FilesHost.
+	RepoHost, APIHost, FilesHost string
+	// Port is the port the documents name the hosts with: empty is the listener's, "443" names none (a Service on 443 in front of the
+	// pod's listener).
+	Port string
 }
 
-// New creates a stub without registries.
-func New() *Server { return &Server{regs: map[string]*registry{}} }
+// Server is the stub. Its zero value is not usable; call [New] or [NewWith].
+type Server struct {
+	mu        sync.Mutex
+	regs      map[string]*registry
+	port      string
+	advertise string
+	hosts     [3]string // the repository, the archives' addresses and their files
+	counts    stubkit.Counter
+}
+
+// New creates a stub of the default hosts without registries.
+func New() *Server { return NewWith(Config{}) }
+
+// NewWith creates a stub of the configuration without registries.
+func NewWith(cfg Config) *Server {
+	s := &Server{regs: map[string]*registry{}, advertise: cfg.Port, hosts: [3]string{RepoHost, APIHost, FilesHost}}
+	for i, h := range []string{cfg.RepoHost, cfg.APIHost, cfg.FilesHost} {
+		if h != "" {
+			s.hosts[i] = strings.ToLower(h)
+		}
+	}
+	return s
+}
+
+// origin is "https://<host>[:<port>]" of a host as the documents name it: without a port when the configuration says 443.
+func (s *Server) origin(host string) string {
+	port := s.port
+	if s.advertise != "" {
+		port = s.advertise
+	}
+	if port == "443" {
+		return "https://" + host
+	}
+	return "https://" + net.JoinHostPort(host, port)
+}
 
 func (s *Server) reg(name string) *registry {
 	r := s.regs[name]
@@ -199,15 +235,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reg, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 	kind := "other"
 	switch {
-	case rest == "packages.json" && host == RepoHost:
+	case rest == "packages.json" && host == s.hosts[0]:
 		kind = KindRoot
 	case strings.HasPrefix(rest, "p2/") && strings.HasSuffix(rest, ".json"):
 		kind = KindDocument
-	case rest == "search.json" && host == RepoHost:
+	case rest == "search.json" && host == s.hosts[0]:
 		kind = KindSearch
 	case strings.HasPrefix(rest, "zipball/"):
 		kind = KindZipball
-	case strings.HasPrefix(rest, "archive/") && host == FilesHost:
+	case strings.HasPrefix(rest, "archive/") && host == s.hosts[2]:
 		kind = KindArchive
 	}
 	w, done := s.counts.Record(w, r, kind)
@@ -236,16 +272,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) root(w http.ResponseWriter, reg string, g *registry) {
 	metadata := "/" + reg + "/p2/%package%.json"
 	if g.cfg.MetadataHost != "" {
-		metadata = "https://" + net.JoinHostPort(g.cfg.MetadataHost, s.port) + metadata
+		metadata = s.origin(g.cfg.MetadataHost) + metadata
 	}
-	doc := map[string]any{"packages": []any{}, "metadata-url": metadata, "notify-batch": "https://" + net.JoinHostPort(RepoHost, s.port) + "/downloads/"}
+	doc := map[string]any{"packages": []any{}, "metadata-url": metadata, "notify-batch": s.origin(s.hosts[0]) + "/downloads/"}
 	if g.cfg.Search {
 		doc["search"] = "/" + reg + "/search.json?q=%query%&type=%type%"
 	}
 	if g.cfg.Lists {
 		doc["filter"] = map[string]any{
 			"metadata": true, "lists": map[string]any{"malware": map[string]any{"enabled": true}},
-			"summary-url": "https://" + net.JoinHostPort(RepoHost, s.port) + "/" + reg + "/lists/summary.json",
+			"summary-url": s.origin(s.hosts[0]) + "/" + reg + "/lists/summary.json",
 		}
 	}
 	b, _ := json.Marshal(doc)
@@ -292,7 +328,7 @@ func (s *Server) document(w http.ResponseWriter, r *http.Request, reg string, g 
 
 // entry is a version's entry as Packagist writes it: its dist on the API host, its source, and the members Quader keeps.
 func (s *Server) entry(reg string, v Version) map[string]any {
-	host := APIHost
+	host := s.hosts[1]
 	if v.DistHost != "" {
 		host = v.DistHost
 	}
@@ -304,11 +340,11 @@ func (s *Server) entry(reg string, v Version) map[string]any {
 	e := map[string]any{
 		"name": v.Name, "version": v.Version, "description": "A package of the stub",
 		"dist": map[string]any{
-			"type": "zip", "url": "https://" + net.JoinHostPort(host, s.port) + "/" + reg + "/zipball/" + v.Name + "/" + ref, "reference": ref,
+			"type": "zip", "url": s.origin(host) + "/" + reg + "/zipball/" + v.Name + "/" + ref, "reference": ref,
 			"shasum": shasum,
 		},
-		"source":           map[string]any{"type": "git", "url": "https://" + net.JoinHostPort(host, s.port) + "/" + v.Name + ".git", "reference": ref},
-		"notification-url": "https://" + net.JoinHostPort(RepoHost, s.port) + "/downloads/",
+		"source":           map[string]any{"type": "git", "url": s.origin(host) + "/" + v.Name + ".git", "reference": ref},
+		"notification-url": s.origin(s.hosts[0]) + "/downloads/",
 		"require":          map[string]any{"php": ">=8.1"},
 		"time":             "2026-12-01T10:00:00+00:00",
 	}
@@ -368,7 +404,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, reg string, g *r
 	}
 	doc := map[string]any{"results": results, "total": len(hits)}
 	if to < len(hits) {
-		doc["next"] = "https://" + net.JoinHostPort(RepoHost, s.port) + "/" + reg + "/search.json?q=" + url.QueryEscape(q) + "&page=" + strconv.Itoa(page+1)
+		doc["next"] = s.origin(s.hosts[0]) + "/" + reg + "/search.json?q=" + url.QueryEscape(q) + "&page=" + strconv.Itoa(page+1)
 	}
 	b, _ := json.Marshal(doc)
 	write(w, "application/json", b)
@@ -380,7 +416,7 @@ func (s *Server) zipball(w http.ResponseWriter, r *http.Request, reg string, g *
 		http.NotFound(w, r)
 		return
 	}
-	http.Redirect(w, r, "https://"+net.JoinHostPort(FilesHost, s.port)+"/"+reg+"/archive/"+nameRef+".zip", http.StatusFound) //nolint:gosec // G710: the stub's own files host and an archive of its corpus, found above
+	http.Redirect(w, r, s.origin(s.hosts[2])+"/"+reg+"/archive/"+nameRef+".zip", http.StatusFound) //nolint:gosec // G710: the stub's own files host and an archive of its corpus, found above
 }
 
 func (s *Server) archive(w http.ResponseWriter, r *http.Request, g *registry, nameRef string) {

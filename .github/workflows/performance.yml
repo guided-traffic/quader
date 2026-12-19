@@ -56,7 +56,7 @@
 # then e2e-nuget (nuget-ha, drain-load-b, -c, -e, cold-crash). Lane 2: e2e (drain-roles, then failover), then npm-ha-soak, then e2e-edge, then e2e-drain-pooler,
 # then the formats' sets format-terraform, format-huggingface, format-ollama, format-helm, format-maven, format-apk and format-conda. Lane 3: e2e-vuln (its large leg vuln-pooler, the
 # GitHub-hosted legs are not in the lanes), then e2e-backup, e2e-oci, then the formats' sets format-oci, format-deb, format-ansible,
-# format-npm, format-pypi and format-go, then docs-search-index (the release's index build on amd64, Q-AGENT-26), then format-rpm and format-cargo (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
+# format-npm, format-pypi and format-go, then docs-search-index (the release's index build on amd64, Q-AGENT-26), then format-rpm, format-cargo and format-composer (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
 # every lane job are in nightlyMinutes of internal/tools/ciworkflows/lanes_test.go; format-nuget is GitHub-hosted and outside the
 # lanes). Each lane job
 # needs its predecessor with `!cancelled()`, so a leg the dispatch does not select, or a failed one, does not stop the lane.
@@ -232,6 +232,7 @@ jobs:
           - {images: apk, runner: self-hosted}
           - {images: conda, runner: self-hosted}
           - {images: cargo, runner: self-hosted}
+          - {images: composer, runner: self-hosted}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -666,7 +667,7 @@ jobs:
   # needs the last job of each lane, which needs the rest of its lane (Q-ARCH-545); the GitHub-hosted legs share no node with it.
   latency:
     name: Latency
-    needs: [e2e-nuget, format-conda, format-cargo]
+    needs: [e2e-nuget, format-conda, format-composer]
     if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',latency,')) }}
     runs-on: large
     timeout-minutes: 45
@@ -2313,6 +2314,32 @@ jobs:
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< CARGO-10 format-cargo
+
+  # >>> COMPOSER-10 format-composer
+  # The Composer set of Test and Release in the nightly (above). Lane 3 (Q-ARCH-431; Q-ARCH-545), the lane that ended first when the set
+  # came (198 minutes with format-cargo, against 199 of lane 2 and 260 of lane 1): after format-cargo, whatever its result. Its 8 minutes in
+  # nightlyMinutes are an estimate, format-cargo's 9 with a client image a quarter of its size, until a nightly writes its own.
+  format-composer:
+    name: e2e (${{ matrix.set }})
+    needs: [image, client-images, format-cargo]
+    if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',format-composer,') || contains(format(',{0},', inputs.sets), ',composer,')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: composer
+            port: "8132"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: composer
+      clients: composer
+      nightly-job: format-composer
+      sets: ${{ inputs.sets }}
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< COMPOSER-10 format-composer
 
   # The NuGet set of Test and Release in the nightly (above), on a GitHub-hosted runner outside the lanes.
   format-nuget:

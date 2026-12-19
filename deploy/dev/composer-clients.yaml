@@ -1,0 +1,75 @@
+# The client pod of the Composer e2e set (formats/composer.md R-COMPOSER-023, R-COMPOSER-029, Q-COMPOSER-32,
+# docs/developer/e2e.md#the-composer-tests): one Pod of the official Composer image with Composer, PHP and curl, trusting the dev CA alone
+# through COMPOSER_CAFILE (Composer) and CURL_CA_BUNDLE (the upload's curl), and a forwarder that carries 127.0.0.1:<edge port> of the pod
+# to the in-cluster edge, so that `https://localhost:<edge port>/api/composer/...`, the repository URL the setup snippets name, works
+# unchanged and the edge's certificate is verified for `localhost`.
+#
+# Composer needs no root: each case keeps its COMPOSER_HOME, its projects and its cache below /tmp. So the pod runs as a user without
+# privileges under the Pod Security level `restricted`, in a namespace of its own beside the other formats' client namespaces. Nothing else
+# runs there, no ServiceAccount token is mounted, and the pod carries no credential: the tests hand each script the token it needs on its
+# standard input.
+#
+# deploy/dev/e2e.sh (marker COMPOSER-10 composer) applies this file after replacing the variables below with sed; render() does not know
+# them. Nothing applies it but the e2e sets that use the client.
+#
+#   ${POD}         pod name: quader-e2e-composer-composer
+#   ${IMAGE}       the image built by test/e2e/composerclients/build.sh (quader-e2e-composerclients-composer:<DEV_TAG>)
+#   ${EDGE_PORT}   the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the repository URL
+#   ${TARGET}      host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-composer
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-composer
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-composer-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The client runs on the control-plane node like the other client pods: a drain of a worker node never evicts it, and one copy of the
+  # image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}", "-target-file", "/tmp/target"]
+      env:
+        - { name: COMPOSER_CAFILE, value: /etc/quader-ca/ca.crt }
+        - { name: CURL_CA_BUNDLE, value: /etc/quader-ca/ca.crt }
+        - { name: HOME, value: /tmp }
+        - { name: COMPOSER_HOME, value: /tmp/composer }
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      # the entrypoint has checked the CA file (the last file it writes before it starts the forwarder)
+      readinessProbe:
+        exec: { command: ["test", "-e", "/tmp/ready"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+      volumeMounts:
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-composer-ca } }

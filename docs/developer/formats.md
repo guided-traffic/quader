@@ -532,7 +532,7 @@ Declaring today: `oci.blob.get` (the digest in the path), `ansible.artifact.get`
 `terraform.provider.zip` (`shasum` and the zip's line of the signed `SHA256SUMS`), `cargo.crate.get` (the `cksum` of the version's
 index line) and `composer.archive.get` (the `shasum` of a local version's `dist`); each declaration sits beside its route with the
 evidence, and the end-to-end case in the format's own leg shows that every client family refuses a link whose object was altered in the
-bucket (Cargo's showed it in its set `cargo`; Composer's comes with its e2e set, package COMPOSER-10). `npm.tarball.get` declared until that case showed Yarn 4 installing such a tarball: its npm
+bucket (Cargo's showed it in its set `cargo`, Composer's in its set `composer`). `npm.tarball.get` declared until that case showed Yarn 4 installing such a tarball: its npm
 fetcher compares nothing with `dist.integrity` ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)).
 npm, NuGet, Debian, generic, RubyGems (`gem install` compares nothing, [Q-GEMS-40](../spec/formats/rubygems.md#q-gems-40--the-gem-is-served-through-quader-not-by-a-signed-link)) and the ClamAV definitions declare nothing. It follows the pattern of
 the Bastion's facts above (a declared fact, held by the kit), with the difference that it is a field of the route, read only at the main

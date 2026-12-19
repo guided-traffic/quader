@@ -2818,3 +2818,24 @@ The plan's estimate of 150 MB more image was the sbt image's boot folder and cac
 fills the boot folder in the case's home (76 MB in `/tmp` of the pod, removed with the home). With 25 formats nothing changes: sbt is a
 client of the format `maven`, its case runs only in Maven's leg, which starts on Maven's own files alone. Not measured: the leg in CI on
 an amd64 runner, and the nightly's new length.
+
+## 56. What the Composer format's e2e leg adds (COMPOSER-10, 2026-12-19)
+
+The format's leg with one client image (Composer, PHP and curl of the official Composer image), the Composer repository test upstream in
+the cluster and the nightly's `format-composer`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests
+`darwin/arm64`, beside other sessions' runs at a load average of about 40) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/composerstub` | `TestTheE2EStubNamesItsConfiguredHosts`: `NewE2E` behind Services on 443 names its hosts without a port, states its package's SHA-1, answers the archive's address with a `302` to the files host and serves the archive there | the package 0.23 s [V] | an archive of a few hundred bytes | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; three push cases (Composer's stub, e2e test, clients and manifests start `composer`; its files of the shared packages start `composer`; its pin starts `composer`) and one screens case; its job and its minutes in the lanes | the package 26.6 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| e2e, set `composer` | `TestR_COMPOSER_023_ComposerClients` (the pin's release, the edge), `TestR_COMPOSER_023_ComposerCases` (upload, require, lock, `304`, a locked install; a revoked token), `TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` (a link and its altered bytes) | go test 11.3 s (the smoke test 0.9 s; the installation about 2.1 s; the cases 2.5 and 1.0 s; the link case 4.2 s); the step 76 s on a running cluster with the client image built and loaded first [V] | archives of one PHP line under 1 KB: one built by Composer in the pod (314 bytes), the link case's from the test, the stub's | no other leg: `e2e (composer)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 4 min 20 s on a new cluster [V]; in CI about 8 runner minutes [I: `e2e (cargo)`'s about 9 with a client image a quarter of its size] | the client image of 223 MB unpacked | a push that changes the format: about 8 runner minutes [I] |
+| Client image | `quader-e2e-composerclients-composer`: the official image by digest with the forwarder and the entrypoint, nothing installed | about 31 s to build and load into the running cluster's node [V]; in CI only when the key of the set `composer` changes [I] | 223 MB on `linux/arm64` [V], 78,955,719 bytes compressed for amd64 [V-live] | the job `clients images`, row `composer`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-composerstub`: the stub as its own process | 2 to 3 s to build and load [V], built by `e2e.sh` in the leg | 9.3 MB | `e2e (composer)` only |
+| Nightly, `format-composer` | the same leg in lane 3 after `format-cargo`: lane 3 ended at 198 minutes, lane 2 at 199 (Q-ARCH-545) | 8 min [I] in `nightlyMinutes` | as above | lane 3: 198 to 206 minutes, still below lane 1's 260 |
+
+With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
+and one job in the nightly's lane that ended first. Every case runs in a `COMPOSER_HOME` and a cache of its own, so no case reads another's
+documents. The updates of case 1 depend on the number of packages replicas: each that has not rendered a document yet answers it once with
+`200` (H-4218), so the case runs at most one update per replica more, about half a second each. Not measured: the leg on an amd64 runner.

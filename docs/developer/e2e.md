@@ -5608,12 +5608,79 @@ make e2e SET=cargo                # the stub, the pod and every TestR_CARGO_021_
 CI runs `cargo` as the job `e2e (cargo)` of Test and Release on every change of Cargo's own files, and as `format-cargo` in lane 3 of the
 nightly; it does not hold Semantic Release back.
 
+## The Composer tests
+
+The Composer format ([R-COMPOSER-023](../spec/formats/composer.md#r-composer-023--composer),
+[R-COMPOSER-029](../spec/formats/composer.md#r-composer-029--test-suites-and-their-cost)) has a set of its own, `composer`, with one client
+pod of the official Composer image: Composer, PHP and curl of the pin's release. One installation holds `composer-local`, `composer-remote`
+(a remote of the counting Composer repository test upstream [test/composerstub](../../test/composerstub), its archives' two hosts as extra
+hosts without the credential) and `composer-all`, a virtual one over both whose deploy target is the local one; a service account reads
+and deploys on `composer-*`. Each case has a `COMPOSER_HOME`, a cache and its projects below `/tmp/quader-composer/` in the pod and runs the
+snippets `client-setup` renders for `composer-all` and the guide's `COMPOSER_AUTH` line for CI unchanged, the token in `QUADER_TOKEN` from
+standard input, so the set fails when a snippet does.
+
+`deploy/dev/e2e.sh` (marker `COMPOSER-10 composer`, switch `QUADER_E2E_COMPOSERSTUB=1` of the set) builds the stub (`make
+composer-stub-image`), loads it into kind and starts it from [deploy/dev/composerstub.yaml](../../deploy/dev/composerstub.yaml): one pod
+behind three Services on 443, `composerstub` (the repository), `composerstub-api` (the archives' addresses, a `302` as GitHub's API
+answers) and `composerstub-files` (the archives), each name of the dev CA's certificate. `NewE2E` of [e2e.go](../../test/composerstub/e2e.go)
+serves the registry `packagist` with one package, `demo/e2e-hello` 1.0.0, whose archive holds `composer.json` and one PHP line and whose
+entry states its SHA-1. The stub has no control API: the set reads nothing back from it.
+
+```mermaid
+flowchart LR
+  C["composer 2.11.4, curl<br/>COMPOSER_HOME per case"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  E --> V["composer-all (virtual)<br/>Packagist disabled"]
+  V -- "member, deploy target" --> L["composer-local<br/>acme/e2e-billing (curl PUT)"]
+  V -- "member" --> R["composer-remote"]
+  R -- "packages.json, p2/" --> S["composerstub"]
+  R -- "zipball, 302" --> A["composerstub-api"]
+  A --> F["composerstub-files"]
+```
+
+| Part | What it is |
+|---|---|
+| pin | `E2E_COMPOSERCLIENTS_IMAGE`, `composer:<release>` by digest. Renovate moves tag and digest with Composer's releases; the smoke test compares `composer --version` with the tag |
+| image | `make composer-clients-image` runs [build.sh](../../test/e2e/composerclients/build.sh): the forwarder of the npm clients for `linux/<arch>` and the [entrypoint](../../test/e2e/composerclients/entrypoint.sh) on the base, nothing installed. `quader-e2e-composerclients-composer:<tag>`, 223 MB on `linux/arm64`, a test image, never pushed |
+| reach and trust | `COMPOSER_CAFILE` (Composer) and `CURL_CA_BUNDLE` (the upload's curl) name the dev CA of the ConfigMap `quader-e2e-composer-ca`, the one CA either trusts; the entrypoint refuses to start without them and starts the forwarder on `127.0.0.1:<edge port>` |
+| pod | [deploy/dev/composer-clients.yaml](../../deploy/dev/composer-clients.yaml), rendered by `e2e.sh` (`named_clients_up composer`): `quader-e2e-composer-composer` in the namespace `quader-e2e-composer` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp` |
+| tests | [composer_test.go](../../test/e2e/composer_test.go): `composerTry` and `composerMust` (a script through `kubectl exec`), `composerCase` (a case's empty directory, `COMPOSER_HOME`, the cache and `COLUMNS`, so that a message is not wrapped), `newComposerEnv` (the account, the three repositories, `packages.json` of the virtual answered `200` by every replica, the snippets, the guide's line), `composerLock` (the packages of `composer.lock`) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_COMPOSER_023_ComposerClients` | Composer is the release the pin names; it reaches the edge with the certificate verified and stops on Quader's `401` |
+| `TestR_COMPOSER_023_ComposerCases`, case 1 | the upload snippet's `composer archive` and curl's `PUT` with the token on standard input; in a project with `preferred-install: source`, the configure snippet's `composer repo add` and `composer repo disable packagist.org`, the guide's `COMPOSER_AUTH`, the install snippet's `composer require` of the uploaded package, which requires the stub's; `composer.lock` names both on `composer-all` with the SHA-1 of the archive Quader serves and no `source`, both installed from their `dist`; `composer update` with the cache sends `If-Modified-Since` for both documents and gets `304` within one update per packages replica ([H-4218](../spec/formats/composer.md#h-4218--two-replicas-date-documents-by-their-own-clocks)); `composer install` from the lock with an empty cache |
+| case 2 | a revoked token in `COMPOSER_AUTH`: Composer stops with "required authentication (HTTP 401)" and "You must be using the interactive console to authenticate" |
+| `TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` | R-STOR-071's case ([below](#the-signed-links-cases)): `composer require` of a fresh archive of `composer-links` through a link, then `composer install` of the altered object refused with "The checksum verification of the file failed" |
+
+Measured locally on `linux/arm64` on 2026-12-19 (`make e2e SET=composer` on the worktree's own cluster, beside other sessions' runs at a
+load average of about 40) [V]: the go test of the set 11.3 s: `TestR_COMPOSER_023_ComposerClients` 0.9 s, `TestR_COMPOSER_023_ComposerCases`
+5.6 s (the installation and `packages.json` on every replica about 2.1 s; case 1 2.5 s with its upload, require, one or two updates and the
+locked install; case 2 1.0 s), `TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` 4.2 s. The whole step 76 s with the client image built and
+loaded into the running cluster (about 31 s of it), 44 s on a second run with the image
+already built (its go test 8.8 s). Data: an archive of 314 bytes Composer builds in the
+pod, the stub's and the link case's archives of a few hundred bytes.
+
+What the classes, the merge, the dates, the upload's checks, the advisories and every refusal do is tested once, in process, at the
+integration tier ([test/integration/composerlocal](../../test/integration/composerlocal), [composerremote](../../test/integration/composerremote),
+[composervirtual](../../test/integration/composervirtual)); the set shows only what Composer does with Quader's answers.
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=composer-clients        # build the client image, start the pod, run TestR_COMPOSER_023_ComposerClients (the pod stays up)
+make e2e SET=composer-clients-down   # remove the pod and its namespace
+make e2e SET=composer                # the stub, the pod and every TestR_COMPOSER_023_...
+```
+
+CI runs `composer` as the job `e2e (composer)` of Test and Release on every change of Composer's own files, and as `format-composer` in
+lane 3 of the nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,
 R-STOR-074; [download-links.md](download-links.md)): `TestOCI_R_STOR_071_ClientsCheckALink` in `oci` (Docker and Podman),
 `TestAnsible_R_STOR_071_ClientsCheckALink` in `ansible` (both ansible-core images), `TestTerraform_R_STOR_071_ClientsCheckALink` in
-`terraform` (its three clients, a provider zip) and `TestR_CARGO_021_R_STOR_071_CargoChecksALink` in `cargo` (a `.crate`). npm has none: its case showed Yarn 4 installing an
+`terraform` (its three clients, a provider zip), `TestR_CARGO_021_R_STOR_071_CargoChecksALink` in `cargo` (a `.crate`) and
+`TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` in `composer` (a local's archive). npm has none: its case showed Yarn 4 installing an
 altered tarball, and npm's tarball route declares nothing since
 ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)). Each publishes a fresh one-file artifact of kilobytes, marks its blob `clean` with a statement (the
 case is about the clients' check, not the scanner), switches the delivery on with `driver links on` (off again when the test ends), waits
@@ -5627,7 +5694,9 @@ profile's store at its endpoint `https://quader-s3.quader.svc:9000`, whose certi
 
 Run once on 2026-11-22 on a kind cluster of their own: the OCI case 36 s (Docker and Podman pulled through links and refused the altered
 layer), the Ansible case 54 s (both images installed through a link and refused the altered archive on its hash). The Cargo case ran on
-2026-12-18 in 2.8 s: Cargo 1.100.1 fetched a `.crate` through a link and refused the altered one ("failed to verify the checksum"). The Terraform case was
+2026-12-18 in 2.8 s: Cargo 1.100.1 fetched a `.crate` through a link and refused the altered one ("failed to verify the checksum"). The
+Composer case ran on 2026-12-19 in 4.2 s: Composer 2.11.4 fetched an archive through a link and refused the altered one ("The checksum
+verification of the file failed"). The Terraform case was
 written on 2026-12-14 and not run before it landed; about 6 to 10 s are estimated from the set's measured `init` of 0.2 to 0.3 s. To run one case alone,
 name it: `QUADER_E2E_RUN='^TestOCI_R_STOR_071_ClientsCheckALink$' make e2e SET=oci`.
 

@@ -1066,7 +1066,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1431,6 +1431,19 @@ cargo-stub-image: ## Build the counting Cargo registry test upstream image (CARG
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< CARGO-10 cargo-stub
 
+# >>> COMPOSER-10 composer-stub
+# The counting Composer repository (test/composerstub, formats/composer.md R-COMPOSER-029): one package of one file on a repository's, an
+# archive address's and a files' host. Edit only between the markers.
+COMPOSER_STUB_IMAGE ?= quader-e2e-composerstub:$(DEV_TAG)
+.PHONY: composer-stub-image
+composer-stub-image: ## Build the counting Composer repository test upstream image (COMPOSER_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/composerstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/composerstub/composerstub-linux-$(IMAGE_ARCH) ./test/composerstub/cmd/composerstub
+	$(FETCH) "the build of $(COMPOSER_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/composerstub/Containerfile -t $(COMPOSER_STUB_IMAGE) .out/composerstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< COMPOSER-10 composer-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1563,6 +1576,14 @@ conda-clients-image: ## Build the conda client image (conda and mamba of the pin
 cargo-clients-image: ## Build the Cargo client image (cargo and rustc of the pinned Rust image, with the forwarder) into the local Docker; CARGO_CLIENTS_IMAGE_PREFIX, default quader-e2e-cargoclients-
 	test/e2e/cargoclients/build.sh $(or $(CARGO_CLIENTS_IMAGE_PREFIX),quader-e2e-cargoclients-)
 # <<< CARGO-10 cargo-clients-image
+
+# >>> COMPOSER-10 composer-clients-image
+# The client image of the e2e set `composer` (formats/composer.md R-COMPOSER-023, R-COMPOSER-029, Q-COMPOSER-32: the official Composer image
+# at its pinned digest, with the forwarder; test/e2e/composerclients, docs/developer/e2e.md#the-composer-tests). Edit only between the markers.
+.PHONY: composer-clients-image
+composer-clients-image: ## Build the Composer client image (Composer, PHP and curl of the pinned Composer image, with the forwarder) into the local Docker; COMPOSER_CLIENTS_IMAGE_PREFIX, default quader-e2e-composerclients-
+	test/e2e/composerclients/build.sh $(or $(COMPOSER_CLIENTS_IMAGE_PREFIX),quader-e2e-composerclients-)
+# <<< COMPOSER-10 composer-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

@@ -895,7 +895,9 @@ Acceptance criteria:
 ### R-COMPOSER-023 · Composer
 Priority: **P2** · Covers: PKG-COMPOSER-004
 
-Status: **Not built** (package COMPOSER-10 proves each difference on the kind cluster).
+Status: **Built** (COMPOSER-10: the e2e set `composer`, [composer_test.go](../../../test/e2e/composer_test.go), the client image
+[test/e2e/composerclients](../../../test/e2e/composerclients), the stub in the cluster [cmd/composerstub](../../../test/composerstub/cmd/composerstub);
+`TestR_COMPOSER_023_*`).
 
 | Client | Reads | Writes | Its own difference |
 |---|---|---|---|
@@ -1097,7 +1099,7 @@ Acceptance criteria:
 ### R-COMPOSER-029 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (each package lands its own cases; COMPOSER-2: the kit, the unit tests of the format and integration
+Status: **Built** (each package its own tier's cases; COMPOSER-2: the kit, the unit tests of the format and integration
 `composerlocal` for R-COMPOSER-002 to R-COMPOSER-011, about 4 s; COMPOSER-3: R-COMPOSER-011 to R-COMPOSER-013 in `composerlocal`, 2.8 s
 measured, archives of 300 to 400 bytes; COMPOSER-4: the remote's unit tests and kit cases, under 0.1 s, and `composerremote` over the
 counting stub [composerstub](../../../test/composerstub/stub.go), 6.5 and 8.9 s measured in two local runs, of which 2.4 and 4.6 s are
@@ -1109,7 +1111,8 @@ extractor's and the runtime's unit tests, under 0.5 s each package measured, zip
 runtime over a 7 KB endoflife.date file; R-COMPOSER-025 to R-COMPOSER-027 in `composerlocal`, 4.5 s measured of which the three cases
 take under a second, three archives of 400 to 600 bytes; COMPOSER-8: the virtual's
 three unit tests and the kit's merge, under 0.1 s, and `composervirtual` over the counting stub and two locals, 4.1 s measured, of which
-2.9 s its six cases, archives of a few hundred bytes and two advisory records).
+2.9 s its six cases, archives of a few hundred bytes and two advisory records; COMPOSER-10: the e2e set `composer`, the leg
+`e2e (composer)` and the nightly's `format-composer`).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1119,24 +1122,31 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `composerlocal` | R-COMPOSER-002 to R-COMPOSER-013, R-COMPOSER-021, R-COMPOSER-027 | archives of 300 to 900 bytes built in the test; three advisory records | about 6 |
 | Integration `composerremote` | R-COMPOSER-014 to R-COMPOSER-018, R-COMPOSER-022 | the counting stub `test/composerstub` with packages of one file, its archives on a second host, a search of two hits a page | 6.5 measured, R-COMPOSER-018's search, mirror and shadowing 0.8 of it |
 | Integration `composervirtual` | R-COMPOSER-019 to R-COMPOSER-022 for the virtual | the same; two advisory records | 4.1 measured |
-| e2e `e2e (composer)` | two cases, one per thing Composer does differently (R-COMPOSER-023) | the image `composer:2.11.4`; two packages of one file; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
+| e2e `e2e (composer)` | two cases, one per thing Composer does differently (R-COMPOSER-023), and R-STOR-071's case of a link | the image `composer:2.11.4`; three archives of one PHP file, one built by Composer in the pod and two by the test and the stub, each under 1 KB | go test 11.3 (the smoke test 0.9, the installation about 2.1, the cases 2.5 and 1.0, the link case 4.2); the step 76 s with the client image built and loaded [V-run]; the leg about 8 runner-minutes [I] |
 
-- **The e2e cases** (Q-COMPOSER-32), in the client image with `COMPOSER_HOME` in the test's directory, `COMPOSER_CAFILE` naming the stack's
-  CA, and a project whose `composer.json` names the virtual repository (a local as deploy target and a remote of the stub) with Packagist
-  disabled: (1) an archive uploaded with `curl` to the virtual; `composer require` of it, whose `require` names the stub's package, with the
-  token in `COMPOSER_AUTH` as Bearer and `preferred-install: source`; `composer.lock` names the virtual's `dist` URLs and the stored
-  archives' SHA-1 for both packages, and `vendor/` holds both; `composer install` again from the lock with an empty cache; (2) the same
-  install with a revoked token: Composer stops non-interactively on Quader's `401`.
-- The set is `composer`; it runs on a push only when Composer's own files change (the word rule of `.github/scripts/e2e-legs.sh`), and in
-  the nightly as `format-composer`. Until the set exists (COMPOSER-10), a change of `internal/formats/composer/` or
-  `internal/formatdata/composer/` renders Composer's screens as a format without a leg does. Its client image is the official
-  Composer image pinned by digest,
-  `docker.io/library/composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646` [V-live], 78,955,719
-  bytes compressed for amd64 [V-live] and 218 MB unpacked for arm64 [V-run], with the forwarder of every client image
-  (`test/e2e/composerclients`, the set `composer` of `.github/scripts/client-images.sh`).
+- **The e2e cases** (Q-COMPOSER-32), in the client pod with a `COMPOSER_HOME` and a cache of each case's own below `/tmp`,
+  `COMPOSER_CAFILE` and `CURL_CA_BUNDLE` naming the stack's CA, and the virtual repository `composer-all` (a local as deploy target and a
+  remote of the stub), configured by the snippets `client-setup` renders and the guide's `COMPOSER_AUTH` line for CI: (1) `composer archive`
+  and curl's `PUT` of the upload snippet to the virtual; in a project with `preferred-install: source`, the configure snippet's `composer repo
+  add` and `composer repo disable packagist.org`, the token in `COMPOSER_AUTH` as Bearer, and the install snippet's `composer require` of
+  the uploaded package, which requires the stub's; `composer.lock` names the virtual's `dist` URLs and the stored archives' SHA-1 for both,
+  no `source`, and both are installed from their `dist`; `composer update` with the cache sends `If-Modified-Since` for every document and
+  gets `304` once every packages replica has dated the bytes (H-4218), at most one update per replica later; `composer install` from the lock
+  with an empty cache; (2) the same require with a revoked token in `COMPOSER_AUTH`: Composer stops on Quader's `401` without a prompt
+  ("required authentication (HTTP 401)", "You must be using the interactive console to authenticate"; it prints no body of the answer).
+  R-STOR-071's case: `composer require` of a fresh archive of a local repository through a `307` to a link of the object store, and after
+  the object was altered in the bucket `composer install` from the lock refuses it ("The checksum verification of the file failed").
+- The set is `composer`; it runs on a push only when Composer's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which
+  takes Composer's own files of the shared packages and no other format's [V]), and in the nightly as `format-composer`. Its client image is
+  the official Composer image pinned by digest,
+  `docker.io/library/composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646` [V-live, the index's digest
+  2026-12-19], 78,955,719 bytes compressed for amd64 [V-live] and 223 MB unpacked for arm64 with the forwarder [V-run], with the forwarder
+  of every client image (`test/e2e/composerclients`, the set `composer` of `.github/scripts/client-images.sh`). The pod runs as a user
+  without privileges under the Pod Security level `restricted`.
 - **Not a test**: the advisories through Composer (`composer audit`, the update's blocking) and the filter lists are Composer's reading of
   R-COMPOSER-021 and R-COMPOSER-022, logged on 2026-12-18 [V-run] and proven in the integration tier with the requests as Composer sends
-  them; the e2e cluster holds no OSV data.
+  them; the e2e cluster holds no OSV data. The set's `composer require` runs Composer's audit after the install and prints "No security
+  vulnerability advisories found." [V-run, 2026-12-19]; no case asserts it.
 
 ## Changes to other pages
 
@@ -2021,7 +2031,10 @@ they keep a `vcs` repository for the branch, outside Quader.
 Component: the documents' `Last-Modified` (R-COMPOSER-005, Q-COMPOSER-4). Subject: an installation of several replicas behind one address.
 **Live** there: a replica whose clock is behind another's by more than the time between two changes can date a newer document earlier than
 the client's copy and answer `304`, until the next change of the document; a clock ahead costs a full answer only. As apk's merged
-indexes (H-4119).
+indexes (H-4119). Each replica's book is its own, so a replica that renders bytes for the first time dates them then: a client that moves
+between replicas gets a full answer of unchanged bytes from each replica that had not rendered them yet, at most one per replica, and
+`304` after that (COMPOSER-10's set: the first `composer update` after the require got `200` for one of two documents, the second `304`
+for both, with three replicas [V-run, 2026-12-19]).
 
 ### H-4219 · A version an upstream's filter list marks is served to a client that does not block it
 

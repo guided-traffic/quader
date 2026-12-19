@@ -186,6 +186,15 @@
 #   e2e.sh cargo-clients  the smoke test of the Cargo client pod (cargo and rustc are the release the pin names, the CA is trusted, the
 #                       edge answers); builds the image and starts the pod, which stays up
 #   e2e.sh cargo-clients-down  removes the Cargo client pod and its namespace
+#   e2e.sh composer     the Composer acceptance tests (every TestR_COMPOSER_023_...): the counting Composer repository test upstream and one
+#                       client pod (Composer, PHP and curl of the official Composer image in the namespace quader-e2e-composer); the default
+#                       profile; a virtual repository over a local one and a remote of the stub, configured by the setup snippets: an archive
+#                       uploaded with curl, composer require of it and of the stub's package it requires, the lock's dist URLs and SHA-1, a
+#                       304 for every document on a second update, an install from the lock with an empty cache, Composer's stop on Quader's
+#                       401 for a revoked token, and Composer's refusal of an archive altered behind a signed link; CI: job e2e-composer
+#   e2e.sh composer-clients  the smoke test of the Composer client pod (Composer is the release the pin names, the CA is trusted, the
+#                       edge answers); builds the image and starts the pod, which stays up
+#   e2e.sh composer-clients-down  removes the Composer client pod and its namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -210,10 +219,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA and CARGO, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI, MAVEN, RPM, APK, CONDA, CARGO and COMPOSER, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA and CARGO.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO, MAVEN, RPM, APK, CONDA, CARGO and COMPOSER.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -442,6 +451,14 @@ case "$set_name" in
   cargo-clients-down) CARGO_CLIENTS=down ;;
   cargo) run='^TestR_CARGO_021_'; CARGO_CLIENTS=1; export QUADER_E2E_CARGOSTUB=1 ;;
   # <<< CARGO-10 cargo
+  # >>> COMPOSER-10 composer
+  # The Composer acceptance tests (formats/composer.md R-COMPOSER-023, R-COMPOSER-029, docs/developer/e2e.md#the-composer-tests): the
+  # counting Composer repository test upstream, one client pod (Composer of the official Composer image in the namespace
+  # quader-e2e-composer), the default profile. CI runs `composer` as the job e2e-composer.
+  composer-clients) run='^TestR_COMPOSER_023_ComposerClients$'; COMPOSER_CLIENTS=1 ;;
+  composer-clients-down) COMPOSER_CLIENTS=down ;;
+  composer) run='^TestR_COMPOSER_023_'; COMPOSER_CLIENTS=1; export QUADER_E2E_COMPOSERSTUB=1 ;;
+  # <<< COMPOSER-10 composer
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1031,7 +1048,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's, apk's, conda's, cargo's, composer's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1393,6 +1410,32 @@ if [ "${CARGO_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_CARGO_CLIENTS_POD_PREFIX="quader-e2e-cargo-" QUADER_E2E_CARGO_CLIENTS_NAMESPACE="quader-e2e-cargo"
 fi
 # <<< CARGO-10 cargo
+
+# >>> COMPOSER-10 composer
+# ── the counting Composer repository test upstream ───────────────────────────
+# QUADER_E2E_COMPOSERSTUB=1 builds the image of test/composerstub (make composer-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/composerstub.yaml: the Services composerstub, composerstub-api and composerstub-files of <ns>.svc on 443 in front of one pod,
+# TLS from the dev CA. The tests read QUADER_E2E_COMPOSERSTUB_HOST (the upstream URL of a remote repository is
+# https://$QUADER_E2E_COMPOSERSTUB_HOST/packagist/, its archives' hosts composerstub-api.<ns>.svc and composerstub-files.<ns>.svc). Nothing
+# here runs without the switch.
+if [ "${QUADER_E2E_COMPOSERSTUB:-0}" = "1" ]; then
+  stub_up composerstub "Composer repository test upstream"
+  export QUADER_E2E_COMPOSERSTUB_HOST="composerstub.$NS.svc"
+fi
+
+# ── the Composer client pod ──────────────────────────────────────────────────
+# The client pod of the Composer acceptance tests (formats/composer.md R-COMPOSER-023, docs/developer/e2e.md#the-composer-tests): Composer,
+# PHP and curl of the official Composer image at its pinned digest with the forwarder, in the namespace quader-e2e-composer (Pod Security
+# level restricted, deploy/dev/composer-clients.yaml). Its forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so
+# `https://localhost:<edge port>/api/composer/...` is the repository URL of the setup snippets and the certificate is verified for
+# `localhost`; the dev CA is mounted from a ConfigMap and named in COMPOSER_CAFILE and CURL_CA_BUNDLE, never baked into the image. The
+# tests run Composer through `kubectl -n quader-e2e-composer exec <pod> -- ...`.
+if [ "${COMPOSER_CLIENTS:-}" = down ]; then named_clients_down composer; log "Composer client pod removed"; exit 0; fi
+if [ "${COMPOSER_CLIENTS:-}" = 1 ]; then
+  named_clients_up composer Composer composer
+  export QUADER_E2E_COMPOSER_CLIENTS_POD_PREFIX="quader-e2e-composer-" QUADER_E2E_COMPOSER_CLIENTS_NAMESPACE="quader-e2e-composer"
+fi
+# <<< COMPOSER-10 composer
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

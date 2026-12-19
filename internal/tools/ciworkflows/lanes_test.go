@@ -15,9 +15,10 @@ import (
 // index build took 3.6 to 5.5 minutes in Docker on an M1 Ultra (docs/developer/docs-search.md), plus the model's download and the
 // builds of the indexer and the check. format-rpm's 11 are format-deb's, the leg of the same shape (a fresh cluster, a stub, a client pod
 // per official image, a set of a minute or two), format-apk's 10 are format-pypi's 9 and a minute for its three client images,
-// format-conda's 10 are format-pypi's 9 and a minute for loading its one client image of 669 MB, and format-cargo's 9 are
-// format-pypi's, a set of one client image of about the same size, until a nightly writes their own. format-maven's 15 are the 14
-// measured and a minute for sbt's case (SBT-5, docs/developer/test-cost.md section 55) until a nightly writes its own.
+// format-conda's 10 are format-pypi's 9 and a minute for loading its one client image of 669 MB, format-cargo's 9 are format-pypi's, a
+// set of one client image of about the same size, and format-composer's 8 are format-cargo's with a client image a quarter of its size,
+// until a nightly writes their own. format-maven's 15 are the 14 measured and a minute for sbt's case (SBT-5,
+// docs/developer/test-cost.md section 55) until a nightly writes its own.
 var nightlyMinutes = map[string]int{
 	"docs-search-index": 12,
 	"e2e-npm":           150, "e2e-nuget": 110,
@@ -26,7 +27,7 @@ var nightlyMinutes = map[string]int{
 	"format-terraform": 10, "format-huggingface": 8, "format-ollama": 8, "format-pypi": 9,
 	"format-helm": 9, "format-go": 6, "format-maven": 15, "format-rpm": 11, "format-apk": 10,
 	"format-conda": 10,
-	"format-cargo": 9,
+	"format-cargo": 9, "format-composer": 8,
 }
 
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).
