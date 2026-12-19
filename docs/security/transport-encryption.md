@@ -98,6 +98,15 @@ that expires is seen only through the gauge: see [H-66](#h-66--a-loaded-certific
 
 ## Client connections
 
+**The system roots**, wherever a client below trusts them, are the platform's own trust store, for every program of the module
+([Q-REPO-680](../spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store), the `godebug` line of
+[go.mod](../../go.mod)). Quader adds roots from its configuration alone (the CA files of each connection, `proxy.outbound.tls`).
+
+| Platform | The system roots | `SSL_CERT_FILE`, `SSL_CERT_DIR` |
+|---|---|---|
+| Linux, the release image | the bundle of the image's base, `/etc/ssl/certs/ca-certificates.crt` (`RUNTIME_BASE_IMAGE` of [versions.env](../../tools/versions.env)) | replace the bundle and the certificate directories; the chart sets neither |
+| macOS, Windows | the platform's verifier | ignored |
+
 **PostgreSQL** ([postgres/connect.go](../../internal/meta/postgres/connect.go), [config/database.go](../../internal/config/database.go)).
 `ssl_mode` takes `verify-full` (default), `verify-ca`, `require`, `disable`, `allow` or `prefer`. `verify-full` checks the chain
 and the host name against the roots (the file in `ssl_root_cert_file`, or the system roots without one). `verify-ca` and
@@ -321,3 +330,16 @@ presents a pair of the old one: the worker refuses the scanner or the reverse un
 `scanner_unavailable` or `registry_unavailable` meanwhile (no attempt is spent). The edge verifies each kind against that kind's own Secret,
 so it is not affected. What makes it real: a new CA in the issuer; renewing the four Certificates together (`cmctl renew`) ends it, and a CA
 bundle that holds both CAs during the change avoids it.
+
+### H-4263 · The release image's system roots are its base's bundle at the pinned digest
+
+Stage: every client of the release image that trusts the system roots ([Client connections](#client-connections)).
+
+Live on every installation. The roots are the bundle of the base image at the digest `RUNTIME_BASE_IMAGE` pins in
+[versions.env](../../tools/versions.env); they change only when a commit moves that digest ([renovate.json](../../renovate.json) asks
+Renovate to automerge such updates). A root that the bundle's maintainers add or distrust reaches Quader with the first release built on
+a newer digest: until then an upstream under a new root answers `502 tls_untrusted`, and a distrusted root still verifies. Subject:
+which servers the outbound clients, PostgreSQL without `ssl_root_cert_file`, Valkey without `ca_file` and the span export trust.
+
+What makes it real: a root added or distrusted upstream while the digest stands. For the outbound clients `use_system_roots: false` with
+the administrator's own bundle in `ca_files` (or the chart's `trustedCA`) replaces the set.

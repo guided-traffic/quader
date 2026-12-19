@@ -4414,6 +4414,9 @@ Priority: **P1** · Covers: RMT-008
 - Outbound TLS for remote repositories (upstreams, extra hosts, redirect targets, outbound proxies
   reached over TLS) MUST verify the server certificate against the system roots, if enabled, plus
   every certificate in `proxy.outbound.tls.ca_files`. No per-repository switch disables verification.
+- The system roots are the platform's own trust store ([Q-REPO-680](#q-repo-680--the-system-roots-are-the-platforms-own-trust-store)):
+  on Linux the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, else the distribution's bundle and certificate directories (in the
+  release image the bundle of its base); on macOS and Windows the platform's verifier, which those variables do not replace.
 - The bundle files are mounted from Kubernetes Secrets or ConfigMaps ([ha-and-helm.md](ha-and-helm.md))
   and MUST be reloaded within 60 s of a change without a restart; new connections use the new pool,
   open connections are not torn down. The reload is built in M0: the outbound clients read their trust
@@ -4443,6 +4446,8 @@ Acceptance criteria:
 - A remote to a stub whose certificate comes from a private CA fails with 502
   `tls_untrusted`; after the CA file is added to the mounted Secret, a request within 60 s
   succeeds without a pod restart.
+- The chain `registry.gitlab.com` sends verifies against the system roots on macOS while `SSL_CERT_FILE` names a bundle without its
+  root, and on Linux against a bundle in `SSL_CERT_FILE` that holds the root, not against one that does not.
 
 ### R-REPO-036 · Custom upstream request headers
 Priority: **P1** · Covers: RMT-009
@@ -14518,6 +14523,27 @@ only a format has goes into a member named after it (Q-REPO-645).
 | (c) The count from the published index | What a client sees | Unknown until the first build; a read of a stored item per directory |
 
 **Choice:** (a). **Applied in the spec:** R-API-090; [formats/alpine.md](formats/alpine.md) R-APK-022.
+
+### Q-REPO-680 · The system roots are the platform's own trust store
+
+Status: **Decided by the development agent** on 2026-12-19 (package GITLAB-TLS) — selected from the options below; it stands until the
+owner objects. Built: the `godebug` line of [go.mod](../../go.mod). Tests: `TestR_REPO_035_TheSystemRootsAreThePlatformsTrustStore`
+(unit, [systemroots_test.go](../../internal/outbound/systemroots_test.go)).
+
+Context: every lookup on a remote of the GitLab preset answered `502 tls_untrusted` on a local instance on macOS. `registry.gitlab.com`
+sends its root R46 cross-signed by AAA Certificate Services; macOS's trust store and the release image's bundle hold R46 itself. Since
+Go 1.27 a module of `go 1.27` takes its roots on macOS and Windows from `SSL_CERT_FILE` and `SSL_CERT_DIR` when one is set (the setting
+`x509sslcertoverrideplatform`). The instance had inherited `SSL_CERT_FILE=/etc/ssl/cert.pem`, which holds neither root, while its
+configuration said `use_system_roots: true`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `godebug x509sslcertoverrideplatform=0` in go.mod: on macOS and Windows the platform's verifier; on Linux, as always, the files the variables name, else the distribution's (chosen) | The system roots are what the platform itself trusts, on every platform; Quader adds roots from its configuration alone (`ca_files`); one line for every program and test of the module; a Go without the setting refuses to build the module, so trust never changes unnoticed | On macOS and Windows the variables no longer swap the roots; `ca_files` does, with `use_system_roots: false` for a replacement |
+| (b) Go's default; the profile's `serve.sh` starts `quader` without the variables | The module follows Go | Every other start on macOS inherits them; the trust store depends on a variable the configuration does not show |
+| (c) `//go:debug` in each program's `main` package | Tests keep Go's default | Every program's `main` package to keep in step; a unit test does not see what the programs ship |
+
+**Choice:** (a). Go means to remove the setting in Go 1.31; the go.mod line then fails the build and this is decided again. **Applied
+in the spec:** R-REPO-035; [ADR-753](../decisions.md#adr-753--the-system-roots-are-the-platforms-own-trust-store).
 
 ## What this does not cover
 

@@ -4486,6 +4486,7 @@
                 },
                 "use_system_roots": {
                   "default": true,
+                  "description": "Starts the trust store from the platform's own roots (R-REPO-035): on Linux the files SSL_CERT_FILE and SSL_CERT_DIR name, else the distribution's bundle (in the image its base's); on macOS and Windows the platform's verifier, which those variables do not replace.",
                   "type": "boolean",
                   "x-quader-env": "QUADER_PROXY_OUTBOUND_TLS_USE_SYSTEM_ROOTS"
                 }

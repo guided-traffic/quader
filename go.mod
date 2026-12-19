@@ -2,6 +2,10 @@ module github.com/guided-traffic/quader
 
 go 1.27.5
 
+// The system roots are the platform's trust store: on macOS and Windows SSL_CERT_FILE and SSL_CERT_DIR do not replace its verifier
+// (spec/repositories-and-proxy.md Q-REPO-680).
+godebug x509sslcertoverrideplatform=0
+
 tool (
 	github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs
 	github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen

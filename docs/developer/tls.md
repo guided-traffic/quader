@@ -45,6 +45,20 @@ The handshake callbacks never touch a file. They read the snapshot:
 `Loaded()` is nil once every piece has loaded at least once; `Err()` reports the pieces whose current files did not
 load (they serve their previous content). `Generation()` lets a consumer cache derived state: read it before `Pool`.
 
+### The system roots
+
+`Spec.SystemRoots` starts the pool from `x509.SystemCertPool`, read once per process. The `godebug` line of [go.mod](../../go.mod)
+keeps it the platform's own trust store in every program and test of the module
+([Q-REPO-680](../spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store)):
+
+| Platform | What the pool holds | `SSL_CERT_FILE`, `SSL_CERT_DIR` | A chain it refuses |
+|---|---|---|---|
+| Linux | Go's first bundle found (`/etc/ssl/certs/ca-certificates.crt` in the image) and the certificate directories | replace the bundle and the directories | `x509.UnknownAuthorityError` and the other typed errors |
+| macOS, Windows | a marker for the platform's verifier; a CA file added to the pool is tried by Go's own verifier only after the platform refused | ignored | macOS: an error of no type for an unknown CA |
+
+So a test that asserts a typed refusal puts a CA file of its own beside the system roots (`TestR_UI_288_TheStagesOfAConnection`), and a
+test that sets the variables runs the test binary again in a child process (`TestR_REPO_035_TheSystemRootsAreThePlatformsTrustStore`).
+
 ### When files are read
 
 | Material | Reader | When | Bound |
@@ -130,6 +144,7 @@ request to an HTTPS server") and never reaches a handler.
 | unit | [internal/httpserver](../../internal/httpserver/tls_test.go) | real handshakes: h2 and http/1.1 over ALPN, plaintext refused, rotation with an open connection keeping its certificate, missing pair at start, SNI, `client_auth` `require` and `verify_if_given`, client CA rotation, `min_version` 1.3, AEAD-only TLS 1.2 |
 | unit | [internal/app](../../internal/app/tls_test.go) | both listeners over TLS by inheritance, the `tls` readiness check holding the first readiness and clearing without a restart, a broken rotation keeping the replica ready, the families on `/metrics` |
 | unit | [internal/meta/postgres](../../internal/meta/postgres/tls_test.go), [internal/cluster/kv](../../internal/cluster/kv/valkey_tls_test.go), [internal/outbound](../../internal/outbound/trust_test.go), [internal/blob/s3](../../internal/blob/s3/tls_test.go) | per-connection (PostgreSQL: a fake server that answers the SSLRequest), per-handshake (Valkey) and per-check (outbound, S3) reload of CA and client certificates |
+| unit | [internal/outbound](../../internal/outbound/systemroots_test.go) | the system roots per platform: the chain `registry.gitlab.com` sent (testdata, certificates only) against the platform's verifier with a bundle without its root in `SSL_CERT_FILE` (macOS, Windows), against the stock root R46 and refused without it (Linux) |
 | integration | [test/integration/tls](../../test/integration/tls) | the built binary with TLS on both listeners, rotation under load (E0.15 at process level: no failed request, new serial within `reload_interval + 1 s`, same process); PostgreSQL verify-full and an in-place CA rewrite; Valkey and Sentinels likewise per handshake; SeaweedFS over https with the `ca_file` of a connection |
 
 Run the integration suite with the stack up:

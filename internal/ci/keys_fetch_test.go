@@ -59,8 +59,19 @@ func (d *double) issuer(t *testing.T, withBundle bool) Issuer {
 
 func testFetcher(t *testing.T, mut func(*config.CISigningKeys)) *fetcher {
 	t.Helper()
+	return testFetcherWith(t, nil, mut)
+}
+
+// testFetcherTrusting is testFetcher with these CA files in proxy.outbound.tls.ca_files beside the system roots.
+func testFetcherTrusting(t *testing.T, caFiles ...string) *fetcher {
+	t.Helper()
+	return testFetcherWith(t, caFiles, nil)
+}
+
+func testFetcherWith(t *testing.T, caFiles []string, mut func(*config.CISigningKeys)) *fetcher {
+	t.Helper()
 	out := config.Outbound{
-		TLS: config.OutboundTLS{UseSystemRoots: true, MinVersion: "1.2"},
+		TLS: config.OutboundTLS{UseSystemRoots: true, CAFiles: caFiles, MinVersion: "1.2"},
 		AddressPolicy: config.OutboundAddressPolicy{
 			DenyCIDRs:  []string{"127.0.0.0/8", "169.254.0.0/16", "10.0.0.0/8"},
 			AllowCIDRs: []string{"127.0.0.0/8"},

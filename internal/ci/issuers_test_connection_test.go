@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 	"github.com/guided-traffic/quader/test/oidcstub"
 )
 
@@ -192,9 +193,14 @@ func TestR_CI_002_R_UI_288_TheIssuerTestShowsItsStages(t *testing.T) {
 	})
 
 	t.Run("without the issuer's bundle TLS fails on the unknown CA and names the store it tried", func(t *testing.T) {
-		r, _ := run(t, func(in *IssuerInput) { in.CABundleRef = nil })
+		// A CA file of no chain beside the system roots, so that crypto/x509's own verifier decides on every platform: macOS's
+		// verifier, which the system roots are there (Q-REPO-680), refuses an unknown CA with an error of no type.
+		other := tlstest.NewCA(t, "no chain's CA").WriteCA(t, t.TempDir(), "other.crt")
+		in := IssuerInput{Name: "stub", Kind: KindGitLab, Issuer: d.stub.Issuer()}
+		is, fields := buildIssuer(in, limits())
+		r := testFetcherTrusting(t, other).test(context.Background(), is, fields, &streamed{})
 		tls := stageOf(t, r, outbound.StageTLS)
-		if tls.Reason != outbound.ReasonUnknownAuthority || factOf(tls, "trustStore") != "system" || stagesOf(r) != "address:passed dns:skipped tcp:passed tls:failed discovery:not_reached keys:not_reached" {
+		if tls.Reason != outbound.ReasonUnknownAuthority || factOf(tls, "trustStore") != "system, "+other || stagesOf(r) != "address:passed dns:skipped tcp:passed tls:failed discovery:not_reached keys:not_reached" {
 			t.Fatalf("tls: %+v", tls)
 		}
 	})

@@ -199,10 +199,15 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 
 	t.Run("a certificate of an unknown CA fails TLS and names the certificate", func(t *testing.T) {
 		srv, _ := tlsServer(t, ca)
-		r := runGet(t, New(allowLoopback()).Client(PurposeAgentModel), srv.URL, 5*time.Second)
+		// A CA file of no chain beside the system roots, so that crypto/x509's own verifier decides on every platform: macOS's
+		// verifier, which the system roots are there (Q-REPO-680), refuses an unknown CA with an error of no type.
+		cfg := allowLoopback()
+		other := tlstest.NewCA(t, "no chain's CA").WriteCA(t, t.TempDir(), "other.crt")
+		cfg.TLS.CAFiles = []string{other}
+		r := runGet(t, New(cfg).Client(PurposeAgentModel), srv.URL, 5*time.Second)
 		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageFailed, StageNotReached)
 		s := stageOf(t, r, StageTLS)
-		if s.Reason != ReasonUnknownAuthority || factOf(s, "issuer") != "test ca" || factOf(s, "trustStore") != "system" {
+		if s.Reason != ReasonUnknownAuthority || factOf(s, "issuer") != "test ca" || factOf(s, "trustStore") != "system, "+other {
 			t.Fatalf("tls: %+v", s)
 		}
 	})

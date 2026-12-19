@@ -15148,6 +15148,28 @@ no format that needs it. Stripping the declaration in the Maven format: every ot
 
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-028; [spec/remote-curation.md](spec/remote-curation.md) Q-CUR-290.
 
+### ADR-753 · The system roots are the platform's own trust store
+
+**Status:** Decided by the development agent on 2026-12-19 (package GITLAB-TLS), building
+[Q-REPO-680](spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store).
+
+**Context.** Go 1.27 lets `SSL_CERT_FILE` and `SSL_CERT_DIR` replace the platform's verifier on macOS and Windows for a module of
+`go 1.27`. A local instance on macOS that had inherited `SSL_CERT_FILE=/etc/ssl/cert.pem` refused `registry.gitlab.com`, whose root
+macOS trusts, with `502 tls_untrusted`.
+
+**Decision.** go.mod sets `godebug x509sslcertoverrideplatform=0`: on macOS and Windows the system roots are the platform's verifier
+whatever the environment says; on Linux they stay the files the variables name, else the distribution's. Quader adds roots from its
+configuration alone (`proxy.outbound.tls`, the CA files of each connection).
+
+**Consequences.** Every TLS client of every program and test of the module, not only the outbound factory: PostgreSQL, Valkey, the span
+export and the object store trust the same system roots. The release image (Linux) is unchanged. When Go removes the setting, the
+go.mod line fails the build.
+
+**Alternatives considered.** Go's default with the profile's start script clearing the variables; `//go:debug` in each `main` package.
+
+**Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-035, Q-REPO-680;
+[security/transport-encryption.md](security/transport-encryption.md).
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19594,10 +19616,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-341 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+342 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 341 questions</summary>
+<summary>Q-REPO: 342 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19942,6 +19964,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-668](spec/repositories-and-proxy.md#q-repo-668--a-conda-repository-is-reindexed-by-the-job-that-builds-its-classic-index) | A Conda repository is reindexed by the job that builds its classic index | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) One job kind, `conda-index` on `index:<repository id>`: a local repository's reindex writes every shard again, a virtual one's builds every subdir again; a reindex is a coalesce enqueue that upgrades a waiting build | — |
 | [Q-REPO-673](spec/repositories-and-proxy.md#q-repo-673--an-apk-directorys-unit-names-its-package-count) | An apk directory's unit names its package count | Decided by the development agent on 2026-12-17 (package APK-8) | (a) The unit's member `apk` with `packages`, the live rows of the directory, counted in the state's query by the index `apk_packages_dir` | — |
 | [Q-REPO-678](spec/repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key) | The stage Signature asks the key file beside the signature and may offer its key | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (a) An optional interface on the verifier names a key suffix and says per answer whether it wants it; the stage asks it after the signature through the test's client, bounded at 64 KiB; the verdict may carry an offer, a setting's pointer inside the format's member with its value and facts, which the stage carries as `offer` | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
+| [Q-REPO-680](spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store) | The system roots are the platform's own trust store | Decided by the development agent on 2026-12-19 (package GITLAB-TLS) | (a) `godebug x509sslcertoverrideplatform=0` in go.mod: on macOS and Windows the platform's verifier; on Linux, as always, the files the variables name, else the distribution's | [ADR-753](#adr-753--the-system-roots-are-the-platforms-own-trust-store) |
 
 </details>
 

@@ -784,7 +784,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `proxy.outbound.proxy_from_environment` `QUADER_PROXY_OUTBOUND_PROXY_FROM_ENVIRONMENT` | boolean; default `false` |  |
 | `proxy.outbound.tls.ca_files` `QUADER_PROXY_OUTBOUND_TLS_CA_FILES` | list; default `[]` |  |
 | `proxy.outbound.tls.min_version` `QUADER_PROXY_OUTBOUND_TLS_MIN_VERSION` | one of `1.2`, `1.3`; default `1.2` |  |
-| `proxy.outbound.tls.use_system_roots` `QUADER_PROXY_OUTBOUND_TLS_USE_SYSTEM_ROOTS` | boolean; default `true` |  |
+| `proxy.outbound.tls.use_system_roots` `QUADER_PROXY_OUTBOUND_TLS_USE_SYSTEM_ROOTS` | boolean; default `true` | Starts the trust store from the platform's own roots: on Linux the files SSL\_CERT\_FILE and SSL\_CERT\_DIR name, else the distribution's bundle (in the image its base's); on macOS and Windows the platform's verifier, which those variables do not replace. |
 | `proxy.query_cache_bytes` `QUADER_PROXY_QUERY_CACHE_BYTES` | size, at least 0; default `8MiB` | Per replica: the answers of pass-through queries to the upstreams of remote repositories, such as a package search; an answer above the whole budget is not kept; 0 turns the cache off. |
 | `proxy.queue_timeout_seconds` `QUADER_PROXY_QUEUE_TIMEOUT_SECONDS` | integer, 0 to 600; default `10` | How long a fetch waits for a free slot before it answers 503 with Retry-After: 5; 0 refuses at once. |
 | `proxy.staged_fills.max_bytes` `QUADER_PROXY_STAGED_FILLS_MAX_BYTES` | size, at least 1MiB; default `1TiB` | Per replica: the announced bytes of the remote fills it stages in the object store at once; a fill beyond it answers 503 with Retry-After, a mirror's waits. |

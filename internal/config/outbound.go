@@ -88,7 +88,7 @@ type Outbound struct {
 // OutboundTLS is the trust store of outbound clients: system roots plus
 // configured CA bundles, with no switch to disable verification.
 type OutboundTLS struct {
-	UseSystemRoots bool     `yaml:"use_system_roots" default:"true"`
+	UseSystemRoots bool     `yaml:"use_system_roots" default:"true" doc:"Starts the trust store from the platform's own roots (R-REPO-035): on Linux the files SSL_CERT_FILE and SSL_CERT_DIR name, else the distribution's bundle (in the image its base's); on macOS and Windows the platform's verifier, which those variables do not replace."`
 	CAFiles        []string `yaml:"ca_files" default:"[]"`
 	MinVersion     string   `yaml:"min_version" default:"1.2" validate:"oneof=1.2|1.3"`
 }
