@@ -3025,7 +3025,7 @@ Q-UI-2415). Measured on the development machine (`darwin/arm64`, beside other se
 | Web unit, `copy-dialog.spec.ts` | section 66's test and the plain refusal's read the line's class and word: no case added | 50 ms and 24 ms, as before | as section 66 | nothing |
 | Render | `copy-npm-not-described` (its second state now `not-yet`) and `copy-pypi-page-stale`: no screen added | 5.6 s and 6.4 s in the English pass | as before | nothing |
 
-## 68. What a commands button's name, Python's colours, the panel's height and the dataset case's commands add (HFDS-FOLLOW, 2026-12-19)
+## 69. What a commands button's name, Python's colours, the panel's height and the dataset case's commands add (HFDS-FOLLOW, 2026-12-19)
 
 A row's and a head's commands button and panel and a commit tag's acts on the tab Upstream named by the version's name (R-UI-283), the
 render check reading accessible names,
