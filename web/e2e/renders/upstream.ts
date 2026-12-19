@@ -1181,7 +1181,7 @@ export async function* upstreamRubyGemsGuideWalk(p: Page): AsyncGenerator<string
     if (name === 'rails') {
       const versions = railsVersions();
       return answer<'UpstreamPackage'>(r, {
-        askedVersion: null, partial: false, name: 'rails', displayName: null, note: null, description: '', tags: {},
+        askedVersion: null, partial: false, commitTags: 0, name: 'rails', displayName: null, note: null, description: '', tags: {},
         delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
       });
     }
