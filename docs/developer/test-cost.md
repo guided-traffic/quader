@@ -2984,7 +2984,7 @@ The plan estimated about 10 s. The L3 case makes its three repositories through 
 for the three and also reads the remote's setup: 10.8 s, 11.9 s before [V], inside the noise. With 25 formats the cost stays
 the format's own: one test in its own set, started only by its own files and in the nightly.
 
-## 64. What a copy refused until the remote has described the version adds (COPY-CODE, 2026-12-19)
+## 66. What a copy refused until the remote has described the version adds (COPY-CODE, 2026-12-19)
 
 The refusal of section 63 answers `not_described_yet` (formats/npm.md Q-NPM-133), and the copy dialog offers the copy again for it
 (api-and-ui.md Q-UI-2414). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
