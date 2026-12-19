@@ -115,16 +115,21 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Q-COMPOSER-45, Q-COMPOSER-46, Q-COMPOSER-48–50, H-4278; REPO-OFF: a registry switched off in the admin area is shown nowhere in the
   main area, Q-UI-2396, Q-UI-2397, ADR-770; DOCS-DROP: Terraform state backends, version-control archives and Git LFS leave the
   documentation; STAMP-FIX: a Composer remote dates a changed document after the one before; a package's name in a repository's list
-  breaks after its slash; v0.360.0). The RPM, apk, conda and Cargo plans are built whole.
+  breaks after its slash; its release skipped on the translation files' stale location notes, released with chain 35) and chain 35
+  (NV2-8: PowerShell and Chocolatey run their setup snippets against the v2 feed in the e2e set `nuget`, H-4283; COMPOSER-9: Composer's
+  setup, the upload with its version field and the abandoned package's banner, Q-COMPOSER-51–53, H-4284; LATEST-COMMIT: an image's
+  Latest is its newest named tag, a commit tag only where it has no other, Q-OCI-357, H-4285; UI-FOLLOW: the list badge says Composer's
+  "Abandoned", the Bastion names PowerShell and Chocolatey; v0.360.0). The RPM, apk, conda and Cargo plans are built whole; with chain 35
+  NuGet v2's plan too.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** item 10: SBT-5 (sbt's case in the e2e set `maven`), GEMS-10 (RubyGems' setup and screens); UI-FOLLOW (the
-  list badge says Composer's "Abandoned", the Bastion names PowerShell and Chocolatey). **Built, land with chain 35:** NV2-8 (PowerShell
-  and Chocolatey run their setup snippets against the v2 feed in the e2e set `nuget`), COMPOSER-9 (Composer's setup, the upload with its
-  version field, the abandoned package's banner), LATEST-COMMIT (an image's Latest is its newest named tag, a commit tag only where it
-  has no other).
+- **In work (builders):** item 10: COMPOSER-10 (the e2e set `composer`); BASTION-CATALOGUE (the Bastion reads its formats' clients from the catalogue,
+  so no format's public repository waits on a client list it lacks); RPM-REINDEX (the screens offer a reindex only where the API
+  accepts it, and a virtual RPM repository's is accepted). **Built, land with chain 36:** GEMS-10 (RubyGems' setup for Bundler and
+  `gem`, the upload, the version list's platforms), SBT-5 (sbt's case in the e2e set `maven`; the sbt plan is then whole),
+  GEMS-REINDEX (a reindex of a virtual RubyGems repository, or of a remote with rules, rewrites its build whole, Q-REPO-681, ADR-775).
 - **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: planned, builders from the plans; item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   after every other task, at low priority, the formats Hugging Face datasets, Dart/Flutter pub and Conan, in this order (the owner,
@@ -162,10 +167,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   (Q-GEMS-28 revised); COMPOSER-7 (built) Q-COMPOSER-45, Q-COMPOSER-46, H-4278; GEMS-7 (built) Q-GEMS-49–51,
   H-4279; COMPOSER-8 (built) Q-COMPOSER-48–50; DOCS-DROP (built) none; REPO-OFF (built) Q-UI-2396, Q-UI-2397, ADR-770;
   GEMS-9 (built) Q-GEMS-52–54, H-4281, migration 00317; NV2-8 (built) H-4283; COMPOSER-9 (built) Q-COMPOSER-51–53, H-4284;
-  LATEST-COMMIT (built) Q-OCI-357, H-4285; SBT-5 Q-MVN-62, Q-MVN-63, H-4286, ADR-774; GEMS-10 Q-GEMS-55–57, Q-UI-2401, Q-UI-2402,
-  H-4287, ADR-775; UI-FOLLOW Q-UI-2403, Q-UI-2404, H-4288, ADR-776. Every other number of the planners' and the builders' blocks is
-  free again; a new block starts above ADR-776, Q-ARCH-1380, H-4288, Q-REPO-680, Q-CUR-302, Q-NUGET-256, Q-OLL-70, Q-OCI-357,
-  Q-UI-2404, Q-COMPOSER-53, Q-GEMS-57, Q-MVN-63, Q-RPM-101, Q-APK-77 and the shared numbers named here.
+  LATEST-COMMIT (built) Q-OCI-357, H-4285; SBT-5 (built) Q-MVN-62; GEMS-10 and UI-FOLLOW (built) none; BASTION-CATALOGUE
+  Q-BAS-590–592, Q-UI-2403, Q-UI-2404, H-4288, ADR-776; GEMS-REINDEX (built) Q-REPO-681, ADR-775; COMPOSER-10 Q-COMPOSER-54–56,
+  H-4289, ADR-777; RPM-REINDEX Q-RPM-102, Q-APK-78, Q-UI-2405, H-4290, ADR-778. Every other number of the planners' and the builders'
+  blocks is free again; a new block starts above ADR-778, Q-ARCH-1380, H-4290, Q-REPO-681, Q-CUR-302, Q-NUGET-256, Q-OLL-70, Q-OCI-357,
+  Q-UI-2405, Q-BAS-592, Q-COMPOSER-56, Q-GEMS-54, Q-MVN-62, Q-RPM-102, Q-APK-78 and the shared numbers named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
   RENOVATE's recommendation (chain 30): Renovate merges its own pull requests only inside its schedule, Monday, so a group
   that gets new versions every week can be pushed again before its checks are green and never merge; a ruleset on `main` that requires
@@ -1162,8 +1168,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    probe forward from COMPOSER-5, whose search stays); with chain 29: COMPOSER-READ (a pasted command or page; the Drupal preset,
    whose every lookup answered `502`); with chain 32: COMPOSER-5 (search, presets, the connection test's stages, the
    shadowing check, the mirror's names, versions as `1.2.0`); with chain 33: COMPOSER-6 (the advisories); with chain 34: GEMS-6 to GEMS-9,
-   COMPOSER-7, COMPOSER-8. In work: SBT-5, GEMS-10; built, land with chain 35: NV2-8, COMPOSER-9. The queue: COMPOSER-10, GEMS-11 (the
-   e2e sets; NuGet v2 and sbt are then whole).
+   COMPOSER-7, COMPOSER-8; with chain 35: NV2-8 (NuGet v2 is whole), COMPOSER-9. In work: COMPOSER-10; built, land with chain 36:
+   GEMS-10, SBT-5 (sbt is then whole). The queue: GEMS-11 (the e2e set `rubygems`).
    Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
    nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (SBT-3 raises it; GEMS-2's
    interface is optional and left it at 27), the migration numbers.
@@ -1227,7 +1233,19 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - NV2-7 (chain 24): the Bastion's static client list (`web/src/bastion/data/formats.ts`) names three NuGet clients, without
     PowerShell and Chocolatey, until a Bastion is known to serve the v2 feed (NV2-8 checks it). PowerShell's guide keeps the section
     title "Restore and install packages" (its ID stays). NV2-8 (chain 35) ran every snippet against PSResourceGet,
-    PowerShellGet and Chocolatey; UI-FOLLOW adds the two clients to the Bastion's list.
+    PowerShellGet and Chocolatey; UI-FOLLOW (chain 35) added the two clients to the Bastion's list.
+  - UI-FOLLOW (chain 35): the Bastion's static client list names no client for ten formats (PyPI, Helm, Go, Maven, apk, conda, RPM,
+    Cargo, Composer, RubyGems) and three of OCI's eight; a public repository of such a format at a Bastion may wait on its spinner
+    (derived from the code, not run): BASTION-CATALOGUE verifies it first and reads the clients from the catalogue (Q-UI-1436's
+    option b).
+  - SBT-5 (chain 36): the nightly lane `format-maven` is to be measured again with sbt's case (about 50 to 63 seconds alone); the
+    setup snippets' ids differ between `setup.go` and the API (`sbt.credentials.configure` and `sbt.configure.credentials`), a
+    change of its own.
+  - GEMS-REINDEX (chain 36): the reindex of a Conda virtual and of a RubyGems virtual or remote with rules is in the API but on no
+    screen (a package of its own, queued); a Conda remote with rules still answers `400` (Q-REPO-668's choice, now one line in its
+    `KeepsIndex` if it should change). A virtual RPM repository's index panel offered a reindex the API refused: RPM-REINDEX.
+  - GEMS-10 (chain 36): the builder left two points of the screens: the Bundler tab has no section for a push, and the Download
+    button of a gemspec or a Gemfile.
   - GEMS-9 (chain 34): a reindex of a virtual RubyGems repository, or of a remote with rules, answers `400` "merges at each request"
     (repositories-and-proxy.md), no longer true there: it should enqueue `rubygems-index` with a whole read, as conda's does
     (queued: GEMS-REINDEX). The platform of the built specs files is checked by GEMS-11's `gem install` of a native gem.
@@ -1313,7 +1331,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     replica reads its own (H-4272). The lander's gate 34 met a render answer of chain 29 without the `partial` OCI-PAGES adds, as gate 33
     did with `displayName`, gate 35 with both and gate 36 with HASH-TAGS's `commitTags`, gate 37 with a name broken inside itself in the German list of a
     Composer virtual (mended by the lander: a name breaks after its slash) and gate 38 with the end-of-life count both RubyGems and
-    Composer had raised from 26 to 28, merged without a conflict (30 with both); gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
+    Composer had raised from 26 to 28, merged without a conflict (30 with both), and with two docs shots whose link text had split
+    into pieces (the name's pieces are plain text again); chain 34's release then stopped on location notes of the translation files
+    that the lander's last web fix had moved (`make web-i18n` runs again after every web fix); gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
     check above the complexity bound once LOOKUP-ROOTS and COMPOSER-5 met (mended by the lander): a package that adds a required field
     or a counted interface meets the packages that landed after its base only at landing.
 - **Chain 25's CI** (run 50418944804): `web (Angular)` lost its runner in `make web-test` at 00:42Z, so Semantic Release was skipped
