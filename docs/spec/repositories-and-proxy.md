@@ -14801,3 +14801,18 @@ so a client set up afterwards has nothing to trust until a manager creates a nex
 old key fail at the first generation the new key signs. Live once, on an installation that held Debian repositories before the update;
 real for the owner's installation, which is pre-alpha and has no users.
 
+### H-4296 · The explanation of a path reads a client's path as a stored path where a format's two differ
+
+Component: the resolution explanation of R-REPO-019 (`resolutionDescriptor` of
+[resolution_api.go](../../internal/api/v1/resolution_api.go)). Subject: a virtual repository of a format whose clients ask a path that
+is not the path the format stores. The explanation classifies the path as it is sent, while the format's own virtual handler first turns
+it into its stored path; for a path its client sends (the example of the screen's hint, R-UI-022) NuGet's
+`v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg` reads as the package `v3`, and OCI's `library/nginx/manifests/latest`,
+Ollama's `v2/library/llama3.2/manifests/3b`, Terraform's `v1/modules/acme/network/aws/versions` and Ansible Galaxy's
+`v3/artifacts/collections/acme-tools-1.0.0.tar.gz` read as no package (measured with each format's `Classify`, 2026-12-19). A claim or a
+pin rule of the package then narrows nothing in the explanation, and a local member is asked for what the path reads as
+(`virtualLocals.Holds`), so one that holds the file can read as a miss. The client's own request is decided by its handler; only the
+explanation differs. Live since the explanation exists. What makes it
+real: an administrator who explains a path of one of these formats; npm, PyPI, RubyGems, apk, Conda, Debian, RPM, Cargo, Go, Helm, Maven,
+Composer and Hugging Face read their example's package.
+

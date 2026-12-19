@@ -6279,7 +6279,10 @@ Priority: **MVP** · Covers: UI-032
   [Q-UI-2020](#q-ui-2020--the-member-pickers-lists-grow-the-page-and-its-buttons-stick-beside-them)).
 - An "Effective resolution order" view flattens nested virtual repositories per
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-018: the saved `virtual.effectiveMembers`, each entry reached through
-  a virtual member with its chain; `GET …/resolution?path=` explains a sample path.
+  a virtual member with its chain; `GET …/resolution?path=` explains a sample path. The field's hint gives a path as the format's
+  client sends it (RubyGems `gems/rack-3.2.9.gem`, apk `x86_64/hello-1.0-r0.apk`), from one table of every format with the class
+  `virtual` (`EXPLAIN_EXAMPLES` of [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts), test
+  `virtual-members.spec.ts`); a new such format fails the build until it adds its row.
 - Default deployment target: picker over the selected local repositories, or none.
 - A live region announces each change ("npm-remote moved to position 2 of 3").
 - A cycle reported by the server (422 with pointer) is shown on the offending member.

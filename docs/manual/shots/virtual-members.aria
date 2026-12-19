@@ -31,5 +31,5 @@
   - listitem: npmjs Remote
 - text: Explain a path
 - textbox "Explain a path"
-- paragraph: The path as a package client sends it, for example lodash or @acme/util/-/util-1.4.0.tgz.
+- paragraph: The path as a package client sends it, for example @acme/util/-/util-1.4.0.tgz.
 - button "Explain" [disabled]

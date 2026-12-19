@@ -9,7 +9,7 @@ import { FakeRepositoriesApi, FakeRepository, PACKAGE_FORMAT } from '../../api/t
 import { UpstreamApi } from '../../api/upstream-api';
 import { FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { button, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
-import { MemberChange, VirtualMembers, decisionText } from './virtual-members';
+import { MemberChange, VirtualMembers, decisionText, explainPathHint } from './virtual-members';
 
 const repo = (key: string, cls: 'local' | 'remote' | 'virtual', extra: Partial<FakeRepository> = {}, project = 'web'): FakeRepository =>
   ({ key, project, class: cls, format: 'npm', description: '', disabled: false, ...extra }) as FakeRepository;
@@ -326,6 +326,17 @@ describe('Virtual repository member editor (R-UI-022)', () => {
       expect(decisionText(d), d).not.toBe(d);
     }
     expect(decisionText('something-new')).toBe('something-new');
+  });
+
+  it('R-UI-022 R-REPO-019 the hint of Explain a path gives the path as the format\'s client sends it, from one table', async () => {
+    const { root } = await render();
+    expect(text(root.querySelector('form.explain .hint')!)).toBe(
+      'The path as a package client sends it, for example @acme/util/-/util-1.4.0.tgz.',
+    );
+    expect(explainPathHint('rubygems')).toBe('The path as a package client sends it, for example gems/rack-3.2.9.gem.');
+    expect(explainPathHint('apk')).toBe('The path as a package client sends it, for example x86_64/hello-1.0-r0.apk.');
+    // A format the table does not name (one without the class virtual, one the server added since) gets the sentence without one.
+    expect(explainPathHint('clamav')).toBe('The path as a package client sends it.');
   });
 });
 

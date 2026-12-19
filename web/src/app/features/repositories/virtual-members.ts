@@ -17,11 +17,46 @@ import { WellKnownMembers, memberState } from './well-known-members';
 import { Busy } from '../../shared/ui/busy';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
+import { VirtualFormatName, perFormat } from '../../shared/per-format';
 
 /** What the editor asks its screen to store: the ordered member keys and the default deployment target (`null`: none). */
 export interface MemberChange {
   readonly members: readonly string[];
   readonly deployTarget: string | null;
+}
+
+/**
+ * A path as each format's client sends it below a virtual repository's address, for the hint of **Explain a path** (R-UI-022, R-REPO-019):
+ * the format's own route of a package, as `GET …/resolution` takes it. A format with the class `virtual` adds its row, or the build fails.
+ */
+const EXPLAIN_EXAMPLES: Readonly<Record<VirtualFormatName, string>> = {
+  ansible: 'v3/artifacts/collections/acme-tools-1.0.0.tar.gz',
+  apk: 'x86_64/hello-1.0-r0.apk',
+  cargo: 'crates/serde/serde-1.0.228.crate',
+  composer: 'p2/acme/hello.json',
+  conda: 'noarch/acme-hello-1.0.0-py_0.conda',
+  deb: 'pool/h/hello/hello_2.10-3_amd64.deb',
+  generic: 'releases/v1.2/tool.tar.gz',
+  go: 'golang.org/x/text/@v/v0.3.0.zip',
+  helm: 'charts/ingress-gateway/ingress-gateway-1.4.0.tgz',
+  huggingface: 'gpt2/resolve/main/config.json',
+  maven: 'org/acme/lib/1.0/lib-1.0.jar',
+  npm: '@acme/util/-/util-1.4.0.tgz',
+  nuget: 'v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg',
+  oci: 'library/nginx/manifests/latest',
+  ollama: 'v2/library/llama3.2/manifests/3b',
+  pypi: 'simple/six/',
+  rpm: 'el10/x86_64/hello-1.0-1.el10.x86_64.rpm',
+  rubygems: 'gems/rack-3.2.9.gem',
+  terraform: 'v1/modules/acme/network/aws/versions',
+};
+
+/** The hint of **Explain a path**: the format's example of a client's path, or none for a format the table does not know. */
+export function explainPathHint(format: string): string {
+  const example = perFormat(EXPLAIN_EXAMPLES, format, null);
+  return example === null
+    ? $localize`:@@virtual.explain-hint-plain:The path as a package client sends it.`
+    : $localize`:@@virtual.explain-hint:The path as a package client sends it, for example ${example}:example:.`;
 }
 
 /** A remote member's release of one suite, as the last build of the virtual repository merged it (H-727). */
@@ -261,6 +296,7 @@ export class VirtualMembers {
     }
   }
   protected readonly explaining = signal(false);
+  protected readonly explainHint = computed(() => explainPathHint(this.repo().format));
   protected readonly explanation = signal<RepositoryResolution | null>(null);
   protected readonly explainError = signal<ApiError | null>(null);
 

@@ -4,6 +4,8 @@ import type { Schema } from '../api/types';
 export type FormatName = Schema<'FormatName'>;
 /** A format with the class `remote`, the one an upstream's words are about. */
 export type RemoteFormatName = Schema<'RemoteFormatName'>;
+/** A format with the class `virtual`. */
+export type VirtualFormatName = Schema<'VirtualFormatName'>;
 
 /**
  * The value of `format` in a table that names every format of its enum, so that a new format fails the build until each such table

@@ -104,8 +104,7 @@
       label="Explain a path"
       name="samplePath"
       [(value)]="samplePath"
-      i18n-hint="@@virtual.explain-hint"
-      hint="The path as a package client sends it, for example lodash or @acme/util/-/util-1.4.0.tgz."
+      [hint]="explainHint()"
     />
     <button class="btn btn-default" type="submit" [disabled]="explaining() || samplePath().trim() === ''" i18n="@@virtual.explain">
       Explain
