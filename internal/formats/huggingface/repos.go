@@ -16,11 +16,11 @@ import (
 // work at once; it is removed with every commit, file and name in one trash operation (R-HF-036). A model and a dataset of one ID are
 // two packages, created and removed apart.
 
-// errModelExists is the refusal of a create whose package exists: the route answers 409 with the package's URL.
-var errModelExists = errors.New("huggingface: the package exists")
+// errPackageExists is the refusal of a create whose package exists: the route answers 409 with the package's URL.
+var errPackageExists = errors.New("huggingface: the package exists")
 
-// codeModelExists is the code of the restore of a model whose ID was created again since (Q-HF-80).
-const codeModelExists = "model_exists"
+// codePackageExists is the code of the restore of a model or a dataset whose ID was created again since (Q-HF-80).
+const codePackageExists = "package_exists"
 
 // firstSummary is the summary of a model's first commit, as the Hub names it.
 const firstSummary = "initial commit"
@@ -119,7 +119,7 @@ func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.Resp
 		lc := &LocalCommit{Commit: newCommitID(), Summary: firstSummary, Branch: defaultRevision}
 		err = writeEmptyCommit(ctx, rq, st, id, lc, true, check)
 	}
-	if exists || errors.Is(err, errModelExists) {
+	if exists || errors.Is(err, errPackageExists) {
 		return writeJSON(w, http.StatusConflict, map[string]string{"error": upperFirst(named(id)) + " exists already.", "url": url})
 	}
 	if err != nil {
@@ -229,7 +229,7 @@ func removeEmptyCommits(ctx context.Context, tx formats.Tx, pw formats.PackageWr
 // store made their commits' versions live again, and with them the commits, listings and names that hang on those rows; the commits of
 // their history that hold no file, which a model's delete trashed with them, come back here with their names (Q-HF-126). A commit of a
 // model whose ID was created again since descends from another first commit than a live commit of the model: the restore of its unit is
-// refused with 409 model_exists, so two histories never mix (Q-HF-80). The package's revision rises.
+// refused with 409 package_exists, so two histories never mix (Q-HF-80). The package's revision rises.
 func (Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -297,7 +297,7 @@ func sameHistory(id string, live []formats.VersionRow, restored []formats.Versio
 	for root := range roots[true] {
 		for other := range roots[false] {
 			if other != root {
-				return errs.E(errs.Conflict, codeModelExists, upperFirst(named(id))+" was created again since its commits went to the trash: "+
+				return errs.E(errs.Conflict, codePackageExists, upperFirst(named(id))+" was created again since its commits went to the trash: "+
 					"delete it first to restore them.")
 			}
 		}

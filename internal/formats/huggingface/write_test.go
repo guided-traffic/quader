@@ -483,9 +483,9 @@ func TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted(t *testing.T) {
 	}
 }
 
-// TestR_HF_036_RestoreOverARecreatedModelAnswersModelExists: a model that went to the trash and whose ID was created again since is not
-// restored over the new one: the restore answers 409 model_exists (R-HF-036). Unit tier, milliseconds; the fixture's files.
-func TestR_HF_036_RestoreOverARecreatedModelAnswersModelExists(t *testing.T) {
+// TestR_HF_036_RestoreOverARecreatedModelAnswersPackageExists: a model that went to the trash and whose ID was created again since is not
+// restored over the new one: the restore answers 409 package_exists (R-HF-036). Unit tier, milliseconds; the fixture's files.
+func TestR_HF_036_RestoreOverARecreatedModelAnswersPackageExists(t *testing.T) {
 	h := localHost(t)
 	var paths []string
 	for _, c := range []string{keptCommit, refusedCommit} {
@@ -502,8 +502,8 @@ func TestR_HF_036_RestoreOverARecreatedModelAnswersModelExists(t *testing.T) {
 	}
 	err := h.Restore(ctx, nil, paths[0])
 	var e *errs.Error
-	if !errors.As(err, &e) || e.Kind != errs.Conflict || e.Code != codeModelExists {
-		t.Errorf("restore over the recreated model: %v, want 409 %s", err, codeModelExists)
+	if !errors.As(err, &e) || e.Kind != errs.Conflict || e.Code != codePackageExists {
+		t.Errorf("restore over the recreated model: %v, want 409 %s", err, codePackageExists)
 	}
 
 	h = localHost(t)

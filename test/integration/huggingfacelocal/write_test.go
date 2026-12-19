@@ -30,7 +30,7 @@ func fileLine(path, body string) string {
 // from it are created and deleted, main is kept; a reader's commit is refused; delete_repo removes the model to the trash, its restore
 // brings back main at the last commit with its files; the platform journals both, so a backup from before the deletion replays the
 // deletion's entries, which withhold the model, and the restore's, which serve it again, a second replay of which is already in effect;
-// and a restore once the ID was created again restores nothing and names model_exists (formats/huggingface.md R-HF-022, R-HF-024,
+// and a restore once the ID was created again restores nothing and names package_exists (formats/huggingface.md R-HF-022, R-HF-024,
 // R-HF-025, R-HF-026, R-HF-036; storage.md R-STOR-023, Q-STOR-792). Integration; files of a few dozen bytes, about 2.5 s beside the
 // stack's start.
 func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
@@ -203,8 +203,8 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 		t.Fatalf("create_repo after delete_repo: %d %s", status, body)
 	}
 	// The trash can answers a refused unit as a message of its own per file, with the hook's code, and restores none of it.
-	if status, body := restore(op); status != http.StatusOK || !strings.Contains(body, `"code":"model_exists"`) || !strings.Contains(body, `"restored":0`) {
-		t.Errorf("restore over the model created again: %d %s, want nothing restored, model_exists", status, body)
+	if status, body := restore(op); status != http.StatusOK || !strings.Contains(body, `"code":"package_exists"`) || !strings.Contains(body, `"restored":0`) {
+		t.Errorf("restore over the model created again: %d %s, want nothing restored, package_exists", status, body)
 	}
 	if status, _, body := do(http.MethodGet, api, e.token, nil); status != http.StatusOK || strings.Contains(body, c2.CommitOID) {
 		t.Errorf("model info of the model created again: %d %s", status, body)

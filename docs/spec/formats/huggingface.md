@@ -1598,7 +1598,7 @@ commit's files ([Q-HF-86](#q-hf-86--a-commits-files-are-removed-together)), and 
 kit's removal replay (FC-11). `delete_repo` and `OnItemsRestored` in [repos.go](../../../internal/formats/huggingface/repos.go), which
 tells a model created again by the first commit of its history
 ([Q-HF-93](#q-hf-93--a-model-created-again-is-told-by-the-first-commit-of-its-history)); unit
-`TestR_HF_036_RestoreOverARecreatedModelAnswersModelExists`, integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` (FC-12). A
+`TestR_HF_036_RestoreOverARecreatedModelAnswersPackageExists`, integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` (FC-12). A
 commit that holds no file follows the trashed files of its history, with its names (LO-3,
 [Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)); integration
 `TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames`. The removal of a model's last file takes those commits in the storage hook,
@@ -1614,8 +1614,8 @@ integration `TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole`.
 | a file | `deletedFile`, `deletedFolder` in a commit | none: the new commit leaves it out, earlier commits keep it |
 
 - A trashed commit, its listing and its refs are invisible to every route; a restore brings them back with their items through
-  `OnItemsRestored` (R-STOR-023). A restore of a model whose ID was created again since restores nothing and names `model_exists` for each
-of its files, the trash can's answer for a refused unit
+  `OnItemsRestored` (R-STOR-023). A restore of a model or a dataset whose ID was created again since restores nothing and names
+  `package_exists` for each of its files, the trash can's answer for a refused unit
   ([Q-HF-80](#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone)).
 - A removal and a restore are journaled by the item store, as for every format without a journal of its own
   ([storage.md](../storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)
@@ -3005,7 +3005,7 @@ objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A model's removal trashes everything in one operation; a commit a branch or tag names answers 409; a restore over a model created again answers 409 `model_exists` (chosen) | — | No ref names a missing commit; a restore never mixes two histories | A named commit is removed only after its refs |
+| (a) A model's removal trashes everything in one operation; a commit a branch or tag names answers 409; a restore over a model or a dataset created again answers 409 `package_exists` (chosen) | — | No ref names a missing commit; a restore never mixes two histories | A named commit is removed only after its refs |
 | (b) A commit's removal moves its branches to its parent | — | One step | History a client pinned changes without its act |
 | (c) A restore merged into the new model | — | Nothing refused | Two `main`s |
 
@@ -3240,8 +3240,8 @@ version is made by the ingest commit of its first file.
 Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
 objects.
 
-A restore over a model whose ID was created again since answers `model_exists` (Q-HF-80). The restore sees versions: the restored ones
-and the live ones beside them.
+A restore over a model or a dataset whose ID was created again since answers `package_exists` (Q-HF-80). The restore sees versions: the
+restored ones and the live ones beside them.
 
 | Option | What it means | For | Against |
 |---|---|---|---|

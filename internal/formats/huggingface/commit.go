@@ -565,7 +565,7 @@ func writeEmptyCommit(ctx context.Context, rq *formats.Request, st Store, id str
 			return err
 		}
 		if first && len(live) > 0 {
-			return errModelExists
+			return errPackageExists
 		}
 		lw := localWrite{w: w, st: st, repo: rq.RepoRef(), pkg: pkg, live: live, actor: rq.Subject.ID, shadow: check}
 		if lw.claim, err = claimCommit(ctx, w, id, lc.Commit, InfoPath(id), len(live) == 0); err != nil {
