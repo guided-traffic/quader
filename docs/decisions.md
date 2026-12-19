@@ -18990,10 +18990,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-110 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+111 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 110 questions</summary>
+<summary>Q-HF: 111 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19106,6 +19106,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-148](spec/formats/huggingface.md#q-hf-148--the-local-tables-name-the-package-the-column-model-becomes-package-of-202-bytes) | The local tables name the package: the column `model` becomes `package`, of 202 bytes | Decided by the development agent on 2026-12-19 | (a) Rename `model` to `package` in `huggingface_commits` and `huggingface_refs` and widen it to 202 bytes | — |
 | [Q-HF-149](spec/formats/huggingface.md#q-hf-149--the-e2e-set-reads-datasets-with-hf-and-hffilesystem-and-datasets-is-replayed-at-the-integration-tier) | The e2e set reads datasets with `hf` and `HfFileSystem`, and `datasets` is replayed at the integration tier | Decided by the development agent on 2026-12-19 | (a) `hf download` and `hf upload --repo-type dataset` and an `HfFileSystem` range in the image as it is; `load_dataset`'s requests, recorded on 2026-12-19, replayed in `huggingfaceremote` | — |
 | [Q-HF-150](spec/formats/huggingface.md#q-hf-150--the-upload-dialog-asks-for-a-model-or-a-dataset-with-model-chosen) | The upload dialog asks for a model or a dataset, with Model chosen | Decided by the development agent on 2026-12-19 | (a) A choice of **Model** and **Dataset** before the ID, **Model** chosen | — |
+| [Q-HF-151](spec/formats/huggingface.md#q-hf-151--a-search-page-asks-each-kind-for-half-of-it) | A search page asks each kind for half of it | Decided by the development agent on 2026-12-19 | (a) While both go on, each kind asks for half the page, the models the larger half; the other asks for the whole page once one has ended | — |
 | [Q-HF-182](spec/formats/huggingface.md#q-hf-182--a-clients-path-reads-as-the-document-the-request-is-decided-on) | A client's path reads as the document the request is decided on | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | the format states the mapping as `formats.StoredPather`, and the fixture's `Canonical` goes. | — |
 
 </details>

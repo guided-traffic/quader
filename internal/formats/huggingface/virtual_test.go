@@ -44,6 +44,8 @@ type virtualResolver struct {
 	noTarget bool
 	shadow   formats.ShadowOutcome
 	asked    *[]qname.Repo
+	// names records the package names the shadowing check was asked about, when set.
+	names *[]string
 }
 
 func (r virtualResolver) Plan(_ context.Context, rq *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
@@ -69,9 +71,12 @@ func (r virtualResolver) DeployTarget(ctx context.Context, rq *formats.Request) 
 	return &t, nil
 }
 
-func (r virtualResolver) ShadowCheck(_ context.Context, rq *formats.Request, _ string) (formats.ShadowOutcome, error) {
+func (r virtualResolver) ShadowCheck(_ context.Context, rq *formats.Request, name string) (formats.ShadowOutcome, error) {
 	if r.asked != nil {
 		*r.asked = append(*r.asked, rq.Repo.Name)
+	}
+	if r.names != nil {
+		*r.names = append(*r.names, name)
 	}
 	return r.shadow, nil
 }
@@ -97,16 +102,17 @@ func virtualHost(t *testing.T, res virtualResolver, members ...repository.Reposi
 	return h, hub
 }
 
-// createThrough creates a model through the host and commits to it, and returns the commit's answer. The commit holds no file: the kit's
+// createThrough creates a model, or a dataset by its package name, through the host and commits to it, and returns the commit's answer. The commit holds no file: the kit's
 // host commits a file into the repository it was made for, which is the virtual one here, where the production host commits it into
 // the request's repository, the deployment target (the integration area huggingfacevirtual commits one).
 func createThrough(t *testing.T, h *formattest.Host, id string) commitAnswer {
 	t.Helper()
-	org, name, _ := strings.Cut(id, "/")
-	if resp := send(t, h, http.MethodPost, "api/repos/create", `{"name":"`+name+`","organization":"`+org+`"}`); resp.Code != http.StatusOK {
+	n := nameOf(id)
+	org, name, _ := strings.Cut(n.id, "/")
+	if resp := send(t, h, http.MethodPost, "api/repos/create", `{"name":"`+name+`","organization":"`+org+`","type":"`+n.typ.word()+`"}`); resp.Code != http.StatusOK {
 		t.Fatalf("create %s: %d %s", id, resp.Code, resp.Body.String())
 	}
-	resp := send(t, h, http.MethodPost, "api/models/"+id+"/commit/main", ndjson(headerLine("")))
+	resp := send(t, h, http.MethodPost, InfoPath(id)+"/commit/main", ndjson(headerLine("")))
 	var got commitAnswer
 	if err := json.Unmarshal(resp.Body.Bytes(), &got); resp.Code != http.StatusOK || err != nil {
 		t.Fatalf("commit to %s: %d %s", id, resp.Code, resp.Body.String())
@@ -305,5 +311,95 @@ func TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing(t *testing.T) {
 				t.Errorf("a create of the existing model: %d, the check asked %d times", resp.Code, len(asked))
 			}
 		})
+	}
+}
+
+// otherDataset is a dataset of the virtual repository's remote member alone.
+const otherDataset = datasetPrefix + otherModel
+
+// TestR_HF_046_ADatasetResolvesToOneMemberByItsPackageName: through a virtual repository over a local member that holds the dataset
+// acme/tiny and a remote member whose Hub serves it and the model of its ID, the dataset's info comes from the local member, a commit only
+// the remote's upstream has and a dataset the local member lacks from the remote, and the model acme/tiny, which no local member holds,
+// from the remote; a claim that pins the dataset to the remote reads it there, and one that pins the model leaves the dataset local; a
+// dataset no member holds is 404 RepoNotFound (R-HF-046, R-HF-035). Unit tier, milliseconds; the fixture's documents
+// of a few dozen bytes.
+func TestR_HF_046_ADatasetResolvesToOneMemberByItsPackageName(t *testing.T) {
+	h, hub := virtualHost(t, virtualResolver{})
+	hub.Docs[RevisionInfoPath(otherDataset, defaultRevision)] = infoDoc(otherDataset, otherCommit)
+	local := createThrough(t, h, testDataset)
+	for _, c := range []struct{ path, sha, from string }{
+		{"api/datasets/" + testModel, local.CommitOID, "hf-local"},
+		{"api/datasets/" + testModel + "/revision/main", local.CommitOID, "hf-local"},
+		{"api/datasets/" + testModel + "/revision/" + keptCommit, keptCommit, "hf-hub"},
+		{"api/datasets/" + otherModel, otherCommit, "hf-hub"},
+		{"api/models/" + testModel, refusedCommit, "hf-hub"},
+	} {
+		resp := get(t, h, http.MethodGet, c.path)
+		if sha := shaOf(t, resp); sha != c.sha || resp.Header().Get(resolvedFromHeader) != c.from {
+			t.Errorf("%s: the commit %s from %q, want %s from %s", c.path, sha, resp.Header().Get(resolvedFromHeader), c.sha, c.from)
+		}
+	}
+	resp := get(t, h, http.MethodGet, "api/datasets/acme/nowhere")
+	if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != codeRepoNotFound || resp.Header().Get(resolvedFromHeader) != "" {
+		t.Errorf("a dataset no member holds: %d %s %v", resp.Code, resp.Body.String(), resp.Header())
+	}
+
+	for _, c := range []struct {
+		pin, from string
+		sha       func(local commitAnswer) string
+	}{
+		{testDataset, "hf-hub", func(commitAnswer) string { return refusedCommit }},
+		{testModel, "hf-local", func(l commitAnswer) string { return l.CommitOID }},
+	} {
+		h, _ := virtualHost(t, virtualResolver{pins: map[string]string{c.pin: "hf-hub"}})
+		local := createThrough(t, h, testDataset)
+		resp := get(t, h, http.MethodGet, "api/datasets/"+testModel)
+		if sha := shaOf(t, resp); sha != c.sha(local) || resp.Header().Get(resolvedFromHeader) != c.from {
+			t.Errorf("a claim on %s: the dataset's commit %s from %q, want %s from %s", c.pin, sha, resp.Header().Get(resolvedFromHeader), c.sha(local), c.from)
+		}
+	}
+}
+
+// TestR_HF_046_ADatasetsWritesThroughTheVirtualRunOnTheDeploymentTarget: create_repo with the type dataset through the virtual
+// repository asks the shadowing check about datasets/acme/fresh for the deployment target and creates it there; the commit and the LFS
+// batch land in the target and answer with the virtual repository's dataset addresses; a commit for a dataset the target does not hold is
+// 404 RepoNotFound naming the target and the dataset (R-HF-046, R-HF-045, R-REPO-021). Unit tier, milliseconds, no file.
+func TestR_HF_046_ADatasetsWritesThroughTheVirtualRunOnTheDeploymentTarget(t *testing.T) {
+	var asked []qname.Repo
+	var names []string
+	h, _ := virtualHost(t, virtualResolver{asked: &asked, names: &names})
+	base := h.Links(&formats.Request{Repo: h.Repo()}).Registry(qname.Repo{Project: "it", Key: "hf"})
+	resp := send(t, h, http.MethodPost, "api/repos/create", `{"name":"fresh","organization":"acme","type":"dataset"}`)
+	if resp.Code != http.StatusOK || !strings.Contains(resp.Body.String(), `"url":"`+base+`datasets/acme/fresh"`) {
+		t.Fatalf("create of a dataset through the virtual repository: %d %s, want the url below %s", resp.Code, resp.Body.String(), base)
+	}
+	if len(asked) != 1 || asked[0].Key != "hf-local" || !slices.Equal(names, []string{"datasets/acme/fresh"}) {
+		t.Errorf("the shadowing check was asked about %v for %v, want datasets/acme/fresh for it/hf-local", names, asked)
+	}
+	resp = send(t, h, http.MethodPost, "api/datasets/acme/fresh/commit/main", ndjson(headerLine("")))
+	var got commitAnswer
+	if err := json.Unmarshal(resp.Body.Bytes(), &got); resp.Code != http.StatusOK || err != nil ||
+		got.CommitURL != base+"datasets/acme/fresh/commit/"+got.CommitOID {
+		t.Fatalf("a dataset's commit through the virtual repository: %d %s, want the commitUrl below %sdatasets/", resp.Code, resp.Body.String(), base)
+	}
+	if _, row, ok := h.VersionRows("datasets/acme/fresh", got.CommitOID); !ok || row.ID == 0 {
+		t.Error("the dataset's commit has no version row in the deployment target")
+	}
+	resp = send(t, h, http.MethodPost, "datasets/acme/fresh.git/info/lfs/objects/batch",
+		`{"operation":"upload","transfers":["basic"],"hash_algo":"sha256","objects":[{"oid":"`+strings.Repeat("b", 64)+`","size":16}]}`)
+	var batch batchAnswer
+	if err := json.Unmarshal(resp.Body.Bytes(), &batch); resp.Code != http.StatusOK || err != nil || len(batch.Objects) != 1 ||
+		batch.Objects[0].Actions == nil || !strings.HasPrefix(batch.Objects[0].Actions.Upload.Href, base+"datasets/acme/fresh.git/") {
+		t.Errorf("a dataset's LFS batch through the virtual repository: %d %s, want its URLs below %sdatasets/acme/fresh.git/", resp.Code, resp.Body.String(), base)
+	}
+	for _, c := range h.Authorizations() {
+		if slices.Contains(c.Target.Actions, formats.ActionDeploy) && c.Repo != "it/hf-local" {
+			t.Errorf("a deploy was decided on %s, want the deployment target it/hf-local", c.Repo)
+		}
+	}
+	resp = send(t, h, http.MethodPost, "api/datasets/"+otherModel+"/commit/main", ndjson(headerLine(""), fileLine("x.txt", "x")))
+	if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != codeRepoNotFound ||
+		!strings.Contains(resp.Body.String(), `it/hf-local of this virtual repository does not hold the dataset \"acme/other\"`) {
+		t.Errorf("a commit for a dataset the target lacks: %d %s, want 404 RepoNotFound naming it/hf-local and the dataset", resp.Code, resp.Body.String())
 	}
 }

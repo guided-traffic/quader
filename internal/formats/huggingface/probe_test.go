@@ -108,9 +108,9 @@ func TestR_REPO_065_WhatAProbeOfHuggingFaceIs(t *testing.T) {
 }
 
 // TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository: through a virtual repository over a local and a remote member, a
-// model info and a HEAD of a file the remote member serves are probes, told to the host with the request of that remote member and with
-// the files of a request to the remote itself; a model the local member holds, a tree and a model no member holds are none (R-HF-035,
-// R-REPO-065). Unit tier, milliseconds; the fixture's files of a few dozen bytes.
+// model's or a dataset's info and a HEAD of a file the remote member serves are probes, told to the host with the request of that remote
+// member and with the files of a request to the remote itself; a model the local member holds, a tree and a model no member holds are
+// none (R-HF-035, R-HF-046, R-REPO-065). Unit tier, milliseconds; the fixture's files of a few dozen bytes.
 func TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository(t *testing.T) {
 	cfg := &formats.Probe{Name: testModel, Version: keptCommit, Files: []formats.Path{
 		{Path: FilePath(testModel, keptCommit, "config.json")},
@@ -120,6 +120,10 @@ func TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository(t *testin
 	gguf := &formats.Probe{Name: testModel, Version: keptCommit, Files: []formats.Path{
 		{Path: FilePath(testModel, keptCommit, "model.gguf")}, {Path: FilePath(testModel, keptCommit, CardFile)},
 	}}
+	card := &formats.Probe{Name: testDataset, Version: keptCommit, Files: []formats.Path{{Path: FilePath(testDataset, keptCommit, CardFile)}}}
+	parquet := &formats.Probe{Name: testDataset, Version: keptCommit, Files: []formats.Path{
+		{Path: FilePath(testDataset, keptCommit, "data/train.parquet")}, {Path: FilePath(testDataset, keptCommit, CardFile)},
+	}}
 	h, hub := virtualHost(t, virtualResolver{})
 	createThrough(t, h, otherModel)
 	for _, tc := range []struct {
@@ -128,6 +132,8 @@ func TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository(t *testin
 	}{
 		{http.MethodGet, "api/models/" + testModel + "/revision/" + keptCommit, cfg},
 		{http.MethodHead, testModel + "/resolve/" + keptCommit + "/model.gguf", gguf},
+		{http.MethodGet, "api/datasets/" + testModel + "/revision/" + keptCommit, card},
+		{http.MethodHead, testDataset + "/resolve/" + keptCommit + "/data/train.parquet", parquet},
 		{http.MethodGet, "api/models/" + otherModel, nil},
 		{http.MethodGet, "api/models/" + testModel + "/tree/main", nil},
 		{http.MethodGet, "api/models/acme/nowhere", nil},

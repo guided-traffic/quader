@@ -2909,3 +2909,18 @@ machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
 The migration renames a column of two tables that hold no rows of a running installation (pre-alpha) and adds no test. `huggingfaceremote`
 (29.8 s) and `huggingfacevirtual` (3.7 s) ran unchanged and green [V]. With 25 formats the cost stays the format's own: the cases are in
 the format's area, and no other format's leg runs them.
+
+## 61. What a Hugging Face virtual repository's datasets and the catalogue's add (HFDS-4, 2026-12-19)
+
+A dataset resolved through a virtual repository and written to its target, and the catalogue's lookup, search, versions and card of a
+dataset. Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_046_ADatasetResolvesToOneMemberByItsPackageName`, `TestR_HF_046_ADatasetsWritesThroughTheVirtualRunOnTheDeploymentTarget`, `TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository` with two dataset rows; `TestR_HF_048_AHuggingFaceLookupReadsADatasetsTexts`, `TestR_HF_048_ASearchPageListsModelsThenDatasets`, `TestR_HF_048_ADatasetsVersionsProbeAndCardAreReadUpstream` | under 5 ms each; the package 0.59 to 0.98 s (four runs) [V] | the fixture's dataset; the recorded searches for `imdb` (four pages, 3.5 KB) | the job `unit tests`: nothing measurable |
+| Kit, `TestR_ARCH_010_R_HF_003_Conformance` | check 22 over the recorded searches of both kinds, which replace the model search for `tiny-random-gpt2` (2.1 KB) | 0.22 s with every other check [V] | as above | nothing measurable |
+| Integration, `huggingfacevirtual` | three subtests in `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers` ([datasets_test.go](../../test/integration/huggingfacevirtual/datasets_test.go)): a dataset's create and commit through the virtual beside the model of its ID, a remote member's dataset, the shadowing check by `api/datasets/{id}` | 0.46 s of the test's 3.3 s; the area 4.8 s [V] | a file of 8 bytes; the stub's card of a few hundred | the shard of `huggingfacevirtual`: about half a second; no stack start of its own |
+
+`huggingfacelocal` (33.6 s) and `huggingfaceremote` (37.6 s) ran with the renamed restore code and green [V]. The plan estimated 0.2 unit
+and 1.5 integration seconds; the integration cases cost a third of that because they share the area's installation [I]. With 25 formats
+the cost stays the format's own.

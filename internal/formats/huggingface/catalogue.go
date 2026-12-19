@@ -15,10 +15,10 @@ import (
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
-// The upstream catalogue of a remote (remote-curation.md R-CUR-007, R-HF-002): a model is found by the Hub's search over model IDs and
-// looked up by its ID; its versions are the commits its branches and tags name, read from its refs. A download of one version is the
-// files of the commit that downloadFiles names, read from the commit's listing (R-HF-012). The Hub has no levels: a model ID names its
-// organization and its name at once.
+// The upstream catalogue of a remote (remote-curation.md R-CUR-007, R-HF-002, R-HF-048): a model or a dataset is found by the Hub's
+// searches over their IDs and looked up by its package name; its versions are the commits its branches and tags name, read from its refs.
+// A download of one version is the files of the commit its probe names, read from the commit's listing (R-HF-012, R-HF-044). The Hub has
+// no levels: an ID names its organization and its name at once.
 
 // maxSearchBytes bounds an answer of the Hub's search.
 const maxSearchBytes = 4 << 20
@@ -27,7 +27,7 @@ const maxSearchBytes = 4 << 20
 func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
 	return discover.CatalogueCaps{
 		Search: discover.SearchUpstream, SearchHint: discover.SearchHintHuggingFace,
-		LevelsReason: "A model ID names its organization and its name at once.",
+		LevelsReason: "A model's or a dataset's ID names its organization and its name at once.",
 		Sizes:        "unknown",
 	}, nil
 }
@@ -37,12 +37,28 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 	return discover.LevelPage{}, discover.ErrNotOffered
 }
 
-// hubCursor is the cursor of a page of the Hub's search: the Hub's own, which its Link header names.
-type hubCursor struct {
-	Cursor string `json:"cursor"`
+// searchCursor is the cursor of a page of the search (Q-HF-147): each kind's cursor of the Hub's own, which its Link header names, and
+// whether the kind's search has ended.
+type searchCursor struct {
+	Models   kindCursor `json:"models"`
+	Datasets kindCursor `json:"datasets"`
 }
 
-// searchHit is a model of an answer of the Hub's search.
+// kindCursor is where one kind's search of the Hub stands.
+type kindCursor struct {
+	Cursor string `json:"cursor,omitempty"`
+	Done   bool   `json:"done,omitempty"`
+}
+
+// of is the kind's cursor.
+func (c *searchCursor) of(t repoType) *kindCursor {
+	if t == typeDataset {
+		return &c.Datasets
+	}
+	return &c.Models
+}
+
+// searchHit is a model or a dataset of an answer of the Hub's search.
 type searchHit struct {
 	ID           string   `json:"id"`
 	Tags         []string `json:"tags"`
@@ -54,54 +70,87 @@ type searchHit struct {
 	Disabled     bool     `json:"disabled"`
 }
 
-// Search implements [discover.Catalogue]: one page of the Hub's search over model IDs, GET api/models?search=<text>. The Hub pages by
-// a cursor its Link header names and tells no total.
+// Search implements [discover.Catalogue]: one page of the Hub's searches of models and of datasets, GET api/models?search=<text> and
+// api/datasets?search=<text> (R-HF-048, Q-HF-147). While both go on each asks for half the page, the models the larger half, and the
+// page lists the models, then the datasets by their package names; once one has ended the other asks for the whole page. The Hub pages
+// each by a cursor its Link header names and tells no total; the page's cursor carries both.
 func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
 	limit := q.Limit
 	if limit <= 0 || limit > discover.MaxSearchHits {
 		limit = discover.MaxSearchHits
 	}
-	target, err := upstreamurl.Join(u.Base(), "api", "models")
-	if err != nil {
-		return discover.SearchPage{}, err
+	var c searchCursor
+	if len(q.Cursor) > 0 && json.Unmarshal(q.Cursor, &c) != nil {
+		c = searchCursor{}
 	}
-	v := url.Values{"search": {strings.TrimSpace(q.Text)}, "limit": {strconv.Itoa(limit)}}
-	var c hubCursor
-	if len(q.Cursor) > 0 && json.Unmarshal(q.Cursor, &c) == nil && validCursor(c.Cursor) && c.Cursor != "" {
-		v.Set("cursor", c.Cursor)
+	shares := map[repoType]int{typeModel: limit}
+	if !c.Models.Done && !c.Datasets.Done {
+		shares[typeModel], shares[typeDataset] = limit-limit/2, limit/2
+	} else if c.Models.Done {
+		shares = map[repoType]int{typeDataset: limit}
+	}
+	out := discover.SearchPage{Total: -1}
+	for _, t := range repoTypes {
+		kc := c.of(t)
+		if kc.Done || shares[t] == 0 {
+			continue
+		}
+		hits, next, err := searchKind(ctx, u, t, strings.TrimSpace(q.Text), shares[t], kc.Cursor)
+		if err != nil {
+			return discover.SearchPage{}, err
+		}
+		out.Hits = append(out.Hits, hits...)
+		kc.Cursor, kc.Done = next, next == ""
+	}
+	if c.Models.Done && c.Datasets.Done {
+		out.Done = true
+		return out, nil
+	}
+	out.Cursor, _ = json.Marshal(c) //nolint:errchkjson // a struct of strings and booleans always encodes
+	return out, nil
+}
+
+// searchKind is one page of the Hub's search of a kind, of at most limit entries from the Hub's cursor ("" for the first page): the
+// public entries that are not disabled, a dataset by its package name, and the cursor of the next page, "" where the search ends.
+func searchKind(ctx context.Context, u discover.Upstream, t repoType, text string, limit int, cursor string) ([]discover.Hit, string, error) {
+	target, err := upstreamurl.Join(u.Base(), strings.Split(t.apiDir(), "/")...)
+	if err != nil {
+		return nil, "", err
+	}
+	v := url.Values{"search": {text}, "limit": {strconv.Itoa(limit)}}
+	if validCursor(cursor) {
+		v.Set("cursor", cursor)
 	}
 	target.RawQuery = v.Encode()
 	resp, err := u.Get(ctx, target, "application/json", maxSearchBytes)
 	if err != nil {
-		return discover.SearchPage{}, err
+		return nil, "", err
 	}
 	if resp.Status != 200 {
-		return discover.SearchPage{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-			"The Hub answered "+strconv.Itoa(resp.Status)+" for its search.")
+		return nil, "", errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+			"The Hub answered "+strconv.Itoa(resp.Status)+" for its search of "+t.word()+"s.")
 	}
 	var rows []searchHit
 	if err := json.Unmarshal(resp.Body, &rows); err != nil {
-		return discover.SearchPage{}, upstreamBroken("a search answer that is no list of models")
+		return nil, "", upstreamBroken("a search answer that is no list of " + t.word() + "s")
 	}
-	out := discover.SearchPage{Total: -1}
+	var hits []discover.Hit
 	for _, r := range rows {
 		if !ValidID(r.ID) || r.Private || r.Disabled {
 			continue
 		}
-		h := discover.Hit{Name: r.ID, Updated: hubTime(r.LastModified, r.CreatedAt)}
+		h := discover.Hit{Name: t.pkg(r.ID), Updated: hubTime(r.LastModified, r.CreatedAt)}
 		h.Keywords, h.Downloads = discover.CutKeywords(r.Tags), r.Downloads
 		if gated(r.Gated) {
 			h.Flags = append(h.Flags, "gated")
 		}
-		out.Hits = append(out.Hits, h)
+		hits = append(hits, h)
 	}
 	next, err := nextCursor(resp.Header.Values("Link"), target)
-	if err != nil || next == "" || len(rows) == 0 {
-		out.Done = true
-		return out, nil //nolint:nilerr // a Link the format cannot follow ends the search; the page is what the Hub answered
+	if err != nil || len(rows) == 0 {
+		return hits, "", nil //nolint:nilerr // a Link the format cannot follow ends the kind's search; the page is what the Hub answered
 	}
-	out.Cursor, _ = json.Marshal(hubCursor{Cursor: next}) //nolint:errchkjson // a struct of a string always encodes
-	return out, nil
+	return hits, next, nil
 }
 
 // gated reads the Hub's gated member: false, or "auto" or "manual".
@@ -125,7 +174,7 @@ func hubTime(texts ...string) time.Time {
 	return time.Time{}
 }
 
-// catalogueInfo is what the lookup reads of a model info.
+// catalogueInfo is what the lookup reads of a model's or a dataset's info.
 type catalogueInfo struct {
 	ID           string   `json:"id"`
 	SHA          string   `json:"sha"`
@@ -139,10 +188,11 @@ type catalogueInfo struct {
 	} `json:"cardData"`
 }
 
-// Package implements [discover.Catalogue]: the model by its ID and the commits its branches and tags name, the default branch's first,
-// then the others in the order of the refs. A version is found by the name of a branch or tag as well (PageTaggedVersions).
+// Package implements [discover.Catalogue]: the model or the dataset by its package name and the commits its branches and tags name, the
+// default branch's first, then the others in the order of the refs. A version is found by the name of a branch or tag as well
+// (PageTaggedVersions).
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	if !ValidID(name) {
+	if !ValidPackage(name) {
 		return discover.PackageInfo{}, nil
 	}
 	doc, found, err := u.Document(ctx, InfoPath(name), "")
@@ -151,19 +201,19 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	}
 	var mi catalogueInfo
 	if err := json.Unmarshal(doc, &mi); err != nil {
-		return discover.PackageInfo{}, upstreamBroken("a model info that is no JSON object")
+		return discover.PackageInfo{}, upstreamBroken("an info that is no JSON object")
 	}
 	head, ok := CommitOf(mi.SHA)
 	if !ok {
-		return discover.PackageInfo{}, upstreamBroken("a model info whose sha is no commit")
+		return discover.PackageInfo{}, upstreamBroken("an info whose sha is no commit")
 	}
-	if strings.EqualFold(mi.ID, name) {
-		name = mi.ID // the Hub's spelling of an ID typed in another case (Q-CUR-295)
+	if n := nameOf(name); strings.EqualFold(mi.ID, n.id) {
+		name = n.typ.pkg(mi.ID) // the Hub's spelling of an ID typed in another case (Q-CUR-295); a dataset's info names its ID alone
 	}
 	refsRaw, found, err := u.Document(ctx, RefsPath(name), "")
 	if errors.Is(err, discover.ErrDocumentRefused) {
-		// A gated model whose terms the remote's account has not accepted: the Hub answers its info and refuses its refs, so the lookup
-		// answers the head commit the info names (Q-CUR-294).
+		// A gated model or dataset whose terms the remote's account has not accepted: the Hub answers its info and refuses its refs, so
+		// the lookup answers the head commit the info names (Q-CUR-294).
 		found, err = false, nil
 	}
 	if err != nil {
@@ -194,11 +244,12 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	return info, nil
 }
 
-// VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): the files of the commit that downloadFiles names, read
-// from the commit's listing (R-HF-012). A commit the upstream does not have is not there.
+// VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): the files of the commit its probe names, read from the
+// commit's listing: a model's that downloadFiles names (R-HF-012), a dataset's card (R-HF-044). A commit the upstream does not have is
+// not there.
 func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, ver string) (formats.Probe, bool, error) {
 	commit, ok := CommitOf(ver)
-	if !ValidID(name) || !ok {
+	if !ValidPackage(name) || !ok {
 		return formats.Probe{}, false, nil
 	}
 	b := newListingBuilder(commit)

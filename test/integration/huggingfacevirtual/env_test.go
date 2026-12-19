@@ -5,7 +5,7 @@
 // of the stub's Hub. A model created and committed through the virtual repository lands in the local member, its url and commitUrl
 // naming the virtual repository, and is read back through it; a model of the remote's upstream is read through the same repository; the
 // first create of a model the remote serves is refused to a writer and taken from a manager with its audit event (R-HF-022,
-// R-REPO-048). The resolution's tiers, a pin, the LFS and Xet URLs and the probe are the unit tests' (internal/formats/huggingface).
+// R-REPO-048); a dataset does the same by its package name datasets/{id} (R-HF-046). The resolution's tiers, a pin, the LFS and Xet URLs and the probe are the unit tests' (internal/formats/huggingface).
 // Payloads of a few dozen bytes. The stub runs in the test process on TLS; the replica reaches it through app.Options.DialOverride.
 //
 // What these tests do not prove, and who does: that hf itself downloads through a virtual repository, which the set huggingface shows

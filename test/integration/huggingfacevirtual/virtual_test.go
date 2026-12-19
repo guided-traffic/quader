@@ -20,9 +20,9 @@ import (
 // resolution explanation of each file, named by the branch, says the member that served it holds it (R-REPO-019, Q-HF-182); the first
 // create of a model the remote member serves is refused 403 shadows_remote_package to a writer, nothing stored, and taken from a manager,
 // whose create records repository.remote_package_shadowed with the pair (hf, hf-hub); the model's info is private through the public
-// virtual repository, which a caller without a credential may not read for its private remote member, and not at the public local member
-// (formats/huggingface.md R-HF-020, R-HF-022, R-HF-035, R-REPO-048). Integration; a file of five bytes and the stub's files of a few dozen,
-// about a second beside the stack's start.
+// virtual repository, which a caller without a credential may not read for its private remote member, and not at the public local
+// member; then the dataset's cases of datasetCases (formats/huggingface.md R-HF-020, R-HF-022, R-HF-035, R-HF-046, R-REPO-048).
+// Integration; files of a few bytes and the stub's files of a few dozen, about two seconds beside the stack's start.
 func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T) {
 	e := newEnv(t)
 	const model = "acme/tiny"
@@ -115,6 +115,8 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 			t.Errorf("repository.remote_package_shadowed of hf-local: %q", details)
 		}
 	})
+
+	datasetCases(t, e)
 }
 
 // explained asks the resolution explanation of a client's path (R-REPO-019) and holds that the member that served the path is a hit: a

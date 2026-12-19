@@ -12,7 +12,7 @@ Q-HF-150, H-4300 to H-4305) were specified on 2026-12-19: the Hub's second repos
 class, each requirement naming its package of [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md)
 (`HFDS-<n>`); HFDS-1 built a dataset's names, paths and routes the same day (R-HF-041, R-HF-042), HFDS-2 the remote's datasets
 without Xet and their probe (R-HF-043 in part, R-HF-044), HFDS-3 the local's datasets with their writes, LFS and Xet (R-HF-045, the rest of
-R-HF-043).
+R-HF-043), HFDS-4 the virtual's datasets and the catalogue's (R-HF-046, R-HF-048).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
 `huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
@@ -1740,13 +1740,13 @@ With 25 formats nothing changes for another format: the cases stay in the format
 ### R-HF-040 · Datasets: the format's second repository type
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005, PKG-HF-012
 
-Status: **Partly built** (HFDS-1, HFDS-2): the package `datasets/{id}` beside the model in every class, the twins of the probes and of
+Status: **Partly built** (HFDS-1 to HFDS-4): the package `datasets/{id}` beside the model in every class, the twins of the probes and of
 the Bastion's reads with a body in the descriptor ([format.go](../../../internal/formats/huggingface/format.go)); unit
 `TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs`, `TestR_REPO_065_EveryFormatDeclaresItsProbes`, kit check 19; the remote's half
 (R-HF-043), a model and a dataset of one ID two packages through one remote (integration
 `TestR_HF_043_ARemoteServesTheHubsDatasets`); the local's half (R-HF-045, HFDS-3), a model and a dataset of one ID two packages of one
-local repository (integration `TestR_HF_045_ALocalDatasetIsWrittenBesideTheModelOfItsID`). Not built yet: the client `datasets` (HFDS-6),
-the virtual's half (HFDS-4). Specified on 2026-12-19 with
+local repository (integration `TestR_HF_045_ALocalDatasetIsWrittenBesideTheModelOfItsID`); the virtual's half (R-HF-046, HFDS-4).
+Not built yet: the client `datasets` (HFDS-6). Specified on 2026-12-19 with
 [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md); R-HF-040 to R-HF-051 say what is a dataset's own,
 and every requirement above holds for a dataset, with "dataset" for "model", where these do not say otherwise.
 
@@ -1972,7 +1972,14 @@ the dataset leaves the model.
 ### R-HF-046 · A dataset through a virtual repository
 Priority: **P2** · Covers: PKG-HF-014
 
-Status: **Not built** (package HFDS-4).
+Status: **Built** (HFDS-4): `resolvePackage` of [virtual.go](../../../internal/formats/huggingface/virtual.go) resolves the package name
+a route names, so a dataset's claims, pins and tiers are its own and a model and the dataset of its ID resolve apart; the writes run on
+the target through `onTarget`, and a 404 of the target names the dataset; the shadowing check asks for the package's document
+(`PackageDocumentPath`, `api/datasets/{id}`). Unit `TestR_HF_046_ADatasetResolvesToOneMemberByItsPackageName`,
+`TestR_HF_046_ADatasetsWritesThroughTheVirtualRunOnTheDeploymentTarget`, `TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository`
+with a dataset's probes; integration `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers` with the dataset's cases of
+[datasets_test.go](../../../test/integration/huggingfacevirtual/datasets_test.go), the shadowing check among them: the remote's dataset
+needs `manage`, the dataset of a model's ID the remote serves does not.
 
 A virtual repository resolves a dataset to one member as it resolves a model (R-HF-035, Q-HF-79): by its package name through the claims
 and pin rules, then the first local member that holds it, a remote member whose cache holds its document, the remote members' upstreams.
@@ -2010,7 +2017,13 @@ refusals of R-HF-019; integration (`huggingfaceremote`): the card held with the 
 ### R-HF-048 · The upstream catalogue's datasets
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HFDS-4).
+Status: **Built** (HFDS-4): `Search` of [catalogue.go](../../../internal/formats/huggingface/catalogue.go) with its cursor of both kinds,
+`ReadLookup` of [catalogue_read.go](../../../internal/formats/huggingface/catalogue_read.go), which also reads `repo_type="dataset"`
+beside a `repo_id` and a model's `hf://` path; `Package`, `VersionProbe` and `Readme`
+([catalogue_card.go](../../../internal/formats/huggingface/catalogue_card.go)) take the package name. Unit
+`TestR_HF_048_AHuggingFaceLookupReadsADatasetsTexts`, `TestR_HF_048_ASearchPageListsModelsThenDatasets`,
+`TestR_HF_048_ADatasetsVersionsProbeAndCardAreReadUpstream`; the kit's check 22 over the Hub's searches for `imdb`, recorded on
+2026-12-19 (`testdata/catalogue/search-*`).
 
 The catalogue of a remote ([R-CUR-007](../remote-curation.md), R-CUR-028, R-CUR-029) knows datasets
 ([Q-HF-147](#q-hf-147--the-catalogue-looks-datasets-up-and-searches-models-and-datasets-together)):
@@ -2021,8 +2034,10 @@ The catalogue of a remote ([R-CUR-007](../remote-curation.md), R-CUR-028, R-CUR-
   `hf://datasets/{org}/{name}` and `datasets/{org}/{name}` as typed. A gated dataset whose refs answer 401 is shown by the head commit its
   info names, as a gated model ([Q-CUR-294](../remote-curation.md#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused)).
 - **Search** asks the Hub's search of models and of datasets for each page (`api/models?search=`, `api/datasets?search=` [V-live]) and
-  lists the models, then the datasets by their package names; the page's cursor carries both of the Hub's cursors; private and disabled
-  entries are left out as today ([catalogue.go](../../../internal/formats/huggingface/catalogue.go) `Search` [V]).
+  lists the models, then the datasets by their package names; while both go on each asks for half the page, the models the larger half,
+  and once one has ended the other asks for the whole page
+  ([Q-HF-151](#q-hf-151--a-search-page-asks-each-kind-for-half-of-it)); the page's cursor carries both of the Hub's cursors; private and
+  disabled entries are left out as today ([catalogue.go](../../../internal/formats/huggingface/catalogue.go) `Search` [V]).
 - A dataset's versions, its version probe and the card of a dataset the remote does not hold read `api/datasets/…` and
   `datasets/{id}/resolve/{commit}/README.md` as a model's do.
 
@@ -2138,7 +2153,7 @@ about 10 seconds in the format's own e2e set with its images unchanged, and abou
 | PKG-HF-010, PKG-HF-011 | Later | not offered: another product's older layout; Quader has no such content to import |
 | PKG-HF-012 | P2 | R-HF-001, R-HF-004, R-HF-011; any Hub-compatible upstream, not `huggingface.co` alone; datasets R-HF-040, R-HF-043 (not built), data on another host not kept (H-4302) |
 | PKG-HF-013 | P2 | R-HF-009; a gated or private dataset R-HF-043 (not built) |
-| PKG-HF-014 | P2 | L3: R-HF-035; a dataset R-HF-046 (not built) |
+| PKG-HF-014 | P2 | L3: R-HF-035; a dataset R-HF-046 |
 | PKG-HF-015 | P2 | L1 sends no Xet signal (R-HF-008); L3 writes by Xet (R-HF-029 to R-HF-032) and reads above the threshold (R-HF-033, R-HF-034); a dataset's R-HF-045 (not built) |
 | PKG-HF-016 | P2 | not offered: the catalog's companion tool is another product's |
 | PKG-HF-017 | P2 | [malware-scanning.md](../malware-scanning.md) R-MAL-044: a model check of Quader's own whose verdict counts under the switch (Q-HF-16); a dataset's files by the same check (R-HF-043, not built), unlike the catalog |
@@ -3946,6 +3961,23 @@ existed only in the kit's fixture.
 
 **Choice:** the format states the mapping as `formats.StoredPather`, and the fixture's `Canonical` goes. A path named by a branch could
 also be refused, but a branch is what a client names most often. **Applied in the spec:** R-HF-035.
+
+### Q-HF-151 · A search page asks each kind for half of it
+
+Status: **Decided by the development agent on 2026-12-19** (package HFDS-4) — selected from the options below; it stands until the
+owner objects.
+
+Context: a page holds at most the limit the catalogue asks for (`discover.MaxSearchHits`, the kit's check 22), and the Hub's cursor
+resumes only after a whole page of its own [V: the `Link` of `api/models` and `api/datasets`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) While both go on, each kind asks for half the page, the models the larger half; the other asks for the whole page once one has ended (chosen) | The first page shows both kinds, a dataset such as `imdb` among them (Q-HF-147); no hit is lost | A page of one asks the models alone until they end |
+| (b) The models fill the page; the datasets follow once the models have ended | One request per page | A dataset is found only after every model that matches |
+| (c) Each kind asks for the whole page | Twice the hits per request | A page of twice the limit |
+| (d) Each kind asks for the whole page, the page cut to the limit | — | The hits past the cut are lost: the Hub's cursor cannot resume within its page |
+
+**Choice:** (a). **Applied in the spec:** R-HF-048.
 
 ## What this does not cover
 

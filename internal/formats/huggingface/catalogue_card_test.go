@@ -11,8 +11,8 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
-// cardUpstream is a lent upstream of the Hub: the model infos of the default branch and of v1.0, and the card of each commit with a
-// status; it refuses every host but its own, as the catalogue's upstream does (nothing is sent), and records what it was asked.
+// cardUpstream is a lent upstream of the Hub: the model infos of the default branch and of v1.0, the dataset of the model's ID with its
+// info, refs and the listing of keptCommit, and the card of each commit with a status; it refuses every host but its own, as the catalogue's upstream does (nothing is sent), and records what it was asked.
 type cardUpstream struct {
 	status int
 	card   string
@@ -37,6 +37,12 @@ func (u *cardUpstream) Document(_ context.Context, path, _ string) ([]byte, bool
 		return modelInfoDoc(testModel, refusedCommit), true, nil
 	case RevisionInfoPath(testModel, "v1.0"):
 		return modelInfoDoc(testModel, keptCommit), true, nil
+	case InfoPath(testDataset), InfoPath("datasets/ACME/tiny"):
+		return infoDoc(testDataset, refusedCommit), true, nil
+	case RefsPath(testDataset):
+		return refsDocOf(refusedCommit, keptCommit), true, nil
+	case ListingPath(testDataset, keptCommit):
+		return listingDoc(datasetFiles(keptCommit)), true, nil
 	}
 	return nil, false, nil
 }
@@ -87,6 +93,32 @@ func TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit(t *testi
 	u := &cardUpstream{status: http.StatusBadGateway}
 	if _, err := (remoteAdapter{}).Readme(ctx, u, testModel, ""); !isCode(err, errs.CodeUpstreamError) {
 		t.Errorf("an upstream that fails: %v", err)
+	}
+}
+
+// TestR_HF_048_ADatasetsVersionsProbeAndCardAreReadUpstream: the lookup of datasets/acme/tiny reads the dataset's info and refs at
+// api/datasets/…, answers the Hub's spelling of an ID typed in another case with the type's prefix, and lists the commits of main and
+// v1.0; its version probe is the commit's card alone; the card of a dataset the remote does not hold is read at
+// datasets/acme/tiny/resolve/{commit}/README.md (R-HF-048, R-HF-044). Unit tier, microseconds; documents of a few hundred bytes.
+func TestR_HF_048_ADatasetsVersionsProbeAndCardAreReadUpstream(t *testing.T) {
+	ctx := context.Background()
+	u := &cardUpstream{status: http.StatusOK, card: "---\nlicense: mit\n---\n# tickets\n"}
+	for _, name := range []string{testDataset, "datasets/ACME/tiny"} {
+		p, err := (remoteAdapter{}).Package(ctx, u, name, discover.VersionsRequest{})
+		if err != nil || !p.Found || p.Name != testDataset || p.Total != 2 || p.Versions[0].Version != refusedCommit ||
+			p.Tags["main"] != refusedCommit || p.Tags["v1.0"] != keptCommit {
+			t.Errorf("Package(%s) = %q found %v %+v tags %v, %v; want %s at main and v1.0", name, p.Name, p.Found, p.Versions, p.Tags, err, testDataset)
+		}
+	}
+	pr, found, err := (remoteAdapter{}).VersionProbe(ctx, u, testDataset, keptCommit)
+	if err != nil || !found || pr.Name != testDataset || len(pr.Files) != 1 || pr.Files[0].Path != FilePath(testDataset, keptCommit, CardFile) {
+		t.Errorf("VersionProbe(%s, %s) = %+v %v %v; want the card alone", testDataset, keptCommit, pr, found, err)
+	}
+	u.asked = nil
+	r, err := (remoteAdapter{}).Readme(ctx, u, testDataset, "")
+	if err != nil || !r.Found || r.Text != "# tickets\n" || len(u.asked) != 2 || u.asked[0] != InfoPath(testDataset) ||
+		u.asked[1] != hubURL+testDataset+"/resolve/"+refusedCommit+"/"+CardFile {
+		t.Errorf("the card of %s: %+v %v, asked %v", testDataset, r, err, u.asked)
 	}
 }
 

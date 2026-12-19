@@ -12,13 +12,14 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
-// The class virtual (R-HF-035, Q-HF-79, Q-HF-112). A model resolves to one member per request, and every route of the request answers
-// from it through the handler a request addressed to the member runs, on a request derived for it (formats.Request.Member): a model's
-// commits, listing, files and names come from one place and are never merged. A write runs the class local's handler on a request for
+// The class virtual (R-HF-035, R-HF-046, Q-HF-79, Q-HF-112). A package, a model or a dataset (datasets/{id}), resolves by its package name
+// to one member per request, and every route of the request answers from it through the handler a request addressed to the member runs,
+// on a request derived for it (formats.Request.Member): a package's commits, listing, files and names come from one place and are never
+// merged, and a model and the dataset of its ID resolve apart. A write runs the class local's handler on a request for
 // the deployment target that keeps the virtual repository as the addressed one, so every URL the answer names (url, commitUrl, the LFS
 // URLs, casUrl), every upload grant and every Xet token names the virtual repository the client was given.
 //
-//	read, no commit named:  local members with the model ─▶ remote members whose cache holds its document ─▶ the upstreams of the
+//	read, no commit named:  local members with the package ─▶ remote members whose cache holds its document ─▶ the upstreams of the
 //	                        remote members the caller may fill
 //	read, a commit named:   local members with the commit ─▶ remote members whose cache holds it ─▶ the upstreams, as above
 //	write (R-HF-021):       the deployment target, a local member (405 no_deploy_target without one)
@@ -31,7 +32,7 @@ type virtualAdapter struct{}
 
 var _ formats.VirtualAdapter = virtualAdapter{}
 
-// Strategy: every path is served by the one member its model resolves to.
+// Strategy: every path is served by the one member its package resolves to.
 func (virtualAdapter) Strategy(formats.Path) formats.Strategy { return formats.FirstMatch }
 
 // Merge is never asked: no path is merged (Strategy), and the handlers never ask Resolver.Metadata.
@@ -54,8 +55,8 @@ func errNoMerge() error {
 // resolvedFromHeader names the member that answered (R-REPO-019); it is never sent on an endpoint with exposure rules (R-EP-018).
 const resolvedFromHeader = "Quader-Resolved-From"
 
-// forVirtual gives the class virtual every route that names a model: a write that serves the class local runs on the deployment target
-// (onTarget), a read of a model through the member the model resolves to (throughMember). The Xet writes are among them whatever their
+// forVirtual gives the class virtual every route that names a package: a write that serves the class local runs on the deployment target
+// (onTarget), a read through the member the package resolves to (throughMember). The Xet writes are among them whatever their
 // handlers are, so a write row gets the class virtual without code of its own. A page and whoami answer as on any class.
 func (f Format) forVirtual(routes []formats.Route) {
 	for i := range routes {
@@ -74,8 +75,8 @@ func (f Format) forVirtual(routes []formats.Route) {
 
 // onTarget runs a write of a virtual repository on its deployment target (R-HF-035, R-REPO-021): the handler of the class local on a
 // request for the target, whose addressed repository stays the virtual one. The decision point refused the write without a target
-// already (405 no_deploy_target); a target that is no local repository is refused here. A model the target does not hold is 404
-// RepoNotFound naming the target, so that a client that finds the model through the virtual repository is told where its write went.
+// already (405 no_deploy_target); a target that is no local repository is refused here. A package the target does not hold is 404
+// RepoNotFound naming the target, so that a client that finds it through the virtual repository is told where its write went.
 func onTarget(h formats.HandlerFunc) formats.HandlerFunc {
 	return func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 		if rq.Repo == nil || rq.Repo.Class != formats.Virtual {
@@ -97,23 +98,24 @@ func onTarget(h formats.HandlerFunc) formats.HandlerFunc {
 	}
 }
 
-// namingTarget words a 404 RepoNotFound of a write on the deployment target with the target's key; every other answer is the handler's.
-// A model the caller may not read in the target answers the same sentence as one the target does not hold (R-AUTHZ-016).
-func namingTarget(err error, target, id string) error {
+// namingTarget words a 404 RepoNotFound of a write on the deployment target with the target's key and the package's kind; every other
+// answer is the handler's. A package the caller may not read in the target answers the same sentence as one the target does not hold
+// (R-AUTHZ-016).
+func namingTarget(err error, target, pkg string) error {
 	e, ok := errs.As(err)
 	if !ok || e.Kind != errs.NotFound || e.Headers[headerErrorCode] != codeRepoNotFound {
 		return err
 	}
-	what := "the model"
-	if id != "" {
-		what = "the model " + quote(id)
+	what := "the model or dataset"
+	if pkg != "" {
+		what = named(pkg)
 	}
 	return errs.E(errs.NotFound, e.Code, "The deployment target "+target+" of this virtual repository does not hold "+what+".",
 		errs.WithHeader(headerErrorCode, codeRepoNotFound), errs.WithCause(err))
 }
 
-// throughMember serves a read of a model through a virtual repository from the member the model resolves to; a request to any other
-// class is the handler's.
+// throughMember serves a read of a package through a virtual repository from the member the package resolves to; a request to any
+// other class is the handler's.
 func (f Format) throughMember(h formats.HandlerFunc) formats.HandlerFunc {
 	return func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 		if rq.Repo == nil || rq.Repo.Class != formats.Virtual {
@@ -123,7 +125,7 @@ func (f Format) throughMember(h formats.HandlerFunc) formats.HandlerFunc {
 		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: id, Path: InfoPath(id), Actions: readAction()}); err != nil {
 			return err
 		}
-		m, err := f.resolveModel(ctx, rq, id, rq.Params.Get(paramRev))
+		m, err := f.resolvePackage(ctx, rq, id, rq.Params.Get(paramRev))
 		if err != nil {
 			return err
 		}
@@ -139,18 +141,18 @@ func (f Format) throughMember(h formats.HandlerFunc) formats.HandlerFunc {
 	}
 }
 
-// resolved is the member a model resolved to, with the request derived for it and the tier that holds the model.
+// resolved is the member a package resolved to, with the request derived for it and the tier that holds the package.
 type resolved struct {
 	rq     *formats.Request
 	source formats.ResolutionSource
 }
 
-// resolveModel finds the member of the request's virtual repository that serves the model (R-HF-035, R-REPO-019): the plan for the
-// model's document (patterns, pin rules, claims and the members the caller may read), then the first member in three tiers that holds
-// the model, or with a commit named the commit: the local members, the caches of the remote members without a request to an upstream,
-// the upstreams of the remote members the caller may fill. A member's delivery rules that refuse the model are a miss, whose refusal is
+// resolvePackage finds the member of the request's virtual repository that serves the package (R-HF-035, R-HF-046, R-REPO-019): the plan
+// for the package's document, api/models/{id} or api/datasets/{id} (patterns, pin rules, claims and the members the caller may read),
+// then the first member in three tiers that holds the package, or with a commit named the commit: the local members, the caches of the remote members without a request to an upstream,
+// the upstreams of the remote members the caller may fill. A member's delivery rules that refuse the package are a miss, whose refusal is
 // the answer when no member holds it; a member that cannot be asked is a miss whose failure is the answer before both (R-REPO-019 step 7).
-func (f Format) resolveModel(ctx context.Context, rq *formats.Request, id, rev string) (resolved, error) {
+func (f Format) resolvePackage(ctx context.Context, rq *formats.Request, id, rev string) (resolved, error) {
 	doc := formats.Path{Path: InfoPath(id)}
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, doc, f.Classify(doc))
 	if err != nil {
@@ -236,7 +238,7 @@ type memberWalk struct {
 	refusal, failure error
 }
 
-// try asks one member whether it holds what the request names, after the caller's read of the model there and, for a remote member, its
+// try asks one member whether it holds what the request names, after the caller's read of the package there and, for a remote member, its
 // delivery rules. A miss, a refusal and a failure go on; any other error ends the resolution.
 func (w *memberWalk) try(ctx context.Context, mrq *formats.Request, holds func(context.Context, *formats.Request) (bool, error)) (bool, error) {
 	allowed, err := mrq.Host.PathsAllowed(ctx, mrq, formats.ActionRead, []string{InfoPath(w.id)})
@@ -267,7 +269,7 @@ func (w *memberWalk) try(ctx context.Context, mrq *formats.Request, holds func(c
 	return false, err
 }
 
-// localHolds says whether a local member holds the model, or the commit named.
+// localHolds says whether a local member holds the package, or the commit named.
 func (w *memberWalk) localHolds(ctx context.Context, mrq *formats.Request) (bool, error) {
 	st, err := localStore(mrq)
 	if err != nil {
@@ -280,8 +282,8 @@ func (w *memberWalk) localHolds(ctx context.Context, mrq *formats.Request) (bool
 	return st.LocalPackageExists(ctx, mrq.RepoRef().ID, w.id)
 }
 
-// cacheHolds says whether a remote member's cache holds a document of the model, or of the commit named, without a request to its
-// upstream: the commit's model info or listing; else the revision's model info or the model info of the default branch.
+// cacheHolds says whether a remote member's cache holds a document of the package, or of the commit named, without a request to its
+// upstream: the commit's info or listing; else the revision's info or the info of the default branch.
 func (w *memberWalk) cacheHolds(ctx context.Context, mrq *formats.Request) (bool, error) {
 	paths := []string{RevisionInfoPath(w.id, w.commit), ListingPath(w.id, w.commit)}
 	if !w.byCommit {
@@ -301,7 +303,7 @@ func (w *memberWalk) cacheHolds(ctx context.Context, mrq *formats.Request) (bool
 	return false, nil
 }
 
-// upstreamHolds asks a remote member's upstream for the revision through the member's cache (R-HF-004): a model the upstream has holds
+// upstreamHolds asks a remote member's upstream for the revision through the member's cache (R-HF-004): a package the upstream has holds
 // a branch or a tag it lacks too, which the member answers 404 RevisionNotFound; a commit the upstream lacks is a miss, so that the next
 // member that holds it serves it.
 func (w *memberWalk) upstreamHolds(ctx context.Context, mrq *formats.Request) (bool, error) {
