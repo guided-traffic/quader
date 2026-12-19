@@ -20250,10 +20250,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-33 questions on [spec/formats/pub.md](spec/formats/pub.md).
+36 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 33 questions</summary>
+<summary>Q-PUB: 36 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20290,6 +20290,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-31](spec/formats/pub.md#q-pub-31--no-signature-the-receipt-attestation-as-every-format) | No signature; the receipt attestation as every format | Decided by the development agent on 2026-12-19 | (a) R-SIG-002's row "none"; the attestation extension deferred | — |
 | [Q-PUB-32](spec/formats/pub.md#q-pub-32--one-e2e-set-of-three-cases-in-the-official-dart-image-no-flutter-image) | One e2e set of three cases in the official Dart image; no Flutter image | Decided by the development agent on 2026-12-19 | (a) The set `pub`: publish and resolve through a virtual with retraction; a revoked token; a link's altered bytes; `dart:3.14.4` by digest, nothing installed | — |
 | [Q-PUB-33](spec/formats/pub.md#q-pub-33--a-remotes-readme-is-read-when-its-archive-is-stored) | A remote's README is read when its archive is stored | Decided by the development agent on 2026-12-19 | (a) The README, CHANGELOG and LICENSE read from a remote's archive at its fill | — |
+| [Q-PUB-34](spec/formats/pub.md#q-pub-34--readme-changelog-and-the-license-file-are-cut-at-512-kib-not-refused) | README, CHANGELOG and the license file are cut at 512 KiB, not refused | Decided by the development agent on 2026-12-19 | (a) Each kept up to 512 KiB and marked as cut beyond | — |
+| [Q-PUB-35](spec/formats/pub.md#q-pub-35--a-nodes-tag-is-read-from-the-source-where-the-yaml-module-and-yaml-313-differ-the-pubspec-is-refused) | A node's tag is read from the source; where the YAML module and yaml 3.1.3 differ, the pubspec is refused | Decided by the development agent on 2026-12-19 | (a) The tag read at the node's line and column by yaml 3.1.3's scanner rules; a tag it ends elsewhere, a `%TAG` handle and an escaped tag refused; the JSON bounded at 1 MiB, as aliases repeat what they stand for | — |
+| [Q-PUB-36](spec/formats/pub.md#q-pub-36--a-path-the-client-on-windows-reads-as-another-is-refused-and-so-is-every-hard-link) | A path the client on Windows reads as another is refused, and so is every hard link | Decided by the development agent on 2026-12-19 | (a) A name with `\` or `:` refused; a symbolic link inside the package kept; a hard link and a device refused, as `untrusted` does | — |
 
 </details>
 

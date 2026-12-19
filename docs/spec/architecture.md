@@ -485,6 +485,8 @@ Normative rules:
      `formats/rubygems/gemfile`, `formats/rubygems/marshal` and `formats/rubygems/index` (RubyGems' names and the index paths, versions,
      platforms and requirements, the `.gem` and its specification read as a YAML node tree, the Marshal writer of the `.rz` and the specs
      files, the compact index's lines, [formats/rubygems.md](formats/rubygems.md) R-GEMS-003 to R-GEMS-006, Q-GEMS-4, Q-GEMS-5).
+     The pub readers of a package archive are leaves by list entry: `formats/pub/pubspec` and `formats/pub/archive` (the pubspec as JSON by
+     yaml 3.1.3's rules, the archive with its paths, links and texts, [formats/pub.md](formats/pub.md) R-PUB-004, Q-PUB-7).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.

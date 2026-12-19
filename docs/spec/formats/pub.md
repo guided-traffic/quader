@@ -1,9 +1,9 @@
 # Dart and Flutter pub repositories
 
 Status: specified on 2026-12-19, the owner's order of the same day (after every other task, at low priority, the second of three new
-formats); nothing of it is built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that builds it
-(`PUB-<n>`); one package changes the platform (PUB-1, a sixth error shape of the Bastion's own answers), and the plan's table says why.
-Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
+formats); of it, the readers of an archive are built (R-PUB-004, PUB-3). Every requirement names the package of
+[pub-plan.md](../../projektplan/plans/pub-plan.md) that builds it (`PUB-<n>`); one package changes the platform (PUB-1, a sixth error
+shape of the Bastion's own answers), and the plan's table says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
 This page specifies how Quader serves Dart and Flutter packages: the format `pub` with the classes `local`, `remote` and `virtual`; the
 hosted pub repository specification version 2 that `dart pub` and `flutter pub` speak (the package listing `api/packages/<name>`, the
@@ -187,33 +187,63 @@ Acceptance criteria:
 ### R-PUB-004 · An archive and what is read of it
 Priority: **P2** · Covers: PKG-PUB-006
 
-Status: **Not built** (package PUB-3).
+Status: **Built** (PUB-3: the readers, their bounds and the pubspec's JSON, [archive.go](../../../internal/formats/pub/archive/archive.go),
+[pubspec.go](../../../internal/formats/pub/pubspec/pubspec.go), [yaml.go](../../../internal/formats/pub/pubspec/yaml.go),
+[tags.go](../../../internal/formats/pub/pubspec/tags.go), [dart.go](../../../internal/formats/pub/pubspec/dart.go), `422
+pub_invalid_archive`, unit `TestR_PUB_004_*`; the publish, the deploy, the upload and the remote's fill call `archive.Read` and check the
+identity by R-PUB-003 from PUB-4, PUB-5 and PUB-6).
 
 An archive is read once, at its commit (a publish, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
 
+```mermaid
+flowchart LR
+  A["package.tar.gz<br/>at most 100 MiB"] --> D["SHA-256 and size"] --> T["tar.gz through untrusted"]
+  T --> P["pubspec.yaml at the root<br/>256 KiB"] --> J["node tree, bounded<br/>→ JSON by yaml 3.1.3's rules"]
+  T --> K["README.md, CHANGELOG.md, the license file<br/>kept, cut at 512 KiB"]
+  T --> S["every other entry: path and link checked, streamed"]
+```
+
 - **The tar.gz** through `untrusted`'s reader ([tar.go](../../../internal/formats/untrusted/tar.go) `NewTarGz` [V]), at most 100 MiB
-  compressed (Q-PUB-8) and within the expansion and entry bounds of R-ARCH-028. Refused, as the client's extraction refuses them:
-  a duplicate path, a path outside the package (`..`, absolute), a link whose target leaves the package [V-doc]. Every entry streams
-  through for the digest; only four files at the root are kept.
-- **`pubspec.yaml`** at the root is required, at most 256 KiB, and parsed as a YAML node tree with `go.yaml.in/yaml/v3`'s node API
-  ([go.mod](../../../go.mod) [V]), never decoded into Go values by tag (Q-PUB-7): at most 100,000 nodes, a nesting of 32, an alias reused
-  64 times and a scalar of 64 KiB, as RubyGems' reader bounds a specification
-  ([yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go) [V]). Plain scalars resolve as yaml 3.1.3 resolves them [V-doc]: `null`,
-  `~` and the empty scalar to null; `true` and `false` in their three spellings to booleans; decimal, `0x` and `0o` integers; decimal
-  floats; everything else a string; a duplicate key, an undefined tag, a key that is not a string and `.inf` or `.nan` refuse the archive
-  (none has a JSON form). The tree is kept as JSON, the `pubspec` of the listing (Q-PUB-7).
+  compressed (Q-PUB-8; above, `413 payload_too_large` and nothing more is read) and within the expansion and entry bounds of R-ARCH-028.
+  Refused, as the client's extraction refuses them (`io.dart` `extractTarGz` [V-doc]): a path used twice after normalizing, a path outside
+  the package (`..`, absolute), a file named `.`; and a link whose target leaves the package or is its own folder, which the client skips.
+  Refused beyond the client (Q-PUB-36): a name with `\` or `:` (on Windows the client reads it as another path), a hard link and a
+  device, which `untrusted` refuses for every format. A symbolic link inside the package is kept. Every entry streams through; only four files at the
+  root are kept.
+- **`pubspec.yaml`** at the root is a file, required, at most 256 KiB, and parsed as a YAML node tree with `go.yaml.in/yaml/v3`'s node API
+  ([go.mod](../../../go.mod) [V]), never decoded into Go values by tag (Q-PUB-7): at most 100,000 nodes (an alias counted as the nodes it
+  stands for), a nesting of 32, an anchor used 64 times, a scalar of 64 KiB and 1 MiB of JSON, as RubyGems' reader bounds a specification
+  ([yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go) [V]). It must be one mapping with `name` and `version` as strings. Every
+  scalar is read as yaml 3.1.3's `Loader` reads it and written as Dart's `jsonEncode` writes it, both checked in `dart:3.14.4` [V-run]:
+
+  | Scalar | JSON |
+  |---|---|
+  | plain: empty, `~`, `null`, `Null`, `NULL` | `null` |
+  | plain: `true`, `True`, `TRUE`, `false`, `False`, `FALSE` (not `yes`, `on`) | a boolean |
+  | plain: decimal of 64 bits, `0x` of up to 64 bits (wrapped as the Dart VM does: `0xFFFFFFFFFFFFFFFF` is `-1`), `0o` of 64 bits | an integer |
+  | plain: a decimal beyond 64 bits, a fraction or an exponent (`1.`, `.5`, `1e3`) | Dart's `double.toString`: `1000.0`, `1e+21`, `1e-7` |
+  | plain: `.inf`, `.nan` and their spellings, a number beyond the largest double | refused: no JSON form |
+  | quoted, block, tagged `!` or `!name` (yaml 3.1.3's scanner drops a primary handle's suffix), anything else plain | a string, `"`, `\` and control characters escaped, the rest as it is |
+  | tagged `!!str`, `!!null`, `!!bool`, `!!int`, `!!float` | read by that tag; a value it does not read is refused |
+  | tagged otherwise: `!!binary`, `!!timestamp`, a verbatim `!<…>`, a `%TAG` handle | refused |
+
+  A key that is not a string, a key given twice, a tag other than `!!seq` or `!!map` on a collection and a second document refuse the
+  archive. The YAML module refuses a few documents yaml 3.1.3 reads (a `%YAML 1.2` directive, a tag that yaml 3.1.3 ends at a `_`, `,` or
+  `!`); each such difference is a refusal, never other JSON (Q-PUB-35). The JSON is compact with the keys in the document's order, the
+  `pubspec` of the listing (Q-PUB-7).
 - **The identity** is the pubspec's `name` and `version`, which must be valid by R-PUB-003; a publish takes them from the pubspec whatever
   the client named the file.
-- **What is shown** besides the pubspec: `README.md`, `CHANGELOG.md` and the license file at the root (the names the client's validator
-  takes: `LICENSE`, `COPYING` or `UNLICENSE`, with a prefix such as `MIT-` or an extension [V-doc]), each at most 512 KiB, for the
-  version's page (R-PUB-026).
+- **What is shown** besides the pubspec: `README.md`, `CHANGELOG.md` and the license file at the root, each cut at 512 KiB (Q-PUB-34),
+  for the version's page (R-PUB-026). The license file is `LICENSE` where the root holds it, else the first name the client's validator takes
+  (`^(([a-zA-Z0-9]+[-_])?(LICENSE|COPYING)|UNLICENSE)(\..*)?$` of `validator/license.dart` [V-doc]).
 
 Acceptance criteria:
 
 - Unit (`pub/pubspec`, `pub/archive`, milliseconds; archives made by `dart pub publish --to-archive` 3.14.4 and committed as `testdata` of
-  a few KB, and archives built in the test): a package and a Flutter plugin read with their pubspecs as JSON; an alias bomb, a depth of
-  40, a duplicate key, `.nan`, a 300 KiB pubspec, a missing pubspec, a duplicate entry, a `../x` path and a link to `/etc` are refused with
-  their reasons.
+  1.2 KB with their pubspecs as yaml 3.1.3 writes them, 296 documents as yaml 3.1.3 reads them, and archives built in the test): a package
+  and a Flutter plugin read with their pubspecs as JSON byte for byte; every document of the 296 written as yaml 3.1.3 writes it or
+  refused; an alias bomb, a depth of 40, a duplicate key, `.nan`, a pubspec of 256 KiB and a byte, a missing pubspec, a duplicate entry,
+  a `../x` path and a link to `/etc` are refused with their reasons; every bound at its edge, the 100 MiB streamed.
 
 ### R-PUB-005 · Errors: JSON, the Bearer challenge and the upload's XML
 Priority: **P2** · Covers: PKG-PUB-003
@@ -767,8 +797,9 @@ R-EP-018's formats and the runtimes table of api-and-ui.md (PUB-8).
 
 ## Security notes
 
-- **No object is made from a client's YAML.** `pubspec.yaml` is parsed as a node tree within node, depth, alias and scalar bounds and
-  converted to JSON by yaml 3.1.3's scalar rules (R-PUB-004); a duplicate key or an undefined tag refuses the archive.
+- **No object is made from a client's YAML.** `pubspec.yaml` is parsed as a node tree within node, depth, alias, scalar and JSON bounds
+  and converted to JSON by yaml 3.1.3's scalar rules (R-PUB-004); a duplicate key or a tag yaml 3.1.3 does not resolve refuses the
+  archive.
 - **An archive extracts safely** for every client: the paths the client's extraction refuses (duplicates, paths outside, links that
   leave the package) are refused at publish, so a stored archive never stops a resolution midway (R-PUB-004).
 - **Dependency confusion.** A virtual merges versions by version, but a claim of a local's name keeps every remote's versions of that name
@@ -1255,6 +1286,51 @@ Context: the listing carries the pubspec, not the README; the archive passes thr
 | (b) The pubspec alone for a remote | Nothing read at the fill | A remote's page without README |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-026.
+
+### Q-PUB-34 · README, CHANGELOG and the license file are cut at 512 KiB, not refused
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: the three files are shown on the version's page; the client publishes them whatever their size, and a long CHANGELOG is common.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each kept up to 512 KiB and marked as cut beyond (chosen) | Every archive the client makes is taken; the page's memory stays bounded | The page shows the start of a long file |
+| (b) An archive with a longer file refused | The page shows every file whole | A package the client publishes to pub.dev is refused here |
+| (c) A longer file not kept | Nothing cut | The page shows no CHANGELOG for a long-lived package |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-004.
+
+### Q-PUB-35 · A node's tag is read from the source; where the YAML module and yaml 3.1.3 differ, the pubspec is refused
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: `go.yaml.in/yaml/v3` drops the non-specific tag `!`, under which yaml 3.1.3 reads `! 3` as the string `"3"`, and its scanner
+ends some tags at other characters; it refuses `%YAML 1.2`, which yaml 3.1.3 reads. 296 documents were read by both in `dart:3.14.4`
+[V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tag read at the node's line and column by yaml 3.1.3's scanner rules; a tag it ends elsewhere, a `%TAG` handle and an escaped tag refused; the JSON bounded at 1 MiB, as aliases repeat what they stand for (chosen) | Every pubspec taken is the JSON pub.dev would write; every difference a refusal | A few documents yaml 3.1.3 reads are refused; a second reading of the source |
+| (b) The YAML module's tags | No reading of the source | `! 3` and `!foo 3` become the number `3`: another JSON than pub.dev's |
+| (c) A YAML parser after yaml 3.1.3 | No difference | A parser of a hostile client's input to keep in step with another library |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-004.
+
+### Q-PUB-36 · A path the client on Windows reads as another is refused, and so is every hard link
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: the client's extraction splits a name at `/` and joins it with the platform's separator; on Windows a `\` in a name is a
+separator and a `:` a drive or a stream [V-doc]. It skips a link that leaves the package and turns a hard link into a symbolic one;
+`untrusted` refuses every hard link and device for every format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A name with `\` or `:` refused; a symbolic link inside the package kept; a hard link and a device refused, as `untrusted` does (chosen) | A stored archive extracts the same on every client's platform and stops no resolution midway | An archive made by hand with such a name is refused although Linux clients would read it |
+| (b) The client's rules on Linux alone | Nothing refused that a Linux client reads | An archive that stops a Windows client's resolution is stored and served |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-004.
 
 ## What this does not cover
 

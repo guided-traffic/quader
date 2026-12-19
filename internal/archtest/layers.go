@@ -314,6 +314,11 @@ func layerTable() []layerRule {
 		{"internal/formats/rubygems/gemfile", layerLeaf},
 		{"internal/formats/rubygems/marshal", layerLeaf},
 		{"internal/formats/rubygems/index", layerLeaf},
+		// The pub readers of a package archive import only errs, workmem (pubspec, for the YAML tree's charge), internal/formats/untrusted
+		// (archive), go.yaml.in/yaml/v3 (pubspec alone, its node API), the standard library and each other: the pubspec as JSON by
+		// yaml 3.1.3's rules (pubspec) and the archive with its paths, links and texts (archive) (formats/pub.md R-PUB-004, Q-PUB-7).
+		{"internal/formats/pub/pubspec", layerLeaf},
+		{"internal/formats/pub/archive", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

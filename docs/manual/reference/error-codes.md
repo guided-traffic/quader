@@ -473,7 +473,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>66 codes</summary>
+<summary>67 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -510,6 +510,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `principal_not_allowed` | **Principal not allowed.** A Bastion registration holds no grant, role, ownership or group membership: it owns Bastion tokens only. Nor can anonymous or authenticated be named in a policy, a role binding, a membership or an owner record: a visibility level opens content to everyone or to every internal user. |
 | `property_subtree_too_large` | **Too many items below the path.** A recursive change of properties covers more items than storage.properties.max\_recursive\_items allows; nothing changed. The members items and limit give the count and the bound: change a smaller folder, or ask the administrator to raise the bound. |
 | `property_values_exceeded` | **Too many property values.** After the change an item would hold more property values than storage.properties.max\_values\_per\_item allows; nothing changed. The members path and limit name the item and the bound. |
+| `pub_invalid_archive` | **Invalid pub archive.** The package archive is not one Quader reads: not a gzip-compressed tar, a path used twice, outside the package or with \\ or :, a link that leaves the package, a hard link, more than 10,000 entries, or no pubspec.yaml at its root of at most 256 KiB that yaml 3.1.3 reads as one mapping with a name and a version as strings, within 100,000 nodes, a nesting of 32, an anchor used 64 times, scalars of 64 KiB and 1 MiB of JSON, without a key given twice or that is no string and without a number JSON cannot hold. The detail names the entry and the rule. Nothing was stored. |
 | `rename_not_supported` | **Rename not supported.** The format cannot copy a version under another name or version: its files name them. Leave package and version out to copy the version as it is. |
 | `reserved_name` | **Reserved name.** The name is reserved: a route of the collection uses it as a literal path segment, or the format's clients read a repository key of that name as a part of the protocol. |
 | `reserved_property` | **Reserved property.** The key is below a namespace Quader or a format writes (quader., npm., and the like): such a property is shown and never written by a client. The members key and namespace name it; choose a key outside the reserved namespaces. |
