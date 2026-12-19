@@ -495,7 +495,10 @@ count only the manifests of this pass. A grep or a part keeps the other pictures
 
 **What it does.** [deploy/ui-dev/renders.sh](../../deploy/ui-dev/renders.sh) runs `up.sh` (idempotent), then starts what is not
 running and stops only what it started: the dev server first, which builds while Quader with the sign-in provider (`serve.sh`) and
-the profile's Bastion (`bastion.sh`) build and start one after the other, and it waits for the dev server last. Then Playwright with
+the profile's Bastion (`bastion.sh`) build and start one after the other, and it waits for the dev server last. The dev server it
+starts builds once and does not watch (`--watch=false`): a pass renders the tree as it was when it began, and an edit under `web/src`
+during the pass no longer reloads every open page (one reload closed the SCIM section before the snapshot of `scim-settings`; a dev
+server it finds running keeps its own watch). Then Playwright with
 [web/e2e/playwright.renders.config.ts](../../web/e2e/playwright.renders.config.ts):
 
 1. **The seed** ([renders/seed.ts](../../web/e2e/renders/seed.ts), [setup.ts](../../web/e2e/renders/setup.ts)), idempotent, through

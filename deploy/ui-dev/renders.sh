@@ -103,8 +103,10 @@ if ! curl -skf -o /dev/null "https://localhost:$UI_WEB_PORT/ui/"; then
     (cd web && npm ci)
   fi
   echo "ui-renders: starting the dev server in $locale (log: $web_log)"
-  # web.sh execs the ng process itself, not npm around it, so that the TERM of cleanup reaches it.
-  UI_LOCALE="$([ "$locale" = en ] || echo "$locale")" deploy/ui-dev/web.sh > "$web_log" 2>&1 &
+  # web.sh execs the ng process itself, not npm around it, so that the TERM of cleanup reaches it. It builds once and does not watch: a
+  # pass renders the tree as it was when the pass began. Watching, a change under web/src during the pass rebuilt the app and reloaded
+  # every open page, and a walk's state was gone before its picture (the SCIM section closed again under the docs shot scim-settings).
+  UI_LOCALE="$([ "$locale" = en ] || echo "$locale")" deploy/ui-dev/web.sh --watch=false > "$web_log" 2>&1 &
   web_pid=$!
   started+=("$web_pid")
 fi
