@@ -2939,7 +2939,7 @@ are asked. Measured on the development machine (`darwin/arm64`, beside other ses
 Every format's kit run summed 15.1 s before and 15.8 s after (per test the least of three runs), inside the noise of the loaded machine
 [V]. With 25 formats the cost stays each format's own.
 
-## 62. What a version page's borrowed description and a copy of a cached npm version add (CARD-FOLLOW and NPM-COPY, 2026-12-19)
+## 63. What a version page's borrowed description and a copy of a cached npm version add (CARD-FOLLOW and NPM-COPY, 2026-12-19)
 
 A version a remote cached is described by another copy of its tarball while its row is missing (api-and-ui.md Q-UI-2413), stores its
 README's text, and is copied into a local repository with it (formats/npm.md Q-NPM-131). Measured on the development machine
