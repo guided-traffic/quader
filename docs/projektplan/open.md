@@ -165,7 +165,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   dataset gets its own pages, its upload and the client setup with `datasets`, Q-HF-152; COPY-NOTYET: a version the copy dialog waits
   for says "not yet" instead of a red "refused", Q-UI-2415; v0.367.0) and chain 45 (PUB-1: the Bastion answers in the error shape
   `pub`, the interface version 31, ADR-792; PUB-3: the leaves `pubspec` and `archive` read a package archive and its pubspec as the
-  client does, Q-PUB-34–36; PUB-2: the leaves `names` and `pubver` read names, versions and constraints, Q-PUB-37; v0.368.0). The RPM, apk, conda and
+  client does, Q-PUB-34–36; PUB-2: the leaves `names` and `pubver` read names, versions and constraints, Q-PUB-37; v0.368.0) and chain 46 (YAMLSCAN: RubyGems and pub bound a YAML document's tree with one shared leaf;
+  SIG-WAKE: a file stored a moment after another no longer waits up to ten minutes for its receipt attestation, the signing job reads
+  its due rows and its next waiting row in one transaction, Q-SIG-521; v0.369.0). The RPM, apk, conda and
   Cargo plans are built whole; with chain 35 NuGet v2's plan too, with chain 36 sbt's and Composer's, with chain 37 RubyGems', and item
   10 with it.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
@@ -173,23 +175,24 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
 - **In work (builders):** LABEL-SCOPE (the layout check `label-cut` also in the navigation and the header; the stale `scim-settings`
-  docs shot); HFDS-FOLLOW (Hugging Face datasets: the Download button's accessible name without the hash, Python highlighting, the
-  seed's descriptions and the docs shots, the empty download panel at 390 px, the e2e case's command taken from the snippet); SIG-WAKE
-  (a generic file's attestation that did not come within 20 s in chain 44's CI: the cause, not a longer wait).
-  **Built, land with chain 46:** YAMLSCAN (RubyGems and pub bound a YAML document's tree with one shared leaf, `formats/yamlscan`).
-  **Next:** PUB-4 (pub: the format with the class local), when a slot is free.
+  docs shot); PUB-4 (pub: the format with the class local); SIG-FOLLOW (a signing key that fails to open is retried by the job's
+  backoff; every other job read for the two reads of SIG-WAKE's cause).
+  **Built, land with chain 47:** HFDS-FOLLOW (a version's commands button is named by the version's name, never a commit's hash, and the
+  render check `hash-primary` reads accessible names; Python coloured in the setup; the panel below its button as tall as its tab; the
+  dataset e2e case takes its commands from the setup, Q-UI-2417).
+  **Next:** COPY-NAME (the copy dialog's title names an image commit tag by its name, not its hash), on chain 47.
   **On a branch for the owner, not for `main`:** THEME-WARM (branch `theme-warm`, `c659b2323`: a second theme, Warm, under
   Preferences > Theme beside Quader's own, both schemes, kept in the browser only). The owner asked for it on 2026-12-19 to compare
   with the current look ("Es ist nicht gesetzt, dass wir umstellen, ich will die beiden Varianten aber gerne mal vergleichen. Also
   aktuell gegen dieses."); it is presented on 2026-12-20 with a private page of the renders of both palettes. It lands only on his word;
   open if it does: the severity scale's high step beside the accent, the start page drawn in Quader's palette, the choice not kept
   with the account, the Bastion and the documentation site in Quader's palette.
-- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 to 45, more land with chain 46); item 9 next
+- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 to 46, more land with chain 47); item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   after every other task, at low priority, the formats Hugging Face datasets, Dart/Flutter pub and Conan, in this order (the owner,
   2026-12-19: "Ich folge deiner Empfehlung für die nächsten Pakete. Diese haben aber niedrige Priorität und kommen erst nach allen
   anderen Aufgaben."), each planned first like the formats of item 10 (the three plans landed with chain 38;
-  HFDS-1 to HFDS-7 landed with chains 39 and 41 to 44, their follow-up is in work; PUB-1 to PUB-3 landed with chain 45, PUB-4 next; pub follows Hugging Face datasets, Conan follows pub);
+  HFDS-1 to HFDS-7 landed with chains 39 and 41 to 44, their follow-up is built (lands with chain 47); PUB-1 to PUB-3 landed with chain 45, PUB-4 is in work; pub follows Hugging Face datasets, Conan follows pub);
   what the packages of item 8 left is in §2.
 - **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00317 (given to COMPOSER-5, if it needs one), Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-46, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
@@ -232,9 +235,10 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   EXPLAIN-FOLLOW (built) Q-REPO-691, Q-UI-2410, Q-NPM-130; HFDS-2 (built) none of its own; CARD-COPY (built) Q-UI-2411, ADR-803; CARD-FOLLOW (built)
   Q-UI-2413, H-4372, ADR-805; HFDS-3 (built) migration 00318; HFDS-4 (built) Q-HF-151; KIT-ENCODED (built) none; NPM-COPY (built)
   Q-NPM-131; HFDS-5 (built) none; COPY-WORDS (built) Q-NPM-132; HFDS-7 (built) none; COPY-CODE (built) Q-UI-2414, Q-NPM-133; AUDIT-FILTER
-  (built) Q-UI-2412; HFDS-6 (built) Q-HF-152; COPY-NOTYET (built) Q-UI-2415; LABEL-SCOPE Q-UI-2416, H-4376, ADR-809; HFDS-FOLLOW
-  Q-HF-153–155, H-4306, ADR-790 of the plan's block, Q-UI-2417; PUB-1 (built) ADR-792; PUB-3 (built) Q-PUB-34–36; PUB-2 (built) Q-PUB-37;
-  YAMLSCAN (built) none; SIG-WAKE Q-SIG-521, H-4377, ADR-810.
+  (built) Q-UI-2412; HFDS-6 (built) Q-HF-152; COPY-NOTYET (built) Q-UI-2415; LABEL-SCOPE Q-UI-2416, H-4376, ADR-809;
+  PUB-1 (built) ADR-792; PUB-3 (built) Q-PUB-34–36; PUB-2 (built) Q-PUB-37;
+  YAMLSCAN (built) none; SIG-WAKE (built) Q-SIG-521; HFDS-FOLLOW (built) Q-UI-2417; PUB-4 ADR-793, Q-ARCH-1384, Q-REPO-685,
+  Q-PUB-38–42, H-4329–4331, migration 00319; SIG-FOLLOW Q-SIG-522, Q-ARCH-1391, H-4377, ADR-810; COPY-NAME Q-UI-2418.
   **The low-priority formats' identifiers:** Hugging Face datasets' plan used R-HF-040–051, Q-HF-137–150, H-4300–4305, and the rest of
   its block stays with its packages (R-HF-052–069, Q-HF-151–180, H-4306–4319, ADR-790, ADR-791, Q-ARCH-1382, Q-ARCH-1383, Q-REPO-683,
   Q-REPO-684); pub's plan used R-PUB-001–027, Q-PUB-1–33, H-4320–4326, PUB-1 to PUB-3 used ADR-792 and Q-PUB-34–37, and the rest of
@@ -242,9 +246,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   plan used R-CONAN-001–030, Q-CONAN-1–38, H-4340–4353, and
   the rest of its block stays with its packages (R-CONAN-031–040, Q-CONAN-39–50, H-4354–4359, ADR-794, ADR-795, Q-ARCH-1386,
   Q-ARCH-1387, Q-REPO-687, Q-REPO-688). Every other number of the planners' and the builders' blocks
-  is free again; a new block starts above ADR-810, Q-ARCH-1390, H-4377, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
-  Q-UI-2417, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-46, Q-NPM-133, Q-HF-182, Q-CARGO-70, Q-PYPI-70,
-  Q-DEB-171, Q-SIG-521, migration 00318 and the shared numbers named here.
+  is free again; a new block starts above ADR-810, Q-ARCH-1391, H-4377, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
+  Q-UI-2418, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-46, Q-NPM-133, Q-HF-182, Q-CARGO-70, Q-PYPI-70,
+  Q-DEB-171, Q-SIG-522, migration 00319 and the shared numbers named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
   RENOVATE's recommendation (chain 30): Renovate merges its own pull requests only inside its schedule, Monday, so a group
   that gets new versions every week can be pushed again before its checks are green and never merge; a ruleset on `main` that requires
@@ -1384,7 +1388,10 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     (chain 46).
   - Chain 44's CI (run 50522742629): `integration (shard c)` failed once in `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState`,
     the second file's attestation not within 20 s; shard c had passed in the 13 runs of `main` before, and the push touched no signing
-    code (SIG-WAKE, in work).
+    code. SIG-WAKE (chain 46) found the cause: the signing job read its due rows and its next waiting row in two transactions, at two
+    `now()`, and a row whose time fell between them was in neither and woke nothing (one transaction now, Q-SIG-521, reproduced 6 of
+    10 red with the gap widened, 10 of 10 green after). SIG-FOLLOW (in work) retries a key that fails to open by the job's backoff
+    (since the fix a failed run no longer wakes for waiting rows) and reads every other job for the same two reads.
   - The plan of pub (chain 38): PUB-1 changes the Bastion (an error shape `pub`, `InterfaceVersion` 30 to 31) and needs its slot;
     `flutter pub` was not run, the spec assumes it sends what `dart pub` sends. The plan of Conan (chain 38): the two decisions closest
     to the owner's are Q-CONAN-26 (a virtual's `latest` from its first member) and H-4341 (a local's name hides a remote's binaries of
@@ -1491,7 +1498,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     resize check under the host's load, green five times alone; gate 41's `test` stopped on the RPM manual page, 1505 words against
     R-UI-276's 1500, after RPM-REINDEX and SPEC-FOLLOW had each added a sentence (shortened by the lander); gate 42
     green at its first run; gates 44 to 47 too; gate 48's `ui-states` stopped on the Hugging Face upload dialog's states, which still
-    filled the field **Model** that HFDS-6 had renamed **ID** (mended by the lander); gate 49 green at its first run; chain 39's release stopped on the job `image`: the path explainer's screen imported
+    filled the field **Model** that HFDS-6 had renamed **ID** (mended by the lander); gates 49 and 50 green at their first run; chain 39's release stopped on the job `image`: the path explainer's screen imported
     `internal/api/v1/explain_examples.json`, which the Containerfile's web stage did not copy, and every other web build ran in the
     whole checkout (copied by name, a unit test of R-ARCH-003 now reads the UI's imports that leave `web/`); gate 43's English renders stopped on the manual's assistant panel shot, stale after the lander's wording
     of the internal level (renewed); gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
