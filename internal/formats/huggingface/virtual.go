@@ -120,7 +120,7 @@ func (f Format) throughMember(h formats.HandlerFunc) formats.HandlerFunc {
 			return h(ctx, rq, w)
 		}
 		id := rq.Params.Get(paramModel)
-		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: id, Path: ModelInfoPath(id), Actions: readAction()}); err != nil {
+		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: id, Path: InfoPath(id), Actions: readAction()}); err != nil {
 			return err
 		}
 		m, err := f.resolveModel(ctx, rq, id, rq.Params.Get(paramRev))
@@ -151,7 +151,7 @@ type resolved struct {
 // the upstreams of the remote members the caller may fill. A member's delivery rules that refuse the model are a miss, whose refusal is
 // the answer when no member holds it; a member that cannot be asked is a miss whose failure is the answer before both (R-REPO-019 step 7).
 func (f Format) resolveModel(ctx context.Context, rq *formats.Request, id, rev string) (resolved, error) {
-	doc := formats.Path{Path: ModelInfoPath(id)}
+	doc := formats.Path{Path: InfoPath(id)}
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, doc, f.Classify(doc))
 	if err != nil {
 		return resolved{}, err
@@ -239,7 +239,7 @@ type memberWalk struct {
 // try asks one member whether it holds what the request names, after the caller's read of the model there and, for a remote member, its
 // delivery rules. A miss, a refusal and a failure go on; any other error ends the resolution.
 func (w *memberWalk) try(ctx context.Context, mrq *formats.Request, holds func(context.Context, *formats.Request) (bool, error)) (bool, error) {
-	allowed, err := mrq.Host.PathsAllowed(ctx, mrq, formats.ActionRead, []string{ModelInfoPath(w.id)})
+	allowed, err := mrq.Host.PathsAllowed(ctx, mrq, formats.ActionRead, []string{InfoPath(w.id)})
 	if err != nil {
 		return false, err
 	}
@@ -285,7 +285,7 @@ func (w *memberWalk) localHolds(ctx context.Context, mrq *formats.Request) (bool
 func (w *memberWalk) cacheHolds(ctx context.Context, mrq *formats.Request) (bool, error) {
 	paths := []string{RevisionInfoPath(w.id, w.commit), ListingPath(w.id, w.commit)}
 	if !w.byCommit {
-		paths = []string{RevisionInfoPath(w.id, cmp.Or(w.rev, defaultRevision)), ModelInfoPath(w.id)}
+		paths = []string{RevisionInfoPath(w.id, cmp.Or(w.rev, defaultRevision)), InfoPath(w.id)}
 	}
 	cv := *mrq
 	cv.CacheView = true

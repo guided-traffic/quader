@@ -13,10 +13,10 @@ var _ formats.ViewRefresher = remoteAdapter{}
 // commit unmarked (R-REPO-079); the model info at a commit says whether the Hub still has it. A screen of the model renews them past their
 // period.
 func (remoteAdapter) ViewPages(id, commit string) []formats.PageRef {
-	if !ValidID(id) {
+	if !ValidPackage(id) {
 		return nil
 	}
-	pages := []formats.PageRef{{Path: formats.Path{Path: ModelInfoPath(id)}}, {Path: formats.Path{Path: RefsPath(id)}}}
+	pages := []formats.PageRef{{Path: formats.Path{Path: InfoPath(id)}}, {Path: formats.Path{Path: RefsPath(id)}}}
 	if commit != "" && IsCommit(commit) {
 		pages = append(pages, formats.PageRef{Path: formats.Path{Path: RevisionInfoPath(id, commit)}})
 	}

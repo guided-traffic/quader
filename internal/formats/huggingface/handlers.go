@@ -19,7 +19,8 @@ import (
 
 // The handlers of the routes (R-HF-003 to R-HF-006, R-HF-009). Every one of them asks for read on the model it names, resolves the
 // revision to a commit through the stored model info (R-HF-004), applies the remote's delivery rules to the model and the commit
-// (R-CUR-003) and renders its answer itself: no upstream document and no upstream header reaches a client as it came (R-HF-008).
+// (R-CUR-003) and renders its answer itself: no upstream document and no upstream header reaches a client as it came (R-HF-008). A
+// dataset's twin runs the same handler with the package datasets/{id} (R-HF-042), from which every path helper reads the type.
 
 // readImmutable reads a document a commit addresses (Q-HF-5): from the cache whatever its period says when it is stored, else through
 // the engine, which fetches and stores it. A cache view reads the cache alone.
@@ -105,7 +106,7 @@ func resolveRevision(ctx context.Context, h formats.Host, rq *formats.Request, i
 // document whatever its X-Error-Code said, so the model info of the default branch tells the two apart; huggingface_hub asks every model
 // by a revision (revision/main, resolve/main) and would otherwise report an unknown model as an unknown revision.
 func missingRevision(ctx context.Context, h formats.Host, rq *formats.Request, id, rev string) error {
-	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: ModelInfoPath(id)}, "")
+	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: InfoPath(id)}, "")
 	if _, found, err := documentBytes(ctx, doc, err); err == nil && !found {
 		return repoNotFound(id)
 	}
@@ -157,7 +158,7 @@ func authorize(ctx context.Context, rq *formats.Request, id, commit, path string
 // downloadFiles names may be downloaded ahead.
 func (f Format) modelInfo(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id, rev := rq.Params.Get(paramModel), rq.Params.Get(paramRev)
-	docPath := ModelInfoPath(id)
+	docPath := InfoPath(id)
 	if rev != "" {
 		docPath = RevisionInfoPath(id, rev)
 	}
@@ -337,7 +338,7 @@ func listingOf(ctx context.Context, rq *formats.Request, id, rev string) (*Listi
 // recursive=true, else the direct children, in one page without Link; expand, cursor and limit are answered with the same page.
 func (f Format) tree(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id, rev, sub := rq.Params.Get(paramModel), rq.Params.Get(paramRev), rq.Params.Get(paramFile)
-	if err := authorize(ctx, rq, id, "", ModelInfoPath(id), rules.KindDocument); err != nil {
+	if err := authorize(ctx, rq, id, "", InfoPath(id), rules.KindDocument); err != nil {
 		return err
 	}
 	l, err := listingOf(ctx, rq, id, rev)
@@ -367,7 +368,7 @@ const MaxPathsInfoPaths = 1000
 // path the listing lacks is left out. No POST reaches the upstream.
 func (f Format) pathsInfo(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id, rev := rq.Params.Get(paramModel), rq.Params.Get(paramRev)
-	if err := authorize(ctx, rq, id, "", ModelInfoPath(id), rules.KindDocument); err != nil {
+	if err := authorize(ctx, rq, id, "", InfoPath(id), rules.KindDocument); err != nil {
 		return err
 	}
 	paths, err := formPaths(rq)
@@ -424,7 +425,7 @@ func formPaths(rq *formats.Request) ([]string, error) {
 // file (Q-HF-7) and is a probe of the file and the commit's card (R-HF-012); a GET serves the stored file or fetches it by its commit.
 func (f Format) file(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id, rev, file := rq.Params.Get(paramModel), rq.Params.Get(paramRev), rq.Params.Get(paramFile)
-	if err := authorize(ctx, rq, id, "", ModelInfoPath(id), rules.KindArtifact); err != nil {
+	if err := authorize(ctx, rq, id, "", InfoPath(id), rules.KindArtifact); err != nil {
 		return err
 	}
 	if isLocal(rq) {

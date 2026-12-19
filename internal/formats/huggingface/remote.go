@@ -54,28 +54,31 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
-// upstreamURL is the upstream's address of a stored path.
+// upstreamURL is the upstream's address of a stored path, as the Hub writes it for the package's type (R-HF-041, R-HF-043): a file at
+// {id}/resolve/{commit}/{path} of a model and datasets/{id}/resolve/… of a dataset, the package name's segments either way; a document
+// below api/models/{id} or api/datasets/{id}.
 func upstreamURL(base *url.URL, p formats.Path, variant string) (*url.URL, error) {
 	s, ok := parseStored(p.Path)
 	if !ok {
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream of this repository serves no such path.")
 	}
-	segs := strings.Split(s.id, "/")
+	if s.kind == kindFile {
+		return upstreamurl.Join(base, append(append(strings.Split(s.id, "/"), opResolve, s.commit), strings.Split(s.file, "/")...)...)
+	}
+	api := strings.Split(InfoPath(s.id), "/")
 	switch s.kind {
-	case kindFile:
-		return upstreamurl.Join(base, append(append(segs, opResolve, s.commit), strings.Split(s.file, "/")...)...)
 	case kindModelInfo:
-		return upstreamurl.Join(base, append([]string{"api", "models"}, segs...)...)
+		return upstreamurl.Join(base, api...)
 	case kindRevisionInfo:
-		return upstreamurl.Join(base, append(append([]string{"api", "models"}, segs...), opRevision, s.rev)...)
+		return upstreamurl.Join(base, append(api, opRevision, s.rev)...)
 	case kindRefs:
-		return upstreamurl.Join(base, append(append([]string{"api", "models"}, segs...), opRefs)...)
+		return upstreamurl.Join(base, append(api, opRefs)...)
 	}
 	cursor, ok := cursorOf(variant)
 	if !ok {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a page of a listing was asked for with the variant "+quote(variant))
 	}
-	u, err := upstreamurl.Join(base, append(append([]string{"api", "models"}, segs...), opTree, s.commit)...)
+	u, err := upstreamurl.Join(base, append(api, opTree, s.commit)...)
 	if err != nil {
 		return nil, err
 	}

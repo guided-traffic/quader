@@ -35,12 +35,12 @@ func TestR_HF_004_ACleanupRuleKeepsEveryCommitARefNames(t *testing.T) {
 		`{"name":"release","ref":"refs/heads/release","targetCommit":"` + release + `"}],"tags":[],"converts":[]}`
 	st := &memStore{docs: []rows.Document{
 		{Path: RefsPath(testModel), ValidatedAt: hour, Body: []byte(refs)},
-		{Path: ModelInfoPath(testModel), ValidatedAt: minute, Body: modelInfoDoc(testModel, newMain)},
+		{Path: InfoPath(testModel), ValidatedAt: minute, Body: modelInfoDoc(testModel, newMain)},
 		{Path: RevisionInfoPath(testModel, "v1"), ValidatedAt: hour.Add(-time.Hour), Body: modelInfoDoc(testModel, tag)},
 		{Path: RevisionInfoPath(testModel, "exp"), ValidatedAt: minute, Body: modelInfoDoc(testModel, exp)},
 		{Path: RevisionInfoPath(testModel, pinned), ValidatedAt: minute, Body: modelInfoDoc(testModel, pinned)},
 		{Path: ListingPath(testModel, pinned), ValidatedAt: minute, Body: listingDoc(commitFiles(pinned))},
-		{Path: ModelInfoPath(testModel + "-2"), ValidatedAt: minute, Body: modelInfoDoc(testModel+"-2", other)},
+		{Path: InfoPath(testModel + "-2"), ValidatedAt: minute, Body: modelInfoDoc(testModel+"-2", other)},
 		{Path: RevisionInfoPath(testModel+"-2", "main"), ValidatedAt: minute, Body: modelInfoDoc(testModel+"-2", other)},
 	}}
 	remote := formats.RepoRef{ID: 4, Class: formats.Remote}

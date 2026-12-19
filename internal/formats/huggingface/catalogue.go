@@ -145,7 +145,7 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if !ValidID(name) {
 		return discover.PackageInfo{}, nil
 	}
-	doc, found, err := u.Document(ctx, ModelInfoPath(name), "")
+	doc, found, err := u.Document(ctx, InfoPath(name), "")
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}

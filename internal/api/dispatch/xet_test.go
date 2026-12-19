@@ -52,8 +52,8 @@ func TestR_HF_029_TheXetRoutesTakeTheXetToken(t *testing.T) {
 			}
 		}
 	}
-	if xet != 5 {
-		t.Errorf("%d Xet examples, want 3 reads and 2 writes", xet)
+	if xet != 10 {
+		t.Errorf("%d Xet examples, want 3 reads and 2 writes of a model and of a dataset", xet)
 	}
 
 	recon := &formats.Route{XetToken: true, PackageParam: "model", Action: formats.ActionRead}

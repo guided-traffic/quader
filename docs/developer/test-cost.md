@@ -2445,7 +2445,7 @@ A local Hugging Face repository's commit rows, its read routes and the declared 
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/huggingface` | `TestR_HF_020_LocalReadsAnswerFromTheCommitRows` (info, tree, paths-info, refs, `resolve` by branch, tag and commit, the git and LFS digests against `git hash-object`), `TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual` (16 write routes, none 501, `create_pr`, the pages), `TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed` | under 5 ms each; the package 0.35 s (0.26 to 0.45 s before) [V] | the kit's twin; files of 2 to 127 bytes | the job `unit tests`: nothing measurable |
+| Unit, `internal/formats/huggingface` | `TestR_HF_020_LocalReadsAnswerFromTheCommitRows` (info, tree, paths-info, refs, `resolve` by branch, tag and commit, the git and LFS digests against `git hash-object`), `TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual` (16 write routes of a model, none 501, a dataset's 13, each 501 until HFDS-3, `create_pr`, the pages), `TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed` | under 5 ms each; the package 0.35 s (0.26 to 0.45 s before) [V] | the kit's twin; files of 2 to 127 bytes | the job `unit tests`: nothing measurable |
 | Kit, `TestR_ARCH_010_Conformance` | the class local beside remote: 12 content cases, three change cases (a commit, its removal, the next commit), the write refusals | 0.10 s [V] | as above | nothing measurable |
 | Integration, `huggingfacelocal` | `TestR_HF_020_TheReadRoutesAnswerFromLocalCommits`: two commits seeded through the item store, a tag, every read route over HTTP | the package 3.4 and 6.8 s in two runs [V]; weight 7 s in `weights.txt` | four files of a few dozen bytes | its shard: about 7 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
 
@@ -2861,3 +2861,18 @@ and one job in the nightly's lane that ended first. Every case runs in a `HOME` 
 caches. The virtual's built index (H-4236) is brought up to date by the reindex call after the yank, which runs the build at once, instead
 of a wait of up to `rubygems.virtual_index_interval`; the compact index answers showed no effect of the replicas (H-4218 is Composer's
 rendered documents). Not measured: the leg on an amd64 runner, its minutes in CI.
+
+## 57. What a Hugging Face dataset's names and routes add (HFDS-1, 2026-12-19)
+
+A dataset's package `datasets/{id}`, its paths and the 25 twins of the model routes. Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs` (the grammar, the stored paths, the upstream's URLs, the folders, the pages a screen renews, the cleanup), `TestR_HF_042_EveryModelRouteHasADatasetTwin` (25 twins, each example matching its twin alone), `TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins` (info, tree, paths-info, refs, `HEAD` and `GET` of a file, the 404 rows, the pages, the gated message) | under 5 ms each [V] | one dataset of three files of 26 to 79 bytes beside the kit's model | the job `unit tests`: nothing measurable |
+| Kit, `TestR_ARCH_010_R_HF_003_Conformance` | 13 content cases of the twins (one per route that serves content), the twins in the Rejects, paths and names | 0.17 s, 0.15 to 0.16 s before (three runs each) [V] | as above | the job `unit tests`: about 0.02 s |
+
+The twins doubled the routes a `Match` searches, and `Routes` built them on every call: `Match` took 26 µs, 8 µs before [V, a local
+benchmark not committed]. `New` now builds the routes once, and `Match` takes 1.5 µs; the kit runs on `New`. No integration test was
+added: the three Hugging Face areas and `bastion` ran unchanged and green (37 s, 15 s, 4 s and 267 s [V]). With 25 formats the cost stays
+the format's own: the twins are routes of one format, and no other format's leg runs them.

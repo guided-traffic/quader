@@ -6,7 +6,8 @@ import (
 	"unicode"
 )
 
-// The grammars of R-HF-002: a model ID, a revision, a file path, and the canonical paths the remote stores under.
+// The grammars of R-HF-002 and R-HF-041: a model or dataset ID, the package name with its repository type, a revision, a file path, and
+// the canonical paths the repositories store under.
 
 // The bounds of a name, a revision and a file path (R-HF-002, R-HF-016).
 const (
@@ -22,10 +23,11 @@ const (
 	CommitLength = 40
 )
 
-// reservedFirst reports whether seg is a first segment the routes take, which no model ID has (R-HF-002).
+// reservedFirst reports whether seg is a first segment the routes or the Hub's other repository types take, which no model ID has
+// (R-HF-002): so a dataset's package name, datasets/{id}, is never a model's, and kernels/… and buckets/… read as no model (R-HF-042).
 func reservedFirst(seg string) bool {
 	switch seg {
-	case "api", "datasets", "spaces":
+	case "api", "datasets", "spaces", "kernels", "buckets":
 		return true
 	}
 	return false
@@ -57,10 +59,10 @@ const (
 	opXetWriteToken = "xet-write-token" //nolint:gosec // the word of a route, not a credential
 )
 
-// ValidID reports whether s is a model ID as the client's validate_repo_id takes it (huggingface_hub 2.7.0): one or two segments joined
-// by "/", each of 1 to 96 of A-Z a-z 0-9 . _ -, not starting or ending with "." or "-", without "--" or "..", the whole not ending in
-// ".git"; the first segment is none of api, datasets and spaces, and the name of a two-segment ID is neither a word of the routes nor a
-// commit (Q-HF-17).
+// ValidID reports whether s is a model or dataset ID as the client's validate_repo_id takes it (huggingface_hub 2.7.0, which applies it
+// to every repository type): one or two segments joined by "/", each of 1 to 96 of A-Z a-z 0-9 . _ -, not starting or ending with "."
+// or "-", without "--" or "..", the whole not ending in ".git"; the first segment is no reserved one (reservedFirst), and the name of a
+// two-segment ID is neither a word of the routes nor a commit (Q-HF-17).
 func ValidID(s string) bool {
 	if strings.HasSuffix(s, gitSuffix) {
 		return false
@@ -152,38 +154,122 @@ func ValidFilePath(p string) bool {
 	return true
 }
 
-// names is the format's one name rule (R-HF-002): a model ID, compared as written.
+// names is the format's one name rule (R-HF-002, R-HF-041): a package name, a model's ID or a dataset's datasets/{id}, compared as written.
 type names struct{}
 
-func (names) Normalize(name string) (string, bool) { return name, ValidID(name) }
+func (names) Normalize(name string) (string, bool) { return name, ValidPackage(name) }
 
-// The canonical paths (R-HF-002, Q-HF-6).
+// repoType is a repository type of the Hub that the format serves (R-HF-040, Q-HF-137): a model, and a dataset beside it at the same
+// repository URL.
+type repoType uint8
+
 const (
-	dirModels  = "models"
-	apiModels  = "api/models"
-	whoamiPath = "api/whoami-v2"
+	typeModel repoType = iota
+	typeDataset
 )
 
-// FilePath is where a file of a commit is stored: models/{id}/{commit}/{path}.
-func FilePath(id, commit, path string) string {
-	return dirModels + "/" + id + "/" + commit + "/" + path
+// repoTypes are the repository types, the model first.
+var repoTypes = [...]repoType{typeModel, typeDataset}
+
+// datasetPrefix begins a dataset's package name and every path the Hub writes of it outside its API: datasets/{id} (Q-HF-139).
+const datasetPrefix = "datasets/"
+
+// apiDir is where the type's documents stand below the repository URL, as the Hub writes them: api/models, api/datasets.
+func (t repoType) apiDir() string {
+	if t == typeDataset {
+		return apiDatasets
+	}
+	return apiModels
 }
 
-// ModelInfoPath is the stored model info of the default branch: api/models/{id}, the package document.
-func ModelInfoPath(id string) string { return apiModels + "/" + id }
-
-// RevisionInfoPath is the stored model info at a revision: api/models/{id}/revision/{rev}, a revision with "/" escaped into one segment.
-func RevisionInfoPath(id, rev string) string {
-	return apiModels + "/" + id + "/" + opRevision + "/" + url.PathEscape(rev)
+// fileDir is the top folder of the type's stored files: models, datasets.
+func (t repoType) fileDir() string {
+	if t == typeDataset {
+		return dirDatasets
+	}
+	return dirModels
 }
 
-// ListingPath is the stored listing of a commit, one page per variant: api/models/{id}/tree/{commit}.
-func ListingPath(id, commit string) string {
-	return apiModels + "/" + id + "/" + opTree + "/" + commit
+// word is the type as a message names it.
+func (t repoType) word() string {
+	if t == typeDataset {
+		return "dataset"
+	}
+	return "model"
 }
 
-// RefsPath is the stored refs of a model: api/models/{id}/refs.
-func RefsPath(id string) string { return apiModels + "/" + id + "/" + opRefs }
+// pkg is the package name of an ID of the type: the model ID itself, datasets/ and the dataset ID.
+func (t repoType) pkg(id string) string {
+	if t == typeDataset {
+		return datasetPrefix + id
+	}
+	return id
+}
+
+// repoName is a package name read with its repository type (R-HF-041): a model's package is its ID, a dataset's datasets/{id}. No model
+// ID begins with datasets/ (reservedFirst), so the two types' names never meet, in the package rows, the claims or a pattern.
+type repoName struct {
+	typ repoType
+	id  string
+}
+
+// nameOf reads the repository type and the ID of a package name; whether the ID is one is ValidPackage's to say.
+func nameOf(pkg string) repoName {
+	if id, ok := strings.CutPrefix(pkg, datasetPrefix); ok {
+		return repoName{typ: typeDataset, id: id}
+	}
+	return repoName{typ: typeModel, id: pkg}
+}
+
+// ValidPackage reports whether pkg is a package name of the format (R-HF-041): a model ID, or datasets/ and a dataset ID.
+func ValidPackage(pkg string) bool { return ValidID(nameOf(pkg).id) }
+
+// named names a package in a message: the model "acme/x", the dataset "acme/x".
+func named(pkg string) string {
+	n := nameOf(pkg)
+	return "the " + n.typ.word() + " " + quote(n.id)
+}
+
+// The canonical paths (R-HF-002, R-HF-041, Q-HF-6).
+const (
+	dirModels   = "models"
+	dirDatasets = "datasets"
+	apiModels   = "api/models"
+	apiDatasets = "api/datasets"
+	whoamiPath  = "api/whoami-v2"
+)
+
+// packageDir is the folder of a package's stored files: models/{id} of a model, datasets/{id} of a dataset.
+func packageDir(pkg string) string {
+	n := nameOf(pkg)
+	return n.typ.fileDir() + "/" + n.id
+}
+
+// FilePath is where a file of a commit of a package is stored: models/{id}/{commit}/{path} of a model, datasets/{id}/{commit}/{path} of a
+// dataset.
+func FilePath(pkg, commit, path string) string {
+	return packageDir(pkg) + "/" + commit + "/" + path
+}
+
+// InfoPath is the stored info of a package's default branch: api/models/{id} or api/datasets/{id}, the package document.
+func InfoPath(pkg string) string {
+	n := nameOf(pkg)
+	return n.typ.apiDir() + "/" + n.id
+}
+
+// RevisionInfoPath is the stored info of a package at a revision: {InfoPath}/revision/{rev}, a revision with "/" escaped into one
+// segment.
+func RevisionInfoPath(pkg, rev string) string {
+	return InfoPath(pkg) + "/" + opRevision + "/" + url.PathEscape(rev)
+}
+
+// ListingPath is the stored listing of a commit, one page per variant: {InfoPath}/tree/{commit}.
+func ListingPath(pkg, commit string) string {
+	return InfoPath(pkg) + "/" + opTree + "/" + commit
+}
+
+// RefsPath is the stored refs of a package: {InfoPath}/refs.
+func RefsPath(pkg string) string { return InfoPath(pkg) + "/" + opRefs }
 
 // The kinds of a stored path.
 const (
@@ -197,22 +283,33 @@ const (
 // stored is a canonical path of the layout.
 type stored struct {
 	kind int
-	id   string
+	// id is the package name: a model's ID, a dataset's datasets/{id}.
+	id string
 	// rev is the revision of a model info at a revision, decoded; commit the commit of a file, a listing or a model info at a commit.
 	rev, commit string
 	// file is the path of a file within its commit.
 	file string
 }
 
-// parseStored reads a canonical path of the layout; ok is false for every other path.
+// parseStored reads a canonical path of the layout, a model's or a dataset's; ok is false for every other path.
 func parseStored(p string) (stored, bool) {
-	if rest, ok := strings.CutPrefix(p, apiModels+"/"); ok {
-		return parseAPI(rest)
+	for _, t := range repoTypes {
+		if rest, ok := strings.CutPrefix(p, t.apiDir()+"/"); ok {
+			s, ok := parseAPI(rest)
+			s.id = t.pkg(s.id)
+			return s, ok
+		}
+		if rest, ok := strings.CutPrefix(p, t.fileDir()+"/"); ok {
+			s, ok := parseFile(rest)
+			s.id = t.pkg(s.id)
+			return s, ok
+		}
 	}
-	rest, ok := strings.CutPrefix(p, dirModels+"/")
-	if !ok {
-		return stored{}, false
-	}
+	return stored{}, false
+}
+
+// parseFile reads the part of a stored file's path after models/ or datasets/: {id}/{commit}/{path}.
+func parseFile(rest string) (stored, bool) {
 	seg := strings.SplitN(rest, "/", 4)
 	switch {
 	case len(seg) == 4 && IsCommit(seg[2]) && ValidID(seg[0]+"/"+seg[1]) && ValidFilePath(seg[3]):
@@ -226,9 +323,9 @@ func parseStored(p string) (stored, bool) {
 	return stored{}, false
 }
 
-// parseAPI reads the part of a stored document's path after api/models/.
+// parseAPI reads the part of a stored document's path after api/models/ or api/datasets/.
 func parseAPI(rest string) (stored, bool) {
-	id, op, tail, ok := splitModel(rest)
+	id, op, tail, ok := splitID(rest)
 	if !ok {
 		return stored{}, false
 	}
@@ -253,9 +350,9 @@ func parseAPI(rest string) (stored, bool) {
 	return stored{}, false
 }
 
-// splitModel cuts "<id>[/<op>[/<tail>]]": the model ID of one or two segments, the word of the route after it, and the rest. A second
-// segment that is a word of the routes makes the ID one segment (reservedSecond).
-func splitModel(rest string) (id, op, tail string, ok bool) {
+// splitID cuts "<id>[/<op>[/<tail>]]": the model or dataset ID of one or two segments, the word of the route after it, and the rest. A
+// second segment that is a word of the routes makes the ID one segment (reservedSecond).
+func splitID(rest string) (id, op, tail string, ok bool) {
 	seg := strings.SplitN(rest, "/", 3)
 	switch {
 	case len(seg) == 1:

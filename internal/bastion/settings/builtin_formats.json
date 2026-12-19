@@ -127,6 +127,14 @@
       {
         "method": "POST",
         "path": "/api/huggingface/{project}/{repo}/api/models/{org}/{name}/paths-info/{rev}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/huggingface/{project}/{repo}/api/datasets/{name}/paths-info/{rev}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/huggingface/{project}/{repo}/api/datasets/{org}/{name}/paths-info/{rev}"
       }
     ],
     "matrixParameters": false

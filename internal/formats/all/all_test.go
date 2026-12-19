@@ -91,8 +91,13 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"clamav":  nil,                       // no class remote (R-CLAMAV-001)
 		// A HEAD of a mirrored provider's zip; the version document names every platform and is no probe (R-TF-016).
 		"terraform": {"HEAD terraform.mirror.archive file"},
-		// The model info of a branch or of a revision names one commit; a HEAD of a file names that file (R-HF-012).
-		"huggingface": {"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get file"},
+		// The model info of a branch or of a revision names one commit; a HEAD of a file names that file (R-HF-012); a dataset's twins
+		// are the same probes (R-HF-044).
+		"huggingface": {
+			"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get file",
+			"GET huggingface.dataset.get", "HEAD huggingface.dataset.get", "GET huggingface.dataset.revision.get", "HEAD huggingface.dataset.revision.get",
+			"HEAD huggingface.dataset.file.get file",
+		},
 		// The manifest of a tag names one model or list; a blob names no version and is fetched under the tag's probe (R-OLL-016).
 		"ollama": {"GET ollama.manifest.get.tag", "HEAD ollama.manifest.get.tag"},
 		// A HEAD of a distribution file names its version; a page and a .metadata are none (formats/pypi.md Q-PYPI-15).

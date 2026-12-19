@@ -346,7 +346,7 @@ func modelFiles(ctx context.Context, rq *formats.Request, st Store, id string, s
 	if len(sums) == 0 {
 		return out, nil
 	}
-	found, err := st.LocalFilesBySHA256(ctx, rq.RepoRef().ID, id, dirModels+"/"+id+"/", sums)
+	found, err := st.LocalFilesBySHA256(ctx, rq.RepoRef().ID, id, packageDir(id)+"/", sums)
 	if err != nil || len(found) == 0 {
 		return out, err
 	}

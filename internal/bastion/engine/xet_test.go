@@ -48,7 +48,7 @@ func xetTokenOf(t *testing.T, issued time.Time) string {
 
 // TestR_HF_034_TheXetReadPathsAreTheFormatsRoutes: the Bastion names the Hugging Face format and its Xet read paths without linking
 // its code (R-BAS-001); the format's xorb and reconstruction routes are the ones the names describe, the xorb's with a download grant
-// and the reconstructions' with a Xet token.
+// and the reconstructions' with a Xet token, a model's and its dataset twin's (R-HF-042).
 func TestR_HF_034_TheXetReadPathsAreTheFormatsRoutes(t *testing.T) {
 	f, ok := formats.Lookup(xetFormat)
 	if !ok {
@@ -69,7 +69,7 @@ func TestR_HF_034_TheXetReadPathsAreTheFormatsRoutes(t *testing.T) {
 			tokens++
 		}
 	}
-	if xorbs != 1 || tokens != 2 {
+	if xorbs != 2 || tokens != 4 {
 		t.Fatalf("the format's Xet reads: %d xorb routes with a grant, %d reconstructions", xorbs, tokens)
 	}
 }

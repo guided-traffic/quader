@@ -568,7 +568,7 @@ func writeEmptyCommit(ctx context.Context, rq *formats.Request, st Store, id str
 			return errModelExists
 		}
 		lw := localWrite{w: w, st: st, repo: rq.RepoRef(), pkg: pkg, live: live, actor: rq.Subject.ID, shadow: check}
-		if lw.claim, err = claimCommit(ctx, w, id, lc.Commit, ModelInfoPath(id), len(live) == 0); err != nil {
+		if lw.claim, err = claimCommit(ctx, w, id, lc.Commit, InfoPath(id), len(live) == 0); err != nil {
 			return err
 		}
 		return recordLocalCommit(ctx, tx, lw, id, lc, nil)
@@ -613,7 +613,7 @@ func localBranch(ctx context.Context, st Store, repoID int64, id, rev string, co
 
 // modelTarget is the target of a write of a local model: the model at its model info's path (R-AUTHZ-005).
 func modelTarget(id string, a formats.Action) formats.Target {
-	return formats.Target{Package: id, Path: ModelInfoPath(id), Actions: []formats.Action{a}}
+	return formats.Target{Package: id, Path: InfoPath(id), Actions: []formats.Action{a}}
 }
 
 // authorizeModel decides an action on a local model for the request's caller.

@@ -32,6 +32,8 @@ const (
 	// otherModel is the second package of check 21.
 	otherModel  = "acme/other"
 	otherCommit = "abababababababababababababababababababab"
+	// testDataset is the fixture's dataset, of the model's ID and its two commits: a second package beside the model (R-HF-041).
+	testDataset = datasetPrefix + testModel
 )
 
 // cardSample is the body text of every commit's model card (R-HF-018), the fixture's wiki sample: no other file, document or header of
@@ -93,31 +95,57 @@ func refsDocOf(main, tag string) []byte {
 		`"tags":[{"name":"v1.0","ref":"refs/tags/v1.0","targetCommit":"` + tag + `"}],"converts":[]}`)
 }
 
-// hubFiles are the files of a commit on the fixture's Hub: commitFiles and tokenizer.json, the second file of a probe's plan.
-func hubFiles(commit string) []testFile {
+// hubFiles are the files of a commit on the fixture's Hub: commitFiles and tokenizer.json, the second file of a probe's plan; a dataset's
+// are datasetFiles.
+func hubFiles(pkg, commit string) []testFile {
+	if nameOf(pkg).typ == typeDataset {
+		return datasetFiles(commit)
+	}
 	return append(commitFiles(commit), testFile{path: "tokenizer.json", data: []byte(`{"version":"1.0","commit":"` + commit[:8] + `"}`)})
 }
 
-// addCommit puts a commit's documents and files into m.
-func addCommit(m *formattest.MemRemote, id, commit string) {
-	files := hubFiles(commit)
-	m.Docs[RevisionInfoPath(id, commit)] = modelInfoDoc(id, commit)
-	m.Docs[ListingPath(id, commit)] = listingDoc(files)
-	for _, f := range files {
-		m.Artifacts[FilePath(id, commit, f.path)] = f.data
+// datasetFiles are the files of a commit of the fixture's dataset: a card, a CSV file in git and a Parquet file in LFS, each naming the
+// commit and none the model card's wiki sample.
+func datasetFiles(commit string) []testFile {
+	return []testFile{
+		{path: "README.md", data: []byte("---\nlicense: mit\ntask_categories:\n- text-classification\n---\n# tickets " + commit[:8] + "\n")},
+		{path: "data/train.csv", data: []byte("text,label\nhello " + commit[:8] + ",1\n")},
+		{path: "data/train.parquet", data: []byte("PAR1 tickets " + commit[:8] + " PAR1"), lfs: true},
 	}
 }
 
-// upstream is the fixture's Hub: the model with both commits, the default branch at refusedCommit, and the other model.
+// infoDoc is the info of a package at a commit as the Hub writes it: a model's, or a dataset's of its ID without the type's prefix.
+func infoDoc(pkg, commit string) []byte {
+	if n := nameOf(pkg); n.typ == typeDataset {
+		return []byte(`{"_id":"0","id":"` + n.id + `","sha":"` + commit + `","private":false,"gated":false,"tags":["task_categories:text-classification"],` +
+			`"siblings":[{"rfilename":"README.md"},{"rfilename":"data/train.parquet","xetHash":"00"}],"cardData":{"license":"mit"}}`)
+	}
+	return modelInfoDoc(pkg, commit)
+}
+
+// addCommit puts a commit's documents and files into m.
+func addCommit(m *formattest.MemRemote, pkg, commit string) {
+	files := hubFiles(pkg, commit)
+	m.Docs[RevisionInfoPath(pkg, commit)] = infoDoc(pkg, commit)
+	m.Docs[ListingPath(pkg, commit)] = listingDoc(files)
+	for _, f := range files {
+		m.Artifacts[FilePath(pkg, commit, f.path)] = f.data
+	}
+}
+
+// upstream is the fixture's Hub: the model with both commits, the default branch at refusedCommit, the other model, and the dataset of
+// the model's ID with the model's commits, refs and branch.
 func upstream() *formattest.MemRemote {
 	m := &formattest.MemRemote{Docs: map[string][]byte{}, Artifacts: map[string][]byte{}}
-	m.Docs[ModelInfoPath(testModel)] = modelInfoDoc(testModel, refusedCommit)
-	m.Docs[RevisionInfoPath(testModel, "main")] = modelInfoDoc(testModel, refusedCommit)
-	m.Docs[RevisionInfoPath(testModel, "v1.0")] = modelInfoDoc(testModel, keptCommit)
-	m.Docs[RefsPath(testModel)] = refsDocOf(refusedCommit, keptCommit)
-	addCommit(m, testModel, refusedCommit)
-	addCommit(m, testModel, keptCommit)
-	m.Docs[ModelInfoPath(otherModel)] = modelInfoDoc(otherModel, otherCommit)
+	for _, pkg := range []string{testModel, testDataset} {
+		m.Docs[InfoPath(pkg)] = infoDoc(pkg, refusedCommit)
+		m.Docs[RevisionInfoPath(pkg, "main")] = infoDoc(pkg, refusedCommit)
+		m.Docs[RevisionInfoPath(pkg, "v1.0")] = infoDoc(pkg, keptCommit)
+		m.Docs[RefsPath(pkg)] = refsDocOf(refusedCommit, keptCommit)
+		addCommit(m, pkg, refusedCommit)
+		addCommit(m, pkg, keptCommit)
+	}
+	m.Docs[InfoPath(otherModel)] = modelInfoDoc(otherModel, otherCommit)
 	m.Docs[RefsPath(otherModel)] = refsDocOf(otherCommit, otherCommit)
 	addCommit(m, otherModel, otherCommit)
 	return m
@@ -128,11 +156,15 @@ func onRemote() *formattest.ContentRemote {
 	return &formattest.ContentRemote{URL: hubURL, Upstream: upstream}
 }
 
-// fillCommit stores every file of a commit as a remote's fill stores it.
+// fillCommit stores every file of a commit of a model, or of a dataset, as a remote's fill stores it.
 func fillCommit(id, commit string) func(h *formattest.Host) error {
+	files := commitFiles(commit)
+	if nameOf(id).typ == typeDataset {
+		files = datasetFiles(commit)
+	}
 	return func(h *formattest.Host) error {
 		bind(h)
-		for _, f := range commitFiles(commit) {
+		for _, f := range files {
 			if _, err := h.Fill(ctxBackground(), formats.Path{Path: FilePath(id, commit, f.path)}, "", f.data, nil); err != nil {
 				return err
 			}

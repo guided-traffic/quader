@@ -13,7 +13,7 @@ var (
 	_ formats.DigestAddressed = remoteAdapter{}
 )
 
-// codeGatedRepo is the Hub's X-Error-Code of a gated model the account has not accepted (R-HF-010).
+// codeGatedRepo is the Hub's X-Error-Code of a gated model or dataset the account has not accepted (R-HF-010, R-HF-043).
 const codeGatedRepo = "GatedRepo"
 
 // msgBadCredential is the Hub's X-Error-Message of a 401 to a credential it does not know; huggingface_hub reads a 401 without
@@ -29,7 +29,7 @@ const msgBadCredential = "Invalid credentials in Authorization header" //nolint:
 func (remoteAdapter) ReadRefusal(p formats.Path, status int, header http.Header) formats.UpstreamRefusal {
 	switch strings.TrimSpace(header.Get(headerErrorCode)) {
 	case codeGatedRepo:
-		return formats.UpstreamRefusal{Err: gatedRepo(modelOf(p))}
+		return formats.UpstreamRefusal{Err: gatedRepo(packageOf(p))}
 	case codeRepoNotFound:
 		if status == http.StatusUnauthorized {
 			return formats.UpstreamRefusal{Missing: true}
@@ -50,8 +50,8 @@ func (remoteAdapter) AddressedByDigest(p formats.Path) bool {
 	return ok && s.kind == kindFile
 }
 
-// modelOf is the model ID a stored path names, "" for a path of no model (a request without one).
-func modelOf(p formats.Path) string {
+// packageOf is the package a stored path names, a model's ID or a dataset's datasets/{id}, "" for a path of no package.
+func packageOf(p formats.Path) string {
 	s, ok := parseStored(p.Path)
 	if !ok {
 		return ""
@@ -59,12 +59,12 @@ func modelOf(p formats.Path) string {
 	return s.id
 }
 
-// gatedRepo is the 403 of a gated model the remote's Hub account has not accepted (R-HF-010, Q-HF-15): what to do is the
-// administrator's, on the Hub.
-func gatedRepo(id string) *errs.Error {
-	what := "this model"
-	if id != "" {
-		what = "the model " + quote(id)
+// gatedRepo is the 403 of a gated model or dataset the remote's Hub account has not accepted (R-HF-010, R-HF-043, Q-HF-15), named by
+// its type: what to do is the administrator's, on the Hub.
+func gatedRepo(pkg string) *errs.Error {
+	what := "this model or dataset"
+	if pkg != "" {
+		what = named(pkg)
 	}
 	return errs.E(errs.Forbidden, errs.CodeForbidden,
 		"Access to "+what+" is restricted: the Hub account of this remote repository must accept its conditions on the Hub.",

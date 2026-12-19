@@ -14002,7 +14002,7 @@ Status: **Decided by the development agent** on 2026-12-16 (package LO-63), appl
 to the screens of every remote, not PyPI's alone — selected from the options below; it stands until the owner objects. Built: each
 format's `view_refresh.go` under [internal/formats](../../internal/formats); `ViewPages` gained the version of a version's screen.
 Tests: one row per format of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`; Terraform
-has a row for a module and one for a provider), `TestR_REPO_027_ANameNoRemoteHoldsNamesNoPage` (unit, the same: a Hugging Face dataset
+has a row for a module and one for a provider), `TestR_REPO_027_ANameNoRemoteHoldsNamesNoPage` (unit, the same: a Hugging Face Kernel
 or Space, a Terraform provider without a hostname).
 
 Context: since R-REPO-079 every format with a `VersionLister` marks a version its upstream no longer offers, and several show states of
@@ -14025,7 +14025,7 @@ their own. Each comes from stored documents that only the format can name; some 
 | Ansible | a collection's `collection.json` (the deprecation) and the first page of `versions.json` | the version's document | a role: none of its pages states a deprecation or an offered version |
 | Go | `@v/list` | the version's `.info` | retractions and the deprecation: the newest stored version's go.mod |
 | Helm | `index.yaml`, one for the remote | — | the deprecation: the Chart.yaml in the archive |
-| Hugging Face | the model info and the refs (a commit's refs, its mark) | the info at the commit | — (a remote serves models only: no dataset or Space is a package of it) |
+| Hugging Face | the info and the refs of a model or a dataset (a commit's refs, its mark) | the info at the commit | — (a remote serves models and datasets: no Space, Kernel or bucket is a package of it) |
 | Maven | the artifact's `maven-metadata.xml` | — | the POM: relocation, licences |
 | OCI | the tag list | the tag's manifest | a manifest by digest |
 | Ollama | nothing: no registry answers a tag list | the tag's manifest | — |

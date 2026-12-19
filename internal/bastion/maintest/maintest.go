@@ -318,7 +318,7 @@ func Configuration(handover bool) iface.Configuration {
 // Hugging Face with the six headers its client reads of an answer (formats/huggingface.md R-HF-010, R-HF-033); Ollama with the manifest's
 // digest as a replay header (formats/ollama.md R-OLL-003) and the bound prefix /v2/ its BoundRegistry derives (R-EP-022); Maven with
 // matrix parameters (formats/maven.md Q-MVN-51); Debian, apk and Conda with the defaults; RPM with the defaults and its text errors (formats/rpm.md R-RPM-014); Cargo with the defaults and its galaxy errors (formats/cargo.md R-CARGO-008); RubyGems with the defaults and its text errors (formats/rubygems.md R-GEMS-007). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
-// with its three audit routes, Hugging Face's npm with its two paths-info routes, NuGet's text, OCI's and Ollama's distribution,
+// with its three audit routes, Hugging Face's npm with the paths-info routes of a model and of a dataset, NuGet's text, OCI's and Ollama's distribution,
 // OCI's with the token service's POST, Ansible Galaxy's and Cargo's galaxy, problem for the rest. Generic, which /files/ serves, has no entry.
 func Formats() iface.HandshakeFormats {
 	plain := func(id string) iface.HandshakeFormat {
@@ -347,7 +347,10 @@ func Formats() iface.HandshakeFormats {
 	terraform.BoundPrefixes = []string{"/.well-known/terraform.json"}
 	hf := plain("huggingface")
 	hf.ReplayHeaders, hf.ErrorShape = []string{"X-Error-Code", "X-Error-Message", "X-Linked-Etag", "X-Linked-Size", "X-Repo-Commit", "X-Xet-Hash", "Link"}, iface.ErrorShapeNPM
-	for _, p := range []string{"/api/models/{name}/paths-info/{rev}", "/api/models/{org}/{name}/paths-info/{rev}"} {
+	for _, p := range []string{
+		"/api/models/{name}/paths-info/{rev}", "/api/models/{org}/{name}/paths-info/{rev}",
+		"/api/datasets/{name}/paths-info/{rev}", "/api/datasets/{org}/{name}/paths-info/{rev}",
+	} {
 		hf.ReadWithBody = append(hf.ReadWithBody, iface.BodyRoute{Method: http.MethodPost, Path: "/api/huggingface/{project}/{repo}" + p})
 	}
 	ollama := plain("ollama")

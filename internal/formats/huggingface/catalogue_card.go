@@ -63,7 +63,7 @@ func cardCommit(ctx context.Context, u discover.Upstream, name, version string) 
 	if commit, ok := CommitOf(version); ok {
 		return commit, nil
 	}
-	path := ModelInfoPath(name)
+	path := InfoPath(name)
 	if version != "" {
 		if !ValidRevision(version) {
 			return "", nil

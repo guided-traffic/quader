@@ -172,7 +172,7 @@ func TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs(t *testing.T) {
 			{Path: "model.gguf", UploadMode: modeRegular, OID: hex.EncodeToString(lfs[:])},
 		}},
 		{"a writer who reads no file", func(tg formats.Target) error {
-			if tg.Path != ModelInfoPath(testModel) {
+			if tg.Path != InfoPath(testModel) {
 				return errs.E(errs.Forbidden, errs.CodeForbidden, "no")
 			}
 			return nil

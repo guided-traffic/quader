@@ -31,17 +31,17 @@ func canonicalOf(example string) (string, bool) {
 	id := params.Get(paramModel)
 	commit, isCommit := CommitOf(params.Get(paramRev))
 	switch r.Name {
-	case RouteModel:
-		return ModelInfoPath(id), true
-	case RouteRevision:
+	case RouteModel, RouteDataset:
+		return InfoPath(id), true
+	case RouteRevision, RouteDatasetRevision:
 		return RevisionInfoPath(id, params.Get(paramRev)), true
-	case RouteRefs:
+	case RouteRefs, RouteDatasetRefs:
 		return RefsPath(id), true
-	case RouteTree:
+	case RouteTree, RouteDatasetTree:
 		if isCommit && params.Get(paramFile) == "" {
 			return ListingPath(id, commit), true
 		}
-	case RouteFile:
+	case RouteFile, RouteDatasetFile:
 		if isCommit {
 			return FilePath(id, commit, params.Get(paramFile)), true
 		}
@@ -184,8 +184,42 @@ func weightsSHA256(commit string) string {
 	panic("no file in LFS")
 }
 
-// conformance is the fixture of the kit (R-HF-001 to R-HF-021): every read route over a remote repository of the fixture's Hub and over a
-// local repository of commits seeded through the ingest commit.
+// datasetContent are the content cases of a dataset's twins over a remote repository of the fixture's Hub (R-HF-042): its reads answer
+// as a model's, its pages redirect, its Xet reads answer 404 until they are built (Q-HF-88).
+func datasetContent() []formattest.ContentCase {
+	api := "api/datasets/" + testModel
+	file := func(commit, path string) string { return testDataset + "/resolve/" + commit + "/" + path }
+	return []formattest.ContentCase{
+		{Name: "dataset info", Path: api, Remote: onRemote()},
+		{Name: "dataset info of a commit", Path: api + "/revision/" + keptCommit, Remote: onRemote()},
+		{Name: "dataset tree", Path: api + "/tree/main?recursive=true", Remote: onRemote()},
+		{
+			Name: "paths-info of an unknown dataset", Method: http.MethodPost, Path: "api/datasets/acme/nope/paths-info/main",
+			Body: []byte("paths=data/train.csv"), Remote: onRemote(), Status: http.StatusNotFound,
+		},
+		{Name: "dataset refs", Path: api + "/refs", Remote: onRemote()},
+		{Name: "dataset file in LFS by a branch", Path: file("main", "data/train.parquet"), Remote: onRemote(), Seed: fillCommit(testDataset, refusedCommit)},
+		{Name: "HEAD of a dataset file", Method: http.MethodHead, Path: file(keptCommit, "data/train.parquet"), Remote: onRemote()},
+		{Name: "dataset's page", Path: testDataset, Remote: onRemote(), Status: http.StatusFound},
+		{Name: "dataset commit's page", Path: testDataset + "/commit/" + keptCommit, Remote: onRemote(), Status: http.StatusFound},
+		{Name: "dataset Xet read token", Path: api + "/xet-read-token/main", Remote: onRemote(), Status: http.StatusNotFound},
+		{Name: "dataset Xet reconstruction", Path: xetReadPath + "/" + testDataset + "/" + keptCommit + "/v1/reconstructions/" + exampleSHA256, Remote: onRemote(), Status: http.StatusNotFound},
+		{Name: "dataset Xet reconstruction by v2", Path: xetReadPath + "/" + testDataset + "/" + keptCommit + "/v2/reconstructions/" + exampleSHA256, Remote: onRemote(), Status: http.StatusNotFound},
+		{Name: "dataset Xet xorb", Path: xetReadPath + "/" + testDataset + "/" + keptCommit + "/xorbs/" + exampleSHA256 + "/0", Remote: onRemote(), Status: http.StatusNotFound},
+	}
+}
+
+// datasetNoXet is why a dataset's Xet reads have no content case that serves (Q-HF-88).
+const datasetNoXet = "a dataset's Xet reads answer 404 EntryNotFound until they are built (Q-HF-88), and no file of a dataset names a Xet signal meanwhile"
+
+// datasetNoWrite is why a dataset's writes change no package row (Q-HF-88).
+const datasetNoWrite = "a dataset's write answers 501 until a local repository takes datasets (Q-HF-88) and writes nothing"
+
+// datasetUnsent is why the kit sends no dataset's probe: the delivery fixture's package is the model.
+const datasetUnsent = "the delivery fixture's package is the model; TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins sends a dataset's probes"
+
+// conformance is the fixture of the kit (R-HF-001 to R-HF-021, R-HF-042): every read route over a remote repository of the fixture's Hub
+// and over a local repository of commits seeded through the ingest commit, and a dataset's twins over the remote.
 func conformance() formattest.Fixture {
 	file := func(commit, path string) string { return testModel + "/resolve/" + commit + "/" + path }
 	return formattest.Fixture{
@@ -193,15 +227,18 @@ func conformance() formattest.Fixture {
 		// The body of a commit's model card is wiki content (R-AUTHZ-034, R-HF-018): the version's README and hasReadme, never a
 		// protocol answer. README.md through resolve is a file of the commit, an artifact, and no content case fetches it.
 		WikiSamples: []string{cardSample},
+		// A dataset's twins read every path of a dataset (R-HF-042); what the Hub has and Quader does not offer stays unmatched.
 		Rejects: []string{
-			"api/models/api/tiny", "acme/tiny.git/info/refs", "datasets/acme/tiny/resolve/main/x",
-			"api/datasets/acme/tiny", "spaces/acme/tiny/resolve/main/x", "acme/tiny/resolve/main/..%2Fx", "api/models/-acme/tiny",
-			"api/models/acme/tiny/revision/refs%2F..%2Fx", "acme/" + refusedCommit + "/resolve/main/x",
+			"api/models/api/tiny", "acme/tiny.git/info/refs", "spaces/acme/tiny/resolve/main/x", "acme/tiny/resolve/main/..%2Fx",
+			"api/models/-acme/tiny", "api/models/acme/tiny/revision/refs%2F..%2Fx", "acme/" + refusedCommit + "/resolve/main/x",
+			"api/datasets", "info", "parquet", "kernels/tiny/resolve/main/x", "buckets/tiny/resolve/main/x", "datasets/api/models/acme/tiny",
+			"datasets/datasets/acme/tiny/resolve/main/x", "api/datasets/datasets/acme/tiny", "api/datasets/acme/tiny/lfs-files/duplicate",
+			"datasets/acme/tiny.git/info/refs", "datasets/acme/tiny/resolve/main/..%2Fx", "api/datasets/acme/tiny/commits/main",
 		},
 		Paths: []formattest.PathCase{
 			{Path: FilePath(testModel, refusedCommit, "config.json"), Want: formats.PathInfo{Kind: formats.Content, Package: testModel, Version: refusedCommit}},
 			{Path: FilePath("gpt2", refusedCommit, "onnx/model.onnx"), Want: formats.PathInfo{Kind: formats.Content, Package: "gpt2", Version: refusedCommit}},
-			{Path: ModelInfoPath(testModel), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel}},
+			{Path: InfoPath(testModel), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel}},
 			{Path: RefsPath(testModel), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel}},
 			{Path: ListingPath(testModel, refusedCommit), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel, Version: refusedCommit}},
 			{Path: RevisionInfoPath(testModel, refusedCommit), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel, Version: refusedCommit}},
@@ -209,18 +246,26 @@ func conformance() formattest.Fixture {
 			{Path: "", Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: "other/file/x", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: "acme/tiny", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel}},
+			{Path: FilePath(testDataset, refusedCommit, "data/train.csv"), Want: formats.PathInfo{Kind: formats.Content, Package: testDataset, Version: refusedCommit}},
+			{Path: FilePath("datasets/imdb", refusedCommit, "plain_text/train.parquet"), Want: formats.PathInfo{Kind: formats.Content, Package: "datasets/imdb", Version: refusedCommit}},
+			{Path: InfoPath(testDataset), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testDataset}},
+			{Path: RefsPath(testDataset), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testDataset}},
+			{Path: ListingPath(testDataset, refusedCommit), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testDataset, Version: refusedCommit}},
+			{Path: testDataset, Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testDataset}},
 		},
 		Canonical: canonicalOf,
 		Names: []formattest.NameCase{
 			{Spellings: []string{testModel}},
 			{Spellings: []string{"gpt2"}},
 			{Spellings: []string{"Qwen/Qwen2.5-0.5B-Instruct"}},
+			{Spellings: []string{testDataset}},
+			{Spellings: []string{"datasets/imdb"}},
 		},
 		Remote: &formattest.RemoteFixture{
 			Upstream: strings.TrimSuffix(hubURL, "/"),
 			// A request without a revision is answered from the stored model info of main (R-HF-004).
 			Docs: []formattest.RemoteDoc{{
-				Name: "model info", Path: RevisionInfoPath(testModel, defaultRevision), Request: ModelInfoPath(testModel),
+				Name: "model info", Path: RevisionInfoPath(testModel, defaultRevision), Request: InfoPath(testModel),
 				Body: modelInfoDoc(testModel, refusedCommit),
 			}},
 			Identity: "the handlers render every answer from the stored documents, and no stored document names an address of the upstream (R-HF-008)",
@@ -253,23 +298,34 @@ func conformance() formattest.Fixture {
 				Name: "Xet xorb of a file not stored yet", Path: xetCase(keptCommit, "xorbs/"+weightsSHA256(keptCommit)+"/0"), Remote: onRemote(),
 				Status: http.StatusServiceUnavailable,
 			},
-		}, localContent(file)...),
+		}, append(localContent(file), datasetContent()...)...),
 		OptionNames: []string{"HF_TOKEN", "--token"},
 		NoContent: map[string]string{
 			RoutePathsInfo:  "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_R_HF_016_PathsInfoAnswersFromTheListing serves it",
 			RouteWhoami:     "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller serves it signed in",
 			RouteXetReconV2: "answers 501 alone, on which hf_xet asks v1 (R-HF-034); its case is local Xet reconstruction by v2",
+			RouteDatasetPathsInfo: "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only " +
+				"refuses, TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins serves it",
+			RouteDatasetXetReadToken: datasetNoXet,
+			RouteDatasetXetRecon:     datasetNoXet,
+			RouteDatasetXetReconV2:   datasetNoXet,
+			RouteDatasetXetXorb:      datasetNoXet,
 		},
 		NoRevision: map[string]string{
-			RoutePreupload:     "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",
-			RouteValidateYAML:  "the card's check before a commit (R-HF-025) reads and writes nothing",
-			RouteLFSBatch:      "the batch answers each object's action and URLs, and writes nothing (R-HF-027)",
-			RouteLFSObject:     "an object or its part is held in an upload session, no package row, until the commit takes it (R-HF-028)",
-			RouteLFSComplete:   "the completion assembles the object's upload session, no package row, until the commit takes it (R-HF-028)",
-			RouteLFSVerify:     "the verification reads whether the object is held or stored, and writes nothing (R-HF-028)",
-			RouteXetWriteToken: "the Xet write token issues a token and the casUrl of a new upload, and writes nothing (R-HF-029)",
-			RouteXetWriteGet:   "the chunk lookup answers 404 always and writes nothing (R-HF-030, Q-HF-65)",
-			RouteXetWritePost:  "a xorb or a shard's file is held in an upload session, no package row, until the commit takes it (R-HF-030, R-HF-031)",
+			RoutePreupload:        "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",
+			RouteValidateYAML:     "the card's check before a commit (R-HF-025) reads and writes nothing",
+			RouteLFSBatch:         "the batch answers each object's action and URLs, and writes nothing (R-HF-027)",
+			RouteLFSObject:        "an object or its part is held in an upload session, no package row, until the commit takes it (R-HF-028)",
+			RouteLFSComplete:      "the completion assembles the object's upload session, no package row, until the commit takes it (R-HF-028)",
+			RouteLFSVerify:        "the verification reads whether the object is held or stored, and writes nothing (R-HF-028)",
+			RouteXetWriteToken:    "the Xet write token issues a token and the casUrl of a new upload, and writes nothing (R-HF-029)",
+			RouteXetWriteGet:      "the chunk lookup answers 404 always and writes nothing (R-HF-030, Q-HF-65)",
+			RouteXetWritePost:     "a xorb or a shard's file is held in an upload session, no package row, until the commit takes it (R-HF-030, R-HF-031)",
+			RouteDatasetPreupload: datasetNoWrite, RouteDatasetCommit: datasetNoWrite, RouteDatasetBranchCreate: datasetNoWrite,
+			RouteDatasetBranchDelete: datasetNoWrite, RouteDatasetTagCreate: datasetNoWrite, RouteDatasetTagDelete: datasetNoWrite,
+			RouteDatasetLFSBatch: datasetNoWrite, RouteDatasetLFSObject: datasetNoWrite, RouteDatasetLFSComplete: datasetNoWrite,
+			RouteDatasetLFSVerify: datasetNoWrite, RouteDatasetXetWriteToken: datasetNoWrite, RouteDatasetXetWriteGet: datasetNoWrite,
+			RouteDatasetXetWritePost: datasetNoWrite,
 		},
 		Changes: localChanges(),
 		View: &formattest.ViewFixture{
@@ -297,7 +353,12 @@ func conformance() formattest.Fixture {
 		Actions: map[string]formattest.RouteAction{
 			RouteValidateYAML: {Own: formats.ActionRead, Why: "the card's check before a commit (R-HF-025) reads and writes nothing, and asks read on the repository"},
 		},
-		Probes:          []string{"api/models/" + testModel, "api/models/" + testModel + "/revision/" + refusedCommit},
+		Probes: []string{"api/models/" + testModel, "api/models/" + testModel + "/revision/" + refusedCommit},
+		UnsentProbes: map[string]string{
+			http.MethodGet + " " + RouteDataset: datasetUnsent, http.MethodHead + " " + RouteDataset: datasetUnsent,
+			http.MethodGet + " " + RouteDatasetRevision: datasetUnsent, http.MethodHead + " " + RouteDatasetRevision: datasetUnsent,
+			http.MethodHead + " " + RouteDatasetFile: datasetUnsent,
+		},
 		NoLocalDocument: "the virtual handlers resolve a model to one member themselves and never ask Resolver.Metadata, so the merged-metadata cache keeps no Hugging Face document (R-HF-035)",
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the virtual class serves every path from the one member a model resolves to and merges no document (R-HF-035, Q-HF-79)",
@@ -309,8 +370,8 @@ func conformance() formattest.Fixture {
 // kit's route checks): it passes with exactly the skips of the fixture, each with its reason. Unit tier, about a second; files of a few
 // dozen bytes and the kit's crafted inputs.
 func TestR_ARCH_010_R_HF_003_Conformance(t *testing.T) {
-	formattest.Run(t, Format{}, conformance())
+	formattest.Run(t, New(), conformance())
 }
 
 // FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.
-func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, Format{}) }
+func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, New()) }

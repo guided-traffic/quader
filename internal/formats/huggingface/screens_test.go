@@ -49,7 +49,7 @@ func screenDocs(t *testing.T) []rows.Document {
 	}
 	return []rows.Document{
 		{Path: RefsPath(testModel), ValidatedAt: hour, Body: []byte(refs)},
-		{Path: ModelInfoPath(testModel), ValidatedAt: hour, Body: modelInfoDoc(testModel, screenMain)},
+		{Path: InfoPath(testModel), ValidatedAt: hour, Body: modelInfoDoc(testModel, screenMain)},
 		{Path: RevisionInfoPath(testModel, "release"), ValidatedAt: minute, Body: modelInfoDoc(testModel, screenMain)},
 		{Path: RevisionInfoPath(testModel, "exp"), ValidatedAt: minute, Body: modelInfoDoc(testModel, screenTag)},
 		{Path: RevisionInfoPath(testModel, screenTag), ValidatedAt: minute, Body: modelInfoDoc(testModel, screenTag)},
@@ -57,7 +57,7 @@ func screenDocs(t *testing.T) []rows.Document {
 			Entry{Type: entryFile, OID: strings.Repeat("2", 40), Size: 700, Path: "config.json"},
 			Entry{Type: entryDirectory, OID: strings.Repeat("3", 40), Path: "onnx"})},
 		{Path: ListingPath(testModel, screenMain), Variant: pageVariant("p2"), ValidatedAt: hour, Body: pageDoc(t, "", weights)},
-		{Path: ModelInfoPath(testModel) + "-2", ValidatedAt: minute, Body: modelInfoDoc(testModel+"-2", screenRelease)},
+		{Path: InfoPath(testModel) + "-2", ValidatedAt: minute, Body: modelInfoDoc(testModel+"-2", screenRelease)},
 	}
 }
 
@@ -147,7 +147,7 @@ func TestR_HF_014_AStoredCommitRecordsTheRefItWasStoredThroughAndItsDate(t *test
 		`"tags":[{"name":"v1","ref":"refs/tags/v1","targetCommit":"` + screenRelease + `"}],"converts":[]}`
 	docs := []rows.Document{
 		{Path: RefsPath(testModel), ValidatedAt: hour, Body: []byte(refs)},
-		{Path: ModelInfoPath(testModel), ValidatedAt: hour, Body: infoAt(refusedCommit, "2026-12-01T10:00:00.000Z")},
+		{Path: InfoPath(testModel), ValidatedAt: hour, Body: infoAt(refusedCommit, "2026-12-01T10:00:00.000Z")},
 		{Path: RevisionInfoPath(testModel, "quantized"), ValidatedAt: minute, Body: infoAt(refusedCommit, "2026-12-01T10:00:00.000Z")},
 		{Path: RevisionInfoPath(testModel, screenTag), ValidatedAt: hour, Body: infoAt(screenTag, "2026-11-03T08:30:00.000Z")},
 	}
@@ -255,7 +255,7 @@ func TestR_HF_014_AModelsLatestCommitIsTheOneItsDefaultBranchNames(t *testing.T)
 		{
 			name: "a commit the branch named once is not chosen: the newest document wins",
 			docs: []rows.Document{
-				{Path: ModelInfoPath(testModel), ValidatedAt: older, Body: modelInfoDoc(testModel, screenRelease)},
+				{Path: InfoPath(testModel), ValidatedAt: older, Body: modelInfoDoc(testModel, screenRelease)},
 				{Path: RefsPath(testModel), ValidatedAt: newer, Body: refs(strings.ToUpper(screenMain))},
 			},
 			attrs: attrs,

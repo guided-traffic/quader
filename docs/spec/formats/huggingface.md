@@ -8,9 +8,9 @@ specifies phase L1: a remote repository of the Hub's read API for models, withou
 owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, specified on 2026-12-13 by package FC-10 of the
 formats completion plan, built on 2026-12-14 by FC-11 to FC-20) adds the classes local and virtual: uploads by `hf upload` through the
 LFS batch or Xet, branches and tags, removal, and Xet downloads of files above 50 GB. Datasets (R-HF-040 to R-HF-051, Q-HF-137 to
-Q-HF-150, H-4300 to H-4305) were specified on 2026-12-19 and nothing of them is built: the Hub's second repository type, served by the
-same repositories in every class, each requirement naming its package of
-[huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md) (`HFDS-<n>`).
+Q-HF-150, H-4300 to H-4305) were specified on 2026-12-19: the Hub's second repository type, served by the same repositories in every
+class, each requirement naming its package of [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md)
+(`HFDS-<n>`); HFDS-1 built a dataset's names, paths and routes the same day (R-HF-041, R-HF-042).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
 `huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
@@ -251,7 +251,8 @@ to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_hugging
   `A-Z a-z 0-9 . _ -`, not starting or ending with `.` or `-`, without `--` or `..`, the whole not ending in `.git`
   ([Q-HF-124](#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes)). Another string is no name: 404 `RepoNotFound`. A one-segment
   name is passed to the upstream as written; a redirect the upstream answers is followed (R-REPO-039) [NV]. The first segment `api`,
-  `datasets` and `spaces` is refused as a name, because the routes below take those words; so is a second segment that is a word of
+  `datasets`, `spaces`, `kernels` and `buckets` is refused as a name, because the routes below or the Hub's other repository types take
+  those words (R-HF-042); so is a second segment that is a word of
   the routes (`resolve`, `revision`, `tree`, `refs`, `paths-info`, `xet-read-token`; from L3 also `preupload`, `commit`, `branch`, `tag`,
   `xet-write-token`) or a commit, so that every request path reads one
   way ([Q-HF-17](#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name)). A local model's ID has two segments
@@ -294,7 +295,7 @@ the kit's route checks and `FuzzR_ARCH_028_Match`.
 | `HEAD {org}/{name}/resolve/{rev}/{path}` | the headers of R-HF-006, from the listing | R-HF-006 |
 | `GET {org}/{name}/resolve/{rev}/{path}` | the file, with `Range` | R-HF-006, R-HF-011 |
 | `GET api/whoami-v2` | `{"type": "user", "name": "<the caller's username>"}`, 401 for an anonymous caller | R-HF-009 |
-| `api/models/{org}/{name}/xet-read-token/…`, `datasets/…`, `api/datasets/…`, `spaces/…`, any other path | 404 `EntryNotFound`; from L3 `xet-read-token` answers by R-HF-029; from HFDS-1 a dataset's twins of these rows answer (R-HF-042, not built) | R-HF-008 |
+| `api/models/{org}/{name}/xet-read-token/…`, `spaces/…`, any other path | 404 `EntryNotFound`; from L3 `xet-read-token` answers by R-HF-029; `datasets/…` and `api/datasets/…` are a dataset's twins of these rows (R-HF-042) | R-HF-008 |
 | A write to a path of a route above (`PUT`, `POST` or `DELETE` of a model info, a file) | 405 `method_not_allowed`: a remote is read-only | — |
 | A write to a path of no route above (`POST …/commit/…`, `…/preupload/…`, `api/repos/create`, an LFS batch) | 404 `EntryNotFound`, as every other path ([Q-HF-19](#q-hf-19--a-write-to-a-path-of-no-route-answers-404)); from L3 the write routes of R-HF-021, which answer 405 on a remote | — |
 
@@ -514,7 +515,9 @@ headers, Quader's and the upstream's ([errors.go](../../../internal/formats/hugg
 upstream's message serves only to tell the Hub's 401 without a code from its 401 of a refused credential; no upstream text reaches a
 client. A 403 with `RepoNotFound`, a 401 of a refused credential and every other 401 or 403 stay the engine's 502 `upstream_auth_failed`.
 A model the upstream does not have answers `RepoNotFound` also when it is asked by a revision (unit
-`TestR_HF_010_AnUnknownModelIsNoUnknownRevision`). Integration `TestR_HF_010_RecordedClientSequencesMeetTheHubsAnswers` (HF-3).
+`TestR_HF_010_AnUnknownModelIsNoUnknownRevision`). Integration `TestR_HF_010_RecordedClientSequencesMeetTheHubsAnswers` (HF-3). Every row
+holds for a dataset's twins, and `GatedRepo`'s message names a dataset as a dataset (HFDS-1, unit
+`TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins`).
 
 Every error on a route of the format carries the body `{"error": "<message>"}` and the headers `X-Error-Message: <message>` and, where a
 row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer)):
@@ -525,7 +528,7 @@ row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-u
 | The upstream answers 401 to a model route without `X-Error-Code` and with a message other than `Invalid credentials in Authorization header`: an anonymous request for an unknown model, answered `Invalid username or password.` [V-live 2026-12-11]; for a private one the same is expected [NV] | 404 | `RepoNotFound` |
 | No such revision | 404 | `RevisionNotFound` |
 | No such file in a known commit | 404, with `X-Repo-Commit` | `EntryNotFound` |
-| The upstream answers 401 or 403 with `X-Error-Code: GatedRepo` | 403; the message says that the remote's Hub account must accept the model's conditions on the Hub | `GatedRepo` |
+| The upstream answers 401 or 403 with `X-Error-Code: GatedRepo` | 403; the message names the model or the dataset by its type and says that the remote's Hub account must accept its conditions on the Hub | `GatedRepo` |
 | The upstream or Quader limits the rate (R-REPO-029; the engine's 503 `upstream_rate_limited` included, whose wait is the upstream's `Retry-After` or the `t` of its `RateLimit`, R-REPO-078 rule 4) | 429 with `Retry-After` and `RateLimit: "quader";r=0;t=<seconds>`, which the client waits for [V-code] | — |
 | A file above the limit, or above the spool where it is held whole (R-HF-011) | 502 `upstream_item_too_large` | — |
 | Every other answer of the engine (R-REPO-029) | its status | — |
@@ -975,8 +978,8 @@ virtual's half of each row is R-HF-035's (FC-18).
 - `create_pr=1` on any write answers 400: pull requests are not offered
   ([Q-HF-81](#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check)).
 - `spaces/…`, `api/models/{org}/{name}/lfs-files/duplicate`, `…/commits/…`, `…/settings`, git's smart HTTP below `{org}/{name}.git/`
-  and every other path answer 404 `EntryNotFound`; `datasets/…` and `api/datasets/…` too until HFDS-1 declares a dataset's twins of
-  every row above (R-HF-042, not built).
+  and every other path answer 404 `EntryNotFound`; `datasets/…` and `api/datasets/…` are a dataset's twins of every row above
+  (R-HF-042).
 - The routes a client calls without its credential take an upload grant (the LFS objects) or a grant minted for a Xet token's request
   (the xorb links); the CAS routes take a Xet token
   ([ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token)).
@@ -1727,7 +1730,10 @@ With 25 formats nothing changes for another format: the cases stay in the format
 ### R-HF-040 · Datasets: the format's second repository type
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005, PKG-HF-012
 
-Status: **Not built** (package HFDS-1; the classes' halves HFDS-2 to HFDS-4). Specified on 2026-12-19 with
+Status: **Partly built** (HFDS-1): the package `datasets/{id}` beside the model in every class, the twins of the probes and of the
+Bastion's reads with a body in the descriptor ([format.go](../../../internal/formats/huggingface/format.go)); unit
+`TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs`, `TestR_REPO_065_EveryFormatDeclaresItsProbes`, kit check 19. Not built yet: the
+client `datasets` (HFDS-6) and the classes' halves (HFDS-2 to HFDS-4). Specified on 2026-12-19 with
 [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md); R-HF-040 to R-HF-051 say what is a dataset's own,
 and every requirement above holds for a dataset, with "dataset" for "model", where these do not say otherwise.
 
@@ -1763,7 +1769,11 @@ Acceptance criteria: unit: the descriptor names the client `datasets` and the tw
 ### R-HF-041 · A dataset's names and canonical paths
 Priority: **P2** · Covers: PKG-HF-004, PKG-HF-009
 
-Status: **Not built** (package HFDS-1).
+Status: **Built** (HFDS-1): [names.go](../../../internal/formats/huggingface/names.go) reads a package name with its repository type
+(`nameOf`, `ValidPackage`), and every path helper, `parseStored`, `Classify` and the upstream's URLs of
+[remote.go](../../../internal/formats/huggingface/remote.go) take it; unit `TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs` and the
+kit's path, name and canonical cases of a dataset. A screen's renewal of a dataset's documents and the cleanup protection of its named
+commits read its paths by the same helpers (R-HF-043).
 
 - **Dataset ID** `{org}/{name}`: R-HF-002's grammar, which `validate_repo_id` applies to every type [V-doc]; a local dataset's ID has two
   segments, as a local model's.
@@ -1793,7 +1803,14 @@ refused; a dataset and a model of one ID two packages.
 ### R-HF-042 · The routes of a dataset
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007, PKG-HF-018
 
-Status: **Not built** (package HFDS-1 declares every row; the write rows answer 501 until HFDS-3, as FC-11 declared L3's).
+Status: **Built** (HFDS-1): `datasetRoutes` of [format.go](../../../internal/formats/huggingface/format.go) makes every twin from its
+model route, its grammar the model route's on the path with the type's prefix taken out, its handler the model route's; the names of
+[routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) and format.go. A dataset's write rows answer 501 and its Xet token
+and Xet reads 404 `EntryNotFound` until R-HF-045 builds them (HFDS-3), as FC-11 declared L3's
+([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); until then no file of a dataset names a Xet
+signal. Unit `TestR_HF_042_EveryModelRouteHasADatasetTwin`, `TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins`,
+`TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual`; the kit's route checks with an example of every twin and a content case of
+every read twin over a remote. `New` builds the routes once, so a request's match does not build them again.
 
 Every route of R-HF-003 and R-HF-021 that names a model has a twin for a dataset
 ([Q-HF-140](#q-hf-140--a-datasets-routes-are-twins-of-the-models-with-names-of-their-own)): its path puts `datasets/` before the ID where
@@ -1871,7 +1888,8 @@ refused with 403 `GatedRepo` without; the refs' `converts` without a convert who
 ### R-HF-044 · What a probe of a dataset downloads
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007
 
-Status: **Not built** (package HFDS-2; the declarations HFDS-1).
+Status: **Not built** (package HFDS-2). HFDS-1 declared the twins of the probes in the descriptor; until HFDS-2 a probe of a dataset's
+info downloads what `huggingface.downloadFiles` names, as a model's does.
 
 The twins of R-HF-012's probes ([R-REPO-065](../repositories-and-proxy.md#r-repo-065--a-probe-starts-the-background-download-of-its-version),
 [Q-HF-141](#q-hf-141--a-probe-of-a-datasets-info-downloads-its-card-alone)):

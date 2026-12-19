@@ -17,7 +17,7 @@ import (
 // engine's 502 (R-HF-010, repositories-and-proxy.md R-REPO-078 rule 3). Unit tier, microseconds, no data.
 func TestR_HF_010_AnUpstreamRefusalIsReadAsTheHubsAnswer(t *testing.T) {
 	file := formats.Path{Path: FilePath("acme/tiny", keptCommit, "model.safetensors")}
-	info := formats.Path{Path: ModelInfoPath("acme/tiny")}
+	info := formats.Path{Path: InfoPath("acme/tiny")}
 	hub := func(code string) http.Header {
 		h := http.Header{}
 		switch code {
@@ -78,7 +78,7 @@ func TestR_HF_011_AFileOfACommitIsAddressedByItsDigest(t *testing.T) {
 	for p, want := range map[string]bool{
 		FilePath("acme/tiny", keptCommit, "model.safetensors"): true,
 		FilePath("gpt2", keptCommit, "onnx/model.onnx"):        true,
-		ModelInfoPath("acme/tiny"):                             false,
+		InfoPath("acme/tiny"):                                  false,
 		ListingPath("acme/tiny", keptCommit):                   false,
 		RefsPath("acme/tiny"):                                  false,
 		"models/acme/tiny/main/model.safetensors":              false,

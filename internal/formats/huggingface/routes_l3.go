@@ -43,6 +43,30 @@ const (
 	RouteCommitPage    = "huggingface.commit_page.get"
 )
 
+// The names of a dataset's twins of the routes of R-HF-021 (R-HF-042, Q-HF-140): "dataset" where a model route's name has "model" or
+// nothing. The shared routes (create_repo, delete_repo, the card's check) have none: their body names the type.
+const (
+	RouteDatasetPreupload     = "huggingface.dataset.preupload.post"
+	RouteDatasetCommit        = "huggingface.dataset.commit.post"
+	RouteDatasetBranchCreate  = "huggingface.dataset.branch.post"
+	RouteDatasetBranchDelete  = "huggingface.dataset.branch.delete"
+	RouteDatasetTagCreate     = "huggingface.dataset.tag.post"
+	RouteDatasetTagDelete     = "huggingface.dataset.tag.delete"
+	RouteDatasetLFSBatch      = "huggingface.dataset.lfs.batch.post"
+	RouteDatasetLFSObject     = "huggingface.dataset.lfs.object.put"
+	RouteDatasetLFSComplete   = "huggingface.dataset.lfs.object.post"
+	RouteDatasetLFSVerify     = "huggingface.dataset.lfs.verify.post"
+	RouteDatasetXetWriteToken = "huggingface.dataset.xet_write_token.get" //nolint:gosec // G101: the name of a route, not a credential
+	RouteDatasetXetWriteGet   = "huggingface.dataset.xet_write.get"
+	RouteDatasetXetWritePost  = "huggingface.dataset.xet_write.post"
+	RouteDatasetXetReadToken  = "huggingface.dataset.xet_read_token.get" //nolint:gosec // G101: the name of a route, not a credential
+	RouteDatasetXetRecon      = "huggingface.dataset.xet_reconstruction.get"
+	RouteDatasetXetReconV2    = "huggingface.dataset.xet_reconstruction_v2.get"
+	RouteDatasetXetXorb       = "huggingface.dataset.xet_xorb.get"
+	RouteDatasetPage          = "huggingface.dataset_page.get"
+	RouteDatasetCommitPage    = "huggingface.dataset_commit_page.get"
+)
+
 // The words of the paths of LFS and Xet.
 const (
 	gitSuffix     = ".git"

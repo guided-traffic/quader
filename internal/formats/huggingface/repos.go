@@ -159,7 +159,7 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 		if err != nil {
 			return err
 		}
-		if err := pw.DeleteItems(ctx, rq.RepoRef(), dirModels+"/"+id); err != nil {
+		if err := pw.DeleteItems(ctx, rq.RepoRef(), packageDir(id)); err != nil {
 			return err
 		}
 		empty, err := pw.Versions(ctx, pkg)

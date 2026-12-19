@@ -6051,7 +6051,7 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
   (`internal/api/bastionmark`, milliseconds).
 - **Read routes that take a body** are the format's declaration: the handshake's format table lists them per format as `readWithBody`
   (method and path pattern, below the wire). Today they are npm's bulk advisories and audits (`POST …/-/npm/v1/security/…`), Hugging
-  Face's `POST …/api/models/…/paths-info/{rev}` and the registry root's `POST /v2/_token`. A request that matches an entry is forwarded with its body (at most `bastion.main.max_forwarded_body`, a larger body
+  Face's `POST …/api/models/…/paths-info/{rev}` and `POST …/api/datasets/…/paths-info/{rev}`, and the registry root's `POST /v2/_token`. A request that matches an entry is forwarded with its body (at most `bastion.main.max_forwarded_body`, a larger body
   `413 payload_too_large`) and the caller's credential, and its answer is `pass`; an anonymous `POST /v2/_token` is answered by the Bastion
   (R-BAS-094). The miss limit is asked before a byte of the body is read. A body with `Content-Length` is streamed; a chunked one is held in
   memory, and a replica holds at most four times `max_forwarded_body` of such bodies together: above that, `503 busy` with `Retry-After`.

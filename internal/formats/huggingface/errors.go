@@ -104,7 +104,7 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// notFoundCode is the X-Error-Code of a 404 that names none: RepoNotFound when the request is one of a model's routes.
+// notFoundCode is the X-Error-Code of a 404 that names none: RepoNotFound when the request is one of a model's or a dataset's routes.
 func notFoundCode(f Format, r *http.Request) string {
 	if r == nil || r.URL == nil {
 		return codeEntryNotFound
@@ -152,14 +152,15 @@ func retryAfterSeconds(d time.Duration) string {
 // error by X-Error-Code alone, and a model the caller may not read answers the bytes of a model the upstream does not have. What was
 // missing goes to the log as the cause.
 
-// repoNotFound is the 404 of a model the remote cannot serve: a name that is no model ID, or one its upstream does not have.
-func repoNotFound(id string) error {
-	return errs.NotFoundBecause("there is no model "+quote(id), errs.WithHeader(headerErrorCode, codeRepoNotFound))
+// repoNotFound is the 404 of a model or a dataset the repository cannot serve: a name that is no package of the format, or one its
+// upstream does not have.
+func repoNotFound(pkg string) error {
+	return errs.NotFoundBecause("there is no "+strings.TrimPrefix(named(pkg), "the "), errs.WithHeader(headerErrorCode, codeRepoNotFound))
 }
 
-// revisionNotFound is the 404 of a branch or tag the model does not have.
-func revisionNotFound(id, rev string) error {
-	return errs.NotFoundBecause("the model "+quote(id)+" has no revision "+quote(rev), errs.WithHeader(headerErrorCode, codeRevisionNotFound))
+// revisionNotFound is the 404 of a branch or tag the model or the dataset does not have.
+func revisionNotFound(pkg, rev string) error {
+	return errs.NotFoundBecause(named(pkg)+" has no revision "+quote(rev), errs.WithHeader(headerErrorCode, codeRevisionNotFound))
 }
 
 // entryNotFound is the 404 of a path a known commit does not have, with the commit, which the client caches as the file's absence.

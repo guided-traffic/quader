@@ -187,7 +187,7 @@ func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewV
 // modelRefs reads the branches and tags of a model from the stored refs and model infos of the remote that holds the version, each name
 // once, at the commit its newest stored document names. A stored document that does not parse names nothing.
 func modelRefs(ctx context.Context, st Store, versionID int64, id string) ([]screenRef, error) {
-	docs, err := st.Documents(ctx, versionID, ModelInfoPath(id), namingDocument(id, false))
+	docs, err := st.Documents(ctx, versionID, InfoPath(id), namingDocument(id, false))
 	if err != nil {
 		return nil, unreadable(err)
 	}

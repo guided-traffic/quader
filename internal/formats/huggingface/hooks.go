@@ -40,7 +40,7 @@ func (Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent
 	if !ok || st == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
 	}
-	docs, err := st.RepoDocuments(ctx, tx, c.Repo.ID, ModelInfoPath(s.id), namingDocument(s.id, true))
+	docs, err := st.RepoDocuments(ctx, tx, c.Repo.ID, InfoPath(s.id), namingDocument(s.id, true))
 	if err != nil {
 		if err = unreadable(err); err != nil {
 			return err

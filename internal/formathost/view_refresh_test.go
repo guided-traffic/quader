@@ -196,7 +196,7 @@ func refreshFormats() []refreshFormat {
 		{
 			name: "Hugging Face: the model info and the refs, and the info at the commit", format: "huggingface",
 			rf: huggingface.New().Remote().(formats.ViewRefresher), pkg: "acme/tiny", version: hfCommit,
-			pages:        []string{huggingface.ModelInfoPath("acme/tiny") + "#", huggingface.RefsPath("acme/tiny") + "#"},
+			pages:        []string{huggingface.InfoPath("acme/tiny") + "#", huggingface.RefsPath("acme/tiny") + "#"},
 			versionPages: []string{huggingface.RevisionInfoPath("acme/tiny", hfCommit) + "#"},
 		},
 		{
@@ -363,13 +363,14 @@ func TestR_REPO_027_ARemoteThatDoesNotStoreItsDiscoveryDocumentRenewsNothing(t *
 }
 
 // R-REPO-027, Q-REPO-627: a name that is no package a remote of the format holds names no page: the Hugging Face remote serves models
-// only (formats/huggingface.md R-HF-008), and a Terraform provider without a hostname is a local repository's.
+// and datasets, no Space or Kernel (formats/huggingface.md R-HF-002, R-HF-040), and a Terraform provider without a hostname is a local
+// repository's.
 func TestR_REPO_027_ANameNoRemoteHoldsNamesNoPage(t *testing.T) {
 	for _, c := range []struct {
 		name, pkg string
 		rf        formats.ViewRefresher
 	}{
-		{name: "a Hugging Face dataset", pkg: "datasets/squad", rf: huggingface.New().Remote().(formats.ViewRefresher)},
+		{name: "a Hugging Face Kernel", pkg: "kernels/acme/flash", rf: huggingface.New().Remote().(formats.ViewRefresher)},
 		{name: "a Hugging Face Space", pkg: "spaces/acme", rf: huggingface.New().Remote().(formats.ViewRefresher)},
 		{name: "a Terraform provider of a local repository", pkg: "hashicorp/aws", rf: terraform.Format{}.Remote().(formats.ViewRefresher)},
 	} {

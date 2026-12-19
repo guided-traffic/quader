@@ -58,8 +58,8 @@ func catalogueFixture() *formattest.CatalogueFixture {
 			},
 		},
 		Documents: map[string][]byte{
-			ModelInfoPath(catalogueModel): recorded("model-info.json"),
-			RefsPath(catalogueModel):      recorded("refs.json"),
+			InfoPath(catalogueModel): recorded("model-info.json"),
+			RefsPath(catalogueModel): recorded("refs.json"),
 		},
 		Search: "tiny-random-gpt2", Package: catalogueModel, Absent: "acme/absent", Limit: 2,
 		Readme: "# Stable Diffusion v1-4 Model Card",

@@ -50,7 +50,7 @@ func (gatedUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Re
 
 func (gatedUpstream) Document(_ context.Context, path, _ string) ([]byte, bool, error) {
 	switch path {
-	case ModelInfoPath("acme/tiny"), ModelInfoPath("Acme/Tiny"):
+	case InfoPath("acme/tiny"), InfoPath("Acme/Tiny"):
 		return modelInfoDoc("Acme/Tiny", keptCommit), true, nil
 	case RefsPath("Acme/Tiny"):
 		return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream answered 401 to the document.",

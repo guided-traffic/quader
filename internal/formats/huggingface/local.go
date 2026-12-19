@@ -520,10 +520,10 @@ func localListing(ctx context.Context, rq *formats.Request, st Store, id string,
 	return l, nil
 }
 
-// localInfo is the model info of a local commit (R-HF-020).
+// localInfo is the model or dataset info of a local commit (R-HF-020, R-HF-045): a dataset's has no modelId.
 type localInfo struct {
 	ID           string         `json:"id"`
-	ModelID      string         `json:"modelId"`
+	ModelID      string         `json:"modelId,omitempty"`
 	Author       string         `json:"author"`
 	SHA          string         `json:"sha"`
 	LastModified string         `json:"lastModified"`
@@ -544,12 +544,18 @@ type localSibling struct {
 // hubTimeOf is a time as the Hub writes it.
 func hubTimeOf(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
-// localModelInfo renders the model info of a local commit: the model's author is its first segment, its file names the commit's
-// listing, private whether a caller without a credential may not read the repository the client addressed.
-func localModelInfo(id string, lc rows.LocalCommit, l *Listing, private bool) ([]byte, error) {
-	author, _, _ := strings.Cut(id, "/")
+// localModelInfo renders the info of a local commit of a model or a dataset: its id the ID without the type's prefix, its author the
+// ID's first segment, its file names the commit's listing, private whether a caller without a credential may not read the repository the
+// client addressed.
+func localModelInfo(pkg string, lc rows.LocalCommit, l *Listing, private bool) ([]byte, error) {
+	n := nameOf(pkg)
+	author, _, _ := strings.Cut(n.id, "/")
+	modelID := n.id
+	if n.typ == typeDataset {
+		modelID = ""
+	}
 	info := localInfo{
-		ID: id, ModelID: id, Author: author, SHA: lc.Commit, LastModified: hubTimeOf(lc.CreatedAt), CreatedAt: hubTimeOf(lc.ModelCreatedAt),
+		ID: n.id, ModelID: modelID, Author: author, SHA: lc.Commit, LastModified: hubTimeOf(lc.CreatedAt), CreatedAt: hubTimeOf(lc.ModelCreatedAt),
 		Private: private, Tags: []string{}, Siblings: make([]localSibling, 0, len(l.Entries)),
 	}
 	for _, e := range l.Entries {

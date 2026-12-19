@@ -78,14 +78,14 @@ func (f Format) xetThreshold(h formats.Host) int64 {
 
 // writeXetSignals adds Quader's two Xet signals to the header of a file larger than the threshold (R-HF-033): its SHA-256 as X-Xet-Hash and
 // the token route of its commit as Link rel="xet-auth". A file at or below the threshold gets neither (R-HF-008), and so does a file in
-// git, which names no SHA-256 (Q-HF-97), and a file of a remote that passes files through, which keeps no copy for Xet to read: its
-// client downloads it over HTTP (Q-HF-134).
+// git, which names no SHA-256 (Q-HF-97), a file of a remote that passes files through, which keeps no copy for Xet to read: its
+// client downloads it over HTTP (Q-HF-134), and a file of a dataset, whose Xet reads answer 404 until they are built (Q-HF-88).
 func (f Format) writeXetSignals(rq *formats.Request, h http.Header, id, commit string, e Entry) {
-	if e.LFS == nil || e.FileSize() <= f.xetThreshold(rq.Host) || passesThrough(rq) {
+	if e.LFS == nil || e.FileSize() <= f.xetThreshold(rq.Host) || passesThrough(rq) || nameOf(id).typ == typeDataset {
 		return
 	}
 	h.Set(headerXetHash, e.LFS.OID)
-	h.Set("Link", "<"+repoURL(rq)+escapePath(apiModels+"/"+id+"/"+opXetReadToken+"/"+commit)+`>; rel="xet-auth"`)
+	h.Set("Link", "<"+repoURL(rq)+escapePath(InfoPath(id)+"/"+opXetReadToken+"/"+commit)+`>; rel="xet-auth"`)
 }
 
 // remoteEntryHeaders adds the headers of a remote's file's listing entry to its GET's 200 (Q-HF-132), read from the commit's listing as
@@ -132,7 +132,7 @@ type xetTokenAnswer struct {
 // hf_xet reads and the headers that huggingface_hub reads, with the casUrl of the commit the revision resolves to.
 func (f Format) xetReadToken(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id, rev := rq.Params.Get(paramModel), rq.Params.Get(paramRev)
-	if err := authorize(ctx, rq, id, "", ModelInfoPath(id), rules.KindDocument); err != nil {
+	if err := authorize(ctx, rq, id, "", InfoPath(id), rules.KindDocument); err != nil {
 		return err
 	}
 	var commit string
@@ -162,7 +162,7 @@ func (f Format) xetReadToken(ctx context.Context, rq *formats.Request, w http.Re
 // xetNoV2 is GET {casUrl}/v2/reconstructions/{id} (R-HF-034): 501 once the caller may read the model, on which hf_xet asks v1.
 func (f Format) xetNoV2(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
 	id := rq.Params.Get(paramModel)
-	if err := authorize(ctx, rq, id, "", ModelInfoPath(id), rules.KindDocument); err != nil {
+	if err := authorize(ctx, rq, id, "", InfoPath(id), rules.KindDocument); err != nil {
 		return err
 	}
 	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "Quader answers reconstructions by v1.")
@@ -182,7 +182,7 @@ type xetFile struct {
 // (R-AUTHZ-016); a remote's file above the repository's limit is refused as its HEAD is (R-HF-011).
 func xetFileOf(ctx context.Context, rq *formats.Request) (xetFile, error) {
 	id, commit, sum := rq.Params.Get(paramModel), rq.Params.Get(paramRev), rq.Params.Get(paramXetHash)
-	if err := authorize(ctx, rq, id, commit, ModelInfoPath(id), rules.KindDocument); err != nil {
+	if err := authorize(ctx, rq, id, commit, InfoPath(id), rules.KindDocument); err != nil {
 		return xetFile{}, err
 	}
 	var (

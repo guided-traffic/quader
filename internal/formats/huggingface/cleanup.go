@@ -25,7 +25,7 @@ func (Format) CleanupProtected(ctx context.Context, ports formats.DataPorts, rep
 	}
 	var models []string
 	for _, p := range pkgs {
-		if ValidID(p) {
+		if ValidPackage(p) {
 			models = append(models, p)
 		}
 	}
@@ -42,7 +42,7 @@ func (Format) CleanupProtected(ctx context.Context, ports formats.DataPorts, rep
 	rqs := make([]rows.RefsQuery, len(models))
 	naming := make(map[string]func(p, variant string) bool, len(models))
 	for i, m := range models {
-		rqs[i] = rows.RefsQuery{Model: m, Info: ModelInfoPath(m), Refs: RefsPath(m), Revisions: RevisionInfoPath(m, "")}
+		rqs[i] = rows.RefsQuery{Model: m, Info: InfoPath(m), Refs: RefsPath(m), Revisions: RevisionInfoPath(m, "")}
 		naming[m] = namingDocument(m, false)
 	}
 	docs, err := st.RefDocuments(ctx, repo.ID, rqs, func(model, p, variant string) bool { return naming[model](p, variant) })

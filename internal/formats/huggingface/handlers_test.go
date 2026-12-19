@@ -2,13 +2,17 @@ package huggingface
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 )
 
 // TestR_HF_009_WhoamiNamesTheCaller: whoami-v2 names a signed-in caller as a user, so that hf auth login accepts a Quader token, and
@@ -147,7 +152,7 @@ func TestR_HF_004_TheModelInfoCarriesNoXetHash(t *testing.T) {
 // milliseconds, documents of a few hundred bytes.
 func TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks(t *testing.T) {
 	m := upstream()
-	m.Docs[ModelInfoPath(testModel)] = modelInfoDoc(testModel, keptCommit)
+	m.Docs[InfoPath(testModel)] = modelInfoDoc(testModel, keptCommit)
 	h := remoteHost(m, formattest.HostOptions{})
 	for _, rq := range []struct{ method, path string }{
 		{http.MethodGet, "api/models/" + testModel},
@@ -410,4 +415,299 @@ func mustURL(t *testing.T, s string) *url.URL {
 		t.Fatal(err)
 	}
 	return u
+}
+
+// TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs: a dataset's package is datasets/ and an ID of R-HF-002's grammar, one or two
+// segments; no model ID begins with datasets/ (nor with kernels/ or buckets/), so a dataset and a model of one ID are two packages with
+// paths of their own; each canonical path of R-HF-041 is read back as the dataset's and from its request, the upstream's URL of each is
+// the Hub's for a dataset, a screen renews the dataset's documents and a cleanup rule keeps the commits its refs name, not the model's
+// (R-HF-041, R-HF-042). Unit tier, about a millisecond; documents of a few hundred bytes.
+func TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs(t *testing.T) {
+	for pkg, want := range map[string]bool{
+		testDataset: true, "datasets/imdb": true, testModel: true, "gpt2": true,
+		"datasets": false, "datasets/": false, "datasets/a/b/c": false, "datasets/datasets/x": false, "datasets/api/x": false,
+		"datasets/a/resolve": false, "datasets/a/b.git": false, "kernels/x": false, "buckets/x": false, "spaces/x": false,
+	} {
+		if ValidPackage(pkg) != want {
+			t.Errorf("ValidPackage(%q) = %v", pkg, !want)
+		}
+		if got, ok := (names{}).Normalize(pkg); ok != want || got != pkg {
+			t.Errorf("Normalize(%q) = %q %v", pkg, got, ok)
+		}
+	}
+	if ValidID(testDataset) || ValidID("datasets/x") {
+		t.Error("a dataset's package name is taken as a model ID")
+	}
+	if FilePath(testModel, keptCommit, "a") == FilePath(testDataset, keptCommit, "a") || InfoPath(testModel) == InfoPath(testDataset) {
+		t.Error("a model and a dataset of one ID share a path")
+	}
+
+	conv := "refs/convert/parquet"
+	for _, tc := range []struct {
+		path, request, upstream string
+		kind                    int
+		rev, commit, file       string
+	}{
+		{
+			FilePath(testDataset, keptCommit, "data/train.parquet"), testDataset + "/resolve/" + keptCommit + "/data/train.parquet",
+			"datasets/acme/tiny/resolve/" + keptCommit + "/data/train.parquet", kindFile, "", keptCommit, "data/train.parquet",
+		},
+		{
+			FilePath("datasets/imdb", keptCommit, "a.csv"), "datasets/imdb/resolve/" + keptCommit + "/a.csv",
+			"datasets/imdb/resolve/" + keptCommit + "/a.csv", kindFile, "", keptCommit, "a.csv",
+		},
+		{InfoPath(testDataset), "api/datasets/acme/tiny", "api/datasets/acme/tiny", kindModelInfo, "", "", ""},
+		{
+			RevisionInfoPath(testDataset, conv), "api/datasets/acme/tiny/revision/refs%2Fconvert%2Fparquet",
+			"api/datasets/acme/tiny/revision/refs%2Fconvert%2Fparquet", kindRevisionInfo, conv, "", "",
+		},
+		{
+			RevisionInfoPath(testDataset, keptCommit), "api/datasets/acme/tiny/revision/" + keptCommit,
+			"api/datasets/acme/tiny/revision/" + keptCommit, kindRevisionInfo, keptCommit, keptCommit, "",
+		},
+		{
+			ListingPath(testDataset, keptCommit), "api/datasets/acme/tiny/tree/" + keptCommit,
+			"api/datasets/acme/tiny/tree/" + keptCommit + "?recursive=true", kindListing, "", keptCommit, "",
+		},
+		{RefsPath(testDataset), "api/datasets/acme/tiny/refs", "api/datasets/acme/tiny/refs", kindRefs, "", "", ""},
+	} {
+		s, ok := parseStored(tc.path)
+		if !ok || s.id != testDataset && s.id != "datasets/imdb" || s.kind != tc.kind || s.rev != tc.rev || s.commit != tc.commit || s.file != tc.file {
+			t.Errorf("parseStored(%q) = %+v %v", tc.path, s, ok)
+		}
+		if got, ok := canonicalOf(tc.request); tc.kind != kindRevisionInfo || tc.rev == conv {
+			if tc.kind == kindFile || tc.kind == kindListing || tc.kind == kindRevisionInfo || tc.kind == kindModelInfo || tc.kind == kindRefs {
+				if !ok || got != tc.path {
+					t.Errorf("the request %s stands for %q %v, want %s", tc.request, got, ok, tc.path)
+				}
+			}
+		}
+		u, err := upstreamURL(mustURL(t, hubURL), formats.Path{Path: tc.path}, pageVariant(""))
+		if err != nil || u.String() != hubURL+tc.upstream {
+			t.Errorf("the upstream's URL of %s: %v %v, want %s", tc.path, u, err, hubURL+tc.upstream)
+		}
+	}
+	if u, err := upstreamURL(mustURL(t, hubURL), formats.Path{Path: FilePath(testModel, keptCommit, "config.json")}, ""); err != nil ||
+		u.String() != hubURL+"acme/tiny/resolve/"+keptCommit+"/config.json" {
+		t.Errorf("a model's file: %v %v", u, err)
+	}
+	for p, want := range map[string]string{
+		testDataset + "/" + keptCommit + "/data/": testDataset, "datasets/acme/tiny/": testDataset, "datasets/imdb/": "datasets/imdb",
+		"models/acme/tiny/": testModel, "datasets/": "", "datasets/api/x/": "",
+	} {
+		if got := (Format{}).Classify(formats.Path{Path: p, Folder: true}); got.Package != want {
+			t.Errorf("the folder %s belongs to %q, want %q", p, got.Package, want)
+		}
+	}
+	if p, ok := (Format{}).PackageDocumentPath(testDataset); !ok || p.Path != "api/datasets/acme/tiny" {
+		t.Errorf("the package document of a dataset: %v %v", p, ok)
+	}
+
+	pages := (remoteAdapter{}).ViewPages(testDataset, keptCommit)
+	if len(pages) != 3 || pages[0].Path.Path != InfoPath(testDataset) || pages[1].Path.Path != RefsPath(testDataset) ||
+		pages[2].Path.Path != RevisionInfoPath(testDataset, keptCommit) {
+		t.Errorf("a dataset's screen renews %v", pages)
+	}
+	st := &memStore{docs: []rows.Document{
+		{Path: RefsPath(testDataset), ValidatedAt: time.Now(), Body: refsDocOf(refusedCommit, keptCommit)},
+		{Path: RefsPath(testModel), ValidatedAt: time.Now(), Body: refsDocOf(otherCommit, otherCommit)},
+	}}
+	prot, err := New().CleanupProtected(context.Background(), portsOf{st}, formats.RepoRef{ID: 4, Class: formats.Remote}, []string{testDataset})
+	if err != nil || len(prot[testDataset]) != 2 || prot[testDataset][keptCommit] == nil || prot[testDataset][refusedCommit] == nil {
+		t.Errorf("a cleanup rule keeps of the dataset %v %v", prot, err)
+	}
+}
+
+// datasetTwinName is a model route's twin's name by R-HF-042's rule: "dataset" where the model route's name has "model" or nothing.
+func datasetTwinName(model string) string {
+	switch rest := strings.TrimPrefix(model, "huggingface."); {
+	case strings.HasPrefix(rest, "model."), strings.HasPrefix(rest, "model_"):
+		return "huggingface.dataset" + strings.TrimPrefix(rest, "model")
+	case strings.HasSuffix(rest, "_page.get"):
+		return "huggingface.dataset_" + rest
+	default:
+		return "huggingface.dataset." + rest
+	}
+}
+
+// TestR_HF_042_EveryModelRouteHasADatasetTwin: every route that names a model has one dataset twin, named by R-HF-042's rule, of its
+// method, kind, action, classes and grants; the shared routes have none. Each twin's example matches the twin and no model route, and
+// with the type's prefix taken out it is an example of the model route, so a dataset's path reads as the model's does (R-HF-042,
+// Q-HF-140). Unit tier, about a millisecond, no data.
+func TestR_HF_042_EveryModelRouteHasADatasetTwin(t *testing.T) {
+	routes := (Format{}).Routes()
+	byName := map[string]formats.Route{}
+	for _, r := range routes {
+		byName[r.Name] = r
+	}
+	twins := 0
+	for _, m := range routes {
+		if strings.HasPrefix(m.Name, "huggingface.dataset") {
+			continue
+		}
+		d, ok := byName[datasetTwinName(m.Name)]
+		if m.PackageParam == "" {
+			if ok {
+				t.Errorf("the shared route %s has a twin %s", m.Name, d.Name)
+			}
+			continue
+		}
+		if !ok {
+			t.Errorf("the route %s has no twin %s", m.Name, datasetTwinName(m.Name))
+			continue
+		}
+		twins++
+		if d.Method != m.Method || d.Kind != m.Kind || d.Action != m.Action || !slices.Equal(d.Classes, m.Classes) || d.PackageParam != m.PackageParam ||
+			d.UploadGrant != m.UploadGrant || d.XetToken != m.XetToken || d.DownloadGrant != m.DownloadGrant || d.RegistryTokenGrant != m.RegistryTokenGrant ||
+			d.DownloadGrantTTL != m.DownloadGrantTTL || d.HubTokenSpelling != m.HubTokenSpelling {
+			t.Errorf("the twin %s differs from %s: %+v", d.Name, m.Name, d)
+		}
+		for _, ex := range d.Examples {
+			r, params, err := (Format{}).Match(d.Method, ex)
+			if err != nil || r.Name != d.Name || !strings.HasPrefix(params.Get(paramModel), datasetPrefix) {
+				t.Errorf("%s %s matches %v %v %v, want %s of a dataset", d.Method, ex, r, params, err, d.Name)
+				continue
+			}
+			model := strings.Replace(strings.Replace(ex, apiDatasets+"/", apiModels+"/", 1), datasetPrefix, "", 1)
+			if r, mp, err := (Format{}).Match(m.Method, model); err != nil || r.Name != m.Name || datasetPrefix+mp.Get(paramModel) != params.Get(paramModel) {
+				t.Errorf("%s with the type's prefix taken out, %s, matches %v %v %v, want %s", ex, model, r, mp, err, m.Name)
+			}
+		}
+	}
+	if twins != 25 {
+		t.Errorf("%d twins, R-HF-042 names 25", twins)
+	}
+}
+
+// TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins: over a remote of a Hub that holds a model and a dataset of one ID, the dataset's info,
+// tree, paths-info, refs and files answer from the dataset's documents, a file the dataset lacks and the model holds answers 404
+// EntryNotFound with the commit, and the model's routes still answer the model's; a HEAD of a file is a probe of the dataset's file and
+// its card; the paths a dataset's API does not offer answer 404 EntryNotFound, a dataset the upstream lacks
+// RepoNotFound, a revision RevisionNotFound; a dataset's write answers 405 on a remote, its Xet reads 404 EntryNotFound and a file above
+// the threshold names no Xet signal; its pages redirect to its page; a gated dataset's refusal names the dataset (R-HF-010, R-HF-042).
+// Unit tier, milliseconds; the fixture's files of a few dozen bytes.
+func TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins(t *testing.T) {
+	ctx := context.Background()
+	m := upstream()
+	f := New()
+	h := remoteHostOf(f, m, formattest.HostOptions{})
+	bind(h)
+	bindThreshold(f, h, 1)
+	serve := func(method, path, body string) *formattest.Response {
+		t.Helper()
+		var rd io.Reader
+		if body != "" {
+			rd = strings.NewReader(body)
+		}
+		resp, err := h.Serve(ctx, method, path, rd, false, func(r *http.Request) {
+			if body != "" {
+				r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	api := "api/datasets/" + testModel
+
+	resp := serve(http.MethodGet, api, "")
+	var info struct {
+		ID, SHA string
+		Tags    []string
+	}
+	if resp.Code != http.StatusOK || json.Unmarshal(resp.Body.Bytes(), &info) != nil || info.ID != testModel || info.SHA != refusedCommit ||
+		resp.Header().Get(headerRepoCommit) != refusedCommit || strings.Contains(resp.Body.String(), "xetHash") || len(info.Tags) != 1 {
+		t.Errorf("the dataset info: %d %s %v", resp.Code, resp.Body.String(), resp.Header())
+	}
+	resp = serve(http.MethodGet, api+"/tree/v1.0/data", "")
+	var tree []Entry
+	if resp.Code != http.StatusOK || json.Unmarshal(resp.Body.Bytes(), &tree) != nil || len(tree) != 2 || tree[0].Path != "data/train.csv" {
+		t.Errorf("the dataset's tree: %d %s", resp.Code, resp.Body.String())
+	}
+	resp = serve(http.MethodPost, api+"/paths-info/main", "paths=data/train.parquet&paths=config.json")
+	if resp.Code != http.StatusOK || json.Unmarshal(resp.Body.Bytes(), &tree) != nil || len(tree) != 1 || tree[0].LFS == nil {
+		t.Errorf("the dataset's paths-info: %d %s", resp.Code, resp.Body.String())
+	}
+	if resp := serve(http.MethodGet, api+"/refs", ""); resp.Code != http.StatusOK || !strings.Contains(resp.Body.String(), keptCommit) {
+		t.Errorf("the dataset's refs: %d %s", resp.Code, resp.Body.String())
+	}
+
+	file := testDataset + "/resolve/" + keptCommit + "/"
+	before := len(m.ProbesSeen())
+	resp = serve(http.MethodHead, file+"data/train.parquet", "")
+	parquet := datasetFiles(keptCommit)[2].data
+	sum := sha256.Sum256(parquet)
+	if resp.Code != http.StatusOK || resp.Header().Get("ETag") != `"`+hex.EncodeToString(sum[:])+`"` || resp.Header().Get(headerRepoCommit) != keptCommit ||
+		resp.Header().Get(headerXetHash) != "" || resp.Header().Get("Link") != "" {
+		t.Errorf("HEAD of a dataset's file above the threshold: %d %v", resp.Code, resp.Header())
+	}
+	want := formats.Probe{Name: testDataset, Version: keptCommit, Files: []formats.Path{
+		{Path: FilePath(testDataset, keptCommit, "data/train.parquet")}, {Path: FilePath(testDataset, keptCommit, CardFile)},
+	}}
+	if p := m.ProbesSeen(); len(p) != before+1 || !reflect.DeepEqual(p[before], want) {
+		t.Errorf("the HEAD's probe: %+v, want %+v", p[before:], want)
+	}
+	if resp := serve(http.MethodGet, file+"data/train.csv", ""); resp.Code != http.StatusOK || resp.Body.String() != string(datasetFiles(keptCommit)[1].data) {
+		t.Errorf("GET of a dataset's file: %d %q", resp.Code, resp.Body.String())
+	}
+	for p, code := range map[string]string{
+		file + "config.json": codeEntryNotFound, // the model's file, not the dataset's
+		testModel + "/resolve/" + keptCommit + "/data/train.csv": codeEntryNotFound, // the dataset's file, not the model's
+		"api/datasets/acme/nope":                                 codeRepoNotFound,
+		"api/datasets/acme/nope/revision/main":                   codeRepoNotFound,
+		"datasets/acme/nope/resolve/main/README.md":              codeRepoNotFound,
+		api + "/revision/nope":                                   codeRevisionNotFound,
+		"datasets/acme/tiny/resolve/nope/README.md":              codeRevisionNotFound,
+		api + "/xet-read-token/main":                             codeEntryNotFound,
+		xetReadPath + "/" + testDataset + "/" + keptCommit + "/v1/reconstructions/" + hex.EncodeToString(sum[:]): codeEntryNotFound,
+	} {
+		resp := serve(http.MethodGet, p, "")
+		if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != code {
+			t.Errorf("GET %s: %d %q, want 404 %s: %s", p, resp.Code, resp.Header().Get(headerErrorCode), code, resp.Body.String())
+		}
+		if code == codeEntryNotFound && strings.Contains(p, "/resolve/"+keptCommit) && resp.Header().Get(headerRepoCommit) != keptCommit {
+			t.Errorf("GET %s names no commit: %v", p, resp.Header())
+		}
+	}
+	// What the Hub has and Quader does not offer matches no route, so its 404 is EntryNotFound: the Hub's list and search of datasets,
+	// the dataset viewer's info and parquet, a dataset's commits, settings and copies, and the Hub's other repository types.
+	for _, p := range []string{
+		"api/datasets", "info", "parquet", api + "/commits/main", api + "/settings", api + "/lfs-files/duplicate",
+		"spaces/acme/tiny/resolve/main/app.py", "kernels/tiny/resolve/main/x", "buckets/tiny/resolve/main/x",
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			if r, _, err := (Format{}).Match(method, p); err == nil {
+				t.Errorf("%s %s matches %s", method, p, r.Name)
+			}
+		}
+		w := httptest.NewRecorder()
+		Format{}.WriteError(w, httptest.NewRequest(http.MethodGet, "/api/huggingface/ml/hf/"+p, nil), errs.NotFoundBecause("no route"))
+		if w.Code != http.StatusNotFound || w.Header().Get(headerErrorCode) != codeEntryNotFound {
+			t.Errorf("the 404 of %s: %d %v", p, w.Code, w.Header())
+		}
+	}
+	// The dispatcher answers a route that does not serve the class remote 405 (Route.ServesClass); the kit's host serves it.
+	if r, _, err := (Format{}).Match(http.MethodPost, api+"/commit/main"); err != nil || r.Name != RouteDatasetCommit || r.ServesClass(formats.Remote) {
+		t.Errorf("a dataset's commit serves the class remote: %v %v", r, err)
+	}
+	if resp := serve(http.MethodGet, testModel+"/resolve/"+keptCommit+"/config.json", ""); resp.Code != http.StatusOK {
+		t.Errorf("the model beside the dataset: %d %s", resp.Code, resp.Body.String())
+	}
+
+	page := formattest.DefaultBaseURL + "/ui/projects/" + h.Ref().Name.Project + "/packages/huggingface/datasets/acme/tiny"
+	for p, want := range map[string]string{testDataset: page, testDataset + "/commit/" + keptCommit: page + "@" + keptCommit} {
+		if resp := serve(http.MethodGet, p, ""); resp.Code != http.StatusFound || resp.Header().Get("Location") != want {
+			t.Errorf("%s: %d to %q, want 302 to %s", p, resp.Code, resp.Header().Get("Location"), want)
+		}
+	}
+
+	gated := http.Header{}
+	gated.Set(headerErrorCode, codeGatedRepo)
+	for pkg, what := range map[string]string{testDataset: `the dataset "acme/tiny"`, testModel: `the model "acme/tiny"`} {
+		got := remoteAdapter{}.ReadRefusal(formats.Path{Path: FilePath(pkg, keptCommit, "a")}, http.StatusUnauthorized, gated)
+		if got.Err == nil || !strings.Contains(got.Err.Error(), what) {
+			t.Errorf("the gated refusal of %s: %v, want it to name %s", pkg, got.Err, what)
+		}
+	}
 }

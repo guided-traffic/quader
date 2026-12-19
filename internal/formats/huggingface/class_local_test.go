@@ -127,11 +127,12 @@ func TestR_HF_020_LocalReadsAnswerFromTheCommitRows(t *testing.T) {
 }
 
 // TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual: every write route of R-HF-021 serves the classes local and virtual (R-HF-035),
-// so the dispatcher answers it 405 on a remote; on a local repository every write is built, none answers 501, and every write answers
-// 400 with create_pr; git's smart HTTP and other paths below a model's .git match no route (R-HF-021). Unit tier, milliseconds, no data.
+// so the dispatcher answers it 405 on a remote; on a local repository every write of a model is built, none answers 501, every write of a
+// dataset answers 501 until a local repository takes datasets (R-HF-042, Q-HF-88), and every write answers 400 with create_pr; git's
+// smart HTTP and other paths below a model's .git match no route (R-HF-021). Unit tier, milliseconds, no data.
 func TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual(t *testing.T) {
 	h := localHost(t)
-	writes, notBuilt := 0, 0
+	writes, notBuilt, datasetWrites := 0, 0, 0
 	for _, rt := range (Format{}).Routes() {
 		write := rt.Kind == formats.Upload || rt.Kind == formats.Delete || rt.Kind == formats.Admin
 		if write != slices.Equal(rt.Classes, []formats.Class{formats.Local, formats.Virtual}) {
@@ -140,14 +141,25 @@ func TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual(t *testing.T) {
 		if !write {
 			continue
 		}
-		writes++
 		resp := get(t, h, rt.Method, rt.Examples[0]+"?create_pr=1")
 		if resp.Code != http.StatusBadRequest {
 			t.Errorf("%s %s?create_pr=1: %d, want 400", rt.Method, rt.Examples[0], resp.Code)
 		}
-		if resp := get(t, h, rt.Method, rt.Examples[0]); resp.Code == http.StatusNotImplemented {
+		resp = get(t, h, rt.Method, rt.Examples[0])
+		if strings.HasPrefix(rt.Name, "huggingface.dataset.") {
+			datasetWrites++
+			if resp.Code != http.StatusNotImplemented {
+				t.Errorf("%s %s: %d, want 501 until a local repository takes datasets", rt.Method, rt.Examples[0], resp.Code)
+			}
+			continue
+		}
+		writes++
+		if resp.Code == http.StatusNotImplemented {
 			notBuilt++
 		}
+	}
+	if datasetWrites != 13 {
+		t.Errorf("%d write routes of a dataset, R-HF-042 has 13", datasetWrites)
 	}
 	if writes != 16 || notBuilt != 0 {
 		t.Errorf("%d write routes of which %d answer 501, R-HF-021 has 16 and every one is built", writes, notBuilt)

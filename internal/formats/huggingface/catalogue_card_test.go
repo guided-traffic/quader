@@ -33,7 +33,7 @@ func (u *cardUpstream) Get(_ context.Context, target *url.URL, _ string, _ int64
 func (u *cardUpstream) Document(_ context.Context, path, _ string) ([]byte, bool, error) {
 	u.asked = append(u.asked, path)
 	switch path {
-	case ModelInfoPath(testModel):
+	case InfoPath(testModel):
 		return modelInfoDoc(testModel, refusedCommit), true, nil
 	case RevisionInfoPath(testModel, "v1.0"):
 		return modelInfoDoc(testModel, keptCommit), true, nil
@@ -57,7 +57,7 @@ func TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit(t *testi
 		version string
 		asked   []string
 	}{
-		{"", []string{ModelInfoPath(testModel), at(refusedCommit)}},
+		{"", []string{InfoPath(testModel), at(refusedCommit)}},
 		{"v1.0", []string{RevisionInfoPath(testModel, "v1.0"), at(keptCommit)}},
 		{keptCommit, []string{at(keptCommit)}},
 	} {

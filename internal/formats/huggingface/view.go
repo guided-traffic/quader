@@ -92,7 +92,7 @@ func (Format) ViewLatest(ctx context.Context, ports formats.DataPorts, vs []form
 	qs := make([]rows.LatestQuery, len(vs))
 	for i, v := range vs {
 		qs[i] = rows.LatestQuery{
-			VersionID: int64(v.ID), Info: ModelInfoPath(v.Package), Refs: RefsPath(v.Package), Main: RevisionInfoPath(v.Package, defaultBranch),
+			VersionID: int64(v.ID), Info: InfoPath(v.Package), Refs: RefsPath(v.Package), Main: RevisionInfoPath(v.Package, defaultBranch),
 		}
 	}
 	facts, err := st.LatestFacts(ctx, qs)
