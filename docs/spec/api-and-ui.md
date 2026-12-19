@@ -1843,6 +1843,14 @@ remain as their owners define them.)
   holds the version longest, and a list entry the one of its `publishedAt`'s row. Built: `arrivalOf` and `holderEntries` of
   [view/service.go](../../internal/packages/view/service.go), unit `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`, integration
   `TestR_API_029_AVersionCopiedOrMovedBetweenLocalRepositoriesReadsCopied` (area `packages`).
+- The details describe the oldest copy (row) of the version the caller may read. Where that copy has no README the caller may read, the
+  README and what the format reads from it (a model card's licence, base models and task) come from the oldest other copy of the same
+  content whose wiki the caller may read; the README answer reads that copy and resolves its images against its files. A format names a
+  copy's content (`ViewData.ContentKey`: a Hugging Face commit); one whose copies of a version may differ names none and shows the
+  described copy's README alone ([Q-UI-2411](#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content)). Built:
+  `readmeCopy`, `firstWithReadme` and `fillFromCopy` of [view/service.go](../../internal/packages/view/service.go), unit
+  `TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent`, integration `TestR_HF_043_ARemoteServesTheHubsDatasets` (its subtest
+  R-HF-044).
 - The `versions` list entries hold `version`, `prerelease`, `publishedAt`, `arrivedBy`, `sizeBytes`, `sizePartial` (R-API-080), `repositories`
   (the qualified names `<projectKey>/<repoKey>` of the repositories the caller may read), `downloadCount` and `lastDownloadedAt`
   (R-API-065); with `include=digest` also
@@ -1971,7 +1979,7 @@ remain as their owners define them.)
   `contentType` is `text/html` for a README that is an upstream's HTML (an Ansible role's, [ansible.md](formats/ansible.md) R-ANS-056,
   ADR-285), sanitized by the same policy and not rendered; `text/plain` for a README in a markup Quader does not render (a PyPI
   description of reStructuredText or plain text, [pypi.md](formats/pypi.md) Q-PYPI-36), its text escaped in one `pre`; 404 when the version has none, with the answer of a version that is not visible, and the same 404 when the caller may read
-  the version but not the wiki of the repository that holds it: the README is wiki content (R-AUTHZ-034). Rendering and sanitizing follow R-UI-008; README extraction (npm:
+  the version but not the wiki of a repository whose copy holds the README: the README is wiki content (R-AUTHZ-034). Rendering and sanitizing follow R-UI-008; README extraction (npm:
   the tarball's first top-level README, stored at publish and read from the cached tarball for a version a remote cached,
   [R-NPM-051](formats/npm.md#r-npm-051--the-readme-of-a-version-is-read-from-its-tarball-when-it-is-not-stored); NuGet: the `<readme>` file
   read out of the package) is owned by the format pages.
@@ -44533,6 +44541,33 @@ refuse were checked against the code:
 | (b) The stored path always, as a row of the explanation | Nothing hidden | A line that repeats the path asked on most formats |
 
 **Choice:** (a). **Applied in the spec:** R-UI-022, R-UI-216.
+
+### Q-UI-2411 · A version page reads the README from another copy of the same content
+
+Status: **Decided by the development agent on 2026-12-19** (package CARD-COPY) — selected from the options below; it stands until the
+owner objects. Built: `readmeCopy`, `firstWithReadme` and `fillFromCopy` of [view/service.go](../../internal/packages/view/service.go),
+`ViewData.ContentKey` of [formats/view.go](../../internal/formats/view.go), `contentKey` of
+[screens.go](../../internal/formats/huggingface/screens.go). Tests: `TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent`,
+`TestR_HF_018_AStoredCommitsReadmeIsItsCard` (unit), `TestR_HF_043_ARemoteServesTheHubsDatasets` (integration, its subtest R-HF-044).
+
+Context: a version page is one across repositories and describes the oldest copy the reader may read. Two remotes held one commit of a
+dataset, the older without its card (it stored a data file, without downloads on probes), the newer with it (its probe stored the card
+alone, [formats/huggingface.md](formats/huggingface.md) R-HF-044): the page answered `hasReadme: false`, no licence, and the README `404`.
+The same held for a model's commit in a remote and a local repository, two remotes, or a virtual's members.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The view reads the README, and what the format reads from it, from the oldest other copy that names the same content (`ViewData.ContentKey`) and whose wiki the reader may read, where the described copy has none; the rest of the page stays the described copy's (chosen) | One rule for every format; a copy of other content (a local npm package and the public one of its name) never lends its README; one more read only when the described copy lacks one | One field more in the format contract |
+| (b) The format reads the card from any repository that holds the commit | No contract change | The format does not know which repositories the reader may read: a card is wiki content and would leak from a repository the reader may not read |
+| (c) The page describes the copy that has a README | Every fact from one copy | The files, the size and the refs of the copy a client used would give way to a copy that holds the card alone |
+
+**Choice:** (a). The copies asked are the version's rows the reader may read, oldest first, a repository whose wiki the reader may not
+read not asked at all. The copy fills the README, the licences and keywords where the described copy has none, and each member of the
+metadata it lacks, as the reader may read them there (R-API-058); the images of the README answer are that copy's stored files. Where no
+copy the reader may read holds a README, the page shows none, as before. Hugging Face names a commit's content (its version is the
+commit's hash); the other formats name none yet ([ADR-803](../decisions.md#adr-803--a-versions-view-names-the-content-of-its-copy)).
+**Applied in the spec:** R-API-029;
+[formats/huggingface.md](formats/huggingface.md) R-HF-018, R-HF-044.
 
 ## What this does not cover
 

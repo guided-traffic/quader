@@ -192,7 +192,8 @@ answer, and on a virtual repository the merge names the supplying member, so a c
 a caller without it ([npm.md](npm.md)). The read for a write (`?write=true`) is the client's to ask for, so it follows the same rule,
 except for a caller who may publish to the package: it sends the document back and would drop the README otherwise. The NuGet README has a route of its own, declared as a wiki route, so the dispatcher refuses
 a caller without the wiki before the handler runs. The package API drops `hasReadme`, the wiki members of the metadata and the README
-operation's answer for such a caller, per repository that holds the version, and the Ansible documentation operations skip a repository
+operation's answer for such a caller, per repository that holds the version; a README read from another copy of the same content (a
+Hugging Face commit, Q-UI-2411) is read only from a repository whose wiki the caller may read, among the rows the caller reads, and the Ansible documentation operations skip a repository
 whose wiki the caller may not read (R-ANS-037). The shape of a repository for a Bastion is `full` only when the wiki is read as well.
 
 A search over wiki text answers only from wikis the caller may read. The package search's matches by name and description are an

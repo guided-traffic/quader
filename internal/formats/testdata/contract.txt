@@ -953,6 +953,7 @@ formats.ViewAdapter: method Prerelease(string) bool
 formats.ViewAdapter: method SortKey(string) []byte
 formats.ViewAdapter: method Stored(context.Context, DataPorts, StoredQuery) (Stored, error)
 formats.ViewAdapter: method Withheld(context.Context, DataPorts, []string) ([]VersionID, error)
+formats.ViewData: field ContentKey string
 formats.ViewData: field ContentMetadata []string
 formats.ViewData: field ContentPaths []string
 formats.ViewData: field Deprecation *Deprecation

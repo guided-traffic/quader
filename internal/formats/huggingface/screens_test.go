@@ -353,7 +353,8 @@ func TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary(t *testin
 	d := facts[head.ID]
 	files, _ := d.Metadata["files"].([]map[string]any)
 	if len(files) != 3 || d.Metadata["fileCount"] != 3 || files[1]["path"] != "config.json" || files[2]["digestKind"] != "sha256" ||
-		d.Metadata["declaredSizeBytes"].(int64) == 0 || !d.HasReadme || !strings.Contains(d.Readme, "tiny "+refusedCommit[:8]) {
-		t.Errorf("the head's details: %v, card %v %q", d.Metadata, d.HasReadme, d.Readme)
+		d.Metadata["declaredSizeBytes"].(int64) == 0 || !d.HasReadme || !strings.Contains(d.Readme, "tiny "+refusedCommit[:8]) ||
+		d.ContentKey != "commit "+refusedCommit {
+		t.Errorf("the head's details: %v, card %v %q, content key %q", d.Metadata, d.HasReadme, d.Readme, d.ContentKey)
 	}
 }

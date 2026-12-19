@@ -258,6 +258,12 @@ type ViewData struct {
 	// (formats/huggingface.md R-HF-018). The host shows such an image from the version's stored file below it that the reader may read,
 	// and one it does not find as its alternative text; "" drops every relative image, as for any README.
 	ReadmeBase string
+	// ContentKey names the content of this copy of the version, read with ViewDetails: two repositories' copies whose keys are equal
+	// hold the same files, so a version page whose described copy has no README the reader may read shows the README of another such
+	// copy, with what the format read from it (api-and-ui.md Q-UI-2411: a Hugging Face commit, whose version is its content's hash).
+	// "" for a format whose copies of one version may differ (a local npm package and the public one of its name and version): its
+	// README is the described copy's alone.
+	ContentKey string
 }
 
 // ViewFind is a search the adapter answers (ViewAdapter.Find): one of Text and

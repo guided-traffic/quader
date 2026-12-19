@@ -160,6 +160,8 @@ type Data struct {
 	ReadmeText bool
 	// ReadmeBase: the canonical path the README's relative images resolve against (formats.ViewData.ReadmeBase).
 	ReadmeBase string
+	// ContentKey names the content of the copy: copies with equal keys hold the same files (formats.ViewData.ContentKey); "" for none.
+	ContentKey string
 }
 
 // Deprecation is a version's or a package's deprecation (R-API-085, formats.Deprecation): Package says that the whole package is

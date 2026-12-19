@@ -819,7 +819,9 @@ flowchart LR
   (`/api/v1/packages/{id}/versions/{commit}/readme`, R-API-029) is the card's body. The front matter is stripped: a line `---` first (after
   an optional byte order mark) up to the next line `---`, each line ending in spaces or a carriage return at most. A first `---` that is
   never closed is no front matter: the whole text is the body. The renderer and its sanitizer are R-UI-008's; the README is wiki content
-  (R-AUTHZ-034, Q-HF-122), the file `README.md` through `resolve` an artifact.
+  (R-AUTHZ-034, Q-HF-122), the file `README.md` through `resolve` an artifact. Every repository's copy of a commit is the same content:
+  where the copy the page describes lacks the card (a remote that stored a file of it without downloads on probes), the page shows the
+  card and its facts of another copy the reader may read ([api-and-ui.md Q-UI-2411](../api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content)).
 - **Images.** An external image is a link ("N external images are shown as links", `ExternalImagesBlocked`) unless its origin is one of
   `ui.readme.external_image_origins`. A relative image (`![Accuracy](assets/chart.png)`, a file of the same commit) shows the commit's
   stored file through its content route (`/api/v1/projects/{p}/repositories/{r}/content/models/{id}/{commit}/assets/chart.png`, which the
@@ -1908,7 +1910,8 @@ Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007
 
 Status: **Built** (HFDS-2): `commitProbe` of [handlers.go](../../../internal/formats/huggingface/handlers.go) hands over a dataset
 commit's card alone, and nothing for a commit without one; unit `TestR_REPO_065_WhatAProbeOfHuggingFaceIs` with the twins, integration
-`TestR_HF_043_ARemoteServesTheHubsDatasets` (its subtest R-HF-044).
+`TestR_HF_043_ARemoteServesTheHubsDatasets` (its subtest R-HF-044, which also reads the version page's card and licence while an older copy
+of the commit lacks the card, [api-and-ui.md Q-UI-2411](../api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content)).
 
 The twins of R-HF-012's probes ([R-REPO-065](../repositories-and-proxy.md#r-repo-065--a-probe-starts-the-background-download-of-its-version),
 [Q-HF-141](#q-hf-141--a-probe-of-a-datasets-info-downloads-its-card-alone)):
@@ -1922,7 +1925,8 @@ The twins of R-HF-012's probes ([R-REPO-065](../repositories-and-proxy.md#r-repo
 they read [V-run], so each starts that file's download, and only the files a client reads are fetched. The bounds are R-REPO-065's.
 
 Acceptance criteria: unit `TestR_REPO_065_WhatAProbeOfHuggingFaceIs` with the twins; integration (`huggingfaceremote`): a probe of a
-dataset's info on a remote with `downloadOnProbe` stores the card and no data file.
+dataset's info on a remote with `downloadOnProbe` stores the card and no data file, and the version's page shows the card and its
+licence while another remote holds the commit first without it.
 
 ### R-HF-045 · A local dataset is created, committed and removed as a model
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-015

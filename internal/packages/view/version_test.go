@@ -5,9 +5,12 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -112,4 +115,43 @@ func isVersionType(e ast.Expr) bool {
 	}
 	id, ok := e.(*ast.Ident)
 	return ok && id.Name == "Version"
+}
+
+// TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent: when the copy a version page describes has no README the reader may
+// read, the README is the oldest other copy's that names the same content and has one (Q-UI-2411): a copy of other content, one without a
+// README, one whose text is blank and one not described (a repository whose wiki the reader may not read is not asked) are passed over,
+// and a format whose copies name no content borrows none. The copy fills the licences and the metadata members the details lack, never
+// one they hold, and leaves the described copy's map as it was. Unit tier, microseconds; no data.
+func TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent(t *testing.T) {
+	rows := []q.PackageViewVersionsRow{{VersionID: 2}, {VersionID: 3}, {VersionID: 4}, {VersionID: 5}, {VersionID: 6}}
+	const key = "commit c0ffee"
+	got := map[int64]Data{
+		2: {ContentKey: "commit other", HasReadme: true, Readme: "# other"},
+		3: {ContentKey: key},
+		4: {ContentKey: key, HasReadme: true, Readme: " \n"},
+		6: {ContentKey: key, HasReadme: true, Readme: "# card"},
+	}
+	if i, ok := firstWithReadme(rows, got, key, true); !ok || rows[i].VersionID != 6 {
+		t.Errorf("the README's text: row %d %v, want 6", rows[i].VersionID, ok)
+	}
+	if i, ok := firstWithReadme(rows, got, key, false); !ok || rows[i].VersionID != 4 {
+		t.Errorf("the details: row %d %v, want 4", rows[i].VersionID, ok)
+	}
+	if _, ok := firstWithReadme(rows, got, "", false); ok {
+		t.Error("a copy that names no content gave its README")
+	}
+
+	described := map[string]any{"refs": []string{"main"}, "task": "kept"}
+	d := VersionDetail{Licenses: []string{}, Keywords: []string{"own"}, Metadata: described}
+	fillFromCopy(&d, Data{Licenses: []string{"mit"}, Keywords: []string{"copy"}},
+		map[string]any{"refs": []string{"copy"}, "task": "text-generation", "baseModels": []string{"t/base"}})
+	if !d.HasReadme || !slices.Equal(d.Licenses, []string{"mit"}) || !slices.Equal(d.Keywords, []string{"own"}) {
+		t.Errorf("filled: readme %v licences %v keywords %v", d.HasReadme, d.Licenses, d.Keywords)
+	}
+	if want := map[string]any{"refs": []string{"main"}, "task": "kept", "baseModels": []string{"t/base"}}; !reflect.DeepEqual(d.Metadata, want) {
+		t.Errorf("metadata %v, want %v", d.Metadata, want)
+	}
+	if _, ok := described["baseModels"]; ok {
+		t.Error("the described copy's metadata was changed in place")
+	}
 }

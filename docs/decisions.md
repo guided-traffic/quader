@@ -15647,6 +15647,31 @@ virtual handler for the explanation: it would read the data port and stream answ
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-019, Q-REPO-689; [spec/api-and-ui.md](spec/api-and-ui.md) R-UI-022.
 
+### ADR-803 · A version's view names the content of its copy
+
+**Status:** Decided by the development agent on 2026-12-19, building package CARD-COPY
+([Q-UI-2411](spec/api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content)); it stands until the
+owner objects. An addition: `ContractVersion` stays 28.
+
+**Context.** A version page describes the oldest copy of the version the reader may read. A Hugging Face commit held by two remotes, the
+older without its card, showed no README and no licence, though the newer copy held the card. The core may not take a README from just any
+copy: a local npm package and the public one of its name and version are two copies of other content.
+
+**Decision.** `formats.ViewData` gains `ContentKey`, read with `ViewDetails`: two copies with equal keys hold the same files. Where the
+described copy has no README the reader may read, `Service.Version` and `Service.ReadmeOf` read the README, and what the format read from it,
+from the oldest other copy of the same key whose wiki the reader may read. Hugging Face names a commit (`commit <hash>`); every other
+format names none and keeps its README to the described copy.
+
+**Consequences.** One more `Describe` of the version's other rows, only when the described copy lacks a README and names its content. A
+format whose copies are identical by their version can opt in with one line. `internal/formats/testdata/contract.txt` records the field.
+
+**Alternatives considered.** The format reading the card from any repository that holds the commit: it does not know which repositories
+the reader may read. Describing the copy that has a README: the files, size and refs of the copy a client used would give way to a copy
+that holds the card alone.
+
+**Spec:** [spec/api-and-ui.md](spec/api-and-ui.md) R-API-029, Q-UI-2411; [spec/formats/huggingface.md](spec/formats/huggingface.md)
+R-HF-018, R-HF-044.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -21557,10 +21582,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1176 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1177 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1176 questions</summary>
+<summary>Q-UI: 1177 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22740,6 +22765,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2408](spec/api-and-ui.md#q-ui-2408--the-page-reads-the-newest-reindex-once-for-every-panel-that-shows-it) | The page reads the newest reindex once for every panel that shows it | Decided by the development agent on 2026-12-19 | (a) The page holds one read; its answer decides whether a panel stands, and the panel shows the job from it and only requests `POST …/reindex` | — |
 | [Q-UI-2409](spec/api-and-ui.md#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry) | A refusal of the request as it was asked offers no Retry | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | (a) The notice offers no Retry for 400, 405, 406, 413, 414, 415 and 422, on every screen | — |
 | [Q-UI-2410](spec/api-and-ui.md#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence) | What the explanation read, and a refused read's own sentence | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) The explanation's stored path as a line under the path asked, only where it is another document; a sentence of the screen's own where the code's says nothing of what the person can change, and a read's sentence for `malformed_request` | — |
+| [Q-UI-2411](spec/api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content) | A version page reads the README from another copy of the same content | Decided by the development agent on 2026-12-19 | (a) The view reads the README, and what the format reads from it, from the oldest other copy that names the same content (`ViewData.ContentKey`) and whose wiki the reader may read, where the described copy has none; the rest of the page stays the described copy's | [ADR-803](#adr-803--a-versions-view-names-the-content-of-its-copy) |
 
 </details>
 

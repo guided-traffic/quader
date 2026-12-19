@@ -149,7 +149,10 @@ lateral subquery of `PackageViewVersions`; a version's `DownloadCount` sums its 
 R-API-065, [Q-API-295](../spec/api-and-ui.md#q-api-295--a-versions-last-download-and-its-downloads-are-the-fetches-of-it-by-the-formats-rule-read-with-the-version-rows)).
 The details (`Service.Version`) read the visible rows of the one version (`oneVersion`: the holders, then `PackageViewVersions` for that version), take the
 oldest copy as the primary one, ask the adapter for summary and details, and read the files of the primary version; the visible set of versions the adapter
-may ask about (npm's dist-tags) is read only when it asks. `ReadmeOf` asks for details and README. Every version handed to an adapter is
+may ask about (npm's dist-tags) is read only when it asks. `ReadmeOf` asks for details and README. Where the primary copy has no README the caller may
+read and its format names its content (`ContentKey`), both ask the other copies whose wiki the caller may read, oldest first, in one `Describe`, and take
+the README of the first of the same content (`readmeCopy`); the details fill from it what the primary lacks (`fillFromCopy`), the README answer links
+that copy's files (Q-UI-2411). Every version handed to an adapter is
 built by `Topology.Version` with its repository's ID and class, which a format reads its rows by (Cargo's yank, a local model's `main`). The repositories of a version are the physical
 repositories that hold it plus the virtual repositories that contain one of them and that the caller may read, local first. Each entry
 carries the marks of its own copy (`holderEntries`): a format with the hook `ViewHolderMarks` (`formats.ViewHolderMarker`) is asked once

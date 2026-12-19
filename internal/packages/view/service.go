@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -1949,6 +1950,15 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		if data.Metadata != nil {
 			d.Metadata = readableMetadata(ctx, sc, sc.topo.Name(pri.RepoID), name, version, data, wiki)
 		}
+		if !d.HasReadme {
+			src, sd, found, err := s.readmeCopy(ctx, sc, a, g, format, name, data, FieldDetails|FieldFacts, isVisible)
+			if err != nil {
+				return VersionDetail{}, false, err
+			}
+			if found {
+				fillFromCopy(&d, sd, readableMetadata(ctx, sc, sc.topo.Name(src.RepoID), name, version, sd, true))
+			}
+		}
 	}
 	if a.Fetch() == FetchDocument {
 		// The other versions that name the version's content (an image's other tags, formats/oci.md R-OCI-041), read and decided as the
@@ -2094,28 +2104,36 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 	if err != nil || !ok {
 		return Readme{}, false, err
 	}
-	pri := g.primary()
-	if !sc.MayReadWiki(sc.topo.Name(pri.RepoID), name, version) {
-		return Readme{}, false, nil // a README the caller may not read is one that is not there (R-API-058)
+	// A README the caller may not read is one that is not there (R-API-058): the described copy's text is read only when the caller may
+	// read its wiki, and another copy's only from a repository whose wiki the caller may read (readmeCopy).
+	never := func(string) bool { return false }
+	src := g.primary()
+	want := FieldDetails
+	wiki := sc.MayReadWiki(sc.topo.Name(src.RepoID), name, version)
+	if wiki {
+		want |= FieldReadme
 	}
-	got, err := a.Describe(ctx, []Version{sc.topo.Version(pri.VersionID, format, pri.RepoID, pri.Name, version)},
-		FieldDetails|FieldReadme, func(string) bool { return false })
+	got, err := a.Describe(ctx, []Version{sc.topo.Version(src.VersionID, format, src.RepoID, src.Name, version)}, want, never)
 	if err != nil {
 		return Readme{}, false, err
 	}
-	data, ok := got[pri.VersionID]
-	if !ok || blankReadme(data.Readme) {
-		return Readme{}, false, nil
+	data, ok := got[src.VersionID]
+	if !wiki || !ok || blankReadme(data.Readme) {
+		var found bool
+		if src, data, found, err = s.readmeCopy(ctx, sc, a, g, format, name, data, FieldDetails|FieldReadme, never); err != nil || !found {
+			return Readme{}, false, err
+		}
 	}
 	rd := Readme{Source: data.Readme, FileName: data.ReadmeFile, HTML: data.ReadmeHTML, Text: data.ReadmeText}
 	if data.ReadmeBase != "" {
-		repo := sc.topo.Name(pri.RepoID)
+		// The images are the files of the copy the README was read from.
+		repo := sc.topo.Name(src.RepoID)
 		rd.Linked = map[string]File{}
 		err = s.read(ctx, func(qs *q.Queries) error {
-			files, err := qs.PackageViewFiles(ctx, pri.VersionID)
+			files, err := qs.PackageViewFiles(ctx, src.VersionID)
 			for _, f := range files {
 				rel, below := strings.CutPrefix(f.Path, data.ReadmeBase)
-				if below && rel != "" && sc.MayReadPath(repo, pri.Name, version, f.Path) {
+				if below && rel != "" && sc.MayReadPath(repo, src.Name, version, f.Path) {
 					rd.Linked[rel] = File{Path: f.Path, SizeBytes: f.Size.Int64, SHA256: f.Sha256, Repo: repo}
 				}
 			}
@@ -2126,6 +2144,79 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 		}
 	}
 	return rd, true, nil
+}
+
+// readmeCopy is the copy of a version whose README a page shows when the copy it describes (described, the data of g's oldest row) has
+// none the caller may read (Q-UI-2411): the oldest other row of g whose copy holds the same content (an equal ContentKey, which a format
+// sets only where every copy of a version holds the same files), whose wiki the caller may read (R-API-058) and whose README the format
+// found, described with want. g holds only rows of the scope, so a repository the caller may not read is never asked. found is false
+// when no copy has one, or the format's copies name no content: the page shows no README.
+func (s *Service) readmeCopy(ctx context.Context, sc Scope, a Adapter, g versionGroup, format, name string, described Data, want Fields,
+	visible func(string) bool,
+) (src q.PackageViewVersionsRow, data Data, found bool, err error) {
+	if described.ContentKey == "" || len(g.rows) < 2 {
+		return src, data, false, nil
+	}
+	others := g.rows[1:]
+	vs := make([]Version, 0, len(others))
+	for _, r := range others {
+		if sc.MayReadWiki(sc.topo.Name(r.RepoID), name, g.version) {
+			vs = append(vs, sc.topo.Version(r.VersionID, format, r.RepoID, r.Name, g.version))
+		}
+	}
+	if len(vs) == 0 {
+		return src, data, false, nil
+	}
+	got, err := a.Describe(ctx, vs, want, visible)
+	if err != nil {
+		return src, data, false, err
+	}
+	i, ok := firstWithReadme(others, got, described.ContentKey, want&FieldReadme != 0)
+	if !ok {
+		return src, data, false, nil
+	}
+	return others[i], got[others[i].VersionID], true, nil
+}
+
+// firstWithReadme is the index of the first of rows, oldest first, whose described copy names the content key and has a README, its text
+// not blank when text was asked; a row got does not describe (one not asked) is passed over.
+func firstWithReadme(rows []q.PackageViewVersionsRow, got map[int64]Data, key string, text bool) (int, bool) {
+	for i, r := range rows {
+		d, ok := got[r.VersionID]
+		if ok && key != "" && d.ContentKey == key && d.HasReadme && (!text || !blankReadme(d.Readme)) {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// fillFromCopy adds to a version's details what the copy whose README they show gives and the described copy lacks (Q-UI-2411): the
+// README, the licences and the keywords where the details have none, and every member of the metadata they do not hold (a model card's
+// base models and task). md is the copy's metadata as the caller may read it (readableMetadata of the copy's repository).
+func fillFromCopy(d *VersionDetail, src Data, md map[string]any) {
+	d.HasReadme = true
+	if len(d.Licenses) == 0 && len(src.Licenses) > 0 {
+		d.Licenses = src.Licenses
+	}
+	if len(d.Keywords) == 0 && len(src.Keywords) > 0 {
+		d.Keywords = src.Keywords
+	}
+	var filled map[string]any
+	for k, v := range md {
+		if _, ok := d.Metadata[k]; ok {
+			continue
+		}
+		if filled == nil {
+			filled = maps.Clone(d.Metadata)
+			if filled == nil {
+				filled = map[string]any{}
+			}
+		}
+		filled[k] = v
+	}
+	if filled != nil {
+		d.Metadata = filled
+	}
 }
 
 // blankReadme says that a README is none: no text, or nothing but white space, which would render an empty tab (Q-UI-2156). Every

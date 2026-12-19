@@ -109,7 +109,7 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 				md["filePrefix"], md["files"], md["fileCount"] = FilePath(v.Package, v.Version, ""), files, count
 			}
 		}
-		d := formats.ViewData{Metadata: md}
+		d := formats.ViewData{Metadata: md, ContentKey: contentKey(v)}
 		if want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme) {
 			addCard(ctx, st, &d, v, want)
 		}
@@ -137,6 +137,7 @@ func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows
 	if !want.Has(formats.ViewDetails) {
 		return d, nil
 	}
+	d.ContentKey = contentKey(v)
 	files, err := st.LocalFiles(ctx, int64(v.ID), MaxListingEntries)
 	if err != nil {
 		return formats.ViewData{}, err
@@ -155,6 +156,10 @@ func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows
 	}
 	return d, nil
 }
+
+// contentKey names a commit's content (formats.ViewData.ContentKey, api-and-ui.md Q-UI-2411): the version is the commit's hash, so every
+// repository's copy of it holds the same files and one copy's card is every copy's.
+func contentKey(v formats.ViewVersion) string { return "commit " + v.Version }
 
 // addCard adds what a stored commit's model card gives (R-HF-018, R-HF-019): whether there is a card to show, with ViewReadme its body
 // without the front matter, and with ViewFacts the licence, the base models (baseModels) and the task of its front matter. A commit

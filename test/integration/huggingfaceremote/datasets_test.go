@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/hfstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -62,8 +63,9 @@ func (e *tenv) refsOf(r *testenv.Replica, repo string) (branches, converts []str
 // packages with files of their own (R-HF-040); the refs name the convert ref, and a remote whose delivery rule refuses the convert's
 // commit leaves the convert out and does not serve its revision; a gated dataset's card is read by an anonymous remote and its data
 // file refused with 403 GatedRepo naming the dataset, while the remote with the Hub account stores it; a probe of the dataset's info on
-// a remote that downloads on probes stores the card alone and asks the upstream for no data file (R-HF-044). Integration, shard c; the
-// stub's datasets, files of 46 bytes to 825 bytes.
+// a remote that downloads on probes stores the card alone and asks the upstream for no data file (R-HF-044), and the version's page shows
+// that card and its licence while an older copy holds the commit without it (Q-UI-2411). Integration, shard c; the stub's datasets,
+// files of 46 bytes to 825 bytes.
 func TestR_HF_043_ARemoteServesTheHubsDatasets(t *testing.T) {
 	e := newEnv(t, nil)
 	e.repo(rProbe, map[string]any{"downloadOnProbe": true})
@@ -145,6 +147,12 @@ func TestR_HF_043_ARemoteServesTheHubsDatasets(t *testing.T) {
 
 	t.Run("R-HF-044 a probe of the dataset's info stores its card alone", func(t *testing.T) {
 		e := e.at(t)
+		// A remote without downloads on probes holds the commit first, a data file without the card: the version's page reads the card
+		// from the probe's newer copy of the same commit (api-and-ui.md Q-UI-2411).
+		plain := e.fresh()
+		if a := e.fetch(t, r, plain, hfstub.DatasetTickets, hfstub.TicketsTest); a.Status != http.StatusOK {
+			t.Fatalf("the data file through %s: %d", plain, a.Status)
+		}
 		e.stub.Reset()
 		if a := e.get(r, rProbe, dsAPI("")); a.Status != http.StatusOK {
 			t.Fatalf("the dataset's info: %d %s", a.Status, a.Body)
@@ -159,6 +167,18 @@ func TestR_HF_043_ARemoteServesTheHubsDatasets(t *testing.T) {
 		}
 		if n := e.stub.Counts().Sum(func(x stubkit.Entry) bool { return strings.HasSuffix(x.Path, ".parquet") || x.Kind == hfstub.KindCDN }); n != 0 {
 			t.Errorf("the upstream was asked %d times for a data file", n)
+		}
+		if e.holds(plain, stored+"README.md") {
+			t.Fatalf("%s holds the card: the case needs an older copy without it", plain)
+		}
+		id := view.ID("huggingface", hfstub.DatasetTickets)
+		d := e.st.Do(r, http.MethodGet, "/api/v1/packages/"+id+"/versions/"+c.SHA, e.admin, nil)
+		if detail := d.JSON(t); d.Status != http.StatusOK || detail["hasReadme"] != true || !slices.Equal(strs(detail["licenses"]), []string{"mit"}) {
+			t.Errorf("the version: %d %s", d.Status, d.Body)
+		}
+		rd := e.st.Do(r, http.MethodGet, "/api/v1/packages/"+id+"/versions/"+c.SHA+"/readme", e.admin, nil)
+		if html, _ := rd.JSON(t)["html"].(string); rd.Status != http.StatusOK || !strings.Contains(html, "Support tickets</h1>") {
+			t.Errorf("the README: %d %s", rd.Status, rd.Body)
 		}
 	})
 }
