@@ -1,6 +1,6 @@
 # Hugging Face datasets · the format's second repository type in every class
 
-> **State (2026-12-19):** HFDS-1 to HFDS-5 and HFDS-7 built (chains 39 and 41 to 43); HFDS-6 built; its follow-up in work. Specified in this change:
+> **State (2026-12-19):** HFDS-1 to HFDS-7 built (chains 39 and 41 to 44); their follow-up in work. Specified in this change:
 > [formats/huggingface.md](../../spec/formats/huggingface.md) (R-HF-040 to R-HF-051, Q-HF-137 to Q-HF-150, H-4300 to H-4305; the
 > page's earlier text that kept datasets deferred revised), R-REPO-065's row of the format
 > ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and the route and index rows of [spec/README.md](../../spec/README.md).
@@ -74,7 +74,6 @@ this change):
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| HFDS-6 | Screens and setup: the client `datasets` (descriptor, the web's list), its snippets for the three classes, the guide's sentences and troubleshooting, the web's kind helper and words (**Dataset card**, the facts **Tasks** and **Rows**, the convert commit's name), **Upload files**' choice of **Model** and **Dataset**, the seed's dataset, the renders, the manual's page and shot | R-HF-049, R-HF-050 | `internal/formats/huggingface/{format,setup}.go`, `internal/formats/huggingface/guide/*.md`, `internal/formats/huggingface/setup_test.go`, `internal/formats/all/clients_test.go`, `web/src/app/features/setup/clients.ts`, `web/src/app/views/packages/{model-commit,package-version-view,package-detail-view,commit-name}.*` with their specs, `web/src/app/features/repositories/content/huggingface-upload-dialog.ts`, `web/src/app/api/huggingface-api.ts`, `web/src/locale/messages*.xlf`, `web/e2e/renders/models.ts`, `docs/manual/formats/hugging-face.md`, `docs/security/huggingface.md` | unit: the snippets, 0.1 s; web unit about 1 s; renders: a dataset's page, its commit's page with the card, the setup, about 6 tests | 2 | HFDS-4, HFDS-5 |
 
 Hugging Face datasets: 12.5 builder-days [I]. At most three builders, and no two at once in the same file:
 
