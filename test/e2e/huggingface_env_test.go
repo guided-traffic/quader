@@ -170,10 +170,13 @@ func hfReadableOnEveryReplica(t testing.TB, token string, keys ...string) {
 func hfRepoPath(key string) string { return "/api/huggingface/" + repoRef(key) }
 
 // setupSnippets are the snippets of the client setup of a repository for one client by id (credentials=env: the token is the reference
-// $QUADER_TOKEN the shell expands).
-func (fx *hfFixture) setupSnippets(t testing.TB, key, client, pkg string) map[string]string {
+// $QUADER_TOKEN the shell expands); kind is the package's kind (huggingface.KindDataset), "" for a model.
+func (fx *hfFixture) setupSnippets(t testing.TB, key, client, pkg, kind string) map[string]string {
 	t.Helper()
 	q := url.Values{"client": {client}, "credentials": {"env"}, "package": {pkg}}
+	if kind != "" {
+		q.Set("kind", kind)
+	}
 	r := fx.adm.get(repoAPI(key)+"/client-setup?"+q.Encode()).want(t, "client setup of "+key+" for "+client, 200)
 	var setup struct {
 		Snippets []struct {

@@ -75,7 +75,7 @@ func newHFUpEnv(t *testing.T, key string) *hfUpEnv {
 	hfReadableOnEveryReplica(t, e.token, e.local, e.remote, e.virtual)
 	fx := &hfFixture{adm: e.adm}
 	for _, k := range []string{e.local, e.remote, e.virtual} {
-		e.env[k] = hfSnippets(t, fx.setupSnippets(t, k, "hf", hfUpModel), "hf.configure.env")[0]
+		e.env[k] = hfSnippets(t, fx.setupSnippets(t, k, "hf", hfUpModel, ""), "hf.configure.env")[0]
 	}
 	return e
 }

@@ -43,7 +43,7 @@ func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *t
 	fx := hfFx(t)
 	fx.remoteRepo(t, hfRemoteRepo)
 	model := hfCommit(t, hfstub.ModelTiny, hfstub.DefaultBranch)
-	steps := hfSnippets(t, fx.setupSnippets(t, hfRemoteRepo, "hf", hfstub.ModelTiny), "hf.configure.env", "hf.install")
+	steps := hfSnippets(t, fx.setupSnippets(t, hfRemoteRepo, "hf", hfstub.ModelTiny, ""), "hf.configure.env", "hf.install")
 	env, install := steps[0], steps[1]
 	if !strings.Contains(env, "HF_ENDPOINT=") || !strings.Contains(env, "HF_TOKEN=") {
 		t.Fatalf("the hf setup of the private %s does not set HF_ENDPOINT and HF_TOKEN:\n%s", hfRemoteRepo, env)
@@ -129,7 +129,7 @@ func TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache(t *testing.T) {
 	fx := hfFx(t)
 	fx.remoteRepo(t, hfLlamaCppRepo)
 	model := hfCommit(t, hfstub.ModelGGUF, hfstub.DefaultBranch)
-	snippets := fx.setupSnippets(t, hfLlamaCppRepo, "llama.cpp", hfstub.ModelGGUF)
+	snippets := fx.setupSnippets(t, hfLlamaCppRepo, "llama.cpp", hfstub.ModelGGUF, "")
 	steps := hfSnippets(t, snippets, "llama.cpp.configure.env", "llama.cpp.install")
 	if !strings.Contains(steps[0], "MODEL_ENDPOINT=") || !strings.Contains(steps[0], "HF_TOKEN=") {
 		t.Fatalf("the llama.cpp setup of the private %s does not set MODEL_ENDPOINT and HF_TOKEN:\n%s", hfLlamaCppRepo, steps[0])
