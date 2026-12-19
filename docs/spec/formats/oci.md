@@ -6536,7 +6536,8 @@ milliseconds, ghcr.io's recorded first page cut to eleven tags, 1 KB).
 
 Status: **Decided by the development agent on 2026-12-19** (package HASH-TAGS) — selected from the options below; it stands until the
 owner objects. **Built:** `commitTag` of [commit_tag.go](../../../internal/formats/oci/commit_tag.go) with the flag `commit`, the order of
-`newestTagFirst` and `CommitTags` of `discover.PackageInfo` (an addition to the format contract; `ContractVersion` stays);
+`newestTagFirst` and `CommitTags` of `discover.PackageInfo` (an addition to the format contract,
+[ADR-764](../../decisions.md#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags); `ContractVersion` stays);
 [commit-tag.ts](../../../web/src/app/shared/commit-tag.ts) for the screens ([api-and-ui.md](../api-and-ui.md) Q-UI-2395).
 
 Context: a pipeline that tags each build with its git commit gives tags no person reads as a version (R-UI-283). ghcr.io's

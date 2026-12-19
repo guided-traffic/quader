@@ -15463,6 +15463,35 @@ probe already read. Cargo's `cargoSearch`: its sentence names a crate.
 **Spec:** [spec/formats/composer.md](spec/formats/composer.md) R-COMPOSER-018, Q-COMPOSER-40, Q-COMPOSER-42;
 [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/remote-curation.md](spec/remote-curation.md) Q-CUR-166.
 
+### ADR-764 · The format contract gains the count of an image's commit tags
+
+**Status:** Decided by the development agent on 2026-12-19, building package HASH-TAGS
+([Q-OCI-356](spec/formats/oci.md#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name),
+[Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)).
+Additions: `ContractVersion` stays where it stands.
+
+**Context.** A hash is a detail in the UI (R-UI-283), but a pipeline that tags each build with its git commit gives an image hundreds of
+tags no person reads as a version: ghcr.io's `sigstore/cosign/cosign` carries 315 among its first 1,000. The tab Upstream reads an
+image's tags a page at a time through `discover.PackageInfo`; to show the named tags as the versions and the commit tags behind one
+disclosure, the screen has to know how many commit tags the filtered list holds before it has read every page.
+
+**Decision.**
+
+- `discover.PackageInfo` gains `CommitTags int`: the number of the filtered versions flagged `commit`.
+- The OCI adapter flags a tag that is wholly 7 to 64 lowercase hex digits with at least one digit and one letter
+  ([commit_tag.go](../internal/formats/oci/commit_tag.go)), lists such tags after every other one, and counts them after the filter
+  (`discover.FilterVersions`).
+- The API answers the count as `commitTags` of `UpstreamPackage`, a required field.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. Every other format answers 0, so its tests do not change; the
+screen opens a disclosure that names the count, and a format whose versions can be hashes flags them the same way.
+
+**Alternatives considered.** A second cursor for the commit tags: two reads of the upstream per page. The web alone splitting each page:
+the count stays unknown until the last page is read.
+
+**Spec:** [spec/formats/oci.md](spec/formats/oci.md) R-OCI-038, Q-OCI-356; [spec/api-and-ui.md](spec/api-and-ui.md) R-UI-283,
+Q-UI-2395; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19661,7 +19690,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-353](spec/formats/oci.md#q-oci-353--a-tag-named-by-a-digest-is-no-version-of-the-upstream-catalogue-and-shows-as-a-flag-of-the-version-it-belongs-to) | A tag named by a digest is no version of the upstream catalogue and shows as a flag of the version it belongs to | Decided by the development agent on 2026-12-19 | (a). | — |
 | [Q-OCI-354](spec/formats/oci.md#q-oci-354--the-attachments-docker-hubs-pages-tell-flag-their-tags-the-rest-come-from-the-tags-list-without-flags) | The attachments Docker Hub's pages tell flag their tags; the rest come from the tags list without flags | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-OCI-355](spec/formats/oci.md#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica) | An image's tags are read whole in the largest pages the upstream gives and kept per replica | Decided by the development agent on 2026-12-19 | (a), (b) and (c) where a read stops. | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
-| [Q-OCI-356](spec/formats/oci.md#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name) | A tag that is a hash is a commit tag, a detail, never a name | Decided by the development agent on 2026-12-19 | (a). | — |
+| [Q-OCI-356](spec/formats/oci.md#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name) | A tag that is a hash is a commit tag, a detail, never a name | Decided by the development agent on 2026-12-19 | (a). | [ADR-764](#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags) |
 
 </details>
 
@@ -22397,7 +22426,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2391](spec/api-and-ui.md#q-ui-2391--a-first-lookup-loads-the-index-it-reads-in-place-and-answers-when-it-is-in) | A first lookup loads the index it reads in place and answers when it is in | Decided by the development agent on 2026-12-19 | (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389; a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-UI-2392](spec/api-and-ui.md#q-ui-2392--a-list-read-in-part-says-what-is-read-so-far-and-is-read-on-in-place) | A list read in part says what is read so far and is read on in place | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-UI-2394](spec/api-and-ui.md#q-ui-2394--the-roots-and-directories-of-an-rpm-or-apk-remote-are-its-levels-each-with-whether-its-index-is-read) | The roots and directories of an RPM or apk remote are its levels, each with whether its index is read | Decided by the development agent on 2026-12-19 | (a) The tab's levels as Debian's: the kind **Root** or **Directory**, the levels the remote names in their order and those it holds, each unread one marked **not read yet** with **Read the index** beside it for whoever may populate; a level opened lists its packages; RPM's `.` reads "The top of the tree" | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
-| [Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag) | An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag" | Decided by the development agent on 2026-12-19 | (a). | — |
+| [Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag) | An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag" | Decided by the development agent on 2026-12-19 | (a). | [ADR-764](#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags) |
 
 </details>
 
