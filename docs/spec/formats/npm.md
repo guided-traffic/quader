@@ -6168,12 +6168,31 @@ narrowed nothing there.
 
 | Client's path | Stored path the explanation reads |
 |---|---|
-| `lodash`, `@acme/ui/-/ui-1.2.0.tgz`, `-/npm/v1/keys`, `-/npm/v1/attestations/lodash@1.0.0`, `-/external/<remote>/…` | the path itself |
+| `lodash`, `@acme/ui/-/ui-1.2.0.tgz`, `-/npm/v1/keys`, `-/npm/v1/attestations/lodash@1.0.0` | the path itself |
 | `lodash/1.2.0`, `lodash/latest`, `-/package/lodash/dist-tags` | `lodash` |
-| the root, `-/ping`, `-/whoami`, `-/v1/search`, the audit, the endpoints Quader does not serve (R-NPM-043) | none: `400 not_applicable` |
+| the root, `-/ping`, `-/whoami`, `-/v1/search`, the audit, the endpoints Quader does not serve (R-NPM-043), `-/external/<remote>/…` ([Q-NPM-130](#q-npm-130--an-external-dependencys-file-names-nothing-a-member-stores)) | none: `400 not_applicable` |
 
 **Choice:** npm states the mapping as `formats.StoredPather`, the one the kit's check 3 holds to the handler's plan. **Applied in the
 spec:** R-NPM-028.
+
+### Q-NPM-130 · An external dependency's file names nothing a member stores
+
+Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-FOLLOW) — it stands until the owner objects. Code: `StoredPath`
+of [paths.go](../../../internal/formats/npm/paths.go), `Fixture.HandedOn` of
+[kit.go](../../../internal/formats/formattest/kit.go). Tests: `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`,
+`TestResolutionAPI`, `TestR_REPO_019_KitHoldsADownloadToAStoredPathUnlessHandedOn` (unit), npm's kit (check 3).
+
+Context: Q-NPM-129 read `-/external/<remote>/<path>` as the path itself. Its handler hands the request to the generic remote `<remote>`
+of the project (R-NPM-034) and asks no member, so the explanation listed every npm member as a miss of a file the client gets. The
+kit's check 3 held every download's example to a stored path, which kept the mapping.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `StoredPath` refuses it: `400 not_applicable`, "answers it without its members"; the kit lists the route in `Fixture.HandedOn` with its reason (chosen) | The explanation says nothing false; the kit still holds every other download | A field of the kit for one route |
+| (b) The path as itself, with an example in the kit (the package's brief) | No kit change | A line of misses for a file the client gets |
+
+**Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-019;
+[architecture.md](../architecture.md) R-ARCH-010 check 3.
 
 ## What this does not cover
 

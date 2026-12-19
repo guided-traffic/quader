@@ -198,7 +198,7 @@ const REMEASURE = 'quader-remeasure';
   imports: [Help, ErrorNotice, EmptyState, Loading, Busy],
   template: `
     @if (error(); as e) {
-      <quader-error-notice [error]="e" (retry)="retry.emit()" />
+      <quader-error-notice [error]="e" [text]="errorText()" (retry)="retry.emit()" />
     }
     @if (!loaded() || (loading() && empty())) {
       <!-- A list read again after its failure keeps the notice in place and shows no "Loading." under it (R-UI-216). A list that
@@ -306,6 +306,8 @@ export class DataTable {
   /** What loads, in a sentence ("Loading the members."); "Loading." where the screen knows no more. */
   readonly loadingText = input($localize`:@@table.loading:Loading.`);
   readonly error = input<ApiError | null>(null);
+  /** The sentence of the error in place of its code's, where the screen knows more (`ErrorNotice.text`); null says the code's. */
+  readonly errorText = input<string | null>(null);
   readonly empty = input(false);
   readonly emptyText = input($localize`:@@table.empty:Nothing to show.`);
   readonly hasMore = input(false);

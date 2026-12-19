@@ -78,8 +78,8 @@ func (s *Server) explainer() (ResolutionExplainer, error) {
 
 // resolutionDescriptor gives a client path the R-REPO-003 descriptor of the path the format of the repository stores it at, as a
 // request of the path is decided: a format whose clients ask other paths than it stores reads the path through its StoredPather
-// (Q-REPO-689); a path that addresses nothing stored (a service index, a listing, a search) has nothing to resolve and answers
-// 400 not_applicable.
+// (Q-REPO-689); a path that addresses nothing a member stores (a service index, a listing, a search, npm's external dependency) has
+// nothing to resolve and answers 400 not_applicable.
 func resolutionDescriptor(v repository.Repository, path string) (virtual.Descriptor, error) {
 	f, ok := formats.Lookup(v.Format)
 	if !ok {
@@ -90,7 +90,8 @@ func resolutionDescriptor(v repository.Repository, path string) (virtual.Descrip
 		if !ok {
 			return virtual.Descriptor{}, errs.E(errs.Invalid, errs.CodeNotApplicable, "The path "+strconv.Quote(path)+
 				" names no file or document a member stores (it is a service index, a listing or a search, which the virtual repository"+
-				" answers itself, or no path a client of the format reads), so no member holds or misses it.")
+				" answers itself, a file it hands to another repository, or no path a client of the format reads), so no member holds or"+
+				" misses it.")
 		}
 		path = stored
 	}

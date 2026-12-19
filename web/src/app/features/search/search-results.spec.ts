@@ -11,6 +11,7 @@ import { UpstreamApi } from '../../api/upstream-api';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { addressValues, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { SearchResults } from './search-results';
+import { ApiError } from '../../api/problem';
 import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
@@ -124,6 +125,22 @@ describe('The results page of the search (R-UI-098)', () => {
     const where = rows[0]!.querySelector('td.where-cell')!;
     expect(text(where)).toBe('platform/collections');
     expect([...where.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/projects/platform', '/projects/platform/repositories/collections']);
+    await expectAccessible(r.root);
+  });
+
+  it('R-ANS-058 R-UI-216 a text the documentation search refuses is said in the tab\'s own sentence, without Retry', async () => {
+    const r = await open('ab', 'documentation', (get) => {
+      (get(SearchApi) as FakeSearchApi).documentation = () => async () => {
+        throw new ApiError(400, { code: 'malformed_request', detail: 'The search text matches the documentation of more collections than one request decides; type more of it.' }, 'rid-400', null, {
+          call: { method: 'GET', path: '/api/v1/search/documentation?q=ab' },
+        });
+      };
+    });
+    const notice = r.root.querySelector('[data-testid="error-notice"]')!;
+    expect(text(notice.querySelector('.text')!)).toBe(
+      'The documentation cannot be searched for this text: it is too long, or it matches the documentation of too many collections. Type a shorter or more specific text.',
+    );
+    expect([...notice.querySelectorAll('.actions button')].map((b) => b.textContent!.replace('content_copy', '').trim())).toEqual(['Copy report']);
     await expectAccessible(r.root);
   });
 

@@ -47,7 +47,7 @@ func TestR_REPO_019_Explanation(t *testing.T) {
 		}
 		// The spec's shape.
 		b, _ := json.Marshal(ex)
-		for _, want := range []string{`"repository":"it/npm-all"`, `"descriptor":{"path":"left-pad/-/1.0.0.tgz","kind":"artifact","package":"left-pad"}`, `"unreadableMembers":0`} {
+		for _, want := range []string{`"repository":"it/npm-all"`, `"descriptor":{"path":"left-pad/-/1.0.0.tgz","kind":"artifact","package":"left-pad","version":"1.0.0"}`, `"unreadableMembers":0`} {
 			if !strings.Contains(string(b), want) {
 				t.Errorf("%s lacks %s", b, want)
 			}

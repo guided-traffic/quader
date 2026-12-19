@@ -115,6 +115,10 @@
   }
   @if (explanation(); as x) {
     <div data-testid="vm-explanation">
+      @if (reads(); as stored) {
+        <!-- What the explanation read where it is not the path asked (R-REPO-019, Q-UI-2410): a version's document is the package's. -->
+        <p class="hint reads" data-testid="vm-reads"><ng-container i18n="@@virtual.explain-reads">Reads</ng-container>&ngsp;<code translate="no">{{ stored }}</code></p>
+      }
       @if (x.decidedBy?.claim || x.decidedBy?.pin) {
         <p>
           @if (x.decidedBy.claim; as claim) {

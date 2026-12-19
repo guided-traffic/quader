@@ -9,7 +9,7 @@ import { FakeRepositoriesApi, FakeRepository, PACKAGE_FORMAT } from '../../api/t
 import { UpstreamApi } from '../../api/upstream-api';
 import { FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { button, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
-import { MemberChange, VirtualMembers, decisionText, explainPathHint } from './virtual-members';
+import { MemberChange, VirtualMembers, decisionText, explainPathHint, readPath } from './virtual-members';
 
 const repo = (key: string, cls: 'local' | 'remote' | 'virtual', extra: Partial<FakeRepository> = {}, project = 'web'): FakeRepository =>
   ({ key, project, class: cls, format: 'npm', description: '', disabled: false, ...extra }) as FakeRepository;
@@ -336,7 +336,7 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     await settle(fixture);
     const notice = root.querySelector('[data-testid="error-notice"]')!;
     expect(text(notice.querySelector('.text')!)).toBe(
-      "This path names no file or document that a member stores: the virtual repository answers it itself, as a service index, a listing or a search does. Explain the path of a package's file or document instead.",
+      "This path names no file or document that a member stores: the virtual repository answers it without its members, as it does a service index, a listing or a search. Explain the path of a package's file or document instead.",
     );
     expect([...notice.querySelectorAll('.actions button')].map((b) => b.textContent!.replace('content_copy', '').trim())).toEqual(['Copy report']);
     await expectAccessible(root);
@@ -348,6 +348,45 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     await settle(fixture);
     expect(root.querySelector('[data-testid="error-notice"]')).toBeNull();
     expect(root.querySelector('[data-testid="vm-explanation"]')).not.toBeNull();
+  });
+
+  it('R-UI-022 R-REPO-019 the explanation names the stored path it read under the path asked, only where it is another path', async () => {
+    const { fixture, root, api } = await render({ members: ['npm-local'] });
+    const stored: Record<string, string> = { 'lodash/1.2.0': 'lodash', 'lodash': 'lodash', '/@acme%2fui/': '@acme/ui' };
+    api.resolutionFor = (ref, path) => ({
+      repository: ref,
+      descriptor: { path: stored[path]!, kind: 'metadata', package: stored[path]! },
+      members: [{ key: 'npm-local', class: 'local', decision: 'hit' }],
+      unreadableMembers: 0,
+    });
+    const explain = async (path: string): Promise<Element> => {
+      type(root.querySelector<HTMLInputElement>('input[name="samplePath"]')!, path);
+      await settle(fixture);
+      button(root, 'Explain').click();
+      await settle(fixture);
+      return root.querySelector('[data-testid="vm-explanation"]')!;
+    };
+    const x = await explain('lodash/1.2.0');
+    expect(text(x.querySelector('[data-testid="vm-reads"]')!)).toBe('Reads lodash');
+    expect(x.firstElementChild?.getAttribute('data-testid')).toBe('vm-reads');
+    await expectAccessible(root);
+    // The next path typed changes nothing until it is explained: the line belongs to the path the explanation answers.
+    type(root.querySelector<HTMLInputElement>('input[name="samplePath"]')!, 'lodash');
+    await settle(fixture);
+    expect(text(root.querySelector('[data-testid="vm-reads"]')!)).toBe('Reads lodash');
+    expect((await explain('lodash')).querySelector('[data-testid="vm-reads"]')).toBeNull();
+    expect((await explain('/@acme%2fui/')).querySelector('[data-testid="vm-reads"]')).toBeNull();
+  });
+
+  it('R-UI-022 the stored path is shown where it names another document, not where it is the path asked in another spelling', () => {
+    expect(readPath('lodash/1.2.0', 'lodash')).toBe('lodash');
+    expect(readPath('gpt2/resolve/main/config.json', 'api/models/gpt2/revision/main')).toBe('api/models/gpt2/revision/main');
+    expect(readPath('v3/flatcontainer/acme.widgets/index.json', 'acme.widgets/index.json')).toBe('acme.widgets/index.json');
+    expect(readPath('simple/six/', 'simple/six')).toBeNull();
+    expect(readPath(' /lodash ', 'lodash')).toBeNull();
+    expect(readPath('@acme%2Fui', '@acme/ui')).toBeNull();
+    expect(readPath('api/models/gpt2/revision/refs%2Fpr%2F1', 'api/models/gpt2/revision/refs%2Fpr%2F1')).toBeNull();
+    expect(readPath('a%zz', 'a%zz')).toBeNull();
   });
 
   it('R-UI-022 every decision of the explanation has words, and an unknown one is shown as sent', () => {

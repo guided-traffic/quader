@@ -1247,6 +1247,31 @@ describe('The no-access state and the entries into Explain access (R-UI-003, R-U
     });
   });
 
+  it('R-UI-216 R-STOR-016 a path of the address that no repository can hold is said in the page\'s own sentence, without Retry', async () => {
+    const r = await renderScreen(RepositoryContent, {
+      inputs: { project: 'web', key: 'files', filePath: 'releases/a\\b.zip' },
+      setup: (get) => {
+        const catalog = get(RepositoriesApi) as FakeRepositoriesApi;
+        catalog.repositories = [...catalog.repositories, GENERIC as never];
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
+        (get(FilesApi) as FakeFilesApi).item = async (_repository, path) => {
+          throw new ApiError(400, { code: 'invalid_path', detail: 'The path is not valid: it contains a backslash or a control character.' }, 'rid-400', null, {
+            call: { method: 'GET', path: `/api/v1/projects/web/repositories/files/items?path=${encodeURIComponent(path)}` },
+          });
+        };
+      },
+    });
+    await settle(r.fixture);
+    const notice = r.root.querySelector('[data-testid="error-notice"]')!;
+    expect(text(notice.querySelector('.text')!)).toBe(
+      "The address of this page names no file or folder: its path is not one a repository can hold. Open the repository's files and choose one.",
+    );
+    expect(text(notice)).toContain('it contains a backslash or a control character');
+    expect([...notice.querySelectorAll('.actions button')].map((b) => b.textContent!.replace('content_copy', '').trim())).toEqual(['Copy report']);
+    expect(r.root.querySelector('[data-testid="no-access"]')).toBeNull();
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-028 the Details of a file offer Explain access asked about its repository and path to a reader who may explain, and to no one else', async () => {
     const at = async (capabilities?: readonly string[]) => {
       const r = await renderScreen(RepositoryContent, {

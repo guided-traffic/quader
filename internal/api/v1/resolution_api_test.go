@@ -28,7 +28,7 @@ type fakeExplainer struct {
 func (f *fakeExplainer) Explain(_ context.Context, c virtual.Caller, v repository.Repository, d virtual.Descriptor) (virtual.Explanation, error) {
 	f.caller, f.repo, f.d = c, v, d
 	if f.out.Repository == "" {
-		return virtual.Explanation{Repository: v.Name.Key, Descriptor: virtual.ExplainedPath{Path: d.Path, Kind: string(d.Kind)}, Members: []virtual.MemberDecision{}}, f.err
+		return virtual.Explanation{Repository: v.Name.Key, Descriptor: d.Explained(), Members: []virtual.MemberDecision{}}, f.err
 	}
 	return f.out, f.err
 }
@@ -139,6 +139,29 @@ func TestResolutionAPI(t *testing.T) {
 			t.Fatalf("descriptor %+v", ex.d)
 		}
 		problem(t, s.do("GET", resolutionURL("nuget-all", "v3/search"), "", nil), 400, "not_applicable")
+	})
+
+	t.Run("R-REPO-019 the answer names the stored path it read, with its package and version", func(t *testing.T) {
+		nugetAll := repository.Repository{ID: "5", Name: qr("nuget-all"), Class: repository.Virtual, Format: "nuget", Lifecycle: repository.Active}
+		npmAll := repository.Repository{ID: "6", Name: qr("npm-all"), Class: repository.Virtual, Format: "npm", Lifecycle: repository.Active}
+		s := resolutionSetup(t, val, &actionAccess{}, &fakeExplainer{}, nugetAll, npmAll)
+		for _, c := range []struct {
+			key, path string
+			want      virtual.ExplainedPath
+		}{
+			{
+				"nuget-all", "v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg",
+				virtual.ExplainedPath{Path: "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", Kind: "artifact", Package: "acme.widgets", Version: "1.2.3"},
+			},
+			{"npm-all", "lodash/1.2.0", virtual.ExplainedPath{Path: "lodash", Kind: "metadata", Package: "lodash"}},
+		} {
+			w := s.do("GET", resolutionURL(c.key, c.path), "", nil)
+			var got virtual.Explanation
+			if err := json.Unmarshal(w.Body.Bytes(), &got); w.Code != 200 || err != nil || got.Descriptor != c.want {
+				t.Fatalf("%s: %d %s (%v), want the descriptor %+v", c.path, w.Code, w.Body, err, c.want)
+			}
+		}
+		problem(t, s.do("GET", resolutionURL("npm-all", "-/external/ext-tarballs/widget-1.0.0.tgz"), "", nil), 400, "not_applicable")
 	})
 
 	t.Run("R-REPO-019 a repository that is not virtual answers 400 not_applicable", func(t *testing.T) {

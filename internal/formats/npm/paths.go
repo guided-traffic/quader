@@ -86,9 +86,10 @@ func canonicalVersion(s string) (string, bool) {
 
 // StoredPath implements formats.StoredPather (repositories-and-proxy.md R-REPO-019, Q-NPM-129): a version's document and the dist-tags
 // are forms of the package document, which a remote stores and a virtual repository plans, so they read as the document of the name; a
-// package document, a tarball or a provenance bundle, the keys, a version's attestations and an external dependency are stored at the
-// path the client asks. The registry root, ping, whoami, the search, the audit and the endpoints npm defines and Quader does not serve
-// name nothing stored.
+// package document, a tarball or a provenance bundle, the keys and a version's attestations are stored at the path the client asks. The
+// registry root, ping, whoami, the search, the audit and the endpoints npm defines and Quader does not serve name nothing stored, and
+// neither does an external dependency's file, which the virtual repository hands to a generic remote of its project and no member
+// stores (R-NPM-034, Q-NPM-130).
 func (f *Format) StoredPath(escaped string) (string, bool) {
 	r, params, err := f.Match(http.MethodGet, escaped)
 	if err != nil {
@@ -97,7 +98,7 @@ func (f *Format) StoredPath(escaped string) (string, bool) {
 	switch strings.TrimPrefix(r.Name, "npm.") {
 	case "version.get", "disttags.get":
 		return params.Get("name"), true
-	case "document.get", "tarball.get", "keys.get", "attestations.get", "external.get":
+	case "document.get", "tarball.get", "keys.get", "attestations.get":
 		return escaped, true
 	}
 	return "", false

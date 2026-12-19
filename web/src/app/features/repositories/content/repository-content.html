@@ -330,7 +330,7 @@
           @if (noAccess(f)) {
             <quader-no-access [error]="f" subject="item" [explain]="explainOwn()" (retry)="itemFailure.retry()" />
           } @else {
-            <quader-error-notice [error]="f" (retry)="itemFailure.retry()" />
+            <quader-error-notice [error]="f" [text]="itemRefusal(f)" (retry)="itemFailure.retry()" />
           }
         } @else {
           <quader-loading size="page" i18n="@@repo.item.loading">Loading the item.</quader-loading>

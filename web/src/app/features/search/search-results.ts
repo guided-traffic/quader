@@ -346,6 +346,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
             loadingText="Searching."
             i18n-loadingText="@@search.results.loading"
             [error]="documentation.error()"
+            [errorText]="documentationRefusal()"
             [empty]="tooShort() || documentation.items().length === 0"
             [emptyText]="emptyText()"
             [hasMore]="documentation.hasMore()"
@@ -453,6 +454,16 @@ export class SearchResults {
   protected readonly repositories = new PagedResource<RepositorySummary>(refOf, PAGE);
   protected readonly packages = new PagedResource<PackageSummary>((p) => p.id, PAGE);
   protected readonly projects = new PagedResource<Project>((p) => p.key, PAGE);
+  /**
+   * The sentence of a text the documentation search refuses (`400 malformed_request`, R-ANS-058): longer than it takes, or matching the
+   * documentation of more collections than one request decides. The code's sentence ("could not be understood") says neither, and the
+   * notice offers no Retry for it (Q-UI-2409, Q-UI-2410).
+   */
+  protected readonly documentationRefusal = computed(() =>
+    this.documentation.error()?.code === 'malformed_request'
+      ? $localize`:@@search.documentation.refused:The documentation cannot be searched for this text: it is too long, or it matches the documentation of too many collections. Type a shorter or more specific text.`
+      : null,
+  );
   protected readonly documentation = new PagedResource<DocumentationHit>((d) => d.project + '/' + d.repository + '/' + d.package + '/' + d.type + '/' + d.name, PAGE);
   private readonly formats = resource({ loader: () => this.repositoriesApi.formats() });
   protected readonly formatList = computed(() => valueOf(this.formats) ?? []);

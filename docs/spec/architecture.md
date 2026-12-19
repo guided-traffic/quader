@@ -4201,7 +4201,9 @@ own tests:
 3. `Classify` returns a kind for every route example. No `Content` path is `Metadata`. A format whose protocol paths
    are not its canonical paths maps each example to the canonical path it stands for through its own `StoredPath`
    (`formats.StoredPather`); an example that addresses none (a service index, a search, a write) has nothing to classify
-   and is held to its kind by checks 7 and 9, and a `Download` route's example must address one (Q-ARCH-281). For every
+   and is held to its kind by checks 7 and 9, and a `Download` route's example must address one (Q-ARCH-281) unless the fixture lists
+   the route in `HandedOn` with its reason, a download handed to a repository of another format
+   ([formats/npm.md](formats/npm.md) Q-NPM-130). For every
    format with the class virtual, the package each `GET` example's virtual handler plans is the package of its stored path
    ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-690).
 4. `Rewrite` is deterministic and idempotent. No upstream host remains in a download link of a

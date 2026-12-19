@@ -85,3 +85,30 @@ func TestR_REPO_019_KitHoldsAFormatWithoutStoredPathToTheRequestsPackage(t *test
 		t.Fatalf("a format without StoredPath whose handler plans another package than its example's passes: %q", got)
 	}
 }
+
+// TestR_REPO_019_KitHoldsADownloadToAStoredPathUnlessHandedOn: check 3 refuses a Download route whose example StoredPath reads as
+// nothing stored, unless Fixture.HandedOn lists the route with its reason, as npm lists its external dependencies, which a generic
+// remote stores (formats/npm.md Q-NPM-130); an entry for a route StoredPath reads as stored, for no Download route or without a reason
+// is refused. In process, the test format's examples, milliseconds.
+func TestR_REPO_019_KitHoldsADownloadToAStoredPathUnlessHandedOn(t *testing.T) {
+	noTarball := storedFormat{Format: testformat.New(), stored: func(ex string) (string, bool) {
+		return ex, !strings.Contains(ex, "/-/")
+	}}
+	if got := checkMessages(noTarball, sharedFixture(), formattest.CheckClassify); !strings.Contains(got, `route "tf.tarball.get" is a download and its example`) {
+		t.Fatalf("a download whose example addresses nothing stored passes: %q", got)
+	}
+	fx := sharedFixture()
+	fx.HandedOn = map[string]string{"tf.tarball.get": "another repository stores the tarballs"}
+	if got := checkMessages(noTarball, fx, formattest.CheckClassify); got != "" {
+		t.Fatalf("a download listed in HandedOn is refused: %q", got)
+	}
+	identity := storedFormat{Format: testformat.New(), stored: func(ex string) (string, bool) { return ex, true }}
+	if got := checkMessages(identity, fx, formattest.CheckClassify); !strings.Contains(got, `"tf.tarball.get" is listed in HandedOn and StoredPath reads its example`) {
+		t.Fatalf("a HandedOn entry for a stored download passes: %q", got)
+	}
+	fx.HandedOn = map[string]string{"tf.doc.get": "a document", "tf.tarball.get": ""}
+	got := checkMessages(noTarball, fx, formattest.CheckClassify)
+	if !strings.Contains(got, `HandedOn lists "tf.doc.get", which is no Download route`) || !strings.Contains(got, `HandedOn lists "tf.tarball.get" without a reason`) {
+		t.Fatalf("a HandedOn entry for a document or without a reason passes: %q", got)
+	}
+}

@@ -41,11 +41,19 @@ type Explanation struct {
 	UnreadableMembers int `json:"unreadableMembers"`
 }
 
-// ExplainedPath is the descriptor of the explained path.
+// ExplainedPath is what the explanation read for the path asked: the stored path the format's request of it is decided on, which a
+// format whose clients ask other paths than it stores maps the client's path to (formats.StoredPather), its kind, and the package and
+// version it names (R-REPO-019).
 type ExplainedPath struct {
 	Path    string `json:"path"`
 	Kind    string `json:"kind"`
 	Package string `json:"package,omitempty"`
+	Version string `json:"version,omitempty"`
+}
+
+// Explained is the descriptor as the explanation's answer names it.
+func (d Descriptor) Explained() ExplainedPath {
+	return ExplainedPath{Path: d.Path, Kind: string(d.Kind), Package: d.Package, Version: d.Version}
 }
 
 // Decided says what narrowed the members: the pattern of a claim or a pin rule and, for a claim,
@@ -82,7 +90,7 @@ func (r *Resolver) Explain(ctx context.Context, c Caller, v repository.Repositor
 	readConfig := r.o.Decider.HoldsOn(c.Index, c.Subject, string(authz.RepositoriesRead))
 	ex := Explanation{
 		Repository: v.Name.String(),
-		Descriptor: ExplainedPath{Path: d.Path, Kind: string(d.Kind), Package: d.Package},
+		Descriptor: d.Explained(),
 		Members:    []MemberDecision{},
 	}
 	if !readConfig {

@@ -541,7 +541,8 @@ so `wireVirtualEngine` binds it (`BindShadowGuard`); `Options.Documents` names a
 `EntryState`: `negative`, `offline`, `circuit-open`, `miss`. It makes no call that can reach an upstream. The handler
 [resolution_api.go](../../internal/api/v1/resolution_api.go) reads the client's path as the format's stored path (`formats.StoredPather`, Q-REPO-689; `400
 not_applicable` for a path that names nothing stored), classifies it with the format's `Classify`, passes `Subject` and the request's
-index, and answers 503 on a replica without the engine. The operation declares `read` on the virtual repository, which the shared step decides.
+index, and answers 503 on a replica without the engine; the answer's `descriptor` is `Descriptor.Explained`: the stored path, its kind, package
+and version (Q-REPO-691). The operation declares `read` on the virtual repository, which the shared step decides.
 
 ### The seams
 

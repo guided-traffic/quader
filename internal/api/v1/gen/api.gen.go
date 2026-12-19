@@ -26149,10 +26149,20 @@ type RepositoryResolution struct {
 		ClaimedBy *[]string `json:"claimedBy,omitempty"`
 		Pin       *string   `json:"pin,omitempty"`
 	} `json:"decidedBy,omitempty"`
+
+	// Descriptor What the explanation read for the path asked (R-REPO-019).
 	Descriptor struct {
-		Kind    RepositoryResolutionDescriptorKind `json:"kind"`
-		Package *string                            `json:"package,omitempty"`
-		Path    string                             `json:"path"`
+		Kind RepositoryResolutionDescriptorKind `json:"kind"`
+
+		// Package The package the stored path names; absent for a path of no package.
+		Package *string `json:"package,omitempty"`
+
+		// Path The stored path the request of the path is decided on: the path asked, cleaned, or the path the format stores for a
+		// client's path (`lodash` for `lodash/1.2.0`).
+		Path string `json:"path"`
+
+		// Version The version the stored path names; absent for a path of no version.
+		Version *string `json:"version,omitempty"`
 	} `json:"descriptor"`
 
 	// Members The members in the order of the member list, without those the caller cannot read; a member of the project

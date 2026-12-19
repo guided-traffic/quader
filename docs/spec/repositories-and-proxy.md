@@ -1407,8 +1407,11 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   contacting upstreams, deciding each member as a request of the path does (a path the format classifies `NameFiltered`, such as a
   Conda index, anywhere in the member, [authorization.md](authorization.md) Q-AUTHZ-456, [formats/conda.md](formats/conda.md)
   Q-CONDA-75). A format whose clients ask other paths than it stores (NuGet, OCI, Ollama, Terraform, Ansible, npm, Hugging Face) reads
-  the client's path as its stored path first, the path its handler decides on, and `descriptor.path` is that stored path; a path that
-  names nothing a member stores (a service index, a listing, a search, no route of the format) answers `400 not_applicable`
+  the client's path as its stored path first, the path its handler decides on, and `descriptor` names what was read: that stored path,
+  its kind, and the package and version it names
+  ([Q-REPO-691](#q-repo-691--the-explanations-answer-names-the-stored-path-with-its-package-and-version)); a path that names nothing a
+  member stores (a service index, a listing, a search, a file the virtual repository hands to another repository, no route of the
+  format) answers `400 not_applicable`
   ([Q-REPO-689](#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores)). The conformance kit holds every
   format with the class virtual to it ([Q-REPO-690](#q-repo-690--the-kit-holds-every-virtual-format-to-the-package-its-handler-plans)). It returns per member the decision
   and its reason (`disabled`,
@@ -14665,6 +14668,23 @@ the fixture (`Fixture.Canonical`), beside the format.
 
 **Choice:** (a).
 **Applied in the spec:** R-REPO-019; [formats/npm.md](formats/npm.md) Q-NPM-129; [formats/huggingface.md](formats/huggingface.md) Q-HF-182.
+
+### Q-REPO-691 · The explanation's answer names the stored path, with its package and version
+
+Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-FOLLOW) — it stands until the owner objects. Built:
+`Descriptor.Explained` of [explain.go](../../internal/virtual/explain.go); the screen's line "Reads …"
+([api-and-ui.md](api-and-ui.md) Q-UI-2410). Tests: `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`, `TestResolutionAPI`
+(unit).
+
+Context: `descriptor.path` already was the stored path and `descriptor.package` its package, but the version the path names was not
+answered, and the screen showed none of it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `descriptor` names the stored path, its kind, package and version; the screen shows the path where it is another document than the path asked (chosen) | One shape, what the request is decided on | None found |
+| (b) A second member `stored` beside the path asked | Both paths in the answer | The caller sent the path asked; a second member repeats it |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-019; [api-and-ui.md](api-and-ui.md) R-UI-022.
 
 ## What this does not cover
 

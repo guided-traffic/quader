@@ -338,7 +338,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:93</note>
         <note category="location">src/app/app.routes.ts:94</note>
-        <note category="location">src/app/features/search/search-results.ts:461</note>
+        <note category="location">src/app/features/search/search-results.ts:472</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -2397,7 +2397,7 @@
     <unit id="problem.unauthenticated">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:48</note>
-        <note category="location">src/app/core/http/problem-messages.ts:276</note>
+        <note category="location">src/app/core/http/problem-messages.ts:279</note>
       </notes>
       <segment>
         <source>You are not signed in, or your session has ended.</source>
@@ -2414,7 +2414,7 @@
     <unit id="problem.forbidden">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:52</note>
-        <note category="location">src/app/core/http/problem-messages.ts:278</note>
+        <note category="location">src/app/core/http/problem-messages.ts:281</note>
       </notes>
       <segment>
         <source>You do not have the permission for this.</source>
@@ -2431,7 +2431,7 @@
     <unit id="problem.not_found">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:56</note>
-        <note category="location">src/app/core/http/problem-messages.ts:280</note>
+        <note category="location">src/app/core/http/problem-messages.ts:283</note>
       </notes>
       <segment>
         <source>This does not exist, or you may not see it.</source>
@@ -2504,7 +2504,7 @@
     <unit id="problem.payload_too_large">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:74</note>
-        <note category="location">src/app/core/http/problem-messages.ts:284</note>
+        <note category="location">src/app/core/http/problem-messages.ts:287</note>
       </notes>
       <segment>
         <source>The request is too large.</source>
@@ -2518,9 +2518,17 @@
         <source>Some entries are not valid.</source>
       </segment>
     </unit>
+    <unit id="problem.malformed_request-read">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages.ts:82</note>
+      </notes>
+      <segment>
+        <source>The server does not take a value this page asked with, from its address or a filter; the server&apos;s message names it.</source>
+      </segment>
+    </unit>
     <unit id="problem.malformed_request">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:80</note>
+        <note category="location">src/app/core/http/problem-messages.ts:83</note>
       </notes>
       <segment>
         <source>The request could not be understood.</source>
@@ -2528,7 +2536,7 @@
     </unit>
     <unit id="problem.invalid_cursor">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:82</note>
+        <note category="location">src/app/core/http/problem-messages.ts:85</note>
       </notes>
       <segment>
         <source>The list changed while you were paging. Start again from the first page.</source>
@@ -2536,7 +2544,7 @@
     </unit>
     <unit id="problem.upstream_error">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:86</note>
+        <note category="location">src/app/core/http/problem-messages.ts:89</note>
       </notes>
       <segment>
         <source>An upstream service did not answer correctly.</source>
@@ -2544,7 +2552,7 @@
     </unit>
     <unit id="problem.unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:89</note>
+        <note category="location">src/app/core/http/problem-messages.ts:92</note>
       </notes>
       <segment>
         <source>The service is temporarily unavailable.</source>
@@ -2552,7 +2560,7 @@
     </unit>
     <unit id="problem.internal">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:91</note>
+        <note category="location">src/app/core/http/problem-messages.ts:94</note>
       </notes>
       <segment>
         <source>Something went wrong on the server.</source>
@@ -2560,7 +2568,7 @@
     </unit>
     <unit id="problem.repository_not_found">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:94</note>
+        <note category="location">src/app/core/http/problem-messages.ts:97</note>
       </notes>
       <segment>
         <source>This repository does not exist, or you may not see it.</source>
@@ -2568,7 +2576,7 @@
     </unit>
     <unit id="problem.repository_disabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:96</note>
+        <note category="location">src/app/core/http/problem-messages.ts:99</note>
       </notes>
       <segment>
         <source>This repository is disabled.</source>
@@ -2576,7 +2584,7 @@
     </unit>
     <unit id="problem.repository_enabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:98</note>
+        <note category="location">src/app/core/http/problem-messages.ts:101</note>
       </notes>
       <segment>
         <source>This repository serves again, so its cache is kept: a client would fetch the files anew.</source>
@@ -2584,7 +2592,7 @@
     </unit>
     <unit id="problem.repository_referenced">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:100</note>
+        <note category="location">src/app/core/http/problem-messages.ts:103</note>
       </notes>
       <segment>
         <source>Other repositories still include this one.</source>
@@ -2592,7 +2600,7 @@
     </unit>
     <unit id="problem.invalid_key">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:102</note>
+        <note category="location">src/app/core/http/problem-messages.ts:105</note>
       </notes>
       <segment>
         <source>The key must have 2 to 64 characters: lower-case letters and digits, separated by a single dot or underscore, a double underscore or hyphens; it starts and ends with a letter or digit.</source>
@@ -2600,7 +2608,7 @@
     </unit>
     <unit id="problem.reserved_name">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:104</note>
+        <note category="location">src/app/core/http/problem-messages.ts:107</note>
         <note category="location">src/app/features/repositories/repository-model.ts:37</note>
       </notes>
       <segment>
@@ -2609,7 +2617,7 @@
     </unit>
     <unit id="problem.invalid_pattern">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:106</note>
+        <note category="location">src/app/core/http/problem-messages.ts:109</note>
       </notes>
       <segment>
         <source>This pattern is not valid.</source>
@@ -2617,7 +2625,7 @@
     </unit>
     <unit id="problem.invalid_document">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:108</note>
+        <note category="location">src/app/core/http/problem-messages.ts:111</note>
       </notes>
       <segment>
         <source>The document contains a member that is unknown or misspelt.</source>
@@ -2625,7 +2633,7 @@
     </unit>
     <unit id="problem.immutable_field">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:110</note>
+        <note category="location">src/app/core/http/problem-messages.ts:113</note>
       </notes>
       <segment>
         <source>This field cannot be changed after creation.</source>
@@ -2633,7 +2641,7 @@
     </unit>
     <unit id="problem.not_applicable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:112</note>
+        <note category="location">src/app/core/http/problem-messages.ts:115</note>
       </notes>
       <segment>
         <source>This setting does not apply to this class or format.</source>
@@ -2641,7 +2649,7 @@
     </unit>
     <unit id="problem.unsupported_class">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:114</note>
+        <note category="location">src/app/core/http/problem-messages.ts:117</note>
       </notes>
       <segment>
         <source>This format does not support the chosen class.</source>
@@ -2649,7 +2657,7 @@
     </unit>
     <unit id="problem.invalid_path">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:116</note>
+        <note category="location">src/app/core/http/problem-messages.ts:119</note>
       </notes>
       <segment>
         <source>The path is not valid: no empty, dot or double-dot segments, no backslash or control characters.</source>
@@ -2657,7 +2665,7 @@
     </unit>
     <unit id="problem.path_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:118</note>
+        <note category="location">src/app/core/http/problem-messages.ts:121</note>
       </notes>
       <segment>
         <source>A file and a folder cannot share a path.</source>
@@ -2665,7 +2673,7 @@
     </unit>
     <unit id="problem.not_admitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:120</note>
+        <note category="location">src/app/core/http/problem-messages.ts:123</note>
       </notes>
       <segment>
         <source>The include and exclude patterns of this repository do not admit this path.</source>
@@ -2673,7 +2681,7 @@
     </unit>
     <unit id="problem.content_unavailable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:122</note>
+        <note category="location">src/app/core/http/problem-messages.ts:125</note>
       </notes>
       <segment>
         <source>The content is temporarily unavailable. Try again later.</source>
@@ -2681,7 +2689,7 @@
     </unit>
     <unit id="problem.endpoint_not_configured">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:124</note>
+        <note category="location">src/app/core/http/problem-messages.ts:127</note>
       </notes>
       <segment>
         <source>This endpoint is no longer configured, so its rules cannot be created or replaced.</source>
@@ -2689,7 +2697,7 @@
     </unit>
     <unit id="problem.exposure_rule_limit_reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:126</note>
+        <note category="location">src/app/core/http/problem-messages.ts:129</note>
       </notes>
       <segment>
         <source>This endpoint has reached the maximum number of exposure rules.</source>
@@ -2697,7 +2705,7 @@
     </unit>
     <unit id="problem.format_not_exposable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:128</note>
+        <note category="location">src/app/core/http/problem-messages.ts:131</note>
       </notes>
       <segment>
         <source>Repositories of this format cannot be exposed through rules yet.</source>
@@ -2705,7 +2713,7 @@
     </unit>
     <unit id="problem.invalid_version_range">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:130</note>
+        <note category="location">src/app/core/http/problem-messages.ts:133</note>
       </notes>
       <segment>
         <source>The version range is not valid in the syntax of this format.</source>
@@ -2713,7 +2721,7 @@
     </unit>
     <unit id="problem.dimension_not_supported">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:132</note>
+        <note category="location">src/app/core/http/problem-messages.ts:135</note>
       </notes>
       <segment>
         <source>This format has no such filter.</source>
@@ -2721,7 +2729,7 @@
     </unit>
     <unit id="problem.invalid_audit_range">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:134</note>
+        <note category="location">src/app/core/http/problem-messages.ts:137</note>
       </notes>
       <segment>
         <source>The export needs a start and an end, at most 400 days apart.</source>
@@ -2729,7 +2737,7 @@
     </unit>
     <unit id="problem.key_ring_incompatible">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:136</note>
+        <note category="location">src/app/core/http/problem-messages.ts:139</note>
       </notes>
       <segment>
         <source>The replicas do not hold the same key IDs, so the secrets cannot be re-encrypted yet.</source>
@@ -2737,7 +2745,7 @@
     </unit>
     <unit id="problem.package_owned_by_other_owner">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:141</note>
+        <note category="location">src/app/core/http/problem-messages.ts:144</note>
       </notes>
       <segment>
         <source>This package name belongs to other owners. Ask one of them, or someone who manages the repository, to add you.</source>
@@ -2745,7 +2753,7 @@
     </unit>
     <unit id="problem.name_reserved">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:143</note>
+        <note category="location">src/app/core/http/problem-messages.ts:146</note>
       </notes>
       <segment>
         <source>This name lies under a reservation of the repository. Ask one of its owners, or someone who manages the repository, to publish it or to add you.</source>
@@ -2753,7 +2761,7 @@
     </unit>
     <unit id="problem.last_owner">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:145</note>
+        <note category="location">src/app/core/http/problem-messages.ts:148</note>
       </notes>
       <segment>
         <source>This is the only owner of the package. Add the new owner first, or release the name.</source>
@@ -2761,7 +2769,7 @@
     </unit>
     <unit id="problem.populate_not_permitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:147</note>
+        <note category="location">src/app/core/http/problem-messages.ts:150</note>
       </notes>
       <segment>
         <source>This content is not in the cache, and you may not fetch it from the upstream.</source>
@@ -2769,7 +2777,7 @@
     </unit>
     <unit id="problem.quota_exceeded">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:228</note>
+        <note category="location">src/app/core/http/problem-messages.ts:231</note>
       </notes>
       <segment>
         <source>A storage quota is reached, so the upload was refused. Delete content, or ask whoever sets the quota to raise it.</source>
@@ -2777,7 +2785,7 @@
     </unit>
     <unit id="problem.quota_exceeded_system_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:236</note>
+        <note category="location">src/app/core/http/problem-messages.ts:239</note>
       </notes>
       <segment>
         <source>The upload would take the installation&apos;s storage to the level at which uploads are refused: it holds <ph id="0" equiv="used" disp="used"/>, and uploads are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
@@ -2785,7 +2793,7 @@
     </unit>
     <unit id="problem.quota_exceeded_system">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:237</note>
+        <note category="location">src/app/core/http/problem-messages.ts:240</note>
       </notes>
       <segment>
         <source>The installation&apos;s storage is full: it holds <ph id="0" equiv="used" disp="used"/>, and uploads and new downloads into a cache are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
@@ -2793,7 +2801,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:241</note>
+        <note category="location">src/app/core/http/problem-messages.ts:244</note>
       </notes>
       <segment>
         <source>The upload would take the project <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the quota.</source>
@@ -2801,7 +2809,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:242</note>
+        <note category="location">src/app/core/http/problem-messages.ts:245</note>
       </notes>
       <segment>
         <source>The storage quota of the project <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask an administrator to raise the quota.</source>
@@ -2809,7 +2817,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:245</note>
+        <note category="location">src/app/core/http/problem-messages.ts:248</note>
       </notes>
       <segment>
         <source>The upload would take the repository <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -2817,7 +2825,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:246</note>
+        <note category="location">src/app/core/http/problem-messages.ts:249</note>
       </notes>
       <segment>
         <source>The storage quota of the repository <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -2825,7 +2833,7 @@
     </unit>
     <unit id="problem.rate_limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:251</note>
+        <note category="location">src/app/core/http/problem-messages.ts:254</note>
       </notes>
       <segment>
         <source>Too many requests. Wait a moment and try again.</source>
@@ -2833,7 +2841,7 @@
     </unit>
     <unit id="problem.rate_limited_wait_one">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:252</note>
+        <note category="location">src/app/core/http/problem-messages.ts:255</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in 1 second.</source>
@@ -2841,7 +2849,7 @@
     </unit>
     <unit id="problem.rate_limited_wait">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:253</note>
+        <note category="location">src/app/core/http/problem-messages.ts:256</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in <ph id="0" equiv="seconds" disp="seconds"/> seconds.</source>
@@ -2849,7 +2857,7 @@
     </unit>
     <unit id="problem.fault">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:264</note>
+        <note category="location">src/app/core/http/problem-messages.ts:267</note>
       </notes>
       <segment>
         <source>Something went wrong in this page. Try again; if it fails again, report it with the details below.</source>
@@ -2857,7 +2865,7 @@
     </unit>
     <unit id="problem.unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:267</note>
+        <note category="location">src/app/core/http/problem-messages.ts:270</note>
       </notes>
       <segment>
         <source>The server answered, but its answer could not be read.</source>
@@ -2865,7 +2873,7 @@
     </unit>
     <unit id="problem.network">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:271</note>
+        <note category="location">src/app/core/http/problem-messages.ts:274</note>
       </notes>
       <segment>
         <source>The server could not be reached. Check your connection and try again.</source>
@@ -2873,7 +2881,7 @@
     </unit>
     <unit id="problem.request_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:282</note>
+        <note category="location">src/app/core/http/problem-messages.ts:285</note>
       </notes>
       <segment>
         <source>The server waited too long for the request.</source>
@@ -2881,7 +2889,7 @@
     </unit>
     <unit id="problem.gateway">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:289</note>
+        <note category="location">src/app/core/http/problem-messages.ts:292</note>
       </notes>
       <segment>
         <source>The server did not answer through the gateway in front of it. It may be restarting or overloaded.</source>
@@ -2889,7 +2897,7 @@
     </unit>
     <unit id="problem.not_ready">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:292</note>
+        <note category="location">src/app/core/http/problem-messages.ts:295</note>
       </notes>
       <segment>
         <source>The server is not ready to answer. It may be starting or in maintenance.</source>
@@ -2897,7 +2905,7 @@
     </unit>
     <unit id="problem.server_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:294</note>
+        <note category="location">src/app/core/http/problem-messages.ts:297</note>
       </notes>
       <segment>
         <source>The server failed to answer this request.</source>
@@ -2905,7 +2913,7 @@
     </unit>
     <unit id="problem.refused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:295</note>
+        <note category="location">src/app/core/http/problem-messages.ts:298</note>
       </notes>
       <segment>
         <source>The server refused this request.</source>
@@ -2913,7 +2921,7 @@
     </unit>
     <unit id="problem.unexpected">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:296</note>
+        <note category="location">src/app/core/http/problem-messages.ts:299</note>
       </notes>
       <segment>
         <source>The server gave an answer this page did not expect.</source>
@@ -27774,7 +27782,7 @@
     <unit id="pkg.col.package">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:108</note>
-        <note category="location">src/app/features/search/search-results.ts:513</note>
+        <note category="location">src/app/features/search/search-results.ts:524</note>
         <note category="location">src/app/views/packages/package-table.ts:164</note>
       </notes>
       <segment>
@@ -27785,7 +27793,7 @@
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:109</note>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
-        <note category="location">src/app/features/search/search-results.ts:527</note>
+        <note category="location">src/app/features/search/search-results.ts:538</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -34040,7 +34048,7 @@
     <unit id="projects-home.col.description">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:250</note>
-        <note category="location">src/app/features/search/search-results.ts:528</note>
+        <note category="location">src/app/features/search/search-results.ts:539</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -34050,7 +34058,7 @@
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:252</note>
         <note category="location">src/app/features/repositories/repository-class.ts:28</note>
-        <note category="location">src/app/features/search/search-results.ts:529</note>
+        <note category="location">src/app/features/search/search-results.ts:540</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:487</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:513</note>
       </notes>
@@ -34061,7 +34069,7 @@
     <unit id="projects.col.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:255</note>
-        <note category="location">src/app/features/search/search-results.ts:532</note>
+        <note category="location">src/app/features/search/search-results.ts:543</note>
       </notes>
       <segment>
         <source>Your role</source>
@@ -34070,7 +34078,7 @@
     <unit id="projects.help.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:256</note>
-        <note category="location">src/app/features/search/search-results.ts:533</note>
+        <note category="location">src/app/features/search/search-results.ts:544</note>
       </notes>
       <segment>
         <source>Your role in the project; a dash when you see it through a system role and are no member.</source>
@@ -34087,7 +34095,7 @@
     <unit id="projects.col.repositories">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:260</note>
-        <note category="location">src/app/features/search/search-results.ts:536</note>
+        <note category="location">src/app/features/search/search-results.ts:547</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -34096,7 +34104,7 @@
     <unit id="projects.col.members">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:261</note>
-        <note category="location">src/app/features/search/search-results.ts:537</note>
+        <note category="location">src/app/features/search/search-results.ts:548</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -38401,9 +38409,17 @@
         <source>More actions</source>
       </segment>
     </unit>
+    <unit id="repo.item.invalid-path">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:492</note>
+      </notes>
+      <segment>
+        <source>The address of this page names no file or folder: its path is not one a repository can hold. Open the repository&apos;s files and choose one.</source>
+      </segment>
+    </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:572</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:581</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -38411,7 +38427,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:574</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:583</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -38419,7 +38435,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:576</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:585</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -38427,7 +38443,7 @@
     </unit>
     <unit id="repo.content.upload-model-files">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:578</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:587</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -38435,7 +38451,7 @@
     </unit>
     <unit id="repo.content.upload-gem">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:580</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:589</note>
       </notes>
       <segment>
         <source>Upload gem</source>
@@ -38443,7 +38459,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:581</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:590</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -38451,7 +38467,7 @@
     </unit>
     <unit id="repo.content.gem-push">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:600</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:609</note>
       </notes>
       <segment>
         <source>Push command</source>
@@ -38459,7 +38475,7 @@
     </unit>
     <unit id="repo.content.gem-push-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:601</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:610</note>
       </notes>
       <segment>
         <source>Copy the push command</source>
@@ -38467,7 +38483,7 @@
     </unit>
     <unit id="repo.content.cargo-publish">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:602</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:611</note>
       </notes>
       <segment>
         <source>Publish command</source>
@@ -38475,7 +38491,7 @@
     </unit>
     <unit id="repo.content.cargo-publish-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:603</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:612</note>
       </notes>
       <segment>
         <source>Copy the publish command</source>
@@ -38483,7 +38499,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:654</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:663</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -38491,7 +38507,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:670</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:679</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -38499,7 +38515,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:672</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:681</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -38507,7 +38523,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:675</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:684</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -38515,7 +38531,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:685</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:694</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -38523,7 +38539,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:798</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:807</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -38531,7 +38547,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:800</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:809</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -38539,7 +38555,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:801</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:810</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -38547,7 +38563,7 @@
     </unit>
     <unit id="files.delete.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:816</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:825</note>
       </notes>
       <segment>
         <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers. To keep it out, narrow what the mirror covers.</source>
@@ -38555,7 +38571,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:821</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:830</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -38563,7 +38579,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:823</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:832</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -38571,7 +38587,7 @@
     </unit>
     <unit id="files.delete.mirror-settings">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:826</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:835</note>
       </notes>
       <segment>
         <source>Change what the mirror covers</source>
@@ -38579,8 +38595,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:834</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:844</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:843</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:853</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -38588,7 +38604,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:845</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:854</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -44110,7 +44126,7 @@
     <unit id="virtual.target.none">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:354</note>
-        <note category="location">src/app/features/repositories/virtual-members.ts:237</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:256</note>
       </notes>
       <segment>
         <source>None: the repository is read-only</source>
@@ -55023,9 +55039,17 @@
         <source> Explain </source>
       </segment>
     </unit>
+    <unit id="virtual.explain-reads">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.html:120</note>
+      </notes>
+      <segment>
+        <source>Reads</source>
+      </segment>
+    </unit>
     <unit id="virtual.decided-claim">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:121</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:125</note>
       </notes>
       <segment>
         <source>The name matches the claim</source>
@@ -55033,7 +55057,7 @@
     </unit>
     <unit id="virtual.decided-pin">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:123</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:127</note>
       </notes>
       <segment>
         <source>The name matches the pin rule</source>
@@ -55041,7 +55065,7 @@
     </unit>
     <unit id="virtual.explanation-caption">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:128,131</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:132,135</note>
       </notes>
       <segment>
         <source>How each member is asked for the path</source>
@@ -55049,7 +55073,7 @@
     </unit>
     <unit id="virtual.col-member">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:131,132</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:135,136</note>
       </notes>
       <segment>
         <source>Member</source>
@@ -55057,7 +55081,7 @@
     </unit>
     <unit id="virtual.col-decision">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:132,134</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:136,138</note>
       </notes>
       <segment>
         <source>Decision</source>
@@ -55065,7 +55089,7 @@
     </unit>
     <unit id="virtual.unreadable-one">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:147,149</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:151,153</note>
       </notes>
       <segment>
         <source>One member is not shown because you may not read it.</source>
@@ -55073,7 +55097,7 @@
     </unit>
     <unit id="virtual.unreadable-many">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:149</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:153</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ x.unreadableMembers }}"/> members are not shown because you may not read them.</source>
@@ -55097,7 +55121,7 @@
     </unit>
     <unit id="virtual.decision.hit">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:73</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:92</note>
       </notes>
       <segment>
         <source>Holds it and would serve it</source>
@@ -55105,7 +55129,7 @@
     </unit>
     <unit id="virtual.decision.miss">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:75</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:94</note>
       </notes>
       <segment>
         <source>Does not hold it</source>
@@ -55113,7 +55137,7 @@
     </unit>
     <unit id="virtual.decision.negative">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:77</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:96</note>
       </notes>
       <segment>
         <source>Remembered as not having it</source>
@@ -55121,7 +55145,7 @@
     </unit>
     <unit id="virtual.decision.disabled">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:79</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:98</note>
       </notes>
       <segment>
         <source>Disabled, so not asked</source>
@@ -55129,7 +55153,7 @@
     </unit>
     <unit id="virtual.decision.not-admitted">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:81</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:100</note>
       </notes>
       <segment>
         <source>Its include and exclude patterns do not admit the path</source>
@@ -55137,7 +55161,7 @@
     </unit>
     <unit id="virtual.decision.pinned-out">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:83</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:102</note>
       </notes>
       <segment>
         <source>Not asked: a pin rule names other members for this package</source>
@@ -55145,7 +55169,7 @@
     </unit>
     <unit id="virtual.decision.claimed-elsewhere">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:85</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:104</note>
       </notes>
       <segment>
         <source>Not asked: another repository claims this name</source>
@@ -55153,7 +55177,7 @@
     </unit>
     <unit id="virtual.decision.refused-claimed">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:87</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:106</note>
       </notes>
       <segment>
         <source>Refused: a local repository claims this name</source>
@@ -55161,7 +55185,7 @@
     </unit>
     <unit id="virtual.decision.no-read">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:89</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:108</note>
       </notes>
       <segment>
         <source>You may not read it</source>
@@ -55169,7 +55193,7 @@
     </unit>
     <unit id="virtual.decision.no-cache-fill">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:91</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:110</note>
       </notes>
       <segment>
         <source>Not asked: you may not fill its cache</source>
@@ -55177,7 +55201,7 @@
     </unit>
     <unit id="virtual.decision.offline">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:93</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:112</note>
       </notes>
       <segment>
         <source>Offline, so not asked</source>
@@ -55185,7 +55209,7 @@
     </unit>
     <unit id="virtual.decision.circuit-open">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:95</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:114</note>
       </notes>
       <segment>
         <source>Not asked: its upstream circuit is open</source>
@@ -55193,7 +55217,7 @@
     </unit>
     <unit id="virtual.decision.not-switched-on">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:108</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:127</note>
       </notes>
       <segment>
         <source>Not switched on, so not asked</source>
@@ -55201,7 +55225,7 @@
     </unit>
     <unit id="virtual.decision.switched-off">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:110</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:129</note>
       </notes>
       <segment>
         <source>Switched off, so not asked</source>
@@ -55209,7 +55233,7 @@
     </unit>
     <unit id="virtual.decision.retired">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:112</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:131</note>
       </notes>
       <segment>
         <source>No longer offered, so not asked</source>
@@ -55217,7 +55241,7 @@
     </unit>
     <unit id="wellknown.skipped.one">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:210</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:229</note>
       </notes>
       <segment>
         <source>1 member takes no part: <ph id="0" equiv="names" disp="list"/>.</source>
@@ -55225,7 +55249,7 @@
     </unit>
     <unit id="wellknown.skipped.many">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:211</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:230</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="names.length"/> members take no part: <ph id="1" equiv="names" disp="list"/>.</source>
@@ -55233,7 +55257,7 @@
     </unit>
     <unit id="virtual.announce.target-cleared">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:303</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:329</note>
       </notes>
       <segment>
         <source>The default deployment target is now none.</source>
@@ -55241,7 +55265,7 @@
     </unit>
     <unit id="virtual.announce.discarded">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:327</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:353</note>
       </notes>
       <segment>
         <source>Changes discarded.</source>
@@ -55249,10 +55273,10 @@
     </unit>
     <unit id="virtual.explain-not-applicable">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:358</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:387</note>
       </notes>
       <segment>
-        <source>This path names no file or document that a member stores: the virtual repository answers it itself, as a service index, a listing or a search does. Explain the path of a package&apos;s file or document instead.</source>
+        <source>This path names no file or document that a member stores: the virtual repository answers it without its members, as it does a service index, a listing or a search. Explain the path of a package&apos;s file or document instead.</source>
       </segment>
     </unit>
     <unit id="wellknown.inactive.named">
@@ -55765,7 +55789,7 @@
       <notes>
         <note category="location">src/app/features/search/search-files.ts:318</note>
         <note category="location">src/app/features/search/search-model.ts:240</note>
-        <note category="location">src/app/features/search/search-results.ts:465</note>
+        <note category="location">src/app/features/search/search-results.ts:476</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -55860,7 +55884,7 @@
     <unit id="search.results.none">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:382</note>
-        <note category="location">src/app/features/search/search-results.ts:475</note>
+        <note category="location">src/app/features/search/search-results.ts:486</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -55957,7 +55981,7 @@
     <unit id="search.group.repositories">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:238</note>
-        <note category="location">src/app/features/search/search-results.ts:463</note>
+        <note category="location">src/app/features/search/search-results.ts:474</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -55966,7 +55990,7 @@
     <unit id="search.group.packages">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:239</note>
-        <note category="location">src/app/features/search/search-results.ts:464</note>
+        <note category="location">src/app/features/search/search-results.ts:475</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -55975,7 +55999,7 @@
     <unit id="search.group.projects">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:241</note>
-        <note category="location">src/app/features/search/search-results.ts:466</note>
+        <note category="location">src/app/features/search/search-results.ts:477</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -55984,7 +56008,7 @@
     <unit id="search.group.documentation">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:242</note>
-        <note category="location">src/app/features/search/search-results.ts:467</note>
+        <note category="location">src/app/features/search/search-results.ts:478</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -56062,9 +56086,17 @@
         <source>All projects for “<ph id="0" equiv="text" disp="q"/>”</source>
       </segment>
     </unit>
+    <unit id="search.documentation.refused">
+      <notes>
+        <note category="location">src/app/features/search/search-results.ts:464</note>
+      </notes>
+      <segment>
+        <source>The documentation cannot be searched for this text: it is too long, or it matches the documentation of too many collections. Type a shorter or more specific text.</source>
+      </segment>
+    </unit>
     <unit id="search.results.description">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:470</note>
+        <note category="location">src/app/features/search/search-results.ts:481</note>
       </notes>
       <segment>
         <source>What you may read that matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -56072,7 +56104,7 @@
     </unit>
     <unit id="search.results.too-short">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:474</note>
+        <note category="location">src/app/features/search/search-results.ts:485</note>
       </notes>
       <segment>
         <source>Type at least two characters.</source>
@@ -56080,7 +56112,7 @@
     </unit>
     <unit id="search.col.entry">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:521</note>
+        <note category="location">src/app/features/search/search-results.ts:532</note>
       </notes>
       <segment>
         <source>Entry</source>
@@ -56088,7 +56120,7 @@
     </unit>
     <unit id="search.col.collection">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:522</note>
+        <note category="location">src/app/features/search/search-results.ts:533</note>
       </notes>
       <segment>
         <source>Collection</source>
@@ -86440,7 +86472,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:310</note>
+        <note category="location">src/app/shared/ui/data-table.ts:312</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>

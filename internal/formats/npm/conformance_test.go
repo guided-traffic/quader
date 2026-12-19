@@ -258,6 +258,11 @@ func conformance(t *testing.T) formattest.Fixture {
 				},
 			},
 		},
+		// The download whose file no npm repository stores: StoredPath refuses it, so the explanation of a virtual repository answers it
+		// as naming nothing a member stores (Q-NPM-130).
+		HandedOn: map[string]string{
+			"npm.external.get": "a virtual repository hands an external dependency's file to a generic remote of its project, which stores it at its own path; no member stores it (R-NPM-034)",
+		},
 		// The content routes whose cases only refuse; check 7 checks the headers of what a route serves.
 		NoContent: map[string]string{
 			"npm.audit.bulk":   "the kit's repository is local, which answers 501 (R-NPM-038); the forwarded answer of a remote or virtual repository is tested in handlers_audit_test.go",

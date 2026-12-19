@@ -42,6 +42,12 @@
   max-inline-size: 40rem;
 }
 
+/* The stored path the explanation read: one line under the path asked, a long path wraps anywhere instead of widening the page. */
+.reads {
+  margin-block: var(--quader-space-2) 0;
+  overflow-wrap: anywhere;
+}
+
 table.decisions {
   border-collapse: collapse;
   margin-block: var(--quader-space-2);

@@ -6285,8 +6285,11 @@ Priority: **MVP** · Covers: UI-032
   with the class `virtual`, [explain_examples.json](../../internal/api/v1/explain_examples.json), which the screen imports
   (`EXPLAIN_EXAMPLES` of [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts)) and the server's test
   `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided` explains; a new such format fails the build and that test until
-  it adds its row. A path that names nothing a member stores (`400 not_applicable`) is said in a sentence of the screen's own, "This path
-  names no file or document that a member stores: the virtual repository answers it itself, …", without Retry
+  it adds its row. Where the stored path the explanation read (`descriptor.path`) is another document than the path asked, a line under
+  it names it, "Reads `lodash`" for `lodash/1.2.0`; another spelling of the same path (a slash at either end, `%2f`) shows none
+  ([Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence)). A path that names nothing a member stores
+  (`400 not_applicable`) is said in a sentence of the screen's own, "This path names no file or document that a member stores: the
+  virtual repository answers it without its members, …", without Retry
   ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).
 - Default deployment target: picker over the selected local repositories, or none.
 - A live region announces each change ("npm-remote moved to position 2 of 3").
@@ -12208,7 +12211,9 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
   ([Q-UI-1184](#q-ui-1184--a-failed-read-is-offered-again-and-a-failure-that-may-pass-is-read-again-by-itself)): **Retry** stands for
   every failed read (GET, HEAD) and for a write that got no answer, a gateway's or a starting server's (0, 502, 503, 504), where the
   screen binds `(retry)`; never for a refusal of the request as it was asked (400, 405, 406, 413, 414, 415, 422), which the same request
-  gets again ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)). A failed read whose failure may pass (0, 408, 429, 5xx, an unreadable answer) reads its view again by itself
+  gets again ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)); there the sentence says what the
+  person can change, the screen's own where it knows more, a read's for `malformed_request`
+  ([Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence)). A failed read whose failure may pass (0, 408, 429, 5xx, an unreadable answer) reads its view again by itself
   while the window is seen: after 3 s, then twice as long after each further failure of the call, up to 5 minutes (R-UI-213's back-off),
   never before Retry-After; at once when the window is seen again; never while it is hidden. The notice says when it tries ("This page
   tries again by itself in 6 seconds.") and stays in place while it does, on every screen: a failed read's failure is cleared by the
@@ -44499,6 +44504,35 @@ or format."). Every read a screen binds `(retry)` to had the same Retry after a 
 
 **Choice:** (a). The screen says the refusal in its own sentence, through the notice's `text`. **Applied in the spec:** R-UI-216,
 R-UI-022.
+
+### Q-UI-2410 · What the explanation read, and a refused read's own sentence
+
+Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-FOLLOW) — it stands until the owner objects. Code:
+`readPath` of [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts), `itemRefusal` of
+[repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts), `documentationRefusal` of
+[search-results.ts](../../web/src/app/features/search/search-results.ts), `malformed_request` of
+[problem-messages.ts](../../web/src/app/core/http/problem-messages.ts). Tests: `virtual-members.spec.ts`, `repository-content.spec.ts`,
+`search-results.spec.ts`, `problem-messages.spec.ts` (web unit).
+
+Context: Explain a path showed each member's decision but not which stored document it looked up (`lodash/1.2.0` reads `lodash`). And
+since Q-UI-2409 a read refused as asked shows no Retry, so the sentence is all a person has; the screens whose reads a 400 or 422 can
+refuse were checked against the code:
+
+| Screen, read | Refusal | Sentence |
+|---|---|---|
+| Explain a path, `GET …/resolution` | `400 not_applicable` | the screen's own (Q-UI-2409) |
+| A file's page, `GET …/items?path=` with the path of the address | `400 invalid_path` | the page's own: the address names no file or folder a repository can hold |
+| Search, tab Documentation, `GET /api/v1/search/documentation` | `400 malformed_request`: a text too long, or one that matches too many collections | the tab's own: type a shorter or more specific text |
+| Search, tab Files | `400 malformed_request` of a search without a selective filter | none shown: the empty state says "Type a name, a checksum or a path." |
+| Any other read refused as malformed (the audit log's `?outcome=maybe`) | `400 malformed_request` | a read's: a value of the address or a filter is not taken; the server's message names it |
+| Explain access's holders, the package list, Set up client, usage | values of the address are checked against what the page knows before they are sent, or a typed path's `invalid_path`, whose sentence names the rule | the code's |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The explanation's stored path as a line under the path asked, only where it is another document; a sentence of the screen's own where the code's says nothing of what the person can change, and a read's sentence for `malformed_request` (chosen) | The plain path stays plain; every refused read says what to change | None found |
+| (b) The stored path always, as a row of the explanation | Nothing hidden | A line that repeats the path asked on most formats |
+
+**Choice:** (a). **Applied in the spec:** R-UI-022, R-UI-216.
 
 ## What this does not cover
 

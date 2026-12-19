@@ -42,6 +42,25 @@ export function explainPathHint(format: string): string {
     : $localize`:@@virtual.explain-hint:The path as a package client sends it, for example ${example}:example:.`;
 }
 
+/** A path as a reader compares two of them: without the slashes around it and with its escapes decoded where they decode. */
+function comparable(path: string): string {
+  const bare = path.trim().replace(/^\/+|(?<!\/)\/+$/g, '');
+  try {
+    return decodeURIComponent(bare);
+  } catch {
+    return bare;
+  }
+}
+
+/**
+ * The stored path the explanation read (`descriptor.path`, R-REPO-019, Q-UI-2410), shown under the path asked where it names another
+ * document than the path asked (`lodash` for `lodash/1.2.0`), null where it is the same path in another spelling (a slash at either
+ * end, `%2f` for `/`).
+ */
+export function readPath(asked: string, stored: string): string | null {
+  return comparable(asked) === comparable(stored) ? null : stored;
+}
+
 /** A remote member's release of one suite, as the last build of the virtual repository merged it (H-727). */
 export interface MemberRelease {
   readonly suite: string;
@@ -282,6 +301,13 @@ export class VirtualMembers {
   protected readonly explainHint = computed(() => explainPathHint(this.repo().format));
   protected readonly explanation = signal<RepositoryResolution | null>(null);
   protected readonly explainError = signal<ApiError | null>(null);
+  /** The path the shown explanation answers, as it was asked: the field may hold the next one already. */
+  private readonly explainedPath = signal('');
+  /** The stored path the explanation read, where it is not the path asked (Q-UI-2410). */
+  protected readonly reads = computed(() => {
+    const x = this.explanation();
+    return x ? readPath(this.explainedPath(), x.descriptor.path) : null;
+  });
 
   protected classOf(key: string): MemberClass {
     if (key.startsWith('upstream/')) return 'remote';
@@ -339,7 +365,9 @@ export class VirtualMembers {
     this.explaining.set(true);
     try {
       const r = this.repo();
-      this.explanation.set(await this.api.resolution(`${r.project ?? ''}/${r.key}`, path));
+      const answer = await this.api.resolution(`${r.project ?? ''}/${r.key}`, path);
+      this.explainedPath.set(path);
+      this.explanation.set(answer);
       this.explainError.set(null);
     } catch (e) {
       this.explanation.set(null);
@@ -351,11 +379,12 @@ export class VirtualMembers {
 
   /**
    * The sentence of a path that names nothing a member stores (`400 not_applicable`, R-REPO-019) in place of the code's, which speaks of a
-   * setting: the virtual repository answers such a path itself. The notice offers no Retry for it (Q-UI-2409).
+   * setting: the virtual repository answers such a path without its members, itself or through another repository (npm's external
+   * dependencies, Q-NPM-130). The notice offers no Retry for it (Q-UI-2409).
    */
   protected explainRefusal(e: ApiError): string | null {
     return e.code === 'not_applicable'
-      ? $localize`:@@virtual.explain-not-applicable:This path names no file or document that a member stores: the virtual repository answers it itself, as a service index, a listing or a search does. Explain the path of a package's file or document instead.`
+      ? $localize`:@@virtual.explain-not-applicable:This path names no file or document that a member stores: the virtual repository answers it without its members, as it does a service index, a listing or a search. Explain the path of a package's file or document instead.`
       : null;
   }
 

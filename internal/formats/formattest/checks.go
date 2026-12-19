@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -157,10 +158,26 @@ func show(s string) string {
 	return fmt.Sprintf("%q", s)
 }
 
+// handedOn is check 3's part of Fixture.HandedOn: each entry is a Download route of a format with StoredPath, with its reason.
+func (r *run) handedOn() {
+	if len(r.fx.HandedOn) > 0 && formats.CapabilitiesOf(r.f).StoredPather == nil {
+		r.failf("HandedOn lists routes and the format has no StoredPath: every example of a format without it is its own stored path")
+	}
+	for _, name := range slices.Sorted(maps.Keys(r.fx.HandedOn)) {
+		switch rt := r.routeNamed(name); {
+		case rt == nil || rt.Kind != formats.Download:
+			r.failf("HandedOn lists %q, which is no Download route of the format", name)
+		case r.fx.HandedOn[name] == "":
+			r.failf("HandedOn lists %q without a reason", name)
+		}
+	}
+}
+
 // classify is check 3: Classify says a kind for every example and for the fixture's
 // paths, and a metadata route is never content. A path the remote adapter names by a
 // document is held to what the engine needs of it (documentNamed).
 func (r *run) classify() {
+	r.handedOn()
 	n := 0
 	named := formats.CapabilitiesOf(r.f).Remote.DocumentNamed
 	for _, rt := range r.f.Routes() {
@@ -180,10 +197,13 @@ func (r *run) classify() {
 				// write) has no path to classify, and checks 7 and 9 hold it to its kind; a
 				// download serves a stored item, so its example must address one.
 				if !ok {
-					if rt.Kind == formats.Download {
+					if rt.Kind == formats.Download && r.fx.HandedOn[rt.Name] == "" {
 						r.failf("route %q is a download and its example %q addresses no canonical path", rt.Name, ex)
 					}
 					continue
+				}
+				if _, listed := r.fx.HandedOn[rt.Name]; listed {
+					r.failf("route %q is listed in HandedOn and StoredPath reads its example %q as the stored path %q", rt.Name, ex, canon)
 				}
 				if clean, err = repository.CleanPath(canon); err != nil {
 					r.failf("route %q: the canonical path %q of example %q is no clean path: %v", rt.Name, canon, ex, err)

@@ -182,7 +182,7 @@ import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
-import { explainPath } from './explain-path';
+import { documentationRefused, explainPath } from './explain-path';
 import { nestedMembers } from './nested-members';
 import { runningJob } from './job-units';
 import { debUpload } from './deb-upload';
@@ -5599,6 +5599,16 @@ export const screens: readonly Screen[] = [
   },
   // The documentation searched across collections (R-ANS-058): the tab's entries, answered in the browser (namespaces.ts).
   { id: 'search-results-documentation', path: '/ui/search?q=firewall&kind=documentation', kinds: all, walk: documentationHits, de: true },
+  // A text the documentation search refuses (R-ANS-058, Q-UI-2410): the tab's own sentence, without Retry.
+  {
+    id: 'search-results-documentation-refused',
+    path: '/ui/search?q=module&kind=documentation',
+    kinds: ['plain'],
+    walk: documentationRefused,
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/search\/documentation\?\S* answered 400$/, why: 'the refusal of a text too broad, the state the walk renders' }],
+    notices: [{ match: /./, why: 'the refusal of a text too broad, the state the walk renders' }],
+  },
   // The file search (R-UI-015): the tab Files for a text with a hit on every rung of the ladder and its drawer; every copy of one
   // content by its checksum, in three repositories; a long answer with Load more; a text no file matches; a filter that leaves none,
   // with its chips and Clear all filters; and the top bar's field with files under All and under the filter Files.
@@ -6563,6 +6573,16 @@ export const screens: readonly Screen[] = [
   { id: 'files-many', path: `${P}/repositories/assets/files/icons/material`, kinds: ['plain'], de: true, walk: manyEntries },
   { id: 'files-empty-folder', path: `${P}/repositories/assets/files/drafts`, kinds: all },
   { id: 'files-file', path: `${P}/repositories/assets/files/README.md`, kinds: all, de: ['admin'], walk: fileView },
+  // A path of the address that no repository can hold (R-STOR-016, Q-UI-2410): the server's 400 invalid_path in the page's own sentence,
+  // without Retry.
+  {
+    id: 'files-invalid-path',
+    path: `${P}/repositories/assets/files/releases/a%5Cb.zip`,
+    kinds: ['plain'],
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/assets\/items\?\S* answered 400$/, why: 'the refusal of the path, the state the screen renders' }],
+    notices: [{ match: /./, why: 'the refusal of a path no repository can hold, the state the screen renders' }],
+  },
   // The properties of a file, a folder and a version (storage.md R-STOR-020, Q-UI-1840, Q-UI-1841): the block in Details with a
   // collection's keys beside Ansible Galaxy's below ansible., its editor with a set's key taken, a folder's with the box for everything
   // below, a version's tab Details, and a version read through its virtual repository, read only and named by its member.
@@ -7330,6 +7350,15 @@ export const screens: readonly Screen[] = [
   // browser: the day, the month, the search open, a steady month and a burst; then (-chips) a token, an address, a person and a /24 at
   // 30 days and a token and a /24 at 24 hours. Two screens, which the parts of the renders take apart (run 47509819494). Under the admin
   // area as the administrator and under Security audit as the auditor, the same screen.
+  // A filter of the address the server does not take (R-UI-216, Q-UI-2410): its 400 in the sentence of a read refused as malformed.
+  {
+    id: 'admin-audit-unknown-filter',
+    path: '/ui/admin/audit?outcome=maybe',
+    kinds: ['admin'],
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/audit\/(rows|timeline)\?\S* answered 400$/, why: 'the refusal of the unknown outcome, the state the screen renders' }],
+    notices: [{ match: /./, why: 'the refusal of a filter the server does not take, the state the screen renders' }],
+  },
   { id: 'audit-search', path: '/ui/admin/audit', kinds: admins, walk: auditSearch, tables: 'quader-audit-log quader-data-table', de: true },
   { id: 'audit-search-chips', path: '/ui/admin/audit', kinds: admins, walk: auditSearchChips, tables: 'quader-audit-log quader-data-table', de: true },
   { id: 'security-audit-search', path: '/ui/security/audit', kinds: ['auditor'], walk: auditSearch, tables: 'quader-audit-log quader-data-table', de: true },

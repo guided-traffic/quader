@@ -25,11 +25,12 @@ type explainExample struct {
 
 // TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided: the explanation of a virtual repository reads the example path of
 // every format with the class virtual, the one the screen's hint shows, as the stored path, kind, package and version the format's own
-// request of it is decided on (repositories-and-proxy.md R-REPO-019, Q-REPO-689): NuGet's flat container, an OCI or Ollama tag, a
-// Terraform module's version list, a Galaxy archive and a Hugging Face file named by a branch (Q-HF-182) through the format's
-// StoredPath, the others as they are sent. A format with the
-// class virtual and no row fails, so a new format's example is checked by the server too. A client's path that names nothing stored is
-// refused with 400 not_applicable. Microseconds, no I/O.
+// request of it is decided on, and its answer names them (repositories-and-proxy.md R-REPO-019, Q-REPO-689, Q-REPO-691): NuGet's flat
+// container, an OCI or Ollama tag, a Terraform module's version list, a Galaxy archive and a Hugging Face file named by a branch
+// (Q-HF-182) through the format's StoredPath, the others as they are sent. A format with the class virtual and no row fails, so a new
+// format's example is checked by the server too. npm's version document and a Hugging Face revision with an escaped slash, the mappings
+// no row shows, are read as the document they are decided on. A client's path that names nothing stored, an npm external dependency's
+// file among them (formats/npm.md Q-NPM-130), is refused with 400 not_applicable. Microseconds, no I/O.
 func TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided(t *testing.T) {
 	raw, err := os.ReadFile("explain_examples.json")
 	if err != nil {
@@ -55,9 +56,29 @@ func TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided(t *testin
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := explainExample{Path: ex.Path, Stored: d.Path, Kind: string(d.Kind), Package: d.Package, Version: d.Version}
+			a := d.Explained()
+			got := explainExample{Path: ex.Path, Stored: a.Path, Kind: a.Kind, Package: a.Package, Version: a.Version}
 			if got != ex {
 				t.Fatalf("explained as %+v, want %+v", got, ex)
+			}
+		})
+	}
+	for _, c := range []struct {
+		format string
+		ex     explainExample
+	}{
+		{"npm", explainExample{Path: "lodash/1.2.0", Stored: "lodash", Kind: "metadata", Package: "lodash"}},
+		{"npm", explainExample{Path: "-/package/@acme%2fui/dist-tags", Stored: "@acme/ui", Kind: "metadata", Package: "@acme/ui"}},
+		{"huggingface", explainExample{Path: "gpt2/resolve/refs%2Fpr%2F1/config.json", Stored: "api/models/gpt2/revision/refs%2Fpr%2F1", Kind: "metadata", Package: "gpt2"}},
+	} {
+		t.Run("R-REPO-019 "+c.format+" "+c.ex.Path, func(t *testing.T) {
+			d, err := resolutionDescriptor(virtualOf(c.format), c.ex.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := d.Explained()
+			if got := (explainExample{Path: c.ex.Path, Stored: a.Path, Kind: a.Kind, Package: a.Package, Version: a.Version}); got != c.ex {
+				t.Fatalf("explained as %+v, want %+v", got, c.ex)
 			}
 		})
 	}
@@ -71,6 +92,7 @@ func TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided(t *testin
 		{"ansible", "v1/roles"},
 		{"npm", "-/v1/search"},
 		{"npm", "-/ping"},
+		{"npm", "-/external/ext-tarballs/widget-1.0.0.tgz"},
 		{"huggingface", "api/whoami-v2"},
 		{"huggingface", "acme/tiny"},
 	} {

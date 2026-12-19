@@ -77,7 +77,10 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'validation_failed':
       return known($localize`:@@problem.validation_failed:Some entries are not valid.`);
     case 'malformed_request':
-      return known($localize`:@@problem.malformed_request:The request could not be understood.`);
+      // A read the page built from its address or its filters: what a person can change is the value, which the server's message names.
+      return error.isRead
+        ? known($localize`:@@problem.malformed_request-read:The server does not take a value this page asked with, from its address or a filter; the server's message names it.`)
+        : known($localize`:@@problem.malformed_request:The request could not be understood.`);
     case 'invalid_cursor':
       return known($localize`:@@problem.invalid_cursor:The list changed while you were paging. Start again from the first page.`);
     case 'rate_limited':

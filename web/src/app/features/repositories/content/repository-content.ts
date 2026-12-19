@@ -483,6 +483,15 @@ export class RepositoryContent {
   });
   protected readonly item = computed(() => valueOf(this.itemRead) ?? null);
   protected readonly itemFailure = failureOf(this.itemRead);
+  /**
+   * The sentence of a path in the page's address that no repository can hold (`400 invalid_path`, R-STOR-016) in place of the code's,
+   * which speaks of a path being typed: the path came with the address. The notice offers no Retry for it (Q-UI-2409, Q-UI-2410).
+   */
+  protected itemRefusal(e: ApiError): string | null {
+    return e.code === 'invalid_path'
+      ? $localize`:@@repo.item.invalid-path:The address of this page names no file or folder: its path is not one a repository can hold. Open the repository's files and choose one.`
+      : null;
+  }
   /** A refused read of the repository or of its path shows the no-access state, not a failure (R-UI-003, Q-UI-1812). */
   protected readonly noAccess = isNoAccess;
   /**

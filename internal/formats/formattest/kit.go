@@ -144,6 +144,11 @@ type Fixture struct {
 	// requests it at (check 10), the inverse of the format's StoredPath for the package
 	// document (formats.StoredPather). nil: the canonical path is the protocol path.
 	Protocol func(canonical string) string
+	// HandedOn lists the Download routes whose files no repository of the format stores, with the reason: the route hands the request
+	// to a repository of another format (npm's external dependencies, a generic remote's file, R-NPM-034), so the format's StoredPath
+	// refuses their examples. Check 3 holds every other Download route's example to a stored path, and refuses an entry for a route
+	// that is no Download, has no reason, or whose example StoredPath reads as stored (formats/npm.md Q-NPM-130).
+	HandedOn map[string]string
 	// Remote is the fixture of check 4: documents Rewrite renders.
 	Remote *RemoteFixture
 	// Merge is the fixture of check 5: member documents Merge combines.

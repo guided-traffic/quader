@@ -8087,10 +8087,11 @@ export interface paths {
          *     path, without transferring content and without contacting an upstream, and says per member of
          *     the virtual repository what would happen to it. `path` is the repository-relative path as the
          *     package client sends it, decoded once (`@acme/util/-/util-1.4.0.tgz`, `lodash`); a format whose
-         *     clients ask other paths than it stores (NuGet, OCI, Ollama, Terraform, Ansible) reads it as its
-         *     stored path, which `descriptor.path` names, and a path that names nothing a member stores (a
-         *     service index, a listing, a search, no route of the format) answers `400 not_applicable`
-         *     (Q-REPO-689). `decidedBy`
+         *     clients ask other paths than it stores (NuGet, OCI, Ollama, Terraform, Ansible, npm, Hugging Face)
+         *     reads it as its stored path, and `descriptor` names what was read: the stored path, its kind, and
+         *     the package and version it names (Q-REPO-689, Q-REPO-691). A path that names nothing a member
+         *     stores (a service index, a listing, a search, a file the virtual repository hands to another
+         *     repository, no route of the format) answers `400 not_applicable`. `decidedBy`
          *     names the claim or the pin rule that narrowed the members; its `claimedBy` lists only the
          *     repositories the caller can read. A member the caller cannot read is not named: it counts in
          *     `unreadableMembers`, unless the caller holds `repositories:read-config`, who gets it as the
@@ -22827,11 +22828,19 @@ export interface components {
         };
         RepositoryResolution: {
             repository: string;
+            /** @description What the explanation read for the path asked (R-REPO-019). */
             descriptor: {
+                /**
+                 * @description The stored path the request of the path is decided on: the path asked, cleaned, or the path the format stores for a
+                 *     client's path (`lodash` for `lodash/1.2.0`).
+                 */
                 path: string;
                 /** @enum {string} */
                 kind: "artifact" | "metadata" | "search" | "write" | "other";
+                /** @description The package the stored path names; absent for a path of no package. */
                 package?: string;
+                /** @description The version the stored path names; absent for a path of no version. */
+                version?: string;
             };
             /** @description The claim or the pin rule that narrowed the members; absent when neither did. */
             decidedBy?: {
@@ -47490,7 +47499,8 @@ export interface operations {
                      *       "descriptor": {
                      *         "path": "@acme/util/-/util-1.4.0.tgz",
                      *         "kind": "artifact",
-                     *         "package": "@acme/util"
+                     *         "package": "@acme/util",
+                     *         "version": "1.4.0"
                      *       },
                      *       "decidedBy": {
                      *         "claim": "@acme/*",

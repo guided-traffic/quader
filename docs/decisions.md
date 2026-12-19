@@ -19419,10 +19419,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-113 questions on [spec/formats/npm.md](spec/formats/npm.md).
+114 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 113 questions</summary>
+<summary>Q-NPM: 114 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19539,6 +19539,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-124](spec/formats/npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix) | Only the last part of a word the parser cuts is a prefix | Decided by the development agent on 2026-12-16 | (a). | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
 | [Q-NPM-128](spec/formats/npm.md#q-npm-128--a-remotes-screen-renews-the-package-document-its-versions-are-described-from) | A remote's screen renews the package document its versions are described from | Decided by the development agent on 2026-12-16 | (a) The screens renew the stored package document (variant `full`, the only one a remote stores, R-NPM-024) | — |
 | [Q-NPM-129](spec/formats/npm.md#q-npm-129--a-version-document-and-the-dist-tags-read-as-the-package-document) | A version document and the dist-tags read as the package document | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | npm states the mapping as `formats.StoredPather`, the one the kit's check 3 holds to the handler's plan. | — |
+| [Q-NPM-130](spec/formats/npm.md#q-npm-130--an-external-dependencys-file-names-nothing-a-member-stores) | An external dependency's file names nothing a member stores | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) `StoredPath` refuses it: `400 not_applicable`, "answers it without its members"; the kit lists the route in `Fixture.HandedOn` with its reason | — |
 
 </details>
 
@@ -20263,10 +20264,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-346 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+347 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 346 questions</summary>
+<summary>Q-REPO: 347 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20616,6 +20617,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-682](spec/repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds) | The index state is read where the reindex rebuilds | Decided by the development agent on 2026-12-19 (package INDEX-PANEL) | (a) The read answers where the format keeps the repository an index of its own (`keepsIndex`, Q-REPO-681), else `400 not_applicable` | — |
 | [Q-REPO-689](spec/repositories-and-proxy.md#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores) | The explanation reads a client's path as the path the format stores | Decided by the development agent on 2026-12-19 (package EXPLAIN-PATH) | (a) An optional interface of the format contract, `StoredPather.StoredPath(clientPath)`, which the explanation and the kit's check 3 read; the kit also sends every `GET` example through the virtual handler and holds the package it plans to the one `StoredPath` reads | [ADR-797](#adr-797--the-format-contract-gains-the-stored-path-a-clients-path-addresses) |
 | [Q-REPO-690](spec/repositories-and-proxy.md#q-repo-690--the-kit-holds-every-virtual-format-to-the-package-its-handler-plans) | The kit holds every virtual format to the package its handler plans | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | (a) The check runs for every format with the class virtual, an example being its own stored path where the format has no `StoredPath`; `Fixture.Canonical` goes, so `StoredPath` is the one mapping | — |
+| [Q-REPO-691](spec/repositories-and-proxy.md#q-repo-691--the-explanations-answer-names-the-stored-path-with-its-package-and-version) | The explanation's answer names the stored path, with its package and version | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) `descriptor` names the stored path, its kind, package and version; the screen shows the path where it is another document than the path asked | — |
 
 </details>
 
@@ -21554,10 +21556,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1175 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1176 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1175 questions</summary>
+<summary>Q-UI: 1176 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22736,6 +22738,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2407](spec/api-and-ui.md#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes) | Every reindex the server accepts is offered in the section Indexes | Decided by the development agent on 2026-12-19 | (a) A catalog fact `reindex` (the format has a reindexer, from the composition root as `indexState`, [Q-REPO-648](spec/repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract)); the page asks `GET …/reindex` of such a repository and offers one rebuild in **Indexes** where it answers, npm's and NuGet's under **Package metadata** | — |
 | [Q-UI-2408](spec/api-and-ui.md#q-ui-2408--the-page-reads-the-newest-reindex-once-for-every-panel-that-shows-it) | The page reads the newest reindex once for every panel that shows it | Decided by the development agent on 2026-12-19 | (a) The page holds one read; its answer decides whether a panel stands, and the panel shows the job from it and only requests `POST …/reindex` | — |
 | [Q-UI-2409](spec/api-and-ui.md#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry) | A refusal of the request as it was asked offers no Retry | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | (a) The notice offers no Retry for 400, 405, 406, 413, 414, 415 and 422, on every screen | — |
+| [Q-UI-2410](spec/api-and-ui.md#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence) | What the explanation read, and a refused read's own sentence | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) The explanation's stored path as a line under the path asked, only where it is another document; a sentence of the screen's own where the code's says nothing of what the person can change, and a read's sentence for `malformed_request` | — |
 
 </details>
 
