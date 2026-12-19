@@ -474,16 +474,33 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 	if len(versions) < 2 {
 		failf("Package %s answers %d versions, the case needs at least two", c.Package, len(versions))
 	}
-	if p, err := cat.Package(ctx, u, c.Absent, discover.VersionsRequest{Limit: limit}); err != nil || p.Found {
+	r.catalogueAbsent(ctx, cat, u, c, limit, failf)
+	r.catalogueNames(ctx, cat, u, c, limit, failf)
+	r.catalogueReadme(ctx, cat, u, c, versions, failf)
+}
+
+// catalogueAbsent holds a lookup of the case's absent name to not found, with what a miss says of the indexes read and of the next
+// level to read (Q-CUR-287, Q-CUR-297, Q-CUR-301).
+func (r *run) catalogueAbsent(ctx context.Context, cat formats.Catalogue, u *fakeCatalogueUpstream, c CatalogueCase, limit int, failf func(string, ...any)) {
+	p, err := cat.Package(ctx, u, c.Absent, discover.VersionsRequest{Limit: limit})
+	switch {
+	case err != nil || p.Found:
 		failf("Package %s, which the upstream does not have, answers found %v and %v, want not found and no error", c.Absent, p.Found, err)
-	} else if p.IndexesRead != p.Indexed {
+	case p.IndexesRead != p.Indexed:
 		// The case's package was found, so a format answering from the indexes it read has read one (Q-CUR-287).
 		failf("Package %s answers indexed %v and indexes read %v after %s was found, want both or neither", c.Absent, p.Indexed, p.IndexesRead,
 			c.Package)
-	} else if ir := formats.CapabilitiesOf(r.f).Remote.Index; len(p.NextIndex) > 0 && (ir == nil || !indexLevelOK(ir, p.NextIndex)) {
+	default:
 		// The next level a miss names is one a read of the index takes (Q-CUR-297, Q-CUR-301).
-		failf("Package %s names the next index %v, which is no level the format reads an index of", c.Absent, p.NextIndex)
+		if ir := formats.CapabilitiesOf(r.f).Remote.Index; len(p.NextIndex) > 0 && (ir == nil || !indexLevelOK(ir, p.NextIndex)) {
+			failf("Package %s names the next index %v, which is no level the format reads an index of", c.Absent, p.NextIndex)
+		}
 	}
+}
+
+// catalogueNames holds the lookup's reading of names to the case: the name it answered reads as itself, and a name of no shape is
+// refused before the upstream is read (Q-CUR-286, R-CUR-029).
+func (r *run) catalogueNames(ctx context.Context, cat formats.Catalogue, u *fakeCatalogueUpstream, c CatalogueCase, limit int, failf func(string, ...any)) {
 	reader, isReader := cat.(discover.LookupReader)
 	if isReader {
 		// A name the lookup answered reads as itself, so that a lookup of the name it shows finds the package again (Q-CUR-286).
@@ -491,24 +508,24 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 			failf("ReadLookup %s answers %+v and %v, want the name itself", c.Package, t, err)
 		}
 	}
-	if c.Malformed != "" {
-		reads := u.reads
-		var err error
-		if isReader {
-			_, err = reader.ReadLookup(u.Base(), c.Malformed)
-		}
-		if err == nil {
-			_, err = cat.Package(ctx, u, c.Malformed, discover.VersionsRequest{Limit: limit})
-		}
-		e, ok := errs.As(err)
-		switch {
-		case !ok || e.Code != errs.CodeValidation || e.Status() != 422 || len(e.Fields) == 0 || e.Fields[0].Pointer != "/name":
-			failf("Package %q, a name of no shape the lookup reads, answers %v, want 422 validation_failed on /name (R-CUR-029)", c.Malformed, err)
-		case u.reads != reads:
-			failf("Package %q, a name of no shape the lookup reads, read the upstream", c.Malformed)
-		}
+	if c.Malformed == "" {
+		return
 	}
-	r.catalogueReadme(ctx, cat, u, c, versions, failf)
+	reads := u.reads
+	var err error
+	if isReader {
+		_, err = reader.ReadLookup(u.Base(), c.Malformed)
+	}
+	if err == nil {
+		_, err = cat.Package(ctx, u, c.Malformed, discover.VersionsRequest{Limit: limit})
+	}
+	e, ok := errs.As(err)
+	switch {
+	case !ok || e.Code != errs.CodeValidation || e.Status() != 422 || len(e.Fields) == 0 || e.Fields[0].Pointer != "/name":
+		failf("Package %q, a name of no shape the lookup reads, answers %v, want 422 validation_failed on /name (R-CUR-029)", c.Malformed, err)
+	case u.reads != reads:
+		failf("Package %q, a name of no shape the lookup reads, read the upstream", c.Malformed)
+	}
 }
 
 // maxReadmeReads bounds what a README costs beyond the lookup: the README and the document that names its address (NuGet's service
