@@ -6,7 +6,7 @@ Status: the leaves (packages CONDA-4 and CONDA-5 of [conda-plan.md](../projektpl
 by the caller, delete and restore; a remote's indexes, shards and files, its delivery rules, catalogue and probe; the remote's presets,
 connection test, shadowing check and caller's filter (CONDA-8); the virtual class (CONDA-10); the built classic index and the reindex
 (CONDA-9); the view data, the setup and guide, the runtime, the dependencies and the receipt attestation (CONDA-11); the screens
-(CONDA-12). The e2e set (CONDA-13) is not. The requirements are in
+(CONDA-12); the e2e set `conda` (CONDA-13). The requirements are in
 [spec/formats/conda.md](../spec/formats/conda.md).
 
 ## The local class

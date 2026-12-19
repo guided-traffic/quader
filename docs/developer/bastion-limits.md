@@ -6,7 +6,8 @@ figures that let one normal command through, R-BAS-091, R-BAS-092, interface ver
 the anonymous documents of R-BAS-094), E13 (the addresses a Bastion connects from), E7 (the shared wire, interface version 8, with
 W-35's P5), E15 (writes refused at the Bastion in the five error shapes, R-BAS-095), E9a (the configuration at the Bastion, the flood protection's figures from it, the anonymous ceiling), E10 (the throughput, R-BAS-097), E11 (the cache protects what was served twice, R-BAS-098), E8 (the main installation's side), E9b (the budgets on what a Bastion serves,
 its usage and its state, R-BAS-096) and E17 (the registry token's payload version 2, with W-35's P8, R-BAS-115); E4 is measured ([bastion.md](bastion.md#what-a-clients-command-costs-through-a-bastion-measured-2026-11-26)); E6 is this
-page and the specification. Every other package is **not built**. The requirements are [bastion.md](../spec/bastion.md#limits-configuration-and-throughput-from-the-main-installation)
+page and the specification; E12 (the screens), E18 (a `HEAD` of a document answered from what the Bastion keeps) and E19 (interface
+version 9) are built too, so every package is. The requirements are [bastion.md](../spec/bastion.md#limits-configuration-and-throughput-from-the-main-installation)
 R-BAS-093 to R-BAS-099 and [its wire](../spec/bastion.md#the-interface-version-8-the-shared-wire),
 [usage-and-limits.md](../spec/usage-and-limits.md#a-bastion-as-a-place) R-LIM-043 to R-LIM-046 and
 [api-and-ui.md](../spec/api-and-ui.md#r-ui-240--a-bastions-card-its-limits-its-throughput-and-its-state) R-UI-240 to R-UI-243; the record is

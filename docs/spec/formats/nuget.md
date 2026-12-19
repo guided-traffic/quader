@@ -6,8 +6,10 @@ packages, and a remote's cached packages are not re-parsed by its decision (Q-NU
 H-4203) is specified on 2026-12-18; the leaf that reads its queries and writes its documents is built (NV2-1), R-NUGET-048's kinds and
 what R-NUGET-049 stores are built (NV2-3), the v2 feed of a local repository is built (NV2-2: R-NUGET-040, R-NUGET-042 to
 R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), a remote of a v2 upstream is built (NV2-4), and the
-v2 feed of every remote and every virtual repository is built (NV2-5: R-NUGET-040 to R-NUGET-045 for every class, R-NUGET-047); the
-rest is not: every requirement names the package of
+v2 feed of every remote and every virtual repository is built (NV2-5: R-NUGET-040 to R-NUGET-045 for every class, R-NUGET-047), the
+presets, advisories and mirror discovery of the PowerShell Gallery and Chocolatey are built (NV2-6: R-NUGET-046, R-NUGET-051, R-NUGET-045's
+mirror), and so are their clients' setup and screens (NV2-7: R-NUGET-048); not built are the v2 cases of the end-to-end set (R-NUGET-052,
+NV2-8) and `LastEdited` of R-NUGET-041: every requirement names the package of
 [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
 `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 

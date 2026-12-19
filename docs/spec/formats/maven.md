@@ -9,9 +9,9 @@ builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Ma
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 sbt as a client of the format is specified on 2026-12-18 by the owner's order of that day ("sbt comes now", the Maven layout only, Ivy
 later): R-MVN-027 to R-MVN-031 and the changes they make to R-MVN-003, R-MVN-006, R-MVN-008 and R-MVN-019, each naming its package of
-[sbt-plan.md](../../projektplan/plans/sbt-plan.md) (`SBT-<n>`); their facts marked [V] were read at `8433f3b44` (2026-12-18). Built is
-the stamp of a base-version deploy (SBT-2, R-MVN-028) and a remote's read of an sbt plugin's legacy names (SBT-1, R-MVN-029); the rest is
-not built.
+[sbt-plan.md](../../projektplan/plans/sbt-plan.md) (`SBT-<n>`); their facts marked [V] were read at `8433f3b44` (2026-12-18). Built are
+the stamp of a base-version deploy (SBT-2, R-MVN-028), a remote's read of an sbt plugin's legacy names (SBT-1, R-MVN-029) and sbt's
+setup, guide and screens (SBT-3, SBT-4, R-MVN-030); sbt's case in the e2e set `maven` (SBT-5, R-MVN-031) is not built.
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
 Maven 2 layout that Maven, the Maven Wrapper, Gradle and sbt read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
@@ -998,8 +998,8 @@ flowchart TB
 Priority: **P2** · Covers: PKG-JVM-012
 
 Status: **Partly built**: sbt 1's publish of a snapshot by its base-version names is stamped (SBT-2, R-MVN-028), its requests as
-logged replayed in integration `mavenlocal`, and its setup and guide are built (SBT-3, SBT-4, R-MVN-030); the rest is not built (SBT-1,
-SBT-5). A resolve of sbt 1 and 2 and a publish of
+logged replayed in integration `mavenlocal`, a remote's read of an sbt plugin's legacy names is built (SBT-1, R-MVN-029), and its setup and
+guide are built (SBT-3, SBT-4, R-MVN-030); the rest is not built (SBT-5). A resolve of sbt 1 and 2 and a publish of
 sbt 2 work against a stand-in that answers as R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run]; Quader itself has not been run
 with sbt.
 

@@ -1,9 +1,10 @@
 # Helm chart repositories
 
-Status: specified on 2026-12-12 for block B's F3; HELM-1's leaves are built (names, versions, `Chart.yaml`, the index writer), and the
-format with the class local, its upload (HELM-2), its index, provenance files and removal (HELM-3), and the class remote reading its
-upstream's index (HELM-4), and the class virtual merging its members (HELM-6), the setup, the guide and the screens (HELM-8). Every requirement names the package of
-[helm-plan.md](../../projektplan/plans/helm-plan.md) that builds it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
+Status: specified on 2026-12-12 for block B's F3 and built whole: HELM-1's leaves (names, versions, `Chart.yaml`, the index writer), the
+format with the class local, its upload (HELM-2), its index, provenance files and removal (HELM-3), the class remote reading its
+upstream's index (HELM-4) with its presets, catalogue and mirror (HELM-5), the class virtual merging its members (HELM-6), the view and
+the extractors (HELM-7), the setup, the guide and the screens (HELM-8) and the e2e set `helm` (HELM-9). Every requirement names the package of
+[helm-plan.md](../../projektplan/plans/helm-plan.md) that built it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
 [V] were read in the code at `738ca2454` (2026-12-12).
 
 This page specifies how Quader serves Helm charts in chart repositories: the format `helm` with the classes `local`, `remote` and

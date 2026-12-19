@@ -7,7 +7,7 @@ once, and its row stays as the tombstone of a deleted one. `index.yaml` is rende
 `DELETE api/charts/<name>/<version>` removes a version with its `.prov`. A version's page reads its facts and the archive's README and
 values, and the platform deprecates a version (HELM-7). A remote repository reads its upstream's `index.yaml` once per fill into rows
 and serves Quader's index rendered from them (HELM-4, [below](#the-remote)). A virtual repository merges its members' rows into one
-index and sends uploads to its deploy target (HELM-6, [below](#the-virtual)). The screens come later. Four leaves
+index and sends uploads to its deploy target (HELM-6, [below](#the-virtual)). The screens are [below](#the-screens) (HELM-8). Four leaves
 read a chart's name, its version and its `Chart.yaml` and
 write an index one way for the format, its data port and the remote's parse (HELM-1); they import nothing of the format host. The files
 of an archive, the image list and the provenance file are read by `internal/formats/chartarchive`, the leaf the format `oci` shares

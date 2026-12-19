@@ -1,6 +1,8 @@
 # RubyGems repositories
 
-Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built (GEMS-1, GEMS-3, GEMS-4). Every requirement names the package of
+Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built (GEMS-1, GEMS-3, GEMS-4) with its delete, restore,
+copy and signatures (GEMS-5), and the remote engine's refresh of a document by its tail (GEMS-2); the classes `remote` and `virtual`, the
+clients' cases, the setup, the screens, the advisories, the exposure and the e2e set (GEMS-6 to GEMS-11) are not. Every requirement names the package of
 [rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (GEMS-1, the
 bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
 why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).

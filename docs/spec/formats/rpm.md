@@ -1,8 +1,8 @@
 # RPM (YUM/DNF) repositories
 
 Status: specified on 2026-12-17 by the owner's order of the same day ("Ja, RPM, Alpine, Conda, Cargo passt mir. Schreib den Plan
-dafür."); not built. Every requirement names the package of [rpm-plan.md](../../projektplan/plans/rpm-plan.md) that builds it
-(`RPM-<n>`). RPM's first two packages are the platform's: the signing keys and the index builds that Debian built for itself become
+dafür."); built on 2026-12-17 and 2026-12-18 in the packages RPM-1 to RPM-12 and RPM-EP. Every requirement names the package of
+[rpm-plan.md](../../projektplan/plans/rpm-plan.md) that built it (`RPM-<n>`). RPM's first two packages are the platform's: the signing keys and the index builds that Debian built for itself become
 shared by every format that signs an index it builds (R-REPO-080, R-REPO-081), and RPM is their second user, Alpine their third.
 
 This page specifies how Quader serves RPM packages to `dnf`, `yum` and `zypper`: the format `rpm` with the classes `local`, `remote`
@@ -79,13 +79,14 @@ with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.
 ### R-RPM-001 · The format `rpm`, its classes and the repository address
 Priority: **P2** · Covers: PKG-RPM-001
 
-Built in part (2026-12-17, package RPM-4): [format.go](../../../internal/formats/rpm/format.go) (the descriptor of every class), the class `local`
+Built (2026-12-17, package RPM-4): [format.go](../../../internal/formats/rpm/format.go) (the descriptor of every class), the class `local`
 ([class_local.go](../../../internal/formats/rpm/class_local.go)), the data port
 [internal/formatdata/rpm](../../../internal/formatdata/rpm/store.go) and its registration in
 [all.go](../../../internal/formats/all/all.go); unit `TestR_RPM_001_Conformance` (the kit over the local class) and the rows of
 `internal/formats/all`. Built (2026-12-17, package RPM-6): the class `remote`
 ([class_remote.go](../../../internal/formats/rpm/class_remote.go)) with the facts of a remote, `VersionCanon` among them; unit
-`TestR_RPM_001_Conformance` runs the kit over both classes. The presets' keys and probes come with RPM-7, the class `virtual` with RPM-8.
+`TestR_RPM_001_Conformance` runs the kit over both classes. The presets' keys and probes came with RPM-7 (R-RPM-018), the class `virtual`
+with RPM-8 ([class_virtual.go](../../../internal/formats/rpm/class_virtual.go), R-RPM-019).
 
 Quader MUST offer the format `rpm` for all three repository classes. One format serves every distribution whose repositories carry
 `repodata/repomd.xml`: the RHEL family (Rocky Linux, AlmaLinux, CentOS Stream), Fedora, EPEL and openSUSE; its clients are `dnf`
