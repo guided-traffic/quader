@@ -20,7 +20,7 @@ tested, and not yet stable.
 
 ## ✨ Features
 
-- 📦 **Eighteen formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), RPM packages, Alpine and OpenWrt packages (apk), Conda packages, Rust crates (Cargo), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face and Ollama models, generic files, ClamAV signatures.
+- 📦 **Twenty formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), RPM packages, Alpine and OpenWrt packages (apk), Conda packages, Rust crates (Cargo), PHP packages (Composer), Ruby gems (RubyGems), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face and Ollama models, generic files, ClamAV signatures.
 - 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
 - 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
 - 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
