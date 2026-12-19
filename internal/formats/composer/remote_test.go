@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -620,5 +621,35 @@ func TestR_COMPOSER_013_ARemotesVersionIsPromotedIntoALocal(t *testing.T) {
 	}
 	if got := member(list[0], "require"); got != `{"php":">=8.1"}` {
 		t.Errorf("require %s, want the upstream's", got)
+	}
+}
+
+// TestR_COMPOSER_005_ARemotesChangedDocumentIsDatedAfterTheOneBefore: a remote's document whose upstream changed is dated after the
+// date its bytes before were given, also within the same second (Q-COMPOSER-4): the stamp book names the document, not the upstream's
+// digest, so Composer's If-Modified-Since never answers 304 to a change. Unit, about 5 ms; two documents of 2 KiB.
+func TestR_COMPOSER_005_ARemotesChangedDocumentIsDatedAfterTheOneBefore(t *testing.T) {
+	p := documentPath(kitPackage, false)
+	up := &formattest.MemRemote{Docs: map[string][]byte{UpstreamDiscoveryPath: kitRoot, p: stubDocument()}}
+	h := remoteHost(up)
+	dated := func() (time.Time, []byte) {
+		t.Helper()
+		r, err := send(h, http.MethodGet, p, nil)
+		if err != nil || r.Code != http.StatusOK {
+			t.Fatalf("GET %s: %v %v", p, r, err)
+		}
+		at, err := http.ParseTime(r.Header().Get("Last-Modified"))
+		if err != nil {
+			t.Fatalf("Last-Modified %q: %v", r.Header().Get("Last-Modified"), err)
+		}
+		return at, r.Body.Bytes()
+	}
+	first, before := dated()
+	up.Docs[p] = bytes.Replace(stubDocument(), []byte(`"The kit."`), []byte(`"The kit, changed."`), 1)
+	second, after := dated()
+	if bytes.Equal(before, after) {
+		t.Fatal("the changed upstream document served the same bytes")
+	}
+	if !second.After(first) {
+		t.Errorf("the changed document is dated %v, not after %v", second, first)
 	}
 }

@@ -93,7 +93,9 @@ func (f *Format) handleRemoteMetadata(ctx context.Context, rq *formats.Request, 
 	}
 	gz := key
 	gz.Encoding = encodingGzip
-	return f.writeDoc(ctx, w, rq, body, stampKey(rq, base, key.Variant), &gz)
+	// The stamp book's key names the document, not its bytes: with the upstream's digest in it every new upstream document started
+	// a book entry of its own, dated by the clock alone, and a change within the second kept the date of the bytes before (Q-COMPOSER-4).
+	return f.writeDoc(ctx, w, rq, body, stampKey(rq, base, "remote-"+variant), &gz)
 }
 
 // readsAll reports whether the caller reads every package and version of the request's repository (its read scope's ReadAll): only then
