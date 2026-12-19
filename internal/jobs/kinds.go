@@ -148,8 +148,8 @@ func describe(s KindSpec) string {
 }
 
 // Kind is a job kind declared by the package that owns it: its name and its spec without the handler (R-ARCH-016, Q-ARCH-1392). A
-// kind that is enqueued outside the replica's registry, by [EnqueueTx] or through a registry of its own, is declared, so every row of
-// it comes from the one spec: EnqueueTx takes only a Kind, [Registry.Register] adds only the handler, and [Registry.RegisterKind]
+// kind that is enqueued outside the replica's registry, by [EnqueueTx] or through a registry of its own, is declared, as a package
+// variable (an archtest holds every declaration to that), so every row of it comes from the one spec: EnqueueTx takes only a Kind, [Registry.Register] adds only the handler, and [Registry.RegisterKind]
 // refuses the declared name with another spec.
 type Kind struct {
 	name string
