@@ -62,6 +62,9 @@ WORKDIR /src
 COPY internal/webui/dist/ internal/webui/dist/
 COPY internal/bastion/gui/dist/ internal/bastion/gui/dist/
 COPY internal/manual/dist/ internal/manual/dist/
+# A file outside web/ that the UI imports is copied by name (R-ARCH-003): the screen "Explain a path" imports the server's table of
+# each format's example (R-REPO-019).
+COPY internal/api/v1/explain_examples.json internal/api/v1/explain_examples.json
 COPY web/ web/
 WORKDIR /src/web
 # --loglevel=http writes every fetch of npm ci into the build's log, so a package whose download failed is named there: an

@@ -1282,6 +1282,9 @@ build context is the checkout less [.dockerignore](../../.dockerignore); `TestR_
 ([buildcontext_test.go](../../internal/tools/ciworkflows/buildcontext_test.go), unit, about 0.1 s) applies it with Docker's own matcher
 to `git ls-files` and fails on a Go source, a file below a Go package or a file below a source the Containerfile copies by name that it
 leaves out (R-ARCH-003). Docker cleans a pattern's trailing slash off: `dir/*/` leaves out every file of `dir`, not only its folders.
+The web stage copies only `web/`, the placeholders and, by name, each file outside `web/` the UI imports;
+`TestR_ARCH_003_TheWebStageCopiesEveryFileOutsideWebThatTheUIImports` (same file, about 0.5 s) fails on an import of `web/src` that
+leaves `web/` and that the stage does not copy.
 
 **The chart repository** is `https://guided-traffic.github.io/quader/`, served from the `gh-pages`
 branch: every release adds the packages of the four charts and the merged `index.yaml`. The release's assets are the

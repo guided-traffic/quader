@@ -907,6 +907,10 @@ quader/
   anything else. A unit test applies `.dockerignore` with Docker's own parser and matcher to `git ls-files`, so the fast jobs
   find a pattern that leaves out what the build needs before the job `image` does (2026-11-26: `internal/webui/dist/*/` left
   out the package file `embed.go`, because Docker cleans a pattern's trailing slash off, and three pushes made no release).
+- The web stage of the `Containerfile` builds the UI from what it copies by name, not from the whole build context: a file outside
+  `web/` that a source of `web/src` the build compiles imports by a relative path is copied into it by name. A unit test reads those
+  imports and fails on one that the web stage does not copy (2026-12-19: the screen "Explain a path" imported
+  `internal/api/v1/explain_examples.json`, every job's web build ran in the whole checkout, and only the job `image` stopped on it).
 
 Acceptance criteria:
 - `go build ./cmd/quader` succeeds on a clean checkout without Node.js installed.
@@ -914,6 +918,9 @@ Acceptance criteria:
 - `TestR_ARCH_003_TheImagesBuildContextHoldsEveryCommittedFileTheBuildReads` (unit,
   [buildcontext_test.go](../../internal/tools/ciworkflows/buildcontext_test.go)) passes on the checkout, and with the line
   `internal/webui/dist/*/` in place of the repaired ones it names `internal/webui/dist/embed.go`.
+- `TestR_ARCH_003_TheWebStageCopiesEveryFileOutsideWebThatTheUIImports` (unit, the same file) passes on the checkout, and
+  `TestR_ARCH_003_TheWebStageCheckFindsTheExamplesTableItDidNotCopy` shows that without the copy of `explain_examples.json` it
+  names that file and the source that imports it.
 
 ### R-ARCH-004 · Angular workspace layout
 Priority: **MVP** · Covers: quader-only

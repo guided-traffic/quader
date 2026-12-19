@@ -1,8 +1,11 @@
 package ciworkflows
 
 import (
+	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -142,5 +145,75 @@ func TestR_ARCH_003_TheBuildContextCheckFindsThePackageFileATrailingSlashLeftOut
 	missing := leftOut(t, dockerignorePatterns(t, strings.Join(lines, "\n")), files, n)
 	if !slices.Contains(missing, "internal/webui/dist/embed.go") || !slices.Contains(missing, "internal/webui/dist/index.html") {
 		t.Fatalf("with internal/webui/dist/*/ the check found %v, want the package file and the placeholder", missing)
+	}
+}
+
+// The web stage builds the UI from what it copies by name, not from the whole context. From 13:58 of 2026-12-19 the release image
+// did not build: the screen "Explain a path" imported internal/api/v1/explain_examples.json, which the web stage did not copy, and
+// the web build of every other job ran in the whole checkout. The check reads the relative imports of the UI's sources the build
+// compiles and fails on one that leaves web/ and names a file the web stage does not copy.
+
+// webRelativeImport matches the path of a relative import of a TypeScript source: `from '../x'`, `import '../x'`, `import('../x')`.
+var webRelativeImport = regexp.MustCompile(`(?:\bfrom|\bimport\(?)\s*['"](\.\.?/[^'"]+)['"]`)
+
+// webImportsOutsideWeb are the files outside web/ that a source of web/src the build compiles (a .ts file but a spec) imports by
+// a relative path, each with the first source that imports it.
+func webImportsOutsideWeb(t *testing.T, files []string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, f := range files {
+		if !strings.HasPrefix(f, "web/src/") || !strings.HasSuffix(f, ".ts") || strings.HasSuffix(f, ".spec.ts") {
+			continue
+		}
+		text, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(f)))
+		if err != nil {
+			t.Fatalf("reading %s: %v", f, err)
+		}
+		for _, m := range webRelativeImport.FindAllStringSubmatch(string(text), -1) {
+			target := path.Clean(path.Join(path.Dir(f), m[1]))
+			if _, seen := out[target]; !seen && !strings.HasPrefix(target, "web/") {
+				out[target] = f
+			}
+		}
+	}
+	return out
+}
+
+// importsNotCopied lists, as "file (imported by source)", the imports outside web/ that no source of copies names or holds.
+func importsNotCopied(imports map[string]string, copies []string) []string {
+	var out []string
+	for target, by := range imports {
+		if len(notCopied([]string{target}, copies)) > 0 {
+			out = append(out, target+" (imported by "+by+")")
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestR_ARCH_003_TheWebStageCopiesEveryFileOutsideWebThatTheUIImports(t *testing.T) {
+	containerfile := readRepoFile(t, "Containerfile")
+	copies := stageCopies(t, containerfile, "web")
+	if !slices.Contains(copies, "web") {
+		t.Fatalf("the web stage of the Containerfile copies %v, want web among them", copies)
+	}
+	if missing := importsNotCopied(webImportsOutsideWeb(t, committedFiles(t)), copies); len(missing) > 0 {
+		t.Fatalf("the UI imports %d files outside web/ that the web stage of the Containerfile does not copy, so the image's web "+
+			"build cannot find them:\n  %s", len(missing), strings.Join(missing, "\n  "))
+	}
+}
+
+// Without the line that repaired it, the check names the file of the defect: it would have failed the push of 13:58.
+func TestR_ARCH_003_TheWebStageCheckFindsTheExamplesTableItDidNotCopy(t *testing.T) {
+	var lines []string
+	for _, l := range strings.Split(readRepoFile(t, "Containerfile"), "\n") {
+		if !strings.HasPrefix(l, "COPY internal/api/v1/explain_examples.json") {
+			lines = append(lines, l)
+		}
+	}
+	missing := importsNotCopied(webImportsOutsideWeb(t, committedFiles(t)), stageCopies(t, strings.Join(lines, "\n"), "web"))
+	want := "internal/api/v1/explain_examples.json (imported by web/src/app/features/repositories/virtual-members.ts)"
+	if !slices.Contains(missing, want) {
+		t.Fatalf("without the copy of the examples table the check found %v, want %q", missing, want)
 	}
 }
