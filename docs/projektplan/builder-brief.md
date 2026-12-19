@@ -16,6 +16,10 @@ Every brief the development agent gives a builder ends with the block below, unc
 - A test's name names its requirement (`TestR_BAS_099_…`), never a decision number.
 - A test literal shaped like a real third-party token (`hf_` and 34 letters or digits, `ghp_…`, `AKIA…`, `glpat-…`) is assembled at run
   time (`"hf_" + "abc…"`): GitHub's push protection refused a push for such a fake on 2026-12-11.
+- Never print another process's environment or full command line (`pgrep -fl`, `pgrep -af`, `ps e`, `ps -E`, `ps eww`,
+  `/proc/*/environ`, a bare `env` or `printenv`): the shell of this machine exports tokens every process inherits, and `pgrep -fl`
+  put a live one into a builder's transcript on 2026-12-19. Find processes by PID and program name only (`pgrep -x <name>`,
+  `ps -o pid,comm -p <pid>`), and read a variable you need by its name.
 - Shared machine: other builders run beside you. Use only your worktree's own instance of the local profile (`make ui-dev*`, `make ui-renders` pick it from the worktree); the UI profile's instance 1 is the owner's and is never touched. The integration stacks (`quader-it`, `make integration-run`) are a separate set: `run.sh` takes any free one under its lock, instance 1 of those included, and that is fine. Do not use the kind cluster (`make e2e`) unless this brief says so. Never run `make integration-down`/`up` on a stack you did not start. Do not read `.dev/credentials/*`, never print a secret's value. No pull loops against public registries.
 - **No sub-agents of your own** (the owner's rule for this phase: no reviewer, auditor or verifier agents). Verify by reading the code and running the tests yourself.
 - **Stop only what you started, by its PID.** Never `pkill`, `killall` or `kill $(pgrep …)` by a pattern (`playwright`, `quader serve`, `node`, `ng serve`): other builders and the landing gate run the same programs on their own instances, and a pattern stopped the landing gate's whole render run on 2026-11-27 at 11:56. To end your instance, use `make ui-dev-down UI_INSTANCE=<yours> PURGE=1` from your worktree; for a process of yours, the PID you started.
