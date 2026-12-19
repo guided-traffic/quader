@@ -39,6 +39,8 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Blobs reads a remote's stored upstream document whole, verified against its digest (remote.go); nil reads none.
+	Blobs BlobReader
 }
 
 // Store implements the data port of the format.

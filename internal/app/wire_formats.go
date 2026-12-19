@@ -596,8 +596,10 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 		return nil, fmt.Errorf("formats: composer data port: %w", err)
 	}
 	// A push and a yank are recorded as package.published and package.metadata_changed in their transactions (formats/rubygems.md
-	// R-GEMS-009, R-GEMS-012).
-	rubygems, err := rubygemsdata.New(rubygemsdata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	// R-GEMS-009, R-GEMS-012); a remote reads the info files it stored from the blob store (R-GEMS-017).
+	rubygems, err := rubygemsdata.New(rubygemsdata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor, Blobs: rubygemsBlobs(blobs),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("formats: rubygems data port: %w", err)
 	}

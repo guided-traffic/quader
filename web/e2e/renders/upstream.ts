@@ -1146,6 +1146,58 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
   await leaveRoutes(p);
 }
 
+// ---- RubyGems: a gem's name as rubygems.org shows it (formats/rubygems.md R-GEMS-018) ----
+
+/** rails' newest versions as the lookup answers them: as RubyGems writes them, a prerelease flagged, without a size (info tells none). */
+function railsVersions(): Schema<'UpstreamVersion'>[] {
+  return ['8.1.1', '8.1.0', '8.1.0.rc1', '8.0.4', '8.0.3', '7.2.3', '7.1.6'].map((version, i) => ({
+    version,
+    published: at(-60 * 24 * (i * 30 + 6)),
+    size: null,
+    unpackedSize: null,
+    flags: version.includes('rc') ? ['prerelease'] : [],
+    platforms: [],
+    digest: null,
+    delivery: allExceptBlocked,
+    stored: i === 3 ? 'whole' : 'none',
+    queued: null,
+    request: null,
+  }));
+}
+
+/**
+ * A RubyGems remote of rubygems.org (the seed's, answered in the browser as the server answers): the field with no search and the link
+ * to rubygems.org's own, the guide opened, then a gem found by its name.
+ */
+export async function* upstreamRubyGemsGuideWalk(p: Page): AsyncGenerator<string> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) =>
+    answer<'UpstreamCatalogue'>(r, guideCaps('rubygems', [{ kind: 'packages', url: 'https://rubygems.org/search', query: 'query' }])),
+  );
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(packageUrl, (r) => {
+    const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+    if (name === 'rails') {
+      const versions = railsVersions();
+      return answer<'UpstreamPackage'>(r, {
+        askedVersion: null, partial: false, name: 'rails', displayName: null, note: null, description: '', tags: {},
+        delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
+      });
+    }
+    return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/rubygems does not have a package named ${name}.`);
+  });
+  await p.reload();
+  await expect(p.locator(`${tab} [data-testid="upstream-search-hint"] quader-upstream-site-links a`).first()).toBeVisible();
+  yield '';
+  await openGuide(p);
+  yield 'guide';
+  await open(p, '?name=rails');
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  yield 'found';
+  await leaveRoutes(p);
+}
+
 // ---- Composer: Packagist's search and what Packagist and Drupal.org offer to copy (formats/composer.md R-COMPOSER-018) ----
 
 /** monolog/monolog's newest versions as the lookup answers them: as Packagist shows them (Q-COMPOSER-41), dated, without a size. */

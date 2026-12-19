@@ -448,3 +448,17 @@ func (q *Queries) BackupRepositoryByRef(ctx context.Context, arg BackupRepositor
 	}
 	return items, nil
 }
+
+const backupRubyGemsDeleteRemoteGems = `-- name: BackupRubyGemsDeleteRemoteGems :execrows
+DELETE FROM rubygems_gems WHERE repo_id = $1::bigint
+`
+
+// The rows of one RubyGems remote repository's cached gems, the tombstones its erase left among them, and their names (formats/rubygems.md
+// R-GEMS-015): a remote keeps no tombstone, so a file the upstream still lists is fetched again. The files' rows go with their gem's.
+func (q *Queries) BackupRubyGemsDeleteRemoteGems(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupRubyGemsDeleteRemoteGems, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

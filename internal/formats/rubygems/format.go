@@ -54,11 +54,10 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-GEMS-001 for the class local. The facts of the classes remote and virtual (the preset, the
-// probe, the periods, the download unit, the checksum the remote always verifies) join with their adapters: Register refuses a class
-// whose adapter the format does not return.
+// Descriptor returns the catalog entry of R-GEMS-001 for the classes local and remote (remoteFacts). The facts of the class virtual join
+// with its adapter: Register refuses a class whose adapter the format does not return.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
@@ -82,6 +81,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchAnyFile,
 		DataPort:     reflect.TypeFor[Store](),
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-GEMS-002.

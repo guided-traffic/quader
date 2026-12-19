@@ -1049,6 +1049,7 @@ this table before it lands:
 | Cargo | `DownloadUnitVersion` | a version's `.crate` (formats/cargo.md R-CARGO-017); the index files and `config.json` are metadata | the row's run (the version's `.crate`) | the version's `.crate` (formats/cargo.md R-CARGO-018) |
 | Composer | `DownloadUnitVersion` | a version's archive, fetched from the address its entry's `dist` names (formats/composer.md R-COMPOSER-016); `packages.json` and a package's two documents are metadata | the row's run (the version's archive) | the version's archive (formats/composer.md R-COMPOSER-018) |
 | RPM | `DownloadUnitVersion` | the package files of one version one caller fetches at once, its architectures (formats/rpm.md R-RPM-001); `repomd.xml`, its signature and the metadata files are metadata | the row's run (the package file a probe named) | — (no mirror mode) |
+| RubyGems | `DownloadUnitVersion` | one platform's `.gem` of a version (formats/rubygems.md R-GEMS-015); `versions`, `names`, an info file, the specs files and the `.rz` are metadata or no download | the row's run (the version's pure `.gem`, else the `.gem` of each platform its info lists) | — (the mirror is package GEMS-7's, formats/rubygems.md R-GEMS-018) |
 | the vulnerability database | (OCI) | — | — | the database task's run (origin `scanner_database`), one unit named as its image and tag |
 
 **The key of a unit.** At its begin the engine gives every file the key of its unit (`proxy.DownloadStart.Unit`), and the tracker of the

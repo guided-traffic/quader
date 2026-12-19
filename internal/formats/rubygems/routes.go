@@ -196,8 +196,9 @@ func (f *Format) buildRoutes() []formats.Route {
 }
 
 // Classify says how a path behaves (R-GEMS-002): a .gem and the attestations kept beside it are content of their version, which never
-// changes (R-GEMS-010); a version's .rz is rendered from the kept specification; info/<name> is the gem's document; versions, names and
-// the specs files are documents of many names, each caller's as far as it reads them. Any other path names no stored file.
+// changes (R-GEMS-010); a version's .rz is rendered from the kept specification on a local and kept once fetched on a remote, a file of
+// no version either way; info/<name> is the gem's document; versions, names and the specs files are documents of many names, each
+// caller's as far as it reads them. Any other path names no stored file.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}

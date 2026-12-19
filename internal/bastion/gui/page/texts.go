@@ -114,6 +114,7 @@ func properNames() map[string]string {
 		"rocky": "Rocky Linux", "almalinux": "AlmaLinux", "centos-stream": "CentOS Stream", "fedora": "Fedora", "epel": "EPEL",
 		"opensuse": "openSUSE",
 		"openwrt":  "OpenWrt",
+		"rubygems": "rubygems.org",
 	}
 }
 

@@ -16,8 +16,16 @@ import (
 
 // handleSpec is GET and HEAD of quick/Marshal.4.8/<full>.gemspec.rz (R-GEMS-006): zlib of the Marshal of the file's kept specification,
 // which gem install loads before it downloads the .gem. Rendered at each request from the kept fields; nothing is stored beside the .gem.
-// A file the repository does not list (one of a yanked version included) or that the caller may not read is 404.
+// A file the repository does not list (one of a yanked version included) or that the caller may not read is 404. A remote's .rz is the
+// upstream's, kept once fetched (handleRemoteFile).
 func (f *Format) handleSpec(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		readings := names.ParseSpecPath(rq.Path.Path)
+		if len(readings) == 0 {
+			return notFound("file " + rq.Path.Path)
+		}
+		return f.handleRemoteFile(ctx, rq, w, readings, false)
+	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err

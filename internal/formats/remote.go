@@ -719,7 +719,12 @@ type RemoteDocument struct {
 	// Open reads the same document as a stream, bounded only by proxy.max_metadata_bytes, which its fill held it to: a document a
 	// format serves or reads on the fly without holding it, such as a remote Conda channel's classic index (formats/conda.md
 	// R-CONDA-013). A lost object is the 503 content_unavailable of Bytes, before the first byte.
-	Open                              func(ctx context.Context) (io.ReadCloser, error)
+	Open func(ctx context.Context) (io.ReadCloser, error)
+	// OpenRange reads length bytes of the same document from offset, unverified (a range cannot be, R-STOR-013): the tail a client of an
+	// append-only document asks of it, served without reading the document from its start (formats/rubygems.md R-GEMS-016, Q-GEMS-44, ADR-763).
+	// The range lies within Size. Nil where the engine has no ranged read, as for a document held in memory: the format then reads it
+	// through Open.
+	OpenRange                         func(ctx context.Context, offset, length int64) (io.ReadCloser, error)
 	FetchedAt, ValidatedAt, ExpiresAt time.Time
 	// GoneAt is when the upstream deleted the document (it answered 404 or 410 for it); zero when it did not. The stored copy is
 	// served all the same (R-REPO-029, Q-REPO-494).

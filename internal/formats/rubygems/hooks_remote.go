@@ -1,0 +1,155 @@
+package rubygems
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+)
+
+// What a remote records of a .gem it stores (R-GEMS-015 to R-GEMS-017): the gem read as a push's is (InspectFill), then in the fill's
+// transaction the version with the .gem linked, its properties, and the file's row with its specification and its line as the upstream's
+// info wrote it, so that the screens, the cleanup rules and the held lines of info see a remote's files as a local's. A .gem whose gem the
+// upstream's info did not list is recorded with the line its specification gives and the property gem.unchecked (R-GEMS-017). No event is
+// recorded and nothing is claimed: no one in Quader published anything. A .rz is kept as a file of no version.
+//
+//	.gem fill ─▶ InspectFill: gemfile.Read, the path its specification's ─▶ OnCommit: the package, the version, the properties, the row
+
+// propUnchecked marks a remote's .gem that nothing held to a checksum before it was stored (R-GEMS-017).
+const propUnchecked = "gem.unchecked"
+
+// filledGem travels from InspectFill to OnCommit as the inspection's payload.
+type filledGem struct {
+	spec     gemfile.Spec
+	specJSON []byte
+}
+
+// InspectsFill implements [formats.FillInspector]: every .gem a remote fetches.
+func (remoteAdapter) InspectsFill(p formats.Path) bool { return classifyRemote(p) == pathGem }
+
+// StreamsFill implements [formats.FillStreamer]: a .gem may be large and streams to the client that leads its fetch while it arrives; a
+// refusal of the hook aborts that answer.
+func (remoteAdapter) StreamsFill(p formats.Path) bool { return classifyRemote(p) == pathGem }
+
+// InspectFill implements [formats.FillInspector] (R-GEMS-004, Q-GEMS-42): the .gem read within the format's bounds after the engine held
+// it to its line's checksum. A .gem whose specification names another file than its path is 502 upstream_package_mismatch and is not
+// stored. One Quader does not read, an old gem whose specification gem build no longer writes, is stored as it came without a row: the
+// checksum held it, and the client reads it as rubygems.org serves it.
+func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+	if classifyRemote(p) != pathGem {
+		return nil, nil
+	}
+	body, err := sp.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = body.Close() }()
+	g, err := gemfile.Read(ctx, body, a.f.limits())
+	if err != nil {
+		if e, ok := errs.As(err); ok && e.Kind == errs.Unprocessable {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if want := names.GemPath(g.Spec.Full()); want != p.Path {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
+			"The upstream's "+gemFile(p.Path)+" is the gem "+g.Spec.Full().String()+"; it is not stored.")
+	}
+	specJSON, err := json.Marshal(g.Spec)
+	if err != nil {
+		return nil, err
+	}
+	return &formats.Inspection{
+		Package: g.Spec.Name, Version: g.Spec.Version.String(), Properties: properties(g.Spec),
+		Payload: &filledGem{spec: g.Spec, specJSON: specJSON},
+	}, nil
+}
+
+// commitFill records a .gem a remote stored. A .rz, and a .gem InspectFill did not read, record nothing. A gem whose name the remote holds
+// in another spelling records nothing either: an upstream serves one spelling per name, so it is a file of a name the upstream renamed.
+func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if classifyRemote(c.Path) != pathGem || c.Inspection == nil {
+		return nil
+	}
+	g, ok := c.Inspection.Payload.(*filledGem)
+	if !ok {
+		return nil
+	}
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	name, version := g.spec.Name, g.spec.Version.String()
+	// The package row lock first, then the fold's row, in the order of a push.
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
+	if err != nil {
+		return err
+	}
+	if held, err := st.LockGem(ctx, tx, c.Repo.ID, names.Fold(name), name); err != nil || held != name {
+		return err
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	if err := joinFilled(ctx, c, pkg, live, version); err != nil {
+		return err
+	}
+	_, at, err := c.Packages.BumpRevision(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	row := rows.File{
+		RepoID: c.Repo.ID, Fold: names.Fold(name), Name: name, Version: version, Platform: g.spec.Platform,
+		OriginalPlatform: platformOf(g.spec.OriginalPlatform), Size: c.Size, Prerelease: g.spec.Version.Prerelease(), Spec: g.specJSON,
+		State: rows.StateLive, PublishedAt: at,
+	}
+	copy(row.SHA256[:], c.Digests.SHA256)
+	props := properties(g.spec)
+	line, listed, err := upstreamLine(ctx, st, tx, c.Repo.ID, g.spec)
+	if err != nil {
+		return err
+	}
+	if !listed {
+		line = index.FromSpec(g.spec, hex.EncodeToString(row.SHA256[:]), at).String()
+		props[propUnchecked] = "true"
+	}
+	row.Line = line
+	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
+		return err
+	}
+	return st.PutFile(ctx, tx, row)
+}
+
+// joinFilled links the .gem to the live version of its string, or creates the version with the .gem as its lead.
+func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string) error {
+	for _, v := range live {
+		if v.Version == version {
+			return c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+		}
+	}
+	_, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item, CreatedBy: c.Actor})
+	return err
+}
+
+// upstreamLine is the file's line in the info file the remote stores of its gem, as the upstream wrote it; listed is false when it stores
+// none or the file does not list the file.
+func upstreamLine(ctx context.Context, st Store, tx formats.Tx, repoID int64, s gemfile.Spec) (string, bool, error) {
+	doc, found, err := st.StoredDocument(ctx, tx, repoID, names.InfoPath(s.Name), MaxDocumentBytes)
+	if err != nil || !found {
+		return "", false, err
+	}
+	want := listed{name: s.Name, version: s.Version.String(), platform: platformOf(s.Platform)}
+	for _, e := range upstreamEntries(s.Name, doc) {
+		if e.ok && e.file == want {
+			return e.raw, true, nil
+		}
+	}
+	return "", false, nil
+}

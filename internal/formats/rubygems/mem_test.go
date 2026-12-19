@@ -23,6 +23,34 @@ type twin struct {
 	gems      []rows.Gem
 	files     []rows.File
 	published []rows.Published
+	// docs are the documents a remote stored, by repository and path, as the engine stores them.
+	docs map[docKey][]byte
+}
+
+// docKey names a stored document of a remote.
+type docKey struct {
+	repo int64
+	path string
+}
+
+// storeDocument stores a remote's document as the engine stores what it fetched.
+func (t *twin) storeDocument(repoID int64, path string, doc []byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.docs == nil {
+		t.docs = map[docKey][]byte{}
+	}
+	t.docs[docKey{repo: repoID, path: path}] = bytes.Clone(doc)
+}
+
+func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	doc, ok := t.docs[docKey{repo: repoID, path: path}]
+	if !ok || int64(len(doc)) > limit {
+		return nil, false, nil
+	}
+	return bytes.Clone(doc), true, nil
 }
 
 var _ Store = (*twin)(nil)

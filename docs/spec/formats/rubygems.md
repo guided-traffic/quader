@@ -100,10 +100,11 @@ facts, the data port, `Yanker`, `RawDeployer` and `ScreenPublisher`, [format.go]
 GEMS-5: `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier` and the signatures,
 [delete.go](../../../internal/formats/rubygems/delete.go), [copy.go](../../../internal/formats/rubygems/copy.go),
 [signatures.go](../../../internal/formats/rubygems/signatures.go),
-[store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; the classes `remote` and `virtual` with their
-facts (`upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`) come with their
-adapters, GEMS-6 and GEMS-9, since the contract refuses a class without its adapter; the view's interfaces with GEMS-8, of which GEMS-4
-holds the versions' order and yanks that every format's view needs, [view.go](../../../internal/formats/rubygems/view.go)).
+[store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; GEMS-6: the class `remote` with its facts
+(`upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`) and
+its adapter, [remote.go](../../../internal/formats/rubygems/remote.go), [presets.go](../../../internal/formats/rubygems/presets.go); not
+built: the class `virtual`, GEMS-9, since the contract refuses a class without its adapter; the view's interfaces with GEMS-8, of which
+GEMS-4 holds the versions' order and yanks that every format's view needs, [view.go](../../../internal/formats/rubygems/view.go)).
 
 The format `rubygems` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/rubygems`, its data port `internal/formatdata/rubygems` (Q-GEMS-1). Its descriptor:
@@ -133,7 +134,8 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier`, `Yanker`,
   `RawDeployer`, `ScreenPublisher`,
   `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter `RefusalReader` (an upstream's `403` of
-  a `.gem` is an absence), `FillInspector`, `Catalogue`, `VersionProber`, `MirrorLister`, `ProbeHinter` and GEMS-2's append-only documents.
+  a `.gem` or a `.rz` is an absence), `FillInspector`, `Catalogue`, `VersionProber`, `VersionLister`, `MirrorLister`, `ProbeHinter` and
+  GEMS-2's append-only documents.
   It implements no `Deprecator`: RubyGems knows no deprecation.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/rubygems`, `internal/formatdata/rubygems`
   and the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's two changes of the platform are
@@ -546,7 +548,10 @@ Acceptance criteria:
 ### R-GEMS-015 · A remote reads rubygems.org's compact index and files
 Priority: **P2** · Covers: PKG-GEMS-017
 
-Status: **Not built** (package GEMS-6).
+Status: **Built** (GEMS-6: the remote adapter, [remote.go](../../../internal/formats/rubygems/remote.go),
+[refusal.go](../../../internal/formats/rubygems/refusal.go), [handlers_remote.go](../../../internal/formats/rubygems/handlers_remote.go);
+the counting stub [test/rubygemsstub](../../../test/rubygemsstub/stub.go); unit `TestR_GEMS_015_*` and the kit's remote fixtures
+(`rubygems`), integration `rubygemsremote` `TestR_GEMS_015_ARemoteOfRubygemsOrg`).
 
 A remote repository's upstream URL is a source URL, `https://rubygems.org/` by default (R-GEMS-018). It reads:
 
@@ -561,10 +566,31 @@ A remote repository's upstream URL is a source URL, `https://rubygems.org/` by d
 
 - **`<index>`** is `https://index.rubygems.org/` when the upstream's host is `rubygems.org`, as both clients do [V-doc] (Q-GEMS-17), and
   the upstream URL otherwise; the preset names `index.rubygems.org` among its `extraHosts`.
-- **Absence.** `info` answers `404` for an unknown gem [V-live]; a `.gem` that does not exist answers `403 application/xml` on rubygems.org's
-  store [V-live], so the format's `RefusalReader` reads a `403` of a `.gem` as `Missing` (a `404` of the remote, remembered for the
-  negative period); a `403` of any other path stays the upstream's refusal.
+- **Absence.** `info` answers `404` for an unknown gem [V-live]; a `.gem` or a `.rz` that does not exist answers `403 application/xml` on
+  rubygems.org's store (both read once on 2026-12-19 [V-live]), so the format's `RefusalReader` reads a `403` with an XML body of a `.gem`
+  or a `.rz` as `Missing` (a `404` of the remote, remembered for the negative period) (Q-GEMS-41); a `403` of any other path or of another
+  body stays the upstream's refusal. A `.gem` its gem's info file does not list is `404` without a request.
+- **What is read.** A document is read before it is stored: `versions` and `names` need the `---` line within their first 4 KiB, an info
+  file begins with it, a specs file is gzip; anything else, a web page above all, is `502 upstream_error` and stored nowhere. A document
+  larger than `MaxDocumentBytes` is `502`.
+- **Measured** once on 2026-12-19 [V-run] (`gem` 4.0.16 and Bundler of Ruby 4.0.6, a new remote of rubygems.org on the local profile):
+  a first `gem install rails` (66 gems) asked the upstream 216 times for 42.7 MB, `versions` whole (25.0 MB, for the client's `HEAD`), 83
+  info files, 66 `.rz` and 66 `.gem` (15.7 MB), in 53 s with the native extensions built; the same install into a new `GEM_HOME` after the
+  period asked 66 conditional requests, each `304`. A first `bundle install` of `gem "rails"` after it read 268 info files, 185 of them new
+  to the remote; a second one with Bundler's cache sent `versions` with its `ETag` (`304`) and fetched 65 `.gem`s, none from the upstream.
+- **A caller who reads only some names** (a delivery rule, a policy with name patterns) gets `versions` and `names` without the lines of
+  the names it may not read, filtered while sent, without `ETag` and `Range`; the specs files, whose Ruby Marshal the format does not read,
+  answer `404` to that caller (Q-GEMS-43); the built index of R-GEMS-020 replaces both.
 - A credential configured for the remote is sent as `Basic` (R-REPO-026), the form any gem server reads from a source URL [V-doc].
+
+```mermaid
+flowchart LR
+  C[gem / Bundler] -->|versions, info/name, names| R[remote]
+  C -->|gems/full.gem, quick/…/full.gemspec.rz, specs| R
+  R -->|"GET https://index.rubygems.org/…"| I[(index.rubygems.org)]
+  R -->|"GET https://rubygems.org/…"| F[(rubygems.org store)]
+  F -.->|"403 application/xml"| A["Missing: 404, remembered"]
+```
 
 Acceptance criteria:
 
@@ -574,20 +600,25 @@ Acceptance criteria:
 ### R-GEMS-016 · Remote: the `versions` file grows by its tail; periods, absences and held versions
 Priority: **P2** · Covers: PKG-GEMS-015, PKG-GEMS-017
 
-Status: **Partly built** (GEMS-2: the engine's refresh of a document by its tail behind the remote adapter's `AppendOnlyDocuments`,
+Status: **Built** (GEMS-2: the engine's refresh of a document by its tail behind the remote adapter's `AppendOnlyDocuments`,
 `appendTail` of [append.go](../../../internal/proxy/append.go) ([ADR-741](../../decisions.md#adr-741--the-remote-engine-refreshes-a-document-its-upstream-only-appends-to-by-its-tail),
 R-REPO-027), unit `TestR_GEMS_016_*` (`proxy`, `formathost`) and integration `proxy` `TestR_REPO_027_AnAppendOnlyDocumentIsRefreshedByItsTail`;
-not built: `versions` named append-only by the format's remote, the periods, the held lines and the integration `rubygemsremote`, GEMS-6).
+GEMS-6: `versions` named append-only, the periods, the stored `versions` served by a ranged read of the stored object
+([ADR-763](../../decisions.md#adr-763--a-stored-remote-document-is-read-by-a-range), Q-GEMS-44), the held lines of
+[held.go](../../../internal/formats/rubygems/held.go), `VersionLister`, unit `TestR_GEMS_016_*` (`rubygems`, `proxy`) and integration
+`rubygemsremote`).
 
 - **`versions` is append-only** between the upstream's monthly recalculations [V-doc], 25 MB on rubygems.org without compression [V-live].
   A refresh asks `Range: bytes=<size-1>-` with `If-None-Match` (Q-GEMS-18, GEMS-2's append-only document): `304` renews it; a `206` whose
   first byte equals the stored last byte appends the rest, and the result must match the answer's `Repr-Digest` (or `Digest`); a `200`
   is the whole file; a mismatch, a `416` or a missing digest fetches the whole file. The stored document is served as stored, with `Range` and its own
-  `Repr-Digest`, so a Bundler client fetches only its tail too.
+  `Repr-Digest`, so a Bundler client fetches only its tail too; the range is read from the stored object, not from the document's start
+  (Q-GEMS-44). `If-None-Match` with the stored digest is `304`; one range is served, several are answered whole.
 - **Periods** (Q-GEMS-19): documents 60 s, the upstream's own `max-age` [V-live], since a refresh of `versions` costs a tail and an
   `info`'s a `304`; absences 600 s. A `.rz` and a `.gem` are immutable.
 - **Held versions** (Q-REPO-494): `info/<name>` is served as stored, with a line appended for each file of a version the remote holds that
-  the stored file no longer lists, in the stored line's form. RubyGems knows no yank flag, so a held version stays resolvable by a new
+  the stored file no longer lists, in the stored line's form, in RubyGems' order of versions and then of platforms. An info file without
+  held lines and without a line the caller may not read is the upstream's bytes; any other is rendered with an `ETag` of its own MD5. RubyGems knows no yank flag, so a held version stays resolvable by a new
   resolution, not only by a lockfile (H-4232). The specs files and `versions` are served as stored: a held version is resolved through
   `info`, which both clients read [V-doc] [I: Bundler's resolution reads `info` alone].
 - **MD5s.** A served `info` with held lines no longer has the MD5 the stored `versions` names; Bundler then asks it on every run and gets
@@ -603,12 +634,19 @@ Acceptance criteria:
 ### R-GEMS-017 · Remote: every `.gem` is checked against its info line
 Priority: **P2** · Covers: PKG-GEMS-017
 
-Status: **Not built** (package GEMS-6).
+Status: **Built** (GEMS-6: `BeforeArtifact` of [remote.go](../../../internal/formats/rubygems/remote.go), the fill's rows of
+[hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); unit `TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine`,
+integration `rubygemsremote`).
 
 RubyGems checks no `.gem` against the index; Bundler does, against the `checksum` of the info line, and records it in `Gemfile.lock`
 [V-doc]. The remote announces the line's `checksum` in `BeforeArtifact` and the engine checks every `.gem` it fills against it,
-`ChecksumAlwaysVerified` (Q-GEMS-20): a mismatch answers `502` and stores nothing. A `.gem` whose name's info the remote cannot read is
-filled unchecked and marked so in its details.
+`ChecksumAlwaysVerified` (Q-GEMS-20): a mismatch answers `502` and stores nothing. A `.gem` whose name's info the upstream does not
+have, or whose line names no checksum, is filled unchecked and carries the property `gem.unchecked` (Q-GEMS-42, H-4239).
+
+- **The row.** A filled `.gem` is read as a pushed one is (R-GEMS-004) and recorded with the upstream's info line, so a held version keeps
+  the line Bundler checked; a `.gem` whose specification names another file than its path is `502 upstream_package_mismatch` and stored
+  nowhere. A `.gem` Quader does not read, an old one whose specification `gem build` no longer writes, is stored as it came, without a row
+  (Q-GEMS-42).
 
 Acceptance criteria:
 
@@ -617,7 +655,13 @@ Acceptance criteria:
 ### R-GEMS-018 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-GEMS-017
 
-Status: **Not built** (package GEMS-7).
+Status: **Partly built** (GEMS-6, which the contract asks for with the class: the preset, `probePath`, the probe's route (a `HEAD` of a
+`.gem`, which downloads the `.gem` alone), the catalogue's `Lookup` and `VersionProbe` over `info/<name>`, a lookup's text read as a
+gem's name, `gem install`, `gem fetch`, `bundle add` or the gem's page on rubygems.org, the guide of a gem's name and rubygems.org's own
+search as the site's link, [presets.go](../../../internal/formats/rubygems/presets.go),
+[catalogue.go](../../../internal/formats/rubygems/catalogue.go), [catalogue_read.go](../../../internal/formats/rubygems/catalogue_read.go),
+unit `TestR_REPO_065_WhatAProbeOfRubyGemsIs`, `TestR_CUR_029_ARubyGemsLookupReadsACopiedCommandOrPage` and the kit; not built: the
+connection test's stages and `ProbeHinter`, the `.rz` of a probe, `Search`, the shadowing check and the mirror, GEMS-7).
 
 - **The preset** `rubygems`: "rubygems.org", `https://rubygems.org/`, `extraHosts` `index.rubygems.org` without credential, no terms
   (Q-GEMS-22; R-REPO-062's row).
@@ -882,7 +926,7 @@ kind `rubygems-index` in architecture.md's jobs (GEMS-9).
   away from it (R-GEMS-019, R-REPO-023), and the first push of a name a remote serves is a `manage` holder's decision (R-REPO-048).
   `allowed_push_host` in the guide keeps an internal gem from being pushed to rubygems.org.
 - **What a remote stores is what its line names.** Every `.gem` is held to the SHA-256 of the info line Bundler will read, whatever the
-  policy (R-GEMS-017).
+  policy (R-GEMS-017); a gem whose upstream has no info line is stored unchecked and marked so (H-4239).
 - **A file never changes** once published (R-GEMS-010): every `Gemfile.lock` `CHECKSUMS` line stays true, and a deleted file cannot come
   back with other bytes for 90 days.
 - **Credentials.** `Gemfile.lock` never holds a token [V-run]; Bundler keeps it in its configuration or the environment. RubyGems keeps a
@@ -1445,6 +1489,74 @@ every client family that reads it checks: Bundler compares the `.gem` with the i
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-002; R-STOR-071's row.
 
+### Q-GEMS-41 · The store's `403` of a `.gem` or a `.rz` is the file's absence
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-6.
+
+Context: R-GEMS-015 named the `403 application/xml` of a `.gem` rubygems.org does not hold. Read once each on 2026-12-19: an absent `.gem`
+and an absent `.rz` answer the same `403` with an XML `AccessDenied` body [V-live]; a `.rz` is what `gem install` reads of every
+candidate version before the `.gem`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `403` with an XML body of a `.gem` or a `.rz` is `Missing` (chosen) | Both files come from the same store; an absent `.rz` is a `404` remembered for the negative period instead of an upstream refusal asked again on each resolution | A real refusal of the store with an XML body reads as an absence for the negative period |
+| (b) The `.gem` only, as first specified | Narrower | Every `gem install` of a version without a `.rz` asks the upstream again and answers a refusal |
+| (c) Every `403` of a file | Simplest | A gem server that refuses a credential with `403` would look empty |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-015.
+
+### Q-GEMS-42 · A `.gem` without its line is filled unchecked and marked; one Quader does not read is stored without a row
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-6.
+
+Context: `BeforeArtifact` announces the checksum of the `.gem`'s info line. A gem server without a compact index has no info file, and an
+info line may name no checksum; an old `.gem` may hold a specification `gem build` no longer writes, which the format's reader refuses
+(R-GEMS-004) while the checksum held it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row (chosen) | A server with only the classic index stays usable; the property says what was not checked; an old gem installs as rubygems.org serves it | Its bytes are held to nothing but the TLS of the upstream (H-4239); a gem without a row lists no version of its own |
+| (b) Refuse a `.gem` without a line | Every stored `.gem` checked | A remote of a static gem server serves nothing |
+| (c) Refuse a `.gem` the reader refuses | Every stored `.gem` has a row | An old version of a public gem, checked by its line, cannot be installed |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-017.
+
+### Q-GEMS-43 · A caller who reads some names gets `versions` and `names` filtered while sent, and no specs file
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-6.
+
+Context: a remote's delivery rules and a policy's name patterns hide gems from a caller. `versions` and `names` are one line per name; the
+specs files are Ruby Marshal, which the format writes but never reads (Q-GEMS-4). The built index of R-GEMS-020, which a remote with rules
+serves, is package GEMS-9's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `versions` and `names` without the hidden names' lines, filtered while sent without `ETag` or `Range`; the specs files `404` to that caller (chosen) | No name the caller may not read; no Marshal read; replaced by GEMS-9's built index | A filtered caller fetches `versions` whole on every run (H-4238); `gem search` and `gem sources -a` fail for that caller |
+| (b) Serve the stored files to every caller | Cheap | The hidden names are listed |
+| (c) Wait for GEMS-9 and refuse the class `remote` with rules | No interim | A remote with rules unusable until then |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-015.
+
+### Q-GEMS-44 · The stored `versions` is served by a ranged read of the stored object
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-6.
+
+Context: Bundler asks `versions` with `Range: bytes=<size-1>-` on every run [V-doc]; rubygems.org's file is 25 MB [V-live]. The engine
+served a stored document by `Open`, from its first byte ([types.go](../../../internal/proxy/types.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine's stored document gains `OpenRange`, a ranged read of the object store or the replica's cache; the format serves the asked range from it (chosen) | A client's tail costs its bytes, not 25 MB read and thrown away | A change of the format contract ([ADR-763](../../decisions.md#adr-763--a-stored-remote-document-is-read-by-a-range)) |
+| (b) `Open` and skip to the range | No contract change | Every Bundler run reads 25 MB from the object store per remote |
+| (c) Ignore `Range` and send the whole file | Simplest | Every Bundler run downloads 25 MB |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-016;
+[ADR-763](../../decisions.md#adr-763--a-stored-remote-document-is-read-by-a-range).
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -1501,6 +1613,20 @@ platform build was pushed broken.
 
 ### H-4238 · A caller with hidden names fetches the whole `versions` on every run
 
-Component: the built index (R-GEMS-020). Subject: a caller to whom a virtual or a remote hides names. Dormant until GEMS-9 lands. The file
-is filtered while sent, without `ETag`, `Repr-Digest` or `Range`, so Bundler fetches it whole (25 MB through a virtual over rubygems.org)
-on every run. What makes it real: hidden existence on a repository that includes rubygems.org's names.
+Component: the built index (R-GEMS-020). Subject: a caller to whom a virtual or a remote hides names. Live for a remote since GEMS-6
+(Q-GEMS-43); for a virtual dormant until GEMS-9 lands. The file is filtered while sent, without `ETag`, `Repr-Digest` or `Range`, so
+Bundler fetches it whole (25 MB through a remote of rubygems.org) on every run. What makes it real: hidden existence on a repository that includes rubygems.org's names.
+
+### H-4239 · A `.gem` of a gem server without a compact index is stored unchecked
+
+Component: the remote (R-GEMS-017, Q-GEMS-42). Subject: a remote whose upstream has no info file for a gem, such as a static index written
+by `gem generate_index` without the compact index, or whose line names no checksum. Live since GEMS-6. The `.gem` is filled and served
+held to nothing but the upstream's TLS; it carries `gem.unchecked`, and Bundler, which then has no checksum either, installs it. What makes
+it real: a private gem server that serves only the classic index, or a compromised one. A remote of rubygems.org names every checksum.
+
+### H-4241 · `versions` names a version a delivery rule refuses
+
+Component: the remote (R-GEMS-015, Q-GEMS-43). Subject: a remote with a rule on a version, not on a whole gem. Live since GEMS-6. `versions`
+is filtered by name alone, so it still lists the refused version and the upstream's MD5 of the gem's info file; the info file is served
+without the version's line, its MD5 differs, and Bundler asks it on every run (one request per such gem, answered `304`). The version
+is not installable: its `.gem` is `403`. What makes it real: a rule that refuses one version of a gem every project uses.

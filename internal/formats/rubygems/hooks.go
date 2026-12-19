@@ -28,8 +28,11 @@ type kept struct{}
 // the gem for its first version), sets the .gem's properties, records the file's row with its specification and its info line, writes the
 // gem's info MD5 anew and records package.published. The attestations kept beside the .gem change no row. Anything else is refused: a
 // gem enters a RubyGems repository through its push or a deploy to its path; a file that reached it any other way would be one no index
-// lists.
+// lists. A remote's fill is commitFill's (hooks_remote.go).
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Origin == formats.OriginFill {
+		return f.commitFill(ctx, tx, c)
+	}
 	switch p := c.Payload.(type) {
 	case *upload:
 		return f.commitGem(ctx, tx, c, p)

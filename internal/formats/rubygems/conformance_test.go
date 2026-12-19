@@ -23,9 +23,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// conformance is the fixture of the kit over the local class (R-GEMS-001, R-GEMS-002): a push goes through its route into the in-memory
-// twin of the data port and is read back through the compact index, the specs files, the .rz and the download; a yank takes the version
-// out of the index. The checks of the remote and the virtual class are skipped until their packages join.
+// conformance is the fixture of the kit over the local and the remote class (R-GEMS-001, R-GEMS-002, R-GEMS-015): a push goes through its
+// route into the in-memory twin of the data port and is read back through the compact index, the specs files, the .rz and the download;
+// a yank takes the version out of the index; a remote's documents and files come from the kit's upstream (remoteConformance). The checks
+// of the virtual class are skipped until its package joins.
 func conformance() formattest.Fixture {
 	demo := gemtest.Spec{Name: "Acme_Tools", Version: "1.0.0", Deps: []gemtest.Dep{{Name: "rack", Req: []string{"~> 3.0"}}}}
 	demoLinux := gemtest.Spec{Name: "Acme_Tools", Version: "1.0.0", Platform: "x86_64-linux"}
@@ -70,7 +71,7 @@ func conformance() formattest.Fixture {
 	bundle := gemtest.Bundle("Acme_Tools-1.0.0.gem")
 	attPath := gemtest.Path(demo) + attestationsSuffix
 	versions := []string{"0.1.0", "0.9", "1.0.0.a", "1.0.0.rc1", "1.0.0", "1.0.1", "2.0.0"}
-	return formattest.Fixture{
+	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
 			"info", "info/", "info/12", "info/a/b", "info/-a", "gems/rack.gem", "gems/rack-.gem", "gems/rack-1.0.gem/x", "gems/-1.0.gem",
@@ -184,16 +185,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-GEMS-015 (package GEMS-6)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-GEMS-019 (package GEMS-9)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a gem's description is a fact of its version (formats/rubygems.md R-GEMS-024)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of RubyGems are R-GEMS-023's (package GEMS-10)",
+			formattest.CheckMerge: "local class only: the virtual class joins with R-GEMS-019 (package GEMS-9)",
+			formattest.CheckWiki:  "no wiki content: a gem's description is a fact of its version (formats/rubygems.md R-GEMS-024)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of RubyGems are R-GEMS-023's (package GEMS-10)",
 		},
 	}
+	remoteConformance(&fx)
+	return fx
 }
 
 // signedSample is s's gem signed by a key of the test with its own certificate, as `gem build` signs with `gem cert`'s, and the bytes

@@ -488,6 +488,32 @@ func (q *Queries) RubyGemsSpec(ctx context.Context, arg RubyGemsSpecParams) ([]R
 	return items, nil
 }
 
+const rubyGemsStoredDocument = `-- name: RubyGemsStoredDocument :one
+SELECT e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+`
+
+type RubyGemsStoredDocumentParams struct {
+	RepoID int64
+	Path   string
+}
+
+type RubyGemsStoredDocumentRow struct {
+	BlobSha256 []byte
+	Size       int64
+}
+
+// The upstream's document a remote stores at path (R-GEMS-017): the blob of the stored metadata entry and its size, which a .gem's fill
+// reads its gem's info line from. No row: none is stored.
+func (q *Queries) RubyGemsStoredDocument(ctx context.Context, arg RubyGemsStoredDocumentParams) (RubyGemsStoredDocumentRow, error) {
+	row := q.db.QueryRow(ctx, rubyGemsStoredDocument, arg.RepoID, arg.Path)
+	var i RubyGemsStoredDocumentRow
+	err := row.Scan(&i.BlobSha256, &i.Size)
+	return i, err
+}
+
 const rubyGemsStoredVersions = `-- name: RubyGemsStoredVersions :many
 SELECT version
 FROM rubygems_files

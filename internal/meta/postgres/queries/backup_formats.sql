@@ -82,6 +82,11 @@ DELETE FROM cargo_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- R-COMPOSER-014): a remote keeps no tombstone, so a version the upstream still lists is fetched again.
 DELETE FROM composer_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: BackupRubyGemsDeleteRemoteGems :execrows
+-- The rows of one RubyGems remote repository's cached gems, the tombstones its erase left among them, and their names (formats/rubygems.md
+-- R-GEMS-015): a remote keeps no tombstone, so a file the upstream still lists is fetched again. The files' rows go with their gem's.
+DELETE FROM rubygems_gems WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: BackupComposerDeleteRemoteAbandoned :execrows
 -- The abandoned marks one Composer remote repository's documents mirrored (R-COMPOSER-012): the next fill of a document marks again.
 DELETE FROM composer_abandoned WHERE repo_id = sqlc.arg(repo_id)::bigint;

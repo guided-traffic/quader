@@ -262,7 +262,10 @@ type Document struct {
 	Bytes func(ctx context.Context) ([]byte, error)
 	// Open reads the same document as a stream, never whole in memory: a document too large to hold (formats/conda.md
 	// R-CONDA-013). Its errors are those of Bytes.
-	Open                              func(ctx context.Context) (io.ReadCloser, error)
+	Open func(ctx context.Context) (io.ReadCloser, error)
+	// OpenRange reads length bytes of the document from offset, unverified (a range cannot be, R-STOR-013): the tail a client of an
+	// append-only document asks (formats/rubygems.md R-GEMS-016, Q-GEMS-44, ADR-763). Its errors are those of Bytes.
+	OpenRange                         func(ctx context.Context, offset, length int64) (io.ReadCloser, error)
 	FetchedAt, ValidatedAt, ExpiresAt time.Time
 	// GoneAt is when the document was marked gone; zero when it is not.
 	GoneAt time.Time

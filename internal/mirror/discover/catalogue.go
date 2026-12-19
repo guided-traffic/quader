@@ -139,6 +139,8 @@ const (
 	NameGuideCargo NameGuide = "cargo"
 	// NameGuideComposer: a package's <vendor>/<package> (Packagist and every Composer repository).
 	NameGuideComposer NameGuide = "composer"
+	// NameGuideRubyGems: a gem's name as it is written (rubygems.org and every gem source).
+	NameGuideRubyGems NameGuide = "rubygems"
 )
 
 // NameGuides returns every guide, in the order of the API's enum.
@@ -146,7 +148,7 @@ func NameGuides() []NameGuide {
 	return []NameGuide{
 		NameGuideTerraform, NameGuideGoModule, NameGuideMaven, NameGuideGradlePlugin, NameGuidePyPI, NameGuideOllama, NameGuideDockerHub,
 		NameGuideGHCR, NameGuideGitLab, NameGuideOCIImage, NameGuideNpm, NameGuideNuGet, NameGuideGalaxy, NameGuideCargo,
-		NameGuideComposer,
+		NameGuideComposer, NameGuideRubyGems,
 	}
 }
 

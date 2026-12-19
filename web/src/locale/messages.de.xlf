@@ -110390,5 +110390,32 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="upstream.guide.rubygems.open">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:257</note>
+      </notes>
+      <segment>
+        <source>Open the gem on rubygems.org.</source>
+        <target>Öffnen Sie das Gem auf rubygems.org.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.rubygems.copy">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:258</note>
+      </notes>
+      <segment>
+        <source>Copy the name from the page&apos;s heading or from its gem install command, as it is written.</source>
+        <target>Kopieren Sie den Namen aus der Überschrift der Seite oder aus ihrem Befehl gem install, so wie er geschrieben ist.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.rubygems.gem">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:260</note>
+      </notes>
+      <segment>
+        <source>A gem</source>
+        <target>Ein Gem</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

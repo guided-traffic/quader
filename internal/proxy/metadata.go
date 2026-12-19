@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -365,6 +366,9 @@ func (e *Engine) document(en entry, cs CacheStatus) *Document {
 	digest, size := en.Digest, en.Size
 	d.Bytes = func(ctx context.Context) ([]byte, error) { return e.bytesOf(ctx, digest, size) }
 	d.Open = func(ctx context.Context) (io.ReadCloser, error) { return e.openOf(ctx, digest, size) }
+	d.OpenRange = func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+		return e.openRangeOf(ctx, digest, size, off, n)
+	}
 	return d
 }
 
@@ -374,7 +378,7 @@ func (e *Engine) document(en entry, cs CacheStatus) *Document {
 // that breaks after its first byte is not filled again: what was sent cannot be taken back.
 func (e *Engine) storedDocument(rq Request, restoredAt time.Time, en entry, cs CacheStatus) *Document {
 	d := e.document(en, cs)
-	read, open := d.Bytes, d.Open
+	read, open, openRange := d.Bytes, d.Open, d.OpenRange
 	again := func(ctx context.Context, err error) bool {
 		return err != nil && items.ContentLost(err) && rq.Mode == Normal && !refilling(ctx, en.Digest)
 	}
@@ -399,6 +403,17 @@ func (e *Engine) storedDocument(rq Request, restoredAt time.Time, en entry, cs C
 			return nil, err
 		}
 		return doc.Open(ctx)
+	}
+	d.OpenRange = func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+		rc, err := openRange(ctx, off, n)
+		if !again(ctx, err) {
+			return rc, err
+		}
+		ctx, doc, err := e.refill(ctx, rq, restoredAt, en.Digest)
+		if err != nil {
+			return nil, err
+		}
+		return doc.OpenRange(ctx, off, n)
 	}
 	return d
 }
@@ -435,6 +450,25 @@ func (e *Engine) openOf(ctx context.Context, d [32]byte, size int64) (io.ReadClo
 		}
 	}
 	rc, err := e.o.Blobs.Open(ctx, blob.Digest(d), size, blob.OpenOptions{})
+	if err != nil {
+		return nil, storedObjectError(err)
+	}
+	return &storedStream{rc: rc}, nil
+}
+
+// openRangeOf opens n bytes of a stored document from off (formats/rubygems.md R-GEMS-016, Q-GEMS-44, ADR-763): from the replica's cache by digest
+// when it holds the bytes, else a ranged read of the object store, which cannot be verified (R-STOR-013). A range outside the document
+// is an internal error: the format checks the client's range against the document's size first.
+func (e *Engine) openRangeOf(ctx context.Context, d [32]byte, size, off, n int64) (io.ReadCloser, error) {
+	if off < 0 || n < 0 || off+n > size {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "proxy: a range outside the stored document")
+	}
+	if e.mdBytes != nil {
+		if b, ok := e.mdBytes.Get(d); ok {
+			return io.NopCloser(bytes.NewReader(b[off : off+n])), nil
+		}
+	}
+	rc, err := e.o.Blobs.Open(ctx, blob.Digest(d), size, blob.OpenOptions{Range: &object.ByteRange{Offset: off, Length: n}})
 	if err != nil {
 		return nil, storedObjectError(err)
 	}
@@ -605,6 +639,12 @@ func (f *fetcher) unstoredDocument(sp *items.Spooled, resp *http.Response) fligh
 	d := &Document{Digest: sp.SHA256, Size: sp.Size, Status: cs}
 	d.Bytes = func(context.Context) ([]byte, error) { return b, nil }
 	d.Open = func(context.Context) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(b)), nil }
+	d.OpenRange = func(_ context.Context, off, n int64) (io.ReadCloser, error) {
+		if off < 0 || n < 0 || off+n > int64(len(b)) {
+			return nil, errs.E(errs.Internal, errs.CodeInternal, "proxy: a range outside the document")
+		}
+		return io.NopCloser(bytes.NewReader(b[off : off+n])), nil
+	}
 	return flightResult{doc: d, status: resp.StatusCode}
 }
 

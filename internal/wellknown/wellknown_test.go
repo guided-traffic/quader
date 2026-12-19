@@ -44,7 +44,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"oci:docker-hub", "oci:quay", "oci:ghcr", "oci:gitlab",
 		"ollama:ollama", "ollama:huggingface-gguf",
 		"pypi:pypi",
-		"rpm:rocky", "rpm:almalinux", "rpm:centos-stream", "rpm:fedora", "rpm:epel", "rpm:opensuse",
+		"rpm:rocky", "rpm:almalinux", "rpm:centos-stream", "rpm:fedora", "rpm:epel", "rpm:opensuse", "rubygems:rubygems",
 		"terraform:terraform-registry", "terraform:opentofu-registry",
 		"oci:scanner-trivy",
 		"generic:scanner-grype",

@@ -251,6 +251,14 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
           },
         ],
       };
+    case 'rubygems':
+      return {
+        steps: [
+          $localize`:@@upstream.guide.rubygems.open:Open the gem on rubygems.org.`,
+          $localize`:@@upstream.guide.rubygems.copy:Copy the name from the page's heading or from its gem install command, as it is written.`,
+        ],
+        shapes: [{ shape: $localize`:@@upstream.guide.rubygems.gem:A gem`, example: 'rails' }],
+      };
   }
 }
 

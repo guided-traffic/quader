@@ -1,0 +1,216 @@
+//go:build integration
+
+package rubygemsremote
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/rubygemsstub"
+)
+
+// TestR_GEMS_015_ARemoteOfRubygemsOrg: one installation, the stub as rubygems.org and two remotes of it, one with delivery rules. The
+// subtests run in order on the same stub, each building on what the one before stored.
+func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
+	e := newEnv(t)
+	const remote, ruled = "gems-remote", "gems-ruled"
+	e.repo(remote)
+	e.repo(ruled)
+	// R-CUR-001: a rule that refuses the gem blocked, and one that refuses acme 1.1.0, in the format's canon (R-CUR-006).
+	e.st.DeliveryRule(ruled, testenv.PackageRule("blocked", "block"))
+	e.st.DeliveryRule(ruled, testenv.VersionRule("acme", "1.1.0", "block"))
+	v100, v110 := version("acme", "1.0.0"), version("acme", "1.1.0")
+	e.stub.Publish("acme", v100, v110)
+	e.stub.Publish("blocked", version("blocked", "1.0.0"))
+	lost := version("lost", "1.0.0")
+	lost.Missing = true
+	e.stub.Publish("lost", lost)
+	tampered := version("tampered", "1.0.0")
+	tampered.Tampered = true
+	e.stub.Publish("tampered", tampered)
+	e.stub.Publish("broken", version("broken", "1.0.0"))
+	e.stub.Fail("broken", http.StatusInternalServerError)
+	e.start()
+
+	// R-GEMS-015, Q-GEMS-17: versions, info and names are read from index.rubygems.org, an info file twice with one request; a path of
+	// the index asked of the files host would be counted as other.
+	t.Run("the index is read from the index host once per period", func(t *testing.T) {
+		e := e.at(t)
+		for range 2 {
+			a := e.get(remote, "info/acme")
+			status(t, a, http.StatusOK, "info/acme")
+			if !bytes.Equal(a.Body, e.stub.Info("acme")) {
+				t.Fatalf("info/acme %q, want the upstream's %q", a.Body, e.stub.Info("acme"))
+			}
+		}
+		if n := e.requests(rubygemsstub.KindInfo, "info/acme"); n != 1 {
+			t.Errorf("two reads of info/acme asked the upstream %d times, want 1", n)
+		}
+		a := e.get(remote, "names")
+		status(t, a, http.StatusOK, "names")
+		if string(a.Body) != "---\nacme\nblocked\nbroken\nlost\ntampered\n" {
+			t.Errorf("names %q", a.Body)
+		}
+		if n := e.stub.Counts().OfKind("other", ""); n != 0 {
+			t.Errorf("%d requests to a path of the wrong host: %+v", n, e.stub.Counts().Entries)
+		}
+	})
+
+	// R-GEMS-015, R-GEMS-017: a .gem and its .rz are fetched once, the .gem held to its line's checksum.
+	t.Run("a .gem and its .rz are fetched once", func(t *testing.T) {
+		e := e.at(t)
+		for range 2 {
+			a := e.get(remote, gemPath("acme", "1.0.0"))
+			status(t, a, http.StatusOK, "the .gem")
+			if !bytes.Equal(a.Body, v100.Body) {
+				t.Fatalf("the .gem differs from the upstream's")
+			}
+			status(t, e.get(remote, "quick/Marshal.4.8/acme-1.0.0.gemspec.rz"), http.StatusOK, "the .rz")
+		}
+		if g, rz := e.requests(rubygemsstub.KindGem, "acme-1.0.0.gem"), e.requests(rubygemsstub.KindRZ, "acme-1.0.0.gemspec.rz"); g != 1 || rz != 1 {
+			t.Errorf("the .gem asked %d times and the .rz %d times, want once each", g, rz)
+		}
+	})
+
+	// R-GEMS-017, Q-GEMS-20: a .gem whose bytes differ from its line is 502 and stored nowhere; the next read asks again.
+	t.Run("a .gem that differs from its line is refused", func(t *testing.T) {
+		e := e.at(t)
+		p := gemPath("tampered", "1.0.0")
+		for range 2 {
+			status(t, e.get(remote, p), http.StatusBadGateway, "the tampered .gem")
+		}
+		if n := e.items(remote, p); n != 0 {
+			t.Errorf("the tampered .gem is stored as %d items", n)
+		}
+		if n := e.requests(rubygemsstub.KindGem, "tampered-1.0.0.gem"); n != 2 {
+			t.Errorf("the tampered .gem asked %d times, want 2: a refused file is not remembered as present", n)
+		}
+	})
+
+	// R-GEMS-015, Q-GEMS-41: the store's 403 of a .gem or a .rz is the file's absence, a 404 remembered for the negative period; a .gem
+	// its gem's info does not list is 404 without a request for it.
+	t.Run("the store's 403 is an absence", func(t *testing.T) {
+		e := e.at(t)
+		for range 2 {
+			status(t, e.get(remote, gemPath("lost", "1.0.0")), http.StatusNotFound, "the lost .gem")
+			status(t, e.get(remote, "quick/Marshal.4.8/acme-9.9.9.gemspec.rz"), http.StatusNotFound, "an unknown .rz")
+			status(t, e.get(remote, gemPath("acme", "9.9.9")), http.StatusNotFound, "a .gem info does not list")
+		}
+		if g, rz := e.requests(rubygemsstub.KindGem, "lost-1.0.0.gem"), e.requests(rubygemsstub.KindRZ, "acme-9.9.9.gemspec.rz"); g != 1 || rz != 1 {
+			t.Errorf("the absent .gem asked %d times and the .rz %d times, want once each", g, rz)
+		}
+		if n := e.requests(rubygemsstub.KindGem, "acme-9.9.9.gem"); n != 0 {
+			t.Errorf("a .gem info does not list was asked %d times", n)
+		}
+	})
+
+	// An upstream's 500 of an info file the remote never stored is the gateway's failure; an unknown gem's 404 is remembered.
+	t.Run("an upstream's failure and an unknown gem", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.get(remote, "info/broken"), http.StatusBadGateway, "info/broken")
+		for range 2 {
+			status(t, e.get(remote, "info/nothing"), http.StatusNotFound, "info/nothing")
+		}
+		if n := e.requests(rubygemsstub.KindInfo, "info/nothing"); n != 1 {
+			t.Errorf("an unknown gem asked %d times, want 1", n)
+		}
+	})
+
+	// R-GEMS-016, Q-GEMS-18, Q-GEMS-44: versions grows by its tail, the stored file is served to a client by a Range with its own
+	// Repr-Digest, and after the upstream rewrote it the refresh fetches it whole.
+	t.Run("versions grows by its tail and is fetched whole after a rewrite", func(t *testing.T) {
+		e := e.at(t)
+		a := e.get(remote, "versions")
+		status(t, a, http.StatusOK, "versions")
+		if !bytes.Equal(a.Body, e.stub.Versions()) {
+			t.Fatalf("versions %q, want the upstream's %q", a.Body, e.stub.Versions())
+		}
+		e.stub.Publish("acme", version("acme", "1.2.0"))
+		e.expire(remote)
+		a = e.get(remote, "versions")
+		status(t, a, http.StatusOK, "versions after the append")
+		if !bytes.Equal(a.Body, e.stub.Versions()) {
+			t.Fatalf("versions after the append %q, want %q", a.Body, e.stub.Versions())
+		}
+		if n := e.answered(rubygemsstub.KindVersions, http.StatusPartialContent); n != 1 {
+			t.Errorf("the upstream answered %d tails, want 1", n)
+		}
+		sum := sha256.Sum256(a.Body)
+		if got, want := a.Header.Get("Repr-Digest"), "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":"; got != want {
+			t.Errorf("Repr-Digest %q, want %q", got, want)
+		}
+		tail := e.get(remote, "versions", "Range", "bytes="+strconv.Itoa(len(a.Body)-20)+"-")
+		status(t, tail, http.StatusPartialContent, "a client's tail")
+		if !bytes.Equal(tail.Body, a.Body[len(a.Body)-20:]) || tail.Header.Get("Repr-Digest") != a.Header.Get("Repr-Digest") {
+			t.Errorf("the tail %q %v", tail.Body, tail.Header)
+		}
+		status(t, e.get(remote, "versions", "If-None-Match", a.Header.Get("ETag")), http.StatusNotModified, "versions with its ETag")
+
+		whole := e.answered(rubygemsstub.KindVersions, http.StatusOK)
+		e.stub.Rewrite(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC))
+		e.expire(remote)
+		a = e.get(remote, "versions")
+		status(t, a, http.StatusOK, "versions after the rewrite")
+		if !bytes.Equal(a.Body, e.stub.Versions()) {
+			t.Fatalf("versions after the rewrite %q, want %q", a.Body, e.stub.Versions())
+		}
+		if n := e.answered(rubygemsstub.KindVersions, http.StatusOK) - whole; n != 1 {
+			t.Errorf("the rewritten versions was fetched whole %d times, want 1", n)
+		}
+	})
+
+	// R-GEMS-016, Q-GEMS-21: a version the upstream drops stays in info while the remote holds its .gem, in its stored line's form.
+	t.Run("info keeps the line of a stored version the upstream dropped", func(t *testing.T) {
+		e := e.at(t)
+		e.stub.Remove("acme", "1.0.0")
+		e.expire(remote)
+		a := e.get(remote, "info/acme")
+		status(t, a, http.StatusOK, "info/acme")
+		if want := string(e.stub.Info("acme")) + rubygemsstub.Line(v100) + "\n"; string(a.Body) != want {
+			t.Errorf("info/acme %q, want %q", a.Body, want)
+		}
+	})
+
+	// R-CUR-001, Q-GEMS-43: a remote whose rule refuses a gem serves versions and names without it, and neither its info nor its .gem;
+	// a refused version leaves its gem's info and its .gem is not fetched. A refusal is 403 not_allowed_in_repository with where to ask.
+	t.Run("a delivery rule", func(t *testing.T) {
+		e := e.at(t)
+		a := e.get(ruled, "versions")
+		status(t, a, http.StatusOK, "versions")
+		if bytes.Contains(a.Body, []byte("\nblocked ")) || !bytes.Contains(a.Body, []byte("\nacme ")) {
+			t.Errorf("versions of the ruled remote %q", a.Body)
+		}
+		a = e.get(ruled, "names")
+		status(t, a, http.StatusOK, "names")
+		if strings.Contains(string(a.Body), "blocked") {
+			t.Errorf("names of the ruled remote %q", a.Body)
+		}
+		gems := e.requests(rubygemsstub.KindGem, ".gem")
+		refused(t, e.get(ruled, "info/blocked"), "info/blocked")
+		refused(t, e.get(ruled, gemPath("blocked", "1.0.0")), "the blocked .gem")
+		a = e.get(ruled, "info/acme")
+		status(t, a, http.StatusOK, "info/acme")
+		if strings.Contains(string(a.Body), "\n1.1.0 ") || !strings.Contains(string(a.Body), "\n1.2.0 ") {
+			t.Errorf("info/acme of the ruled remote %q", a.Body)
+		}
+		refused(t, e.get(ruled, gemPath("acme", "1.1.0")), "the refused version's .gem")
+		if n := e.requests(rubygemsstub.KindGem, ".gem") - gems; n != 0 {
+			t.Errorf("a refused .gem was asked %d times", n)
+		}
+	})
+}
+
+// refused checks a delivery rule's refusal: 403 with the code not_allowed_in_repository first, as gem prints it (R-GEMS-007).
+func refused(t *testing.T, a testenv.Answer, what string) {
+	t.Helper()
+	if a.Status != http.StatusForbidden || !strings.HasPrefix(string(a.Body), "not_allowed_in_repository: ") {
+		t.Errorf("%s: %d %.200s, want 403 not_allowed_in_repository", what, a.Status, a.Body)
+	}
+}

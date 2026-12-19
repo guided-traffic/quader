@@ -127,3 +127,11 @@ ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
        yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
        state = 'live', removed_at = NULL
  WHERE rubygems_files.state <> 'live';
+
+-- name: RubyGemsStoredDocument :one
+-- The upstream's document a remote stores at path (R-GEMS-017): the blob of the stored metadata entry and its size, which a .gem's fill
+-- reads its gem's info line from. No row: none is stored.
+SELECT e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';

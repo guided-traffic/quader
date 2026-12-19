@@ -15492,6 +15492,37 @@ the count stays unknown until the last page is read.
 **Spec:** [spec/formats/oci.md](spec/formats/oci.md) R-OCI-038, Q-OCI-356; [spec/api-and-ui.md](spec/api-and-ui.md) R-UI-283,
 Q-UI-2395; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-763 · A stored remote document is read by a range
+
+**Status:** Decided by the development agent on 2026-12-19, building package GEMS-6
+([Q-GEMS-44](spec/formats/rubygems.md#q-gems-44--the-stored-versions-is-served-by-a-ranged-read-of-the-stored-object)). An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** A RubyGems remote serves rubygems.org's `versions`, 25 MB, to Bundler, which asks `Range: bytes=<size-1>-` on every run. A
+format read a stored document through `RemoteDocument.Bytes` (bounded) or `Open`, which starts at the first byte: a tail of a few hundred
+bytes cost 25 MB read from the object store and thrown away.
+
+**Decision.**
+
+- `RemoteDocument.OpenRange(ctx, off, n)` opens `n` bytes of the stored document from `off`; nil where the engine has no ranged read. The
+  engine's `proxy.Document` carries it, `openRangeOf` (`internal/proxy/metadata.go`) reads the range from the replica's cache by digest or
+  from the object store by `object.ByteRange`, and `formathost` passes it on.
+- The RubyGems remote serves the stored `versions` with `Accept-Ranges`, `ETag`, `Repr-Digest` and one range from `OpenRange`
+  (R-GEMS-016).
+- The catalogue's guide `rubygems` (`discover.NameGuideRubyGems`), the name guide of the format's lookup (R-CUR-029), is added in the same
+  change.
+- `internal/formats/testdata/contract.txt` records both.
+
+**Consequences.** A Bundler run's tail costs its bytes on every replica. No other format changes; a format may use `OpenRange` for any
+large stored document. A range outside the document is the format's to refuse (`416`) before it opens one.
+
+**Alternatives considered.** `Open` and discard up to the range: 25 MB read from the object store per Bundler run and remote (Q-GEMS-44
+(b)). Ignoring `Range`: 25 MB sent per run (Q-GEMS-44 (c)). A format reading the object store itself: the format holds no store, and the
+replica's cache would be skipped.
+
+**Spec:** [spec/formats/rubygems.md](spec/formats/rubygems.md) R-GEMS-016, Q-GEMS-44; [spec/architecture.md](spec/architecture.md)
+R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18201,10 +18232,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-40 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+44 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 40 questions</summary>
+<summary>Q-GEMS: 44 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18248,6 +18279,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-38](spec/formats/rubygems.md#q-gems-38--an-error-line-begins-with-its-code) | An error line begins with its code | Decided by the development agent on 2026-12-18 | (a) One line `<code>: <sentence>`, no header of the format's own | — |
 | [Q-GEMS-39](spec/formats/rubygems.md#q-gems-39--a-copy-carries-the-sources-rows-a-held-version-keeps-its-yank) | A copy carries the source's rows; a held version keeps its yank | Decided by the development agent on 2026-12-19 | (a) The target's row is the source's; a version new in the target takes the source's yank, a held one keeps the target's | — |
 | [Q-GEMS-40](spec/formats/rubygems.md#q-gems-40--the-gem-is-served-through-quader-not-by-a-signed-link) | The `.gem` is served through Quader, not by a signed link | Decided by the development agent on 2026-12-19 | (a) The route declares nothing; the `.gem` streams through Quader | — |
+| [Q-GEMS-41](spec/formats/rubygems.md#q-gems-41--the-stores-403-of-a-gem-or-a-rz-is-the-files-absence) | The store's `403` of a `.gem` or a `.rz` is the file's absence | Decided by the development agent on 2026-12-19 | (a) A `403` with an XML body of a `.gem` or a `.rz` is `Missing` | — |
+| [Q-GEMS-42](spec/formats/rubygems.md#q-gems-42--a-gem-without-its-line-is-filled-unchecked-and-marked-one-quader-does-not-read-is-stored-without-a-row) | A `.gem` without its line is filled unchecked and marked; one Quader does not read is stored without a row | Decided by the development agent on 2026-12-19 | (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row | — |
+| [Q-GEMS-43](spec/formats/rubygems.md#q-gems-43--a-caller-who-reads-some-names-gets-versions-and-names-filtered-while-sent-and-no-specs-file) | A caller who reads some names gets `versions` and `names` filtered while sent, and no specs file | Decided by the development agent on 2026-12-19 | (a) `versions` and `names` without the hidden names' lines, filtered while sent without `ETag` or `Range`; the specs files `404` to that caller | — |
+| [Q-GEMS-44](spec/formats/rubygems.md#q-gems-44--the-stored-versions-is-served-by-a-ranged-read-of-the-stored-object) | The stored `versions` is served by a ranged read of the stored object | Decided by the development agent on 2026-12-19 | (a) The engine's stored document gains `OpenRange`, a ranged read of the object store or the replica's cache; the format serves the asked range from it | [ADR-763](#adr-763--a-stored-remote-document-is-read-by-a-range) |
 
 </details>
 

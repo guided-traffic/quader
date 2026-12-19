@@ -16,8 +16,11 @@ import (
 
 // handleSpecs is GET and HEAD of specs.4.8.gz, latest_specs.4.8.gz and prerelease_specs.4.8.gz (R-GEMS-006): gzip of the Marshal of the
 // tuples [name, version, platform] of the files the caller may read, rendered from the rows at each request. There is nothing to reindex:
-// the files follow the rows at once.
+// the files follow the rows at once. A remote's are the upstream's (handleRemoteIndex).
 func (f *Format) handleSpecs(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		return f.handleRemoteIndex(ctx, rq, w, mediaBytes)
+	}
 	gems, err := listedGems(ctx, rq)
 	if err != nil {
 		return err

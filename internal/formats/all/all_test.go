@@ -115,8 +115,9 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"cargo": {"HEAD cargo.crate.get"},
 		// A HEAD of a remote's archive names its version; a document is no probe (formats/composer.md R-COMPOSER-018).
 		"composer": {"HEAD composer.dist.get"},
-		// No class remote yet; its probes come with it (formats/rubygems.md R-GEMS-018, package GEMS-6).
-		"rubygems": nil,
+		// A HEAD of a remote's .gem names that file of its version; a document and a .rz are no probe (formats/rubygems.md
+		// R-GEMS-015).
+		"rubygems": {"HEAD rubygems.gem.get file"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -215,8 +216,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"cargo": formats.DownloadUnitVersion,
 		// A version is one archive (formats/composer.md R-COMPOSER-016).
 		"composer": formats.DownloadUnitVersion,
-		// No class remote yet; its row of R-OPS-049 comes with it (formats/rubygems.md R-GEMS-001, package GEMS-6).
-		"rubygems": formats.DownloadUnitUndeclared,
+		// A version is one .gem of each platform it is built for (formats/rubygems.md R-GEMS-015).
+		"rubygems": formats.DownloadUnitVersion,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

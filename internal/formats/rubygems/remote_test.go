@@ -1,0 +1,289 @@
+package rubygems
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+)
+
+// remoteHost is a remote repository over the fake upstream, with the twin as its data port.
+func remoteHost(up *formattest.MemRemote) *formattest.Host {
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
+	return formattest.NewHost(New(), o)
+}
+
+// TestR_GEMS_015_TheCompactIndexOfRubygemsOrgIsReadFromItsIndexHost: a source on rubygems.org reads versions, names and info from
+// index.rubygems.org, keeping the port, and the specs files, a .rz and a .gem from the source; any other source reads all of them from
+// itself; a path of no file of the protocol has no upstream address.
+func TestR_GEMS_015_TheCompactIndexOfRubygemsOrgIsReadFromItsIndexHost(t *testing.T) {
+	a := remoteAdapter{f: New()}
+	cases := []struct{ upstream, path, want string }{
+		{"https://rubygems.org/", pathVersions, "https://index.rubygems.org/versions"},
+		{"https://RubyGems.org/", "info/Acme_Tools", "https://index.rubygems.org/info/Acme_Tools"},
+		{"https://rubygems.org:8443/", pathNames, "https://index.rubygems.org:8443/names"},
+		{"https://rubygems.org/", fileSpecs, "https://rubygems.org/specs.4.8.gz"},
+		{"https://rubygems.org/", "quick/Marshal.4.8/rack-3.2.9.gemspec.rz", "https://rubygems.org/quick/Marshal.4.8/rack-3.2.9.gemspec.rz"},
+		{"https://rubygems.org/", "gems/rack-3.2.9.gem", "https://rubygems.org/gems/rack-3.2.9.gem"},
+		{"https://gems.example.org/private/", pathVersions, "https://gems.example.org/private/versions"},
+		{"https://gems.example.org/private/", "info/rack", "https://gems.example.org/private/info/rack"},
+	}
+	for _, c := range cases {
+		u, _ := url.Parse(c.upstream)
+		req, err := a.UpstreamRequest(context.Background(), formats.RemoteContext{Upstream: u}, formats.Path{Path: c.path}, "")
+		if err != nil || req.URL.String() != c.want {
+			t.Errorf("%s of %s: %v %v, want %s", c.path, c.upstream, req, err, c.want)
+		}
+	}
+	u, _ := url.Parse("https://rubygems.org/")
+	for _, p := range []string{"api/v1/gems", "notes.txt"} {
+		if _, err := a.UpstreamRequest(context.Background(), formats.RemoteContext{Upstream: u}, formats.Path{Path: p}, ""); err == nil {
+			t.Errorf("%s has an upstream address", p)
+		}
+	}
+	if !a.AppendsOnly(formats.Path{Path: pathVersions}, "") || a.AppendsOnly(formats.Path{Path: "info/rack"}, "") {
+		t.Error("versions alone is append-only")
+	}
+}
+
+// TestR_GEMS_015_AnObjectStoresRefusalOfAFileIsItsAbsence: rubygems.org's store answers a .gem or a .rz it does not hold with 403 and an
+// XML error [V-live]; that is the file's absence, and every other 401 or 403 is the engine's refusal.
+func TestR_GEMS_015_AnObjectStoresRefusalOfAFileIsItsAbsence(t *testing.T) {
+	a := remoteAdapter{f: New()}
+	xml := http.Header{"Content-Type": {"application/xml"}}
+	cases := []struct {
+		path   string
+		status int
+		header http.Header
+		want   bool
+	}{
+		{"gems/rack-9.9.9.gem", http.StatusForbidden, xml, true},
+		{"quick/Marshal.4.8/rack-9.9.9.gemspec.rz", http.StatusForbidden, http.Header{"Content-Type": {"text/xml; charset=utf-8"}}, true},
+		{"gems/rack-9.9.9.gem", http.StatusForbidden, http.Header{"Content-Type": {"text/html"}}, false},
+		{"gems/rack-9.9.9.gem", http.StatusUnauthorized, xml, false},
+		{"info/rack", http.StatusForbidden, xml, false},
+		{pathVersions, http.StatusForbidden, xml, false},
+	}
+	for _, c := range cases {
+		got := a.ReadRefusal(formats.Path{Path: c.path}, c.status, c.header)
+		if got.Missing != c.want || got.Err != nil {
+			t.Errorf("%d of %s (%v): %+v, want missing %t", c.status, c.path, c.header, got, c.want)
+		}
+	}
+}
+
+// TestR_GEMS_015_AnUpstreamDocumentIsReadBeforeItIsStored: an info file without its separator line, versions without one near its
+// start and a specs file that is not gzip are refused with 502, nothing stored; an info file's readable lines name its versions once each.
+func TestR_GEMS_015_AnUpstreamDocumentIsReadBeforeItIsStored(t *testing.T) {
+	a := remoteAdapter{f: New()}
+	prepare := func(p, doc string) (formats.Prepared, error) {
+		return a.PrepareFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: p}, "", strings.NewReader(doc), int64(len(doc)))
+	}
+	for _, c := range []struct{ path, doc string }{
+		{"info/rack", "<html>not here</html>"},
+		{pathVersions, "<!DOCTYPE html>\n<html></html>\n"},
+		{pathNames, "rack\nrails\n"},
+		{fileSpecs, "not gzip"},
+	} {
+		if _, err := prepare(c.path, c.doc); err == nil {
+			t.Errorf("%s %q was accepted", c.path, c.doc)
+		}
+	}
+	got, err := prepare("info/rack", "---\n3.2.8 |checksum:aa\n3.2.9 |checksum:bb\n3.2.9-java |checksum:cc\n not a line\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, ok := a.ListedVersions(formats.Path{Path: "info/rack"}, "", got.Data)
+	if !ok || len(l.Packages) != 1 || l.Packages[0].Name != "rack" || strings.Join(l.Packages[0].Versions, ",") != "3.2.8,3.2.9" {
+		t.Fatalf("listed %+v %t", l, ok)
+	}
+	if pkg, v, ok := a.DeletedVersions(formats.Path{Path: "info/rack"}, ""); !ok || pkg != "rack" || v != "" {
+		t.Errorf("a 404 of info/rack takes %q %q %t", pkg, v, ok)
+	}
+	if _, err := prepare(pathVersions, "created_at: 2026-12-01T00:00:00Z\n---\nrack 3.2.9 abc\n"); err != nil {
+		t.Errorf("versions: %v", err)
+	}
+}
+
+// TestR_GEMS_016_AnInfoFileKeepsTheLinesOfTheFilesTheRemoteHolds: the upstream's info file nothing narrows is served as its bytes, so its
+// MD5 is the upstream's; a file the remote holds that the upstream no longer lists is appended in its stored line's form, after the
+// upstream's lines in their order; a gem the upstream does not have whose file the remote holds is its held lines alone.
+func TestR_GEMS_016_AnInfoFileKeepsTheLinesOfTheFilesTheRemoteHolds(t *testing.T) {
+	up := kitRemote(kitKept, kitRefused)
+	h := remoteHost(up)
+	got := served(t, h, names.InfoPath(kitGem))
+	if !bytes.Equal(got, up.Docs[names.InfoPath(kitGem)]) {
+		t.Fatalf("info %q, want the upstream's bytes", got)
+	}
+	dropped := kitRemote(kitKept)
+	h = remoteHost(dropped)
+	if err := holdRefused(h); err != nil {
+		t.Fatal(err)
+	}
+	r, err := send(h, http.MethodGet, names.InfoPath(kitGem), nil)
+	if err != nil || r.Code != http.StatusOK {
+		t.Fatalf("info: %v %v", r, err)
+	}
+	want := string(dropped.Docs[names.InfoPath(kitGem)]) + kitLine(kitRefused) + "\n"
+	if r.Body.String() != want {
+		t.Fatalf("info %q, want %q", r.Body.String(), want)
+	}
+	if etag := r.Header().Get("ETag"); etag != `"`+index.MD5([]byte(want))+`"` {
+		t.Errorf("ETag %s", etag)
+	}
+	gone := &formattest.MemRemote{Docs: map[string][]byte{}, NegativeMisses: true}
+	h = remoteHost(gone)
+	if err := holdRefused(h); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(served(t, h, names.InfoPath(kitGem))); got != index.Separator+"\n"+kitLine(kitRefused)+"\n" {
+		t.Errorf("info of a gem the upstream deleted: %q", got)
+	}
+	if r, _ := send(h, http.MethodGet, "info/kitother", nil); r.Code != http.StatusNotFound {
+		t.Errorf("info of a gem nobody has: %d", r.Code)
+	}
+}
+
+// TestR_GEMS_016_TheStoredVersionsIsServedWithRanges: versions is served as stored with its ETag and Repr-Digest; Bundler's tail request
+// is answered 206 with the bytes from its offset, If-None-Match with 304, a range past the end with 416, and more than one range whole.
+func TestR_GEMS_016_TheStoredVersionsIsServedWithRanges(t *testing.T) {
+	up := kitRemote(kitKept, kitRefused)
+	doc := up.Docs[pathVersions]
+	h := remoteHost(up)
+	get := func(hdr ...string) *formattest.Response {
+		t.Helper()
+		r, err := send(h, http.MethodGet, pathVersions, nil, func(r *http.Request) {
+			for i := 0; i+1 < len(hdr); i += 2 {
+				r.Header.Set(hdr[i], hdr[i+1])
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	sum := sha256.Sum256(doc)
+	whole := get()
+	if whole.Code != http.StatusOK || !bytes.Equal(whole.Body.Bytes(), doc) || whole.Header().Get("ETag") != `"`+hex.EncodeToString(sum[:])+`"` ||
+		whole.Header().Get("Repr-Digest") == "" {
+		t.Fatalf("versions: %d %q %v", whole.Code, whole.Body.String(), whole.Header())
+	}
+	off := len(doc) - 10
+	tail := get("Range", "bytes="+itoa(off)+"-")
+	if tail.Code != http.StatusPartialContent || !bytes.Equal(tail.Body.Bytes(), doc[off:]) ||
+		tail.Header().Get("Content-Range") != "bytes "+itoa(off)+"-"+itoa(len(doc)-1)+"/"+itoa(len(doc)) ||
+		tail.Header().Get("Repr-Digest") != whole.Header().Get("Repr-Digest") {
+		t.Fatalf("tail: %d %q %v", tail.Code, tail.Body.String(), tail.Header())
+	}
+	if r := get("If-None-Match", whole.Header().Get("ETag"), "Range", "bytes=1-"); r.Code != http.StatusNotModified {
+		t.Errorf("If-None-Match: %d", r.Code)
+	}
+	if r := get("Range", "bytes="+itoa(len(doc))+"-"); r.Code != http.StatusRequestedRangeNotSatisfiable {
+		t.Errorf("a range past the end: %d", r.Code)
+	}
+	if r := get("Range", "bytes=0-1,4-5"); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), doc) {
+		t.Errorf("two ranges: %d", r.Code)
+	}
+	if r := get("Range", "bytes=-4"); r.Code != http.StatusPartialContent || !bytes.Equal(r.Body.Bytes(), doc[len(doc)-4:]) {
+		t.Errorf("the last bytes: %d %q", r.Code, r.Body.String())
+	}
+}
+
+// TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine: a .gem's fill is read and recorded with the line the stored info file gives it,
+// and one the info file does not list with the line of its specification and gem.unchecked (R-GEMS-017).
+func TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine(t *testing.T) {
+	up := kitRemote(kitKept, kitRefused)
+	h := remoteHost(up)
+	if err := storedInfo(up)(h); err != nil {
+		t.Fatal(err)
+	}
+	a := remoteAdapter{f: New()}
+	tw := h.FormatData(ID).(*twin)
+	for _, c := range []struct {
+		v         string
+		unchecked bool
+	}{{kitKept, false}, {"3.0.0", true}} {
+		gem := gemtest.Gem(kitSpec(c.v))
+		p := formats.Path{Path: gemtest.Path(kitSpec(c.v))}
+		ins, err := a.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(gem))
+		if err != nil || ins == nil {
+			t.Fatalf("inspect %s: %v %v", c.v, ins, err)
+		}
+		if _, err := h.Fill(context.Background(), p, mediaGem, gem, ins); err != nil {
+			t.Fatalf("commit %s: %v", c.v, err)
+		}
+		files, _ := tw.Files(context.Background(), nil, h.Ref().ID, kitGem)
+		var row rows.File
+		for _, f := range files {
+			if f.Version == c.v {
+				row = f
+			}
+		}
+		wantLine := kitLine(c.v)
+		if c.unchecked {
+			wantLine = c.v + " |checksum:" + hex.EncodeToString(row.SHA256[:])
+		}
+		if !strings.HasPrefix(row.Line, wantLine) || row.State != rows.StateLive {
+			t.Errorf("%s: row %+v, want the line %q", c.v, row, wantLine)
+		}
+	}
+	other := gemtest.Gem(kitSpec("2.0.0"))
+	if _, err := a.InspectFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: gemtest.Path(kitSpec(kitKept))}, formattest.Spool(other)); err == nil {
+		t.Error("a .gem of another version at the path was accepted")
+	}
+	if ins, err := a.InspectFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: gemtest.Path(kitSpec(kitKept))}, formattest.Spool([]byte("not a gem"))); err != nil || ins != nil {
+		t.Errorf("a .gem Quader does not read: %v %v, want it stored without a row", ins, err)
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// served sends a GET and wants 200.
+func served(t *testing.T, h *formattest.Host, p string) []byte {
+	t.Helper()
+	r, err := send(h, http.MethodGet, p, nil)
+	if err != nil || r.Code != http.StatusOK {
+		t.Fatalf("GET %s: %v %v", p, r, err)
+	}
+	return r.Body.Bytes()
+}
+
+// TestR_GEMS_015_ARuleThatRefusesAGemTakesItOutOfVersionsAndNames: a remote whose delivery rules refuse a gem serves versions and names
+// without the gem's lines, while they are sent and without ETag, and no specs file, whose Marshal the format does not read (Q-GEMS-43).
+func TestR_GEMS_015_ARuleThatRefusesAGemTakesItOutOfVersionsAndNames(t *testing.T) {
+	up := kitRemote(kitKept, kitRefused)
+	up.Docs[pathVersions] = append(up.Docs[pathVersions], []byte("other 1.0.0 0123456789abcdef0123456789abcdef\n")...)
+	up.Docs[pathNames] = []byte("---\n" + kitGem + "\nother\n")
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
+	o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: kitGem, Effect: rc.Block}}}
+	h := formattest.NewHost(New(), o)
+	r, err := send(h, http.MethodGet, pathVersions, nil)
+	if err != nil || r.Code != http.StatusOK {
+		t.Fatalf("versions: %v %v", r, err)
+	}
+	if want := "created_at: 2026-12-01T00:00:00Z\n---\nother 1.0.0 0123456789abcdef0123456789abcdef\n"; r.Body.String() != want || r.Header().Get("ETag") != "" {
+		t.Errorf("versions %q %v, want %q", r.Body.String(), r.Header(), want)
+	}
+	if got := string(served(t, h, pathNames)); got != "---\nother\n" {
+		t.Errorf("names %q", got)
+	}
+	if r, _ := send(h, http.MethodGet, fileSpecs, nil); r.Code != http.StatusNotFound {
+		t.Errorf("specs: %d", r.Code)
+	}
+}

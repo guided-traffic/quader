@@ -14,8 +14,10 @@ import (
 
 // The platform's delete of a .gem, of a version or of a gem's folder removes the files and their rows together (R-GEMS-013): a removed
 // .gem's row leaves the index in the same transaction and stays as the file's tombstone, which keeps its SHA-256 (R-GEMS-010), or goes to
-// the trash with the file; the trash's restore brings both back unchanged. The attestations kept beside a .gem go with it, whatever the
-// reason (storage.md Q-STOR-744), and are not removed while it stays. RubyGems' protocol has no delete; gem yank is R-GEMS-012's.
+// the trash with the file; the trash's restore brings both back unchanged. A remote's .gem takes its row the same way, so the held lines
+// of its info leave the file out (R-GEMS-016), and its next fill writes the row live again. The attestations kept beside a .gem go with
+// it, whatever the reason (storage.md Q-STOR-744), and are not removed while it stays. RubyGems' protocol has no delete; gem yank is
+// R-GEMS-012's.
 
 var (
 	_ formats.ItemsRestorer = (*Format)(nil)
@@ -70,7 +72,7 @@ func sortedFolds[T any](m map[string]T) []string {
 // the files: a yank and the commit of a push hold the package's row before they write the files' rows, so a removal locks in that order.
 // A path with more than one reading names no package here; OnItemsRemoved takes its package's row once it read which one it is.
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
-	if repo.Class != formats.Local {
+	if repo.Class == formats.Virtual {
 		return nil
 	}
 	seen := map[string]bool{}
@@ -88,13 +90,13 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 	return nil
 }
 
-// OnItemsRemoved runs in the transaction that removed files of a local repository (R-GEMS-013): the delete of a .gem, a version or a
+// OnItemsRemoved runs in the transaction that removed files of a local or a remote repository (R-GEMS-013): the delete of a .gem, a version or a
 // gem's folder through the items API, the package API or /files/, a move out of the repository, a cleanup rule, the purge of the trash.
 // A removed .gem's row becomes the file's tombstone, or goes to the trash with it; its attestations go with it, the version goes with its
 // last file, and the gem's info MD5 and the package's revision change, so every document of the index leaves the file out from the next
 // read. The attestations of a .gem that stays are refused (409): the .gem would keep a provenance nothing serves.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class == formats.Virtual {
 		return nil
 	}
 	st, err := portOf(e.Data)
@@ -195,7 +197,7 @@ func dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, e formats.It
 // OnItemsRestored runs in the transaction that restored items from the trash (R-GEMS-013, storage.md R-STOR-022): a restored .gem's row
 // is live again, unchanged, so the index lists the file with the same line, checksum and .rz.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class == formats.Virtual {
 		return nil
 	}
 	st, err := portOf(e.Data)

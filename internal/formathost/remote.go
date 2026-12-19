@@ -487,7 +487,7 @@ func (r *remote) document(rq *formats.Request, d *proxy.Document, err error) (*f
 			return d.Bytes(ctx)
 		}
 	}
-	out.Open = d.Open
+	out.Open, out.OpenRange = d.Open, d.OpenRange
 	return out, nil
 }
 
@@ -976,7 +976,7 @@ func (a *adapter) AppendsOnly(path, variant string) bool {
 // remoteDocumentOf is the stored document the engine hands to the format's revalidation.
 func remoteDocumentOf(d proxy.Document) formats.RemoteDocument {
 	return formats.RemoteDocument{
-		Digest: d.Digest, Size: d.Size, MediaType: d.MediaType, Bytes: d.Bytes, Open: d.Open, FetchedAt: d.FetchedAt, ValidatedAt: d.ValidatedAt,
+		Digest: d.Digest, Size: d.Size, MediaType: d.MediaType, Bytes: d.Bytes, Open: d.Open, OpenRange: d.OpenRange, FetchedAt: d.FetchedAt, ValidatedAt: d.ValidatedAt,
 		ExpiresAt: d.ExpiresAt, GoneAt: d.GoneAt, Stale: d.Stale,
 		Status: formats.CacheStatus{Hit: d.Status.Hit, Stale: d.Status.Stale, Stored: d.Status.Stored, Negative: d.Status.Negative, Header: d.Status.Header()},
 	}

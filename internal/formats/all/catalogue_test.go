@@ -54,7 +54,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name over the package's two documents and the search through the template of the upstream's packages.json;
 		// a package name has no levels (formats/composer.md R-COMPOSER-018).
 		"composer": {search: "search", built: true},
-		"rubygems": nil, // no class remote yet (formats/rubygems.md R-GEMS-018, package GEMS-6)
+		// A lookup by exact name over the gem's info file; the search is package GEMS-7's, and a gem name has no levels
+		// (formats/rubygems.md R-GEMS-018).
+		"rubygems": {built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -131,6 +133,9 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 			"1.2.3.4": "1.2.3.4", "2.x-dev": "2.x-dev", "dev-main": "dev-main", "^1.0": "", "latest": "", "": "",
 		},
 		"rpm": {"1.0-1.el10": "1.0-1.el10", "2:1.0-1": "2:1.0-1", "0:1.0-1": "1.0-1", "1.0~rc1-1": "1.0~rc1-1", "1.0 -1": "", "": ""},
+		"rubygems": {
+			"1.0.0": "1.0.0", " 2.0 ": "2.0", "7.1.0.beta1": "7.1.0.beta1", "1.0.0-rc1": "1.0.0.pre.rc1", "v1.0": "", "~> 1.0": "", "1..0": "", "": "",
+		},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

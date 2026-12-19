@@ -64,7 +64,11 @@ func listedGems(ctx context.Context, rq *formats.Request) ([]gemFiles, error) {
 // handleVersions is GET and HEAD of versions (R-GEMS-005): the header with the repository's creation time, then one line per gem the
 // caller may read in the byte order of the names: its listed files in RubyGems' order and the MD5 of its info as this caller is served
 // it. The MD5 kept with the gem is that of a caller who reads every file; for a caller who reads fewer, the info is rendered and summed.
+// A remote's is the upstream's (handleRemoteIndex).
 func (f *Format) handleVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		return f.handleRemoteIndex(ctx, rq, w, mediaText)
+	}
 	gems, err := listedGems(ctx, rq)
 	if err != nil {
 		return err
@@ -125,8 +129,11 @@ func partialMD5(ctx context.Context, rq *formats.Request, g gemFiles) (string, e
 	return index.MD5(body), nil
 }
 
-// handleNames is GET and HEAD of names (R-GEMS-005): `---` and the names versions lists for the caller.
+// handleNames is GET and HEAD of names (R-GEMS-005): `---` and the names versions lists for the caller; a remote's is the upstream's.
 func (f *Format) handleNames(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		return f.handleRemoteIndex(ctx, rq, w, mediaText)
+	}
 	gems, err := listedGems(ctx, rq)
 	if err != nil {
 		return err

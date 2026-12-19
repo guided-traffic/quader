@@ -139,6 +139,7 @@ import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { composerRepos } from './composer';
+import { rubygemsRepos } from './rubygems';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
@@ -282,6 +283,7 @@ import {
 import {
   answerComposer,
   upstreamComposerWalk,
+  upstreamRubyGemsGuideWalk,
   upstreamCopiedWalk,
   upstreamDebWalk,
   upstreamExpected,
@@ -3203,6 +3205,8 @@ const terraformCreate: Screen[] = [
   { id: 'new-cargo-remote', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: cargoRemoteForm, de: true },
   // A Composer remote (formats/composer.md R-COMPOSER-018): Packagist in the field, Drupal beside it, Drupal pressed and tested, a site's hint.
   { id: 'new-composer-remote', path: `/ui/projects/${mainProject}/repositories/new/composer`, kinds: ['power'], walk: composerRemoteForm, de: true },
+  // A RubyGems remote (formats/rubygems.md R-GEMS-018, Q-GEMS-22): rubygems.org, the one preset, in the field.
+  { id: 'new-rubygems-remote', path: `/ui/projects/${mainProject}/repositories/new/rubygems`, kinds: ['power'], walk: rubygemsRemoteForm, de: true },
   { id: 'new-cargo-virtual', path: `/ui/projects/${otherProject}/repositories/new/cargo`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A Conda repository (formats/conda.md R-CONDA-022): a local one asks nothing else and refuses a subdir as its key under the field; a
   // remote offers conda-forge in the field, its channels as one-click choices and the connection test's hint for anaconda.org's web page; a
@@ -3506,6 +3510,13 @@ async function* composerRemoteForm(page: Page): AsyncGenerator<string> {
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
+}
+
+async function* rubygemsRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://rubygems.org/');
+  yield 'presets';
 }
 
 async function* cargoRemoteForm(page: Page): AsyncGenerator<string> {
@@ -5553,6 +5564,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-composer-upstream', path: `${O}/repositories/${composerRepos.remote}/upstream`, kinds: ['power'], walk: upstreamComposerWalk, answers: answerComposer, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   // A Composer remote's settings (formats/composer.md R-COMPOSER-021): the format's section with its security advisories.
   { id: 'repository-settings-composer-remote', path: `${O}/repositories/${composerRepos.remote}/settings`, kinds: ['admin'], walk: allSections, de: true },
+  // A RubyGems remote of rubygems.org (formats/rubygems.md R-GEMS-018): the link to rubygems.org's search, the guide, a gem found.
+  { id: 'repository-rubygems-upstream-guide', path: `${O}/repositories/${rubygemsRepos.remote}/upstream`, kinds: ['power'], walk: upstreamRubyGemsGuideWalk, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-ollama-upstream-lookup', path: `${O}/repositories/${ollamaRepos.remote}/upstream`, kinds: ['power'], walk: upstreamOllamaLookupWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // An upstream without a search (R-CUR-029): the links to the provider's own search, the guide under the field, a name the upstream
   // does not have and one of no shape (a Terraform remote), and the guides of a Go and a Maven remote.

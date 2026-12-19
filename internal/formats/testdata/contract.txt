@@ -638,6 +638,7 @@ formats.RemoteDocument: field FetchedAt time.Time
 formats.RemoteDocument: field GoneAt time.Time
 formats.RemoteDocument: field MediaType string
 formats.RemoteDocument: field Open func(context.Context) (io.ReadCloser, error)
+formats.RemoteDocument: field OpenRange func(context.Context, int64, int64) (io.ReadCloser, error)
 formats.RemoteDocument: field Size int64
 formats.RemoteDocument: field Stale bool
 formats.RemoteDocument: field Status CacheStatus
@@ -1742,6 +1743,7 @@ discover.NameGuideNuGet: value NameGuide = "nuget"
 discover.NameGuideOCIImage: value NameGuide = "ociImage"
 discover.NameGuideOllama: value NameGuide = "ollama"
 discover.NameGuidePyPI: value NameGuide = "pypi"
+discover.NameGuideRubyGems: value NameGuide = "rubygems"
 discover.NameGuideTerraform: value NameGuide = "terraform"
 discover.NameRuleLowercaseDigits: value NameRule = "lowercaseDigits"
 discover.NameRuleLowercaseDigitsUnderscore: value NameRule = "lowercaseDigitsUnderscore"

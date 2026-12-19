@@ -43,6 +43,9 @@ type Store interface {
 	RemoveFile(ctx context.Context, tx formats.Tx, repoID int64, fold, version, platform, state string) (found bool, err error)
 	// RestoreFile brings a trashed file's row back live, unchanged, in tx; found is false when none is in the trash.
 	RestoreFile(ctx context.Context, tx formats.Tx, repoID int64, fold, version, platform string) (found bool, err error)
+	// StoredDocument reads the document a remote stores at path (its gem's info file) in tx, whole and verified against its digest; found
+	// is false when none is stored or it is larger than limit (R-GEMS-017).
+	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
 	// CopyFile records the source's live row of a file in the target in tx (R-GEMS-013, Q-GEMS-39), its specification, info line and
 	// publish time unchanged, with the yank given; found is false when the source holds no live row of it.
 	CopyFile(ctx context.Context, tx formats.Tx, c rows.CopiedFile) (found bool, err error)
