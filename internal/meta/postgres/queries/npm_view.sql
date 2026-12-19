@@ -28,18 +28,16 @@ SELECT nv.version_id
 -- name: NPMViewDetails :many
 -- The manifest, the deprecation, the README (when asked), the facts Quader read of
 -- the tarball (its file count, unpacked size and install script, R-NPM-007) and the
--- dist-tags of the package row of each given version, with the blob of its tarball. A published
--- version has a README when its text is stored; a version a remote cached when the
--- read of its tarball named one, whose text is read from the tarball (R-NPM-051). A
--- version without its row (a remote's whose describe job has not run or failed,
--- R-NPM-050) answers described false and the blob of its tarball alone, whose digest
--- names its content (api-and-ui.md Q-UI-2411, ADR-805).
+-- dist-tags of the package row of each given version, with the blob of its tarball. A
+-- version has a README when its text is stored, by a publish and by the description of
+-- a cached version alike (R-NPM-051). A version without its row (a remote's whose
+-- describe job has not run or failed, R-NPM-050) answers described false and the blob of
+-- its tarball alone, whose digest names its content (api-and-ui.md Q-UI-2411, ADR-805).
 SELECT pv.id AS version_id,
        (nv.version_id IS NOT NULL)::boolean AS described,
        COALESCE(nv.manifest, '{}'::jsonb)::text AS manifest,
        COALESCE(nv.deprecated, '')::text AS deprecated,
-       (COALESCE(nv.readme, '') <> ''
-        OR (r.class = 'remote' AND COALESCE(nv.readme_filename, '') <> ''))::boolean AS has_readme,
+       (COALESCE(nv.readme, '') <> '')::boolean AS has_readme,
        CASE WHEN sqlc.arg(with_readme)::boolean THEN COALESCE(nv.readme, '') ELSE '' END::text AS readme,
        COALESCE(nv.readme_filename, '')::text AS readme_filename,
        COALESCE(nv.file_count, 0)::int AS file_count,

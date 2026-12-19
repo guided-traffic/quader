@@ -273,10 +273,10 @@ repository's URL. Every other member passes as the upstream wrote it.
 remote's `integrity.checksumPolicy` (default `verify-if-available`, 502 `upstream_integrity_mismatch`, nothing stored). npm declares no
 fill inspection: a cached tarball is not opened before it is stored and served, so the announced digest is the one tie between the
 document and the bytes. After the fill the job `npm-remote-describe` reads it once with the reader of a publish (the bounds of
-Q-NPM-17), and a screen reads its README with the bounded reader of every archive (R-ARCH-028, 20 seconds); both only describe the
-version on the screens, decide nothing that is served, and treat a tarball they refuse as one without those facts
+Q-NPM-17) and stores its facts and its README; they describe the version on the screens and in a copy into a local repository, decide
+nothing that is served, and a tarball the reader refuses is one without those facts
 ([R-NPM-050](../spec/formats/npm.md#r-npm-050--a-version-a-remote-cached-is-described-as-a-published-one),
-[R-NPM-051](../spec/formats/npm.md#r-npm-051--the-readme-of-a-version-is-read-from-its-tarball-when-it-is-not-stored)). The README is
+[R-NPM-051](../spec/formats/npm.md#r-npm-051--the-readme-of-a-version-is-stored-from-its-tarball)). The README is
 rendered and sanitized as a published one's (R-UI-008). The task `describe` queues those jobs again for a version whose job
 failed; neither it nor the jobs send a request to an upstream, and its bounds (100 packages a batch, 1,000 a run, none while 200 jobs
 wait, Q-NPM-92) keep a store of many cached packages from filling the queue of the fills. Under the

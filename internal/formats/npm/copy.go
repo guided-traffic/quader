@@ -16,7 +16,7 @@ var _ formats.ItemsCopier = (*Format)(nil)
 // OnItemsCopied implements formats.ItemsCopier (storage.md R-STOR-019, R-STOR-119, Q-NPM-97): a version copied into a local npm
 // repository is stored there as a publish of the same tarball stores it, in the copy's transaction. The platform has linked the
 // tarball and its provenance bundle to the source's blobs; the copier writes the target's rows from the source's row of
-// npm_versions and decides what a publish decides:
+// npm_versions, the README's text included (R-NPM-051), and decides what a publish decides:
 //
 //   - the name is one a new package may take (R-NPM-002), and the look-alike rule of the target holds (npm_invalid_name);
 //   - a version the target holds with the same tarball is the same copy again and changes nothing; with other bytes it is refused
@@ -67,7 +67,10 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		return err
 	}
 	if !found {
-		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+"@"+e.Version+" is not described in the source yet; try again in a moment.")
+		// A remote's cached version whose description has not run or failed (R-NPM-050): the copy stores what that description read of the
+		// tarball and reads no byte of it itself (Q-NPM-131).
+		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+"@"+e.Version+" is not described in the source yet: a copy stores what "+
+			"the remote reads of the cached tarball (its package.json and README) in the background. Copy it again in a moment.")
 	}
 	return f.storeCopied(ctx, tx, st, e, copiedVersion{name: n, version: version, pkg: pkg, first: len(live) == 0, lead: lead, others: others, src: src})
 }

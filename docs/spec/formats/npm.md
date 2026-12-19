@@ -372,8 +372,8 @@ CREATE TABLE npm_versions (
   unpacked_size      bigint      NOT NULL,
   has_install_script boolean     NOT NULL,
   has_shrinkwrap     boolean     NOT NULL,
-  readme             text,                        -- R-NPM-010, extracted at publish, at most 64 KiB; NULL for a version
-                                                  -- a remote cached, whose README is read from its tarball (R-NPM-051)
+  readme             text,                        -- R-NPM-010, extracted from the tarball at publish or by the description
+                                                  -- of a version a remote cached, at most 64 KiB (R-NPM-051)
   readme_filename    text,                        -- the tarball's first top-level README, NULL without one
   publish_tag        text        NOT NULL,        -- dist-tag the publish request carried (R-NPM-007 step 4); '' for a
                                                   -- version a remote cached (R-NPM-050)
@@ -711,6 +711,10 @@ Priority: **MVP** · Covers: PKG-NPM-016
   | a tombstone of the number | `npm_version_unpublished` |
   | the package, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
   | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
+
+  The source is a local or a remote repository: a remote's version is copied with its row of R-NPM-050, its README's text included
+  (R-NPM-051); one whose row is not written yet is refused with `conflict`, "Copy it again in a moment"
+  ([Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball)).
 
   `latest` moves to the copied version under the target's `npm.latestGuard`, as a publish's implicit move does
   ([Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)).
@@ -1728,7 +1732,7 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   without the upstream's `dist.tarball`. Its deprecation is the entry's `deprecated`, cut at 1,024 bytes; its time is the document's
   `time[<version>]`; `integrity` and `shasum` are the SHA-512 and SHA-1 of the cached tarball's blob; `publish_tag` is empty.
 - **The tarball's facts.** The file count, the unpacked size, the install script (R-NPM-007's rule on the tarball's `package.json`),
-  the shrinkwrap and the README's file name come from one read of the cached tarball with the reader of a publish (R-NPM-007 step 3).
+  the shrinkwrap and the README (R-NPM-051) come from one read of the cached tarball with the reader of a publish (R-NPM-007 step 3).
   A tarball that reader refuses (an upstream's archive may break a rule Quader applies to a publish) keeps the facts its entry announces
   (`dist.fileCount`, `dist.unpackedSize`, `hasInstallScript` or the entry's `scripts`, `_hasShrinkwrap`) and has no README.
 - **Once, whatever is readable.** A version without a row gets one in the run of the job that first reaches it: from its entry, else
@@ -1779,24 +1783,20 @@ Acceptance criteria:
   (`TestR_NPM_050_ARemotesVersionShowsTheTagsOfItsStoredDocument`) and the bounds of the task
   (`TestR_NPM_050_TheTaskQueuesWhatIsLeftInBatchesAndStopsAtItsBounds`), unit.
 
-### R-NPM-051 · The README of a version is read from its tarball when it is not stored
+### R-NPM-051 · The README of a version is stored from its tarball
 Priority: **P1** · Covers: quader-only
 
-- A publish stores the first top-level README of its tarball, at most 64 KiB, with its file name (R-NPM-006); the screens read that text,
-  and an empty README is none.
-- A version a remote cached stores the file name of its tarball's first top-level README that is not empty (R-NPM-050) and no text. Its
-  README is read from the stored tarball when a screen asks for it: the file at that install path, found by streaming the tarball up to
-  it with the bounded reader of every archive a screen reads (R-ARCH-028; 20 seconds), cut at 64 KiB without a broken character. It is
-  the rule of NuGet's README out of the `.nupkg` (Q-NUGET-48) and of an Ansible version without a stored README row (formats/ansible.md H-853):
-  the text is not stored, and a version cached before this rule gets its README as soon as its row names the file.
-- `hasReadme` is true when a published version's text is stored or a cached version's file name is (R-API-029); a tarball that cannot be
-  read at the time of the request answers the README's `404`, the answer of a version without one.
+- The first top-level README of a version's tarball that is not empty is stored with its file name, at most 64 KiB cut without a broken
+  character (R-NPM-006): by a publish, and for a version a remote cached by the read of its tarball that describes it (R-NPM-050). The
+  screens read the stored text; `hasReadme` is true when it is stored (R-API-029).
+- A copy into a local repository stores the source's text with the rest of its row, as a publish of the same tarball would
+  ([Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball)).
 - Nothing is fetched from the upstream for a version the repository does not hold.
 
 Acceptance criteria:
 
-- `TestR_NPM_051_TheREADMEIsReadFromTheTarballByItsInstallPath` (unit): the file at its install path, the cut, a nested file, a link and a
-  missing file; the README answer of R-NPM-050's integration test.
+- `TestR_NPM_051_ACachedVersionStoresItsREADMEAsAPublishDoes` (unit): the text and the cut, an empty README and an unread tarball; the
+  README answers of R-NPM-050's integration test, of the cached version and of its copy in a local repository.
 
 ## Mirror discovery
 
@@ -5667,7 +5667,9 @@ day: the documentation a format regularly carries is shown wherever it is presen
 
 **Choice:** (c). **Rationale:** the fill path keeps its streaming and its transactions short, and the screens read the upstream's own
 description of the version, which a later deprecation updates. The README stays in the tarball and is read when a screen asks
-(R-NPM-051), as NuGet and Ansible Galaxy read theirs; the job stores its file name so that `hasReadme` needs no read. Revisit if the
+(R-NPM-051), as NuGet and Ansible Galaxy read theirs; the job stores its file name so that `hasReadme` needs no read (revised by
+[Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball): the job stores
+the text). Revisit if the
 fill gains a hook outside the transaction that does not hold the stream.
 
 **Applied in the spec:** R-NPM-006 (the data model), R-NPM-050, R-NPM-051, [api-and-ui.md](../api-and-ui.md) R-API-029 and R-UI-007.
@@ -6201,6 +6203,28 @@ kit's check 3 held every download's example to a stored path, which kept the map
 **Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-019;
 [architecture.md](../architecture.md) R-ARCH-010 check 3.
 
+### Q-NPM-131 · A cached version's README is stored, so that a copy of it is a publish of the same tarball
+
+Status: **Decided by the development agent** on 2026-12-19 (package NPM-COPY) — it stands until the owner objects. Code: `describedRow`
+of [describe.go](../../../internal/formatdata/npm/describe.go), `OnItemsCopied` of [copy.go](../../../internal/formats/npm/copy.go).
+Tests: `TestR_NPM_051_ACachedVersionStoresItsREADMEAsAPublishDoes` (unit),
+`TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument` (integration, area `npm`).
+
+Context: a copy writes the target's row from the source's (Q-NPM-97) and reads no byte (storage.md R-STOR-019). A cached version's row
+held the README's file name and no text (Q-NPM-91), and the screens read the text from the tarball for a remote's version only, so a
+version copied out of a remote into a local repository had no README on its page and none in its package document, where a publish of
+the same tarball has both [V, measured on the integration stack: `hasReadme: false`, `/readme` 404, `readme` empty]. A version without its
+row was refused with "try again in a moment", which a description that failed does not make true by itself.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The description job stores the README's text, as a publish does; the copy repeats the row; a version without its row is refused, saying the remote reads the tarball first (chosen) | One rule for every row; the job reads the tarball once anyway; no screen inflates a tarball per request (the cost Q-NPM-91 accepted) | Up to 64 KiB more per cached version in PostgreSQL |
+| (b) The copier reads the README, and for a version without its row the whole tarball, in the copy's transaction | A version without its row is copied | A blob read inside the transaction of a copy of many versions, which Q-NPM-91 ruled out for the fill |
+| (c) The target keeps the file name only, and the screens and the package document read the text from the tarball for every class | No more stored text | The package document of a local repository reads a tarball per request; a second way a local version's README exists |
+
+**Choice:** (a). **Applied in the spec:** R-NPM-006 (the data model), R-NPM-008 (the copy),
+R-NPM-050, R-NPM-051; Q-NPM-91's README.
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -6290,12 +6314,6 @@ Component: the job `npm-remote-describe` (R-NPM-050). Subject: the first screen 
 commit of the tarball and the run of the job the version is listed with no description, licence or README; the page reads it again by
 itself while it is open (R-UI-213). Live; the time is the pick-up of a job of the queue `index` (seconds), longer while that queue is
 busy with index builds.
-
-### H-2092 · The README of a cached version is read by inflating its tarball up to the file, per request
-
-Component: the package screens (R-NPM-051). Subject: a tarball whose README comes late in a large archive. Each README request of a
-cached version streams the stored tarball up to the file, within the bounds of R-ARCH-028 and 20 seconds, as an Ansible Galaxy version without a stored README row
-does (formats/ansible.md H-853). Live for every remote npm package page; the cost is the size of what precedes the README in the archive.
 
 ### H-3531 · A search whose hits are decided name by name reads at most 50,000 matches
 

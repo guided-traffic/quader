@@ -219,17 +219,16 @@ SELECT pv.id AS version_id, pv.version,
 -- name: NPMPutCachedVersion :execrows
 -- The row of npm_versions of a version a remote repository cached (R-NPM-050): the manifest is the version's entry of the stored
 -- document, integrity and shasum are the digests of the cached tarball's blob, and the facts of the tarball (file count, unpacked size,
--- install script, shrinkwrap, the README's file name) come from one read of it when scanned is true. A row that exists keeps those facts
--- unless scanned, and takes the entry's manifest, deprecation and time: the upstream changes a deprecation, never a published tarball.
--- A version trashed or gone meanwhile gets no row. The README's text is never stored for a cached version: the screens read it from the
--- tarball (R-NPM-051).
+-- install script, shrinkwrap, the README's text and file name, R-NPM-051) come from one read of it when scanned is true. A row that
+-- exists keeps those facts unless scanned, and takes the entry's manifest, deprecation and time: the upstream changes a deprecation,
+-- never a published tarball. A version trashed or gone meanwhile gets no row.
 INSERT INTO npm_versions (version_id, manifest, integrity, shasum, deprecated, file_count, unpacked_size,
                           has_install_script, has_shrinkwrap, readme, readme_filename, publish_tag, published_at)
 SELECT pv.id, sqlc.arg(manifest)::text::jsonb, 'sha512-' || translate(encode(b.sha512, 'base64'), E'\n', ''),
        encode(b.sha1, 'hex'), NULLIF(sqlc.arg(deprecated)::text, ''),
        sqlc.arg(file_count)::integer, sqlc.arg(unpacked_size)::bigint,
        sqlc.arg(has_install_script)::boolean, sqlc.arg(has_shrinkwrap)::boolean,
-       NULL, NULLIF(sqlc.arg(readme_filename)::text, ''), '',
+       NULLIF(sqlc.arg(readme)::text, ''), NULLIF(sqlc.arg(readme_filename)::text, ''), '',
        COALESCE(NULLIF(sqlc.arg(published_at)::text, '')::timestamptz, now())
   FROM package_versions pv
   JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
@@ -242,6 +241,7 @@ ON CONFLICT (version_id) DO UPDATE
        unpacked_size = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.unpacked_size ELSE npm_versions.unpacked_size END,
        has_install_script = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.has_install_script ELSE npm_versions.has_install_script END,
        has_shrinkwrap = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.has_shrinkwrap ELSE npm_versions.has_shrinkwrap END,
+       readme = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme ELSE npm_versions.readme END,
        readme_filename = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme_filename ELSE npm_versions.readme_filename END;
 
 -- name: NPMHoldsPackage :one

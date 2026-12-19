@@ -3,6 +3,7 @@
 package npm
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -34,12 +35,18 @@ func describedPackage(t testing.TB) (*corpus.Package, corpus.Version) {
 }
 
 // TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument: a version a remote repository cached has the row of its
-// manifest a published one has, from its entry in the stored package document (R-NPM-050), and its README is read from the cached
-// tarball (R-NPM-051). The package API answers the description, the licence, the dependencies and the deprecation of the entry, the
-// README renders, and a version nobody fetched has no row. While its row is missing, the version's page takes the README and the facts of
-// a local publish of the same tarball (api-and-ui.md Q-UI-2413): one publish of the cached tarball and two reads, well under a second.
+// manifest a published one has, from its entry in the stored package document (R-NPM-050), with the README's text of the cached tarball
+// (R-NPM-051). The package API answers the description, the licence, the dependencies and the deprecation of the entry, the README
+// renders, and a version nobody fetched has no row. While its row is missing, the version's page takes the README and the facts of a local
+// publish of the same tarball (api-and-ui.md Q-UI-2413), and a copy of it is refused with the reason; once described, a copy into a local
+// repository stores the README, the description and the licence a publish of the tarball would (Q-NPM-131). One publish and two copies of
+// the cached tarball (about 1 KB) and a few reads, about a second past the stack.
 func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{Valkey: true})
+	// dave reads the repository a copy of the version goes to, and no other.
+	dave := r.st.User("dave")
+	r.st.Policy("npm-local3-readers", []string{"read"}, []string{rLocal3}, dave)
+	tokD := r.st.Token(dave, scope.Default())
 	rep := r.start(1)[0]
 	r.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
 	p, v := describedPackage(t)
@@ -160,6 +167,16 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 		!strings.Contains(string(readme.Body), "Version "+v.Version+" of a synthetic package.") {
 		t.Errorf("the README of the version without its row: %d %.300s", readme.Status, readme.Body)
 	}
+	// A copy of the version without its row is refused and says why: it stores what the remote read of the tarball, which is not there
+	// yet (Q-NPM-131); nothing is stored in the target.
+	if _, refused := r.copyVersion(rep, r.tokA, rRemote, p.Name, v.Version, rLocal3, false); len(errorCodes(refused)) != 1 ||
+		len(refused.Messages) != 1 || !strings.Contains(refused.Messages[0].Text, "in the background") ||
+		len(refused.Versions) != 1 || refused.Versions[0].Outcome != "refused" {
+		t.Errorf("the copy of the version without its row: %+v", refused)
+	}
+	if n := r.versions(rLocal3, p.Name); n != 0 {
+		t.Errorf("%d versions stored by the refused copy", n)
+	}
 	upstream := r.stub.Counts().Total()
 	// The run queues the package, unless a run the scheduler queued (on a new database its latest due slot) queued it already.
 	if res := runTask(t, r.st, rep, r.opsPAT, "describe"); !strings.Contains(res, `"queued": 1`) && !strings.Contains(res, `"queued": 0`) {
@@ -174,6 +191,38 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 	}
 	if after := r.stub.Counts().Total(); after != upstream {
 		t.Errorf("the description of the cached version made %d requests to the upstream", after-upstream)
+	}
+
+	// The row stores the README's text as a publish does (R-NPM-051), and a copy into a local repository stores the row's: the
+	// version's page of a reader of the target alone answers the README, the description and the licence, and the target's package
+	// document carries the README a publish of the same tarball gives it (Q-NPM-131).
+	if n := r.st.Number(`SELECT count(*) FROM npm_versions nv JOIN package_versions pv ON pv.id = nv.version_id
+		JOIN packages pk ON pk.id = pv.package_id WHERE pk.repo_id = $1 AND nv.readme LIKE '%of a synthetic package.%'`, repoID); n != 1 {
+		t.Errorf("%d rows of the remote store the README's text, want the cached version's", n)
+	}
+	if _, copied := r.copyVersion(rep, r.tokA, rRemote, p.Name, v.Version, rLocal3, false); copied.Files != 1 || len(errorCodes(copied)) != 0 {
+		t.Fatalf("the copy of the described version: %+v", copied)
+	}
+	look = r.st.Do(apiRep, http.MethodGet, "/api/v1/packages/lookup?format=npm&name="+url.QueryEscape(p.Name), tokD, nil)
+	if look.Status != http.StatusOK {
+		t.Fatalf("lookup by a reader of the copy's repository: %d %s", look.Status, look.Body)
+	}
+	id, _ = look.JSON(t)["id"].(string)
+	local := r.st.Do(rep, http.MethodGet, "/api/v1/packages/"+id+"/versions/"+url.PathEscape(v.Version), tokD, nil).JSON(t)
+	if l, _ := local["licenses"].([]any); local["hasReadme"] != true || len(l) != 1 || l[0] != "MIT" {
+		t.Errorf("the copy's version: hasReadme %v, licenses %v, want the README and [MIT]", local["hasReadme"], local["licenses"])
+	}
+	if pkg := r.st.Do(apiRep, http.MethodGet, "/api/v1/packages/"+id, tokD, nil).JSON(t); pkg["description"] != p.Description {
+		t.Errorf("the copy's description %v, want %q", pkg["description"], p.Description)
+	}
+	if readme := r.st.Do(rep, http.MethodGet, "/api/v1/packages/"+id+"/versions/"+url.PathEscape(v.Version)+"/readme", tokD, nil); readme.Status != http.StatusOK ||
+		!strings.Contains(string(readme.Body), "Version "+v.Version+" of a synthetic package.") {
+		t.Errorf("the README of the copy: %d %.300s", readme.Status, readme.Body)
+	}
+	var target struct{ Readme string }
+	if d := r.view(rep, rLocal3, p.Name, r.tokA); d.Status != http.StatusOK || json.Unmarshal(d.Body, &target) != nil ||
+		!strings.Contains(target.Readme, "Version "+v.Version+" of a synthetic package.") {
+		t.Errorf("the target's package document: %d, readme %.200q", d.Status, target.Readme)
 	}
 }
 

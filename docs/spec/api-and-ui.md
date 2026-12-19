@@ -1992,8 +1992,8 @@ remain as their owners define them.)
   ADR-285), sanitized by the same policy and not rendered; `text/plain` for a README in a markup Quader does not render (a PyPI
   description of reStructuredText or plain text, [pypi.md](formats/pypi.md) Q-PYPI-36), its text escaped in one `pre`; 404 when the version has none, with the answer of a version that is not visible, and the same 404 when the caller may read
   the version but not the wiki of a repository whose copy holds the README: the README is wiki content (R-AUTHZ-034). Rendering and sanitizing follow R-UI-008; README extraction (npm:
-  the tarball's first top-level README, stored at publish and read from the cached tarball for a version a remote cached,
-  [R-NPM-051](formats/npm.md#r-npm-051--the-readme-of-a-version-is-read-from-its-tarball-when-it-is-not-stored); NuGet: the `<readme>` file
+  the tarball's first top-level README, stored by a publish and by the description of a version a remote cached,
+  [R-NPM-051](formats/npm.md#r-npm-051--the-readme-of-a-version-is-stored-from-its-tarball); NuGet: the `<readme>` file
   read out of the package) is owned by the format pages.
 - Formats added in P1 use the same endpoints: Maven coordinates as `name=group:artifact`
   (API-094), container images as packages with tags as versions (API-109, API-110).

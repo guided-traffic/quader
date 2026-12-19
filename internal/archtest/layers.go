@@ -150,8 +150,7 @@ func layerTable() []layerRule {
 		{"internal/formats/npm/semver", layerLeaf},
 		// The npm manifest rules and the tarball reader import only errs, internal/formats/untrusted, the standard library and each
 		// other. They are leaves so that the format (edge) and its data port (domain) read a tarball one way: the publish validates it,
-		// and the job that describes a version a remote cached and the README of the package screens read the stored one (R-NPM-050,
-		// R-NPM-051).
+		// and the job that describes a version a remote cached reads the stored one (R-NPM-050, R-NPM-051).
 		{"internal/formats/npm/manifest", layerLeaf},
 		{"internal/formats/npm/tarball", layerLeaf},
 		// The Debian rule libraries import only errs, internal/formats/untrusted, internal/formats/indexbuild, the standard library and each other: the deb822

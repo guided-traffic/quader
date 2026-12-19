@@ -13,7 +13,7 @@ import (
 // copyResult is the answer of a copy (R-STOR-019).
 type copyResult struct {
 	Files, Unchanged int
-	Messages         []struct{ Level, Path, Code string }
+	Messages         []struct{ Level, Path, Code, Text string }
 	// Versions is the report by version of R-UI-013's dialog.
 	Versions []struct{ Package, Version, Outcome string }
 }

@@ -66,8 +66,8 @@ The sub-packages `name`, `semver`, `manifest`, `tarball` and `publish` are leave
 their siblings; `tarball` also the bounded readers of [internal/formats/untrusted](../../internal/formats/untrusted/)). The format import rule of R-ARCH-008
 ([archtest](../../internal/archtest/imports.go)) allows exactly that inside a format's own tree, so a leaf that grows an import of another layer fails
 `go test ./internal/archtest/...`. `rows`, `semver`, `manifest` and `tarball` are leaves of the layer table too ([layers.go](../../internal/archtest/layers.go)):
-the domain package `internal/formatdata/npm` may import them (the job of R-NPM-050 reads a cached tarball with `tarball.Validate`, the screens read a README
-with `tarball.ReadFile`), which it may not do with any other package of the format.
+the domain package `internal/formatdata/npm` may import them (the job of R-NPM-050 reads a cached tarball with `tarball.Validate`), which it may not do
+with any other package of the format.
 
 ## The format
 
@@ -290,7 +290,7 @@ internal/meta/postgres/queries/npm_remote.sql
 version and queues `npm-remote-describe` for the package; `OnFill` queues it too when it replaced the stored document and the repository holds a live version of the
 package (`QueueDescribe` with `ifHeld`). The handler (`DescribeCached` in [describe.go](../../internal/formatdata/npm/describe.go)) reads the stored document by
 streaming it and keeps the entries and times of the versions held, reads each tarball without a row once with `tarball.Validate`, and writes `NPMPutCachedVersion`
-(the digests from the blob, the facts of the tarball only when it was read). The composition root registers the kind in `registerFormatJobs` and builds the handler
+(the digests from the blob, the facts of the tarball and its README's text only when it was read, R-NPM-051). The composition root registers the kind in `registerFormatJobs` and builds the handler
 on a replica that claims jobs (`startRemoteDescribe` in [wire_remote_describe.go](../../internal/app/wire_remote_describe.go)); the data port reads blobs through
 `Options.Blobs` and queues through `Options.Jobs`. A version gets its row in the first run that reaches it whatever is readable
 (`describedRow`: the entry, else the tarball's `package.json`, else name and number; `permanent` tells a refusal from a blob store that
@@ -341,7 +341,7 @@ tested once in [test/integration/proxy](../../test/integration/proxy/).
 | A local version's `dist.attestations` (`url`, `provenance.predicateType`) while the attestations endpoint serves its bundle: `provenanceOf` asks `PublicProvenance` for every version's `.sigstore` path when a revision is rendered (also a virtual's merge input, with the neutral address `Entry` rewrites); `document.RenderVersion` 4 | [handlers_document.go](../../internal/formats/npm/handlers_document.go) `provenanceOf`, `document.Options.Provenance` |
 | The revision follows the verdict: the signature job calls `Options.Follow` in every transaction that writes verdicts or trust rows, and the trust step once per anchor epoch with the provenances held to another repository, whose block the endpoint reads itself; npm's follower locks the local packages of the provenance among them before the writes and raises each after (Q-SIG-103 revised) | [npmsign/provenance.go](../../internal/signing/npmsign/provenance.go), `SigningNPMProvenancePackages`, [signatures/job](../../internal/signatures/job/job.go) `followed` |
 | The work of a publish: `rows.PublishInput.ItemID` names the tarball's item, and the data port's `Publish` hands it to `RegistrySigning.Published` in the commit's transaction (R-SIG-049) | [hooks.go](../../internal/formats/npm/hooks.go) `commitVersion`, [formatdata/npm/store.go](../../internal/formatdata/npm/store.go) |
-| A copied version (R-STOR-019, R-STOR-119): `OnItemsCopied` writes the target's rows from the source's `npm_versions` row (`Store.CopySource`) as `commitVersion` does, claim and auto claim for the copy's caller, `latest` under the target's `npm.latestGuard` read from `CopyEvent.TargetConfig`, then the data port's `Publish` with `CopiedFrom` (reason `copied`) (Q-NPM-97, Q-NPM-101) | [copy.go](../../internal/formats/npm/copy.go) `OnItemsCopied`, `storeCopied` |
+| A copied version (R-STOR-019, R-STOR-119): `OnItemsCopied` writes the target's rows from the source's `npm_versions` row (`Store.CopySource`) as `commitVersion` does, claim and auto claim for the copy's caller, `latest` under the target's `npm.latestGuard` read from `CopyEvent.TargetConfig`, then the data port's `Publish` with `CopiedFrom` (reason `copied`); a remote's version without its row is refused (Q-NPM-97, Q-NPM-101, Q-NPM-131) | [copy.go](../../internal/formats/npm/copy.go) `OnItemsCopied`, `storeCopied` |
 | Attestations: a remote's upstream document through the engine (the canonical path is the endpoint's, Q-SIG-51), a local version's bundle when `Host.Signatures().PublicProvenance` vouches for it (also one held to another repository, R-SIG-084), a virtual repository's first member in resolution order | `handleAttestations`, `localAttestations`, [virtual.go](../../internal/formats/npm/virtual.go) `LocalDocument` |
 | The remote adapter stores both documents, checked and recorded in no row | [remote.go](../../internal/formats/npm/remote.go) `UpstreamRequest`, `PrepareFill`, `OnFill`, `Rewrite` |
 | `dist.attestations.url` onto the serving registry | [remote/rewrite.go](../../internal/formats/npm/remote/rewrite.go) `attestationsAt` |
@@ -510,8 +510,7 @@ documented one: description and keywords (summary); `license` or the legacy `lic
 `optionalDependencies`, `engines`; `author` and `contributors` as "Name <email> (url)"; `homepage`, `repository.url`, `bugs.url`; the deprecation message; and the
 dist-tags of the package, restricted to versions the caller may read. The reads are in
 [formatdata/npm/view.go](../../internal/formatdata/npm/view.go) over [npm_view.sql](../../internal/meta/postgres/queries/npm_view.sql): the summaries, the
-details with the README on request (the stored text of a publish; for a cached version the file its row names, read from the stored tarball
-with `tarball.ReadFile` outside the transaction, R-NPM-051), the two searches (description contains text case-insensitively; keywords contain a keyword exactly) and the tombstoned
+details with the stored README on request (R-NPM-051), the two searches (description contains text case-insensitively; keywords contain a keyword exactly) and the tombstoned
 versions that `Withheld` reports (R-NPM-047). The tests are `TestR_API_029_NPM*` ([view_test.go](../../internal/formats/npm/view_test.go)) and the
 integration area `test/integration/packages`.
 
@@ -735,7 +734,6 @@ Errors are `*errs.Error` with the native npm codes `npm_bad_publish` (400), `npm
 | File | Responsibility |
 |---|---|
 | [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack; the walker with the path, link and duplicate rules |
-| [readfile.go](../../internal/formats/npm/tarball/readfile.go) | `ReadFile`: one file of a stored tarball by its install path, at most a bound, through `untrusted.NewTarGz` (the README of a cached version, R-NPM-051) |
 
 `Validate(ctx, r, limits)` reads a gzip-compressed tar once. The reader stack, outermost first: a source
 reader (context, compressed-bytes cap, count) feeds a tee into SHA-1 and SHA-512, then a buffered reader and a

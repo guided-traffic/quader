@@ -22,7 +22,7 @@ import (
 
 // The description of the versions a remote repository cached (R-NPM-050): the job npm-remote-describe writes the row of npm_versions of
 // every live version a remote holds of a package from the version's entry in the stored package document, and reads the cached tarball
-// once for what only the tarball says (the file count, the unpacked size, the install script, the shrinkwrap and the README's file name).
+// once for what only the tarball says (the file count, the unpacked size, the install script, the shrinkwrap and the README, R-NPM-051).
 // The fill of a tarball queues it in the fill's transaction, and so does a fill that replaced the stored document while the remote holds
 // a version of the package, so that a deprecation the upstream adds later reaches the screens. The job holds no transaction while it
 // reads a blob.
@@ -219,9 +219,11 @@ func describedRow(name, version string, entry json.RawMessage, published string,
 		row.FileCount, row.UnpackedSize = clampInt32(res.FileCount), res.UnpackedSize
 		row.HasInstallScript = manifest.HasInstallScript(res.Manifest, res.Facts)
 		row.HasShrinkwrap = res.HasShrinkwrap
-		row.ReadmeFilename = ""
+		// The README as a publish of the tarball stores it (R-NPM-051), so that a copy into a local repository carries it (Q-NPM-131);
+		// an empty README is none.
+		row.Readme, row.ReadmeFilename = "", ""
 		if res.Readme != "" {
-			row.ReadmeFilename = clean(res.ReadmeFilename, 255) // an empty README is none, as for a publish (R-NPM-051)
+			row.Readme, row.ReadmeFilename = clean(res.Readme, maxReadme), clean(res.ReadmeFilename, 255)
 		}
 	}
 	return row, nil

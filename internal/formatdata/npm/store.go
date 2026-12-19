@@ -54,8 +54,8 @@ type Options struct {
 	// Signing is Quader's registry signing of local versions (signatures.md R-SIG-050): the keys of a local repository and the work
 	// a publish writes. nil: no keys, and a publish writes no work.
 	Signing RegistrySigning
-	// Blobs reads stored blobs: the stored document and the cached tarball the job npm-remote-describe reads, and the README a screen
-	// reads from a tarball (R-NPM-050, R-NPM-051). nil: no cached version is described and no README is read from a tarball.
+	// Blobs reads stored blobs: the stored document and the cached tarball the job npm-remote-describe reads, and the dist-tags a screen
+	// reads from the stored document (R-NPM-050). nil: no cached version is described and a remote's version shows no dist-tags.
 	Blobs BlobReader
 	// Jobs queues the job npm-remote-describe and, where it also reads the job that runs under a key, the reindex (reindex.go); nil
 	// queues none.

@@ -220,20 +220,21 @@ SELECT pv.id, $1::text::jsonb, 'sha512-' || translate(encode(b.sha512, 'base64')
        encode(b.sha1, 'hex'), NULLIF($2::text, ''),
        $3::integer, $4::bigint,
        $5::boolean, $6::boolean,
-       NULL, NULLIF($7::text, ''), '',
-       COALESCE(NULLIF($8::text, '')::timestamptz, now())
+       NULLIF($7::text, ''), NULLIF($8::text, ''), '',
+       COALESCE(NULLIF($9::text, '')::timestamptz, now())
   FROM package_versions pv
   JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
   JOIN blobs b ON b.sha256 = i.blob_sha256
- WHERE pv.id = $9::bigint AND pv.trashed_at IS NULL
+ WHERE pv.id = $10::bigint AND pv.trashed_at IS NULL
 ON CONFLICT (version_id) DO UPDATE
    SET manifest = EXCLUDED.manifest, deprecated = EXCLUDED.deprecated, published_at = EXCLUDED.published_at,
        integrity = EXCLUDED.integrity, shasum = EXCLUDED.shasum,
-       file_count = CASE WHEN $10::boolean THEN EXCLUDED.file_count ELSE npm_versions.file_count END,
-       unpacked_size = CASE WHEN $10::boolean THEN EXCLUDED.unpacked_size ELSE npm_versions.unpacked_size END,
-       has_install_script = CASE WHEN $10::boolean THEN EXCLUDED.has_install_script ELSE npm_versions.has_install_script END,
-       has_shrinkwrap = CASE WHEN $10::boolean THEN EXCLUDED.has_shrinkwrap ELSE npm_versions.has_shrinkwrap END,
-       readme_filename = CASE WHEN $10::boolean THEN EXCLUDED.readme_filename ELSE npm_versions.readme_filename END
+       file_count = CASE WHEN $11::boolean THEN EXCLUDED.file_count ELSE npm_versions.file_count END,
+       unpacked_size = CASE WHEN $11::boolean THEN EXCLUDED.unpacked_size ELSE npm_versions.unpacked_size END,
+       has_install_script = CASE WHEN $11::boolean THEN EXCLUDED.has_install_script ELSE npm_versions.has_install_script END,
+       has_shrinkwrap = CASE WHEN $11::boolean THEN EXCLUDED.has_shrinkwrap ELSE npm_versions.has_shrinkwrap END,
+       readme = CASE WHEN $11::boolean THEN EXCLUDED.readme ELSE npm_versions.readme END,
+       readme_filename = CASE WHEN $11::boolean THEN EXCLUDED.readme_filename ELSE npm_versions.readme_filename END
 `
 
 type NPMPutCachedVersionParams struct {
@@ -243,6 +244,7 @@ type NPMPutCachedVersionParams struct {
 	UnpackedSize     int64
 	HasInstallScript bool
 	HasShrinkwrap    bool
+	Readme           string
 	ReadmeFilename   string
 	PublishedAt      string
 	VersionID        int64
@@ -251,10 +253,9 @@ type NPMPutCachedVersionParams struct {
 
 // The row of npm_versions of a version a remote repository cached (R-NPM-050): the manifest is the version's entry of the stored
 // document, integrity and shasum are the digests of the cached tarball's blob, and the facts of the tarball (file count, unpacked size,
-// install script, shrinkwrap, the README's file name) come from one read of it when scanned is true. A row that exists keeps those facts
-// unless scanned, and takes the entry's manifest, deprecation and time: the upstream changes a deprecation, never a published tarball.
-// A version trashed or gone meanwhile gets no row. The README's text is never stored for a cached version: the screens read it from the
-// tarball (R-NPM-051).
+// install script, shrinkwrap, the README's text and file name, R-NPM-051) come from one read of it when scanned is true. A row that
+// exists keeps those facts unless scanned, and takes the entry's manifest, deprecation and time: the upstream changes a deprecation,
+// never a published tarball. A version trashed or gone meanwhile gets no row.
 func (q *Queries) NPMPutCachedVersion(ctx context.Context, arg NPMPutCachedVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, nPMPutCachedVersion,
 		arg.Manifest,
@@ -263,6 +264,7 @@ func (q *Queries) NPMPutCachedVersion(ctx context.Context, arg NPMPutCachedVersi
 		arg.UnpackedSize,
 		arg.HasInstallScript,
 		arg.HasShrinkwrap,
+		arg.Readme,
 		arg.ReadmeFilename,
 		arg.PublishedAt,
 		arg.VersionID,

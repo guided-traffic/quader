@@ -659,6 +659,19 @@ func (w *walker) readReadme(hdr *tar.Header, name string) error {
 	return nil
 }
 
+// dropPartialRune drops a character the cut fell inside.
+func dropPartialRune(data []byte) []byte {
+	for i := len(data) - 1; i >= 0 && i >= len(data)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(data[i]) {
+			if !utf8.FullRune(data[i:]) {
+				return data[:i]
+			}
+			break
+		}
+	}
+	return data
+}
+
 func (w *walker) finish() (*Result, error) {
 	if w.first == "" {
 		return nil, bad("the tarball holds no entries")

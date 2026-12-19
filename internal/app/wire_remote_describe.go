@@ -168,8 +168,8 @@ func (b nugetBackground) Upstream(ctx context.Context, repoID int64, jobID strin
 // runLate runs a handler that was built after the registry was frozen.
 func runLate(ctx context.Context, h jobs.Handler, run *jobs.Run) error { return h(ctx, run) }
 
-// npmBlobs is the blob reader of the npm data port: the stored document and the cached tarball a job reads, and the README a screen
-// reads from a tarball, whole and verified against the digest (R-NPM-050, R-NPM-051).
+// npmBlobs is the blob reader of the npm data port: the stored document and the cached tarball a job reads, and the dist-tags a screen
+// reads from the stored document, whole and verified against the digest (R-NPM-050).
 func npmBlobs(s *blob.Store) npmdata.BlobReader {
 	if s == nil {
 		return nil

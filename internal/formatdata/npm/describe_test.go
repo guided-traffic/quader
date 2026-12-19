@@ -128,6 +128,35 @@ func TestR_NPM_050_AVersionIsDescribedOnceWhateverIsReadable(t *testing.T) {
 	}
 }
 
+// TestR_NPM_051_ACachedVersionStoresItsREADMEAsAPublishDoes: the row of a cached version whose tarball was read stores the README's text,
+// cut at the 64 KiB of a publish, with its file name, so that a copy into a local repository carries it (Q-NPM-131); an empty README and
+// a tarball that was not read store none. Unit, a 70 KiB string, microseconds.
+func TestR_NPM_051_ACachedVersionStoresItsREADMEAsAPublishDoes(t *testing.T) {
+	entry := json.RawMessage(`{"name":"acme","version":"2.0.0","description":"Acme"}`)
+	long := strings.Repeat("r", maxReadme+6<<10)
+	for _, c := range []struct {
+		name, readme, wantText, wantFile string
+		read                             bool
+	}{
+		{"a README", "# acme\n", "# acme\n", "README.md", true},
+		{"a README past the bound", long, long[:maxReadme], "README.md", true},
+		{"an empty README", "", "", "", true},
+		{"no read of the tarball", "", "", "", false},
+	} {
+		var res *tarball.Result
+		if c.read {
+			res = &tarball.Result{Manifest: manifest.Manifest{"name": "acme", "version": "2.0.0"}, Readme: c.readme, ReadmeFilename: "README.md"}
+		}
+		row, err := describedRow("acme", "2.0.0", entry, "", res)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if row.Readme != c.wantText || row.ReadmeFilename != c.wantFile {
+			t.Errorf("%s: README %d bytes in %q, want %d bytes in %q", c.name, len(row.Readme), row.ReadmeFilename, len(c.wantText), c.wantFile)
+		}
+	}
+}
+
 // TestR_NPM_050_ARemotesVersionShowsTheTagsOfItsStoredDocument: the dist-tags are read up to the member versions, which the registry
 // writes after them; a document that holds them later shows none rather than reading every version. Unit, microseconds.
 func TestR_NPM_050_ARemotesVersionShowsTheTagsOfItsStoredDocument(t *testing.T) {

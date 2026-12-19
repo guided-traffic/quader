@@ -19473,10 +19473,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-114 questions on [spec/formats/npm.md](spec/formats/npm.md).
+115 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 114 questions</summary>
+<summary>Q-NPM: 115 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19594,6 +19594,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-128](spec/formats/npm.md#q-npm-128--a-remotes-screen-renews-the-package-document-its-versions-are-described-from) | A remote's screen renews the package document its versions are described from | Decided by the development agent on 2026-12-16 | (a) The screens renew the stored package document (variant `full`, the only one a remote stores, R-NPM-024) | — |
 | [Q-NPM-129](spec/formats/npm.md#q-npm-129--a-version-document-and-the-dist-tags-read-as-the-package-document) | A version document and the dist-tags read as the package document | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | npm states the mapping as `formats.StoredPather`, the one the kit's check 3 holds to the handler's plan. | — |
 | [Q-NPM-130](spec/formats/npm.md#q-npm-130--an-external-dependencys-file-names-nothing-a-member-stores) | An external dependency's file names nothing a member stores | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) `StoredPath` refuses it: `400 not_applicable`, "answers it without its members"; the kit lists the route in `Fixture.HandedOn` with its reason | — |
+| [Q-NPM-131](spec/formats/npm.md#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball) | A cached version's README is stored, so that a copy of it is a publish of the same tarball | Decided by the development agent on 2026-12-19 (package NPM-COPY) | (a) The description job stores the README's text, as a publish does; the copy repeats the row; a version without its row is refused, saying the remote reads the tarball first | — |
 
 </details>
 
