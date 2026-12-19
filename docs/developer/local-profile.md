@@ -166,7 +166,8 @@ The set `edge` ([e2e.md](e2e.md#the-edge-and-alert-tests)) uses it.
 ### The `alerts` profile
 
 `QUADER_PROFILE=alerts deploy/dev/up.sh` (R-HA-045, R-OPS-045, R-OPS-046, exit criterion E5.5) installs kube-prometheus-stack into the namespace `monitoring`
-(`DEV_PROMETHEUS_*` in [versions.env](../../tools/versions.env)): the Prometheus operator, one Prometheus that selects every ServiceMonitor and
+(`DEV_PROMETHEUS_*` in [versions.env](../../tools/versions.env); Renovate moves the chart and its four images in one pull request and holds
+them on chart 92 and operator v0.94, whose successors are published for amd64 only): the Prometheus operator, one Prometheus that selects every ServiceMonitor and
 PrometheusRule of the cluster, and kube-state-metrics; no Alertmanager, Grafana or node exporter
 ([Q-HA-263](../spec/ha-and-helm.md#q-ha-263--the-dev-stack-gets-a-prometheus-for-the-profile-alerts-kube-prometheus-stack-without-alertmanager-grafana-and-node-exporter-plain-http-on-its-own-interface)).
 [values-alerts.yaml](../../deploy/dev/values-alerts.yaml) renders the chart's ServiceMonitor (every 10 s) and PrometheusRule. The Prometheus scrapes the ops

@@ -1,6 +1,7 @@
 name: Renovate Application
 on:
-  # Run daily at 2 a.m. Berlin time
+  # Daily at 2 a.m. Berlin time. GitHub starts it up to 21 hours late (most runs 6 to 15), so the window of renovate.json that creates branches
+  # is the whole Monday, not an hour of it.
   schedule:
     - cron: '0 2 * * *'
       timezone: "Europe/Berlin"
@@ -36,14 +37,12 @@ jobs:
           client-id: ${{ secrets.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
-      - name: Checkout
-        uses: actions/checkout@v7
-
+      # Renovate clones the repository and reads renovate.json as its configuration, so the job checks nothing out. The file is not
+      # passed as configurationFile: that made it the global configuration as well, and every custom manager ran twice.
       - name: Self-hosted Renovate
         uses: renovatebot/github-action@v46.3.10
         with:
           token: ${{ steps.app-token.outputs.token }}
-          configurationFile: renovate.json
         env:
           LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
           RENOVATE_AUTODISCOVER: 'true'

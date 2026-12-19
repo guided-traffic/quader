@@ -5,10 +5,20 @@
     ":semanticCommits",
     ":automergeDigest"
   ],
+  "ignorePresets": [
+    ":ignoreModulesAndTests"
+  ],
   "schedule": [
-    "before 6am on monday"
+    "* * * * 1"
   ],
   "updateNotScheduled": false,
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/testdata/**",
+    "**/examples/**",
+    "perf/npm/reference/**",
+    "perf/nuget/reference/**"
+  ],
   "timezone": "Europe/Berlin",
   "labels": [
     "dependencies"
@@ -153,6 +163,24 @@
         "digest"
       ],
       "automerge": true
+    },
+    {
+      "description": "The base of the release image (RUNTIME_BASE_IMAGE of tools/versions.env): its system roots are the bundle at the pinned digest (H-4263), so its update is a pull request of its own on any day, processed first and held by no limit of branches or pull requests, and the daily run merges it once CI is green: it never waits for Monday, behind the set of non-major updates or behind pull requests that wait for review",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "gcr.io/distroless/static-debian13"
+      ],
+      "groupName": "release base image",
+      "groupSlug": "release-base-image",
+      "schedule": [
+        "at any time"
+      ],
+      "prPriority": 10,
+      "prConcurrentLimit": 0,
+      "branchConcurrentLimit": 0,
+      "prHourlyLimit": 0
     },
     {
       "description": "Docker images: require manual review for major updates",
@@ -497,6 +525,42 @@
       ],
       "groupName": "cert-manager",
       "groupSlug": "cert-manager"
+    },
+    {
+      "description": "kube-prometheus-stack of the dev profile's alerts profile: DEV_PROMETHEUS_STACK_CHART_VERSION and its images in tools/versions.env (the operator, its config reloader, Prometheus and kube-state-metrics, each the chart's default pinned by digest) are one release in one pull request",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "kube-prometheus-stack",
+        "quay.io/prometheus-operator/prometheus-operator",
+        "quay.io/prometheus-operator/prometheus-config-reloader",
+        "quay.io/prometheus/prometheus",
+        "registry.k8s.io/kube-state-metrics/kube-state-metrics"
+      ],
+      "groupName": "kube-prometheus-stack",
+      "groupSlug": "kube-prometheus-stack"
+    },
+    {
+      "description": "kube-prometheus-stack stays on chart 92: chart 93 runs operator v0.95.1, published for linux/amd64 only (checked 2026-11-09), which a kind node on an arm64 laptop cannot pull (the comment above the pin in tools/versions.env)",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "kube-prometheus-stack"
+      ],
+      "allowedVersions": "/^92\\./"
+    },
+    {
+      "description": "The operator's two images stay on v0.94, the operator of chart 92 (the rule above)",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "quay.io/prometheus-operator/prometheus-operator",
+        "quay.io/prometheus-operator/prometheus-config-reloader"
+      ],
+      "allowedVersions": "/^v0\\.94\\./"
     },
     {
       "description": "HAProxy Ingress of the dev profile: DEV_HAPROXY_INGRESS_CHART_VERSION and DEV_HAPROXY_INGRESS_IMAGE in tools/versions.env are one release, the image tagged with the chart's appVersion (its version with a leading v); make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when they differ, so one pull request moves both. DEV_HAPROXY_INGRESS_CHART_SHA256 is edited by hand in that pull request",

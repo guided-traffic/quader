@@ -1118,20 +1118,35 @@ week, as it carries the kind legs' ([coverage.md](coverage.md#how-ci-feeds-it));
 
 ### Renovate
 
-[`renovate.yml`](../../.github/workflows/renovate.yml) runs self-hosted Renovate every day at 02:00
-Berlin time, with an installation token of the organisation's GitHub App (secrets `APP_CLIENT_ID` and
-`APP_PRIVATE_KEY`). The configuration is [renovate.json](../../renovate.json).
+[`renovate.yml`](../../.github/workflows/renovate.yml) runs self-hosted Renovate every day (cron 02:00 Berlin time,
+which GitHub starts up to 21 hours late), with an installation token of the organisation's GitHub App (secrets
+`APP_CLIENT_ID` and `APP_PRIVATE_KEY`). Renovate reads [renovate.json](../../renovate.json) from the repository it clones; the
+job checks nothing out and passes no `configurationFile`, which would make the file the global configuration as well and run
+every custom manager twice.
 
 Every Renovate branch runs the whole Test and Release pipeline on the organisation's shared runners ([CI](#ci)), so the
-number of branches is bounded (owner, 2026-10-31):
+number of branches is bounded (owner, 2026-10-31). What a daily run does:
 
-- Branches are created and updated only before 6:00 on Mondays (`schedule`, `updateNotScheduled: false`); the daily
-  run outside that window changes no branch, but it still closes pull requests whose update is gone.
+| | Monday (Berlin time) | Any other day |
+|---|---|---|
+| Branches and pull requests | created and updated (`schedule`) | none changed (`updateNotScheduled: false`); pull requests whose update is gone are closed |
+| Automerge by Renovate | a pull request whose CI is green | none (`updateNotScheduled: false` ends the work on a branch before its automerge) |
+| The release image's base | created, updated, merged on green CI | the same |
+| Security updates (`vulnerabilityAlerts`, `osvVulnerabilityAlerts`) | created, updated, merged on green CI where a rule automerges them | the same |
+
+- The window is the whole Monday because the run starts late: the earlier window, before 6:00 on Mondays, held none of the
+  50 runs from 2026-10-30 to 2026-12-18, so no update was proposed in that time. A Monday run that GitHub drops moves the set
+  to the next week; ticking it under "Awaiting Schedule" in the Dependency Dashboard creates it at the next run.
 - Every minor, patch and digest update that no other rule groups is in one pull request, `non-major dependencies`;
   the groups below keep their own. At most three Renovate branches and pull requests exist at a time, at most two
   are opened per hour.
+- The release image's base (`RUNTIME_BASE_IMAGE`) is the group `release base image`: on any day, first, and outside those limits,
+  because the image's system roots are the bundle at that digest
+  ([H-4263](../security/transport-encryption.md#h-4263--the-release-images-system-roots-are-its-bases-bundle-at-the-pinned-digest)).
 - A major update gets its branch only after it is ticked in the Dependency Dashboard issue.
-- Security updates are not held by the schedule (`vulnerabilityAlerts`, `osvVulnerabilityAlerts`).
+- Not read: the invented packages of the performance references (`perf/npm/reference`, `perf/nuget/reference`), the modules under
+  `testdata/` and `examples/` (`ignorePaths`). The preset `:ignoreModulesAndTests` of `config:recommended` is off: its `**/test/**`
+  hid the npm client matrix of `test/e2e/clients`, and its own list for NuGet would read the NuGet reference again.
 
 - Go modules, the Go version (`go.mod`, grouped with `golang.org/x/*`) and GitHub Actions merge on
   their own once CI passes; majors wait for approval and review.

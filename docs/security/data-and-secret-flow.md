@@ -730,7 +730,8 @@ Hardening that would mitigate it (none is in place):
 Stage: [renovate.json](../../renovate.json): the preset `:automergeDigest`, and the package rule that automerges `minor`, `patch` and `digest` updates of the Docker images in
 `tools/versions.env` (the runtime base image `RUNTIME_BASE_IMAGE`, `SYFT_IMAGE`, `SBOM_GENERATOR_SHELL_IMAGE`, `SBOM_GENERATOR_REGISTRY_IMAGE`, the integration and dev-profile images).
 
-Live for every digest-pinned image: when the registry's tag is moved to another image, Renovate raises a digest-only update, and it merges when CI is green, without a review. A moved
+Live for every digest-pinned image: when the registry's tag is moved to another image, Renovate raises a digest-only update, and it merges when CI is green, without a review (the
+release image's base on any day, the others in the Monday set, [releasing.md](../developer/releasing.md#renovate)). A moved
 upstream tag (a compromised publisher, a rebuilt tag) reaches the pin that way, and from there the release image's base (`RUNTIME_BASE_IMAGE`), the syft that writes both SBOMs (`SYFT_IMAGE`), or the
 containers of the test and release jobs. The pin makes the change visible in the history; it does not stop it. What makes it real is a moved tag of one of these images that passes the tests.
 
