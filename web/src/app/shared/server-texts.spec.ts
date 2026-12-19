@@ -203,6 +203,9 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'cargo_sparse_index_expected',
       'cargo_git_index',
       'cargo_config_unreadable',
+      'composer_web_page',
+      'composer_v1_only',
+      'composer_root_unreadable',
     ];
     const said = codes.filter((c) => reasonText(c) === general);
     expect(said).toEqual([]);

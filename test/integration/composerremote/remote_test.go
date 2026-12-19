@@ -46,7 +46,7 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 	e.stub.SetPackage("packagist", "acme/foreign", foreign)
 	e.repo("composer-remote", "packagist", withPassword)
 	// R-CUR-001: a rule that holds back hello 1.1.0, written in the format's canon (R-CUR-006), as the API folds it.
-	e.st.DeliveryRule("composer-remote", testenv.VersionRule("acme/hello", "1.1.0.0", "block"))
+	e.st.DeliveryRule("composer-remote", testenv.VersionRule("acme/hello", "1.1.0", "block"))
 	// The upstream's 500 and 429 on a remote of their own, whose circuit they may open.
 	e.stub.SetPackage("failing", "acme/broken", version("acme/broken", "1.0.0"))
 	e.stub.Fail("failing", "acme/broken", http.StatusInternalServerError)
@@ -61,6 +61,7 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 	e.stub.SetPackage("foreign", "acme/hello", h100)
 	e.repo("composer-foreign", "foreign")
 	e.st.Repository("composer-release", "local", "composer", "")
+	uploader := catalogueRepos(e)
 	e.start()
 
 	t.Run("packages.json and a document twice are asked once, and the document names Quader alone", func(t *testing.T) {
@@ -328,6 +329,8 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 			t.Errorf("the archive asked first read the document %d times, want once", n-docs)
 		}
 	})
+
+	catalogueCases(t, e, uploader)
 }
 
 // sha1Hex is the SHA-1 of b in hexadecimal.

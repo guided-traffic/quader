@@ -200,16 +200,43 @@ func distURLs(doc []byte) []string {
 	return out
 }
 
-// catalogueFixture is check 22's case (R-COMPOSER-018): a Composer repository's documents, which the lookup reads by the package's name;
-// the search is package COMPOSER-5's.
-func catalogueFixture() *formattest.CatalogueFixture {
-	docs := map[string][]byte{
-		UpstreamDiscoveryPath:           kitRoot,
-		documentPath(kitPackage, false): kitDocument("1.0.0", kitKept, kitRefused),
-		documentPath(kitPackage, true):  kitDocument(kitDev),
+// The kit's search: Packagist's shape, its search on a host of its own that answers 15 hits a page with a next; here two pages of two
+// hits, one of them a virtual package the search leaves out (R-COMPOSER-018).
+const (
+	kitSearchHost = "https://search.kit.test"
+	kitSearchRoot = `{"packages":[],"metadata-url":"/p2/%package%.json","search":"` + kitSearchHost + `/search.json?q=%query%&type=%type%"}`
+)
+
+// kitSearchAnswers are the two pages of the kit's search for "kit", by the address the format asks.
+func kitSearchAnswers() map[string]formattest.CannedAnswer {
+	return map[string]formattest.CannedAnswer{
+		kitSearchHost + "/search.json?q=kit&type=": {Body: []byte(`{"results":[` +
+			`{"name":"kit/core","description":"The kit.","url":"https://kit.test/packages/kit/core","downloads":12,"favers":1},` +
+			`{"name":"kit/old","description":"The old kit.","downloads":3,"abandoned":"kit/core"}],` +
+			`"total":4,"next":"` + kitSearchHost + `/search.json?q=kit&page=2"}`)},
+		kitSearchHost + "/search.json?q=kit&page=2": {Body: []byte(`{"results":[` +
+			`{"name":"kit/implementation","description":"","virtual":true},` +
+			`{"name":"Kit/Tools","description":"The kit's tools.","downloads":0}],"total":4}`)},
 	}
-	return &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "a Composer repository's documents", Base: kitUpstream, Documents: docs, Limit: 1,
-		Package: kitPackage, Absent: "kit/absent", Malformed: "kit core",
-	}}}
+}
+
+// catalogueFixture is check 22's cases (R-COMPOSER-018): Packagist's shape, whose packages.json names a search on a host of its own
+// that answers page by page; a Composer repository without a search, which offers none; and one whose search answers 404, which the
+// engine turns off. Each looks the kit's package up over its documents.
+func catalogueFixture() *formattest.CatalogueFixture {
+	docs := func(root string) map[string][]byte {
+		return map[string][]byte{
+			UpstreamDiscoveryPath:           []byte(root),
+			documentPath(kitPackage, false): kitDocument("1.0.0", kitKept, kitRefused),
+			documentPath(kitPackage, true):  kitDocument(kitDev),
+		}
+	}
+	lookup := formattest.CatalogueCase{Base: kitUpstream, Limit: 1, Package: kitPackage, Absent: "kit/absent", Malformed: "kit core"}
+	packagist, none, absent := lookup, lookup, lookup
+	packagist.Name, packagist.Search, packagist.Answers, packagist.Documents = "Packagist's shape: the search on a host of its own",
+		"kit", kitSearchAnswers(), docs(kitSearchRoot)
+	none.Name, none.Documents = "a Composer repository without a search", docs(string(kitRoot))
+	absent.Name, absent.Search, absent.ExpectSearchUnavailable = "a search that answers 404", "kit", true
+	absent.Documents = docs(`{"metadata-url":"/p2/%package%.json","search":"/search.json?q=%query%"}`)
+	return &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{packagist, none, absent}}
 }

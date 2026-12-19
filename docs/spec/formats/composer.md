@@ -1,9 +1,10 @@
 # Composer repositories
 
 Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); the leaves of
-COMPOSER-1, the class `local` of COMPOSER-2 and its deprecation, delete, copy and attestation of COMPOSER-3, and the class `remote` of
-COMPOSER-4 are built (R-COMPOSER-003, R-COMPOSER-004, R-COMPOSER-007 to R-COMPOSER-017, R-COMPOSER-028, and R-COMPOSER-001,
-R-COMPOSER-002, R-COMPOSER-005, R-COMPOSER-006, R-COMPOSER-018 and R-COMPOSER-022 in part), the rest is not. Every requirement
+COMPOSER-1, the class `local` of COMPOSER-2 and its deprecation, delete, copy and attestation of COMPOSER-3, the class `remote` of
+COMPOSER-4 and its catalogue, checks and mirror of COMPOSER-5 are built (R-COMPOSER-003, R-COMPOSER-004, R-COMPOSER-007 to
+R-COMPOSER-018, R-COMPOSER-028, and R-COMPOSER-001, R-COMPOSER-002, R-COMPOSER-005, R-COMPOSER-006 and R-COMPOSER-022 in part), the rest
+is not. Every requirement
 names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it (`COMPOSER-<n>`); no package changes the
 platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at
 `40bb012f8` (2026-12-18).
@@ -663,45 +664,62 @@ Acceptance criteria:
 ### R-COMPOSER-018 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
 
-Status: **Partly built** (COMPOSER-4: the presets' facts, [presets.go](../../../internal/formats/composer/presets.go), and so their
-switched-off repositories of the project `upstream` (R-REPO-066); the probe path; the probe, unit `TestR_REPO_065_WhatAProbeOfComposerIs`;
-the catalogue's `Lookup` and `VersionProbe` with the guide `composer` and no search (Q-COMPOSER-37),
-[catalogue.go](../../../internal/formats/composer/catalogue.go), the kit's catalogue case; COMPOSER-READ: the lookup's reading of what
-Packagist and Drupal.org offer to copy (Q-COMPOSER-38), [catalogue_read.go](../../../internal/formats/composer/catalogue_read.go), unit
-`TestR_CUR_029_AComposerLookupReadsWhatPackagistAndDrupalOfferToCopy`. The connection test's hint, the search, the shadowing check and
-the mirror are package COMPOSER-5's).
+Status: **Built** (COMPOSER-4: the presets' facts, [presets.go](../../../internal/formats/composer/presets.go), and so their
+switched-off repositories of the project `upstream` (R-REPO-066); the probe, unit `TestR_REPO_065_WhatAProbeOfComposerIs`; the lookup
+and `VersionProbe` (Q-COMPOSER-37); COMPOSER-READ: the reading of what Packagist and Drupal.org offer to copy (Q-COMPOSER-38),
+[catalogue_read.go](../../../internal/formats/composer/catalogue_read.go), unit
+`TestR_CUR_029_AComposerLookupReadsWhatPackagistAndDrupalOfferToCopy`; COMPOSER-5: the search, the versions as Packagist shows them, the
+hint and the facts of the connection test, the shadowing check, the mirror: [catalogue.go](../../../internal/formats/composer/catalogue.go),
+[probe_hint.go](../../../internal/formats/composer/probe_hint.go), [mirror.go](../../../internal/formats/composer/mirror.go), `Display`
+of [version.go](../../../internal/formats/composer/semver/version.go); unit `TestR_COMPOSER_018_*` of
+[catalogue_test.go](../../../internal/formats/composer/catalogue_test.go), [probe_hint_test.go](../../../internal/formats/composer/probe_hint_test.go)
+and [semver_test.go](../../../internal/formats/composer/semver/semver_test.go); the kit's catalogue cases; integration
+[composerremote](../../../test/integration/composerremote/catalogue_test.go)).
 
 - **The presets** (R-REPO-062, Q-COMPOSER-22), each a switched-off repository of the project `upstream` from the release that brings the
   format (R-REPO-066):
 
-| `id` | Display name | `url` | `extraHosts` | Default |
-|---|---|---|---|---|
-| `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org`, no credential (the archive hosts of the version-control drivers [V-doc]; `codeload.github.com` the redirect of every GitHub archive [V-live]) | yes |
-| `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org`, no credential (every project's archive [V-live]) | |
+| `id` | Display name | `url` | `extraHosts` | Catalogue hosts | Default |
+|---|---|---|---|---|---|
+| `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org`, no credential (the archive hosts of the version-control drivers [V-doc]; `codeload.github.com` the redirect of every GitHub archive [V-live]) | `packagist.org`, its search | yes |
+| `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org`, no credential (every project's archive [V-live]) | none: the search is on the upstream's host | |
 
   Neither carries terms (Q-COMPOSER-23): Packagist publishes no terms of service (`/terms` and `/tos` answer `404` [V-live]) and its API
   documentation asks for a contact in the `User-Agent`, at most 10 concurrent requests and revalidation by `If-Modified-Since` [V-live];
-  Drupal.org's terms of service (updated 16 July 2025) restrict no mirror or proxy [V-live]. The guide of the remote says that an
-  operator can send Packagist a contact with the custom header `User-Agent` (R-REPO-024; Quader's own is `quader/<version>`,
-  [factory.go](../../../internal/outbound/factory.go) [V]).
+  Drupal.org's terms of service (updated 16 July 2025) restrict no mirror or proxy [V-live]. An operator's own remote of Packagist sends
+  a contact as the custom header `User-Agent` (R-REPO-036), which the manual's remote page says; Quader's own is `quader/<version>`,
+  [factory.go](../../../internal/outbound/factory.go) [V]; the project `upstream`'s `packagist` cannot (H-4225).
 - **The connection test** (R-UI-288) ends with the format's probe, `GET <url>packages.json`: it passes when the answer is a JSON object with a
-  `metadata-url` whose host the remote may reach. The format's hint (`ProbeHinter`):
+  `metadata-url`. A passing stage Format names where the documents and the search are (`metadataUrl`, `searchUrl`, a path from `/` on the
+  probe's host; `none` without a search; [ADR-761](../../decisions.md#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint)).
+  The format's hint fails it (`ProbeHinter`, [Q-COMPOSER-42](#q-composer-42--the-hint-reads-the-answer-alone-a-metadata-url-on-another-host-is-the-first-documents-502)):
 
 | Code | When | The words (English) |
 |---|---|---|
-| `composer_v1_only` | a JSON object with `providers-url` or `provider-includes` and no `metadata-url` | The address serves Composer 1 metadata only. Quader reads Composer 2 repositories, whose packages.json names a metadata-url. |
+| `composer_v1_only` | a JSON object with `providers-url` or `provider-includes` and no `metadata-url` | The address serves only the metadata of Composer 1. Quader reads repositories of Composer 2, whose packages.json names a metadata-url. |
 | `composer_web_page` | a success, `404` or `410` that is a web page | The address answered with a web page, not as a Composer repository. A Composer repository's URL is the one before packages.json, such as https://repo.packagist.org/. |
-| `composer_root_unreadable` | another success | The address answered, but not with a Composer repository's packages.json, which names a metadata-url. |
-| `composer_metadata_host` | a `metadata-url` on a host neither the upstream's nor in the extra hosts | The repository's metadata is on <host>, which is not among the remote's hosts. Add it to the extra hosts. |
+| `composer_root_unreadable` | another success, not above the 64 KiB the test reads | The address answered, but not with a Composer repository's packages.json, which names a metadata-url. |
 
 - **The probe** (R-REPO-065): `HEAD` of an archive, "an archive of a package version".
-- **The catalogue** (R-CUR-007): `Lookup` by exact name (the package document), a name outside R-COMPOSER-003 refused `422
-  validation_failed` before any request; `Search` through the discovery document's `search` template (`%query%`, `%type%` empty; Packagist's
-  on `packagist.org`, a catalogue host of the preset without a credential, Drupal's on its own host), the first 100 hits named by name and
-  description, `results[]`, `total` and `next` [V-live]; an upstream without `search` searches `none` with the guide `composer` ("A package",
-  `monolog/monolog`). `VersionProbe` names a version's archive. The lookup takes the name in any case and asks it in lower case, the
-  only spelling Composer asks (R-COMPOSER-003), so that a first lookup finds the package Packagist names; its versions are the
-  normalized ones of the version canon (R-CUR-006, H-4224). What a person copies is read as the package it names
+- **The catalogue** (R-CUR-007): `Lookup` by exact name (the package's two documents), a name outside R-COMPOSER-003 refused `422
+  validation_failed` before any request; `Search` through the `search` template of `packages.json`
+  ([Q-COMPOSER-40](#q-composer-40--the-search-is-the-one-packagesjson-names-a-packages-full-name-first)) with the hint `composerSearch`:
+
+```mermaid
+flowchart LR
+  q["q"] --> name{"a package's name?"}
+  name -- yes --> docs["p2/&lt;q&gt;.json, p2/&lt;q&gt;~dev.json"] --> pin["first hit: the package, its newest version"]
+  name -- no --> tpl
+  pin --> tpl["GET the search, %query% = q, %type% empty"] --> next["its next, same scheme, host and path"] --> hits["up to 100 hits: name, description, downloads, abandoned"]
+```
+
+  Packagist's search is on `packagist.org` (15 hits a page), Drupal's on the upstream's host (50 a page), each `{results[], total,
+  next}` [V-live]. A virtual hit (`"virtual": true`, a name others provide) is left out, an abandoned one flagged `deprecated`; a search
+  that answers `404`, `405`, `410` or `501` or a host the remote may not reach is `unavailable` with the hint `noSearch`. An upstream
+  without `search` searches `none` with the guide `composer` ("A package", `monolog/monolog`). `VersionProbe` names a version's archive.
+  The lookup takes the name in any case and asks it in lower case, the only spelling Composer asks (R-COMPOSER-003). A version is named
+  as Packagist and `composer show` print it, `1.2.0` and `2.x-dev`, and read back in any of Composer's forms
+  ([Q-COMPOSER-41](#q-composer-41--a-version-is-named-as-packagist-shows-it)). What a person copies is read as the package it names
   ([Q-COMPOSER-38](#q-composer-38--a-lookup-reads-composers-commands-packagists-page-and-a-drupal-project-page)):
 
   | Copied from | Text | Read as |
@@ -709,9 +727,9 @@ the mirror are package COMPOSER-5's).
   | Packagist's page, a README | `composer require monolog/monolog`, also `req`, `r`, `global require`, `php composer.phar …` | `monolog/monolog` |
   | Drupal.org's page | `composer require 'drupal/token:^1.15'` | `drupal/token`; a constraint names no version |
   | A framework's guide | `composer create-project laravel/laravel example-app` | `laravel/laravel` |
-  | `composer.json`, a lock or a log | `monolog/monolog:3.8.1`, `monolog/monolog:^3.0` | `monolog/monolog`, version `3.8.1.0`; none for `^3.0` |
-  | The address bar | `https://packagist.org/packages/monolog/monolog#3.8.1` | `monolog/monolog`, version `3.8.1.0` |
-  | The address bar | `https://www.drupal.org/project/token/releases/8.x-1.15` | `drupal/token`, version `1.15.0.0` |
+  | `composer.json`, a lock or a log | `monolog/monolog:3.8.1`, `monolog/monolog:^3.0` | `monolog/monolog`, version `3.8.1`; none for `^3.0` |
+  | The address bar | `https://packagist.org/packages/monolog/monolog#3.8.1` | `monolog/monolog`, version `3.8.1` |
+  | The address bar | `https://www.drupal.org/project/token/releases/8.x-1.15` | `drupal/token`, version `1.15.0` |
 
 - **The shadowing check** (R-REPO-048) reads a name's tagged document as its package document.
 - **The mirror** (R-REPO-051): `names` only, the names the include patterns name literally; a pass's plan is every version of both
@@ -720,12 +738,14 @@ the mirror are package COMPOSER-5's).
 Acceptance criteria:
 
 - Unit (`composer`): the hint: a web page `composer_web_page`, wpackagist's shape `composer_v1_only`, a JSON answer without `metadata-url`
-  `composer_root_unreadable`, Packagist's shape none, a `metadata-url` on another host `composer_metadata_host`.
+  `composer_root_unreadable`, Packagist's and Drupal's shapes none; the facts of Packagist's and Drupal's `packages.json`; a version's
+  display form, injective and read back; the search's pinned name, its pages, a forged cursor; the lookup's versions in display form.
 - Kit: the probe and the catalogue's three cases (Packagist's shape, no `search`, a `search` that answers `404`).
 - Unit (`composer`, milliseconds): the lookup's reading of every row of the table above, a constraint without a version, and the shape
   error of `monolog`, a platform package and another site's address.
-- Integration (`composerremote`): a mirror pass with `include: ["acme/hello"]` stores its versions and asks for no other name; a first
-  upload of a name the remote serves `403 shadows_remote_package`.
+- Integration (`composerremote`): the search of the stub's `packages.json` over two pages and a full name first; a mirror pass with
+  `include: ["acme/hello"]` stores its versions and asks for no other name; a first upload of a name the remote serves `403
+  shadows_remote_package`.
 
 ## The virtual class
 
@@ -1008,7 +1028,8 @@ Status: **Partly built** (each package lands its own cases; COMPOSER-2: the kit,
 `composerlocal` for R-COMPOSER-002 to R-COMPOSER-011, about 4 s; COMPOSER-3: R-COMPOSER-011 to R-COMPOSER-013 in `composerlocal`, 2.8 s
 measured, archives of 300 to 400 bytes; COMPOSER-4: the remote's unit tests and kit cases, under 0.1 s, and `composerremote` over the
 counting stub [composerstub](../../../test/composerstub/stub.go), 6.5 and 8.9 s measured in two local runs, of which 2.4 and 4.6 s are
-its eleven cases and the rest the stack's start, archives of a few hundred bytes).
+its eleven cases and the rest the stack's start, archives of a few hundred bytes; COMPOSER-5: the catalogue's, the hint's and the
+display's unit tests, under 0.1 s, and three cases in `composerremote`, 0.8 s measured, search pages of two hits).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1016,7 +1037,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 |---|---|---|---|
 | Unit and kit | names, versions and constraints (composer/semver's tables), the minifier, the archive reader, the entry, the renderer and its dates, the rewrite, the tokens, the advisories' rendering, the hint, the snippets, the range; the kit's checks | strings, documents and zips of a few hundred bytes built in the test | about 6 |
 | Integration `composerlocal` | R-COMPOSER-002 to R-COMPOSER-013, R-COMPOSER-021, R-COMPOSER-027 | archives of 300 to 900 bytes built in the test; three advisory records | about 6 |
-| Integration `composerremote` | R-COMPOSER-014 to R-COMPOSER-018, R-COMPOSER-022 | the counting stub `test/composerstub` with packages of one file, its archives on a second host | 6.5 to 8.9 measured with R-COMPOSER-014 to R-COMPOSER-017 and R-COMPOSER-022; R-COMPOSER-018's mirror and shadowing add about 1 |
+| Integration `composerremote` | R-COMPOSER-014 to R-COMPOSER-018, R-COMPOSER-022 | the counting stub `test/composerstub` with packages of one file, its archives on a second host, a search of two hits a page | 6.5 measured, R-COMPOSER-018's search, mirror and shadowing 0.8 of it |
 | Integration `composervirtual` | R-COMPOSER-019, R-COMPOSER-020 | the same | about 4 |
 | e2e `e2e (composer)` | two cases, one per thing Composer does differently (R-COMPOSER-023) | the image `composer:2.11.4`; two packages of one file; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
 
@@ -1044,7 +1065,8 @@ Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-
 plan's checklist): R-ARCH-003's leaves (COMPOSER-1), its tree, R-ARCH-005's route row and R-API-079's row (COMPOSER-2); R-MAL-016's row,
 R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (COMPOSER-3); R-REPO-065's probe row, R-REPO-066's preset repositories,
 R-REPO-079's rows, R-OPS-049's row, the remote's row of R-STOR-071, R-CUR-029's guide and names, the metric's row of R-OPS-008 and the
-manual's list of upstream registries (COMPOSER-4); the ecosystems and the attribution of R-VULN-003, the default of
+manual's list of upstream registries (COMPOSER-4); the mirror's column of R-OPS-049's row, the hint `composerSearch` of Q-CUR-166's table,
+the contract's `ProbeNamer` of R-ARCH-008 (COMPOSER-5); the ecosystems and the attribution of R-VULN-003, the default of
 `vulnerabilities.matching.public_upstreams` of R-VULN-010, R-VULN-056's products and readers, R-VULN-038's list of declared runtimes
 (COMPOSER-6, COMPOSER-7) and the formats R-EP-018 names (COMPOSER-7).
 
@@ -1654,6 +1676,55 @@ one entry `dev-1.x` [V-live]); a document of which no version was served answere
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-015.
 
+### Q-COMPOSER-40 · The search is the one packages.json names, a package's full name first
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-5) — selected from the options below; it stands until the
+owner objects.
+
+Context: the owner's complaint of 2026-12-18 that a first try on a fresh remote finds nothing. Packagist's and Drupal's `packages.json`
+name a `search` template, `https://packagist.org/search.json?q=%query%&type=%type%` and `/8/search.json?s=%query%`; both answer
+`{results[], total, next}`, 15 and 50 hits a page [V-live]. Packagist's search for `monolog` names `monolog/monolog` first; Drupal's for
+`token` names `drupal/token` first, and for `drupal/token` three other projects and not `drupal/token` [V-live, one request each].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The template `packages.json` names, as `composer search` asks it, `next` followed on the same address up to 100 hits; a text that is a package's name read from the package's documents first and named as the first hit; the hint `composerSearch` (chosen) | One rule for every Composer repository; `drupal/token` found on Drupal as on Packagist; no Site beside the search (kit check 22) | Two document reads before the search for a text shaped as a name; a contract value (ADR-761) |
+| (b) The template alone | No extra reads | `drupal/token`, the form Drupal.org shows, finds nothing on Drupal |
+| (c) Packagist's API by its address, no search elsewhere | Packagist's whole API | Drupal and every private repository search nothing |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-018; [remote-curation.md](../remote-curation.md) Q-CUR-166's table.
+
+### Q-COMPOSER-41 · A version is named as Packagist shows it
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-5) — selected from the options below; it stands until the
+owner objects.
+
+Context: the lookup named `1.2.0` as `1.2.0.0` and `2.x-dev` as `2.9999999.9999999.9999999-dev`, Composer's normalized forms, because
+the version canon (R-CUR-006) was the normalized form; Packagist, `composer show` and the documents print `1.2.0` and `2.x-dev`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The canon is the display form of the normalized version: a fourth part `0` dropped, a dev branch's nines as `x`, kept where the short form would read back as another version (a date's `2026.12.18.0`) (chosen) | A person reads the version they know; `1.2.0`, `v1.2.0` and `1.2.0.0` still fold to one, so a rule matches all three | The canon differs from the order key, which stays the normalized form |
+| (b) The normalized form in the canon, the display form beside it | Nothing in the canon changes | Two names per version in the API and the rules |
+| (c) The version as the upstream wrote it | Exactly Packagist's | `v1.2.0` and `1.2.0` two versions to a rule |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-018; closes H-4224.
+
+### Q-COMPOSER-42 · The hint reads the answer alone; a metadata-url on another host is the first document's 502
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-5) — selected from the options below; it stands until the
+owner objects.
+
+Context: the plan named a hint `composer_metadata_host` for a `metadata-url` on a host the remote may not reach. `ProbeHinter` reads the
+answer and nothing else (ADR-329); the remote's hosts are not in it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No such hint: the stage Format names the documents' address (`metadataUrl`, ADR-761), and the first document answers `502 foreign_host_denied` with the host (chosen) | The contract's rule stands; the address is on the screen | The test passes for an upstream whose documents the remote cannot read |
+| (b) The remote's hosts in `ProbeAnswer` | The test fails where the documents would | A contract change for one format's case; Packagist's and Drupal's own documents are on the upstream's host [V-live] |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-018.
+
 ## What this does not cover
 
 ### H-4210 · A remote's archive from a version-control host is checked against nothing its publisher stated
@@ -1737,10 +1808,9 @@ match; Quader's search on the screens and the API finds every package.
 Component: the presets (Q-COMPOSER-22). Subject: `https://packages.drupal.org/7/`, which answers [V-live]. **Dormant** until a team
 still builds Drupal 7: it types the URL and adds `ftp.drupal.org` to the remote's hosts itself.
 
-### H-4224 · The lookup lists a version in its normalized form
+### H-4225 · The project `upstream`'s Packagist sends Packagist no contact
 
-Component: the catalogue (R-COMPOSER-018, Q-COMPOSER-37). Subject: every version the tab Upstream's lookup lists for a Composer remote.
-**Live**: the lookup names `1.2.0` as `1.2.0.0` and `2.x-dev` as `2.9999999.9999999.9999999-dev`, Composer's normalized forms, because the
-catalogue's versions are the version canon the delivery rules match (R-CUR-006); the documents and Composer show the version as its
-author wrote it. A rule taken from the list matches all the same, as the canon folds `1.2.0` and `v1.2.0` to `1.2.0.0`. What makes it real:
-every lookup of a Composer remote; a reader matches `1.2.0.0` to `1.2.0` easily, `2.9999999.9999999.9999999-dev` to `2.x-dev` hardly.
+Component: the presets (R-COMPOSER-018, Q-COMPOSER-23). Subject: `upstream/packagist`, whose page takes an address and an account but no
+custom header. **Live** once it is switched on: its requests carry `quader/<version>` and no contact, which Packagist's API documentation
+asks for [V-live]. What makes it real: Packagist limiting or blocking an installation it cannot reach; a team's own remote of Packagist
+can send one (R-REPO-036).

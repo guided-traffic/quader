@@ -309,6 +309,7 @@ type probeCheck struct {
 	file               string
 	challengeReachable bool
 	hint               func(catalog.ProbeAnswer) (catalog.ProbeHint, bool)
+	facts              func(catalog.ProbeAnswer) []catalog.ProbeFact
 	verify             func(catalog.ProbeAnswer, json.RawMessage) catalog.ProbeVerdict
 	verifyBytes        int64
 	signatureSuffix    string // the detached signature beside the probe's file the stage Signature also asks (Q-ARCH-1339)
@@ -343,7 +344,7 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 	if e, ok := c.cat.Lookup(q.format); ok {
 		// A preset's URL asks the preset's probe path where the format's is not on that registry (Q-MVN-33).
 		pc.probePath, pc.challengeReachable, registryRoot, pc.hint = e.ProbePathFor(s.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
-		pc.verify, pc.verifyBytes, pc.signatureSuffix = e.Verify, e.VerifyBodyBytes, e.VerifySignatureSuffix
+		pc.verify, pc.verifyBytes, pc.signatureSuffix, pc.facts = e.Verify, e.VerifyBodyBytes, e.VerifySignatureSuffix, e.ProbeFacts
 		pc.keySuffix, pc.wantsKey, pc.member = e.VerifyKeySuffix, e.VerifyWantsKey, "/"+q.format+"/"
 	}
 	pc.target = probeURL(cl.origin, pc.probePath, registryRoot)
@@ -553,6 +554,11 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 		a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: ct, Body: p.body, Cut: p.cut}
 		if h, ok := p.hint(a); ok {
 			return outbound.Failed(h.Code, h.Message)
+		}
+		if p.facts != nil && p.status/100 == 2 {
+			for _, f := range p.facts(a) {
+				s.Fact(f.Name, f.Value)
+			}
 		}
 	}
 	switch {

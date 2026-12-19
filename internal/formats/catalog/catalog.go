@@ -546,6 +546,10 @@ type Entry struct {
 	// API should answer. formats.Register derives it from the remote adapter's optional formats.ProbeHinter. Nil: the format adds
 	// nothing to the test.
 	Hint func(ProbeAnswer) (ProbeHint, bool)
+	// ProbeFacts names what an answer of 2xx that Hint passed says of the upstream, facts of the stage Format (R-UI-288): Composer's
+	// packages.json, where it puts the packages' documents and the search. formats.Register derives it from the adapter's optional
+	// formats.ProbeNamer. Nil: the stage names no more than the answer.
+	ProbeFacts func(ProbeAnswer) []ProbeFact
 	// Verify judges the whole answer of the upstream test's probe with the format's member of the remote's settings, after the stage
 	// Format: a stage Signature of the test (R-REPO-024, Q-ARCH-1335), where the format's remote verifies what it fetches with keys of
 	// its settings (Alpine's signed index, formats/alpine.md R-APK-017). formats.Register derives it from the remote adapter's optional

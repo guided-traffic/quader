@@ -16,9 +16,9 @@ import (
 // page drupal/core).
 //
 //	"composer require 'drupal/token:^1.15'"                ─▶ drupal/token        (a constraint names no version)
-//	"monolog/monolog:3.8.1"                                ─▶ monolog/monolog,    version 3.8.1.0
-//	"https://packagist.org/packages/monolog/monolog#3.8.1" ─▶ monolog/monolog,    version 3.8.1.0
-//	"https://www.drupal.org/project/token/releases/8.x-1.15" ─▶ drupal/token,     version 1.15.0.0
+//	"monolog/monolog:3.8.1"                                ─▶ monolog/monolog,    version 3.8.1
+//	"https://packagist.org/packages/monolog/monolog#3.8.1" ─▶ monolog/monolog,    version 3.8.1
+//	"https://www.drupal.org/project/token/releases/8.x-1.15" ─▶ drupal/token,     version 1.15.0
 
 var _ discover.LookupReader = remoteAdapter{}
 
@@ -60,7 +60,7 @@ func lookupTexts() discover.Copied {
 var drupalRelease = regexp.MustCompile(`^[0-9]+\.x-(.+)$`)
 
 // ReadLookup implements [discover.LookupReader]: the package a name, a command or a page names, in lower case, the only spelling
-// Composer asks (R-COMPOSER-003); the version the text names exactly, normalized as the lookup lists it. A constraint (^3.0, ~1.15,
+// Composer asks (R-COMPOSER-003); the version the text names exactly, in the form the lookup lists it (versionCanon). A constraint (^3.0, ~1.15,
 // >=2, 3.*) names no version: the package opens with its newest versions.
 func (remoteAdapter) ReadLookup(_ *url.URL, text string) (discover.Typed, error) {
 	t := lookupTexts().Read(text)
@@ -93,8 +93,8 @@ func packagistFragment(text string) string {
 	return u.Fragment
 }
 
-// exactVersion is the normalized version a constraint names exactly ("3.8.1", "v3.8.1", "3.8.1@dev", "dev-main#<ref>"), "" for a
-// range, a wildcard or no version.
+// exactVersion is the version a constraint names exactly, in the canon the lookup lists ("3.8.1" of "3.8.1", "v3.8.1" and "3.8.1@dev";
+// "dev-main" of "dev-main#<ref>"), "" for a range, a wildcard or no version.
 func exactVersion(constraint string) string {
 	c, _, _ := strings.Cut(strings.TrimSpace(constraint), "#")
 	if m := drupalRelease.FindStringSubmatch(c); m != nil {

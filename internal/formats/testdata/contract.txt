@@ -537,6 +537,7 @@ formats.ProbeHint: alias catalog.ProbeHint
 formats.ProbeHinter: method ProbeHint(ProbeAnswer) (ProbeHint, bool)
 formats.ProbeKeyFile: method ProbeKeySuffix() string
 formats.ProbeKeyFile: method ProbeWantsKey(ProbeAnswer, json.RawMessage) bool
+formats.ProbeNamer: method ProbeFacts(ProbeAnswer) []ProbeFact
 formats.ProbeOffer: alias catalog.ProbeOffer
 formats.ProbeRoute: field File bool
 formats.ProbeRoute: field Method string
@@ -607,6 +608,7 @@ formats.RemoteCaps: field Index IndexReader
 formats.RemoteCaps: field KeyFile ProbeKeyFile
 formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field Names NameServer
+formats.RemoteCaps: field ProbeNames ProbeNamer
 formats.RemoteCaps: field Redirects RedirectNamer
 formats.RemoteCaps: field Refresh ViewRefresher
 formats.RemoteCaps: field Refusal RefusalReader
@@ -1259,6 +1261,7 @@ catalog.Entry: field ImageEcosystem string
 catalog.Entry: field InPackage func(string) (string, bool)
 catalog.Entry: field Mirror bool
 catalog.Entry: field Names Names
+catalog.Entry: field ProbeFacts func(ProbeAnswer) []ProbeFact
 catalog.Entry: field PropertyPrefix string
 catalog.Entry: field RepositoryEcosystem func(Class, string) string
 catalog.Entry: field SpellingRewrite func(string) []Rewrite
@@ -1746,6 +1749,7 @@ discover.PassIncremental: value PassKind = "incremental"
 discover.SearchHintApkIndex: value SearchHint = "apkIndex"
 discover.SearchHintAptIndex: value SearchHint = "aptIndex"
 discover.SearchHintCargoSearch: value SearchHint = "cargoSearch"
+discover.SearchHintComposerSearch: value SearchHint = "composerSearch"
 discover.SearchHintCondaIndex: value SearchHint = "condaIndex"
 discover.SearchHintDockerHub: value SearchHint = "dockerHub"
 discover.SearchHintDockerHubUnavailable: value SearchHint = "dockerHubUnavailable"

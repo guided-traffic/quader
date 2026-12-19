@@ -15426,6 +15426,43 @@ another person or an API client would fetch again.
 [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-016, Q-RPM-101; [spec/formats/alpine.md](spec/formats/alpine.md) R-APK-017, Q-APK-77;
 [spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2394.
 
+### ADR-761 · The format contract gains the facts of a probe's answer and Composer's search hint
+
+**Status:** Decided by the development agent on 2026-12-19, building package COMPOSER-5
+([Q-COMPOSER-40](spec/formats/composer.md#q-composer-40--the-search-is-the-one-packagesjson-names-a-packages-full-name-first),
+[Q-COMPOSER-42](spec/formats/composer.md#q-composer-42--the-hint-reads-the-answer-alone-a-metadata-url-on-another-host-is-the-first-documents-502)).
+Additions: `ContractVersion` stays where it stands.
+
+**Context.** A Composer remote searches through the `search` template its upstream's `packages.json` names; the tab Upstream says under
+the field what a search finds by a hint of the closed list `discover.SearchHints`, which has no sentence for Composer. A connection test
+shows each stage with what it learned (R-UI-288); a format could fail the stage Format with a hint but name nothing of an answer that
+passed, so the test of a Composer remote could not say where its documents and its search are.
+
+**Decision.**
+
+- `discover.SearchHintComposerSearch` (`composerSearch`) joins the list and the API's enum of `searchHint`; the screen says it in English
+  and German.
+- `formats.ProbeNamer` (`ProbeFacts(ProbeAnswer) []ProbeFact`), an optional interface of a remote adapter, in `RemoteCaps.ProbeNames`;
+  `Register` derives `catalog.Entry.ProbeFacts`. The upstream test asks it after the hint passed a `2xx` answer and adds its facts to the
+  stage Format. Composer names `metadataUrl` and `searchUrl`.
+
+```mermaid
+flowchart LR
+  a["probe's answer"] --> h{"ProbeHint"}
+  h -- hint --> f["stage Format failed with the code"]
+  h -- none, 2xx --> n["ProbeFacts"] --> p["stage Format passed with the facts"]
+```
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface, the field and the constant. Every other format names no
+facts, so its tests do not change; a format whose answer says something worth naming (a registry's version, an index's size) implements
+the interface.
+
+**Alternatives considered.** Facts in `ProbeHint`: it answers only when the stage fails. A stage of its own: a second request for what the
+probe already read. Cargo's `cargoSearch`: its sentence names a crate.
+
+**Spec:** [spec/formats/composer.md](spec/formats/composer.md) R-COMPOSER-018, Q-COMPOSER-40, Q-COMPOSER-42;
+[spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/remote-curation.md](spec/remote-curation.md) Q-CUR-166.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17584,10 +17621,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-39 questions on [spec/formats/composer.md](spec/formats/composer.md).
+42 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 39 questions</summary>
+<summary>Q-COMPOSER: 42 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17630,6 +17667,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-37](spec/formats/composer.md#q-composer-37--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-composer) | A remote's catalogue looks a package up by its name now and names the guide `composer` | Decided by the development agent on 2026-12-19 | (a) The lookup by exact name over both documents and `VersionProbe` now, search `none` with a new guide `composer`; the search through the discovery document's `search` with COMPOSER-5 | [ADR-735](#adr-735--the-name-guides-gain-composer) |
 | [Q-COMPOSER-38](spec/formats/composer.md#q-composer-38--a-lookup-reads-composers-commands-packagists-page-and-a-drupal-project-page) | A lookup reads Composer's commands, Packagist's page and a Drupal project page | Decided by the development agent on 2026-12-19 (package COMPOSER-READ) | (a) The name as Composer splits it; a version only where the constraint normalizes to one (`3.8.1`, `v3.8.1`, `3.8.1@dev`, `dev-main#<ref>`); a constraint opens the package with its newest versions | — |
 | [Q-COMPOSER-39](spec/formats/composer.md#q-composer-39--a-document-whose-entries-offer-no-dist-quader-serves-lists-none) | A document whose entries offer no dist Quader serves lists none | Decided by the development agent on 2026-12-19 (package COMPOSER-READ) | (a) A document whose entries are read but none has a `dist` Quader serves lists none, its entries counted as left out; a document none of whose entries is read stays a `502` | — |
+| [Q-COMPOSER-40](spec/formats/composer.md#q-composer-40--the-search-is-the-one-packagesjson-names-a-packages-full-name-first) | The search is the one packages.json names, a package's full name first | Decided by the development agent on 2026-12-19 (package COMPOSER-5) | (a) The template `packages.json` names, as `composer search` asks it, `next` followed on the same address up to 100 hits; a text that is a package's name read from the package's documents first and named as the first hit; the hint `composerSearch` | [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
+| [Q-COMPOSER-41](spec/formats/composer.md#q-composer-41--a-version-is-named-as-packagist-shows-it) | A version is named as Packagist shows it | Decided by the development agent on 2026-12-19 (package COMPOSER-5) | (a) The canon is the display form of the normalized version: a fourth part `0` dropped, a dev branch's nines as `x`, kept where the short form would read back as another version (a date's `2026.12.18.0`) | — |
+| [Q-COMPOSER-42](spec/formats/composer.md#q-composer-42--the-hint-reads-the-answer-alone-a-metadata-url-on-another-host-is-the-first-documents-502) | The hint reads the answer alone; a metadata-url on another host is the first document's 502 | Decided by the development agent on 2026-12-19 (package COMPOSER-5) | (a) No such hint: the stage Format names the documents' address (`metadataUrl`, ADR-761), and the first document answers `502 foreign_host_denied` with the host | [ADR-329](#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
 
 </details>
 
@@ -17802,7 +17842,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search), [ADR-694](#adr-694--the-upstream-search-of-a-conda-remote-has-a-hint-of-its-own), [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own), [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint), [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |

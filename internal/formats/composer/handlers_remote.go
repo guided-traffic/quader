@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
+	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
@@ -208,7 +210,8 @@ func (f *Format) handleRemoteDist(ctx context.Context, rq *formats.Request, w ht
 		return err
 	}
 	if rq.Method == http.MethodHead {
-		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: name, Version: normalized, Files: []formats.Path{p}})
+		// The probe names the version in the canon the catalogue's downloads are queued by (versionCanon).
+		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: name, Version: semver.Display(normalized), Files: []formats.Path{p}})
 	}
 	return nil
 }
@@ -269,7 +272,7 @@ func (f *Format) entryIn(doc []byte, name string, dev bool, token, typ string) (
 
 // normalizedOf is a version normalized, the version as written where it does not normalize.
 func normalizedOf(v string) string {
-	if n, ok := (versionCanon{}).Canonical(v); ok {
+	if n, err := semver.Normalize(strings.TrimSpace(v)); err == nil && n != "" {
 		return n
 	}
 	return v

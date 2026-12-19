@@ -79,6 +79,9 @@ const (
 	SearchHintApkIndex SearchHint = "apkIndex"
 	// SearchHintCargoSearch: a crate's name or a word of its description, through the web API the registry's config.json names (Cargo).
 	SearchHintCargoSearch SearchHint = "cargoSearch"
+	// SearchHintComposerSearch: a package's name or a word of its description, through the search the repository's packages.json names
+	// (Composer: Packagist, Drupal's repository).
+	SearchHintComposerSearch SearchHint = "composerSearch"
 	// SearchHintRpmIndex: words of a package's name, over the roots whose repomd.xml Quader read (RPM).
 	SearchHintRpmIndex SearchHint = "rpmIndex"
 
@@ -92,7 +95,7 @@ func SearchHints() []SearchHint {
 		SearchHintDockerHub, SearchHintDockerHubUnavailable, SearchHintQuay, SearchHintGHCR, SearchHintGitLab, SearchHintOCIRegistry,
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintNuGetV2Search, SearchHintGalaxy,
 		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintCondaIndex, SearchHintApkIndex,
-		SearchHintCargoSearch, SearchHintRpmIndex, SearchHintNoSearch,
+		SearchHintCargoSearch, SearchHintComposerSearch, SearchHintRpmIndex, SearchHintNoSearch,
 	}
 }
 

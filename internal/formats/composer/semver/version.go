@@ -311,3 +311,46 @@ func short(s string) string {
 	}
 	return s
 }
+
+// nines is a part of a numeric branch's normalized version that stood for an x or a missing part (NormalizeBranch).
+const nines = "9999999"
+
+// Display is the form a person reads of a normalized version (formats/composer.md R-COMPOSER-018, Q-COMPOSER-41): the form packagist.org
+// and composer show print for a version as most authors write it, without the fourth number of a classical version where it is 0
+// (1.2.0.0 is 1.2.0, 1.0.0.0-beta1 is 1.0.0-beta1) and a numeric branch with its x (2.9999999.9999999.9999999-dev is 2.x-dev). A short
+// form is taken only where it normalizes back to n and is no date's normalized form (2026.12.18.0 stays, as 2026-12-18 normalizes to
+// 2026.12.18), so two normalized versions never share a display form; any other version, a dev- branch among them, is n.
+func Display(n string) string {
+	if IsBranch(n) {
+		return n
+	}
+	core, suffix, _ := strings.Cut(n, "-")
+	if suffix != "" {
+		suffix = "-" + suffix
+	}
+	parts := strings.Split(core, ".")
+	if len(parts) != 4 {
+		return n
+	}
+	var short string
+	switch {
+	case suffix == "-dev" && parts[3] == nines:
+		k := 3
+		for k > 1 && parts[k-1] == nines {
+			k--
+		}
+		short = strings.Join(parts[:k], ".") + ".x-dev"
+	case parts[3] == "0":
+		short = strings.Join(parts[:3], ".") + suffix
+		if match(reDate, short) != nil {
+			// 2026.12.18 is also the normalized form of the date 2026-12-18, a version of its own: the fourth number stays.
+			return n
+		}
+	default:
+		return n
+	}
+	if back, err := Normalize(short); err != nil || back != n {
+		return n
+	}
+	return short
+}

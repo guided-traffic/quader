@@ -1,13 +1,14 @@
 //go:build integration
 
 // Package composerremote tests the remote class of the Composer format against the integration stack and the counting test upstream of
-// test/composerstub (formats/composer.md R-COMPOSER-014 to R-COMPOSER-017, R-COMPOSER-022): packages.json and a package's document
+// test/composerstub (formats/composer.md R-COMPOSER-014 to R-COMPOSER-018, R-COMPOSER-022): packages.json and a package's document
 // fetched once per freshness period, the rendered document without source and with every dist on Quader, an archive fetched once from
 // the address its entry names, through a 302 from the stub's API host to its files host without the credential, a shasum that does not
 // match, the stored SHA-1 stated, an unknown package's 404 remembered, an upstream's 500 and 429, a version the upstream drops kept, a
 // delivery rule's held-back version, a metadata-url and a dist on a host outside extraHosts, checksumPolicy require refused, the
 // upstream's abandoned and filter lists, the removal of a remote's archive and its next fill, a version promoted into a local, and the
-// purge of a restore (R-BAK-008) with the archive asked first after it. The reading of a document, the rewrite, the tokens, the held
+// purge of a restore (R-BAK-008) with the archive asked first after it, and of R-COMPOSER-018 the search packages.json names, a mirror
+// pass and the shadowing check of a local's first upload (catalogue_test.go). The reading of a document, the rewrite, the tokens, the held
 // entries of the data port, the catalogue and the probe are the unit tests' and the kit's (internal/formats/composer). The stub runs in
 // the test process on TLS as repo.composer.localhost, api.composer.localhost, files.composer.localhost and foreign.composer.localhost;
 // the replica reaches them through app.Options.DialOverride, and the egress rules admit the loopback address the stub listens on, as an

@@ -1321,7 +1321,7 @@ describe('The tab Upstream of a remote repository', () => {
       s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
     const unit = /<unit id="(upstream\.hint\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const translations = Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(m[2]!)]));
-    expect(Object.keys(translations)).toHaveLength(21);
+    expect(Object.keys(translations)).toHaveLength(22);
     loadTranslations(translations);
     try {
       expect(searchHintText('dockerHub')).toBe('Suchen Sie nach einem Image-Namen, z. B. nginx; offizielle Images liegen unter library/<Name>.');
@@ -1337,6 +1337,9 @@ describe('The tab Upstream of a remote repository', () => {
         'Suchen Sie nach einem Wort aus dem Namen eines Pakets, z. B. numpy; Quader durchsucht die Indizes, die es gelesen hat.',
       );
       expect(searchHintText('cargoSearch')).toBe('Suchen Sie nach dem Namen eines Crates oder einem Wort aus seiner Beschreibung, z. B. serde.');
+      expect(searchHintText('composerSearch')).toBe(
+        'Suchen Sie nach dem Namen eines Pakets oder einem Wort aus seiner Beschreibung, z. B. monolog; der vollständige Name eines Pakets, etwa drupal/token, wird zuerst gefunden.',
+      );
       expect(searchHintText('rpmIndex')).toBe(
         'Suchen Sie nach einem Wort aus dem Namen eines Pakets, z. B. httpd; Quader durchsucht die Ordner, deren Index es gelesen hat.',
       );

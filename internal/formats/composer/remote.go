@@ -60,9 +60,10 @@ func remoteFacts(d *formats.Descriptor) {
 	d.ChecksumRequireUnsupported = true
 	// A HEAD of an archive names one version without its bytes; a package's document lists every version and is none (R-COMPOSER-018).
 	d.Probes = []formats.ProbeRoute{{Route: routeDist, Method: http.MethodHead, What: "a HEAD of an archive of a package version"}}
-	// The upstream catalogue: the lookup by exact name over the package's two documents (catalogue.go).
-	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels}
-	d.VersionCanon = versionCanon{} // the normalized version of R-COMPOSER-004: delivery rules and the catalogue
+	// The upstream catalogue: the lookup by exact name over the package's two documents, the search through packages.json's search
+	// (catalogue.go).
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
+	d.VersionCanon = versionCanon{} // the normalized version of R-COMPOSER-004 as a person reads it: delivery rules and the catalogue
 	// A version is one archive (R-OPS-049).
 	d.DownloadUnit = formats.DownloadUnitVersion
 	// A fill of a document replaces a stored document without raising a package row, so it signals the early eviction of merged
@@ -403,7 +404,9 @@ func (remoteAdapter) DeletedStoredVersions(p formats.Path, _ string) (string, st
 }
 
 // versionCanon is the format's version canon (remote-curation.md R-CUR-006): a version normalized by Composer's rule (R-COMPOSER-004),
-// the identity of a version within its package; anything else is no version.
+// the identity of a version within its package, in the form a person reads (semver.Display, Q-COMPOSER-41): 1.2.0 and v1.2.0 are 1.2.0,
+// 2.x-dev stays 2.x-dev. The display form is one to one with the normalized form, so the canon folds exactly what Composer folds; anything
+// else is no version.
 type versionCanon struct{}
 
 // Canonical implements [catalog.VersionCanon].
@@ -412,5 +415,5 @@ func (versionCanon) Canonical(v string) (string, bool) {
 	if err != nil || n == "" {
 		return "", false
 	}
-	return n, true
+	return semver.Display(n), true
 }

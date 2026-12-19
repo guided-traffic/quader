@@ -40,9 +40,9 @@ The group **Upstream** of the creation form, and the open section of the setting
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). The cache
-periods start at the format's values, which the format pages name. While a registry whose provider attaches terms is pressed, a red **!**
-stands beside **Well-known registries**: pointed at, it says the terms; clicked, it opens them. Saving such an address (also any typed
-address on `repo.anaconda.com`) asks you to confirm them, and the audit log records it.
+periods start at the format's values. A registry whose provider attaches terms shows a red **!**: pointed at, it says the terms; clicked,
+it opens them. Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them, and the audit log records
+it. Packagist asks for a contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
 
 **The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
 it, or tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.
@@ -74,6 +74,7 @@ is decided; a failed stage names its reason, its **Technical details** the upstr
 | NuGet | `https://www.nuget.org/`, a v2 feed | the service index, such as `https://api.nuget.org/v3/index.json` |
 | npm | `https://www.npmjs.com/` (the site) | `https://registry.npmjs.org/` |
 | Container images | `https://docker.io/`, `https://hub.docker.com/` | `https://registry-1.docker.io/` |
+| Composer | `https://packagist.org/` (the site) | `https://repo.packagist.org/` |
 
 Allow a token service's host only when it is the registry's own.
 

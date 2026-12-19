@@ -573,6 +573,8 @@ type RemoteCaps struct {
 	Index IndexReader
 	// Hint reads the answer of the upstream test's probe (R-REPO-024, ADR-329); nil for an adapter that adds nothing to the test.
 	Hint ProbeHinter
+	// ProbeNames names what an answer the hint passed says of the upstream, facts of the stage Format; nil for an adapter that names none.
+	ProbeNames ProbeNamer
 	// Verify judges the probe's answer with the remote's settings (Q-ARCH-1335); nil for an adapter whose test has no stage Signature.
 	Verify ProbeVerifier
 	// SignatureFile names the detached signature beside the probe's file that the stage Signature hands Verify (Q-ARCH-1339); nil for
@@ -629,6 +631,14 @@ type RemovedDocument struct {
 // else, and its sentence names the address and never repeats the body. Register derives the catalog's Hint from it.
 type ProbeHinter interface {
 	ProbeHint(a ProbeAnswer) (h ProbeHint, ok bool)
+}
+
+// ProbeNamer is an optional interface of a [ProbeHinter]: the format names what an answer no hint failed says of the upstream, facts of
+// the stage Format (R-UI-288): where Composer's packages.json puts the packages' documents and the search (formats/composer.md
+// R-COMPOSER-018). ProbeFacts runs after ProbeHint passed an answer of 2xx and reads the answer and nothing else; a value is data.
+// Register derives the catalog's ProbeFacts from it.
+type ProbeNamer interface {
+	ProbeFacts(a ProbeAnswer) []ProbeFact
 }
 
 // ProbeVerifier is an optional interface of a [RemoteAdapter]: the format judges the whole answer of the upstream test's probe with

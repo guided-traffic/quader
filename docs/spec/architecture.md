@@ -2244,6 +2244,7 @@ type RemoteCaps struct {
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
 	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
+	ProbeNames ProbeNamer       // what an answer the hint passed says of the upstream, facts of the stage Format (ADR-761); nil names none
 	Verify     ProbeVerifier    // the upstream test's stage Signature, with the format's settings (Q-ARCH-1335); nil: no such stage
 	SignatureFile ProbeSignatureFile // the detached signature beside the probe's file that stage reads too (Q-ARCH-1339); nil: none
 	KeyFile    ProbeKeyFile     // the key file beside it that stage asks when the verifier wants it (repositories-and-proxy.md Q-REPO-678); nil: none
@@ -2351,6 +2352,13 @@ func RefreshDocument(ctx context.Context, r PageRefresh) error
 // every answer, whatever its status, and never changes the verdict; Register derives catalog.Entry.Hint from it (ADR-329).
 type ProbeHinter interface {
 	ProbeHint(a ProbeAnswer) (h ProbeHint, ok bool)
+}
+
+// ProbeNamer names what a 2xx answer the hint passed says of the upstream, as facts (ProbeFact) of the stage Format: where Composer's
+// packages.json puts the packages' documents and the search. It reads the answer alone; Register derives catalog.Entry.ProbeFacts from it
+// (ADR-761).
+type ProbeNamer interface {
+	ProbeFacts(a ProbeAnswer) []ProbeFact
 }
 
 // ProbeVerifier judges the whole answer of the upstream test's probe with the format's member of the remote's settings, where the
@@ -3694,6 +3702,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |
 | `IndexReader` | `Index` | **Read the index** of a level of the upstream the catalogue searches | R-DEB-036, Q-CUR-270 |
 | `ProbeHinter` | `Hint` | what the upstream test's answer says of the address; `Entry.Hint` | R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) |
+| `ProbeNamer` | `ProbeNames` | what an answer the hint passed says of the upstream, facts of the stage Format; `Entry.ProbeFacts` | R-UI-288, [ADR-761](../decisions.md#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
 | `ProbeVerifier` | `Verify` | the upstream test's stage Signature: the whole answer judged with the format's settings; `Entry.Verify`, `Entry.VerifyBodyBytes` | R-REPO-024, [Q-ARCH-1335](#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) |
 | `ProbeSignatureFile` | `SignatureFile` | the detached signature beside the probe's file, which that stage asks and hands the verifier; `Entry.VerifySignatureSuffix` | R-REPO-024, [Q-ARCH-1339](#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | `ProbeKeyFile` | `KeyFile` | the key file beside the probe's file, which that stage asks where the verifier wants it and whose key the verdict may offer for a setting; `Entry.VerifyKeySuffix`, `Entry.VerifyWantsKey` | R-REPO-024, [Q-REPO-678](repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key) |

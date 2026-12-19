@@ -194,6 +194,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.apk-index:Search for words of a package's name, for example nginx; Quader searches the indexes it has read and those of the directories set to mirror.`;
     case 'cargoSearch':
       return $localize`:@@upstream.hint.cargo-search:Search for a crate's name or a word of its description, for example serde.`;
+    case 'composerSearch':
+      return $localize`:@@upstream.hint.composer-search:Search for a package's name or a word of its description, for example monolog; a package's full name, such as drupal/token, is found first.`;
     case 'huggingFace':
       return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's ID, its organization or its name, for example Qwen2.5; open a model by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct.`;
     case 'condaIndex':

@@ -1116,16 +1116,16 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
   await leaveRoutes(p);
 }
 
-// ---- Composer: what Packagist and Drupal.org offer to copy (formats/composer.md R-COMPOSER-018, Q-COMPOSER-38) ----
+// ---- Composer: Packagist's search and what Packagist and Drupal.org offer to copy (formats/composer.md R-COMPOSER-018) ----
 
-/** monolog/monolog's newest versions as the lookup answers them: normalized, dated, without a size (a document tells none). */
+/** monolog/monolog's newest versions as the lookup answers them: as Packagist shows them (Q-COMPOSER-41), dated, without a size. */
 function monologVersions(): Schema<'UpstreamVersion'>[] {
-  return ['3.14.0.0', '3.13.0.0', '3.12.0.0', '3.11.0.0', '3.10.0.0', '3.9.0.0', '3.8.1.0'].map((version, i) => ({
+  return ['3.14.0', '3.13.0', '3.12.0', '3.11.0', '3.10.0', '3.9.0', '3.8.1', '2.x-dev'].map((version, i) => ({
     version,
     published: at(-60 * 24 * (i * 35 + 9)),
     size: null,
     unpackedSize: null,
-    flags: [],
+    flags: version.endsWith('-dev') ? ['prerelease'] : [],
     platforms: [],
     digest: null,
     delivery: allExceptBlocked,
@@ -1135,29 +1135,47 @@ function monologVersions(): Schema<'UpstreamVersion'>[] {
   }));
 }
 
-/**
- * A Composer remote of Packagist (the seed's, answered in the browser as the server answers): the field with no search, the guide opened
- * with the shapes the lookup takes; Packagist's composer require pasted, read as monolog/monolog, which the address names; a package
- * Packagist does not have; and a vendor alone, no package's name.
- */
-export async function* upstreamComposerLookupWalk(p: Page): AsyncGenerator<string> {
+/** A Composer remote of Packagist: the search its packages.json names, on packagist.org (Q-COMPOSER-40). */
+const composerCaps: Schema<'UpstreamCatalogue'> = {
+  ...npmCaps({ searchWindow: 100, searchHint: 'composerSearch', guide: 'composer', levels: [], levelsReason: "A package's name has no levels Composer lists.", hosts: ['packagist.org'] }),
+  mode: 'allExceptBlocked', rules: 0, openRequests: 0, queue: { waiting: 0, running: 0, failed: 0, done: 0 },
+};
+
+/** The hits of "monolog" on Packagist [V-live 2026-12-19], the first of its 1,225, one of them abandoned. */
+function monologHits(): Schema<'UpstreamHit'>[] {
+  const d = allExceptBlocked;
+  return [
+    { name: 'monolog/monolog', description: 'Sends your logs to files, sockets, inboxes, databases and various web services', latest: null, updated: null, flags: [], delivery: d, stored: 'partial', request: null },
+    { name: 'symfony/monolog-bundle', description: 'Symfony MonologBundle', latest: null, updated: null, flags: [], delivery: d, stored: 'none', request: null },
+    { name: 'symfony/monolog-bridge', description: 'Provides integration for Monolog with various Symfony components', latest: null, updated: null, flags: [], delivery: d, stored: 'none', request: null },
+    { name: 'easycorp/easy-log-handler', description: 'A handler for Monolog that optimizes log messages to be processed by humans instead of software. Improve your productivity with logs that are easy to understand.', latest: null, updated: null, flags: ['deprecated'], delivery: d, stored: 'none', request: null },
+    { name: 'graylog2/gelf-php', description: 'A php implementation to send log-messages to a GELF compatible backend like Graylog2.', latest: null, updated: null, flags: [], delivery: d, stored: 'none', request: null },
+  ];
+}
+
+/** The capabilities of the seed's Packagist remote, answered before the screen's first load so that its server asks no registry. */
+export async function answerComposer(p: Page): Promise<void> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, guideCaps('composer', [])));
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, composerCaps));
+}
+
+/**
+ * A Composer remote of Packagist (the seed's, answered in the browser as the server answers): the field with Packagist's search and its
+ * hint; a search for monolog with its hits; Packagist's composer require pasted, read as monolog/monolog, which the address names, its
+ * versions as Packagist shows them; and a package Packagist does not have.
+ */
+export async function* upstreamComposerWalk(p: Page): AsyncGenerator<string> {
+  await answerComposer(p);
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: monologHits(), total: 1225, nextCursor: 'bW9yZQ', done: false, truncated: true, note: null, withheld: null }));
   await p.route(packageUrl, (r) => {
     const name = new URL(r.request().url()).searchParams.get('name') ?? '';
-    if (name === 'monolog') {
-      return shapeRefusal(
-        r,
-        "A Composer lookup takes a package's name, for example monolog/monolog; composer require and create-project, name:version and the package's page on packagist.org or a project's on drupal.org are read as the package they name.",
-      );
-    }
     if (name.includes('monolog/monolog')) {
       const versions = monologVersions();
       return answer<'UpstreamPackage'>(r, {
         askedVersion: null, partial: false, name: 'monolog/monolog', displayName: null, note: null, description: '', tags: {},
-        delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
+        delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: 112, nextCursor: 'bW9yZQ', done: false,
       });
     }
     return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/packagist does not have a package named ${name}.`);
@@ -1165,8 +1183,9 @@ export async function* upstreamComposerLookupWalk(p: Page): AsyncGenerator<strin
   await p.reload();
   await expect(p.locator(`${tab} form.search`)).toBeVisible();
   yield '';
-  await openGuide(p);
-  yield 'guide';
+  await open(p, '?q=monolog');
+  await expect(p.locator(`${tab} quader-data-table tbody tr`).first()).toBeVisible();
+  yield 'search';
   await open(p, `?name=${encodeURIComponent('composer require monolog/monolog')}`);
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
   await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('monolog/monolog');
@@ -1174,9 +1193,6 @@ export async function* upstreamComposerLookupWalk(p: Page): AsyncGenerator<strin
   await open(p, '?name=acme%2Fmonolog-bridge');
   await expect(p.locator(`${tab} [data-testid="upstream-not-found"]`)).toBeVisible();
   yield 'not-found';
-  await open(p, '?name=monolog');
-  await expect(p.locator(`${tab} [data-testid="upstream-name-shape"]`)).toBeVisible();
-  yield 'shape';
   await leaveRoutes(p);
 }
 

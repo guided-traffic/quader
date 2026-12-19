@@ -7,6 +7,7 @@
 //	GET https://repo.composer.localhost/<reg>/packages.json            ─▶ metadata-url, and the filter of the malware list when Lists
 //	GET https://repo.composer.localhost/<reg>/p2/<name>.json           ─▶ the tagged versions; Fail: the status set for the package
 //	GET https://repo.composer.localhost/<reg>/p2/<name>~dev.json       ─▶ the dev- versions
+//	GET https://repo.composer.localhost/<reg>/search.json?q=<q>[&page=] ─▶ the names that hold q, two a page with a next, when Search
 //	GET https://api.composer.localhost/<reg>/zipball/<name>/<ref>      ─▶ 302 to the files host
 //	GET https://files.composer.localhost/<reg>/archive/<name>/<ref>.zip ─▶ the archive; Tampered: its last byte flipped
 //
@@ -23,6 +24,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,7 +53,11 @@ const (
 	KindDocument = "document"
 	KindZipball  = "zipball"
 	KindArchive  = "archive"
+	KindSearch   = "search"
 )
+
+// searchPerPage is the hits of a page of the stub's search: small, so that a test pages through a few names.
+const searchPerPage = 2
 
 // Version is one version of a package with its archive.
 type Version struct {
@@ -80,6 +86,8 @@ type Registry struct {
 	MetadataHost string
 	// Lists announces the malware list with metadata true, and gives each document a filter member.
 	Lists bool
+	// Search names the registry's search in its packages.json, host-relative as Drupal's.
+	Search bool
 }
 
 type registry struct {
@@ -195,6 +203,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		kind = KindRoot
 	case strings.HasPrefix(rest, "p2/") && strings.HasSuffix(rest, ".json"):
 		kind = KindDocument
+	case rest == "search.json" && host == RepoHost:
+		kind = KindSearch
 	case strings.HasPrefix(rest, "zipball/"):
 		kind = KindZipball
 	case strings.HasPrefix(rest, "archive/") && host == FilesHost:
@@ -214,6 +224,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.root(w, reg, g)
 	case KindDocument:
 		s.document(w, r, reg, g, strings.TrimSuffix(strings.TrimPrefix(rest, "p2/"), ".json"))
+	case KindSearch:
+		s.search(w, r, reg, g)
 	case KindZipball:
 		s.zipball(w, r, reg, g, strings.TrimPrefix(rest, "zipball/"))
 	default:
@@ -227,6 +239,9 @@ func (s *Server) root(w http.ResponseWriter, reg string, g *registry) {
 		metadata = "https://" + net.JoinHostPort(g.cfg.MetadataHost, s.port) + metadata
 	}
 	doc := map[string]any{"packages": []any{}, "metadata-url": metadata, "notify-batch": "https://" + net.JoinHostPort(RepoHost, s.port) + "/downloads/"}
+	if g.cfg.Search {
+		doc["search"] = "/" + reg + "/search.json?q=%query%&type=%type%"
+	}
 	if g.cfg.Lists {
 		doc["filter"] = map[string]any{
 			"metadata": true, "lists": map[string]any{"malware": map[string]any{"enabled": true}},
@@ -326,6 +341,37 @@ func minified(prev, e map[string]any) map[string]any {
 		}
 	}
 	return out
+}
+
+// search answers a page of the registry's search as Packagist does: the names that hold q, sorted, searchPerPage a page from page 1,
+// with the total and the next page's address while there is one; 404 for a registry without Search.
+func (s *Server) search(w http.ResponseWriter, r *http.Request, reg string, g *registry) {
+	if !g.cfg.Search {
+		http.NotFound(w, r)
+		return
+	}
+	q := strings.ToLower(r.URL.Query().Get("q"))
+	var hits []string
+	for name := range g.pkgs {
+		if strings.Contains(name, q) {
+			hits = append(hits, name)
+		}
+	}
+	slices.Sort(hits)
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	page = max(page, 1)
+	from := min((page-1)*searchPerPage, len(hits))
+	to := min(from+searchPerPage, len(hits))
+	results := []map[string]any{}
+	for _, name := range hits[from:to] {
+		results = append(results, map[string]any{"name": name, "description": "A package of the stub", "downloads": 1, "favers": 0})
+	}
+	doc := map[string]any{"results": results, "total": len(hits)}
+	if to < len(hits) {
+		doc["next"] = "https://" + net.JoinHostPort(RepoHost, s.port) + "/" + reg + "/search.json?q=" + url.QueryEscape(q) + "&page=" + strconv.Itoa(page+1)
+	}
+	b, _ := json.Marshal(doc)
+	write(w, "application/json", b)
 }
 
 // zipball answers an archive's address on the API host as GitHub does: 302 to the files host.

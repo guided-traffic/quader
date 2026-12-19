@@ -83,7 +83,7 @@ Where only allowed packages are delivered, other readers see those and a count; 
 
 ### When the registry has no search
 
-Terraform, Go, Maven, PyPI, Ollama, Cargo, Composer, ghcr.io and GitLab answer no search, so the field is **Look up**:
+Terraform, Go, Maven, PyPI, Ollama, Cargo, ghcr.io and GitLab answer no search, so the field is **Look up**:
 
 ![A Terraform remote's tab Upstream: the links to the registry's searches and the guide under the field, open](../shots/remote-upstream-name-guide.light.png)
 

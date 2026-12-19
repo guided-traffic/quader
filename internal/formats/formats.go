@@ -684,6 +684,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.VersionProbe, _ = ra.(VersionProber)
 		c.Remote.Index, _ = ra.(IndexReader)
 		c.Remote.Hint, _ = ra.(ProbeHinter)
+		c.Remote.ProbeNames, _ = ra.(ProbeNamer)
 		c.Remote.Verify, _ = ra.(ProbeVerifier)
 		c.Remote.SignatureFile, _ = ra.(ProbeSignatureFile)
 		c.Remote.KeyFile, _ = ra.(ProbeKeyFile)
@@ -773,6 +774,9 @@ func CatalogEntry(f Format) catalog.Entry {
 	e.Mirror = caps.Remote.Mirror != nil
 	if h := caps.Remote.Hint; h != nil {
 		e.Hint = h.ProbeHint
+		if n := caps.Remote.ProbeNames; n != nil {
+			e.ProbeFacts = n.ProbeFacts
+		}
 	}
 	if v := caps.Remote.Verify; v != nil {
 		e.Verify, e.VerifyBodyBytes = v.ProbeVerify, v.ProbeBodyBytes()

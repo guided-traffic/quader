@@ -278,3 +278,35 @@ func FuzzR_COMPOSER_004_ParseConstraints(f *testing.F) {
 		}
 	})
 }
+
+// TestR_COMPOSER_018_AVersionIsShownAsPackagistShowsIt: the display form drops a classical version's fourth number where it is 0 and
+// writes a numeric branch with its x; a dev- branch, a fourth number other than 0 and a form a date also normalizes to stay as normalized.
+// No two normalized forms of the tables share a display form, and a shortened form normalizes back to its own (formats/composer.md
+// Q-COMPOSER-41). Unit, milliseconds.
+func TestR_COMPOSER_018_AVersionIsShownAsPackagistShowsIt(t *testing.T) {
+	for in, want := range map[string]string{
+		"1.2.0": "1.2.0", "v1.2": "1.2.0", "1.2.0.0": "1.2.0", "1.2.3.4": "1.2.3.4", "1.0.0-beta.1": "1.0.0-beta1", "1.0-RC2": "1.0.0-RC2",
+		"1.2.3-p1": "1.2.3-patch1", "1.0.0-dev": "1.0.0-dev", "2.x-dev": "2.x-dev", "2.1.x-dev": "2.1.x-dev", "1.2.3.x-dev": "1.2.3.x-dev",
+		"dev-main": "dev-main", "2026.12.18": "2026.12.18.0", "2026-12-18": "2026.12.18", "20261218": "20261218",
+		"2024.10.0": "2024.10.0.0",
+	} {
+		n, err := Normalize(in)
+		if err != nil {
+			t.Fatalf("Normalize(%q): %v", in, err)
+		}
+		if got := Display(n); got != want {
+			t.Errorf("Display(%q) of %q = %q, want %q", n, in, got, want)
+		}
+	}
+	seen := map[string]string{}
+	for _, c := range normalizeTable {
+		d := Display(c.want)
+		if back, err := Normalize(d); d != c.want && (err != nil || back != c.want) {
+			t.Errorf("Display(%q) = %q normalizes to %q, %v", c.want, d, back, err)
+		}
+		if other, ok := seen[d]; ok && other != c.want {
+			t.Errorf("%q and %q share the display form %q", other, c.want, d)
+		}
+		seen[d] = c.want
+	}
+}

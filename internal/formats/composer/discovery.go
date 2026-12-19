@@ -16,7 +16,8 @@ import (
 
 // The upstream's packages.json is a remote's discovery document (R-COMPOSER-014, Q-COMPOSER-17): the engine stores it at
 // upstream/packages.json, revalidates it under the metadata period and hands what ParseDiscovery read of it to every other request of a
-// fetch. Its metadata-url is the address of every package's documents, its filter the lists the remote announces (R-COMPOSER-022).
+// fetch. Its metadata-url is the address of every package's documents, its filter the lists the remote announces (R-COMPOSER-022), its
+// search the catalogue's search (R-COMPOSER-018).
 //
 //	{"metadata-url":"https://repo.packagist.org/p2/%package%.json","filter":{"metadata":true,"lists":{"malware":{"enabled":true}}}}
 //	   p2/monolog/monolog.json     ─▶ https://repo.packagist.org/p2/monolog/monolog.json
@@ -30,8 +31,12 @@ const UpstreamDiscoveryPath = "upstream/" + FileRoot
 // maxDiscoveryBytes bounds an upstream's packages.json: Packagist's is under 1 KiB [V-live].
 const maxDiscoveryBytes = 1 << 20
 
-// markerPackage is the placeholder of the package's name in a metadata-url.
-const markerPackage = "%package%"
+// The placeholders of the templates of packages.json: the package's name in a metadata-url, the query and the package type in a search.
+const (
+	markerPackage = "%package%"
+	markerQuery   = "%query%"
+	markerType    = "%type%"
+)
 
 // upstreamRoot is what a remote reads of its upstream's packages.json.
 type upstreamRoot struct {
@@ -39,6 +44,9 @@ type upstreamRoot struct {
 	metadataURL string
 	// lists are the filter lists the upstream announces with metadata true, as it wrote them; nil for none (R-COMPOSER-022).
 	lists json.RawMessage
+	// search is the template of the upstream's search as it wrote it, absolute or host-relative, with %query%; "" for none or one
+	// Composer could not use either (R-COMPOSER-018).
+	search string
 }
 
 // parseRoot reads an upstream's packages.json (R-COMPOSER-014): a JSON object whose metadata-url holds %package% and is an absolute http
@@ -51,6 +59,7 @@ func parseRoot(doc []byte) (*upstreamRoot, error) {
 	var in struct {
 		MetadataURL *string         `json:"metadata-url"`
 		Filter      json.RawMessage `json:"filter"`
+		Search      json.RawMessage `json:"search"`
 	}
 	if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{DocumentBytes: maxDiscoveryBytes}, &in); err != nil {
 		return nil, notARoot(strings.TrimSuffix(err.Error(), "."))
@@ -61,7 +70,20 @@ func parseRoot(doc []byte) (*upstreamRoot, error) {
 	if !validTemplate(*in.MetadataURL) {
 		return nil, notARoot("its metadata-url is neither an absolute http or https URL nor a path from /")
 	}
-	return &upstreamRoot{metadataURL: *in.MetadataURL, lists: filterLists(in.Filter)}, nil
+	return &upstreamRoot{metadataURL: *in.MetadataURL, lists: filterLists(in.Filter), search: searchTemplate(in.Search)}, nil
+}
+
+// searchTemplate is the upstream's search template (R-COMPOSER-018), read leniently: a string with %query% that is absolute http or
+// https or a path from "/", as Composer resolves it; anything else is no search, and the remote looks packages up by name alone.
+func searchTemplate(raw json.RawMessage) string {
+	var t string
+	if len(raw) == 0 || json.Unmarshal(raw, &t) != nil || !strings.Contains(t, markerQuery) {
+		return ""
+	}
+	if !validTemplate(strings.NewReplacer(markerQuery, "q", markerType, "").Replace(t)) {
+		return ""
+	}
+	return t
 }
 
 // validTemplate reports whether a metadata-url is one Composer resolves: absolute http or https with a host, or a path from "/".
@@ -110,13 +132,9 @@ func notARoot(why string) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's packages.json is no Composer 2 repository's: "+why+".")
 }
 
-// documentURL is the upstream address of a package's document (R-COMPOSER-014): the metadata-url with %package% replaced by the name, or
-// by the name and ~dev for the dev versions' document; a host-relative one resolved against the upstream URL's scheme and host.
-func (r *upstreamRoot) documentURL(upstream *url.URL, name string, dev bool) (*url.URL, error) {
-	if dev {
-		name += devSuffix
-	}
-	raw := strings.ReplaceAll(r.metadataURL, markerPackage, name)
+// resolve resolves an address of packages.json as Composer does (ComposerRepository::canonicalizeUrl): a path from "/" against the
+// upstream URL's scheme and host, any other address as it is.
+func resolve(upstream *url.URL, raw string) (*url.URL, error) {
 	if strings.HasPrefix(raw, "/") {
 		if upstream == nil {
 			return nil, errs.E(errs.Internal, errs.CodeInternal, "composer: the remote has no upstream URL")
@@ -128,6 +146,21 @@ func (r *upstreamRoot) documentURL(upstream *url.URL, name string, dev bool) (*u
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The address "+raw+" is no absolute http or https URL.")
 	}
 	return u, nil
+}
+
+// searchURL is the address of a search for q (R-COMPOSER-018): the search template with %query% the query escaped as a URL's query
+// value and %type% empty, as Composer sends a search without --type, resolved as Composer resolves it.
+func (r *upstreamRoot) searchURL(upstream *url.URL, q string) (*url.URL, error) {
+	return resolve(upstream, strings.NewReplacer(markerQuery, url.QueryEscape(q), markerType, "").Replace(r.search))
+}
+
+// documentURL is the upstream address of a package's document (R-COMPOSER-014): the metadata-url with %package% replaced by the name, or
+// by the name and ~dev for the dev versions' document; a host-relative one resolved against the upstream URL's scheme and host.
+func (r *upstreamRoot) documentURL(upstream *url.URL, name string, dev bool) (*url.URL, error) {
+	if dev {
+		name += devSuffix
+	}
+	return resolve(upstream, strings.ReplaceAll(r.metadataURL, markerPackage, name))
 }
 
 // DiscoveryDocument names the upstream's packages.json (R-COMPOSER-014).

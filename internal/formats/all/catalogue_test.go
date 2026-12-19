@@ -51,9 +51,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name over the crate's index file and the search through the upstream's api; a crate name has no levels
 		// (R-CARGO-018).
 		"cargo": {search: "search", built: true},
-		// A lookup by exact name over the package's two documents; the search through the upstream's template is package COMPOSER-5's,
-		// and a package name has no levels (formats/composer.md R-COMPOSER-018).
-		"composer": {built: true},
+		// A lookup by exact name over the package's two documents and the search through the template of the upstream's packages.json;
+		// a package name has no levels (formats/composer.md R-COMPOSER-018).
+		"composer": {search: "search", built: true},
 		"rubygems": nil, // no class remote yet (formats/rubygems.md R-GEMS-018, package GEMS-6)
 	}
 	seen := map[formats.ID]bool{}
@@ -127,8 +127,8 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 		"apk":   {"1.2.3-r0": "1.2.3-r0", " 2.0_rc1-r4 ": "2.0_rc1-r4", "1.0.0_git20261213-r1": "1.0.0_git20261213-r1", "1.0": "1.0", "v1.0": "", "1.0-": "", "": ""},
 		"cargo": {"1.0.0": "1.0.0", " 1.0.0-rc.1+build.7 ": "1.0.0-rc.1", "0.4.35+zstd.1.5.7": "0.4.35", "v1.0.0": "", "1.0": "", "^1.0": "", "": ""},
 		"composer": {
-			"1.0.0": "1.0.0.0", "v1.2": "1.2.0.0", " 1.0.0-RC1 ": "1.0.0.0-RC1", "1.0.0-beta.2": "1.0.0.0-beta2", "dev-main": "dev-main",
-			"^1.0": "", "latest": "", "": "",
+			"1.0.0": "1.0.0", "1.0.0.0": "1.0.0", "v1.2": "1.2.0", " 1.0.0-RC1 ": "1.0.0-RC1", "1.0.0-beta.2": "1.0.0-beta2",
+			"1.2.3.4": "1.2.3.4", "2.x-dev": "2.x-dev", "dev-main": "dev-main", "^1.0": "", "latest": "", "": "",
 		},
 		"rpm": {"1.0-1.el10": "1.0-1.el10", "2:1.0-1": "2:1.0-1", "0:1.0-1": "1.0-1", "1.0~rc1-1": "1.0~rc1-1", "1.0 -1": "", "": ""},
 	}
