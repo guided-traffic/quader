@@ -62,7 +62,8 @@ These go into every subagent's brief.
 10. **Features first, at most four builders, findings only when they block** (the owner, 2026-11-08).
     - Each builder owns a whole feature end to end. More than four overload the host and turn tests into false failures.
       Planners and researches do not count (the owner, 2026-11-22: "Ja, Planen under Recherchen zählen nicht gegen die 4"); a
-      long integration run of the development agent counts as one. Every format gets a planner of its own, beside the builders (the
+      long integration run of the development agent counts as one, and so does the lander's gate while it runs (the owner, 2026-12-19:
+      "Wenn das Gate Last erzeugt, zählt es als builder."). Every format gets a planner of its own, beside the builders (the
       owner, 2026-12-17: "Die Planer für die Formate können ja frei neben den buildern laufen, sie benötigen ja nicht besonders viel
       CPU. Jedes Format sollte natürlich einen eigenen Planer bekommen.").
     - **Four slots mean four agents building** (the owner, 2026-12-03: "Wieso arbeiten nur 2 Agents? Haben wir ansonsten nichts
