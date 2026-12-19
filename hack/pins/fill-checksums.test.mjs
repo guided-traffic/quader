@@ -6,17 +6,22 @@ import { fill } from './fill-checksums.mjs';
 
 const sha512 = 'a'.repeat(128);
 const sha256 = 'b'.repeat(64);
+const sbt = 'c'.repeat(64);
 const env = `# renovate: datasource=maven depName=org.apache.maven:apache-maven
 MAVEN_VERSION=3.11.0
 MAVEN_SHA512=${'0'.repeat(128)}
 # renovate: datasource=gradle-version depName=gradle
 GRADLE_VERSION=9.10.0
 GRADLE_SHA256=${'0'.repeat(64)}
+# renovate: datasource=maven depName=org.scala-sbt:sbt-launch
+E2E_MAVENCLIENTS_SBT_VERSION=1.14.0
+E2E_MAVENCLIENTS_SBT_SHA256=${'0'.repeat(64)}
 OTHER=1
 `;
 const published = {
   'https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.11.0/apache-maven-3.11.0-bin.tar.gz.sha512': `${sha512.toUpperCase()}  apache-maven-3.11.0-bin.tar.gz\n`,
   'https://services.gradle.org/distributions/gradle-9.10.0-bin.zip.sha256': sha256,
+  'https://github.com/sbt/sbt/releases/download/v1.14.0/sbt-1.14.0.tgz.sha256': `${sbt}  sbt-1.14.0.tgz\n`,
 };
 const read = async (url) => {
   if (!(url in published)) throw new Error(`unexpected read of ${url}`);
@@ -24,7 +29,8 @@ const read = async (url) => {
 };
 
 test('R-MVN-026 a moved version gets the checksum its publisher lists, and nothing else of the file changes', async () => {
-  const want = env.replace(/^MAVEN_SHA512=.*$/m, `MAVEN_SHA512=${sha512}`).replace(/^GRADLE_SHA256=.*$/m, `GRADLE_SHA256=${sha256}`);
+  const want = env.replace(/^MAVEN_SHA512=.*$/m, `MAVEN_SHA512=${sha512}`).replace(/^GRADLE_SHA256=.*$/m, `GRADLE_SHA256=${sha256}`)
+    .replace(/^E2E_MAVENCLIENTS_SBT_SHA256=.*$/m, `E2E_MAVENCLIENTS_SBT_SHA256=${sbt}`);
   assert.equal(await fill(env, read), want);
   assert.equal(await fill(want, read), want);
 });

@@ -24,6 +24,12 @@ export const checksumPins = [
     hex: 64,
     url: (v) => `https://services.gradle.org/distributions/gradle-${v}-bin.zip.sha256`,
   },
+  {
+    version: 'E2E_MAVENCLIENTS_SBT_VERSION',
+    sum: 'E2E_MAVENCLIENTS_SBT_SHA256',
+    hex: 64,
+    url: (v) => `https://github.com/sbt/sbt/releases/download/v${v}/sbt-${v}.tgz.sha256`,
+  },
 ];
 
 // fill returns the text of versions.env with each pin's checksum read through fetchText(url); it throws on a missing pin, a checksum

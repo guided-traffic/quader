@@ -144,11 +144,12 @@
 #                       database and the go command of go.mod on the host (no client pod); the default profile; go get through a virtual
 #                       repository over a local and a remote of the stub, verified through the virtual's checksum-database relay, and
 #                       what the go command prints on Quader's 401; CI: job e2e-go
-#   e2e.sh maven        the Maven acceptance tests (every TestR_MVN_026_...): the counting Maven repository test upstream and one client pod
-#                       (Maven and Gradle on a JDK 21 in the namespace quader-e2e-maven); the default profile; a local, a remote of the
-#                       stub and a virtual repository over both; mvn deploy through the virtual repository and a resolve with
-#                       --strict-checksums from both members, a snapshot deployed twice and resolved, a release deployed again with other
-#                       bytes and what Maven prints, gradle publish with its .module and a resolve of `1.+`; CI: job e2e-maven
+#   e2e.sh maven        the Maven acceptance tests (every TestR_MVN_026_... and TestR_MVN_031_...): the counting Maven repository test
+#                       upstream and one client pod (Maven, Gradle and sbt on a JDK 21 in the namespace quader-e2e-maven); the default
+#                       profile; a local, a remote of the stub and a virtual repository over both; mvn deploy through the virtual
+#                       repository and a resolve with --strict-checksums from both members, a snapshot deployed twice and resolved, a
+#                       release deployed again with other bytes and what Maven prints, gradle publish with its .module and a resolve of
+#                       `1.+`, sbt's snapshot published twice and resolved with an sbt plugin by its legacy name; CI: job e2e-maven
 #   e2e.sh maven-clients  the smoke test of the Maven client pod (each client is the release its pin names, the dev CA is the one Java
 #                       trusts, the edge answers); builds the image and starts the pod, which stays up
 #   e2e.sh maven-clients-down  removes the Maven client pod and its namespace
@@ -402,12 +403,12 @@ case "$set_name" in
   go) run='^TestR_GO_017_'; export QUADER_E2E_GOSTUB=1 ;;
   # <<< GO-10 go
   # >>> MVN-11 maven
-  # The Maven acceptance tests (formats/maven.md R-MVN-019, R-MVN-026, docs/developer/e2e.md#the-maven-tests): the counting Maven
-  # repository test upstream, one client pod (Maven and Gradle in the namespace quader-e2e-maven), the default profile. CI runs `maven` as
+  # The Maven acceptance tests (formats/maven.md R-MVN-019, R-MVN-026, R-MVN-031, docs/developer/e2e.md#the-maven-tests): the counting
+  # Maven repository test upstream, one client pod (Maven, Gradle and sbt in the namespace quader-e2e-maven), the default profile. CI runs `maven` as
   # the job e2e-maven.
   maven-clients) run='^TestR_MVN_026_MavenClients$'; MAVEN_CLIENTS=1 ;;
   maven-clients-down) MAVEN_CLIENTS=down ;;
-  maven) run='^TestR_MVN_026_'; MAVEN_CLIENTS=1; export QUADER_E2E_MAVENSTUB=1 ;;
+  maven) run='^TestR_MVN_0(26|31)_'; MAVEN_CLIENTS=1; export QUADER_E2E_MAVENSTUB=1 ;;
   # <<< MVN-11 maven
   # >>> RPM-12 rpm
   # The RPM acceptance tests (formats/rpm.md R-RPM-023, R-RPM-024, R-RPM-032, docs/developer/e2e.md#the-rpm-tests): the counting RPM tree
@@ -1282,11 +1283,11 @@ if [ "${QUADER_E2E_MAVENSTUB:-0}" = "1" ]; then
 fi
 
 # ── the Maven client pod ─────────────────────────────────────────────────────
-# The client pod of the Maven acceptance tests (formats/maven.md R-MVN-019, docs/developer/e2e.md#the-maven-client): Maven and Gradle of
-# their pinned releases on a JDK 21 in the namespace quader-e2e-maven (Pod Security level restricted, deploy/dev/maven-clients.yaml). Its
-# forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so `https://localhost:<edge port>/api/maven/...` is the
-# repository URL of the setup snippets and the certificate is verified for `localhost`; the dev CA is mounted from a ConfigMap and written
-# into the pod's truststore, never baked into the image. The tests run the clients through `kubectl -n quader-e2e-maven exec <pod> -- ...`.
+# The client pod of the Maven acceptance tests (formats/maven.md R-MVN-019, R-MVN-031, docs/developer/e2e.md#the-maven-client): Maven,
+# Gradle and sbt of their pinned releases on a JDK 21 in the namespace quader-e2e-maven (Pod Security level restricted,
+# deploy/dev/maven-clients.yaml). Its forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so
+# `https://localhost:<edge port>/api/maven/...` is the repository URL of the setup snippets and the certificate is verified for
+# `localhost`; the dev CA is mounted from a ConfigMap and written into the pod's truststore, never baked into the image. The tests run the clients through `kubectl -n quader-e2e-maven exec <pod> -- ...`.
 if [ "${MAVEN_CLIENTS:-}" = down ]; then named_clients_down maven; log "Maven client pod removed"; exit 0; fi
 if [ "${MAVEN_CLIENTS:-}" = 1 ]; then
   named_clients_up maven Maven jdk21

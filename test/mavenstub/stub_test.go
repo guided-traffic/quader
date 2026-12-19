@@ -82,8 +82,8 @@ func TestTheStubServesTheMaven2Layout(t *testing.T) {
 }
 
 // TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost: a stub of cmd/mavenstub's configuration serves the e2e corpus on its own host only (each file with its `.sha1`,
-// E2EDep's POM naming E2EParent's, E2ERange's document its three versions, each JAR a zip a client may open), and keeps the control API
-// behind the token and out of the counters. Milliseconds; files of under 1 KiB.
+// E2EDep's POM naming E2EParent's, E2ERange's document its three versions, each JAR a zip a client may open, E2EPlugin by its legacy names
+// alone), and keeps the control API behind the token and out of the counters. Milliseconds; files of under 1 KiB.
 func TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost(t *testing.T) {
 	const host = "mavenstub.e2e.svc"
 	ss, err := stubkit.NewSelfSigned("mavenstub", host, Host, "127.0.0.1")
@@ -144,6 +144,13 @@ func TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost(t *testing.T) {
 		!bytes.Equal(doc, Document(E2EGroup, E2ERange, "1.0", "1.2", "2.0")) {
 		t.Errorf("the range's document: %d %q", code, doc)
 	}
+	plugin := LegacyPluginPath(E2EGroup, E2EPlugin, "1.0", "jar")
+	if code, b := do(http.MethodGet, base+plugin, ""); code != http.StatusOK || !bytes.Equal(b, ZipJAR(E2EGroup+":"+E2EPlugin+":1.0")) {
+		t.Errorf("the sbt plugin's JAR by its legacy name: %d, %d bytes", code, len(b))
+	}
+	if code, _ := do(http.MethodGet, base+Path(E2EGroup, E2EPlugin+"_2.12_1.0", "1.0", "1.0", "pom"), ""); code != http.StatusNotFound {
+		t.Errorf("the sbt plugin's POM by its Maven-valid name: %d, want 404 (the stub holds the legacy names alone)", code)
+	}
 	if code, _ := do(http.MethodGet, "https://"+Host+"/"+jar, ""); code != http.StatusNotFound {
 		t.Errorf("the default host answered: %d", code)
 	}
@@ -152,9 +159,9 @@ func TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost(t *testing.T) {
 	}
 	code, body := do(http.MethodGet, base+"-/stub/counts", "Bearer control")
 	var n stubkit.Counts
-	if code != http.StatusOK || json.Unmarshal(body, &n) != nil || n.Total() != 6 || n.OfKind(KindFile, "") != 4 ||
+	if code != http.StatusOK || json.Unmarshal(body, &n) != nil || n.Total() != 8 || n.OfKind(KindFile, "") != 6 ||
 		n.OfKind(KindChecksum, "") != 1 || n.OfKind(KindDocument, "") != 1 || n.OnHost(Host) != 1 {
-		t.Errorf("the counters: %d %s, want three files and the default host's 404, a checksum file and a document, the control calls not counted", code, body)
+		t.Errorf("the counters: %d %s, want five files and the default host's 404, a checksum file and a document, the control calls not counted", code, body)
 	}
 	if code, _ := do(http.MethodPost, base+"-/stub/reset", "Bearer control"); code != http.StatusNoContent || s.Counts().Total() != 0 {
 		t.Errorf("the reset: %d, %d left", code, s.Counts().Total())

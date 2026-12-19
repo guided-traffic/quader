@@ -10,8 +10,8 @@ builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Ma
 sbt as a client of the format is specified on 2026-12-18 by the owner's order of that day ("sbt comes now", the Maven layout only, Ivy
 later): R-MVN-027 to R-MVN-031 and the changes they make to R-MVN-003, R-MVN-006, R-MVN-008 and R-MVN-019, each naming its package of
 [sbt-plan.md](../../projektplan/plans/sbt-plan.md) (`SBT-<n>`); their facts marked [V] were read at `8433f3b44` (2026-12-18). Built are
-the stamp of a base-version deploy (SBT-2, R-MVN-028), a remote's read of an sbt plugin's legacy names (SBT-1, R-MVN-029) and sbt's
-setup, guide and screens (SBT-3, SBT-4, R-MVN-030); sbt's case in the e2e set `maven` (SBT-5, R-MVN-031) is not built.
+the stamp of a base-version deploy (SBT-2, R-MVN-028), a remote's read of an sbt plugin's legacy names (SBT-1, R-MVN-029), sbt's
+setup, guide and screens (SBT-3, SBT-4, R-MVN-030) and sbt's case in the e2e set `maven` (SBT-5, R-MVN-031).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
 Maven 2 layout that Maven, the Maven Wrapper, Gradle and sbt read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
@@ -71,7 +71,8 @@ clients' documented behaviour and not run here, proven by the test the requireme
 the sources named above on 2026-12-18; [V-live] a request by hand to Maven Central or Docker Hub on 2026-12-18; [V-run] sbt 1.13.2 and
 2.1.3 in the images `sbtscala/scala-sbt:eclipse-temurin-21.0.13.1_2_1.13.2_3.3.9` and `sbtscala/scala-sbt:eclipse-temurin-21_2.x`, run
 offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (the layout and its `400` and `404`, the `401` with
-`realm="Quader"`, the computed documents and checksum files, a base-version name read as the newest build's file) and logged every request.
+`realm="Quader"`, the computed documents and checksum files, a base-version name read as the newest build's file) and logged every request;
+[V-e2e] sbt 1.13.2 against Quader in the set `maven` (R-MVN-031) on 2026-12-19, read from Quader's request log and the case's output.
 
 ## Client behaviour this page relies on
 
@@ -100,12 +101,15 @@ offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (t
 | sbt resolves through Coursier (sbt 1.13.2 through lm-coursier 2.1.16 over Coursier 2.1.27): a snapshot by its base-version POM first, `<v>/maven-metadata.xml` only when that fails; versions, a range and `latest.integration` from `<g>/<a>/maven-metadata.xml`, an HTML listing of the folder only when that fails; each file, then its `.sha1`; no `HEAD` before a `GET` | [V-doc], [V-run] sbt 1 and 2 asked the base-version POM and JAR and no document | R-MVN-008, R-MVN-027 |
 | Coursier sends credentials only after a `401` whose realm is the credential's (or to a credential without one), and only to the credential's host: every file is asked twice (254 `401` for 254 `200` in one sbt 1 build); a `404` is not asked again with credentials, and is remembered for the TTL | [V-doc] `DirectCredentials.autoMatches`, [V-run] a credential of realm `Wrong` failed `unauthorized: <url> (Quader)` | R-MVN-018, R-MVN-030, H-3416, H-4254 |
 | A snapshot and a document are changing: kept for `COURSIER_TTL` (24 h by default), then a `HEAD`; fetched again when the answer has no `Last-Modified` or a newer one | [V-doc] | R-MVN-027 |
+| Against Quader sbt 1.13.2's publish of a snapshot met one `401` and then twelve `201` (the POM, the JAR, the sources and the javadoc JAR, each with `.sha1` and `.md5`); its resolve asked the base-version POM and JAR, each after a `401`, and no document; Coursier asks a file's `.sha1` also after the file's `404` | [V-e2e] | R-MVN-028, R-MVN-031 |
+| Without the override sbt 1.13.2's build reads its own resolvers before the repositories file's entries: a resolver of the build that holds the snapshot's older bytes wins over Quader | [V-e2e] the case with the override's line removed | R-MVN-030, Q-MVN-60 |
 | Credentials are sbt's `credentials` setting alone: those of `build.sbt` do not reach the meta-build (`project/`), whose resolve then fails `unauthorized: … (Quader)`; a `global.sbt` (`~/.sbt/1.0/` for sbt 1, `~/.config/sbt/2/` for sbt 2) reaches both; Coursier's `credentials.properties` and `COURSIER_CREDENTIALS` are not read, as lm-coursier replaces Coursier's credentials | [V-doc], [V-run] | R-MVN-030, Q-MVN-59 |
 | The launchers of sbt 1 and 2 read `~/.sbt/repositories` and `-Dsbt.override.build.repos=true`; the runner script reads options from `~/.config/sbt/sbtopts`, a project's `.sbtopts` and `SBT_OPTS`; with the override sbt reads the file's repositories alone, for itself, its plugins and every build | [V-doc] the images' runner and boot properties, [V-run] sbt 1 | R-MVN-030, Q-MVN-60 |
 | sbt plugins: sbt 1.13.2 publishes the Maven-valid names `<a>_2.12_1.0-<v>.*` by default and the legacy `<a>-<v>.*` in the folder `<a>_2.12_1.0/<v>/` only with `sbtPluginPublishLegacyMavenStyle := true`; Coursier asks the valid name, then the legacy one; sbt 2's plugins are Maven-valid and its one default plugin repository is Maven Central; sbt 1's meta-build adds the Ivy repositories `sbt-plugin-releases` and `typesafe-ivy-releases` unless the override is on | [V-doc], [V-run] the legacy name resolved after the valid name's `404` | R-MVN-029, Q-MVN-58, H-4252 |
 | Maven Central holds sbt-assembly 2.3.1 (`com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/`) under legacy names only, 2.5.0 under valid names; sbt-scalafmt 2.6.2 under valid names | [V-live] | R-MVN-029 |
 | A Scala library's artifact ID carries its Scala version (`lib_2.13`, `lib_3`, sbt's `%%`); to the layout it is a plain artifact ID | [V-run] `lib_3` | R-MVN-027 |
 | Current releases: sbt 1.13.2 and 2.1.3 (`org/scala-sbt/sbt/maven-metadata.xml`); `sbtscala/scala-sbt` with sbt 1.13.2 is 982 MB, about 533 MB compressed in Docker Hub's listing, with `~/.sbt/boot` of 76 MB and Coursier's cache of 99 MB | [V-live], [V-run] | R-MVN-031 |
+| sbt's release archive `sbt-<v>.tgz` on GitHub (46 MB, its SHA-256 in `sbt-<v>.tgz.sha256` beside it) holds the runner script `bin/sbt`, which reads `~/.config/sbt/sbtopts`, and `bin/sbt-launch.jar`, the bytes of Maven Central's `org.scala-sbt:sbt-launch` (SHA-256 equal for 1.13.2); Maven Central publishes `.sha1` and `.md5` for the launcher, no `.sha256` | [V-live] 2026-12-19 | Q-MVN-62 |
 
 ## The format
 
@@ -997,11 +1001,10 @@ flowchart TB
 ### R-MVN-027 · sbt, a client of the format
 Priority: **P2** · Covers: PKG-JVM-012
 
-Status: **Partly built**: sbt 1's publish of a snapshot by its base-version names is stamped (SBT-2, R-MVN-028), its requests as
-logged replayed in integration `mavenlocal`, a remote's read of an sbt plugin's legacy names is built (SBT-1, R-MVN-029), and its setup and
-guide are built (SBT-3, SBT-4, R-MVN-030); the rest is not built (SBT-5). A resolve of sbt 1 and 2 and a publish of
-sbt 2 work against a stand-in that answers as R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run]; Quader itself has not been run
-with sbt.
+Status: **Built** (SBT-1 to SBT-5): sbt 1's publish of a snapshot by its base-version names is stamped (R-MVN-028), a
+remote reads an sbt plugin's legacy names (R-MVN-029), the setup and the guide name sbt (R-MVN-030), and sbt 1.13.2 publishes and resolves
+through Quader in the e2e set `maven` (`TestR_MVN_031_Sbt`, R-MVN-031). sbt 2's resolve and publish ran against a stand-in that answers as
+R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run], not against Quader (Q-MVN-61).
 
 - **Versions.** sbt 1.13 and 2.1 (the current 1.13.2 and 2.1.3) read and publish through `<repo>`, one URL for releases and snapshots, in
   every class. There is no format `sbt`, no layout to choose and no setting of its own.
@@ -1018,10 +1021,10 @@ with sbt.
 - **Plugins.** `addSbtPlugin` resolves through the same URL: a plugin's Maven-valid names (`sbt-x_2.12_1.0-<v>.pom`) are ordinary files,
   and a remote also fetches the older names Coursier asks after them (R-MVN-029). sbt 2's one default plugin repository is Maven Central,
   which a remote of the preset `maven-central` serves. sbt 1's Ivy plugin repositories are not served (H-3413, H-4252).
-- **sbt itself.** With the repositories file and its override, the launcher reads sbt and Scala from `<repo>` too [V-doc the launcher's
-  boot properties; not run with an empty boot folder, I]: a remote or a virtual over `maven-central` serves `org.scala-sbt:sbt` and every
-  dependency; the file replaces the launcher's defaults (Maven Central and the Ivy repositories at `repo.scala-sbt.org` and
-  `repo.typesafe.com`).
+- **sbt itself.** With the repositories file and its override, the launcher reads sbt and Scala from the file's repositories too: a
+  remote or a virtual over `maven-central` serves `org.scala-sbt:sbt` and every dependency; the file replaces the launcher's defaults
+  (Maven Central and the Ivy repositories at `repo.scala-sbt.org` and `repo.typesafe.com`). [V-e2e: the case boots sbt 1.13.2 with an
+  empty boot folder from the file's first Maven repository, the image's; not through a remote of Maven Central, which the set has not.]
 - **Credentials.** Basic with any user name and the token as the password, as R-MVN-018: Coursier sends them after the `401` whose realm
   is `Quader`, Ivy on the first `PUT` after the `401`, sbt 2 at once.
 
@@ -1161,12 +1164,17 @@ name `quader` and the token's variable filled in:
 ### R-MVN-031 · sbt's tests and what they cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built**: SBT-2's rows, unit `TestR_MVN_028_*` (under 10 ms together) and the integration case R-MVN-028 of `mavenlocal`
+Status: **Built** (SBT-1 to SBT-5): SBT-2's rows, unit `TestR_MVN_028_*` (under 10 ms together) and the integration case R-MVN-028 of `mavenlocal`
 (0.9 to 2.6 s measured, about 50 requests of files below 1.1 KiB); SBT-3's rows, unit `TestR_API_030_APackagesHeadAndLeafAreWrittenApart`
 and the kit's cases of check 8 (strings, under 0.1 s); SBT-1's rows, unit `TestR_MVN_029_*` (under 10 ms together) and the integration
 case R-MVN-029 of `mavenremote` (0.27 s measured, seven requests of a POM and a JAR of bytes); SBT-4's rows, the three unit tests of
 R-MVN-030 (the snippets as strings, the two shell snippets run twice in `sh`, 0.1 s measured together), kit check 8 over sbt's templates
-and guide, web unit `clients.spec.ts` and two renders. Not built: the rows of SBT-5.
+and guide, web unit `clients.spec.ts` and two renders; SBT-5's rows: e2e `TestR_MVN_031_Sbt` ([maven_sbt_test.go](../../../test/e2e/maven_sbt_test.go))
+and sbt in the client image ([Dockerfile](../../../test/e2e/mavenclients/Dockerfile), [sbt-repository.sh](../../../test/e2e/mavenclients/sbt-repository.sh)),
+`TestR_MVN_026_MavenClients` comparing the runner's version with `E2E_MAVENCLIENTS_SBT_VERSION`, the stub's sbt plugin by its legacy names
+(`E2EPlugin` of [corpus.go](../../../test/mavenstub/corpus.go)) [measured 2026-12-19, see the table]. Each step of the case failed first: a
+second publish of the first's bytes (builds of one SHA-256, the run printed build 1) and the override's line removed from `sbtopts` (the
+build's own resolver gave build 1, Coursier's cache held no JAR from Quader).
 
 Each behaviour once, at the cheapest tier; sbt adds a case to the set `maven` and no leg
 ([Q-MVN-61](#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image)):
@@ -1176,8 +1184,8 @@ Each behaviour once, at the cheapest tier; sbt adds a case to the set `maven` an
 | Unit | the legacy plugin name's parse and its refusal on a `PUT` (SBT-1); the open build, a new build's number and stamp, another principal, a client-stamped build, a copied build and the checksum's file on the format's twin (SBT-2); the placeholders and kit check 8 (SBT-3); the snippets of every class (SBT-4) | strings, POMs and JARs of bytes | under 1 s together |
 | Integration `mavenlocal` | sbt 1.13.2's publish as it was logged (the `401` first, the POM, the JARs, each with `.sha1` and `.md5`) replayed twice: two builds, the document names the second, a base-version read answers it; a Maven deploy after them is build 3; a second principal's file opens its own build; a checksum without its file; two deploys of one name at once (SBT-2) | about 30 files under 1 KiB | about 2 s |
 | Integration `mavenremote` | a plugin under its legacy name through the counting stub: fetched once, checked against its `.sha1`, the valid name `404`; a local's `PUT` of it `400` (SBT-1) | one POM and one JAR of bytes | under 1 s |
-| e2e, set `maven`, `TestR_MVN_031_Sbt` | sbt 1.13.2 publishes a snapshot twice, the second with other bytes, through a virtual to its local deploy target; a second project resolves it with the repositories file (the image's read-only repository of sbt and Scala, then Quader), the override and the credentials file, and gets the second build (SBT-5) | two projects of one class each; under 10 KB on the wire | the case about 45 s, the step about 50 s longer, the image's load about 8 s longer |
-| Client image | sbt 1.13.2's launcher (4.8 MB from Maven Central, checked against its pinned SHA-256) in `quader-e2e-mavenclients`, with the boot folder and the artifacts sbt and Scala 2.12 need, fetched at build time into a read-only repository the case names before Quader | about 150 MB more than today's 674 MB [I: the sbt image's 76 MB boot folder and its 99 MB cache without Scala 3's 22 MB] | built only when the key of the set `maven` changes |
+| e2e, set `maven`, `TestR_MVN_031_Sbt` | sbt 1.13.2 publishes a snapshot twice, the second with other bytes, through a virtual to its local deploy target: builds 1 and 2; a second project, whose own resolver holds build 1, resolves it with the repositories file (the image's read-only repository of sbt and Scala, then Quader), the override and the credentials file, runs build 2, and its meta-build gets the stub's sbt plugin by its legacy names through the remote member (SBT-5) | two projects of one class each; per publish a POM, a JAR, a sources and an empty javadoc JAR of 3.1 KB together with their `.sha1` and `.md5` (Scaladoc is left out: its files would make the javadoc JAR 1.1 MB); the plugin's POM and JAR of about 750 bytes; about 12 KB of bodies on the wire | the case 48.0 to 63.2 s in four green runs (the first publish about 20 s: sbt boots from the image's repository and compiles the compiler bridge; the second about 8 s; the second project 10 to 18 s); the set's go test 85.6 to 118.3 s, the step 127 to 171 s on a running cluster and 207 s with the client image rebuilt and loaded, on a machine under a load of 20 to 35 [measured 2026-12-19] |
+| Client image | sbt 1.13.2's release archive from GitHub (checked against its pinned SHA-256, Q-MVN-62): the runner script and the launcher in `quader-e2e-mavenclients`, with what sbt, Scala 2.12 and the compiler bridge need, fetched at the build into `/opt/sbt/repository`, read-only, which the case names before Quader | 738 MB, 446 MB as `docker save` through `gzip -1`, against 674 and 387 MB before: the repository 59.1 MB, the runner and the launcher 4.9 MB; its two layers built in 48 s [measured 2026-12-19] | built only when the key of the set `maven` changes |
 
 sbt 2 has no case: its publish is Maven's deploy and its resolve is Coursier's as in sbt 1, and its caches would add about 390 MB to the
 image [V-run: the volume after one build of two Scala 3 projects]; its snippets are the same and were run against the stand-in
@@ -2138,7 +2146,25 @@ until the owner objects.
 | (d) (a) with sbt 2 besides | Both majors tested | About 390 MB more image [V-run]; sbt 2's publish is Maven's deploy, which the set runs already |
 
 **Choice:** (a). The client's tested major is `1`; sbt 2's snippets are the same and ran against the stand-in [V-run]. **Applied in the
-spec:** R-MVN-030, R-MVN-031.
+spec:** R-MVN-030, R-MVN-031. Refined on 2026-12-19 by
+[Q-MVN-62](#q-mvn-62--sbt-enters-the-client-image-as-its-release-archive-its-version-read-from-maven-centrals-sbt-launch): sbt comes as its
+release's archive, not the launcher alone; its repository is 59 MB, not the estimated 150 MB.
+
+### Q-MVN-62 · sbt enters the client image as its release archive, its version read from Maven Central's sbt-launch
+
+Status: **Decided by the development agent** on 2026-12-19 in building SBT-5 — selected from the options below; it stands until the owner
+objects.
+
+The setup writes the override into `~/.config/sbt/sbtopts` (Q-MVN-60), which only sbt's runner script reads; the launcher alone reads no
+options file. Maven Central publishes the launcher with `.sha1` and `.md5`, no SHA-256 [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The release's archive `sbt-<v>.tgz` from GitHub, checked against the SHA-256 published beside it; the runner, the launcher and `conf/` kept, the native clients left out; the version pinned by Renovate's datasource `maven` on `org.scala-sbt:sbt-launch`, held on major 1 (chosen) | The case runs `sbt` as a user installs it, so the override's snippet is tested; the publisher's SHA-256, filled by `fill-checksums.mjs` as Maven's and Gradle's; the launcher's bytes are Maven Central's [V-live] | 46 MB fetched at the image's build for 5 MB kept |
+| (b) The launcher alone from Maven Central, run with `java -jar` | 4.8 MB fetched | The override's snippet is not read: the case would pass the option itself and test less than the setup gives; no publisher's SHA-256 to pin |
+| (c) The launcher from Maven Central and the runner script from sbt's repository at the release's tag | Both of (a)'s files without the archive | Two fetches and a second checksum pin of a file nobody publishes a checksum for |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-031.
 
 ## What this does not cover
 

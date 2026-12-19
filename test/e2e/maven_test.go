@@ -3,7 +3,7 @@
 package e2e
 
 // The Maven acceptance tests (formats/maven.md R-MVN-019, R-MVN-026, Q-MVN-23): Maven and Gradle of their pinned releases in one client pod
-// (test/e2e/mavenclients, deploy/dev/maven-clients.yaml) against a local repository, a remote repository of the counting Maven repository
+// (test/e2e/mavenclients, deploy/dev/maven-clients.yaml; sbt, the pod's third client, has its case in maven_sbt_test.go) against a local repository, a remote repository of the counting Maven repository
 // test upstream (test/mavenstub, deploy/dev/mavenstub.yaml) and a virtual repository over both whose deploy target is the local one. Each
 // case is one thing a client does that no cheaper tier shows, in a home of the case's own with the client's configuration in the form the
 // setup gives (R-MVN-020): a settings.xml whose server and mirror `central` (of `*`) are the virtual repository with the token of
@@ -482,7 +482,7 @@ var mvStamp = regexp.MustCompile(`^[0-9]{8}\.[0-9]{6}$`)
 // TestR_MVN_026_MavenClients is the smoke test of the client pod (`deploy/dev/e2e.sh maven-clients`): each client is the release its pin
 // names, Java trusts the dev CA and nothing else, and the pod reaches the edge's port with the edge's certificate verified.
 //
-// e2e, set maven: four `kubectl exec` of one to three seconds each (JVM starts), no data.
+// e2e, set maven: five `kubectl exec` of under a second to three seconds each (JVM starts), no data.
 func TestR_MVN_026_MavenClients(t *testing.T) {
 	home := mvHome(t, map[string][]byte{"Probe.java": []byte(`import java.net.URI;
 import java.net.http.HttpClient;
@@ -496,10 +496,12 @@ class Probe {
     }
 }
 `)})
-	t.Run("R-MVN-026 Maven and Gradle are the releases their pins name", func(t *testing.T) {
+	t.Run("R-MVN-026 R-MVN-031 Maven, Gradle and sbt are the releases their pins name", func(t *testing.T) {
 		for _, c := range []struct{ cmd, pin, want string }{
 			{"mvn --version", "MAVEN_VERSION", `(?m)^Apache Maven %s `},
 			{"gradle --version", "GRADLE_VERSION", `(?m)^Gradle %s$`},
+			// the runner script's version, which is the release's; it starts no JVM (sbt's own version is the case's, TestR_MVN_031_Sbt)
+			{"sbt --script-version", "E2E_MAVENCLIENTS_SBT_VERSION", `(?m)^%s$`},
 		} {
 			out := mvMust(t, home, c.cmd)
 			if want := regexp.MustCompile(fmt.Sprintf(c.want, regexp.QuoteMeta(nugetPinned(t, c.pin)))); !want.MatchString(out) {

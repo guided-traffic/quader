@@ -1,8 +1,9 @@
-# The client pod of the Maven e2e set (formats/maven.md R-MVN-019, R-MVN-026, Q-MVN-23, docs/developer/e2e.md#the-maven-client): one Pod
-# of one image with Maven and Gradle on a JDK 21, and a forwarder that carries 127.0.0.1:<edge port> of the pod to the in-cluster edge, so
-# that `https://localhost:<edge port>/api/maven/...`, the repository URL the setup snippets name, works unchanged and the edge's certificate
-# is verified for `localhost`. Java reads no CA file: the entrypoint writes the dev CA into a PKCS #12 truststore, which JAVA_TOOL_OPTIONS
-# names for every JVM the pod starts (Maven, the Gradle client and its daemon), so they trust the dev CA and nothing else.
+# The client pod of the Maven e2e set (formats/maven.md R-MVN-019, R-MVN-026, R-MVN-031, Q-MVN-23, docs/developer/e2e.md#the-maven-client):
+# one Pod of one image with Maven, Gradle and sbt on a JDK 21, and a forwarder that carries 127.0.0.1:<edge port> of the pod to the
+# in-cluster edge, so that `https://localhost:<edge port>/api/maven/...`, the repository URL the setup snippets name, works unchanged and
+# the edge's certificate is verified for `localhost`. Java reads no CA file: the entrypoint writes the dev CA into a PKCS #12 truststore,
+# which JAVA_TOOL_OPTIONS names for every JVM the pod starts (Maven, the Gradle client and its daemon, sbt), so they trust the dev CA and
+# nothing else.
 #
 # The image runs as an unprivileged user, so the pod meets the Pod Security level `restricted`; it lives in a namespace of its own, like the
 # other client pods. Nothing else runs there, no ServiceAccount token is mounted, and the pod carries no credential: the tests hand each

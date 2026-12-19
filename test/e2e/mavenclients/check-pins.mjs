@@ -1,10 +1,11 @@
-// Checks the pins of the Maven client image (formats/maven.md R-MVN-019, R-MVN-026, Q-MVN-23) for `make versions-check`:
+// Checks the pins of the Maven client image (formats/maven.md R-MVN-019, R-MVN-026, R-MVN-031, Q-MVN-23, Q-MVN-62) for `make versions-check`:
 //   node test/e2e/mavenclients/check-pins.mjs
 // It reads tools/versions.env itself, the file the Makefile includes.
 // 1. E2E_MAVENCLIENTS_IMAGE is docker.io/library/eclipse-temurin:21-jdk-<variant>@sha256:<digest>, the JDK the set names.
-// 2. MAVEN_VERSION, GRADLE_VERSION and the two plugin pins are releases <n>.<n>[.<n>], each with its `# renovate:` line directly above
-//    it; MAVEN_SHA512 and GRADLE_SHA256 are a SHA-512 and a SHA-256 in lowercase hex directly below their version, so that the pull
-//    request that moves a version shows the checksum beside it.
+// 2. MAVEN_VERSION, GRADLE_VERSION, E2E_MAVENCLIENTS_SBT_VERSION and the two plugin pins are releases <n>.<n>[.<n>], each with its
+//    `# renovate:` line directly above it, sbt's of major 1 (the client's tested major, R-MVN-030); MAVEN_SHA512, GRADLE_SHA256 and
+//    E2E_MAVENCLIENTS_SBT_SHA256 are a SHA-512 and two SHA-256 in lowercase hex directly below their version, so that the pull request
+//    that moves a version shows the checksum beside it.
 // 3. The Dockerfile takes its base and every pin as build arguments without a default and has no literal pin of its own; build.sh passes
 //    every pin.
 import { readFileSync } from 'node:fs';
@@ -27,6 +28,7 @@ if (!/^docker\.io\/library\/eclipse-temurin:21-jdk-[a-z0-9-]+@sha256:[0-9a-f]{64
 const versions = [
   ['MAVEN_VERSION', '# renovate: datasource=maven depName=org.apache.maven:apache-maven', 'MAVEN_SHA512', 128],
   ['GRADLE_VERSION', '# renovate: datasource=gradle-version depName=gradle', 'GRADLE_SHA256', 64],
+  ['E2E_MAVENCLIENTS_SBT_VERSION', '# renovate: datasource=maven depName=org.scala-sbt:sbt-launch', 'E2E_MAVENCLIENTS_SBT_SHA256', 64],
   ['E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION', '# renovate: datasource=maven depName=org.apache.maven.plugins:maven-deploy-plugin'],
   ['E2E_MAVENCLIENTS_DEPENDENCY_PLUGIN_VERSION', '# renovate: datasource=maven depName=org.apache.maven.plugins:maven-dependency-plugin'],
 ];
@@ -38,12 +40,16 @@ for (const [name, renovate, sum, hex] of versions) {
   if (sum && !new RegExp(`^[0-9a-f]{${hex}}$`).test(pins[sum] ?? '')) problems.push(`${sum} '${pins[sum]}' is not ${hex} lowercase hex digits`);
 }
 
+if (!/^1\./.test(pins.E2E_MAVENCLIENTS_SBT_VERSION ?? '')) problems.push(`E2E_MAVENCLIENTS_SBT_VERSION '${pins.E2E_MAVENCLIENTS_SBT_VERSION}' is not of sbt 1`);
+
 const args = {
   BASE_IMAGE: image,
   MAVEN_VERSION: 'MAVEN_VERSION',
   MAVEN_SHA512: 'MAVEN_SHA512',
   GRADLE_VERSION: 'GRADLE_VERSION',
   GRADLE_SHA256: 'GRADLE_SHA256',
+  SBT_VERSION: 'E2E_MAVENCLIENTS_SBT_VERSION',
+  SBT_SHA256: 'E2E_MAVENCLIENTS_SBT_SHA256',
   DEPLOY_PLUGIN_VERSION: 'E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION',
   DEPENDENCY_PLUGIN_VERSION: 'E2E_MAVENCLIENTS_DEPENDENCY_PLUGIN_VERSION',
 };

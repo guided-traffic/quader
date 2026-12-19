@@ -127,8 +127,8 @@ case "$set_name" in
   maven)
     dir=test/e2e/mavenclients
     images=("quader-e2e-mavenclients-jdk21:$tag")
-    pins=(E2E_MAVENCLIENTS_IMAGE MAVEN_VERSION MAVEN_SHA512 GRADLE_VERSION GRADLE_SHA256 E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION
-      E2E_MAVENCLIENTS_DEPENDENCY_PLUGIN_VERSION)
+    pins=(E2E_MAVENCLIENTS_IMAGE MAVEN_VERSION MAVEN_SHA512 GRADLE_VERSION GRADLE_SHA256 E2E_MAVENCLIENTS_SBT_VERSION
+      E2E_MAVENCLIENTS_SBT_SHA256 E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION E2E_MAVENCLIENTS_DEPENDENCY_PLUGIN_VERSION)
     scripts=(.github/scripts/fetch.sh)
     build() { "$repo_root/test/e2e/mavenclients/build.sh" quader-e2e-mavenclients-; } ;;
   rpm)

@@ -90,7 +90,7 @@ func PutLegacyPlugin(s *Server, group, name, v string) {
 
 // ── the artifacts of the e2e set maven (cmd/mavenstub) ──────────────────────
 
-// The e2e set's three artifacts, in the group E2EGroup: what a real client resolves through a remote of the stub.
+// The e2e set's four artifacts, in the group E2EGroup: what a real client resolves through a remote of the stub.
 const (
 	E2EGroup = "org.stub"
 	// E2EParent 1.0 is a POM of packaging pom, the parent of E2EDep's.
@@ -99,6 +99,9 @@ const (
 	E2EDep = "dep"
 	// E2ERange has the versions of E2ERangeVersions, a POM and a JAR each, and the artifact's document: `1.+` is 1.2.
 	E2ERange = "range"
+	// E2EPlugin 1.0 is an sbt 1 plugin under its legacy names alone (LegacyPluginPath, formats/maven.md R-MVN-029): a POM and a JAR that
+	// sbt puts on its build's classpath and that holds no plugin.
+	E2EPlugin = "sbt-stub"
 )
 
 // E2ERangeVersions are E2ERange's versions in Maven's order.
@@ -155,4 +158,6 @@ func SetE2ECorpus(s *Server) {
 		s.Put(Path(g, E2ERange, v, v, "jar"), ZipJAR(g+":"+E2ERange+":"+v))
 	}
 	s.PutRaw(DocumentPath(g, E2ERange, ""), Document(g, E2ERange, E2ERangeVersions...))
+	s.Put(LegacyPluginPath(g, E2EPlugin, "1.0", "pom"), POM(g, E2EPlugin, "1.0"))
+	s.Put(LegacyPluginPath(g, E2EPlugin, "1.0", "jar"), ZipJAR(g+":"+E2EPlugin+":1.0"))
 }

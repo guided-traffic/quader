@@ -2212,7 +2212,7 @@ jobs:
   # >>> MVN-11 format-maven
   # The Maven set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (168 minutes,
   # against 169 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-helm, whatever its result. Its minutes in nightlyMinutes are
-  # measured in the nightly 49350391071.
+  # measured in the nightly 49350391071, and a minute more for sbt's case (SBT-5) until a nightly measures them again.
   format-maven:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-helm]

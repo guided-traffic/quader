@@ -440,7 +440,7 @@
       "automerge": false
     },
     {
-      "description": "Maven and the two Maven plugins of the Maven e2e set's client image (MAVEN_VERSION, E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION and _DEPENDENCY_PLUGIN_VERSION in tools/versions.env, R-MVN-026), read in Maven's version order, move with Gradle (the rule below) in one pull request that waits for review: the post-upgrade task hack/pins/fill-checksums.mjs writes the publisher's checksum of a new Maven or Gradle (MAVEN_SHA512, GRADLE_SHA256) into the same pull request, which the image build checks the archive against (the command is allowed by RENOVATE_ALLOWED_COMMANDS of .github/workflows/renovate.yml)",
+      "description": "Maven and the two Maven plugins of the Maven e2e set's client image (MAVEN_VERSION, E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION and _DEPENDENCY_PLUGIN_VERSION in tools/versions.env, R-MVN-026), read in Maven's version order, move with Gradle and sbt (the rules below) in one pull request that waits for review: the post-upgrade task hack/pins/fill-checksums.mjs writes the publisher's checksum of a new Maven, Gradle or sbt (MAVEN_SHA512, GRADLE_SHA256, E2E_MAVENCLIENTS_SBT_SHA256) into the same pull request, which the image build checks the archive against (the command is allowed by RENOVATE_ALLOWED_COMMANDS of .github/workflows/renovate.yml)",
       "matchFileNames": [
         "tools/versions.env"
       ],
@@ -487,6 +487,32 @@
         "executionMode": "branch"
       },
       "versioning": "gradle",
+      "groupName": "Maven clients",
+      "groupSlug": "maven-clients",
+      "automerge": false
+    },
+    {
+      "description": "sbt of the Maven e2e set's client image (E2E_MAVENCLIENTS_SBT_VERSION in tools/versions.env, R-MVN-031, Q-MVN-62), read from Maven Central's sbt-launch in Maven's version order and held on major 1, the tested major of the client sbt (R-MVN-030), in the pull request of the Maven clients, whose post-upgrade task fills E2E_MAVENCLIENTS_SBT_SHA256 from the release's archive",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchDepNames": [
+        "org.scala-sbt:sbt-launch"
+      ],
+      "allowedVersions": "/^1\\./",
+      "postUpgradeTasks": {
+        "commands": [
+          "node hack/pins/fill-checksums.mjs"
+        ],
+        "fileFilters": [
+          "tools/versions.env"
+        ],
+        "executionMode": "branch"
+      },
+      "versioning": "maven",
       "groupName": "Maven clients",
       "groupSlug": "maven-clients",
       "automerge": false

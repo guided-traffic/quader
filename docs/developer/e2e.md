@@ -5206,8 +5206,9 @@ leg loads no clients image and does not hold Semantic Release back.
 
 ## The Maven tests
 
-The Maven format ([R-MVN-019](../spec/formats/maven.md#r-mvn-019--gradle), [R-MVN-026](../spec/formats/maven.md#r-mvn-026--tests-and-what-they-cost))
-has a set of its own, `maven`, with Maven and Gradle in one client pod. One installation holds `maven-local`, `maven-remote` (a remote of
+The Maven format ([R-MVN-019](../spec/formats/maven.md#r-mvn-019--gradle), [R-MVN-026](../spec/formats/maven.md#r-mvn-026--tests-and-what-they-cost),
+[R-MVN-031](../spec/formats/maven.md#r-mvn-031--sbts-tests-and-what-they-cost)) has a set of its own, `maven`, with Maven, Gradle and sbt in
+one client pod. One installation holds `maven-local`, `maven-remote` (a remote of
 the counting Maven repository test upstream [test/mavenstub](../../test/mavenstub)) and `maven-all`, a virtual one over both whose deploy
 target is the local one; a service account reads and deploys on `maven-*`, and its token is every client's password. The repositories are
 private, so an anonymous request is answered `401` with the Basic challenge.
@@ -5215,19 +5216,22 @@ private, so an anonymous request is answered `401` with the Basic challenge.
 `deploy/dev/e2e.sh` (marker `MVN-11 maven`, switch `QUADER_E2E_MAVENSTUB=1` of the set) builds the stub (`make maven-stub-image`), loads it
 into kind and starts it from [deploy/dev/mavenstub.yaml](../../deploy/dev/mavenstub.yaml) on `mavenstub.<ns>.svc`, 443, with a certificate
 of the dev CA. It serves the corpus of `SetE2ECorpus` ([corpus.go](../../test/mavenstub/corpus.go)): `org.stub:parent:1.0`, a POM;
-`org.stub:dep:1.0`, whose POM names that parent; `org.stub:range` 1.0, 1.2 and 2.0 with the artifact's document; each JAR a zip of a few
-hundred bytes built in code. It counts every request, and its control API below `/-/stub/` reads and zeroes the counters behind the token of
-the Secret `quader-mavenstub`. Nothing of the set reaches Maven Central or the Gradle plugin portal: the two Maven plugins the cases run come
-from the image's read-only repository, the tail of Maven's chained local repository, and `java-library` and `maven-publish` ship with Gradle.
+`org.stub:dep:1.0`, whose POM names that parent; `org.stub:range` 1.0, 1.2 and 2.0 with the artifact's document; the sbt plugin
+`org.stub:sbt-stub` 1.0 by its legacy names alone; each JAR a zip of a few hundred bytes built in code. It counts every request, and its
+control API below `/-/stub/` reads and zeroes the counters behind the token of the Secret `quader-mavenstub`. Nothing of the set reaches Maven
+Central or the Gradle plugin portal: the two Maven plugins come from the image's `/opt/m2/repository`, the tail of Maven's chained local
+repository; `java-library` and `maven-publish` ship with Gradle; sbt, Scala 2.12 and the compiler bridge come from the image's
+`/opt/sbt/repository`, which the sbt case names in its repositories file before Quader.
 
 ```mermaid
 flowchart LR
-  C["mvn, gradle<br/>(pod quader-e2e-maven-jdk21)"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  C["mvn, gradle, sbt<br/>(pod quader-e2e-maven-jdk21)"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
   E --> V["maven-all (virtual)"]
   V -- "member, deploy target" --> L["maven-local"]
   V -- "member" --> R["maven-remote"]
   R -- "POMs, JARs, .sha1, documents" --> S["mavenstub"]
   C -. "the two plugins" .-> T["/opt/m2/repository<br/>(image, read-only)"]
+  C -. "sbt, Scala, the compiler bridge" .-> U["/opt/sbt/repository<br/>(image, read-only)"]
 ```
 
 What Quader served is read from `quader_http_requests_total` of every serving replica, by the format's route (`maven.file.get`,
@@ -5236,7 +5240,7 @@ items API (the SHA-256 and the service account as its creator); what a client wr
 its own with Maven's `settings.xml` in the form of the setup ([R-MVN-020](../spec/formats/maven.md#r-mvn-020--clients-setup-and-guide)): a
 server and a mirror `central` of `*` on the virtual repository, the token from `${env.QUADER_TOKEN}`, and a profile that names `central`
 with snapshots on, without which Maven asks for no snapshot behind a mirror. Gradle's builds are Groovy, run with `--no-daemon`, and read
-the token from the environment. The token lives in a file of the home; no command line carries it. The set stays in the default profile.
+the token from the environment. sbt's case runs the sbt snippets of the virtual repository's setup as the API answers them. The token lives in a file of the home; no command line carries it. The set stays in the default profile.
 
 ### The Maven client
 
@@ -5245,10 +5249,11 @@ the token from the environment. The token lives in a file of the home; no comman
 | `E2E_MAVENCLIENTS_IMAGE` | Eclipse Temurin's JDK 21 on Ubuntu 24.04 (`eclipse-temurin:21-jdk-noble`), by digest |
 | `MAVEN_VERSION`, `MAVEN_SHA512` | Maven 3.10.3 and the SHA-512 Maven Central publishes for its archive |
 | `GRADLE_VERSION`, `GRADLE_SHA256` | Gradle 9.9.4 and the SHA-256 services.gradle.org publishes for its archive |
+| `E2E_MAVENCLIENTS_SBT_VERSION`, `E2E_MAVENCLIENTS_SBT_SHA256` | sbt 1.13.2 (Renovate reads Maven Central's `org.scala-sbt:sbt-launch` and holds major 1) and the SHA-256 GitHub publishes beside its release archive `sbt-<v>.tgz` ([Q-MVN-62](../spec/formats/maven.md#q-mvn-62--sbt-enters-the-client-image-as-its-release-archive-its-version-read-from-maven-centrals-sbt-launch)) |
 | `E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION`, `E2E_MAVENCLIENTS_DEPENDENCY_PLUGIN_VERSION` | maven-deploy-plugin 3.2.0 and maven-dependency-plugin 3.11.0, the two goals the cases run by their full coordinates |
 
-The newest releases on 2026-12-13, each checksum compared with its publisher's. Renovate moves the versions as Maven and Gradle versions in
-one pull request that waits for review (group "Maven clients" of `renovate.json`) and the base by its digest. Its post-upgrade task
+The newest releases on 2026-12-13 (sbt's on 2026-12-19), each checksum compared with its publisher's. Renovate moves the versions in one
+pull request that waits for review (group "Maven clients" of `renovate.json`) and the base by its digest. Its post-upgrade task
 [fill-checksums.mjs](../../hack/pins/fill-checksums.mjs) writes the publisher's checksum of each moved version into the same pull request
 (allowed by `RENOVATE_ALLOWED_COMMANDS` of [renovate.yml](../../.github/workflows/renovate.yml); `make pins-test` runs its unit tests); a hand
 edit of a version runs the same command, and the image build fails on a stale checksum. `make versions-check` runs [check-pins.mjs](../../test/e2e/mavenclients/check-pins.mjs) (the forms of the pins, the Renovate
@@ -5257,7 +5262,7 @@ compares each client's version with its pin.
 
 | Part | What it is |
 |---|---|
-| image | `make maven-clients-image` runs [build.sh](../../test/e2e/mavenclients/build.sh): the forwarder of the npm clients for `linux/<arch>`, then the [Dockerfile](../../test/e2e/mavenclients/Dockerfile): Maven's and Gradle's archives through `fetch.sh`, each checked against its checksum, the two plugins resolved once into `/opt/m2/repository`, which is made read-only. `quader-e2e-mavenclients-jdk21:<tag>`, a test image, never pushed; 24 s on the development machine (`linux/arm64`) without the build cache and with the base present, 674 MB (387 MB as `docker save` through `gzip -1`) |
+| image | `make maven-clients-image` runs [build.sh](../../test/e2e/mavenclients/build.sh): the forwarder of the npm clients for `linux/<arch>`, then the [Dockerfile](../../test/e2e/mavenclients/Dockerfile): Maven's, Gradle's and sbt's archives through `fetch.sh`, each checked against its checksum (of sbt's the runner script and the launcher are kept); the two Maven plugins resolved once into `/opt/m2/repository`; [sbt-repository.sh](../../test/e2e/mavenclients/sbt-repository.sh) runs one `sbt publish` and one `sbt run` against Maven Central and keeps Coursier's cache as `/opt/sbt/repository` (59 MB). Both repositories are read-only. `quader-e2e-mavenclients-jdk21:<tag>`, a test image, never pushed; 96 s on the development machine (`linux/arm64`) without the build cache, sbt's two layers 48 s of it; 738 MB (446 MB as `docker save` through `gzip -1`) |
 | reach and trust | the forwarder listens on the edge's port on the pod's loopback and relays to the in-cluster edge, so `https://localhost:<edge port>/api/maven/…` works unchanged. The entrypoint writes the mounted dev CA into a PKCS12 truststore in `/tmp` with `keytool`, and `JAVA_TOOL_OPTIONS` names it, so Java trusts the dev CA alone. Maven's and Gradle's HTTP transports send no SNI for `localhost`, so the dev edge's default certificate is its own ([up.sh](../../deploy/dev/up.sh), [Q-MVN-43](../spec/formats/maven.md#q-mvn-43--the-dev-edge-answers-a-handshake-without-sni-with-its-own-certificate)) |
 | pod | [deploy/dev/maven-clients.yaml](../../deploy/dev/maven-clients.yaml), rendered by `e2e.sh` (`named_clients_up maven`): the pod `quader-e2e-maven-jdk21` in the namespace `quader-e2e-maven` (Pod Security `restricted`), user 10001, no capability, no ServiceAccount token, on the control-plane node. The dev CA is the ConfigMap `quader-e2e-maven-ca` |
 | tests | [maven_test.go](../../test/e2e/maven_test.go): `mvTry` and `mvMust` (a script through `kubectl exec` in a home), `mvHome` (a fresh home with its files), `mvServedNow` (the replicas' answers by route), `newMVEnv` (the service account, its token and the three repositories, read through the virtual on every replica before a case starts) |
@@ -5266,11 +5271,13 @@ compares each client's version with its pin.
 
 | Test | What it proves |
 |---|---|
-| `TestR_MVN_026_MavenClients` | each client is the release its pin names, Java's truststore holds the dev CA alone, and the pod reaches the edge's port with the edge's certificate verified |
+| `TestR_MVN_026_MavenClients` | each client is the release its pin names (sbt by its runner's `--script-version`), Java's truststore holds the dev CA alone, and the pod reaches the edge's port with the edge's certificate verified |
 | `TestR_MVN_026_MavenAndGradle`, `R-MVN-006 R-MVN-012 R-MVN-016 R-MVN-026 mvn deploys …` | `mvn deploy:deploy-file` of a JAR and a POM that depends on the stub's `dep` through the virtual: every `PUT` answered 2xx (nine `201`), the files held by the local repository with their SHA-256. `dependency:get --strict-checksums` in a fresh home: the JAR, the POM, `dep`'s POM and JAR and its parent's POM arrive with Quader's checksum files; no `4xx` but the `401` before the credential (one); the stub was asked once for each of its three files |
 | `…`, `R-MVN-008 R-MVN-010 R-MVN-026 a snapshot deployed twice …` | two deploys of `1.0-SNAPSHOT`: Maven numbers the builds 1 and 2 from the document it reads before each, the local repository holds both builds' JARs with their bytes, and a resolve writes build 2 as `snap-1.0-SNAPSHOT.jar` and under its timestamped name |
 | `…`, `R-MVN-006 R-MVN-026 a release deployed again …` | a second deploy of `fixed:1.0` with other bytes: one `409`, Maven ends on `Could not transfer artifact org.e2e:fixed:jar:1.0 from/to central (…): HTTP Status: 409` and prints neither the reason phrase nor Quader's text; the first JAR stays |
 | `…`, `R-MVN-019 R-MVN-026 gradle publishes …` | `gradle publish` of a `java-library` with `maven-publish`: every `PUT` answered 2xx, the `.module`, the POM and the JAR held as Gradle wrote them. A second build resolves `org.e2e:glib:1.+` through its `.module` (variant `runtimeElements`) and `org.stub:range:1.+` through the merged document to 1.2 (variant `runtime`, derived from the POM); the stub was asked for 1.2's POM and for no other version |
+| `TestR_MVN_031_Sbt`, `R-MVN-028 R-MVN-030 R-MVN-031 sbt publishes a snapshot twice …` | in one home the setup's `sbt.configure.credentials` and `sbt.configure.repositories` as the API renders them, then `sbt-image: file:///opt/sbt/repository/` put before Quader's line of `~/.sbt/repositories`. Two `sbt publish` of `org.e2e:sbtlib_2.12:0.1.0-SNAPSHOT` through the virtual with the setup's `publishTo`, the second with other bytes: each one `401` and twelve `201`, Quader stamps builds 1 and 2, the local repository holds each build's JAR with sbt's bytes |
+| `…`, `R-MVN-008 R-MVN-027 R-MVN-029 R-MVN-030 R-MVN-031 a second project resolves build 2 …` | `sbt run` of a project with the setup's `sbt.install` and a resolver of its own that holds build 1: it prints build 2's text and Coursier's cache holds build 2's JAR, so the override kept the build's resolver out; every file came after a `401`; its `project/plugins.sbt` names `org.stub:sbt-stub`, which the remote member fetched once by its legacy POM and JAR after the Maven-valid name's `404` |
 
 Each case failed first [V, 2026-12-13], in one run with four changes of the test: a resolve through the local repository alone (`Could not
 find artifact org.stub:dep:jar:1.0`); the two builds deployed in the other order (each build's bytes and the resolved JAR differ); the second
@@ -5279,18 +5286,27 @@ held, the variant not `runtimeElements`). The first runs failed on what the set 
 fallback certificate (`PKIX path building failed` in all four cases), `--no-transfer-progress` hides the uploaded file names, and without the
 snapshot profile `dependency:get` ended on `Could not find artifact org.e2e:snap:jar:1.0-SNAPSHOT`.
 
+sbt's two steps failed first [V, 2026-12-19]: with a second publish of the first's bytes (one SHA-256 for both builds, the run printed
+build 1) and with the override's line removed from `sbtopts` (the build's own resolver gave build 1, Coursier's cache held no JAR from
+Quader). Its first run failed on the snippets' IDs, which the API answers as `sbt.configure.credentials` and `sbt.configure.repositories`.
+
 Measured locally on `linux/arm64` on 2026-12-13 (`make e2e SET=maven` on the worktree's own cluster, beside other sessions' runs) [V], two
 green runs: the go test of the set 41.7 and 42.1 s: `TestR_MVN_026_MavenClients` 4.3 and 3.2 s, `TestR_MVN_026_MavenAndGradle` 36.9 and
 38.3 s (the installation 1.5 and 1.9 s; Maven's deploy and resolve 5.8 and 7.4 s, the snapshot 7.6 and 9.1 s, the second release 4.7 and
 5.3 s, Gradle's two builds 17.3 and 14.5 s). The driver, the stub's image and start and the pod before the tests 25 s on a running
 cluster and 54 s on a fresh one, where the client image is loaded into kind; the whole step 80 and 108 s. A fresh leg: `make dev-up`
 2 min 51 s, the step 108 s, `make dev-down` 5 s, 4 min 45 s in all. Data: the stub's five POMs, four JARs of about 400 bytes and one
-document; the test's five JARs of about 400 bytes and one POM; Gradle's library (a JAR, a POM, a `.module`); under 10 KB in all.
+document; the test's five JARs of about 400 bytes and one POM; Gradle's library (a JAR, a POM, a `.module`); under 10 KB in all. sbt's
+case on 2026-12-19, four green runs on a machine under a load of 20 to 35 [V]: 48.0, 52.5, 49.3 and 63.2 s (the first publish about 20 s, as sbt
+boots from the image's repository and compiles the compiler bridge; the second about 8 s; the second project 10 to 18 s); the set's go test
+85.6 to 118.3 s, the step 127 to 171 s on a running cluster and 207 s with the client image rebuilt and loaded. Its data: per publish a
+POM, a JAR, a sources and an empty javadoc JAR of 3.1 KB (`Compile / doc / sources := Seq.empty`: Scaladoc's files would make the javadoc
+JAR 1.1 MB), the stub's plugin of about 750 bytes, about 12 KB of bodies on the wire.
 
 What the deploy, the documents, the remote and the virtual repository do between a client and the upstream (the layout's rules, the merge,
-every refusal) is tested once, in process, at the integration tier ([test/integration/mavenlocal](../../test/integration/mavenlocal),
-[mavenremote](../../test/integration/mavenremote), [mavenvirtual](../../test/integration/mavenvirtual)); the set shows only what Maven and
-Gradle do that no cheaper tier shows.
+every refusal, sbt's stamped builds and legacy plugin names) is tested once, in process, at the integration tier
+([test/integration/mavenlocal](../../test/integration/mavenlocal), [mavenremote](../../test/integration/mavenremote),
+[mavenvirtual](../../test/integration/mavenvirtual)); the set shows only what Maven, Gradle and sbt do that no cheaper tier shows.
 
 ### Running the Maven client
 
@@ -5299,7 +5315,7 @@ make image VERSION=dev && make dev-up
 make e2e SET=maven-clients       # build the client image, start the pod, run TestR_MVN_026_MavenClients (the pod stays up)
 make e2e SET=maven-clients-down  # remove the pod and its namespace
 make maven-clients-image         # only build the image into the local Docker
-make e2e SET=maven               # the stub, the pod and every TestR_MVN_026_...
+make e2e SET=maven               # the stub, the pod, every TestR_MVN_026_... and TestR_MVN_031_Sbt
 ```
 
 `QUADER_E2E_MAVEN_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods (`named_clients_up maven` of

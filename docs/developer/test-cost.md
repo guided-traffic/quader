@@ -2798,3 +2798,23 @@ machine (the cluster `linux/arm64` in kind, Chocolatey's amd64 image emulated, b
 `e2e (nuget)` took 1,341 s in push run 2 of § 2.1; it grows by about 2.5 minutes [I: the 81 to 90 s of the cases plus the pull and load],
 and only on a push that changes NuGet's own paths (`e2e-legs.sh`, which now counts `deploy/dev/chocolatey-client.yaml` among them).
 With 25 formats nothing of this reaches another format's leg. Not measured: the leg on an amd64 runner, where the image runs natively.
+
+## 55. What sbt's case adds to the Maven leg (SBT-5, 2026-12-19)
+
+sbt 1 in the Maven client image and one case in the set `maven` ([R-MVN-031](../spec/formats/maven.md#r-mvn-031--sbts-tests-and-what-they-cost),
+[Q-MVN-61](../spec/formats/maven.md#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image)): no new leg, no image in
+another leg. Measured on the development machine (the cluster `linux/arm64` in kind, beside other sessions' runs at a load average of 20 to
+32) [V] unless marked [I]; the Maven leg before it is [section 43](#43-what-the-maven-formats-e2e-leg-adds-mvn-11-2026-12-13).
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/mavenstub` | `TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost` also reads the sbt plugin by its legacy name and its Maven-valid name's `404` | the package 0.26 s [V] | one POM and one JAR of about 750 bytes | none measurable |
+| Unit, `hack/pins` | `fill-checksums.test.mjs`: sbt's pin among the moved versions | 0.11 s for the file [V] | strings | `make pins-test`: none measurable |
+| e2e, set `maven` | `TestR_MVN_031_Sbt`: two publishes of a snapshot through the virtual, a second project that resolves build 2 past a resolver of its own and an sbt plugin by its legacy names; `TestR_MVN_026_MavenClients` reads sbt's runner version | the case 48.0, 52.5, 49.3 and 63.2 s in four green runs under a load of 20 to 35 (the first publish about 20 s: sbt boots from the image's repository and compiles the compiler bridge; the second about 8 s; the second project 10 to 18 s); the smoke test unchanged at 2.9 to 4.5 s; the set's go test 85.6 to 118.3 s against 41.7 to 42.1 s before; the step 127 to 171 s on a running cluster against 80 s before, 207 s with the client image rebuilt and loaded [V] | about 12 KB of bodies: per publish a POM, a JAR, a sources and an empty javadoc JAR of 3.1 KB with their checksum files, the resolve's POM and JAR and the plugin's | `e2e (maven)` alone: about one runner minute more [I: the case's 50 to 63 s and the load of a 9 % larger image] |
+| Client image | `quader-e2e-mavenclients-jdk21` with sbt's runner and launcher (4.9 MB) and `/opt/sbt/repository` (59.1 MB) | 96 s without the build cache, of it sbt's two layers 48 s (the archive 6 s, the repository's publish and run against Maven Central 42 s) [V]; a load into a kind node 26 to 43 s for the image before and after alike, the difference lost in the machine's load [V], about 9 % more bytes [I] | 738 MB, 446 MB as `docker save` through `gzip -1`, against 674 and 387 MB [V] | the job `clients images`, row `maven`: a rebuild only when the key of the set changes, about 45 s longer [I] |
+| Nightly, `format-maven` | the same leg in lane 2 | 15 min [I: the 14 measured and the case's minute] in `nightlyMinutes` | as above | lane 2: one minute more, still below lane 1's 260 |
+
+The plan's estimate of 150 MB more image was the sbt image's boot folder and cache; the case boots sbt from a Maven layout of 59 MB and
+fills the boot folder in the case's home (76 MB in `/tmp` of the pod, removed with the home). With 25 formats nothing changes: sbt is a
+client of the format `maven`, its case runs only in Maven's leg, which starts on Maven's own files alone. Not measured: the leg in CI on
+an amd64 runner, and the nightly's new length.

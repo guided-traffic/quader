@@ -48,5 +48,5 @@ jobs:
           RENOVATE_AUTODISCOVER: 'true'
           RENOVATE_AUTODISCOVER_FILTER: 'guided-traffic/quader'
           RENOVATE_REQUIRE_CONFIG: 'required'
-          # The one post-upgrade task of renovate.json: it fills the checksum of a moved Maven or Gradle pin (hack/pins/fill-checksums.mjs).
+          # The one post-upgrade task of renovate.json: it fills the checksum of a moved Maven, Gradle or sbt pin (hack/pins/fill-checksums.mjs).
           RENOVATE_ALLOWED_COMMANDS: '["^node hack/pins/fill-checksums\\.mjs$"]'

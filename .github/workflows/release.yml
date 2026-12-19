@@ -2327,10 +2327,10 @@ jobs:
   # <<< GO-10 e2e-go
 
   # >>> MVN-11 e2e-maven
-  # The Maven acceptance suite (formats/maven.md R-MVN-019, R-MVN-026) on a kind cluster: Maven and Gradle of their pinned releases in one
-  # client pod of the namespace quader-e2e-maven, against the default profile, a local repository, a remote of the counting Maven
-  # repository test upstream and a virtual repository over both (docs/developer/e2e.md#the-maven-tests). The leg maven runs every
-  # TestR_MVN_026_... when the push changed Maven's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job
+  # The Maven acceptance suite (formats/maven.md R-MVN-019, R-MVN-026, R-MVN-031) on a kind cluster: Maven, Gradle and sbt of their pinned
+  # releases in one client pod of the namespace quader-e2e-maven, against the default profile, a local repository, a remote of the counting
+  # Maven repository test upstream and a virtual repository over both (docs/developer/e2e.md#the-maven-tests). The leg maven runs every
+  # TestR_MVN_026_... and TestR_MVN_031_... when the push changed Maven's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job
   # format-maven of performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port
   # 8127 is the first free one of both workflows.
   e2e-maven:
