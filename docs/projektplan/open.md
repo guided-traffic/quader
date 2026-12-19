@@ -94,21 +94,26 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Chocolatey offer, a pasted command or page included, Q-NUGET-251 to Q-NUGET-253, ADR-756, H-4266, H-4262 closed; v0.355.0) and
   chain 29 (COMPOSER-READ: a Composer remote finds a package from a pasted command or page, and the Drupal preset answers, Q-COMPOSER-38,
   Q-COMPOSER-39; NPM-FLUSH-LOGIN: the npm end-to-end login types each answer once npm asks for it; the UI development backend names
-  the file of its break-glass password instead of printing it). The RPM, apk, conda and Cargo plans are built whole.
+  the file of its break-glass password instead of printing it; v0.356.0) and chain 30 (CI-WEB-OOM: the web tests take as many workers
+  as the job's memory holds; RENOVATE: Renovate opens its weekly updates again and raises the release image's base on any day;
+  LOOKUP-POLISH: an image's signature, attestation and SBOM tags flag the tag they belong to instead of standing first as versions, a
+  role is shown by its owner and name, the texts say `422`, Q-OCI-353, Q-ANS-169, ADR-757, H-4268). The RPM, apk, conda and Cargo plans
+  are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
 - **In work (builders):** what the lookup packages left of the owner's complaint (2026-12-18 evening, after an Ollama remote's lookup
   of `glm-5.4` said it had no such model: "Jedes mal wenn ich auf irgendeinen remote gehe und ihn das erste mal ausprobieren möchte,
-  sagt er mir, er kann nicht finden wonach ich suche."; §2): NUGET-FOLLOW (a v2 lookup the search guard withholds past its first page,
-  the version probe on a fresh two-page v2 remote, Chocolatey's Markdown descriptions), OLL-SHADOW (the shadowing check of an Ollama
-  remote reads ollama.com's tag list, H-3226), OCI-PAGES (an image with thousands of tags, such as ghcr.io's `sigstore/cosign/cosign`,
-  found on the first lookup within the catalogue's budget). **Built, lands with chain 30:** CI-WEB-OOM, RENOVATE, LOOKUP-POLISH.
+  sagt er mir, er kann nicht finden wonach ich suche."; §2): OCI-PAGES (an image with thousands of tags, such as ghcr.io's
+  `sigstore/cosign/cosign`, found on the first lookup within the catalogue's budget), LOOKUP-ROOTS (a first lookup on an RPM or Alpine
+  remote reads the next root or directory the remote names until it finds the package; a failed read answered within its period, H-4260,
+  H-4265). Item 10: COMPOSER-5 (the Composer remote's search, presets, connection test, shadowing check and versions as `1.2.0`).
+  **Built, lands with chain 31:** OLL-SHADOW, NUGET-FOLLOW.
 - **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: planned, builders from the plans; item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   what the packages of item 8 left is in §2.
-- **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00317, Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
+- **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00317 (given to COMPOSER-5, if it needs one), Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-46, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
   Q-REPO-672 (RPM-11), Q-ARCH-1347, ADR-708 (APK-8), Q-VULN-385, Q-SIG-511, Q-REPO-675, Q-ARCH-1348, Q-API-611, ADR-710 (CONDA-11),
   Q-REPO-674, H-4149 (FIX-2), Q-ARCH-1349, ADR-711, H-4153 (RPM-12), Q-APK-63, Q-APK-64, Q-ARCH-1350, ADR-712, H-4155 (APK-10),
@@ -131,17 +136,21 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Q-COMPOSER-37, H-4224, ADR-735, migration 00316; HELM-INDEX (built) Q-CUR-296, ADR-754; INDEX-ON-DEMAND (built) Q-CUR-297, Q-CUR-298,
   Q-UI-2391, ADR-755, H-4265; NUGET-READ (built) Q-NUGET-251–253, ADR-756, H-4266; COMPOSER-READ (built) Q-COMPOSER-38,
   Q-COMPOSER-39; NPM-FLUSH-LOGIN (built) none; CI-WEB-OOM (built) none; RENOVATE (built) none; LOOKUP-POLISH (built) Q-OCI-353,
-  Q-ANS-169, H-4268, ADR-757; NUGET-FOLLOW Q-NUGET-254–256, Q-UI-2393, H-4270; OLL-SHADOW Q-OLL-69, Q-OLL-70, ADR-758, H-4271;
-  OCI-PAGES Q-OCI-354, Q-OCI-355, Q-CUR-299, Q-CUR-300, Q-UI-2392, ADR-759, H-4272. Every other number of the planners' and the
-  builders' blocks is free again; a new block starts above ADR-759, Q-ARCH-1380, H-4272, Q-REPO-680, Q-CUR-300, Q-NUGET-256,
-  Q-OLL-70, Q-OCI-355, Q-UI-2393 and the shared numbers named here.
+  Q-ANS-169, H-4268, ADR-757; NUGET-FOLLOW (built) Q-NUGET-254, Q-NUGET-255; OLL-SHADOW (built) Q-OLL-69, Q-OLL-70, ADR-758,
+  H-4271; OCI-PAGES Q-OCI-354, Q-OCI-355, Q-CUR-299, Q-CUR-300, Q-UI-2392, ADR-759, H-4272; LOOKUP-ROOTS Q-CUR-301, Q-CUR-302,
+  Q-UI-2394, Q-RPM-101, Q-APK-77, ADR-760, H-4273; COMPOSER-5 Q-COMPOSER-40–42, H-4225, H-4274, ADR-761. Every other number of the
+  planners' and the builders' blocks is free again; a new block starts above ADR-761, Q-ARCH-1380, H-4274, Q-REPO-680, Q-CUR-302,
+  Q-NUGET-256, Q-OLL-70, Q-OCI-355, Q-UI-2394, Q-COMPOSER-42, Q-RPM-101, Q-APK-77 and the shared numbers named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
-  RENOVATE's recommendation (lands with chain 30): Renovate merges its own pull requests only inside its schedule, Monday, so a group
+  RENOVATE's recommendation (chain 30): Renovate merges its own pull requests only inside its schedule, Monday, so a group
   that gets new versions every week can be pushed again before its checks are green and never merge; a ruleset on `main` that requires
   the check `Test and Release`, with the administrators and the automation App on its bypass list so direct pushes and releases go on,
   would let GitHub merge them (`platformAutomerge`). A repository setting, so his. CI-WEB-OOM's recommendation for `flux-runner`: a
   memory limit on the runner container itself (10Gi, as the pod has), so a job sees its limit and `WEB_TEST_MEMORY` in the workflow is
-  no longer needed.
+  no longer needed. The workstation: `fseventsd` held 23 GB at 02:30 and 36 GB at 05:10 on 2026-12-19 (up 10 days), the swap was full
+  (27.4 of 28 GB), and at 04:37 Docker Desktop's VM powered itself off ("backend time: … connection refused"), which stopped every
+  container, his UI instance 1 included; the orchestrator restarted Docker Desktop (`docker desktop restart`) and the integration stacks,
+  and left instance 1 stopped. Only he can free the memory: `sudo killall fseventsd` (launchd starts it again).
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
    2026-12-11 (FULL.md L1 🟢), the OCI model artifacts L4 and Ollama L2 on 2026-12-12 (FULL.md L4 🟢, L2 🟢; L2 and L4 were this
@@ -1126,7 +1135,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    with chain 23 (v0.351.0): GEMS-4, NV2-5, NV2-6; with chain 24 (v0.352.0): NV2-7; with chains 25 and 26 (v0.353.0): SBT-1,
    COMPOSER-3, SBT-4, GEMS-5; with chain 28: COMPOSER-4 (the remote; it pulled the lookup, the version probe, the name guide and the
    probe forward from COMPOSER-5, whose search stays); with chain 29: COMPOSER-READ (a pasted command or page; the Drupal preset,
-   whose every lookup answered `502`). The queue: each plan's schedule (NV2-8, COMPOSER-5, -6 and -7, GEMS-6 and -8, SBT-5).
+   whose every lookup answered `502`). In work: COMPOSER-5. The queue: each plan's schedule (NV2-8, COMPOSER-6 and -7, GEMS-6 and -8,
+   SBT-5).
    Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
    nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (SBT-3 raises it; GEMS-2's
    interface is optional and left it at 27), the migration numbers.
@@ -1205,17 +1215,18 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   `curl`, Rocky's `bash` and Alpine's `curl` found after one read of 13, 3 and 0.4 s), NUGET-READ (chain 28: 34 of 34 lookups found
   against 3 before, the PowerShell Gallery's and Chocolatey's v2 catalogue with search; Chocolatey answers `Search()` whole only with
   `targetFramework=''`, which also mends the search a client passes through), COMPOSER-READ (chain 29: every copied form of Packagist and
-  Drupal found; Drupal's `~dev` document lists only Git sources and made every lookup of the preset `502`), LOOKUP-POLISH (built, lands
-  with chain 30: an image's `sha256-…` referrers, signature, attestation and SBOM tags are no versions and flag the tag they belong to
+  Drupal found; Drupal's `~dev` document lists only Git sources and made every lookup of the preset `502`), LOOKUP-POLISH (chain 30: an image's `sha256-…` referrers, signature, attestation and SBOM tags are no versions and flag the tag they belong to
   where Docker Hub's or Quay's API gives digests; a role found by `owner.name` is shown by that name with `role/10923` as the one rules
-  see; the texts say `422` where the API answers it; the no-search hint tells to paste an install command or a page address too), then
-  OLL-SHADOW and OCI-PAGES (in work).
+  see; the texts say `422` where the API answers it; the no-search hint tells to paste an install command or a page address too),
+  OLL-SHADOW (built, lands with chain 31: the shadowing check of a remote at ollama.com reads the model's tags page once the manifests of
+  the pushed tag and of `latest` are not served, so a first push of `glm-5.4:mytag` beside it is refused; a page that cannot be read is
+  undetermined, Q-OLL-69, Q-OLL-70, ADR-758, H-3226 narrowed, H-4271), then OCI-PAGES and LOOKUP-ROOTS (in work).
   LOOKUP-AUDIT's and COMPOSER-READ's builders each printed their own throwaway UI instance's local break-glass password once from that
   instance's `serve.sh` log while measuring; both instances and their data are purged, no other secret was read. The log prints it
   for the developer's sign-in; since chain 29 it names the file instead.
 - **Renovate never moved the runtime base image** (GITLAB-TLS's finding, 2026-12-19): `.github/workflows/renovate.yml` runs green every
   day, `RUNTIME_BASE_IMAGE` keeps its digest of 2026-10-29 and no Renovate pull request exists; its log lists lookup failures of the
-  test fixtures' invented npm packages. RENOVATE (built, lands with chain 30) found why: `renovate.json` opened branches only "before
+  test fixtures' invented npm packages. RENOVATE (chain 30) found why: `renovate.json` opened branches only "before
   6am on monday" in Berlin, and the daily 02:00 cron starts 0.8 to 21.4 hours late, so none of 50 runs since 2026-10-31 fell into the
   window (replayed through Renovate's own schedule check); only security pull requests, which ignore the schedule, were opened. Passing
   the file as `configurationFile` also made it the global configuration, so every custom manager ran twice. Now the window is all of
@@ -1229,10 +1240,13 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - INDEX-ON-DEMAND: H-4265, a failed read is started again by the next typed lookup (the builder recommends answering it within its
     period as a `409` answers a waiting one); H-4260 narrowed, the RPM and apk tabs offer no Read the index at another root or
     directory (recommended: list them with the action beside each, as Debian's levels are). Q-CUR-297's option (b) links Q-CUR-296.
+    LOOKUP-ROOTS (in work) takes both.
   - NUGET-READ: H-4266, a lookup the search guard withholds of a v2 ID with more than one page answers "nothing held", and later pages
     are always asked of the upstream (NUGET-V2-PAGES: read page n through the URL map, one unit test of `VersionProbe` and `MirrorPlan`
     on a fresh two-page v2 remote, and Az's "Dependencies 104" against its raw entry). Chocolatey's descriptions are Markdown and the
-    tab shows them raw (NUGET-FOLLOW, in work, takes both).
+    tab shows them raw. NUGET-FOLLOW (built, lands with chain 31) reads the pages the remote holds for a lookup the guard withholds
+    (H-4266 narrowed: a feed held only in part still answers nothing held), shows a Chocolatey description as its README through the
+    untrusted-markup policy (Q-NUGET-254, Q-NUGET-255), and found Az's 104 dependencies correct.
   - COMPOSER-4: H-4224, the lookup lists normalized versions (`1.2.0.0`); the display form comes with COMPOSER-5's catalogue work. No
     virtual class yet (COMPOSER-8). `composerremote 10` in `weights.txt` is a local run's figure.
   - COMPOSER-READ: the Composer remote names no `Sites` for Packagist's own search (COMPOSER-5, after one live check); the reader
@@ -1247,12 +1261,14 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Chain 25's CI** (run 50418944804): `web (Angular)` lost its runner in `make web-test` at 00:42Z, so Semantic Release was skipped
   and chain 25 is released with chain 26. The kernel log of `k8s-runner-omega` shows a memory cgroup out-of-memory kill at the small
   runner pod's limit of 10 GiB: eight Vitest workers of 0.7 to 1.4 GiB each and esbuild's 1 GiB; Runner.Worker was killed with them.
-  14 runs before had passed. CI-WEB-OOM (built, lands with chain 30) found the cause: the job already ran eight workers
+  14 runs before had passed. CI-WEB-OOM (chain 30) found the cause: the job already ran eight workers
   (`VITEST_MAX_WORKERS`), and with `isolate: false` each worker keeps what every file it ran loaded, so they grow through the run.
   `web/scripts/test-workers.mjs` now derives the workers from the memory the job has (`WEB_TEST_MEMORY: 10Gi` in the two jobs, since the
   container does not see the pod's limit): three workers, 6.3 GB at the peak. The state screens run at most eight pages at once; at
   twelve a cold run failed once with a `SyntaxError` importing Angular's `init-compiler.js`, as the lander's gate 32 did once (green
-  run alone). `e2e (npm)` failed for the first time in 22 runs: in `R-NPM-046 E2.10 valkey FLUSHALL during the scenario list`, `npm11
+  run alone). The lander's gate 33 (chain 30) lost its integration set and its renders to the stopped Docker VM (above, with the
+  owner's word) and ran them again green after the restart; its `web-lint` found a render answer of chain 29 without the
+  `displayName` chain 30 adds, mended by the lander. `e2e (npm)` failed for the first time in 22 runs: in `R-NPM-046 E2.10 valkey FLUSHALL during the scenario list`, `npm11
   login --auth-type=legacy` with a password that is no token hung until the test's 2-minute bound, no `401`. NPM-FLUSH-LOGIN (built,
   chain 29) found the cause in the test: it typed its answers at fixed moments, npm reached its prompt later, and Node's readline kept
   the first line and dropped the password, so the request never left the client (the edge's haproxy log shows none; a local npm 11
