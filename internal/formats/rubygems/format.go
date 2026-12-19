@@ -81,8 +81,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// .gem are no fetch (Q-GEMS-37).
 		VersionFetch: formats.FetchAnyFile,
 		DataPort:     reflect.TypeFor[Store](),
-		NoCopy: "a copy of a gem version writes its rows and runs the push's checks in the target, which comes with package GEMS-5 " +
-			"(formats/rubygems.md R-GEMS-013)",
 	}
 }
 

@@ -1,17 +1,24 @@
 // Package gemtest builds .gem files and push bodies for the format's tests and its integration tests (formats/rubygems.md R-GEMS-004,
 // R-GEMS-009): a .gem of 4 KB, the blocks of a plain tar of metadata.gz, data.tar.gz and checksums.yaml.gz as `gem build` writes one, the
-// multipart body of `gem push --attestation`, and a Sigstore bundle of the shape a push carries, which nothing verifies. Nothing of the
-// product imports it.
+// multipart body of `gem push --attestation`, a Sigstore bundle of the shape a push carries, which nothing verifies, and a gem signed as
+// `gem build` signs one with the key of `gem cert` (R-GEMS-027). Nothing of the product imports it.
 package gemtest
 
 import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/sha512"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/hex"
+	"encoding/pem"
+	"math/big"
 	"mime/multipart"
+	"slices"
 	"strings"
 	"time"
 )
@@ -29,6 +36,8 @@ type Spec struct {
 	Deps []Dep
 	// Data is the content of data.tar.gz, which nothing unpacks; "" stands for a line naming the gem.
 	Data string
+	// CertChain is the specification's cert_chain: PEM certificates, root first and signer last.
+	CertChain []string
 }
 
 // Dep is one dependency: its constraints like "~> 3.0", and development true for a development dependency.
@@ -60,7 +69,7 @@ func Metadata(s Spec) string {
 	if platform == "" {
 		platform = "ruby"
 	}
-	b.WriteString("platform: " + platform + "\nauthors:\n- Quader Test\nbindir: bin\ncert_chain: []\ndate: 1980-01-02 00:00:00.000000000 Z\n")
+	b.WriteString("platform: " + platform + "\nauthors:\n- Quader Test\nbindir: bin\n" + certChain(s.CertChain) + "date: 1980-01-02 00:00:00.000000000 Z\n")
 	if len(s.Deps) == 0 {
 		b.WriteString("dependencies: []\n")
 	} else {
@@ -87,6 +96,22 @@ func Metadata(s Spec) string {
 	return b.String()
 }
 
+// certChain writes cert_chain as Psych writes it: a list of literal blocks.
+func certChain(pems []string) string {
+	if len(pems) == 0 {
+		return "cert_chain: []\n"
+	}
+	var b strings.Builder
+	b.WriteString("cert_chain:\n")
+	for _, p := range pems {
+		b.WriteString("- |\n")
+		for _, line := range strings.Split(strings.TrimRight(p, "\n"), "\n") {
+			b.WriteString("  " + line + "\n")
+		}
+	}
+	return b.String()
+}
+
 // requirement writes a Gem::Requirement's requirements at the indent, ">= 0" for none.
 func requirement(cs []string, indent string) string {
 	if len(cs) == 0 {
@@ -105,25 +130,88 @@ func requirement(cs []string, indent string) string {
 func quote(v string) string { return "'" + v + "'" }
 
 // Gem is the .gem of s: metadata.gz, data.tar.gz and checksums.yaml.gz with the SHA256 and SHA512 of the two.
-func Gem(s Spec) []byte {
+func Gem(s Spec) []byte { return Signed(s, Signing{}) }
+
+// Signing signs a gem as `gem build` does with the key and certificate of `gem cert`: each entry's <entry>.sig is the key's signature,
+// SHA-256, over the entry's SHA-256 digest (Gem::Security::Signer#sign hands the digest to OpenSSL::PKey#sign, which hashes it again).
+type Signing struct {
+	// Key signs; nil leaves the gem unsigned.
+	Key crypto.Signer
+	// Chain is the specification's cert_chain, PEM, root first and signer last.
+	Chain []string
+	// Unsigned names entries the signer leaves without their .sig, a gem RubyGems refuses.
+	Unsigned []string
+}
+
+// Signed is the .gem of s signed by sg, each <entry>.sig behind its entry as the tar writer of RubyGems places it.
+func Signed(s Spec, sg Signing) []byte {
 	data := s.Data
 	if data == "" {
 		data = "lib/" + s.Name + ".rb of " + Full(s)
+	}
+	if sg.Key != nil && s.CertChain == nil {
+		s.CertChain = sg.Chain
 	}
 	meta, body := gz(Metadata(s)), gz(data)
 	sums := "---\nSHA256:\n  metadata.gz: " + sum256(meta) + "\n  data.tar.gz: " + sum256(body) + "\nSHA512:\n  metadata.gz: " +
 		sum512(meta) + "\n  data.tar.gz: " + sum512(body) + "\n"
 	var b bytes.Buffer
 	tw := tar.NewWriter(&b)
+	add := func(name string, body []byte) {
+		_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o444, Size: int64(len(body)), ModTime: mtime, Typeflag: tar.TypeReg})
+		_, _ = tw.Write(body)
+	}
 	for _, e := range []struct {
 		name string
 		body []byte
 	}{{"metadata.gz", meta}, {"data.tar.gz", body}, {"checksums.yaml.gz", gz(sums)}} {
-		_ = tw.WriteHeader(&tar.Header{Name: e.name, Mode: 0o444, Size: int64(len(e.body)), ModTime: mtime, Typeflag: tar.TypeReg})
-		_, _ = tw.Write(e.body)
+		add(e.name, e.body)
+		if sg.Key != nil && !slices.Contains(sg.Unsigned, e.name) {
+			add(e.name+".sig", Sign(sg.Key, e.body))
+		}
 	}
 	_ = tw.Close()
 	return b.Bytes()
+}
+
+// Sign is key's signature of an entry as RubyGems makes it: over SHA-256 of the entry's SHA-256 digest.
+func Sign(key crypto.Signer, entry []byte) []byte {
+	d := sha256.Sum256(entry)
+	dd := sha256.Sum256(d[:])
+	sig, err := key.Sign(rand.Reader, dd[:], crypto.SHA256)
+	if err != nil {
+		panic(err)
+	}
+	return sig
+}
+
+// Certificate is a certificate as `gem cert --build` makes it, self-signed by key, PEM: CA:FALSE, digitalSignature, keyEncipherment and
+// dataEncipherment, the e-mail as subject and alternative name, no extended key use. ca makes it an issuer of a longer chain (CA:TRUE);
+// issuer, when not nil, signs it in place of key.
+func Certificate(key crypto.Signer, email string, ca bool, issuer *x509.Certificate, issuerKey crypto.Signer) (string, *x509.Certificate) {
+	name := pkix.Name{CommonName: strings.Split(email, "@")[0], ExtraNames: []pkix.AttributeTypeAndValue{
+		{Type: []int{0, 9, 2342, 19200300, 100, 1, 25}, Value: "example"}, {Type: []int{0, 9, 2342, 19200300, 100, 1, 25}, Value: "com"},
+	}}
+	serial, _ := rand.Int(rand.Reader, big.NewInt(1<<62))
+	tmpl := &x509.Certificate{
+		SerialNumber: serial, Subject: name, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(1, 0, 0),
+		BasicConstraintsValid: true, IsCA: ca,
+		KeyUsage:       x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment | x509.KeyUsageDataEncipherment,
+		EmailAddresses: []string{email},
+	}
+	parent, signer := tmpl, key
+	if issuer != nil {
+		parent, signer = issuer, issuerKey
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, parent, key.Public(), signer)
+	if err != nil {
+		panic(err)
+	}
+	c, err := x509.ParseCertificate(der)
+	if err != nil {
+		panic(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), c
 }
 
 // Bundle is a Sigstore bundle of the shape `gem push --attestation` sends: its media type, verification material and a DSSE envelope.

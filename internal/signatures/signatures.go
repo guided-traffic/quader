@@ -53,6 +53,7 @@ const (
 	SchemePublicKey      = "public-key"
 	SchemePEP740         = "pep740"
 	SchemeAPKRSA         = "apk-rsa"
+	SchemeGemX509        = "gem-x509"
 	SchemeUnknown        = "unknown"
 )
 

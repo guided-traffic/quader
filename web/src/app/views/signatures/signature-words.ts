@@ -145,6 +145,7 @@ function kindNames(): Readonly<Record<string, string>> {
   return {
     'author signature': $localize`:@@sig.kind-name.author-signature:author signature`,
     'cosign signature': $localize`:@@sig.kind-name.cosign-signature:cosign signature`,
+    'gem signature': $localize`:@@sig.kind-name.gem-signature:gem signature`,
     'Notation': $localize`:@@sig.kind-name.notation:Notation`,
     'package signature': $localize`:@@sig.kind-name.package-signature:package signature`,
     'provenance attestation': $localize`:@@sig.kind-name.provenance-attestation:provenance attestation`,
@@ -194,6 +195,8 @@ export function schemeWords(e: Pick<SignatureEntry, 'scheme' | 'identity' | 'oid
       return 'PEP 740';
     case 'apk-rsa':
       return $localize`:@@sig.scheme.apk:apk package signature`;
+    case 'gem-x509':
+      return $localize`:@@sig.scheme.gem:gem signature`;
     default:
       return e.schemeName ?? $localize`:@@sig.scheme.unknown:an unknown scheme`;
   }

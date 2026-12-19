@@ -325,6 +325,12 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(root.querySelector('[data-testid="signature-apk"]')).toBeNull();
   });
 
+  it("R-GEMS-027 a signed gem names its signature in RubyGems' words", async () => {
+    const signed = sigstoreEntry({ scheme: 'gem-x509', signer: 'CN=dev' });
+    const root = await report(repositoryReport({ repository: 'ruby/gems-local', state: 'verified_internal', signatures: [signed] }), 'rubygems');
+    expect(text(root)).toContain('gem signature');
+  });
+
   it("R-TF-016 a Terraform remote's provider lists the upstream's signed SHA256SUMS that names it", async () => {
     const sums = 'terraform-provider-inventory_0.3.0_SHA256SUMS';
     const root = await report(

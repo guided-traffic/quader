@@ -59,10 +59,9 @@ type incoming struct {
 
 func (in *incoming) name() string    { return in.spec.Name }
 func (in *incoming) version() string { return in.spec.Version.String() }
-func (in *incoming) full() string    { return in.spec.Full().String() }
 
 // label is the file's version and platform as rubygems.org names them in its answers: <version>[-<platform>].
-func (in *incoming) label() string { return strings.TrimPrefix(in.full(), in.name()+"-") }
+func (in *incoming) label() string { return in.key().label() }
 
 // sentence is the answer of a push, the one rubygems.org writes: "Successfully registered gem: <name> (<version>[-<platform>])".
 func (in *incoming) sentence() string {
@@ -272,7 +271,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		return false, mayNotDeploy(err, rq.Repo.Name)
 	}
 	repo := rq.RepoRef()
-	if repeat, _, err := admissible(ctx, st, nil, repo.ID, in, time.Now()); err != nil || repeat {
+	if repeat, _, err := admissible(ctx, st, nil, repo.ID, in.key(), time.Now()); err != nil || repeat {
 		return false, err
 	}
 	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.name())
@@ -305,7 +304,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	if err != nil {
 		// A file another push stored meanwhile is the rule of R-GEMS-010, not the 403 the item store gives a path that holds other
 		// content; the same bytes are a repeat.
-		repeat, _, terr := admissible(ctx, st, nil, repo.ID, in, time.Now())
+		repeat, _, terr := admissible(ctx, st, nil, repo.ID, in.key(), time.Now())
 		switch {
 		case terr != nil:
 			return false, terr
@@ -322,40 +321,59 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 // a live one with other bytes, one in the trash, and a tombstone younger than 90 days of other bytes are 409 rubygems_version_exists. A
 // version the repository holds live or in the trash written otherwise but equal in RubyGems' order (1.0 beside 1.0.0) is 409 too.
 // It returns the gem's files as read, for the commit.
-func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, in *incoming, now time.Time) (repeat bool, files []rows.File, err error) {
-	g, found, err := st.Gem(ctx, tx, repoID, in.fold)
+func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, k fileKey, now time.Time) (repeat bool, files []rows.File, err error) {
+	g, found, err := st.Gem(ctx, tx, repoID, k.fold)
 	switch {
 	case err != nil:
 		return false, nil, err
-	case found && g.Name != in.name():
-		return false, nil, nameTaken(in.name(), g.Name)
+	case found && g.Name != k.name:
+		return false, nil, nameTaken(k.name, g.Name)
 	}
-	if files, err = st.Files(ctx, tx, repoID, in.fold); err != nil {
+	if files, err = st.Files(ctx, tx, repoID, k.fold); err != nil {
 		return false, nil, err
 	}
 	for _, f := range files {
-		if f.Version == in.version() && f.Platform == in.spec.Platform {
-			same := f.SHA256 == in.gem.SHA256
+		if f.Version == k.version() && f.Platform == k.platform {
+			same := f.SHA256 == k.sha256
 			switch {
 			case f.State == rows.StateLive && same:
 				return true, files, nil
 			case f.State == rows.StateLive:
-				return false, nil, versionExists(in.name(), in.label())
+				return false, nil, versionExists(k.name, k.label())
 			case f.State == rows.StateTrashed:
-				return false, nil, versionTrashed(in.name(), in.label())
+				return false, nil, versionTrashed(k.name, k.label())
 			case !same && now.Sub(f.RemovedAt) < tombstoneKeeps:
-				return false, nil, versionExists(in.name(), in.label())
+				return false, nil, versionExists(k.name, k.label())
 			}
 			continue
 		}
-		if f.Version == in.version() || f.State == rows.StateDeleted {
+		if f.Version == k.version() || f.State == rows.StateDeleted {
 			continue
 		}
-		if v, err := gemver.Parse(f.Version); err == nil && gemver.Equal(v, in.spec.Version) {
-			return false, nil, versionEqual(in.name(), in.version(), f.Version)
+		if v, err := gemver.Parse(f.Version); err == nil && gemver.Equal(v, k.v) {
+			return false, nil, versionEqual(k.name, k.version(), f.Version)
 		}
 	}
 	return false, files, nil
+}
+
+// fileKey is what R-GEMS-010's checks know of a file: its gem's fold and spelling, its version, its platform and its SHA-256.
+type fileKey struct {
+	fold, name, platform string
+	v                    gemver.Version
+	sha256               [32]byte
+}
+
+func (k fileKey) version() string { return k.v.String() }
+
+// label is the file's version and platform as rubygems.org names them in its answers: <version>[-<platform>].
+func (k fileKey) label() string {
+	return strings.TrimPrefix(names.Full{Name: k.name, Version: k.v, Platform: k.platform}.String(), k.name+"-")
+}
+
+// key is the file a push brings.
+func (in *incoming) key() fileKey {
+	return fileKey{fold: in.fold, name: in.name(), platform: in.spec.Platform, v: in.spec.Version, sha256: in.gem.SHA256}
 }
 
 // shadowCheck is the shadowing check of a gem's first version (R-REPO-048). It runs with no transaction open. skipped says that the

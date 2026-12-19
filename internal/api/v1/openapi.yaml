@@ -36049,6 +36049,8 @@ components:
             - ollama_referenced
             - pypi_file_exists
             - pypi_page_stale
+            - rubygems_name_taken
+            - rubygems_version_exists
             - terraform_version_deleted
             - terraform_version_exists
     CopyMessage:
@@ -50715,7 +50717,7 @@ components:
       description: The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
     SignatureScheme:
       type: string
-      enum: [sigstore-bundle, cosign-legacy, notation-jws, notation-cose, nuget-cms, openpgp, npm-registry, public-key, pep740, apk-rsa, unknown]
+      enum: [sigstore-bundle, cosign-legacy, notation-jws, notation-cose, nuget-cms, openpgp, npm-registry, public-key, pep740, apk-rsa, gem-x509, unknown]
     SignatureTrustState:
       type: string
       enum: [public, internal, untrusted, blocked]

@@ -95,6 +95,9 @@ Priority: **P2** · Covers: PKG-GEMS-001
 Status: **Partly built** (GEMS-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
 `patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
 facts, the data port, `Yanker`, `RawDeployer` and `ScreenPublisher`, [format.go](../../../internal/formats/rubygems/format.go),
+GEMS-5: `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier` and the signatures,
+[delete.go](../../../internal/formats/rubygems/delete.go), [copy.go](../../../internal/formats/rubygems/copy.go),
+[signatures.go](../../../internal/formats/rubygems/signatures.go),
 [store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; the classes `remote` and `virtual` with their
 facts (`upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`) come with their
 adapters, GEMS-6 and GEMS-9, since the contract refuses a class without its adapter; the view's interfaces with GEMS-8, of which GEMS-4
@@ -125,7 +128,8 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
 | `Probes` | `rubygems.gem.get`, `HEAD` | R-GEMS-018 |
 | Bastion facts | error shape `text`; the push read with a body is refused | R-GEMS-007, R-GEMS-027 |
 
-- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `Yanker`, `RawDeployer`, `ScreenPublisher`,
+- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier`, `Yanker`,
+  `RawDeployer`, `ScreenPublisher`,
   `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter `RefusalReader` (an upstream's `403` of
   a `.gem` is an absence), `FillInspector`, `Catalogue`, `VersionProber`, `MirrorLister`, `ProbeHinter` and GEMS-2's append-only documents.
   It implements no `Deprecator`: RubyGems knows no deprecation.
@@ -144,8 +148,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-GEMS-002
 
 Status: **Built** for the class `local` (GEMS-4): [routes.go](../../../internal/formats/rubygems/routes.go), every route with its own
-matcher and `AuthScheme: formats.AuthSchemeBare` on the push, the yank, the signin and the owners; integration `rubygemslocal`. Not built:
-`ClientDigest` on `rubygems.gem.get`, the signed link's route fact (GEMS-5); the remote's and the virtual's kinds (GEMS-6, GEMS-9).
+matcher and `AuthScheme: formats.AuthSchemeBare` on the push, the yank, the signin and the owners; integration `rubygemslocal`; GEMS-5:
+the signed link's route fact, no `ClientDigest` on `rubygems.gem.get` (Q-GEMS-40), the format's row of
+`TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`. Not built: the remote's and the virtual's kinds (GEMS-6, GEMS-9).
 
 The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
 
@@ -168,9 +173,9 @@ The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as 
 - No path collides: `gems/`, `quick/`, `info/` and `api/` are fixed first segments; `versions`, `names` and the three specs files are fixed
   names. A `<name>` and a `<full>` must be valid by R-GEMS-003; any other path answers `404`; a method a route does not take answers `405`
   with `Allow`.
-- **The `.gem`'s URL is its storage path**: `gems/<full>.gem`, the path the `/files/` address shows. A signed download link of the object
-  store may serve it (R-STOR-071): Bundler checks the SHA-256 itself [V-doc], and RubyGems follows a redirect over HTTPS [V-doc], so the
-  route declares `ClientDigest.Checks`.
+- **The `.gem`'s URL is its storage path**: `gems/<full>.gem`, the path the `/files/` address shows. It is served through Quader, never
+  by a signed download link of the object store: Bundler checks the SHA-256 against the info line [V-doc], `gem install` compares nothing
+  (Q-GEMS-20 [V-doc]), and R-STOR-071 lets a route declare `ClientDigest.Checks` only when every client family checks (Q-GEMS-40).
 - **Range and digests.** A stored blob (a `.gem`, a remote's stored `versions` and `info`, a build) is served with `Range`, `206`, an
   `ETag` and `Repr-Digest: sha-256=:<base64>:` (R-STOR-012). A document rendered per request (a local's `versions`, `info`, `names`) carries
   the `ETag` and `Repr-Digest` and ignores `Range` with a `200`, which Bundler reads in one request [V-run].
@@ -401,9 +406,10 @@ Priority: **P2** · Covers: PKG-GEMS-006
 
 Status: **Partly built** (GEMS-4: [push.go](../../../internal/formats/rubygems/push.go),
 [hooks.go](../../../internal/formats/rubygems/hooks.go), [store.go](../../../internal/formatdata/rubygems/store.go); unit
-`TestR_GEMS_009_TheAttestationsOfAPush`, integration `rubygemslocal`; not built: the attestations kept as `provenance` signatures, GEMS-5,
-until which a push keeps them beside the `.gem` at `gems/<full>.gem.attestations.json` and nothing reads them; the virtual's deploy
-target, GEMS-9).
+`TestR_GEMS_009_TheAttestationsOfAPush`, integration `rubygemslocal`; GEMS-5: the attestations kept beside the `.gem` at
+`gems/<full>.gem.attestations.json`, each bundle a `provenance` signature of the `.gem`
+([signatures.go](../../../internal/formats/rubygems/signatures.go), the kit's signature case); not built: the virtual's deploy target,
+GEMS-9).
 
 `POST <repo>/api/v1/gems` publishes a gem to a local repository, or to a virtual repository's deploy target (R-GEMS-021):
 
@@ -427,11 +433,12 @@ Acceptance criteria:
 ### R-GEMS-010 · A version's file is published once
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Partly built** (GEMS-4: `admissible` of [push.go](../../../internal/formats/rubygems/push.go), checked before the spool's
-commit and again in the commit's transaction under the gem's lock ([hooks.go](../../../internal/formats/rubygems/hooks.go)), the tombstone
-read from the file's row in the state `deleted` with its SHA-256
+Status: **Built** (GEMS-4: `admissible` of [push.go](../../../internal/formats/rubygems/push.go), checked before the spool's commit and
+again in the commit's transaction under the gem's lock ([hooks.go](../../../internal/formats/rubygems/hooks.go)), the tombstone read from
+the file's row in the state `deleted` with its SHA-256
 ([00313_rubygems.sql](../../../internal/meta/postgres/migrations/00313_rubygems.sql)); unit `TestR_GEMS_010_AFileOnce`, integration
-`rubygemslocal`; not built: the delete that writes the tombstone and its integration case, GEMS-5).
+`rubygemslocal`; GEMS-5: the delete that writes the tombstone, [delete.go](../../../internal/formats/rubygems/delete.go), and the same
+check on a copy, [copy.go](../../../internal/formats/rubygems/copy.go); integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`).
 
 - A file is identified by name, version and platform. The same bytes again answer `200` with the same sentence, so a retried CI job
   passes; other bytes answer `409` for every caller (Q-GEMS-8). rubygems.org answers "Repushing of gem versions is not allowed" [I].
@@ -491,11 +498,25 @@ Acceptance criteria:
 ### R-GEMS-013 · Deleting, restoring and copying a version
 Priority: **P2** · Covers: PKG-GEMS-008
 
-Status: **Not built** (package GEMS-5).
+Status: **Built** (GEMS-5): [delete.go](../../../internal/formats/rubygems/delete.go),
+[copy.go](../../../internal/formats/rubygems/copy.go); unit `TestR_GEMS_013_TheAttestationsGoWithTheirGem`, the kit's change cases,
+integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
 
 A file or a version is deleted, restored from the trash can and copied or moved as every format's (R-STOR-015, R-STOR-019,
-R-STOR-022): the format's `ItemsRestorer` and `RemovalLocker` keep the rows, the info MD5 and the tombstone of R-GEMS-010 with the files.
-A copy into another local repository runs R-GEMS-009's checks there.
+R-STOR-022): the format's `ItemsRestorer` and `RemovalLocker` keep the rows, the info MD5 and the tombstone of R-GEMS-010 with the files,
+in the transaction that moves the items.
+
+| Act | The file's row | The index |
+|---|---|---|
+| Delete to the trash can | `trashed`, the time kept | the version leaves `versions`, `info`, `names` and the specs files once no live `.gem` holds it |
+| Restore | `live` | listed again |
+| Delete for good, purge | `deleted`, the SHA-256 kept as the tombstone | stays unlisted |
+| Copy, move | a `live` row in the target, from the source's row (Q-GEMS-39) | the target lists it; a move leaves a tombstone in the source |
+
+- **The attestations go with their `.gem`**: deleting, restoring, copying or moving a `.gem` takes its `<full>.gem.attestations.json` along;
+  the attestations alone answer `409` "The attestations of <full>.gem go with it; delete the .gem, and they go with it."
+- **A copy or move** takes the version whole, every platform's `.gem` and its attestations, into another local repository and runs
+  R-GEMS-009's checks there: the name's claim, R-GEMS-010's once-only rule against the target's files and tombstones.
 
 Acceptance criteria:
 
@@ -777,7 +798,11 @@ Acceptance criteria:
 ### R-GEMS-027 · Signatures and the Bastion
 Priority: **P2** · Covers: PKG-GEMS-006
 
-Status: **Not built** (package GEMS-5).
+Status: **Built** (GEMS-5): [signatures.go](../../../internal/formats/rubygems/signatures.go),
+[gemx509.go](../../../internal/signatures/scheme/gemx509/gemx509.go), the scheme in
+[00315_signature_scheme_gem_x509.sql](../../../internal/meta/postgres/migrations/00315_signature_scheme_gem_x509.sql); unit
+`TestR_GEMS_027_*` of `gemx509`, the kit's signature and gate cases, integration `TestR_GEMS_027_ASignedGemIsJudgedByAnAnchorOfItsKey`.
+The Bastion's facts are GEMS-4's ([bastion.go](../../../internal/formats/rubygems/bastion.go)).
 
 - **The gem's own signatures** (R-SIG-002's row; Q-GEMS-27): a `.gem` with `.sig` entries is detected at its commit, with the scheme
   `gem-x509`, the role `publisher`, `embedded`. The read takes the chain from the specification's `cert_chain` (at most R-SIG-013's
@@ -1386,6 +1411,38 @@ Bastion's shape `text`, which answers the same clients, writes one line `<code>:
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-007.
 
+### Q-GEMS-39 · A copy carries the source's rows; a held version keeps its yank
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-5.
+
+Context: a `.gem`'s rows (the specification's facts, the info line, the publish time) are read from the bytes at the push. A copy moves
+bytes already read; the target may hold the version already, with another platform, and may have yanked it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The target's row is the source's; a version new in the target takes the source's yank, a held one keeps the target's (chosen) | No `.gem` read twice; the info line and the MD5 equal the source's; a yank in the target stays the target's decision | A copy of a yanked version arrives yanked |
+| (b) Read every copied `.gem` again in the target | The same path as a push | Bytes read again that were read at the push; a copy costs as much as the push |
+| (c) A copy always arrives unyanked | A copy is visible at once | A yanked version becomes installable again by a copy, unseen by whoever yanked it |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-013.
+
+### Q-GEMS-40 · The `.gem` is served through Quader, not by a signed link
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-5.
+
+Context: R-GEMS-002 said `rubygems.gem.get` declares that its clients check the digest. R-STOR-071 lets a route declare it only when
+every client family that reads it checks: Bundler compares the `.gem` with the info line's SHA-256 [V-doc], `gem install` compares nothing
+(Q-GEMS-20 [V-doc]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The route declares nothing; the `.gem` streams through Quader (chosen) | R-STOR-071's rule of evidence holds; Quader's own check of what it serves covers `gem install` | The download costs the installation's bandwidth |
+| (b) Declare the check for Bundler's sake | The object store serves the bytes | A `gem install` through a signed link takes whatever the store holds unchecked |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-002; R-STOR-071's row.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -1411,7 +1468,7 @@ advisories and delivery rules decide; the owner's Q-REPO-494 keeps what the cach
 
 ### H-4233 · A gem's signing certificate is shown, not judged
 
-Component: signatures (R-GEMS-027). Subject: a signed gem. Dormant until GEMS-5 lands. Trust follows the signer's key alone: the chain's
+Component: signatures (R-GEMS-027). Subject: a signed gem. Live since GEMS-5. Trust follows the signer's key alone: the chain's
 validity, expiry and the certificate's subject are read and shown, but a CA anchor cannot vouch for a RubyGems certificate, and an
 administrator pastes the key, not the certificate. What makes it real: an organization that signs gems with certificates of an internal
 CA and expects the CA to make them trusted.

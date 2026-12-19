@@ -5,6 +5,10 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,7 +18,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // conformance is the fixture of the kit over the local class (R-GEMS-001, R-GEMS-002): a push goes through its route into the in-memory
@@ -50,6 +56,19 @@ func conformance() formattest.Fixture {
 		}
 	}
 	held := seed(pushed(demo), pushed(demoLinux), pushed(demoRC))
+	// remove removes files as the item store does, for a reason: "delete", "trash" (R-GEMS-013).
+	remove := func(reason string, paths ...string) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			rq, err := h.NewRequest(ctx, http.MethodGet, paths[0], nil)
+			if err != nil {
+				return err
+			}
+			return h.Remove(ctx, rq, reason, paths...)
+		}
+	}
+	signedGem, dataSig := signedSample(demo)
+	bundle := gemtest.Bundle("Acme_Tools-1.0.0.gem")
+	attPath := gemtest.Path(demo) + attestationsSuffix
 	versions := []string{"0.1.0", "0.9", "1.0.0.a", "1.0.0.rc1", "1.0.0", "1.0.1", "2.0.0"}
 	return formattest.Fixture{
 		Host: hostOptions,
@@ -107,9 +126,15 @@ func conformance() formattest.Fixture {
 			{Name: "a platform of a version (OnCommit)", Package: "Acme_Tools", Seed: pushed(demo), Do: do(pushed(demoLinux))},
 			{Name: "a second version (OnCommit)", Package: "Acme_Tools", Seed: pushed(demo), Do: do(pushed(demoRC))},
 			{Name: "a yank", Package: "Acme_Tools", Seed: held, Do: yank("gem_name=Acme_Tools&version=1.0.0")},
+			{Name: "the deletion of a platform's .gem (OnItemsRemoved)", Package: "Acme_Tools", Seed: held, Do: remove("delete", gemtest.Path(demoLinux))},
+			{Name: "a version's last .gem to the trash (OnItemsRemoved)", Package: "Acme_Tools", Seed: held, Do: remove("trash", gemtest.Path(demoRC))},
+			{
+				Name: "the restore of a .gem from the trash (OnItemsRestored)", Package: "Acme_Tools",
+				Seed: seed(held, func(h *formattest.Host) error { return remove("trash", gemtest.Path(demoRC))(context.Background(), h) }),
+				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, gemtest.Path(demoRC)) },
+			},
 		},
 		NoRevision: map[string]string{
-			"OnItemsRemoved":  "the delete of a gem's files and its tombstone are R-GEMS-013's (package GEMS-5); the base hook changes nothing",
 			routeSignin:       "Quader has no password to exchange: gem signin answers 403 with the token page and changes nothing (formats/rubygems.md R-GEMS-014)",
 			routeOwnersAdd:    "Quader has no gem owners: the change answers 403 and changes nothing (formats/rubygems.md R-GEMS-014)",
 			routeOwnersRemove: "Quader has no gem owners: the change answers 403 and changes nothing (formats/rubygems.md R-GEMS-014)",
@@ -118,6 +143,31 @@ func conformance() formattest.Fixture {
 			routeSignin:       {Own: formats.ActionRead, Why: "gem signin changes nothing and answers every reader where a token is made (R-GEMS-014)"},
 			routeOwnersAdd:    {Own: formats.ActionRead, Why: "a change of owners changes nothing and answers every reader who decides instead (R-GEMS-014)"},
 			routeOwnersRemove: {Own: formats.ActionRead, Why: "a change of owners changes nothing and answers every reader who decides instead (R-GEMS-014)"},
+		},
+		Signatures: []formattest.SignatureCase{
+			{
+				Kind: kindGemSignature, Path: gemtest.Path(demo), Commit: pushedBody(signedGem, "application/octet-stream"),
+				Want: []formats.SignatureCandidate{{
+					Object: formats.SignatureLocator{Raw: dataSig}, Subject: sha256.Sum256(signedGem), Role: formats.SignatureRolePublisher,
+					SchemeHint: formats.SignatureSchemeGemX509, Source: formats.SignatureSourceEmbedded, Location: gemtest.Path(demo),
+				}},
+			},
+			{
+				Kind: kindAttestation, Path: attPath, Commit: pushedBody(gemtest.Multipart(gemtest.Gem(demo), "["+bundle+"]")),
+				Want: []formats.SignatureCandidate{{
+					Object:      formats.SignatureLocator{Path: attPath, Locator: "#/0", SHA256: sha256.Sum256([]byte(bundle))},
+					SubjectPath: gemtest.Path(demo), Role: formats.SignatureRoleProvenance, SchemeHint: formats.SignatureSchemeSigstoreBundle,
+					Source: formats.SignatureSourceSibling, Location: attPath + "#/0",
+				}},
+			},
+		},
+		GateCases: []formattest.GateCase{
+			{Name: "a .gem", Seed: pushed(demo), Path: gemtest.Path(demo), Want: formats.GateArtifact, Attested: true},
+			{Name: "a platform's .gem", Seed: pushed(demoLinux), Path: gemtest.Path(demoLinux), Want: formats.GateArtifact, Attested: true},
+			{
+				Name: "the attestations kept beside a .gem", Seed: pushedBody(gemtest.Multipart(gemtest.Gem(demo), "["+bundle+"]")),
+				Path: attPath, Want: formats.GateSignatureFile,
+			},
 		},
 		Yank: &formattest.YankFixture{Package: "Acme_Tools", Version: "1.0.0", Absent: "9.9.9", Seed: held},
 		View: &formattest.ViewFixture{
@@ -143,6 +193,33 @@ func conformance() formattest.Fixture {
 			formattest.CheckWiki:            "no wiki content: a gem's description is a fact of its version (formats/rubygems.md R-GEMS-024)",
 			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of RubyGems are R-GEMS-023's (package GEMS-10)",
 		},
+	}
+}
+
+// signedSample is s's gem signed by a key of the test with its own certificate, as `gem build` signs with `gem cert`'s, and the bytes
+// of its data.tar.gz.sig, the object the detector names.
+func signedSample(s gemtest.Spec) (gem, dataSig []byte) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	cert, _ := gemtest.Certificate(key, "dev@example.com", false, nil, nil)
+	gem = gemtest.Signed(s, gemtest.Signing{Key: key, Chain: []string{cert}})
+	sigs, err := gemfile.ReadSignatures(context.Background(), bytes.NewReader(gem), untrusted.Limits{})
+	if err != nil {
+		panic(err)
+	}
+	return gem, sigs[gemfile.Data]
+}
+
+// pushedBody is a seed step: the push of a body (a .gem, or the form of gem push --attestation with its Content-Type) that must store it.
+func pushedBody(body []byte, contentType string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		r, err := send(h, http.MethodPost, pathPush, body, func(r *http.Request) { r.Header.Set("Content-Type", contentType) })
+		if err == nil && r.Code != http.StatusOK {
+			err = fmt.Errorf("push: %d %s", r.Code, r.Body.String())
+		}
+		return err
 	}
 }
 

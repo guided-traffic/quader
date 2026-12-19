@@ -11,6 +11,7 @@
 //	openpgp    openpgp: a signature packet over a content and its trailer (go-crypto)
 //	rawkey     npm-registry and public-key: an ECDSA, RSA or Ed25519 signature over a digest (the standard library)
 //	apkrsa     apk-rsa: a v2 apk package's RSA signature over its control member, the data held to the control member's datahash
+//	gemx509    gem-x509: a .gem's <entry>.sig signatures by the key of the last certificate of its specification's cert_chain
 //	all        Check: the dispatch by scheme, with the bounds and the recovery of a panic around every verifier
 //
 // A verifier reads only through [Input]: the object's bytes, the stored blobs it names (an OCI layer, the subject, the content) and the

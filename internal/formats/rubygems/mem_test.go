@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -167,6 +168,56 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	defer t.mu.Unlock()
 	t.published = append(t.published, p)
 	return nil
+}
+
+func (t *twin) file(repoID int64, fold, version, platform string) int {
+	return slices.IndexFunc(t.files, func(f rows.File) bool {
+		return f.RepoID == repoID && f.Fold == fold && f.Version == version && f.Platform == platform
+	})
+}
+
+func (t *twin) RemoveFile(_ context.Context, _ formats.Tx, repoID int64, fold, version, platform, state string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.file(repoID, fold, version, platform)
+	if i < 0 || t.files[i].State == rows.StateDeleted {
+		return false, nil
+	}
+	if t.files[i].RemovedAt.IsZero() {
+		t.files[i].RemovedAt = time.Now()
+	}
+	t.files[i].State = state
+	return true, nil
+}
+
+func (t *twin) RestoreFile(_ context.Context, _ formats.Tx, repoID int64, fold, version, platform string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.file(repoID, fold, version, platform)
+	if i < 0 || t.files[i].State != rows.StateTrashed {
+		return false, nil
+	}
+	t.files[i].State, t.files[i].RemovedAt = rows.StateLive, time.Time{}
+	return true, nil
+}
+
+func (t *twin) CopyFile(_ context.Context, _ formats.Tx, c rows.CopiedFile) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := t.file(c.FromRepoID, c.Fold, c.Version, c.Platform)
+	if i < 0 || t.files[i].State != rows.StateLive {
+		return false, nil
+	}
+	f := t.files[i]
+	f.RepoID, f.Yanked, f.YankReason = c.ToRepoID, c.Yanked, c.YankReason
+	if j := t.file(c.ToRepoID, c.Fold, c.Version, c.Platform); j >= 0 {
+		if t.files[j].State == rows.StateLive {
+			return false, fmt.Errorf("twin: %s %s %s is live", c.Fold, c.Version, c.Platform)
+		}
+		t.files = slices.Delete(t.files, j, j+1)
+	}
+	t.files = append(t.files, f)
+	return true, nil
 }
 
 // proceedResolver lets every first version through the shadowing check.

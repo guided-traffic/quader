@@ -87,12 +87,23 @@ type ShadowPair struct {
 	Virtual, Remote string
 }
 
-// Published is what package.published of a push records.
+// CopiedFile is a file a copy stores in a target repository: the source's row of the gem's fold, version and platform, with the yank the
+// target's version takes.
+type CopiedFile struct {
+	FromRepoID, ToRepoID    int64
+	Fold, Version, Platform string
+	Yanked                  bool
+	YankReason              string
+}
+
+// Published is what package.published of a push or a copy records.
 type Published struct {
 	RepoKey, Name, Version, Platform, Path string
 	SHA256                                 [32]byte
 	Size                                   int64
 	Actor                                  string
+	// CopiedFrom is the source repository ("<project>/<key>") of a file a copy stored, "" for a push.
+	CopiedFrom string
 	// Claim is the auto claim's outcome of a first version, "" otherwise; ShadowUndetermined and Shadowed what its shadowing check found.
 	Claim              string
 	ShadowUndetermined bool

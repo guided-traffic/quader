@@ -5,7 +5,8 @@
 // byte for byte, revalidated with 304 and read whole under a Range (R-GEMS-005), the three specs files and the .rz (R-GEMS-006), every
 // error as one line (R-GEMS-007), the three credentials and a revoked token (R-GEMS-008), the push raw and as gem push --attestation's
 // form with its refusals (R-GEMS-009), a file once and the version's spelling (R-GEMS-003, R-GEMS-010), the deploy through /files/
-// (R-GEMS-011), yank and unyank (R-GEMS-012), signin and owners (R-GEMS-014). The readers, the writers and the rules that need no
+// (R-GEMS-011), yank and unyank (R-GEMS-012), delete, restore, the tombstone, copy and move (R-GEMS-013), signin and owners
+// (R-GEMS-014), a signed gem judged under a public-key anchor (R-GEMS-027). The readers, the writers and the rules that need no
 // database are the unit tests' and the kit's. Gems of 4 KB built in the test.
 package rubygemslocal
 
@@ -31,6 +32,7 @@ const (
 	project = testenv.DefaultProject
 	repo    = "gems-local"
 	public  = "gems-public"
+	release = "gems-release"
 	base    = "/api/rubygems/" + project + "/" + repo + "/"
 	files   = "/files/" + project + "/" + repo + "/"
 )
@@ -45,31 +47,36 @@ const (
 	basic
 )
 
-// env is one installation with a private and a public local RubyGems repository and three people: alice may read and deploy, carol
-// may only read, dave may read the gems acme-* alone.
+// env is one installation with a private, a public and a release local RubyGems repository and four people: alice may read, deploy and
+// delete, carol may only read, dave may read the gems acme-* alone, rita administers the installation (the trash can, the anchors).
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, tokD string
+	tokA, tokC, tokD, admin string
 }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "rubygemslocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "rubygemslocal", Env: []string{
+		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_JOBS_POLL_INTERVAL=200ms",
+	}})
 	e := &env{t: t, st: st}
-	alice, carol, dave := st.User("alice"), st.User("carol"), st.User("dave")
+	alice, carol, dave, rita := st.User("alice"), st.User("carol"), st.User("dave"), st.User("rita")
 	st.Repository(repo, "local", "rubygems", "")
 	st.Repository(public, "local", "rubygems", "")
+	st.Repository(release, "local", "rubygems", "")
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
-	st.Policy("gems-writers", []string{"read", "deploy"}, []string{repo, public}, alice)
-	st.Policy("gems-readers", []string{"read"}, []string{repo, public}, carol)
+	st.Policy("gems-writers", []string{"read", "deploy", "delete"}, []string{repo, public, release}, alice)
+	st.Policy("gems-readers", []string{"read"}, []string{repo, public, release}, carol)
 	st.Policy("gems-acme-readers", []string{"read"}, []string{repo}, dave)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
 		SELECT id, 'package', 'include', 'acme-*' FROM authz_policy WHERE name = 'gems-acme-readers'`)
 	e.tokA, e.tokC, e.tokD = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
+	st.Bind("admin", rita)
+	e.admin = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
 	return e
 }
@@ -124,6 +131,12 @@ func (e *env) send(method, path, token string, c cred, body []byte, hdr ...strin
 func (e *env) get(token, p string, hdr ...string) testenv.Answer {
 	e.t.Helper()
 	return e.send(http.MethodGet, base+p, token, basic, nil, hdr...)
+}
+
+// getIn reads a path below another repository of the project as get does.
+func (e *env) getIn(key, token, p string) testenv.Answer {
+	e.t.Helper()
+	return e.send(http.MethodGet, "/api/rubygems/"+project+"/"+key+"/"+p, token, basic, nil)
 }
 
 // push sends a .gem as gem push does: the token alone, the .gem as application/octet-stream.

@@ -960,6 +960,12 @@ check's deferral never lands over a commit that followed its read.
 R-SIG-006: the scheme `apk-rsa` (a v2 apk package's RSA signature, [formats/alpine.md](../spec/formats/alpine.md) R-APK-024) in
 `signature_objects`' `CHECK`.
 
+## The scheme gem-x509 (00315)
+
+[00315_signature_scheme_gem_x509](../../internal/meta/postgres/migrations/00315_signature_scheme_gem_x509.sql) is an expand step of
+R-SIG-006: the scheme `gem-x509` (a `.gem`'s signatures of its entries, [formats/rubygems.md](../spec/formats/rubygems.md) R-GEMS-027) in
+`signature_objects`' `CHECK`.
+
 ## The upstream CVEs of an advisory (00309)
 
 [00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006

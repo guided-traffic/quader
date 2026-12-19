@@ -94,7 +94,7 @@ func TestR_GEMS_010_AFileOnce(t *testing.T) {
 				st.gems = []rows.Gem{{RepoID: 1, Fold: "acme", Name: c.held}}
 			}
 			st.files = c.files
-			repeat, _, err := admissible(context.Background(), st, nil, 1, in, now)
+			repeat, _, err := admissible(context.Background(), st, nil, 1, in.key(), now)
 			if repeat != c.repeat || codeOf(err) != c.code {
 				t.Fatalf("admissible = %v, %q; want %v, %q", repeat, codeOf(err), c.repeat, c.code)
 			}

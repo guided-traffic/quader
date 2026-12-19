@@ -64,6 +64,10 @@ const (
 	SHA512 = "SHA512"
 )
 
+// ErrChecksum is the cause of the refusal of a gem one of whose entries is not the digest checksums.yaml.gz names: the check of a
+// gem's signatures tells it from a gem it does not read (R-GEMS-027).
+var ErrChecksum = errors.New("gemfile: an entry's digest is not the one checksums.yaml.gz names")
+
 // Entry is one digested entry of the tar.
 type Entry struct {
 	Name string `json:"name"`
@@ -131,6 +135,43 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Gem, error) {
 	copy(g.SHA256[:], h.Sum(nil))
 	g.Size = counted.n
 	return g, nil
+}
+
+// ReadSignatures reads the <entry>.sig entries of the .gem in r by the entry they sign, within the bounds of [Read], and nothing else: the
+// detector of a stored gem's signatures (R-GEMS-027) needs only to know which it holds. An entry no .gem holds refuses it as [Read] does.
+func ReadSignatures(ctx context.Context, r io.Reader, l untrusted.Limits) (map[string][]byte, error) {
+	l = l.Tighten(untrusted.Limits{Entries: MaxEntries, UncompressedBytes: 3 * MaxSignatureBytes})
+	ctx, cancel := l.Context(ctx)
+	defer cancel()
+	tr := untrusted.NewTarGz(ctx, r, l, untrusted.Uncompressed())
+	sigs := map[string][]byte{}
+	for {
+		e, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return sigs, nil
+		}
+		if err != nil {
+			return nil, refusal(ctx, err)
+		}
+		if e.Dir || e.Link || strings.Contains(e.Name, "/") {
+			return nil, invalidGem("the entry %q is not a file at the root of the tar", cut(e.Name))
+		}
+		signed, isSig := strings.CutSuffix(e.Name, sigSuffix)
+		switch {
+		case isSig && known(signed):
+			sig, err := tr.ReadEntry(MaxSignatureBytes)
+			if err != nil {
+				return nil, refusal(ctx, err)
+			}
+			sigs[signed] = sig
+		case known(e.Name):
+			if _, err := tr.Stream(io.Discard); err != nil {
+				return nil, refusal(ctx, err)
+			}
+		default:
+			return nil, invalidGem("the entry %q is none of %s, %s, %s and their signatures", cut(e.Name), Metadata, Data, Checksums)
+		}
+	}
 }
 
 // parts is what the walk over the tar collected.
@@ -264,7 +305,9 @@ func verify(gz []byte, entries []Entry) error {
 				return invalidGem("%s names %q, which the gem does not hold", Checksums, cut(name))
 			}
 			if e.Digests[algo] != strings.ToLower(want) {
-				return invalidGem("the %s of %s is not the one %s names", algo, name, Checksums)
+				err := invalidGem("the %s of %s is not the one %s names", algo, name, Checksums)
+				err.Err = ErrChecksum
+				return err
 			}
 		}
 	}

@@ -241,7 +241,40 @@ func (s *Store) StoredVersions(ctx context.Context, repoID int64, fold string, l
 	return out, err
 }
 
-// RecordPublished writes package.published of a pushed .gem, with the guards of a first version (audit.PublishGuards: the auto claim's
+// RemoveFile implements the port.
+func (s *Store) RemoveFile(ctx context.Context, tx meta.Tx, repoID int64, fold, version, platform, state string) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.RubyGemsRemoveFile(ctx, q.RubyGemsRemoveFileParams{State: state, RepoID: repoID, NameFold: fold, Version: version, Platform: platform})
+	return n > 0, err
+}
+
+// RestoreFile implements the port.
+func (s *Store) RestoreFile(ctx context.Context, tx meta.Tx, repoID int64, fold, version, platform string) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.RubyGemsRestoreFile(ctx, q.RubyGemsRestoreFileParams{RepoID: repoID, NameFold: fold, Version: version, Platform: platform})
+	return n > 0, err
+}
+
+// CopyFile implements the port.
+func (s *Store) CopyFile(ctx context.Context, tx meta.Tx, c rows.CopiedFile) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.RubyGemsCopyFile(ctx, q.RubyGemsCopyFileParams{
+		ToRepoID: c.ToRepoID, Yanked: c.Yanked, YankReason: c.YankReason, FromRepoID: c.FromRepoID, NameFold: c.Fold, Version: c.Version,
+		Platform: c.Platform,
+	})
+	return n > 0, err
+}
+
+// RecordPublished writes package.published of a pushed or copied .gem, with the guards of a first version (audit.PublishGuards: the auto claim's
 // outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote member's gem on
 // the strength of manage (R-REPO-048), in the transaction of the push.
 func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
@@ -250,7 +283,7 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	}
 	details := audit.Published{
 		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)}, Format: "rubygems",
-		Unit: in.Name,
+		Unit: in.Name, CopiedFrom: in.CopiedFrom,
 	}
 	details.Guards(in.Claim, in.ShadowUndetermined)
 	raw, err := details.Data()

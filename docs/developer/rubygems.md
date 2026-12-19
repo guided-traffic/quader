@@ -1,8 +1,8 @@
 # The RubyGems format
 
 Status: the leaves (package GEMS-3 of [rubygems-plan.md](../projektplan/plans/rubygems-plan.md)), the bare token's method `bare_token`
-(GEMS-1) and the format with its class `local` (GEMS-4) are built. The delete, the restore and the copy, the signatures, the remote, the
-virtual, the view data, the screens and the e2e set come with GEMS-5 to GEMS-11. The requirements are in
+(GEMS-1), the format with its class `local` (GEMS-4), the delete, the restore, the copy and the signatures (GEMS-5) are built. The remote,
+the virtual, the view data, the screens and the e2e set come with GEMS-6 to GEMS-11. The requirements are in
 [spec/formats/rubygems.md](../spec/formats/rubygems.md).
 
 ## The local class
@@ -22,6 +22,9 @@ flowchart LR
   specs --> filter
   gem["GET gems/&lt;full&gt;.gem"] --> items[("items")]
   signin["POST api/v1/api_key<br/>api/v1/gems/&lt;name&gt;/owners"] --> s["signin.go<br/>403 with the page to go to"]
+  trash["delete, restore, purge<br/>copy, move"] --> dc["delete.go, copy.go<br/>the row's state, the attestations along"]
+  dc --> rows
+  items --> sig["signatures.go<br/>gem-x509, the bundles"]
 ```
 
 | File | Responsibility |
@@ -40,8 +43,11 @@ flowchart LR
 | [errors.go](../../internal/formats/rubygems/errors.go) | Every error as one line `<code>: <sentence>` of `text/plain`, the `401`'s `Basic` challenge and the token page (R-GEMS-007, Q-GEMS-38) |
 | [store.go](../../internal/formats/rubygems/store.go) | The data port `Store`, implemented by [formatdata/rubygems](../../internal/formatdata/rubygems/store.go) over [rubygems.sql](../../internal/meta/postgres/queries/rubygems.sql); its row types in [rows](../../internal/formats/rubygems/rows/rows.go) |
 | [view.go](../../internal/formats/rubygems/view.go) | The version screens' order by `gemver` and the yank of a version; the view's facts are GEMS-8's |
-| [signatures.go](../../internal/formats/rubygems/signatures.go), [bastion.go](../../internal/formats/rubygems/bastion.go) | No signature until GEMS-5; the Bastion's facts, the error shape `text` |
-| [gemtest](../../internal/formats/rubygems/gemtest/gemtest.go) | A deterministic `.gem` of 4 KB (the blocks of its tar) as `gem build` writes one, a Sigstore bundle's shape and `gem push --attestation`'s form, for the tests of the format and of the integration tier |
+| [delete.go](../../internal/formats/rubygems/delete.go) | `RemovalLocker`, `OnItemsRemoved` and `OnItemsRestored` (R-GEMS-013): the file's row `trashed`, `deleted` (the tombstone) or `live` again in the transaction that moves the item, the attestations along with their `.gem` and refused alone, a version without a live file trashed or deleted, the info MD5 and the revision |
+| [copy.go](../../internal/formats/rubygems/copy.go) | `VersionCopier` and `ItemsCopier` (R-GEMS-013): a version's live `.gem`s and their attestations; in the target the name's claim and `admissible`, the source's rows and yank for a new version, the target's yank for a held one (Q-GEMS-39) |
+| [signatures.go](../../internal/formats/rubygems/signatures.go) | The adapter (R-GEMS-027): a signed `.gem` as `gem-x509`, each bundle of its attestations as `provenance`; the gate's kinds; the receipt attestation of every `.gem` under its name and version |
+| [bastion.go](../../internal/formats/rubygems/bastion.go) | The Bastion's facts, the error shape `text` |
+| [gemtest](../../internal/formats/rubygems/gemtest/gemtest.go) | A deterministic `.gem` of 4 KB (the blocks of its tar) as `gem build` writes one, signed as `gem build` signs with a key and the `gem cert` certificates it makes, a Sigstore bundle's shape and `gem push --attestation`'s form, for the tests of the format, of `gemx509` and of the integration tier |
 
 The migration [00313_rubygems.sql](../../internal/meta/postgres/migrations/00313_rubygems.sql) holds two tables:
 
@@ -65,7 +71,8 @@ A row moves between its states with the `.gem`:
 |---|---|---|
 | push, deploy, upload | `live`; a tombstone of the same `sha256` (or older than 90 days) is taken over | list the file |
 | yank, unyank | `yanked` on every live row of the version | drop and list the version again |
-| delete into the trash, restore, delete for good | `trashed`, `live`, `deleted` (GEMS-5) | drop the file, list it again, drop it |
+| delete into the trash, restore, delete for good or purge | `trashed`, `live`, `deleted` | drop the file, list it again, drop it |
+| copy, move into another local | `live` in the target from the source's row; a move leaves `deleted` in the source | list it in the target |
 
 ## The leaves
 
@@ -82,7 +89,8 @@ A row moves between its states with the `.gem`:
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
 | Unit, the leaves | `TestR_GEMS_003_*` to `TestR_GEMS_006_*` in the five leaves | under 1 | gems of a few KB in `testdata` |
-| Unit and kit, the format | [internal/formats/rubygems](../../internal/formats/rubygems): the kit (`TestR_GEMS_001_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/rubygems/mem_test.go)); a file once, the tombstone, an equal version and another spelling, the attestations' frame and bounds, a yank of every platform ([push_test.go](../../internal/formats/rubygems/push_test.go)) | under 3, most of it the kit | `gemtest` gems of 4 KB |
-| Integration | [test/integration/rubygemslocal](../../test/integration/rubygemslocal): the routes and the paths that are none, the three credentials and a revoked token, the push raw and as a form and each refusal, repeats, `versions`, `info` and `names` byte for byte with `304` and a `Range`, a caller who reads `acme-*` alone, the specs files and the `.rz`, the deploy through `/files/`, yank and unyank, signin and owners | about 5 for the area, of which about 3.5 the cases | gems of 4 KB |
+| Unit and kit, the format | [internal/formats/rubygems](../../internal/formats/rubygems): the kit (`TestR_GEMS_001_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/rubygems/mem_test.go)); a file once, the tombstone, an equal version and another spelling, the attestations' frame and bounds, a yank of every platform ([push_test.go](../../internal/formats/rubygems/push_test.go)); the attestations along with their `.gem` ([delete_test.go](../../internal/formats/rubygems/delete_test.go)) | under 3, most of it the kit | `gemtest` gems of 4 KB |
+| Unit, the scheme | [scheme/gemx509](../../internal/signatures/scheme/gemx509/gemx509_test.go): a gem of `gem build` 4.0.20 in `gemfile/testdata`, gems signed by the test with RSA 3072 and P-384, each refusal, a chain cut | under 1, most of it the RSA key | gems of 4 KB |
+| Integration | [test/integration/rubygemslocal](../../test/integration/rubygemslocal): the routes and the paths that are none, the three credentials and a revoked token, the push raw and as a form and each refusal, repeats, `versions`, `info` and `names` byte for byte with `304` and a `Range`, a caller who reads `acme-*` alone, the specs files and the `.rz`, the deploy through `/files/`, yank and unyank, signin and owners; delete, restore, the tombstone, copy and move ([delete_test.go](../../test/integration/rubygemslocal/delete_test.go)); a signed gem under a public-key anchor ([signatures_test.go](../../test/integration/rubygemslocal/signatures_test.go)) | about 9 for the area | gems of 4 KB |
 
 Run the integration area with `make integration-run ARGS="./test/integration/rubygemslocal/"`.

@@ -3393,6 +3393,7 @@ const (
 	SignatureSchemePublicKey      = "public-key"
 	SignatureSchemePEP740         = "pep740"
 	SignatureSchemeAPKRSA         = "apk-rsa"
+	SignatureSchemeGemX509        = "gem-x509"
 	SignatureSchemeUnknown        = "unknown"
 )
 

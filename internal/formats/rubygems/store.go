@@ -36,8 +36,16 @@ type Store interface {
 	Yanks(ctx context.Context, repoID int64, names []string) ([]rows.Yank, error)
 	// StoredVersions lists at most limit versions of a gem with a live file, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, fold string, limit int) ([]string, error)
-	// RecordPublished records package.published of a push in tx.
+	// RecordPublished records package.published of a push or a copy in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// RemoveFile moves a file's row to the trash (rows.StateTrashed) or to its tombstone (rows.StateDeleted) in tx (R-GEMS-013); a
+	// tombstone stays one. found is false when the repository holds no row of the file that is not a tombstone.
+	RemoveFile(ctx context.Context, tx formats.Tx, repoID int64, fold, version, platform, state string) (found bool, err error)
+	// RestoreFile brings a trashed file's row back live, unchanged, in tx; found is false when none is in the trash.
+	RestoreFile(ctx context.Context, tx formats.Tx, repoID int64, fold, version, platform string) (found bool, err error)
+	// CopyFile records the source's live row of a file in the target in tx (R-GEMS-013, Q-GEMS-39), its specification, info line and
+	// publish time unchanged, with the yank given; found is false when the source holds no live row of it.
+	CopyFile(ctx context.Context, tx formats.Tx, c rows.CopiedFile) (found bool, err error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

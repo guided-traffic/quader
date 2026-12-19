@@ -94,3 +94,36 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_fold = sqlc.arg(name_fold)::t
 GROUP BY version
 ORDER BY max(published_at) DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: RubyGemsRemoveFile :execrows
+-- Moves a file's row to the trash or to its tombstone (R-GEMS-013): the documents leave it out, its SHA-256 stays (R-GEMS-010). A row
+-- that is a tombstone already stays one; a trashed row purged keeps the time it left.
+UPDATE rubygems_files
+   SET state = sqlc.arg(state)::text, removed_at = COALESCE(removed_at, now()), changed_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_fold = sqlc.arg(name_fold)::text AND version = sqlc.arg(version)::text
+   AND platform = sqlc.arg(platform)::text AND state <> 'deleted';
+
+-- name: RubyGemsRestoreFile :execrows
+-- Brings a file's row back from the trash unchanged (R-GEMS-013): its specification, its info line and its publish time.
+UPDATE rubygems_files
+   SET state = 'live', removed_at = NULL, changed_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_fold = sqlc.arg(name_fold)::text AND version = sqlc.arg(version)::text
+   AND platform = sqlc.arg(platform)::text AND state = 'trashed';
+
+-- name: RubyGemsCopyFile :execrows
+-- Records a file a copy stored in the target repository (R-GEMS-013, Q-GEMS-39): the source's live row with its specification, its info
+-- line and its publish time, under the target, with the yank the format decided. The format checked under the gem's lock that the target
+-- holds no live row of the file and that a tombstone there keeps the same bytes; no row is written when the source holds no live row.
+INSERT INTO rubygems_files (repo_id, name_fold, version, platform, original_platform, sha256, size, prerelease, spec, info_line,
+                            attestations, yanked, yank_reason, published_at)
+SELECT sqlc.arg(to_repo_id)::bigint, s.name_fold, s.version, s.platform, s.original_platform, s.sha256, s.size, s.prerelease, s.spec,
+       s.info_line, s.attestations, sqlc.arg(yanked)::boolean, sqlc.arg(yank_reason)::text, s.published_at
+FROM rubygems_files s
+WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name_fold = sqlc.arg(name_fold)::text AND s.version = sqlc.arg(version)::text
+  AND s.platform = sqlc.arg(platform)::text AND s.state = 'live'
+ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
+   SET original_platform = EXCLUDED.original_platform, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+       prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
+       yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
+       state = 'live', removed_at = NULL
+ WHERE rubygems_files.state <> 'live';

@@ -276,8 +276,8 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// A local's archive: Composer checks it against the shasum of its dist; a remote's archive declares nothing, since a
 		// version-control host's dist names no shasum (formats/composer.md R-COMPOSER-006, Q-COMPOSER-21).
 		"composer": {"composer.archive.get"},
-		// Bundler checks a .gem against the checksum of its info line; the route declares it with the signed link's row (formats/rubygems.md
-		// R-GEMS-002, package GEMS-5).
+		// Bundler checks a .gem against the checksum of its info line, gem install checks nothing, so no route declares
+		// (formats/rubygems.md Q-GEMS-40).
 		"rubygems": nil,
 	}
 	seen := map[formats.ID]bool{}

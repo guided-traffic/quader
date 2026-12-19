@@ -57,7 +57,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 	} else if held != in.name() {
 		return nameTaken(in.name(), held)
 	}
-	repeat, files, err := admissible(ctx, st, tx, c.Repo.ID, in, time.Now())
+	repeat, files, err := admissible(ctx, st, tx, c.Repo.ID, in.key(), time.Now())
 	switch {
 	case err != nil:
 		return err

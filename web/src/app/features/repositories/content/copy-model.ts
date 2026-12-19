@@ -230,6 +230,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     ollama_referenced: $localize`:@@copy.refusal.ollama-referenced:Another model in the source still uses it, so the move cannot take it out of the source.`,
     pypi_file_exists: $localize`:@@copy.refusal.pypi-file-exists:The target holds a file of this name with other content, or held it.`,
     pypi_page_stale: $localize`:@@copy.refusal.pypi-page-stale:The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.`,
+    rubygems_name_taken: $localize`:@@copy.refusal.rubygems-name-taken:The target holds this gem, or held it, under another spelling of its name.`,
+    rubygems_version_exists: $localize`:@@copy.refusal.rubygems-version-exists:The target holds this gem version's file with other content, or held it.`,
     terraform_version_deleted: $localize`:@@copy.refusal.terraform-version-deleted:This module or provider version was deleted in the target; its number is never taken again.`,
     terraform_version_exists: $localize`:@@copy.refusal.terraform-version-exists:The target holds this version with other files.`,
   };

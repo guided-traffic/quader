@@ -2353,6 +2353,8 @@ const (
 	CopyCodePypiPageStale             CopyCode = "pypi_page_stale"
 	CopyCodeQuotaExceeded             CopyCode = "quota_exceeded"
 	CopyCodeRenameNotSupported        CopyCode = "rename_not_supported"
+	CopyCodeRubygemsNameTaken         CopyCode = "rubygems_name_taken"
+	CopyCodeRubygemsVersionExists     CopyCode = "rubygems_version_exists"
 	CopyCodeShadowCheckUnavailable    CopyCode = "shadow_check_unavailable"
 	CopyCodeShadowsRemotePackage      CopyCode = "shadows_remote_package"
 	CopyCodeSourceGone                CopyCode = "source_gone"
@@ -2467,6 +2469,10 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeQuotaExceeded:
 		return true
 	case CopyCodeRenameNotSupported:
+		return true
+	case CopyCodeRubygemsNameTaken:
+		return true
+	case CopyCodeRubygemsVersionExists:
 		return true
 	case CopyCodeShadowCheckUnavailable:
 		return true
@@ -8516,6 +8522,7 @@ func (e SignatureRole) Valid() bool {
 const (
 	SignatureSchemeApkRsa         SignatureScheme = "apk-rsa"
 	SignatureSchemeCosignLegacy   SignatureScheme = "cosign-legacy"
+	SignatureSchemeGemX509        SignatureScheme = "gem-x509"
 	SignatureSchemeNotationCose   SignatureScheme = "notation-cose"
 	SignatureSchemeNotationJws    SignatureScheme = "notation-jws"
 	SignatureSchemeNpmRegistry    SignatureScheme = "npm-registry"
@@ -8533,6 +8540,8 @@ func (e SignatureScheme) Valid() bool {
 	case SignatureSchemeApkRsa:
 		return true
 	case SignatureSchemeCosignLegacy:
+		return true
+	case SignatureSchemeGemX509:
 		return true
 	case SignatureSchemeNotationCose:
 		return true

@@ -12,6 +12,51 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const rubyGemsCopyFile = `-- name: RubyGemsCopyFile :execrows
+INSERT INTO rubygems_files (repo_id, name_fold, version, platform, original_platform, sha256, size, prerelease, spec, info_line,
+                            attestations, yanked, yank_reason, published_at)
+SELECT $1::bigint, s.name_fold, s.version, s.platform, s.original_platform, s.sha256, s.size, s.prerelease, s.spec,
+       s.info_line, s.attestations, $2::boolean, $3::text, s.published_at
+FROM rubygems_files s
+WHERE s.repo_id = $4::bigint AND s.name_fold = $5::text AND s.version = $6::text
+  AND s.platform = $7::text AND s.state = 'live'
+ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
+   SET original_platform = EXCLUDED.original_platform, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+       prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
+       yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
+       state = 'live', removed_at = NULL
+ WHERE rubygems_files.state <> 'live'
+`
+
+type RubyGemsCopyFileParams struct {
+	ToRepoID   int64
+	Yanked     bool
+	YankReason string
+	FromRepoID int64
+	NameFold   string
+	Version    string
+	Platform   string
+}
+
+// Records a file a copy stored in the target repository (R-GEMS-013, Q-GEMS-39): the source's live row with its specification, its info
+// line and its publish time, under the target, with the yank the format decided. The format checked under the gem's lock that the target
+// holds no live row of the file and that a tombstone there keeps the same bytes; no row is written when the source holds no live row.
+func (q *Queries) RubyGemsCopyFile(ctx context.Context, arg RubyGemsCopyFileParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rubyGemsCopyFile,
+		arg.ToRepoID,
+		arg.Yanked,
+		arg.YankReason,
+		arg.FromRepoID,
+		arg.NameFold,
+		arg.Version,
+		arg.Platform,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const rubyGemsFiles = `-- name: RubyGemsFiles :many
 SELECT g.name, f.version, f.platform, f.original_platform, f.sha256, f.size, f.prerelease, f.info_line, f.attestations, f.yanked,
        f.yank_reason, f.state, f.published_at, f.removed_at
@@ -258,6 +303,65 @@ func (q *Queries) RubyGemsPutFile(ctx context.Context, arg RubyGemsPutFileParams
 		arg.Yanked,
 		arg.YankReason,
 		arg.PublishedAtUs,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const rubyGemsRemoveFile = `-- name: RubyGemsRemoveFile :execrows
+UPDATE rubygems_files
+   SET state = $1::text, removed_at = COALESCE(removed_at, now()), changed_at = now()
+ WHERE repo_id = $2::bigint AND name_fold = $3::text AND version = $4::text
+   AND platform = $5::text AND state <> 'deleted'
+`
+
+type RubyGemsRemoveFileParams struct {
+	State    string
+	RepoID   int64
+	NameFold string
+	Version  string
+	Platform string
+}
+
+// Moves a file's row to the trash or to its tombstone (R-GEMS-013): the documents leave it out, its SHA-256 stays (R-GEMS-010). A row
+// that is a tombstone already stays one; a trashed row purged keeps the time it left.
+func (q *Queries) RubyGemsRemoveFile(ctx context.Context, arg RubyGemsRemoveFileParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rubyGemsRemoveFile,
+		arg.State,
+		arg.RepoID,
+		arg.NameFold,
+		arg.Version,
+		arg.Platform,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const rubyGemsRestoreFile = `-- name: RubyGemsRestoreFile :execrows
+UPDATE rubygems_files
+   SET state = 'live', removed_at = NULL, changed_at = now()
+ WHERE repo_id = $1::bigint AND name_fold = $2::text AND version = $3::text
+   AND platform = $4::text AND state = 'trashed'
+`
+
+type RubyGemsRestoreFileParams struct {
+	RepoID   int64
+	NameFold string
+	Version  string
+	Platform string
+}
+
+// Brings a file's row back from the trash unchanged (R-GEMS-013): its specification, its info line and its publish time.
+func (q *Queries) RubyGemsRestoreFile(ctx context.Context, arg RubyGemsRestoreFileParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rubyGemsRestoreFile,
+		arg.RepoID,
+		arg.NameFold,
+		arg.Version,
+		arg.Platform,
 	)
 	if err != nil {
 		return 0, err

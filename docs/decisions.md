@@ -17840,10 +17840,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-38 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+40 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 38 questions</summary>
+<summary>Q-GEMS: 40 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17885,6 +17885,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-36](spec/formats/rubygems.md#q-gems-36--the-rz-of-an-older-specification-is-written-in-rubygems-4s-shape) | The `.rz` of an older specification is written in RubyGems 4's shape | Decided by the development agent on 2026-12-18 | (a) The writer writes from the kept fields, in the shape RubyGems 4 gives a specification it wrote | — |
 | [Q-GEMS-37](spec/formats/rubygems.md#q-gems-37--a-version-is-fetched-by-the-download-of-any-of-its-platforms-gem) | A version is fetched by the download of any of its platforms' `.gem` | Decided by the development agent on 2026-12-18 | (a) `FetchAnyFile` | — |
 | [Q-GEMS-38](spec/formats/rubygems.md#q-gems-38--an-error-line-begins-with-its-code) | An error line begins with its code | Decided by the development agent on 2026-12-18 | (a) One line `<code>: <sentence>`, no header of the format's own | — |
+| [Q-GEMS-39](spec/formats/rubygems.md#q-gems-39--a-copy-carries-the-sources-rows-a-held-version-keeps-its-yank) | A copy carries the source's rows; a held version keeps its yank | Decided by the development agent on 2026-12-19 | (a) The target's row is the source's; a version new in the target takes the source's yank, a held one keeps the target's | — |
+| [Q-GEMS-40](spec/formats/rubygems.md#q-gems-40--the-gem-is-served-through-quader-not-by-a-signed-link) | The `.gem` is served through Quader, not by a signed link | Decided by the development agent on 2026-12-19 | (a) The route declares nothing; the `.gem` streams through Quader | — |
 
 </details>
 
