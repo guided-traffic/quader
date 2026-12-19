@@ -1,6 +1,7 @@
 // Package rows holds the values that cross the data port of the RubyGems format (Q-ARCH-193, formats/rubygems.md R-GEMS-005,
 // R-GEMS-009, R-GEMS-010, R-GEMS-012): the gem of a local repository with the MD5 of its info as served, a file of a version with its
-// kept specification and its line of the compact index, a change of a version's yank and the published event. The format
+// kept specification and its line of the compact index, a change of a version's yank, the published event and what the screens read of
+// a version's files. The format
 // (internal/formats/rubygems) declares the port and internal/formatdata/rubygems implements it; both import this leaf, so that neither
 // imports the other.
 //
@@ -77,9 +78,19 @@ type YankChange struct {
 	Actor      string
 }
 
-// Yank is a yanked live version of a gem, for the screens.
-type Yank struct {
-	Name, Version, Reason string
+// ViewFile is a live file of a package version as the screens read it (R-GEMS-024): its platform, the .gem's SHA-256 and size, whether
+// its push kept attestations, the version's yank, the specification's summary and, for a version's page, the kept specification as JSON
+// (nil for a list, which reads the summary alone).
+type ViewFile struct {
+	VersionID    int64
+	Platform     string
+	SHA256       [32]byte
+	Size         int64
+	Attestations bool
+	Yanked       bool
+	YankReason   string
+	Summary      string
+	Spec         []byte
 }
 
 // ShadowPair is a virtual repository and the remote member of it whose gem a first version shadows (R-REPO-048).

@@ -69,7 +69,7 @@ type copiedGem struct {
 //   - the package's ownership and, for its first version, the auto claim (storage.md Q-STOR-762);
 //   - the version with the first new .gem as its lead, or the files joined to the version the target holds; the source's rows with their
 //     specification, info line and publish time (Q-GEMS-39); the yank of the source for a new version, the target's for one it holds; the
-//     .gem's properties, the gem's info MD5 and package.published with the source repository.
+//     .gem's properties, the gem's info MD5, package.published with the source repository and what the version declares (R-GEMS-025).
 //
 // A move leaves the source each file's tombstone (OnItemsRemoved, reason move).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
@@ -115,11 +115,15 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		// The target holds every file with the same bytes: the same copy again changes nothing.
 		return nil
 	}
-	claim, yanked, reason, err := joinCopied(ctx, e, pkg, fresh, files)
+	vid, claim, yanked, reason, err := joinCopied(ctx, e, pkg, fresh, files)
 	if err != nil {
 		return err
 	}
-	return storeCopied(ctx, tx, st, e, pkg, fresh, claim, yanked, reason)
+	if err := storeCopied(ctx, tx, st, e, pkg, fresh, claim, yanked, reason); err != nil {
+		return err
+	}
+	// What the version declares is what its live files declare together, the copied ones with those the target held (R-GEMS-025).
+	return st.PutVersionFacts(ctx, tx, int64(vid), e.Target.ID, fold, e.TargetVersion)
 }
 
 // copiedGems picks the copy's .gem files with the source's live rows of them; a .gem whose bytes are not the row's is refused.
@@ -151,32 +155,32 @@ func copiedGems(ctx context.Context, st Store, tx formats.Tx, e formats.CopyEven
 }
 
 // joinCopied links the new files to the version the target holds, which keeps its yank, or creates the version with the first new .gem
-// as its lead after the ownership check (and the auto claim of a first version), which takes the source's yank.
-func joinCopied(ctx context.Context, e formats.CopyEvent, pkg formats.PackageRef, fresh []copiedGem, files []rows.File) (claim string, yanked bool, reason string, err error) {
+// as its lead after the ownership check (and the auto claim of a first version), which takes the source's yank. It returns the version.
+func joinCopied(ctx context.Context, e formats.CopyEvent, pkg formats.PackageRef, fresh []copiedGem, files []rows.File) (vid formats.VersionID, claim string, yanked bool, reason string, err error) {
 	live, err := e.Packages.Versions(ctx, pkg)
 	if err != nil {
-		return "", false, "", err
+		return 0, "", false, "", err
 	}
 	if i := slices.IndexFunc(live, func(v formats.VersionRow) bool { return v.Version == e.TargetVersion }); i >= 0 {
 		v := live[i]
 		for j, g := range fresh {
 			if err := e.Packages.LinkItem(ctx, g.item.Target, v.ID, v.LeadItem == 0 && j == 0); err != nil {
-				return "", false, "", err
+				return 0, "", false, "", err
 			}
 		}
 		yanked, reason = versionYank(files, e.TargetVersion)
-		return "", yanked, reason, nil
+		return v.ID, "", yanked, reason, nil
 	}
 	first := len(live) == 0
 	lead := fresh[0].item.Target
 	target := formats.Target{Package: e.TargetPackage, Version: e.TargetVersion, Path: lead.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := e.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
-		return "", false, "", err
+		return 0, "", false, "", err
 	}
 	if first {
 		res, err := e.Packages.AutoClaim(ctx, e.TargetPackage)
 		if err != nil {
-			return "", false, "", err
+			return 0, "", false, "", err
 		}
 		claim = res.String()
 	}
@@ -184,14 +188,14 @@ func joinCopied(ctx context.Context, e formats.CopyEvent, pkg formats.PackageRef
 		Version: e.TargetVersion, DisplayVersion: e.TargetVersion, LeadItem: &lead, Attributes: e.SourceVersion.Attributes, CreatedBy: e.Actor,
 	})
 	if err != nil {
-		return "", false, "", err
+		return 0, "", false, "", err
 	}
 	for _, g := range fresh[1:] {
 		if err := e.Packages.LinkItem(ctx, g.item.Target, id, false); err != nil {
-			return "", false, "", err
+			return 0, "", false, "", err
 		}
 	}
-	return claim, fresh[0].row.Yanked, fresh[0].row.YankReason, nil
+	return id, claim, fresh[0].row.Yanked, fresh[0].row.YankReason, nil
 }
 
 // storeCopied writes the target's rows of the new files, their properties, the gem's info MD5, the package's revision and

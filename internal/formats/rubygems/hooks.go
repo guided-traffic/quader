@@ -25,8 +25,8 @@ type kept struct{}
 // OnCommit runs in the transaction that wrote an item (R-GEMS-009, R-GEMS-010). The .gem of a push takes the gem's package row lock and
 // its fold's row, so that the checks after them run alone among the commits that could break them: the name's spelling, the file once
 // and the version's spelling (another push may have taken either meanwhile). It joins the version of its string or creates it (claiming
-// the gem for its first version), sets the .gem's properties, records the file's row with its specification and its info line, writes the
-// gem's info MD5 anew and records package.published. The attestations kept beside the .gem change no row. Anything else is refused: a
+// the gem for its first version), sets the .gem's properties, records the file's row with its specification and its info line, writes
+// what the version declares (its dependencies and its Ruby) and the gem's info MD5 anew and records package.published. The attestations kept beside the .gem change no row. Anything else is refused: a
 // gem enters a RubyGems repository through its push or a deploy to its path; a file that reached it any other way would be one no index
 // lists. A remote's fill is commitFill's (hooks_remote.go).
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
@@ -72,7 +72,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 	if err != nil {
 		return err
 	}
-	claim, first, err := joinVersion(ctx, c, p, pkg, live)
+	vid, claim, first, err := joinVersion(ctx, c, p, pkg, live)
 	if err != nil {
 		return err
 	}
@@ -96,6 +96,10 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 	if err := st.PutFile(ctx, tx, row); err != nil {
 		return err
 	}
+	// What the version declares is what its live files declare together (R-GEMS-025).
+	if err := st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, in.fold, in.version()); err != nil {
+		return err
+	}
 	if err := refreshInfo(ctx, st, tx, c.Repo.ID, in.fold); err != nil {
 		return err
 	}
@@ -116,33 +120,34 @@ func infoLine(in *incoming, at time.Time) string {
 }
 
 // joinVersion links the .gem to the live version of its string, or creates the version with the .gem as its lead: a version holds one
-// file per platform (R-GEMS-003). For the gem's first version the claim and the namespace auto claim run (R-REPO-023).
-func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
+// file per platform (R-GEMS-003). For the gem's first version the claim and the namespace auto claim run (R-REPO-023). It returns the
+// version.
+func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (vid formats.VersionID, claim string, first bool, err error) {
 	in := p.in
 	for _, v := range live {
 		if v.Version == in.version() {
-			return "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+			return v.ID, "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
 		}
 	}
 	first = len(live) == 0
 	if first && p.shadowSkipped {
 		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
-		return "", false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+		return 0, "", false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			in.name()+" lost its last version while this push ran; try again.", errs.WithRetryAfter(time.Second))
 	}
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
-		return "", false, err
+		return 0, "", false, err
 	}
 	if first {
 		res, err := c.Packages.AutoClaim(ctx, in.name())
 		if err != nil {
-			return "", false, err
+			return 0, "", false, err
 		}
 		claim = res.String()
 	}
-	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	vid, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: in.version(), DisplayVersion: in.version(), LeadItem: &c.Item, CreatedBy: c.Actor,
 	})
-	return claim, first, err
+	return vid, claim, first, err
 }

@@ -6,7 +6,8 @@
 // error as one line (R-GEMS-007), the three credentials and a revoked token (R-GEMS-008), the push raw and as gem push --attestation's
 // form with its refusals (R-GEMS-009), a file once and the version's spelling (R-GEMS-003, R-GEMS-010), the deploy through /files/
 // (R-GEMS-011), yank and unyank (R-GEMS-012), delete, restore, the tombstone, copy and move (R-GEMS-013), signin and owners
-// (R-GEMS-014), a signed gem judged under a public-key anchor (R-GEMS-027). The readers, the writers and the rules that need no
+// (R-GEMS-014), the version's facts and page (R-GEMS-024, R-GEMS-025), an endpoint with a range (R-GEMS-026), a signed gem judged
+// under a public-key anchor (R-GEMS-027). The readers, the writers and the rules that need no
 // database are the unit tests' and the kit's. Gems of 4 KB built in the test.
 package rubygemslocal
 
@@ -47,14 +48,20 @@ const (
 	basic
 )
 
-// env is one installation with a private, a public and a release local RubyGems repository and four people: alice may read, deploy and
-// delete, carol may only read, dave may read the gems acme-* alone, rita administers the installation (the trash can, the anchors).
+// customersHost is the host of the second endpoint customers, which serves the packages surface on a listener of its own (R-EP-018).
+const customersHost = "gems.acme.test"
+
+const customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
+
+// env is one installation with a private, a public and a release local RubyGems repository and five subjects: alice may read, deploy
+// and delete, carol may only read, dave may read the gems acme-* alone, rita administers the installation (the trash can, the anchors,
+// the endpoints), the service account customer-acme reads the private repository through the endpoint customers.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, tokD, admin string
+	tokA, tokC, tokD, admin, acme string
 }
 
 func newEnv(t *testing.T) *env {
@@ -72,12 +79,15 @@ func newEnv(t *testing.T) *env {
 	st.Policy("gems-writers", []string{"read", "deploy", "delete"}, []string{repo, public, release}, alice)
 	st.Policy("gems-readers", []string{"read"}, []string{repo, public, release}, carol)
 	st.Policy("gems-acme-readers", []string{"read"}, []string{repo}, dave)
+	acme := st.ServiceAccount("customer-acme")
+	st.Policy("gems-customers", []string{"read"}, []string{repo}, acme)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
 		SELECT id, 'package', 'include', 'acme-*' FROM authz_policy WHERE name = 'gems-acme-readers'`)
 	e.tokA, e.tokC, e.tokD = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
 	st.Bind("admin", rita)
 	e.admin = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.acme = st.Token(acme, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	return e
 }
 

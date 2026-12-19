@@ -75,9 +75,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // Composer's stabilities RC, beta, alpha and dev are pre-releases (formats/composer.md R-COMPOSER-004); the release line comes with
   // the view data (formats/composer.md R-COMPOSER-026, package COMPOSER-7).
   composer: { versioned: true, lines: false, prereleases: true },
-  // A version with a letter is a pre-release (formats/rubygems.md R-GEMS-003); the release line comes with the format's version lines
-  // (formats/rubygems.md R-GEMS-025, package GEMS-8).
-  rubygems: { versioned: true, lines: false, prereleases: true },
+  // A version with a letter is a pre-release (formats/rubygems.md R-GEMS-003); one release line, the first three numbers of the release
+  // (formats/rubygems.md R-GEMS-025).
+  rubygems: { versioned: true, lines: true, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

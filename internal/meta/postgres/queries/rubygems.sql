@@ -1,7 +1,8 @@
 -- The statements of the RubyGems data port (internal/formatdata/rubygems; formats/rubygems.md R-GEMS-003, R-GEMS-005, R-GEMS-006,
 -- R-GEMS-009, R-GEMS-010, R-GEMS-012): a gem's spelling and info MD5, the lock that serializes the pushes of one name, a gem's files with
--- their info lines, the row of a file a push writes, the yank of a version, the files a repository lists and a file's kept
--- specification. The fold, the info line and the MD5 are built by the format.
+-- their info lines, the row of a file a push writes, the yank of a version, the files a repository lists, a file's kept specification
+-- and what the screens and the facts of a version read of its files (R-GEMS-024, R-GEMS-025). The fold, the info line and the MD5 are
+-- built by the format.
 
 -- name: RubyGemsGem :many
 -- The gem of a fold: its spelling and the MD5 of its info as served.
@@ -79,12 +80,54 @@ JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
 WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.name_fold = sqlc.arg(name_fold)::text AND f.version = sqlc.arg(version)::text
   AND f.platform = sqlc.arg(platform)::text AND f.state = 'live';
 
--- name: RubyGemsYanks :many
--- The yanked live versions of the named gems (spellings), each with its reason, for the screens (R-GEMS-012, R-API-085).
-SELECT DISTINCT g.name, f.version, f.yank_reason
-FROM rubygems_files f
-JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
-WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND g.name = ANY(sqlc.arg(names)::text[]) AND f.state = 'live' AND f.yanked;
+-- name: RubyGemsVersionSpecs :many
+-- The kept specifications of the live files of a version, by platform: what the version declares, its dependencies and the Ruby it needs,
+-- is read from them at a commit, a removal, a restore and a copy (R-GEMS-025).
+SELECT spec::text AS spec
+FROM rubygems_files
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_fold = sqlc.arg(name_fold)::text AND version = sqlc.arg(version)::text AND state = 'live'
+ORDER BY platform;
+
+-- name: RubyGemsVersionsSpecs :many
+-- The kept specifications of the live files of the given package versions, for the task describe's reading of their dependencies and
+-- runtime (R-API-086, R-VULN-038): the version's package names the gem by its spelling. A version without a live file is absent.
+SELECT pv.id, f.spec::text AS spec
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN rubygems_gems g ON g.repo_id = p.repo_id AND g.name = p.name
+  JOIN rubygems_files f ON f.repo_id = g.repo_id AND f.name_fold = g.name_fold AND f.version = pv.version
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND f.state = 'live'
+ ORDER BY pv.id, f.platform;
+
+-- name: RubyGemsViewFiles :many
+-- The live files of the given package versions for the screens (R-GEMS-024): by version and platform, each with its SHA-256, size, yank
+-- and summary, and with its kept specification where with_spec is set (an empty text otherwise: a list of versions reads the summary alone).
+SELECT pv.id AS version_id, f.platform, f.sha256, f.size, f.attestations, f.yanked, f.yank_reason,
+       COALESCE(f.spec ->> 'summary', '')::text AS summary,
+       (CASE WHEN sqlc.arg(with_spec)::boolean THEN f.spec::text ELSE '' END)::text AS spec
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN rubygems_gems g ON g.repo_id = p.repo_id AND g.name = p.name
+  JOIN rubygems_files f ON f.repo_id = g.repo_id AND f.name_fold = g.name_fold AND f.version = pv.version
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND f.state = 'live'
+ ORDER BY pv.id, f.platform;
+
+-- name: RubyGemsViewFind :many
+-- Versions of the given RubyGems repositories (qualified names, <project>/<key>) a live file of which has a summary that contains the
+-- text in any case (text is textfold.Pattern of it, Q-HA-511; R-GEMS-024). At most max_rows rows; the caller asks for one more than it
+-- accepts and intersects the ids with what the subject may read.
+SELECT DISTINCT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+  JOIN rubygems_gems g ON g.repo_id = p.repo_id AND g.name = p.name
+  JOIN rubygems_files f ON f.repo_id = g.repo_id AND f.name_fold = g.name_fold AND f.version = pv.version
+ WHERE pv.trashed_at IS NULL AND r.format = 'rubygems' AND f.state = 'live'
+   AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
+   AND COALESCE(f.spec ->> 'summary', '') ~ sqlc.arg(text)::text
+ ORDER BY pv.id
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: RubyGemsStoredVersions :many
 -- The versions of a gem with a live file, the newest publish first, at most max_rows of them: what a local repository serves of it.

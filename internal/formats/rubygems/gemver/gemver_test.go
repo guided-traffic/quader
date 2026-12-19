@@ -270,6 +270,37 @@ func TestR_GEMS_003_RequirementsAreReadAndWritten(t *testing.T) {
 	}
 }
 
+// R-GEMS-025: a requirement's ceiling, by which a gem's required Ruby lies wholly below a line of Ruby: "<" from its version on, "<=" and
+// "=" above it, "~>" from its bump on; a pre-release ceiling such as rubygems.org's "< 4.1.dev" is under 4.1.0.
+func TestR_GEMS_025_ARequirementsCeilingIsRead(t *testing.T) {
+	for _, c := range []struct {
+		req, v string
+		want   bool
+	}{
+		{"< 3.0", "3.0.0", true},
+		{"< 3.0", "2.7.0", false},
+		{"<= 2.7", "2.7.0", false},
+		{"<= 2.7", "3.0.0", true},
+		{"= 2.6.3", "2.7.0", true},
+		{"~> 2.7", "3.0.0", true},
+		{"~> 2.7", "2.9.0", false},
+		{"~> 2.7.0", "2.8.0", true},
+		{"< 4.1.dev, >= 3.2", "4.1.0", true},
+		{"< 4.1.dev, >= 3.2", "4.0.0", false},
+		{">= 2.5", "9.0.0", false},
+		{"!= 3.0.0", "3.0.0", false},
+		{"> 2.7", "2.7.0", false},
+	} {
+		r, err := ParseRequirement(c.req, ", ")
+		if err != nil {
+			t.Fatalf("ParseRequirement(%q): %v", c.req, err)
+		}
+		if got := r.Below(MustParse(c.v)); got != c.want {
+			t.Errorf("%q below %s = %v, want %v", c.req, c.v, got, c.want)
+		}
+	}
+}
+
 // R-GEMS-003: a platform is read as Gem::Platform reads it; one written as RubyGems writes it is a gem file's platform, every platform of
 // rubygems.org's info/nokogiri included.
 func TestR_GEMS_003_PlatformsAreReadAsRubyGemsReadsThem(t *testing.T) {

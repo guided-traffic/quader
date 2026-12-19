@@ -32116,10 +32116,10 @@ type VulnerabilityRuntime struct {
 	// Declared The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`, a Terraform module's required_version `~> 1.5.0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`).
 	Declared string `json:"declared"`
 
-	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu; for a suite the release it names (Debian 12, Ubuntu 22.04).
+	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu, Ruby; for a suite the release it names (Debian 12, Ubuntu 22.04).
 	Name string `json:"name"`
 
-	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu; debian or ubuntu for a suite.
+	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu, ruby; debian or ubuntu for a suite.
 	Product string `json:"product"`
 
 	// Since `end_of_life`: the day the last line that runs the version ended; null when the data names no such day (a range below the oldest line, lines ended without a day) and otherwise.

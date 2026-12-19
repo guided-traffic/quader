@@ -45,8 +45,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"cargo": nil,
 		// the PHP of a version's require is declared with the version's facts by package COMPOSER-7 (formats/composer.md R-COMPOSER-026)
 		"composer": nil,
-		// required_ruby_version is a requirement on Ruby, which the runtimes table names with GEMS-8 (formats/rubygems.md R-GEMS-025)
-		"rubygems": nil,
+		// required_ruby_version of the specifications of the version's files (formats/rubygems.md R-GEMS-025, Q-GEMS-28)
+		"rubygems": {runtimeeol.ProductRuby},
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

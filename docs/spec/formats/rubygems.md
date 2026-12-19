@@ -1,8 +1,9 @@
 # RubyGems repositories
 
 Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built (GEMS-1, GEMS-3, GEMS-4) with its delete, restore,
-copy and signatures (GEMS-5), and the remote engine's refresh of a document by its tail (GEMS-2); the classes `remote` and `virtual`, the
-clients' cases, the setup, the screens, the advisories, the exposure and the e2e set (GEMS-6 to GEMS-11) are not. Every requirement names the package of
+copy and signatures (GEMS-5), its view data, dependencies, advisories, runtime and exposure (GEMS-8), the remote engine's refresh of a
+document by its tail (GEMS-2) and the class `remote` (GEMS-6); the remote's connection test, search and mirror, the class `virtual`, the
+clients' cases, the setup, the screens and the e2e set (GEMS-7, GEMS-9 to GEMS-11) are not. Every requirement names the package of
 [rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (GEMS-1, the
 bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
 why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).
@@ -103,8 +104,10 @@ GEMS-5: `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier` and the
 [store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; GEMS-6: the class `remote` with its facts
 (`upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`) and
 its adapter, [remote.go](../../../internal/formats/rubygems/remote.go), [presets.go](../../../internal/formats/rubygems/presets.go); not
-built: the class `virtual`, GEMS-9, since the contract refuses a class without its adapter; the view's interfaces with GEMS-8, of which
-GEMS-4 holds the versions' order and yanks that every format's view needs, [view.go](../../../internal/formats/rubygems/view.go)).
+built: the class `virtual`, GEMS-9, since the contract refuses a class without its adapter; GEMS-8: the view's `Describe` and `Find`,
+`VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`, [view.go](../../../internal/formats/rubygems/view.go),
+[cleanup.go](../../../internal/formats/rubygems/cleanup.go), [dependencies.go](../../../internal/formats/rubygems/dependencies.go),
+[vulnerability.go](../../../internal/formats/rubygems/vulnerability.go), [exposure.go](../../../internal/formats/rubygems/exposure.go)).
 
 The format `rubygems` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/rubygems`, its data port `internal/formatdata/rubygems` (Q-GEMS-1). Its descriptor:
@@ -789,7 +792,22 @@ Acceptance criteria:
 ### R-GEMS-024 · The screens of a RubyGems repository
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Not built** (package GEMS-10).
+Status: **Partly built** (GEMS-8: a version's view data, [view.go](../../../internal/formats/rubygems/view.go), and its blocks on the
+version's page, [rubygems-facts.ts](../../../web/src/app/views/packages/rubygems-facts.ts): the dependencies by type, **Requires Ruby**,
+**Requires RubyGems**, the platforms, the links and the yank; renders `package-version-rubygems*`; unit `TestR_GEMS_025_*` and
+`rubygems-facts.spec.ts`, integration `rubygemslocal`. The creation flows, the gem's page, the description, the upload and the client
+lines with GEMS-10).
+
+A version's view data is read from the specifications its push kept, one per platform's `.gem`: the pure gem's leads where the version
+has one, else its first platform's.
+
+| Member of `metadata` | From |
+|---|---|
+| `gem` | the lead's name, description (where it says more than the summary), homepage, `required_ruby_version` and `required_rubygems_version` (where not `>= 0`), the RubyGems that built it, e-mail |
+| `authors`, `links`, `metadata` | the lead's authors; its `metadata` keys ending in `_uri`, in its order; every other pair |
+| `dependencies` | runtime and development, each with its requirement and, where not every file declares it, the platforms that do |
+| `platforms` | each file's platform, size, SHA-256 (a detail, R-UI-283), the Ruby it requires and whether its push kept attestations |
+
 
 - **New RubyGems repository** offers local, remote and virtual (R-UI-067). The remote's plain path is the key, **Upstream URL**
   (`https://rubygems.org/` in the field; **rubygems.org** as the one-click choice), **Authentication** at None and **Test connection** with
@@ -810,17 +828,31 @@ Acceptance criteria:
 ### R-GEMS-025 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Not built** (package GEMS-8).
+Status: **Built** for the class `local` (GEMS-8): [vulnerability.go](../../../internal/formats/rubygems/vulnerability.go),
+[dependencies.go](../../../internal/formats/rubygems/dependencies.go), [cleanup.go](../../../internal/formats/rubygems/cleanup.go), the
+facts of [facts.go](../../../internal/formatdata/rubygems/facts.go), the product `ruby` of
+[runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_GEMS_025_*`, `TestR_VULN_038_AGemVersionDeclaresTheRubyOfItsFiles`,
+the kit's ranges and lines, integration `rubygemslocal`. A remote's versions with GEMS-6.
+
+```mermaid
+flowchart LR
+  push["push, delete, restore, copy"] --> spec["rubygems_files.spec<br/>one per platform"]
+  spec --> facts["PutVersionFacts"]
+  facts --> deps["package_dependencies<br/>runtime requirements"] --> used["Used by (R-API-086)"]
+  facts --> rt["package_runtimes<br/>ruby: required_ruby_version"] --> grade["grade C at best (R-VULN-038)"]
+```
 
 - **Advisories** from OSV's ecosystem `RubyGems` (Q-GEMS-29): `RubyGems` joins `vulnerabilityEcosystems()` and `rubygems` the default of
   `public_upstreams` with `rubygems.org` and `index.rubygems.org` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]);
-  records are matched by the gem's name and their `ECOSYSTEM` ranges in RubyGems' order (R-GEMS-003). The records are GitHub's advisories,
-  which carry ruby-advisory-db's [V-live].
-- **No runtime** is declared (Q-GEMS-28): `required_ruby_version` is a requirement the gem places on Ruby, not a runtime it ships.
-- **Dependencies** (`DependencyRanges`): a version's runtime dependencies with their requirements, from the kept specification (local) or
-  the info line (remote).
-- **Cleanup** (`VersionLiner`): one line per gem name; a version's files of all platforms age together; a pre-release counts in its
-  release's line.
+  records are matched by the gem's name as written and their `ECOSYSTEM` ranges in RubyGems' order (R-GEMS-003). The records are GitHub's
+  advisories, which carry ruby-advisory-db's [V-live].
+- **The runtime** Ruby (Q-GEMS-28): each file's `required_ruby_version` is a need of the product `ruby`, read by RubyGems' requirement
+  grammar against endoflife.date's release lines (R-VULN-056). A version needs what its files need together; one with a file for any Ruby
+  declares none.
+- **Dependencies** (`DependencyRanges`): a version's runtime dependencies with their requirements, from the specifications of its live
+  files, each once; a requirement holds for a pre-release only where it names one (`Gem::Requirement#prerelease?`).
+- **Cleanup** (`VersionLiner`): one line per gem name, major, minor and patch the first three numbers of the release; a version's files of
+  all platforms age together; a pre-release counts in its release's line.
 - **Quotas and malware**: every `.gem` counts and passes the malware gate as a whole (R-MAL-013); the gate's refusal of a push answers
   `403` with the sentence of R-GEMS-007.
 
@@ -832,7 +864,9 @@ Acceptance criteria:
 ### R-GEMS-026 · Endpoint exposure
 Priority: **P2** · Covers: PKG-GEMS-016
 
-Status: **Not built** (package GEMS-8).
+Status: **Partly built** (GEMS-8: `Exposure()`, [exposure.go](../../../internal/formats/rubygems/exposure.go), and the local class's
+documents filtered by `readable` of [filter.go](../../../internal/formats/rubygems/filter.go); kit, integration `rubygemslocal`. The
+remote's and the virtual's built index with GEMS-6 and GEMS-9).
 
 `Exposure()` names gems by name, versions by version and a range in RubyGems' requirement grammar (Q-GEMS-30). A remote or virtual
 repository whose endpoint exposes a part serves the built index of R-GEMS-020 for that part, and `info/<name>` filtered while sent.
@@ -1307,16 +1341,17 @@ the stored digest (R-SIG-015 [V]).
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-027; R-SIG-002's row.
 
-### Q-GEMS-28 · The format declares no runtime
+### Q-GEMS-28 · A gem version declares the Ruby of its `required_ruby_version`
 
-Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-18, revised on 2026-12-19 building GEMS-8, whose package asks for Ruby's end of
+life as `php` and `node` are read — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
-| (a) None: `required_ruby_version` is a requirement on Ruby, not a runtime the gem ships (chosen) | As Cargo's `rust_version` | A gem built only for an ended Ruby is not marked |
-| (b) Ruby's end of life from `required_ruby_version`'s upper bound | Marks old gems | Most gems state only a lower bound |
+| (a) None: `required_ruby_version` is a requirement on Ruby, not a runtime the gem ships | As Cargo's `rust_version` | A gem built only for an ended Ruby (`~> 2.7`, `< 3.0`) is not marked |
+| (b) Ruby's end of life from `required_ruby_version`, read as a range against the release lines (chosen) | Marks a gem that runs on no supported Ruby, as npm's `engines.node` and Composer's `php` (Q-COMPOSER-28) are read; a lower bound alone always holds a supported line, so it marks nothing | — |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-025.
+**Choice:** (b). **Applied in the spec:** R-GEMS-025.
 
 ### Q-GEMS-29 · Advisories from OSV's `RubyGems`
 

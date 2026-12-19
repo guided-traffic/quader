@@ -119,8 +119,8 @@ export function notScannedText(format: string | null | undefined): string {
       // COMPOSER-6): until then the sentence below.
       break;
     case 'rubygems':
-      // A gem version is matched against OSV's RubyGems once the format declares it (formats/rubygems.md R-GEMS-025): until then the
-      // sentence below.
+      // A gem version is matched against OSV's RubyGems (formats/rubygems.md R-GEMS-025): the sentence below stands only where the
+      // installation does not import it.
       break;
     default:
       unnamedFormat(f);

@@ -58,6 +58,8 @@ const (
 	// (formats/composer.md R-COMPOSER-026).
 	DrupalVuln = "drupal/quader_test" // 1.0.0 affected, 1.0.1 fixed
 
+	// The RubyGems test gem, as an advisory names it: the gem's name as written (formats/rubygems.md R-GEMS-025).
+	GemVuln = "quader-test-gemvuln" // 1.0.0 affected, 1.0.1 fixed
 	// Record identifiers.
 	IDVuln        = "GHSA-aaaa-aaaa-0001"
 	IDMal         = "MAL-2026-1234"
@@ -89,6 +91,7 @@ const (
 	IDAlpine      = "ALPINE-CVE-2026-9001"
 	IDComposer    = "GHSA-aaaa-aaaa-0601"
 	IDDrupal      = "DRUPAL-CONTRIB-2026-9001"
+	IDGem         = "GHSA-aaaa-aaaa-0701"
 
 	// Toggles: groups of records that are off at start.
 	ToggleLate        = "late"         // IDLate (npm), IDNuGetLate (NuGet): an advisory that appears after a first sync
@@ -172,6 +175,8 @@ func drupalPkg(name string) Package {
 // alpinePkg is a source package in Alpine's branch v3.25, as Alpine's records name it.
 func alpinePkg(name string) Package { return Package{Ecosystem: "Alpine:v3.25", Name: name} }
 
+func gemPkg(name string) Package { return Package{Ecosystem: "RubyGems", Name: name} }
+
 // debianPkg is a source package in Debian 12, as Debian's records name it.
 func debianPkg(name string) Package { return Package{Ecosystem: "Debian:12", Name: name} }
 
@@ -194,7 +199,7 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package and one Drupal module. Every call builds the
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package, one Drupal module and one gem. Every call builds the
 // same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -254,6 +259,8 @@ func DefaultFixture() *Fixture {
 	drupal := ghsa(IDDrupal, "drupal/quader_test before 1.0.1", nil,
 		Affected{Package: drupalPkg(DrupalVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0.1"))})
 	drupal.DatabaseSpecific = nil
+	gem := ghsa(IDGem, "quader-test-gemvuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
+		Affected{Package: gemPkg(GemVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0.1"))})
 
 	late := ghsa(IDLate, "quader-test-late 2.0.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMLate), Ranges: semver(Introduced("2.0.0"), Fixed("2.0.1"))})
@@ -289,6 +296,7 @@ func DefaultFixture() *Fixture {
 			"AlmaLinux":   {rec(alma)},
 			"Alpine":      {rec(alpine)},
 			"Packagist":   {rec(composer), rec(drupal)},
+			"RubyGems":    {rec(gem)},
 		},
 		Toggles: map[string]map[string][]Record{
 			ToggleLate:        {"npm": {rec(late)}, "NuGet": {rec(nugetLate)}},

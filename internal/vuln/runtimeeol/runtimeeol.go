@@ -10,8 +10,8 @@
 // [Need]s (internal/packages/runtimes); a format whose runtime is a product of the table adds nothing here, one whose runtime is new adds
 // its row and a case of the verdict table (runtimeeol_test.go).
 //
-// It is a leaf: it imports the standard library, the error kinds, the bounded JSON reader, the version rules of npm, Ansible Galaxy and
-// PyPI, which are leaves too, and github.com/hashicorp/go-version, the constraint reader of Terraform and OpenTofu.
+// It is a leaf: it imports the standard library, the error kinds, the bounded JSON reader, the version rules of npm, Ansible Galaxy,
+// PyPI and RubyGems, which are leaves too, and github.com/hashicorp/go-version, the constraint reader of Terraform and OpenTofu.
 package runtimeeol
 
 import (
@@ -26,6 +26,7 @@ import (
 	ansibleversion "github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/npm/semver"
 	"github.com/guided-traffic/quader/internal/formats/pypi/pep440"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 )
 
 // The products of the end-of-life data (endoflife.date's names) the formats' versions declare.
@@ -41,6 +42,7 @@ const (
 	ProductJava          = "eclipse-temurin"
 	ProductTerraform     = "terraform"
 	ProductOpenTofu      = "opentofu"
+	ProductRuby          = "ruby"
 	maxCodename          = 32
 	maxDeclared          = 256
 	maxNeedsPerVersion   = 20
@@ -167,6 +169,10 @@ func products() []product {
 		// github.com/hashicorp/go-version against their own version, so the same text declares Terraform and OpenTofu.
 		{ProductTerraform, "Terraform", rangeRule(goVersionReader)},
 		{ProductOpenTofu, "OpenTofu", rangeRule(goVersionReader)},
+		// A gem's required_ruby_version (formats/rubygems.md R-GEMS-025), a requirement of Gem::Requirement over Ruby's releases, its
+		// constraints joined by ", " as a gemspec writes them. RubyGems judges it with Ruby's own version, pre-releases included, so a
+		// constraint is matched as written.
+		{ProductRuby, "Ruby", rangeRule(gemRequirementReader)},
 		// A Debian or an Ubuntu suite ("bookworm", "jammy-security"): the one line whose codename's first word is the suite's codename.
 		{ProductDebian, "Debian", suiteRule},
 		{ProductUbuntu, "Ubuntu", suiteRule},
@@ -183,6 +189,22 @@ func semverReader(s string) (reader, bool) {
 		pv, err := semver.ParseNode(v, true)
 		return err == nil && r.Below(pv)
 	}}, true
+}
+
+// gemRequirementReader reads a gem's required_ruby_version as RubyGems does ("~> 3.2", ">= 3.1, < 4.1.dev"); its ceiling is a
+// constraint's ("<", "<=", "=", "~>").
+func gemRequirementReader(declared string) (reader, bool) {
+	r, err := gemver.ParseRequirement(declared, ", ")
+	if err != nil {
+		return reader{}, false
+	}
+	read := func(judge func(gemver.Version) bool) func(string) bool {
+		return func(v string) bool {
+			pv, err := gemver.Parse(v)
+			return err == nil && judge(pv)
+		}
+	}
+	return reader{contains: read(r.Satisfied), below: read(r.Below)}, true
 }
 
 // goVersionReader reads a constraint of Terraform's required_version as both clients do ("~> 1.6", ">= 1.5, < 2.0", "!= 1.7.0"); its

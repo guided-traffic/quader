@@ -119,6 +119,7 @@ import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, 
 import { commitTagFact, commitTagName, commitTagsOf, isCommitTag, splitCommitTags } from '../../shared/commit-tag';
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
 import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFilesCut, condaLinks } from './conda-facts';
+import { rubygemsDependencies, rubygemsFacts, rubygemsLinks } from './rubygems-facts';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
@@ -739,8 +740,7 @@ export class PackageVersionView {
       case 'cargo':
         return cargoDependencies(m);
       case 'rubygems':
-        // A gem's dependencies come with the format's view data (formats/rubygems.md R-GEMS-024, package GEMS-8).
-        return [];
+        return rubygemsDependencies(m);
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -806,8 +806,9 @@ export class PackageVersionView {
       case 'go':
       case 'cargo':
       case 'composer':
-      case 'rubygems':
         return [];
+      case 'rubygems':
+        return rubygemsFacts(d.metadata);
       case 'conda':
         return condaFacts(d.metadata);
       case 'apk':
@@ -1040,6 +1041,7 @@ export class PackageVersionView {
     if (d.format === 'maven') return mavenLinks(d.metadata);
     if (d.format === 'cargo') return cargoLinks(d.metadata);
     if (d.format === 'conda') return condaLinks(d.metadata);
+    if (d.format === 'rubygems') return rubygemsLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses;
     // a Chocolatey package's five addresses after them (R-NUGET-049).
     return d.format === 'nuget'

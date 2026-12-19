@@ -8,8 +8,8 @@ import (
 )
 
 // fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06, of eclipse-temurin's of 2026-12-13, of
-// terraform's and opentofu's of 2026-12-14 and of Node.js 2 and 3 of 2026-12-16, ended without a day (6 KB), with go as a product nobody
-// keeps.
+// terraform's and opentofu's of 2026-12-14, of Node.js 2 and 3 of 2026-12-16, ended without a day, and of ruby's of 2026-12-19 (7 KB),
+// with go as a product nobody keeps.
 func fixture(t *testing.T) map[string][]Line {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/products-full.json")
@@ -112,6 +112,16 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductTerraform, ">= 9.0"}, StateUnknown, "", ""},
 		{Need{ProductOpenTofu, "> 1.4, != 1.5.0"}, StateSupported, "", ""},
 		{Need{ProductTerraform, "1.x"}, StateUnknown, "", ""},
+		// A gem's required_ruby_version (Gem::Requirement, formats/rubygems.md R-GEMS-025): the cut's Ruby lines are 4.0 and 3.3
+		// (supported), 3.2 and 2.7.
+		{Need{ProductRuby, ">= 3.2"}, StateSupported, "", ""},
+		{Need{ProductRuby, "< 4.1.dev, >= 3.2"}, StateSupported, "", ""},
+		{Need{ProductRuby, "~> 2.7"}, StateEndOfLife, "2023-03-31", ""},
+		{Need{ProductRuby, ">= 2.7, < 3.3"}, StateEndOfLife, "2026-04-01", ""},
+		{Need{ProductRuby, "~> 3.2.0"}, StateEndOfLife, "2026-04-01", ""},
+		{Need{ProductRuby, "< 2.5"}, StateEndOfLife, "", ""}, // below the oldest line, 2.7
+		{Need{ProductRuby, ">= 5.0"}, StateUnknown, "", ""},
+		{Need{ProductRuby, "=> 2.7"}, StateUnknown, "", ""},
 		// A product the table does not know has no verdict.
 		{Need{"go", ">=1.21"}, StateUnknown, "", ""},
 	} {
@@ -243,7 +253,7 @@ func TestR_VULN_038_TheTargetFrameworksOfNuGet(t *testing.T) {
 // refuse the document as a whole; a product nobody keeps is not read. The fixture and a few hundred bytes, milliseconds.
 func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 	lines := fixture(t)
-	if len(lines) != 11 || len(lines[ProductNodeJS]) != 11 || len(lines[ProductPython]) != 3 || len(lines[ProductJava]) != 3 || len(lines[ProductTerraform]) != 4 ||
+	if len(lines) != 12 || len(lines[ProductNodeJS]) != 11 || len(lines[ProductRuby]) != 4 || len(lines[ProductPython]) != 3 || len(lines[ProductJava]) != 3 || len(lines[ProductTerraform]) != 4 ||
 		len(lines[ProductOpenTofu]) != 2 || lines["go"] != nil {
 		t.Fatalf("the products: %d, nodejs %d", len(lines), len(lines[ProductNodeJS]))
 	}

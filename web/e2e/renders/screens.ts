@@ -138,6 +138,7 @@ import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
+import { rubygemsGem, rubygemsRails, rubygemsTeamGem } from './rubygems';
 import { composerRepos } from './composer';
 import { rubygemsRepos } from './rubygems';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
@@ -6022,6 +6023,14 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-cargo-details', path: `${ver(O, cargoCrate, cargoCrate.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-cargo-yanked', path: ver(O, cargoCrate, cargoCrate.yanked), kinds: ['plain', 'power'], de: true },
   { id: 'package-cargo-versions', path: pkg(O, cargoCrate), kinds: ['plain'], de: true, tables: versionList },
+  // A gem's version (formats/rubygems.md R-GEMS-024, R-GEMS-025, rubygems.ts): nokogiri of three platforms, its details with its runtime
+  // dependencies, one only the pure gem declares and one held here and linked, the Ruby and the RubyGems it requires, its platforms and its
+  // links; rails with thirteen dependencies; the team's gem with its development dependencies; the yanked version with its banner.
+  { id: 'package-version-rubygems', path: ver(O, rubygemsGem, rubygemsGem.version), kinds: ['plain'], de: true },
+  { id: 'package-version-rubygems-details', path: `${ver(O, rubygemsGem, rubygemsGem.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-rubygems-many', path: `${ver(O, rubygemsRails, rubygemsRails.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-rubygems-development', path: `${ver(O, rubygemsTeamGem, rubygemsTeamGem.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-rubygems-yanked', path: ver(O, rubygemsGem, rubygemsGem.yanked), kinds: ['plain'], de: true },
   // A conda version (formats/conda.md R-CONDA-022, conda.ts): its three files of two subdirs, each with its subdir, its build and its MD5,
   // SHA-256 and SHA-1 behind the checksums button; the details with the subdirs, the links of about.json and twelve depends per build, one
   // held here and linked, a virtual package as text, and two constrains; a remote's file no upstream record named, marked; the versions.

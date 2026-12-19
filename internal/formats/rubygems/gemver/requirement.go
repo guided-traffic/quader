@@ -157,6 +157,29 @@ func (r Requirement) Satisfied(v Version) bool {
 	return true
 }
 
+// Below reports whether no version from v on meets r: one of its constraints is a ceiling at or under v ("< 2" from 2 on, "<= 2" and
+// "= 2" above 2, "~> 2.3" from its bump 3 on). The grading of a gem's required Ruby reads it (vulnerability-scanning.md Q-VULN-378); a
+// requirement without a ceiling is below nothing.
+func (r Requirement) Below(v Version) bool {
+	for _, c := range r {
+		switch c.Op {
+		case OpLt:
+			if Compare(c.Version, v) <= 0 {
+				return true
+			}
+		case OpLe, OpEq:
+			if Compare(c.Version, v) < 0 {
+				return true
+			}
+		case OpPessimistic:
+			if Compare(c.Version.Bump(), v) <= 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Prerelease reports whether a constraint names a pre-release (Gem::Requirement#prerelease?): only then does RubyGems pick a
 // pre-release for it.
 func (r Requirement) Prerelease() bool {

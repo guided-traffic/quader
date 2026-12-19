@@ -170,11 +170,40 @@ func conformance() formattest.Fixture {
 				Path: attPath, Want: formats.GateSignatureFile,
 			},
 		},
+		Exposure: &formattest.ExposureFixture{
+			// A requirement of Gem::Requirement by its constraints: the rule's prereleases decides a pre-release (R-GEMS-026, Q-GEMS-30).
+			Ranges: []formattest.ExposureRange{
+				{Range: "~> 1.0", In: []string{"1.0", "1.0.1", "1.9.9", "1.5.0.rc1"}, Out: []string{"2.0.0", "0.9", "1.0.0.a", "2.0.0.rc1"}},
+				{Range: ">= 2.2, < 3", In: []string{"2.2", "2.9.9", "3.0.0.a"}, Out: []string{"3.0", "2.1.9"}},
+				{Range: "= 1.0.0", In: []string{"1.0", "1.0.0", "1.0.0.0"}, Out: []string{"1.0.1", "1.0.0.rc1"}},
+			},
+			Refused: []string{"", " ", "=> 1.0", "~>", ">= v1", ">= 1.0,", "^1.2", ">= 1" + strings.Repeat(", >= 1", 40)},
+			// Check 35 (R-GEMS-026): the versions line and the gem's info file, with the newest release hidden.
+			Documents: []string{pathVersions, "info/Acme_Tools"},
+			Hidden:    "2.0.0",
+		},
 		Yank: &formattest.YankFixture{Package: "Acme_Tools", Version: "1.0.0", Absent: "9.9.9", Seed: held},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "Acme_Tools", Prereleases: []string{"1.0.0.a", "1.0.0.rc1"},
-			NoVersionLine:  "the version lines of RubyGems' versions come with the view data of package GEMS-8 (formats/rubygems.md R-GEMS-025)",
-			NoDependencies: "the dependencies of a gem's versions come with the view data of package GEMS-8 (formats/rubygems.md R-GEMS-025)",
+			// One line, the first three numbers of the release; a pre-release in its release's numbers (R-GEMS-025).
+			Lines: map[string]formattest.Line{
+				"0.1.0": {Major: "0", Minor: "1", Patch: "0"}, "0.9": {Major: "0", Minor: "9", Patch: "0"},
+				"1.0.0.a": {Major: "1", Minor: "0", Patch: "0"}, "1.0.0.rc1": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0.0": {Major: "1", Minor: "0", Patch: "0"}, "1.0.1": {Major: "1", Minor: "0", Patch: "1"}, "2.0.0": {Major: "2", Minor: "0", Patch: "0"},
+			},
+			// A requirement as Bundler and gem read it (R-GEMS-003, R-GEMS-025): ~> by its bump, a pre-release only where a constraint
+			// names one, "" being ">= 0".
+			Ranges: []formattest.RangeCase{
+				{Range: "~> 1.0", Version: "1.9.9", Want: formats.RangeHolds},
+				{Range: "~> 1.0", Version: "2.0", Want: formats.RangeOutside},
+				{Range: "~> 1.0", Version: "1.5.0.rc1", Want: formats.RangeOutside},
+				{Range: ">= 1.0.a", Version: "1.5.0.rc1", Want: formats.RangeHolds},
+				{Range: ">= 2.2, < 3", Version: "2.9", Want: formats.RangeHolds},
+				{Range: "!= 1.0", Version: "1.0.0", Want: formats.RangeOutside},
+				{Range: "", Version: "0.1", Want: formats.RangeHolds},
+				{Range: "^1.0", Version: "1.0", Want: formats.RangeUnknown},
+				{Range: "~> 1.0", Version: "v1.0", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := pushed(gemtest.Spec{Name: "Acme_Tools", Version: v})(h); err != nil {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -16,8 +17,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
-// twin is the in-memory twin of the data port: the gems by their fold, the files in the order of their publishes and the published
-// events.
+// twin is the in-memory twin of the data port: the gems by their fold, the files in the order of their publishes, the published events and
+// the package versions whose facts were written.
 type twin struct {
 	mu        sync.Mutex
 	gems      []rows.Gem
@@ -25,6 +26,14 @@ type twin struct {
 	published []rows.Published
 	// docs are the documents a remote stored, by repository and path, as the engine stores them.
 	docs map[docKey][]byte
+	// versions are the package versions PutVersionFacts named, by id: the twin's way from a version to its files.
+	versions map[int64]twinVersion
+}
+
+// twinVersion is a package version of a repository.
+type twinVersion struct {
+	repoID        int64
+	fold, version string
 }
 
 // docKey names a stored document of a remote.
@@ -165,19 +174,56 @@ func (t *twin) Spec(_ context.Context, repoID int64, fold, version, platform str
 	return rows.File{}, false, nil
 }
 
-func (t *twin) Yanks(_ context.Context, repoID int64, names []string) ([]rows.Yank, error) {
+// PutVersionFacts notes the version: the rows of its dependencies and runtime are internal/formatdata/rubygems's.
+func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID, repoID int64, fold, version string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out []rows.Yank
-	for _, f := range t.files {
-		g := t.gems[t.gem(f.RepoID, f.Fold)]
-		y := rows.Yank{Name: g.Name, Version: f.Version, Reason: f.YankReason}
-		if f.RepoID == repoID && f.State == rows.StateLive && f.Yanked && slices.Contains(names, g.Name) && !slices.Contains(out, y) {
-			out = append(out, y)
+	if t.versions == nil {
+		t.versions = map[int64]twinVersion{}
+	}
+	t.versions[versionID] = twinVersion{repoID: repoID, fold: fold, version: version}
+	return nil
+}
+
+// ViewFiles reads the live files of the versions PutVersionFacts named, by platform.
+func (t *twin) ViewFiles(_ context.Context, versionIDs []int64, spec bool) ([]rows.ViewFile, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.ViewFile
+	for _, id := range versionIDs {
+		v, ok := t.versions[id]
+		if !ok {
+			continue
 		}
+		var fs []rows.ViewFile
+		for _, f := range t.files {
+			if f.RepoID != v.repoID || f.Fold != v.fold || f.Version != v.version || f.State != rows.StateLive {
+				continue
+			}
+			var s struct {
+				Summary *string `json:"summary"`
+			}
+			_ = json.Unmarshal(f.Spec, &s)
+			vf := rows.ViewFile{
+				VersionID: id, Platform: f.Platform, SHA256: f.SHA256, Size: f.Size, Attestations: f.Attestations, Yanked: f.Yanked,
+				YankReason: f.YankReason,
+			}
+			if s.Summary != nil {
+				vf.Summary = *s.Summary
+			}
+			if spec {
+				vf.Spec = f.Spec
+			}
+			fs = append(fs, vf)
+		}
+		slices.SortFunc(fs, func(a, b rows.ViewFile) int { return cmp.Compare(a.Platform, b.Platform) })
+		out = append(out, fs...)
 	}
 	return out, nil
 }
+
+// ViewFind finds nothing: the summary search is the PostgreSQL port's statement.
+func (t *twin) ViewFind(context.Context, []string, string, int) ([]int64, error) { return nil, nil }
 
 func (t *twin) StoredVersions(_ context.Context, repoID int64, fold string, limit int) ([]string, error) {
 	t.mu.Lock()

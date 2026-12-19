@@ -17,6 +17,7 @@ import (
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	pypidata "github.com/guided-traffic/quader/internal/formatdata/pypi"
+	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
@@ -30,6 +31,7 @@ import (
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	pypiformat "github.com/guided-traffic/quader/internal/formats/pypi"
+	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
@@ -225,6 +227,7 @@ func runtimeSources() map[string]runtimes.Source {
 		string(ansibleformat.ID): ansibledata.RuntimeSource, string(pypiformat.ID): pypidata.RuntimeSource,
 		string(helmformat.ID): helmdata.RuntimeSource, string(mavenformat.ID): mavendata.RuntimeSource,
 		string(terraformformat.ID): terraformdata.RuntimeSource, string(condaformat.ID): condadata.RuntimeSource,
+		string(rubygemsformat.ID): rubygemsdata.RuntimeSource,
 	}
 }
 
@@ -235,5 +238,6 @@ func dependencySources() map[string]dependents.Source {
 		string(pypiformat.ID): pypidata.DependencySource, string(helmformat.ID): helmdata.DependencySource,
 		string(gomodformat.ID): gomoddata.DependencySource, string(mavenformat.ID): mavendata.DependencySource,
 		string(cargoformat.ID): cargodata.DependencySource, string(condaformat.ID): condadata.DependencySource,
+		string(rubygemsformat.ID): rubygemsdata.DependencySource,
 	}
 }

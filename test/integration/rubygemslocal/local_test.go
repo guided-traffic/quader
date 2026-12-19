@@ -91,8 +91,9 @@ func lists(t *testing.T, what string, doc []byte, want, not []string) {
 // three credentials and a revoked token; a raw push and a push of gem push --attestation's form, a platform gem beside its pure gem,
 // each refusal of a push as one line, the same .gem again 200 and other bytes, another spelling and an equal version 409; versions, info
 // and names byte for byte with each MD5 the info's, 304 and a Range read whole; the documents for a caller who reads acme-* alone; the
-// three specs files and the .rz; the deploy through /files/; yank and unyank with the .gem still served; signin and owners
-// (R-GEMS-002 to R-GEMS-012, R-GEMS-014). One installation, about eighty requests with gems of 4 KB.
+// version's facts and its page (R-GEMS-024, R-GEMS-025); an endpoint with a range (R-GEMS-026); the three specs files and the .rz; the
+// deploy through /files/; yank and unyank with the .gem still served; signin and owners (R-GEMS-002 to R-GEMS-012, R-GEMS-014). One
+// installation, about a hundred requests with gems of 4 KB.
 func TestR_GEMS_002_To_R_GEMS_012_R_GEMS_014_AGemSourceOfOneRepository(t *testing.T) {
 	e := newEnv(t)
 
@@ -237,6 +238,16 @@ func TestR_GEMS_002_To_R_GEMS_012_R_GEMS_014_AGemSourceOfOneRepository(t *testin
 		}
 		status(t, e.get(e.tokD, "info/zeta"), http.StatusNotFound, "not_found")
 		lists(t, "specs.4.8.gz for dave", inflate(t, e.get(e.tokD, "specs.4.8.gz"), true), []string{"acme-core"}, []string{"zeta"})
+	})
+
+	t.Run("the version's facts, its page and the search", func(t *testing.T) {
+		e := e.at(t)
+		e.versionFacts(t)
+	})
+
+	t.Run("an endpoint with a range", func(t *testing.T) {
+		e := e.at(t)
+		e.exposure(t)
 	})
 
 	t.Run("the specs files and the .rz", func(t *testing.T) {

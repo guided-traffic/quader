@@ -10,7 +10,7 @@ import (
 
 // Store is the format's data port (Q-ARCH-193): the tables rubygems_gems and rubygems_files, implemented by internal/formatdata/rubygems
 // and bound by the composition root. The commit of a push and the yank write through it in their transaction; the push, the compact
-// index, the specs files and the .rz read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
+// index, the specs files, the .rz and the screens read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
 	// Gem reads the gem of a fold (names.Fold); found is false for a name the repository never took.
 	Gem(ctx context.Context, tx formats.Tx, repoID int64, fold string) (g rows.Gem, found bool, err error)
@@ -32,8 +32,16 @@ type Store interface {
 	Listed(ctx context.Context, repoID int64) ([]rows.Listed, error)
 	// Spec reads a live file with its kept specification; found is false for a file the repository does not hold live.
 	Spec(ctx context.Context, repoID int64, fold, version, platform string) (f rows.File, found bool, err error)
-	// Yanks reads the yanked live versions of the named gems (spellings) with their reasons, for the screens.
-	Yanks(ctx context.Context, repoID int64, names []string) ([]rows.Yank, error)
+	// ViewFiles reads the live files of package versions by their ids for the screens (R-GEMS-024): by version and platform, with the
+	// kept specification of each where spec is true.
+	ViewFiles(ctx context.Context, versionIDs []int64, spec bool) ([]rows.ViewFile, error)
+	// ViewFind returns at most limit versions of the repositories (qualified names) a live file of which has a summary that holds the
+	// text in any case (R-API-062).
+	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
+	// PutVersionFacts writes in tx the rows of what a package version declares (package_dependencies, package_runtimes), read from the
+	// kept specifications of its live files: at the commit of a .gem, a removal that leaves the version a file, a restore and a copy
+	// (R-GEMS-025).
+	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID, repoID int64, fold, version string) error
 	// StoredVersions lists at most limit versions of a gem with a live file, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, fold string, limit int) ([]string, error)
 	// RecordPublished records package.published of a push or a copy in tx.

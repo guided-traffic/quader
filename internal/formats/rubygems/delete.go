@@ -93,7 +93,7 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 // OnItemsRemoved runs in the transaction that removed files of a local or a remote repository (R-GEMS-013): the delete of a .gem, a version or a
 // gem's folder through the items API, the package API or /files/, a move out of the repository, a cleanup rule, the purge of the trash.
 // A removed .gem's row becomes the file's tombstone, or goes to the trash with it; its attestations go with it, the version goes with its
-// last file, and the gem's info MD5 and the package's revision change, so every document of the index leaves the file out from the next
+// last file or declares what its other files declare, and the gem's info MD5 and the package's revision change, so every document of the index leaves the file out from the next
 // read. The attestations of a .gem that stays are refused (409): the .gem would keep a provenance nothing serves.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class == formats.Virtual {
@@ -115,7 +115,6 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		state = rows.StateTrashed
 	}
 	var companions []string
-	took := map[formats.VersionID]bool{}
 	for _, fold := range sortedFolds(groups) {
 		gems := groups[fold]
 		name := gems[0].row.Name
@@ -123,6 +122,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		if err != nil {
 			return err
 		}
+		var removed []removedGem
 		for _, r := range gems {
 			found, err := st.RemoveFile(ctx, tx, e.Repo.ID, fold, r.row.Version, r.row.Platform, state)
 			if err != nil {
@@ -131,12 +131,12 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			if r.row.Attestations {
 				companions = append(companions, gemPathOf(r.row)+attestationsSuffix)
 			}
-			if !found {
-				continue
+			if found {
+				removed = append(removed, r)
 			}
-			if err := dropEmptyVersion(ctx, tx, st, e, r, permanent, took); err != nil {
-				return err
-			}
+		}
+		if err := settleVersions(ctx, tx, st, e, fold, removed, permanent); err != nil {
+			return err
 		}
 		if err := refreshInfo(ctx, st, tx, e.Repo.ID, fold); err != nil {
 			return err
@@ -177,25 +177,38 @@ func keepsItsGem(ctx context.Context, st Store, tx formats.Tx, e formats.ItemsEv
 	return nil
 }
 
-// dropEmptyVersion removes the version of a removed .gem when it keeps no live file, once per event: took holds the versions this event
-// removed already. The purge of a version's files meets every one of them without a live file, and the first takes the version.
-func dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, r removedGem, purge bool, took map[formats.VersionID]bool) error {
-	if r.version == 0 || took[r.version] {
+// settleVersions settles each version of a gem's removed .gem files once they are all removed: a version that keeps no live file goes,
+// to the trash or for good (purge); one that keeps a file declares what its live files declare (R-GEMS-025).
+func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, fold string, removed []removedGem, purge bool) error {
+	if len(removed) == 0 {
 		return nil
 	}
-	files, err := st.Files(ctx, tx, e.Repo.ID, r.row.Fold)
+	files, err := st.Files(ctx, tx, e.Repo.ID, fold)
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(files, func(f rows.File) bool { return f.Version == r.row.Version && f.State == rows.StateLive }) {
-		return nil
+	done := map[formats.VersionID]bool{}
+	for _, r := range removed {
+		if r.version == 0 || done[r.version] {
+			continue
+		}
+		done[r.version] = true
+		if slices.ContainsFunc(files, func(f rows.File) bool { return f.Version == r.row.Version && f.State == rows.StateLive }) {
+			if err := st.PutVersionFacts(ctx, tx, int64(r.version), e.Repo.ID, fold, r.row.Version); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := e.Packages.TrashOrDeleteVersion(ctx, r.version, purge); err != nil {
+			return err
+		}
 	}
-	took[r.version] = true
-	return e.Packages.TrashOrDeleteVersion(ctx, r.version, purge)
+	return nil
 }
 
 // OnItemsRestored runs in the transaction that restored items from the trash (R-GEMS-013, storage.md R-STOR-022): a restored .gem's row
-// is live again, unchanged, so the index lists the file with the same line, checksum and .rz.
+// is live again, unchanged, so the index lists the file with the same line, checksum and .rz, and its version declares what its live
+// files declare (R-GEMS-025).
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class == formats.Virtual {
 		return nil
@@ -215,8 +228,18 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		if err != nil {
 			return err
 		}
+		done := map[formats.VersionID]bool{}
 		for _, r := range gems {
 			if _, err := st.RestoreFile(ctx, tx, e.Repo.ID, fold, r.row.Version, r.row.Platform); err != nil {
+				return err
+			}
+		}
+		for _, r := range gems {
+			if r.version == 0 || done[r.version] {
+				continue
+			}
+			done[r.version] = true
+			if err := st.PutVersionFacts(ctx, tx, int64(r.version), e.Repo.ID, fold, r.row.Version); err != nil {
 				return err
 			}
 		}

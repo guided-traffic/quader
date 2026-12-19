@@ -26370,9 +26370,9 @@ export interface components {
         };
         /** @description A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340). */
         VulnerabilityRuntime: {
-            /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu; debian or ubuntu for a suite. */
+            /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu, ruby; debian or ubuntu for a suite. */
             product: string;
-            /** @description The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu; for a suite the release it names (Debian 12, Ubuntu 22.04). */
+            /** @description The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu, Ruby; for a suite the release it names (Debian 12, Ubuntu 22.04). */
             name: string;
             /** @description The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`, a Terraform module's required_version `~> 1.5.0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`). */
             declared: string;

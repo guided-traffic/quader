@@ -178,12 +178,12 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// matched by "<branch>/<origin>" (formats/alpine.md R-APK-023); a Conda package has no advisory source
 	// (formats/conda.md Q-CONDA-19); an RPM version of a remote of Rocky Linux or AlmaLinux is matched by
 	// "<major>/<name>" (formats/rpm.md R-RPM-027); a crate is matched by its canonical name (formats/cargo.md R-CARGO-024); a Composer
-	// package by its name in lower case (formats/composer.md R-COMPOSER-026).
+	// package by its name in lower case (formats/composer.md R-COMPOSER-026); a gem is matched by its name as written
+	// (formats/rubygems.md R-GEMS-025).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
 		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": true, "conda": false, "rpm": true,
-		"cargo": true, "composer": true,
-		"rubygems": false, // its advisories come with package GEMS-8 (formats/rubygems.md R-GEMS-025)
+		"cargo": true, "composer": true, "rubygems": true,
 	}
 	seen := 0
 	for _, f := range body.Formats {

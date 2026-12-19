@@ -1,9 +1,9 @@
 # The RubyGems format
 
 Status: the leaves (package GEMS-3 of [rubygems-plan.md](../projektplan/plans/rubygems-plan.md)), the bare token's method `bare_token`
-(GEMS-1), the format with its class `local` (GEMS-4), the delete, the restore, the copy and the signatures (GEMS-5) and the class `remote`
-(GEMS-6) are built. The remote's connection test, search and mirror, the virtual, the view data, the screens and the e2e set come with
-GEMS-7 to GEMS-11. The requirements are in
+(GEMS-1), the format with its class `local` (GEMS-4), the delete, the restore, the copy and the signatures (GEMS-5), the class `remote`
+(GEMS-6) and the view data, the dependencies, the advisories, the runtime and the exposure (GEMS-8) are built. The remote's connection test,
+search and mirror, the virtual, the screens and the e2e set come with GEMS-7 and GEMS-9 to GEMS-11. The requirements are in
 [spec/formats/rubygems.md](../spec/formats/rubygems.md).
 
 ## The local class
@@ -15,6 +15,9 @@ flowchart LR
   d --> p
   p -- "spool, Commit<br/>attestations as a companion" --> hook["hooks.go OnCommit<br/>gem locked by its fold, admissible again"]
   hook --> rows[("rubygems_gems<br/>rubygems_files")]
+  hook --> facts["formatdata facts.go<br/>PutVersionFacts"]
+  dc --> facts
+  facts --> pf[("package_dependencies<br/>package_runtimes")]
   yank["DELETE api/v1/gems/yank<br/>R-API-085's yank and unyank"] --> y["yank.go<br/>the Yanker"]
   y --> rows
   rows --> docs["versions.go, info.go<br/>versions, info/&lt;name&gt;, names"]
@@ -43,7 +46,10 @@ flowchart LR
 | [filter.go](../../internal/formats/rubygems/filter.go) | `readAccess` by the host's read scope; `readable`, the one filter of every list by each file's read |
 | [errors.go](../../internal/formats/rubygems/errors.go) | Every error as one line `<code>: <sentence>` of `text/plain`, the `401`'s `Basic` challenge and the token page (R-GEMS-007, Q-GEMS-38) |
 | [store.go](../../internal/formats/rubygems/store.go) | The data port `Store`, implemented by [formatdata/rubygems](../../internal/formatdata/rubygems/store.go) over [rubygems.sql](../../internal/meta/postgres/queries/rubygems.sql); its row types in [rows](../../internal/formats/rubygems/rows/rows.go) |
-| [view.go](../../internal/formats/rubygems/view.go) | The version screens' order by `gemver` and the yank of a version; the view's facts are GEMS-8's |
+| [view.go](../../internal/formats/rubygems/view.go) | The version screens' order by `gemver`; `Describe` from the kept specifications of a version's live files (the summary and the yank for a list; the facts, dependencies by type, links and platforms for its page, R-GEMS-024); `Find` by summary |
+| [dependencies.go](../../internal/formats/rubygems/dependencies.go), [cleanup.go](../../internal/formats/rubygems/cleanup.go) | `DependencyRanges` by `Gem::Requirement`, a pre-release only where the requirement names one; `VersionLiner`, the release's first three numbers (R-GEMS-025) |
+| [vulnerability.go](../../internal/formats/rubygems/vulnerability.go), [exposure.go](../../internal/formats/rubygems/exposure.go) | OSV's `RubyGems` by the gem's name as written; the exposure adapter with a range in RubyGems' requirement grammar, every path without a gem a document `readable` cuts (R-GEMS-025, R-GEMS-026) |
+| [facts.go](../../internal/formatdata/rubygems/facts.go) | The extractor: a version's runtime dependencies and the Ruby of its files' `required_ruby_version`, written by `PutVersionFacts` where a file is recorded, removed, restored or copied, and read by the task `describe` |
 | [delete.go](../../internal/formats/rubygems/delete.go) | `RemovalLocker`, `OnItemsRemoved` and `OnItemsRestored` (R-GEMS-013), of a local and of a remote: the file's row `trashed`, `deleted` (the tombstone) or `live` again in the transaction that moves the item, the attestations along with their `.gem` and refused alone, a version without a live file trashed or deleted, the info MD5 and the revision |
 | [copy.go](../../internal/formats/rubygems/copy.go) | `VersionCopier` and `ItemsCopier` (R-GEMS-013): a version's live `.gem`s and their attestations; in the target the name's claim and `admissible`, the source's rows and yank for a new version, the target's yank for a held one (Q-GEMS-39) |
 | [signatures.go](../../internal/formats/rubygems/signatures.go) | The adapter (R-GEMS-027): a signed `.gem` as `gem-x509`, each bundle of its attestations as `provenance`; the gate's kinds; the receipt attestation of every `.gem` under its name and version |
@@ -130,10 +136,10 @@ A request for `versions` and for a `.gem`:
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
 | Unit, the leaves | `TestR_GEMS_003_*` to `TestR_GEMS_006_*` in the five leaves | under 1 | gems of a few KB in `testdata` |
-| Unit and kit, the format | [internal/formats/rubygems](../../internal/formats/rubygems): the kit (`TestR_GEMS_001_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/rubygems/mem_test.go)); a file once, the tombstone, an equal version and another spelling, the attestations' frame and bounds, a yank of every platform ([push_test.go](../../internal/formats/rubygems/push_test.go)); the attestations along with their `.gem` ([delete_test.go](../../internal/formats/rubygems/delete_test.go)) | under 3, most of it the kit | `gemtest` gems of 4 KB |
+| Unit and kit, the format | [internal/formats/rubygems](../../internal/formats/rubygems): the kit (`TestR_GEMS_001_Conformance`, with the ranges, the lines and the exposure fixture) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/rubygems/mem_test.go)); the extractor ([facts_test.go](../../internal/formatdata/rubygems/facts_test.go)); a file once, the tombstone, an equal version and another spelling, the attestations' frame and bounds, a yank of every platform ([push_test.go](../../internal/formats/rubygems/push_test.go)); the attestations along with their `.gem` ([delete_test.go](../../internal/formats/rubygems/delete_test.go)) | under 3, most of it the kit | `gemtest` gems of 4 KB |
 | Unit, the scheme | [scheme/gemx509](../../internal/signatures/scheme/gemx509/gemx509_test.go): a gem of `gem build` 4.0.20 in `gemfile/testdata`, gems signed by the test with RSA 3072 and P-384, each refusal, a chain cut | under 1, most of it the RSA key | gems of 4 KB |
 | Unit, the remote | [remote_test.go](../../internal/formats/rubygems/remote_test.go): the host map, the store's refusal, a document read before it is stored, held lines, `versions` with ranges, a filled `.gem`'s row, a rule; [probe_test.go](../../internal/formats/rubygems/probe_test.go); the kit's remote fixtures ([remote_conformance_test.go](../../internal/formats/rubygems/remote_conformance_test.go)); a stored document's range ([proxy/range_test.go](../../internal/proxy/range_test.go)) | under 1 | `gemtest` gems of 4 KB, documents of a few hundred bytes |
 | Integration | [test/integration/rubygemsremote](../../test/integration/rubygemsremote) against the counting stub [test/rubygemsstub](../../test/rubygemsstub/stub.go) on `rubygems.org` and `index.rubygems.org`: the index from its host and once per period, a `.gem` and a `.rz` once, a `.gem` that differs from its line, the store's `403`, an upstream's `500` and an unknown gem, `versions` by its tail, by a client's `Range` and whole after a rewrite, a held line, a delivery rule | about 5 for the area | gems of 4 KB, a `versions` of a few hundred bytes |
-| Integration | [test/integration/rubygemslocal](../../test/integration/rubygemslocal): the routes and the paths that are none, the three credentials and a revoked token, the push raw and as a form and each refusal, repeats, `versions`, `info` and `names` byte for byte with `304` and a `Range`, a caller who reads `acme-*` alone, the specs files and the `.rz`, the deploy through `/files/`, yank and unyank, signin and owners; delete, restore, the tombstone, copy and move ([delete_test.go](../../test/integration/rubygemslocal/delete_test.go)); a signed gem under a public-key anchor ([signatures_test.go](../../test/integration/rubygemslocal/signatures_test.go)) | about 9 for the area | gems of 4 KB |
+| Integration | [test/integration/rubygemslocal](../../test/integration/rubygemslocal): the routes and the paths that are none, the three credentials and a revoked token, the push raw and as a form and each refusal, repeats, `versions`, `info` and `names` byte for byte with `304` and a `Range`, a caller who reads `acme-*` alone, the specs files and the `.rz`, the deploy through `/files/`, yank and unyank, signin and owners, a version's facts, its page and the search by summary, an endpoint with a range ([facts_test.go](../../test/integration/rubygemslocal/facts_test.go)); delete, restore, the tombstone, copy and move ([delete_test.go](../../test/integration/rubygemslocal/delete_test.go)); a signed gem under a public-key anchor ([signatures_test.go](../../test/integration/rubygemslocal/signatures_test.go)) | about 9 for the area | gems of 4 KB |
 
 Run the integration areas with `make integration-run ARGS="./test/integration/rubygemslocal/ ./test/integration/rubygemsremote/"`.

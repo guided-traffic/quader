@@ -110417,5 +110417,68 @@
         <target>Ein Gem</target>
       </segment>
     </unit>
+    <unit id="pkg.rubygems.required-ruby">
+      <notes>
+        <note category="location">src/app/views/packages/rubygems-facts.ts:62</note>
+      </notes>
+      <segment>
+        <source>Requires Ruby</source>
+        <target>Benötigt Ruby</target>
+      </segment>
+    </unit>
+    <unit id="pkg.rubygems.required-rubygems">
+      <notes>
+        <note category="location">src/app/views/packages/rubygems-facts.ts:63</note>
+      </notes>
+      <segment>
+        <source>Requires RubyGems</source>
+        <target>Benötigt RubyGems</target>
+      </segment>
+    </unit>
+    <unit id="pkg.rubygems.built-with">
+      <notes>
+        <note category="location">src/app/views/packages/rubygems-facts.ts:64</note>
+      </notes>
+      <segment>
+        <source>Built with RubyGems</source>
+        <target>Gebaut mit RubyGems</target>
+      </segment>
+    </unit>
+    <unit id="pkg.rubygems.platforms">
+      <notes>
+        <note category="location">src/app/views/packages/rubygems-facts.ts:65</note>
+      </notes>
+      <segment>
+        <source>Platforms</source>
+        <target>Plattformen</target>
+      </segment>
+    </unit>
+    <unit id="pkg.rubygems.changelog">
+      <notes>
+        <note category="location">src/app/views/packages/rubygems-facts.ts:75</note>
+      </notes>
+      <segment>
+        <source>Changelog</source>
+        <target>Änderungsprotokoll</target>
+      </segment>
+    </unit>
+    <unit id="pkg.rubygems.wiki">
+      <notes>
+        <note category="location">src/app/views/packages/rubygems-facts.ts:78</note>
+      </notes>
+      <segment>
+        <source>Wiki</source>
+        <target>Wiki</target>
+      </segment>
+    </unit>
+    <unit id="pkg.rubygems.funding">
+      <notes>
+        <note category="location">src/app/views/packages/rubygems-facts.ts:80</note>
+      </notes>
+      <segment>
+        <source>Funding</source>
+        <target>Finanzierung</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

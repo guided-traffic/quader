@@ -10,7 +10,7 @@ import (
 )
 
 // eolLines is the number of release lines of the products the source keeps in the stub's data (osvstub.DefaultEOL without go).
-const eolLines = 26
+const eolLines = 28
 
 // TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses: vuln-sync-eol imports the lines of the products the source keeps and
 // leaves the others; the next run asks with If-None-Match and changes nothing; a line whose day has come (the stored date moved to today,

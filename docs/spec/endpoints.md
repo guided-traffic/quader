@@ -1498,7 +1498,7 @@ type ExposureView interface {
   route answers the `404` of a missing resource and every write the `403` `endpoint_read_only` of
   R-EP-013, the order of Q-EP-21
   ([Q-EP-57](#q-ep-57--a-write-to-a-format-that-cannot-be-exposed)), and rules for its repositories
-  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo, RPM and apk implement it
+  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI, Go, Maven, Cargo, RPM, apk and RubyGems implement it
   ([formats/npm.md](formats/npm.md) R-NPM-048, [formats/nuget.md](formats/nuget.md) R-NUGET-034,
   [formats/oci.md](formats/oci.md) R-OCI-057: tags by a range over the tag order, digests by what an exposed tag reaches;
   [formats/go.md](formats/go.md) R-GO-021: module paths, versions and a range of Go's comparisons;
@@ -1507,7 +1507,8 @@ type ExposureView interface {
   [formats/rpm.md](formats/rpm.md) R-RPM-029: package names, `<EVR>`s and a range of rpm's comparisons, a root's metadata cut and
   signed with the repository's key at the request, a remote exposed whole;
   [formats/alpine.md](formats/alpine.md) R-APK-025: package names, versions and a range of apk's order, a directory's indexes cut and
-  signed with the repository's keys at the request, a remote exposed whole);
+  signed with the repository's keys at the request, a remote exposed whole;
+  [formats/rubygems.md](formats/rubygems.md) R-GEMS-026: gem names, versions and RubyGems' requirements);
   a later format page states its filter before its repositories can be exposed.
 - **What is filtered.** Every document that lists versions, files or tags: package documents,
   version lists, registrations, single-version and tag documents, search and autocomplete results.

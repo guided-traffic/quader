@@ -1,8 +1,9 @@
 // Package rubygems is the data port of the RubyGems format (Q-ARCH-193, formats/rubygems.md R-GEMS-003, R-GEMS-005, R-GEMS-006,
-// R-GEMS-009, R-GEMS-010, R-GEMS-012): the statements on rubygems_gems and rubygems_files (internal/meta/postgres/queries/rubygems.sql)
-// behind the Store interface that internal/formats/rubygems declares, and the events package.published of a push and
-// package.metadata_changed of a yank. The format runs no SQL; this package holds it, and the composition root binds one value per replica.
-// The values that cross it are those of internal/formats/rubygems/rows, a leaf.
+// R-GEMS-009, R-GEMS-010, R-GEMS-012, R-GEMS-024, R-GEMS-025): the statements on rubygems_gems and rubygems_files
+// (internal/meta/postgres/queries/rubygems.sql) behind the Store interface that internal/formats/rubygems declares, the events
+// package.published of a push and package.metadata_changed of a yank, and the extractor of a version's dependencies and runtime
+// (facts.go). The format runs no SQL; this package holds it, and the composition root binds one value per replica. The values that cross
+// it are those of internal/formats/rubygems/rows, a leaf.
 package rubygems
 
 import (
@@ -217,20 +218,6 @@ func (s *Store) Spec(ctx context.Context, repoID int64, fold, version, platform 
 		return nil
 	})
 	return out, found, err
-}
-
-// Yanks implements the port.
-func (s *Store) Yanks(ctx context.Context, repoID int64, names []string) ([]rows.Yank, error) {
-	var out []rows.Yank
-	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.RubyGemsYanks(ctx, q.RubyGemsYanksParams{RepoID: repoID, Names: names})
-		out = make([]rows.Yank, len(rs))
-		for i, r := range rs {
-			out[i] = rows.Yank{Name: r.Name, Version: r.Version, Reason: r.YankReason}
-		}
-		return err
-	})
-	return out, err
 }
 
 // StoredVersions implements the port.

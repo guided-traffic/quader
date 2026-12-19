@@ -2,15 +2,28 @@ package rubygems
 
 import (
 	"context"
+	"encoding/hex"
+	"encoding/json"
+	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
-// The package screens of the format (R-GEMS-024): a version row is keyed by its version as RubyGems writes it and ordered by RubyGems'
-// order (R-GEMS-003); a yanked version carries its mark (R-GEMS-012). The specification's facts, the dependencies by type, the platforms
-// and the metadata links are package GEMS-8's.
+// The package screens of the format (R-GEMS-024, R-GEMS-025): a version row is keyed by its version as RubyGems writes it and ordered by
+// RubyGems' order (R-GEMS-003), and described by the specifications its push kept of its .gem files, one per platform. The version's lead
+// file is its pure-Ruby .gem where it has one, else its first platform's: its specification names the gem.
+//
+//	summary  the summary; the yank with its reason (R-GEMS-012)
+//	details  + the licenses; kind "rubygems-gem"; gem (name as written, description where it says more than the summary, homepage,
+//	         requiredRuby and requiredRubyGems where not ">= 0", rubygemsVersion, email); authors; links (each metadata key ending in
+//	         "_uri" with its URL, in the specification's order); metadata (every other pair); dependencies (runtime and development, each
+//	         with its requirement, and the platforms that declare it where not every file does); platforms (each file's platform, size,
+//	         SHA-256, a detail by R-UI-283, the Ruby it requires, and whether its push kept attestations)
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -61,13 +74,27 @@ func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]for
 	return nil, nil
 }
 
-// Find has nothing to search beyond the name until the view data of package GEMS-8.
-func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
-	return nil, nil
+// Find returns the versions a summary of whose files contains the text (R-GEMS-024, R-API-062); a gem has no keywords.
+func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.ViewFind, limit int) ([]formats.VersionID, error) {
+	if f.Text == "" || len(f.Repos) == 0 {
+		return nil, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := st.ViewFind(ctx, f.Repos, f.Text, limit+1)
+	out := make([]formats.VersionID, len(ids))
+	for i, id := range ids {
+		out[i] = formats.VersionID(id)
+	}
+	return out, err
 }
 
-// Describe marks the yanked versions (R-GEMS-012, R-API-085); the rest of the screens' data is package GEMS-8's.
-func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+// Describe reads what the screens show of versions (the table at the top of this file) in one statement: the summary and the yank for a
+// list, the kept specifications for the version's page. A version without a live file describes nothing; a specification that does not
+// read describes nothing of its file.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	if len(vs) == 0 {
 		return out, nil
@@ -76,29 +103,201 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	if err != nil {
 		return nil, err
 	}
-	type key struct {
-		repo          int64
-		name, version string
+	ids := make([]int64, len(vs))
+	for i, v := range vs {
+		ids[i] = int64(v.ID)
 	}
-	gems := map[int64][]string{}
-	for _, v := range vs {
-		out[v.ID] = formats.ViewData{}
-		gems[v.Repo.ID] = append(gems[v.Repo.ID], v.Package)
+	files, err := st.ViewFiles(ctx, ids, want.Has(formats.ViewDetails))
+	if err != nil {
+		return nil, err
 	}
-	yanked := map[key]string{}
-	for repo, ns := range gems {
-		ys, err := st.Yanks(ctx, repo, ns)
-		if err != nil {
-			return nil, err
-		}
-		for _, y := range ys {
-			yanked[key{repo, y.Name, y.Version}] = y.Reason
-		}
+	byVersion := map[formats.VersionID][]rows.ViewFile{}
+	for _, f := range files {
+		id := formats.VersionID(f.VersionID)
+		byVersion[id] = append(byVersion[id], f)
 	}
-	for _, v := range vs {
-		if reason, ok := yanked[key{v.Repo.ID, v.Package, v.Version}]; ok {
-			out[v.ID] = formats.ViewData{Yanked: &formats.Yank{Reason: reason}}
-		}
+	for id, fs := range byVersion {
+		out[id] = describe(fs, want)
 	}
 	return out, nil
+}
+
+// The members of a version's metadata (R-GEMS-024).
+const (
+	memberKind         = "kind"
+	memberGem          = "gem"
+	memberAuthors      = "authors"
+	memberLinks        = "links"
+	memberMetadata     = "metadata"
+	memberDependencies = "dependencies"
+	memberPlatforms    = "platforms"
+	kindGem            = "rubygems-gem"
+)
+
+// uriSuffix ends the metadata keys rubygems.org shows as links (homepage_uri, source_code_uri, changelog_uri, documentation_uri,
+// bug_tracker_uri, wiki_uri, mailing_list_uri, funding_uri).
+const uriSuffix = "_uri"
+
+// gemView is the member gem: the facts of the lead file's specification.
+type gemView struct {
+	Name             string   `json:"name"`
+	Description      string   `json:"description,omitempty"`
+	Homepage         string   `json:"homepage,omitempty"`
+	RequiredRuby     string   `json:"requiredRuby,omitempty"`
+	RequiredRubyGems string   `json:"requiredRubyGems,omitempty"`
+	RubyGemsVersion  string   `json:"rubygemsVersion,omitempty"`
+	Email            []string `json:"email,omitempty"`
+}
+
+// pairView is a pair of the specification's metadata: a link of the member links or another pair of the member metadata.
+type pairView struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+// dependencyView is one dependency of the member dependencies.
+type dependencyView struct {
+	Name        string `json:"name"`
+	Requirement string `json:"requirement"`
+	Type        string `json:"type"`
+	// Platforms are the platforms whose files declare it, nil when every file of the version does.
+	Platforms []string `json:"platforms,omitempty"`
+}
+
+// platformView is one file of the member platforms.
+type platformView struct {
+	Platform     string `json:"platform"`
+	Size         int64  `json:"size"`
+	SHA256       string `json:"sha256"`
+	RequiredRuby string `json:"requiredRuby,omitempty"`
+	Attestations bool   `json:"attestations,omitempty"`
+}
+
+// specFile is a file of a version with its specification read.
+type specFile struct {
+	rows.ViewFile
+	spec gemfile.Spec
+	read bool
+}
+
+// describe is what the screens show of one version from its live files, ordered by platform.
+func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
+	files := make([]specFile, len(fs))
+	lead := 0
+	for i, f := range fs {
+		files[i] = specFile{ViewFile: f}
+		if f.Platform == rows.Ruby {
+			lead = i
+		}
+	}
+	l := files[lead]
+	d := formats.ViewData{Description: l.Summary}
+	if l.Yanked {
+		d.Yanked = &formats.Yank{Reason: l.YankReason}
+	}
+	if !want.Has(formats.ViewDetails) {
+		return d
+	}
+	for i := range files {
+		files[i].read = json.Unmarshal(files[i].Spec, &files[i].spec) == nil
+	}
+	md := map[string]any{memberKind: kindGem, memberPlatforms: platformsOf(files)}
+	if s := files[lead].spec; files[lead].read {
+		d.Licenses = s.Licenses
+		md[memberGem] = gemOf(s)
+		if len(s.Authors) > 0 {
+			md[memberAuthors] = s.Authors
+		}
+		md[memberLinks], md[memberMetadata] = metadataOf(s)
+	}
+	md[memberDependencies] = dependenciesOf(files, lead)
+	d.Metadata = md
+	return d
+}
+
+// gemOf is the member gem of the lead file's specification.
+func gemOf(s gemfile.Spec) gemView {
+	g := gemView{Name: s.Name, Homepage: deref(s.Homepage), RubyGemsVersion: s.RubyGemsVersion, Email: s.Email.Values}
+	if desc := strings.TrimSpace(deref(s.Description)); desc != strings.TrimSpace(deref(s.Summary)) {
+		g.Description = desc
+	}
+	if !s.RequiredRuby.IsDefault() {
+		g.RequiredRuby = s.RequiredRuby.String()
+	}
+	if !s.RequiredRubyGems.IsDefault() {
+		g.RequiredRubyGems = s.RequiredRubyGems.String()
+	}
+	return g
+}
+
+// metadataOf splits the specification's metadata into the links, the keys ending in "_uri", and the other pairs, each in its order.
+func metadataOf(s gemfile.Spec) (links, other []pairView) {
+	links, other = []pairView{}, []pairView{}
+	for _, p := range s.Metadata {
+		if strings.HasSuffix(p.Key, uriSuffix) {
+			links = append(links, pairView{Key: p.Key, Value: p.Value})
+		} else {
+			other = append(other, pairView{Key: p.Key, Value: p.Value})
+		}
+	}
+	return links, other
+}
+
+// dependenciesOf is the member dependencies: the lead file's in its specification's order, then those only other files declare, each
+// with the platforms that declare it where not every file whose specification reads does.
+func dependenciesOf(files []specFile, lead int) []dependencyView {
+	type key struct{ name, req, typ string }
+	order := []key{}
+	by := map[key][]string{}
+	at := []int{lead}
+	for i := range files {
+		if i != lead {
+			at = append(at, i)
+		}
+	}
+	read := 0
+	for _, i := range at {
+		f := files[i]
+		if !f.read {
+			continue
+		}
+		read++
+		for _, dep := range f.spec.Dependencies {
+			k := key{dep.Name, dep.Requirement.String(), dep.Type}
+			if _, ok := by[k]; !ok {
+				order = append(order, k)
+			}
+			by[k] = append(by[k], f.Platform)
+		}
+	}
+	out := make([]dependencyView, len(order))
+	for i, k := range order {
+		v := dependencyView{Name: k.name, Requirement: k.req, Type: k.typ}
+		if len(by[k]) < read {
+			v.Platforms = by[k]
+			slices.Sort(v.Platforms)
+		}
+		out[i] = v
+	}
+	return out
+}
+
+// platformsOf is the member platforms: every file of the version by platform.
+func platformsOf(files []specFile) []platformView {
+	out := make([]platformView, len(files))
+	for i, f := range files {
+		p := platformView{Platform: f.Platform, Size: f.Size, SHA256: hex.EncodeToString(f.SHA256[:]), Attestations: f.Attestations}
+		if f.read && !f.spec.RequiredRuby.IsDefault() {
+			p.RequiredRuby = f.spec.RequiredRuby.String()
+		}
+		out[i] = p
+	}
+	return out
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

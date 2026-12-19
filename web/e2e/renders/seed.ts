@@ -29,6 +29,7 @@ import { apkRepos, seedApk } from './apk';
 import { composerRepos } from './composer';
 import { rubygemsRepos } from './rubygems';
 import { condaRepos, seedConda } from './conda';
+import { rubygemsRepos, seedRubygems } from './rubygems';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
@@ -350,6 +351,9 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: composerRepos.remote, format: 'composer', class: 'remote', description: 'Packagist, cached.', downloadOnProbe: false },
   // A remote of rubygems.org (formats/rubygems.md R-GEMS-015): it fetches nothing in the profile; its tab Upstream is answered in the browser.
   { project: otherProject, key: rubygemsRepos.remote, format: 'rubygems', class: 'remote', description: 'rubygems.org, cached.', downloadOnProbe: false },
+  // The gems of the platform team (formats/rubygems.md R-GEMS-024, rubygems.ts), at Public: a gem of three platforms, a yanked version,
+  // one of thirteen dependencies and one with development dependencies.
+  { project: otherProject, key: rubygemsRepos.local, format: 'rubygems', class: 'local', description: 'Ruby gems of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   // The Alpine packages of the platform team (formats/alpine.md R-APK-022, apk.ts) in two architecture directories, a remote of Alpine's
   // mirror (the preset, offline in the profile), one of OpenWrt's downloads that fetches nothing, and the one address of the local
   // repository and Alpine's, the local one its deploy target (R-APK-018).
@@ -1040,6 +1044,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedCargo(ctx, otherProject, token);
   await seedApk(ctx, otherProject, token);
   await seedConda(ctx, otherProject, token);
+  await seedRubygems(ctx, otherProject, token);
   await seedNugetOutsideLimits(ctx, token);
 }
 

@@ -143,8 +143,9 @@ type RubyGemsGemRow struct {
 
 // The statements of the RubyGems data port (internal/formatdata/rubygems; formats/rubygems.md R-GEMS-003, R-GEMS-005, R-GEMS-006,
 // R-GEMS-009, R-GEMS-010, R-GEMS-012): a gem's spelling and info MD5, the lock that serializes the pushes of one name, a gem's files with
-// their info lines, the row of a file a push writes, the yank of a version, the files a repository lists and a file's kept
-// specification. The fold, the info line and the MD5 are built by the format.
+// their info lines, the row of a file a push writes, the yank of a version, the files a repository lists, a file's kept specification
+// and what the screens and the facts of a version read of its files (R-GEMS-024, R-GEMS-025). The fold, the info line and the MD5 are
+// built by the format.
 // The gem of a fold: its spelling and the MD5 of its info as served.
 func (q *Queries) RubyGemsGem(ctx context.Context, arg RubyGemsGemParams) ([]RubyGemsGemRow, error) {
 	rows, err := q.db.Query(ctx, rubyGemsGem, arg.RepoID, arg.NameFold)
@@ -550,38 +551,176 @@ func (q *Queries) RubyGemsStoredVersions(ctx context.Context, arg RubyGemsStored
 	return items, nil
 }
 
-const rubyGemsYanks = `-- name: RubyGemsYanks :many
-SELECT DISTINCT g.name, f.version, f.yank_reason
-FROM rubygems_files f
-JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
-WHERE f.repo_id = $1::bigint AND g.name = ANY($2::text[]) AND f.state = 'live' AND f.yanked
+const rubyGemsVersionSpecs = `-- name: RubyGemsVersionSpecs :many
+SELECT spec::text AS spec
+FROM rubygems_files
+WHERE repo_id = $1::bigint AND name_fold = $2::text AND version = $3::text AND state = 'live'
+ORDER BY platform
 `
 
-type RubyGemsYanksParams struct {
-	RepoID int64
-	Names  []string
+type RubyGemsVersionSpecsParams struct {
+	RepoID   int64
+	NameFold string
+	Version  string
 }
 
-type RubyGemsYanksRow struct {
-	Name       string
-	Version    string
-	YankReason string
-}
-
-// The yanked live versions of the named gems (spellings), each with its reason, for the screens (R-GEMS-012, R-API-085).
-func (q *Queries) RubyGemsYanks(ctx context.Context, arg RubyGemsYanksParams) ([]RubyGemsYanksRow, error) {
-	rows, err := q.db.Query(ctx, rubyGemsYanks, arg.RepoID, arg.Names)
+// The kept specifications of the live files of a version, by platform: what the version declares, its dependencies and the Ruby it needs,
+// is read from them at a commit, a removal, a restore and a copy (R-GEMS-025).
+func (q *Queries) RubyGemsVersionSpecs(ctx context.Context, arg RubyGemsVersionSpecsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, rubyGemsVersionSpecs, arg.RepoID, arg.NameFold, arg.Version)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []RubyGemsYanksRow{}
+	items := []string{}
 	for rows.Next() {
-		var i RubyGemsYanksRow
-		if err := rows.Scan(&i.Name, &i.Version, &i.YankReason); err != nil {
+		var spec string
+		if err := rows.Scan(&spec); err != nil {
+			return nil, err
+		}
+		items = append(items, spec)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rubyGemsVersionsSpecs = `-- name: RubyGemsVersionsSpecs :many
+SELECT pv.id, f.spec::text AS spec
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN rubygems_gems g ON g.repo_id = p.repo_id AND g.name = p.name
+  JOIN rubygems_files f ON f.repo_id = g.repo_id AND f.name_fold = g.name_fold AND f.version = pv.version
+ WHERE pv.id = ANY($1::bigint[]) AND f.state = 'live'
+ ORDER BY pv.id, f.platform
+`
+
+type RubyGemsVersionsSpecsRow struct {
+	ID   int64
+	Spec string
+}
+
+// The kept specifications of the live files of the given package versions, for the task describe's reading of their dependencies and
+// runtime (R-API-086, R-VULN-038): the version's package names the gem by its spelling. A version without a live file is absent.
+func (q *Queries) RubyGemsVersionsSpecs(ctx context.Context, ids []int64) ([]RubyGemsVersionsSpecsRow, error) {
+	rows, err := q.db.Query(ctx, rubyGemsVersionsSpecs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RubyGemsVersionsSpecsRow{}
+	for rows.Next() {
+		var i RubyGemsVersionsSpecsRow
+		if err := rows.Scan(&i.ID, &i.Spec); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rubyGemsViewFiles = `-- name: RubyGemsViewFiles :many
+SELECT pv.id AS version_id, f.platform, f.sha256, f.size, f.attestations, f.yanked, f.yank_reason,
+       COALESCE(f.spec ->> 'summary', '')::text AS summary,
+       (CASE WHEN $1::boolean THEN f.spec::text ELSE '' END)::text AS spec
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN rubygems_gems g ON g.repo_id = p.repo_id AND g.name = p.name
+  JOIN rubygems_files f ON f.repo_id = g.repo_id AND f.name_fold = g.name_fold AND f.version = pv.version
+ WHERE pv.id = ANY($2::bigint[]) AND f.state = 'live'
+ ORDER BY pv.id, f.platform
+`
+
+type RubyGemsViewFilesParams struct {
+	WithSpec bool
+	Ids      []int64
+}
+
+type RubyGemsViewFilesRow struct {
+	VersionID    int64
+	Platform     string
+	Sha256       []byte
+	Size         int64
+	Attestations bool
+	Yanked       bool
+	YankReason   string
+	Summary      string
+	Spec         string
+}
+
+// The live files of the given package versions for the screens (R-GEMS-024): by version and platform, each with its SHA-256, size, yank
+// and summary, and with its kept specification where with_spec is set (an empty text otherwise: a list of versions reads the summary alone).
+func (q *Queries) RubyGemsViewFiles(ctx context.Context, arg RubyGemsViewFilesParams) ([]RubyGemsViewFilesRow, error) {
+	rows, err := q.db.Query(ctx, rubyGemsViewFiles, arg.WithSpec, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RubyGemsViewFilesRow{}
+	for rows.Next() {
+		var i RubyGemsViewFilesRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Platform,
+			&i.Sha256,
+			&i.Size,
+			&i.Attestations,
+			&i.Yanked,
+			&i.YankReason,
+			&i.Summary,
+			&i.Spec,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rubyGemsViewFind = `-- name: RubyGemsViewFind :many
+SELECT DISTINCT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+  JOIN rubygems_gems g ON g.repo_id = p.repo_id AND g.name = p.name
+  JOIN rubygems_files f ON f.repo_id = g.repo_id AND f.name_fold = g.name_fold AND f.version = pv.version
+ WHERE pv.trashed_at IS NULL AND r.format = 'rubygems' AND f.state = 'live'
+   AND (rp.key || '/' || r.key) = ANY($1::text[])
+   AND COALESCE(f.spec ->> 'summary', '') ~ $2::text
+ ORDER BY pv.id
+ LIMIT $3::int
+`
+
+type RubyGemsViewFindParams struct {
+	Repos   []string
+	Text    string
+	MaxRows int32
+}
+
+// Versions of the given RubyGems repositories (qualified names, <project>/<key>) a live file of which has a summary that contains the
+// text in any case (text is textfold.Pattern of it, Q-HA-511; R-GEMS-024). At most max_rows rows; the caller asks for one more than it
+// accepts and intersects the ids with what the subject may read.
+func (q *Queries) RubyGemsViewFind(ctx context.Context, arg RubyGemsViewFindParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, rubyGemsViewFind, arg.Repos, arg.Text, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

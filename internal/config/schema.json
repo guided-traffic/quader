@@ -7234,6 +7234,10 @@
                 "rpm": [
                   "dl.rockylinux.org",
                   "repo.almalinux.org"
+                ],
+                "rubygems": [
+                  "rubygems.org",
+                  "index.rubygems.org"
                 ]
               },
               "description": "Per format ID, the hosts of the public registries. A remote repository whose upstream host is listed is matched with matchPublicAdvisories auto; any other remote is not_covered until it sets always. Replaces the whole map when set.",
@@ -7344,7 +7348,7 @@
                 },
                 "ecosystems": {
                   "default": [],
-                  "description": "OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, Alpine, Packagist). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions.",
+                  "description": "OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, Alpine, Packagist, RubyGems). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions.",
                   "items": {
                     "type": "string"
                   },
