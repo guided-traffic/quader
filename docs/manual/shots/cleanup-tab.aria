@@ -24,14 +24,14 @@
         - cell "Once, at <time>"
         - cell "Completed 1 version selected · 2.0 KiB, 2.0 KiB freed · 1 version kept"
         - cell "0"
-      - 'row "stale-versions Old builds of the helpers, deleted two weeks after they are scheduled. Schedules for deletion: all but the newest version of each package Every day at <time> UTC Next <time> Completed 2 versions scheduled for deletion · 1 version kept 2"':
+      - 'row "stale-versions Old builds of the helpers, deleted two weeks after they are scheduled. Schedules for deletion: all but the newest version of each package Every day at <time> UTC Next run <time> Completed 2 versions scheduled for deletion · 1 version kept 2"':
         - rowheader "stale-versions Old builds of the helpers, deleted two weeks after they are scheduled.":
           - link "stale-versions":
             - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/stale-versions
           - text: Old builds of the helpers, deleted two weeks after they are scheduled.
         - 'cell "Schedules for deletion: all but the newest version of each package"'
-        - cell "Every day at <time> UTC Next <time>":
-          - text: Every day at <time> UTC Next
+        - cell "Every day at <time> UTC Next run <time>":
+          - text: Every day at <time> UTC Next run
           - time: <time>
         - cell "Completed 2 versions scheduled for deletion · 1 version kept"
         - cell "2"

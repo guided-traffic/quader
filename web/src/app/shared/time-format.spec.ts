@@ -112,7 +112,7 @@ describe('R-UI-250 one formatter writes every time in the form the reader chose'
     const at = '2026-12-02T07:49:00Z';
     const noon = Date.parse('2026-12-02T11:00:00Z');
     const later = Date.parse('2026-12-05T11:00:00Z');
-    expect(['As of ', 'Next', 'Upload files, ', 'Nächster Lauf ', 'Commit von '].map(followsWords)).toEqual([true, true, true, true, true]);
+    expect(['As of ', 'Next run', 'Upload files, ', 'Nächster Lauf ', 'Commit von '].map(followsWords)).toEqual([true, true, true, true, true]);
     expect(['', ' ', 'Stand:', 'Einmal: ', 'Done · ', '('].map(followsWords)).toEqual([false, false, false, false, false, false]);
     const say = (locale: string, now: number, sentence: (stamp: string) => string): string =>
       stampSentence(at, sentence, { format: 'dmy-weekday', locale, zone: BERLIN, now });

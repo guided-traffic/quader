@@ -246,11 +246,11 @@ export function scheduleText(schedule: string | null | undefined): string {
 }
 
 /**
- * The words before a permanent rule's next run, "Next 19.12.2026 02:30", German "Nächster Lauf": the template writes the time as a
+ * The words before a permanent rule's next run, "Next run 19.12.2026 02:30", German "Nächster Lauf": the template writes the time as a
  * `<time>` after them, which they case (Q-UI-2419).
  */
 export function nextRunWords(): string {
-  return $localize`:@@cleanup.next:Next`;
+  return $localize`:@@cleanup.next:Next run`;
 }
 
 /** When a rule runs: a permanent rule's schedule, a one-time rule's time, or "Once". */

@@ -810,7 +810,7 @@ describe('Data table', () => {
           <tr>
             <th scope="row"><time [attr.datetime]="today">{{ today | time: 'stamp' }}</time></th>
             <td><time [attr.datetime]="today">{{ today | time }}</time></td>
-            <td>Next <time [attr.datetime]="today">{{ today | time: 'stamp' : undefined : 'Next' }}</time></td>
+            <td>Next run <time [attr.datetime]="today">{{ today | time: 'stamp' : undefined : 'Next run' }}</time></td>
           </tr>
           <tr>
             <th scope="row"><time [attr.datetime]="before">{{ before | time: 'stamp' }}</time></th>
@@ -843,7 +843,7 @@ describe('Data table', () => {
       const root = fixture.nativeElement as HTMLElement;
       // The rows read today's form and a date's.
       expect([...root.querySelectorAll('tbody th time')].map((t) => t.textContent)).toEqual([expect.stringMatching(/^Today /), expect.stringMatching(/^\d\d\.\d\d\.\d{4} /)]);
-      // A column whose value holds a stamp, at its start or after words (a rule's "Next today 23:49", Q-UI-2419); a time of
+      // A column whose value holds a stamp, at its start or after words (a rule's "Next run today 23:49", Q-UI-2419); a time of
       // another part makes none.
       expect(root.querySelector('tbody td:last-child time')!.textContent).toMatch(/^today /);
       const heads = [...root.querySelectorAll<HTMLElement>('thead th')];

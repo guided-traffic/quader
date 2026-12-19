@@ -20096,7 +20096,7 @@
         <note category="location">src/app/features/cleanup/cleanup-model.ts:253</note>
       </notes>
       <segment>
-        <source>Next</source>
+        <source>Next run</source>
         <target>Nächster Lauf</target>
       </segment>
     </unit>

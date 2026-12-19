@@ -17899,7 +17899,7 @@
         <note category="location">src/app/features/cleanup/cleanup-model.ts:253</note>
       </notes>
       <segment>
-        <source>Next</source>
+        <source>Next run</source>
       </segment>
     </unit>
     <unit id="cleanup.when.once-today">

@@ -114,7 +114,7 @@ function startsWithTime(cell: HTMLTableCellElement): boolean {
 
 /**
  * A `<time>` of a cell's value that is a stamp (the `stamp` part, "Today 23:49" or "14.12.2026 23:49") makes its column a column of
- * stamps (Q-UI-2145), wherever it stands in the cell: a time never breaks, so a stamp after words ("Next 14.12.2026 23:49") sets the
+ * stamps (Q-UI-2145), wherever it stands in the cell: a time never breaks, so a stamp after words ("Next run 14.12.2026 23:49") sets the
  * column's least width as one at its start does. A time of another part is not.
  */
 function isStampElement(time: HTMLTimeElement): boolean {

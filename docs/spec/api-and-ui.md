@@ -9409,7 +9409,7 @@ The walk of 2026-11-18 found three ways across lists: "4 minutes ago", "Nov 18, 
   the `<time>` element: `<quader-time-ago absolute="title">`. A column whose cells start with such a time is at least as wide as the
   widest relative time of the language (`relativeTimeWords`), so the list's form does not change with the ages of its rows
   ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); a column whose cells hold
-  a stamp ("Today 23:49", "Next today 23:49", "14.12.2026 23:49"), first or after words, is at least as wide as the widest stamp of the reader's form, so it
+  a stamp ("Today 23:49", "Next run today 23:49", "14.12.2026 23:49"), first or after words, is at least as wide as the widest stamp of the reader's form, so it
   keeps its form at midnight ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
 - **A card or a page's facts** write the relative time with the absolute time after a dot (Q-UI-378, Q-UI-1525):
   `<quader-time-ago>`, "3 hours ago · 26.11.2026 21:22:18 (Thu.)".
@@ -44437,7 +44437,7 @@ Status: **Decided by the development agent on 2026-12-19** (package TODAY-WORDS)
 owner objects. Built: `followsWords`, `stampParts` and `stampSentence` of [time-format.ts](../../web/src/app/shared/time-format.ts), the
 words of the pipe `time` ([time-pipe.ts](../../web/src/app/shared/time-pipe.ts)); used by a model's commit (`commitParts` of
 [commit-name.ts](../../web/src/app/views/packages/commit-name.ts), [formats/huggingface.md](formats/huggingface.md) Q-HF-183), a commit
-tag's name, the cleanup's "Once", "Next", "Deletion" and its badge, and the Bastion's "As of". Tests: `time-format.spec.ts`,
+tag's name, the cleanup's "Once", "Next run", "Deletion" and its badge, and the Bastion's "As of". Tests: `time-format.spec.ts`,
 `commit-name.spec.ts`, `cleanup-model.spec.ts`, `bastion.spec.ts` (English and German), `data-table.spec.ts` and `cleanup.spec.ts`.
 
 Context: after Q-UI-2418 every other stamp after words still wrote the capital: "As of Today 8:49 AM" in the Bastion's footer, "Next
@@ -44456,7 +44456,7 @@ Uhr" keeps the capital.
 | A model's commit (Q-HF-183) | Commit from today 10:15 | Commit von heute 10:15 Uhr | Commit from / Commit vom 03.12.2026 10:15 |
 | A local commit, a stored one | Upload files, today 10:15 · Commit stored today 10:15 | … heute 10:15 Uhr | the date |
 | A one-time rule's **When** | Once, today 10:00 | Einmal: Heute 10:00 Uhr | Once, at / Einmal: 19.12.2026 10:00 |
-| A permanent rule's next run | Next today 02:30 | Nächster Lauf heute 2:30 Uhr | the date |
+| A permanent rule's next run | Next run today 02:30 | Nächster Lauf heute 2:30 Uhr | the date |
 | A rule's deletion at a time | Deletion today 10:00 | Löschung heute 10:00 Uhr | Deletion on / Löschung am … |
 | The badge of a scheduled version | Deletion scheduled for today 10:00 | Löschung geplant: Heute 10:00 Uhr | the date |
 | The Bastion's footer (R-UI-227) | As of today 8:49 AM | Stand: Heute 8:49 Uhr | the date |
