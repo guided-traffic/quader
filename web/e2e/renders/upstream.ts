@@ -713,7 +713,7 @@ export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string>
     const llama = (new URL(r.request().url()).searchParams.get('name') ?? '').endsWith('llama3.2');
     const versions = llama ? llamaTags() : [ollamaTag('cloud', { flags: ['cloud'], digest: `sha256:${'8699a086'.repeat(8)}` })];
     return answer<'UpstreamPackage'>(r, {
-      name: llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama ? 'partial' : 'none',
+      askedVersion: null, name: llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama ? 'partial' : 'none',
       request: null, versions, total: versions.length, nextCursor: null, done: true, note: null,
     });
   });
