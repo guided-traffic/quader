@@ -2477,7 +2477,7 @@ flowchart LR
   | OCI | an image `bitnami/redis`; a pull reference with the registry's host before it and a `:tag` or `@digest` after it | a name the distribution rules refuse (`Gitlab Runner`) |
   | npm, NuGet, Ansible Galaxy | the name as before | — (their upstreams answer a search; the guide is shown where a feed answers none) |
   | Cargo | a crate's name `serde` in any case, also with every `-` written `_` or every `_` written `-`, as Cargo tries it ([formats/cargo.md](formats/cargo.md) Q-CARGO-48) | a name the crate grammar refuses (`kit core`) |
-  | Composer | a package's name `monolog/monolog` in any case, looked up in lower case, the only spelling Composer asks ([formats/composer.md](formats/composer.md) R-COMPOSER-003, R-COMPOSER-018) | a name the package grammar refuses (`kit core`) |
+  | Composer | a package's name `monolog/monolog` in any case, looked up in lower case, the only spelling Composer asks; `name:constraint` ([formats/composer.md](formats/composer.md) R-COMPOSER-003, R-COMPOSER-018, Q-COMPOSER-38) | a name the package grammar refuses (`monolog`, `kit core`, `ext-json`) |
 
 - **What a person copies** ([Q-CUR-286](#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds)) is read as the name
   it holds, by the format's `discover.LookupReader` before the guard and before any request: an install command of the format's
@@ -2503,6 +2503,7 @@ flowchart LR
   | RPM | `dnf install`, `dnf in`, `dnf info`, `dnf download`, `yum install`, `yum info`, `microdnf install`, `zypper install`, `zypper in` | `packages.fedoraproject.org/pkgs/<src>/<name>` |
   | apk | `apk add`, `apk info`, `apk fetch`, `apk search` | `pkgs.alpinelinux.org/package/<branch>/<repo>/<arch>/<name>`; `name=version` |
   | Conda | `conda`, `mamba`, `micromamba` `install` and `create`, `conda search`, `pixi add`, `pixi global install` | `anaconda.org/<channel>/<name>`, `prefix.dev/channels/<channel>/packages/<name>`; a match spec `channel::name=version` |
+  | Composer | `composer` (or `php composer.phar`) `require`, `r`, `req`, `global require`, `create-project`, `show`, `info`, `update` | `packagist.org/packages/<vendor>/<name>[#<version>]`; Drupal.org's `drupal.org/project/<project>[/releases/<release>]` as `drupal/<project>` (core's as `drupal/core`); `name:constraint`, a constraint naming a version only where it is one exactly ([formats/composer.md](formats/composer.md) Q-COMPOSER-38) |
   | NuGet | `dotnet add package`, `dotnet package add`, `paket add`, `nuget install`, `[NuGet\]Install-Package`; PowerShell's `Install-Module`, `Install-PSResource`, `Save-Module` and their kin; `choco install`, `upgrade`, `info`, `download` | `nuget.org/packages/<id>[/<version>]`, `powershellgallery.com/packages/…`, `community.chocolatey.org/packages/…`, each gallery's `api/v2/package/…`; a `PackageReference`, `PackageVersion` or `packages.config` line, `#r "nuget: …"`, `#:package <id>@<version>`, Cake's `#addin`/`#tool nuget:?package=…` |
 
 - **Not found and no shape** ([Q-CUR-276](#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request)): a name of

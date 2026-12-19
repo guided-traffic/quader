@@ -26,6 +26,7 @@ import { goRemoteSettings, goRepos, seedGo } from './go';
 import { mavenRepos, seedMaven } from './maven';
 import { cargoRepos, seedCargo } from './cargo';
 import { apkRepos, seedApk } from './apk';
+import { composerRepos } from './composer';
 import { condaRepos, seedConda } from './conda';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
@@ -51,7 +52,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -344,6 +345,8 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: condaRepos.local, format: 'conda', class: 'local', description: 'Conda packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: condaRepos.remote, format: 'conda', class: 'remote', description: 'conda-forge, cached.', downloadOnProbe: false, visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: condaRepos.virtual, format: 'conda', class: 'virtual', members: [condaRepos.local, condaRepos.remote], description: 'Conda packages of the platform team and conda-forge in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
+  // A remote of Packagist (formats/composer.md R-COMPOSER-018): it fetches nothing in the profile; its tab Upstream is answered in the browser.
+  { project: otherProject, key: composerRepos.remote, format: 'composer', class: 'remote', description: 'Packagist, cached.', downloadOnProbe: false },
   // The Alpine packages of the platform team (formats/alpine.md R-APK-022, apk.ts) in two architecture directories, a remote of Alpine's
   // mirror (the preset, offline in the profile), one of OpenWrt's downloads that fetches nothing, and the one address of the local
   // repository and Alpine's, the local one its deploy target (R-APK-018).

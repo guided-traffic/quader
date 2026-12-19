@@ -1084,6 +1084,70 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
   await leaveRoutes(p);
 }
 
+// ---- Composer: what Packagist and Drupal.org offer to copy (formats/composer.md R-COMPOSER-018, Q-COMPOSER-38) ----
+
+/** monolog/monolog's newest versions as the lookup answers them: normalized, dated, without a size (a document tells none). */
+function monologVersions(): Schema<'UpstreamVersion'>[] {
+  return ['3.14.0.0', '3.13.0.0', '3.12.0.0', '3.11.0.0', '3.10.0.0', '3.9.0.0', '3.8.1.0'].map((version, i) => ({
+    version,
+    published: at(-60 * 24 * (i * 35 + 9)),
+    size: null,
+    unpackedSize: null,
+    flags: [],
+    platforms: [],
+    digest: null,
+    delivery: allExceptBlocked,
+    stored: i === 6 ? 'whole' : 'none',
+    queued: null,
+    request: null,
+  }));
+}
+
+/**
+ * A Composer remote of Packagist (the seed's, answered in the browser as the server answers): the field with no search, the guide opened
+ * with the shapes the lookup takes; Packagist's composer require pasted, read as monolog/monolog, which the address names; a package
+ * Packagist does not have; and a vendor alone, no package's name.
+ */
+export async function* upstreamComposerLookupWalk(p: Page): AsyncGenerator<string> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, guideCaps('composer', [])));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(packageUrl, (r) => {
+    const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+    if (name === 'monolog') {
+      return shapeRefusal(
+        r,
+        "A Composer lookup takes a package's name, for example monolog/monolog; composer require and create-project, name:version and the package's page on packagist.org or a project's on drupal.org are read as the package they name.",
+      );
+    }
+    if (name.includes('monolog/monolog')) {
+      const versions = monologVersions();
+      return answer<'UpstreamPackage'>(r, {
+        askedVersion: null, name: 'monolog/monolog', note: null, description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial',
+        request: null, versions, total: versions.length, nextCursor: null, done: true,
+      });
+    }
+    return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/packagist does not have a package named ${name}.`);
+  });
+  await p.reload();
+  await expect(p.locator(`${tab} form.search`)).toBeVisible();
+  yield '';
+  await openGuide(p);
+  yield 'guide';
+  await open(p, `?name=${encodeURIComponent('composer require monolog/monolog')}`);
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('monolog/monolog');
+  yield 'found';
+  await open(p, '?name=acme%2Fmonolog-bridge');
+  await expect(p.locator(`${tab} [data-testid="upstream-not-found"]`)).toBeVisible();
+  yield 'not-found';
+  await open(p, '?name=monolog');
+  await expect(p.locator(`${tab} [data-testid="upstream-name-shape"]`)).toBeVisible();
+  yield 'shape';
+  await leaveRoutes(p);
+}
+
 /**
  * A Debian remote whose upstream looks no name up (Q-CUR-287, Q-UI-2389): a name looked up before any index was read, then one none
  * of the indexes read lists; each says what Quader read and how an index is read, and never that the upstream lacks the package. Then

@@ -83,7 +83,7 @@ Where only allowed packages are delivered, other readers see those and a count; 
 
 ### When the registry has no search
 
-Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the field is **Look up**:
+Terraform, Go, Maven, PyPI, Ollama, Cargo, Composer, ghcr.io and GitLab answer no search, so the field is **Look up**:
 
 ![A Terraform remote's tab Upstream: the links to the registry's searches and the guide under the field, open](../shots/remote-upstream-name-guide.light.png)
 
@@ -91,7 +91,7 @@ Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the 
 |---|---|
 | **Search … on** *the registry's site* | Opens the registry's own search in a new tab, with your text, unless a block or claim protects a name here |
 | **How to find a package's name** | Where the site shows the name, and the forms the lookup takes with an example each |
-| "The upstream has no package named …" | The registry does not have it: check the name on the site |
+| "The upstream has no package named …" | The registry lacks it: check the name on the site |
 | "The lookup does not read this name" | The name has none of the forms listed under it |
 | "Quader has not read a package index …" | Debian, RPM, Alpine: click **Read the package index of …**, or a client's install reads one |
 

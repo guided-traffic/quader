@@ -57783,22 +57783,40 @@
         <note category="location">src/app/features/repositories/upstream/name-guide.ts:240</note>
       </notes>
       <segment>
-        <source>Copy the name from its composer require command: vendor and package with a slash between them.</source>
-        <target>Kopieren Sie den Namen aus seinem Befehl composer require: Anbieter und Paket mit einem Schrägstrich dazwischen.</target>
+        <source>Paste its composer require command or the page&apos;s address, or type the name: vendor and package with a slash between them.</source>
+        <target>Fügen Sie seinen Befehl composer require oder die Adresse der Seite ein, oder geben Sie den Namen ein: Anbieter und Paket mit einem Schrägstrich dazwischen.</target>
       </segment>
     </unit>
     <unit id="upstream.guide.composer.package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:242</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:243</note>
       </notes>
       <segment>
         <source>A package</source>
         <target>Ein Paket</target>
       </segment>
     </unit>
+    <unit id="upstream.guide.composer.version">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:245</note>
+      </notes>
+      <segment>
+        <source>A package with a version</source>
+        <target>Ein Paket mit einer Version</target>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.composer.drupal">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:249</note>
+      </notes>
+      <segment>
+        <source>A Drupal project&apos;s page</source>
+        <target>Die Seite eines Drupal-Projekts</target>
+      </segment>
+    </unit>
     <unit id="upstream.site.providers">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:271</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:281</note>
       </notes>
       <segment>
         <source>Search providers on <ph id="0" equiv="host" disp="host"/></source>
@@ -57807,7 +57825,7 @@
     </unit>
     <unit id="upstream.site.modules">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:273</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:283</note>
       </notes>
       <segment>
         <source>Search modules on <ph id="0" equiv="host" disp="host"/></source>
@@ -57816,7 +57834,7 @@
     </unit>
     <unit id="upstream.site.packages">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:275</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:285</note>
       </notes>
       <segment>
         <source>Search on <ph id="0" equiv="host" disp="host"/></source>
@@ -57825,7 +57843,7 @@
     </unit>
     <unit id="pkg.meta.external">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:291,293</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:301,303</note>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:41,43</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:387,389</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:402,404</note>
@@ -57841,7 +57859,7 @@
     </unit>
     <unit id="upstream.guide.shapes">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:354,355</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:364,365</note>
       </notes>
       <segment>
         <source>The lookup takes:</source>

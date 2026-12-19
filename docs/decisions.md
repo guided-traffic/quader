@@ -17445,10 +17445,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-38 questions on [spec/formats/composer.md](spec/formats/composer.md).
+39 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 38 questions</summary>
+<summary>Q-COMPOSER: 39 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17489,6 +17489,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-35](spec/formats/composer.md#q-composer-35--a-copy-keeps-the-versions-dates) | A copy keeps the version's dates | Decided by the development agent on 2026-12-18 | (a) The target's row keeps the source's entry and dates, the audit event names `copiedFrom` | — |
 | [Q-COMPOSER-36](spec/formats/composer.md#q-composer-36--a-dev-versions-archive-on-a-remote-is-addressed-below-dev) | A dev version's archive on a remote is addressed below `<name>~dev` | Decided by the development agent on 2026-12-19 | (a) A dev version's archive is at `dist/<name>~dev/<token>.<type>`; `NamingDocument` names the dev versions' document for it and the tagged versions' for any other; an entry in the document of the other stability is left out and counted (`stability`) | — |
 | [Q-COMPOSER-37](spec/formats/composer.md#q-composer-37--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-composer) | A remote's catalogue looks a package up by its name now and names the guide `composer` | Decided by the development agent on 2026-12-19 | (a) The lookup by exact name over both documents and `VersionProbe` now, search `none` with a new guide `composer`; the search through the discovery document's `search` with COMPOSER-5 | [ADR-735](#adr-735--the-name-guides-gain-composer) |
+| [Q-COMPOSER-38](spec/formats/composer.md#q-composer-38--a-lookup-reads-composers-commands-packagists-page-and-a-drupal-project-page) | A lookup reads Composer's commands, Packagist's page and a Drupal project page | Decided by the development agent on 2026-12-19 (package COMPOSER-READ) | (a) The name as Composer splits it; a version only where the constraint normalizes to one (`3.8.1`, `v3.8.1`, `3.8.1@dev`, `dev-main#<ref>`); a constraint opens the package with its newest versions | — |
 | [Q-COMPOSER-39](spec/formats/composer.md#q-composer-39--a-document-whose-entries-offer-no-dist-quader-serves-lists-none) | A document whose entries offer no dist Quader serves lists none | Decided by the development agent on 2026-12-19 (package COMPOSER-READ) | (a) A document whose entries are read but none has a `dist` Quader serves lists none, its entries counted as left out; a document none of whose entries is read stays a `502` | — |
 
 </details>

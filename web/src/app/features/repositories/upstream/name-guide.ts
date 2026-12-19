@@ -237,9 +237,19 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
       return {
         steps: [
           $localize`:@@upstream.guide.composer.open:Open the package on packagist.org, or a Drupal project on drupal.org.`,
-          $localize`:@@upstream.guide.composer.copy:Copy the name from its composer require command: vendor and package with a slash between them.`,
+          $localize`:@@upstream.guide.composer.copy:Paste its composer require command or the page's address, or type the name: vendor and package with a slash between them.`,
         ],
-        shapes: [{ shape: $localize`:@@upstream.guide.composer.package:A package`, example: 'monolog/monolog' }],
+        shapes: [
+          { shape: $localize`:@@upstream.guide.composer.package:A package`, example: 'monolog/monolog' },
+          {
+            shape: $localize`:@@upstream.guide.composer.version:A package with a version`,
+            example: 'monolog/monolog:3.8.1',
+          },
+          {
+            shape: $localize`:@@upstream.guide.composer.drupal:A Drupal project's page`,
+            example: 'https://www.drupal.org/project/token',
+          },
+        ],
       };
   }
 }

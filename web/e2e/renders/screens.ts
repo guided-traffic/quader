@@ -137,6 +137,7 @@ import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
+import { composerRepos } from './composer';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
@@ -278,6 +279,7 @@ import {
   withStates,
 } from './states';
 import {
+  upstreamComposerLookupWalk,
   upstreamCopiedWalk,
   upstreamDebWalk,
   upstreamExpected,
@@ -3178,6 +3180,8 @@ const terraformCreate: Screen[] = [
   // the seeded crates, so the members offered are its local repository and the remote of crates.io.
   { id: 'new-cargo-local', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-cargo-remote', path: `/ui/projects/${mainProject}/repositories/new/cargo`, kinds: ['power'], walk: cargoRemoteForm, de: true },
+  // A Composer remote (formats/composer.md R-COMPOSER-018): Packagist in the field, Drupal beside it, then Drupal pressed.
+  { id: 'new-composer-remote', path: `/ui/projects/${mainProject}/repositories/new/composer`, kinds: ['power'], walk: composerRemoteForm, de: true },
   { id: 'new-cargo-virtual', path: `/ui/projects/${otherProject}/repositories/new/cargo`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A Conda repository (formats/conda.md R-CONDA-022): a local one asks nothing else and refuses a subdir as its key under the field; a
   // remote offers conda-forge in the field, its channels as one-click choices and the connection test's hint for anaconda.org's web page; a
@@ -3436,6 +3440,20 @@ async function* condaRemoteForm(page: Page): AsyncGenerator<string> {
   await hintShown(upstream);
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
+}
+
+/**
+ * A new Composer remote (formats/composer.md R-COMPOSER-018, Q-COMPOSER-22): Packagist, the default, with its repository's URL in the
+ * field and Drupal beside it; then Drupal pressed. Nothing is created.
+ */
+async function* composerRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://repo.packagist.org/');
+  yield 'presets';
+  await page.locator('main quader-upstream-settings button.preset', { hasText: /^\s*Drupal\s*$/ }).click();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://packages.drupal.org/8/');
+  yield 'drupal';
 }
 
 async function* cargoRemoteForm(page: Page): AsyncGenerator<string> {
@@ -5478,6 +5496,9 @@ export const screens: readonly Screen[] = [
   { id: 'loading-states', path: `${P}/repositories/npmjs/upstream`, kinds: ['power'], walk: loadingWalk, expected: upstreamExpected, de: ['power'], states: { list: { widths: [1440, 390] }, 'search-busy': { widths: [1440, 390] }, package: { widths: [1440, 390] }, preview: { widths: [1440, 390] }, page: { widths: [1440, 390] } } },
   { id: 'repository-oci-upstream-lookup', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamLookupWalk, expected: upstreamExpected, tables: upstreamVersions },
   // An Ollama remote's lookup by name (formats/ollama.md R-OLL-016): a cloud model, and a model whose tags ollama.com lists.
+  // A Composer remote of Packagist (formats/composer.md R-COMPOSER-018, Q-COMPOSER-38): the guide, a pasted composer require found, a
+  // package Packagist does not have, a vendor alone.
+  { id: 'repository-composer-upstream-lookup', path: `${O}/repositories/${composerRepos.remote}/upstream`, kinds: ['power'], walk: upstreamComposerLookupWalk, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-ollama-upstream-lookup', path: `${O}/repositories/${ollamaRepos.remote}/upstream`, kinds: ['power'], walk: upstreamOllamaLookupWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // An upstream without a search (R-CUR-029): the links to the provider's own search, the guide under the field, a name the upstream
   // does not have and one of no shape (a Terraform remote), and the guides of a Go and a Maven remote.

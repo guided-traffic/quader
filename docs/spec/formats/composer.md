@@ -666,8 +666,10 @@ Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
 Status: **Partly built** (COMPOSER-4: the presets' facts, [presets.go](../../../internal/formats/composer/presets.go), and so their
 switched-off repositories of the project `upstream` (R-REPO-066); the probe path; the probe, unit `TestR_REPO_065_WhatAProbeOfComposerIs`;
 the catalogue's `Lookup` and `VersionProbe` with the guide `composer` and no search (Q-COMPOSER-37),
-[catalogue.go](../../../internal/formats/composer/catalogue.go), the kit's catalogue case. The connection test's hint, the search, the
-shadowing check and the mirror are package COMPOSER-5's).
+[catalogue.go](../../../internal/formats/composer/catalogue.go), the kit's catalogue case; COMPOSER-READ: the lookup's reading of what
+Packagist and Drupal.org offer to copy (Q-COMPOSER-38), [catalogue_read.go](../../../internal/formats/composer/catalogue_read.go), unit
+`TestR_CUR_029_AComposerLookupReadsWhatPackagistAndDrupalOfferToCopy`. The connection test's hint, the search, the shadowing check and
+the mirror are package COMPOSER-5's).
 
 - **The presets** (R-REPO-062, Q-COMPOSER-22), each a switched-off repository of the project `upstream` from the release that brings the
   format (R-REPO-066):
@@ -699,7 +701,18 @@ shadowing check and the mirror are package COMPOSER-5's).
   description, `results[]`, `total` and `next` [V-live]; an upstream without `search` searches `none` with the guide `composer` ("A package",
   `monolog/monolog`). `VersionProbe` names a version's archive. The lookup takes the name in any case and asks it in lower case, the
   only spelling Composer asks (R-COMPOSER-003), so that a first lookup finds the package Packagist names; its versions are the
-  normalized ones of the version canon (R-CUR-006, H-4224).
+  normalized ones of the version canon (R-CUR-006, H-4224). What a person copies is read as the package it names
+  ([Q-COMPOSER-38](#q-composer-38--a-lookup-reads-composers-commands-packagists-page-and-a-drupal-project-page)):
+
+  | Copied from | Text | Read as |
+  |---|---|---|
+  | Packagist's page, a README | `composer require monolog/monolog`, also `req`, `r`, `global require`, `php composer.phar …` | `monolog/monolog` |
+  | Drupal.org's page | `composer require 'drupal/token:^1.15'` | `drupal/token`; a constraint names no version |
+  | A framework's guide | `composer create-project laravel/laravel example-app` | `laravel/laravel` |
+  | `composer.json`, a lock or a log | `monolog/monolog:3.8.1`, `monolog/monolog:^3.0` | `monolog/monolog`, version `3.8.1.0`; none for `^3.0` |
+  | The address bar | `https://packagist.org/packages/monolog/monolog#3.8.1` | `monolog/monolog`, version `3.8.1.0` |
+  | The address bar | `https://www.drupal.org/project/token/releases/8.x-1.15` | `drupal/token`, version `1.15.0.0` |
+
 - **The shadowing check** (R-REPO-048) reads a name's tagged document as its package document.
 - **The mirror** (R-REPO-051): `names` only, the names the include patterns name literally; a pass's plan is every version of both
   documents, newest first, each its archive, within the version bounds (R-REPO-052).
@@ -709,6 +722,8 @@ Acceptance criteria:
 - Unit (`composer`): the hint: a web page `composer_web_page`, wpackagist's shape `composer_v1_only`, a JSON answer without `metadata-url`
   `composer_root_unreadable`, Packagist's shape none, a `metadata-url` on another host `composer_metadata_host`.
 - Kit: the probe and the catalogue's three cases (Packagist's shape, no `search`, a `search` that answers `404`).
+- Unit (`composer`, milliseconds): the lookup's reading of every row of the table above, a constraint without a version, and the shape
+  error of `monolog`, a platform package and another site's address.
 - Integration (`composerremote`): a mirror pass with `include: ["acme/hello"]` stores its versions and asks for no other name; a first
   upload of a name the remote serves `403 shadows_remote_package`.
 
@@ -1596,6 +1611,29 @@ found nothing asks the lookup to find a package by the name its upstream shows.
 | (a) The lookup by exact name over both documents and `VersionProbe` now, search `none` with a new guide `composer`; the search through the discovery document's `search` with COMPOSER-5 (chosen) | A remote can be curated from its first package; the guide says where Packagist and Drupal.org show a package's name | A value added to the frozen contract ([ADR-735](../../decisions.md#adr-735--the-name-guides-gain-composer)) and the screen's words for it |
 | (b) The whole catalogue, the search included, now | The tab Upstream complete at once | The search's template, its hosts and the presets' catalogue hosts belong with the mirror and the connection test of COMPOSER-5 |
 | (c) A guide of another format (`npm`) | No contract change | The screen sends the reader to npm's site |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-018; [remote-curation.md](../remote-curation.md) R-CUR-029.
+
+### Q-COMPOSER-38 · A lookup reads Composer's commands, Packagist's page and a Drupal project page
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-READ) — selected from the options below; it stands until the
+owner objects.
+
+Context: the measurement of 2026-12-19 on the presets Packagist and Drupal: of 25 lookups, the bare name in either case was found on
+Packagist, and every command, `name:constraint` and page address answered `422 validation_failed`, though the upstream had the package
+(Q-CUR-286). Composer reads a name and its constraint by `VersionParser::parseNameVersionPairs`: the first `=`, `:` or space ends the
+name [V-doc]. A constraint names a set of versions, not one; the lookup's version filters the first page by text (Q-CUR-288).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name as Composer splits it; a version only where the constraint normalizes to one (`3.8.1`, `v3.8.1`, `3.8.1@dev`, `dev-main#<ref>`); a constraint opens the package with its newest versions (chosen) | The filter shows the version the text named and never an empty page for `^3.0`; the same rule as the version canon | `composer require monolog/monolog 3.8.1` in two words reads the name alone |
+| (b) A constraint filters the versions it matches | The page shows what Composer would pick from | A filter by text cannot say `^3.0`; Composer's solver in the lookup |
+| (c) Drop every version | Simple | `…#3.8.1` and `name:3.8.1` lose what they named |
+
+Drupal.org names a project's page by the project alone and its releases `<core>.x-<version>` (`8.x-1.15`) where Drupal's repository lists
+`1.15.0` [V-live]. The page reads as `drupal/<project>` on any Composer remote, the release as the version after the core line. Core's
+page `drupal.org/project/drupal` reads as `drupal/core`, core's Composer package: Packagist lists its versions, Drupal's repository names it
+without a version and has no `drupal/drupal` [V-live].
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-018; [remote-curation.md](../remote-curation.md) R-CUR-029.
 
