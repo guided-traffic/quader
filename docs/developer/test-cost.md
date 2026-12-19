@@ -3013,3 +3013,14 @@ development machine (`darwin/arm64`, beside other sessions' runs) [V] unless mar
 The seed's dataset was not timed apart from the run [not measured]; it fetches three revisions, their trees and the files it holds over
 loopback [I: under a second]. `huggingfacelocal` ran green after the change (26.1 s) [V]. With 25 formats the cost stays the format's own:
 no other format's leg or render runs these.
+
+## 65. What a version refused for a moment said as "not yet" adds (COPY-NOTYET, 2026-12-19)
+
+The line of a version refused with `not_described_yet` says **not yet** in the text's colour, not **refused** in red (api-and-ui.md
+Q-UI-2415). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `copy-model.spec.ts` | `R-UI-013 a refusal that passes in a moment is "not yet", any other refusal "refused", …` and `R-UI-013 what was taken says whether the dry run would or the run did, by copy or move` | under 1 ms each | none | the job `web`: nothing measurable |
+| Web unit, `copy-dialog.spec.ts` | section 64's test and the plain refusal's read the line's class and word: no case added | 50 ms and 24 ms, as before | as section 64 | nothing |
+| Render | `copy-npm-not-described` (its second state now `not-yet`) and `copy-pypi-page-stale`: no screen added | 5.6 s and 6.4 s in the English pass | as before | nothing |
