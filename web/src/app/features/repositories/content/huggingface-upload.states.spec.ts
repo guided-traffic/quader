@@ -32,7 +32,7 @@ async function open(upload: boolean): Promise<void> {
       api.hashing = { path: WEIGHTS, until: new Promise(() => undefined) };
     },
   });
-  await fill(panel, 'Model', MODEL);
+  await fill(panel, 'ID', MODEL);
   const input = panel.querySelector<HTMLInputElement>('[data-testid="hf-upload-folder"]')!;
   Object.defineProperty(input, 'files', { value: [inFolder('config.json'), inFolder('tokenizer.json'), inFolder(WEIGHTS)], configurable: true });
   input.dispatchEvent(new Event('change'));
