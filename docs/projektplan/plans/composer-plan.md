@@ -26,7 +26,7 @@ flowchart TB
   CL -- "no" --> MG["union of the members' entries,<br/>the first member wins a version (COMPOSER-8)"]
   MG --> LL & RL["the remote's document: upstream's p2 expanded,<br/>dist → Quader, source dropped, minified (COMPOSER-4)"]
   LL & RL --> MIN["minified, gzip, Last-Modified a second after the previous bytes"]
-  MIN --> AD["POST api/security-advisories/ packages[]=…<br/>answered from OSV's Packagist, claimed names withheld (COMPOSER-6)"]
+  MIN --> AD["POST api/security-advisories packages[0]=…<br/>answered from OSV's Packagist, claimed names withheld (COMPOSER-6)"]
   AD --> DL["GET dist/monolog/monolog/&lt;reference&gt;.zip from the member whose entry was served"]
   DL --> F{"remote: stored?"}
   F -- "no" --> UP["api.github.com → 302 → codeload.github.com<br/>shasum checked where given (COMPOSER-4)"]
