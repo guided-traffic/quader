@@ -65,6 +65,8 @@ describe('The project is the context of the content (R-UI-041)', () => {
     const { root } = await render('/', OWNER);
     expect(TestBed.inject(Router).url).toBe('/projects/web/repositories');
     expect(root.querySelector('.project-switcher .switcher-name')?.textContent).toContain('Web platform');
+    // A name longer than the side bar is cut with an ellipsis: its title offers it whole (R-UI-171).
+    expect(root.querySelector('.project-switcher .switcher-name')?.getAttribute('title')).toBe('Web platform');
     expect(navLabels(root)).toEqual([
       'Repositories',
       'Packages',
@@ -137,6 +139,10 @@ describe('The project is the context of the content (R-UI-041)', () => {
       '/projects/web',
     ]);
     expect(panel.querySelector('a[aria-current="true"]')?.getAttribute('href')).toBe('/projects/web');
+    // A name or a key longer than the panel is cut with an ellipsis: its title offers it whole (R-UI-171).
+    const parts = [...panel.querySelectorAll('.switcher-item .switcher-name, .switcher-item .switcher-key')];
+    expect(parts).toHaveLength(6);
+    expect(parts.map((p) => p.getAttribute('title'))).toEqual(parts.map((p) => p.textContent?.trim()));
     expect(await seriousViolations(root)).toEqual([]);
 
     const search = panel.querySelector<HTMLInputElement>('input[type="search"]')!;

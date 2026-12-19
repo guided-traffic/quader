@@ -353,6 +353,11 @@ describe('Live suggestions (R-UI-097)', () => {
     expect(groupNames(root)).toContain('Files');
     const files = options(root.querySelector('[role="group"][aria-label="Files"]')!);
     expect(said(files)).toEqual(['setup-guide.pdf · web / generic-local', 'settup.exe · web / generic-local, Similar name']);
+    // A long name is cut with an ellipsis inside its entry: the title offers the entry's words whole (R-UI-171).
+    expect(files.map((f) => f.querySelector('.search-option-text')?.getAttribute('title'))).toEqual([
+      'setup-guide.pdf · web / generic-local',
+      'settup.exe · web / generic-local',
+    ]);
     expect(text(files[0]!.querySelector('b')!)).toBe('setup');
     expect(files[1]!.querySelector('b')).toBeNull();
     expect(text(files[1]!.querySelector('.badge')!)).toBe('Similar name');

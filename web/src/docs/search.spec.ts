@@ -166,6 +166,10 @@ describe('the search field of the documentation site', () => {
     ]);
     expect(options[1]!.querySelector('b')!.textContent).toBe('token');
     expect(options[1]!.querySelector('.search-option-where')!.textContent).toBe('Use › Access tokens');
+    // A line cut with an ellipsis offers its whole text as its title (R-UI-171).
+    const lines = [...options[1]!.querySelectorAll('.search-option-title, .search-option-where, .search-option-snippet')];
+    expect(lines).toHaveLength(3);
+    expect(lines.map((l) => l.getAttribute('title'))).toEqual(lines.map((l) => l.textContent));
 
     key(input, 'ArrowDown');
     key(input, 'ArrowDown');

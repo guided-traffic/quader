@@ -137,8 +137,8 @@ let nextId = 1;
                   }
                 </span>
                 <span class="who">
-                  <span class="primary" translate="no">{{ m.label }}</span>
-                  <span class="secondary">{{ m.under }}</span>
+                  <span class="primary" translate="no" [attr.title]="m.label">{{ m.label }}</span>
+                  <span class="secondary" [attr.title]="m.under">{{ m.under }}</span>
                 </span>
               </div>
             }

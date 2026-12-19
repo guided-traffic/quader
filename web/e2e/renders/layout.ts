@@ -1282,9 +1282,10 @@ export function layoutFindings(): LayoutFinding[] {
     }
     return right - end;
   };
-  for (const el of Array.from(
-    document.querySelectorAll<HTMLElement>('main *, [role="dialog"] *'),
-  )) {
+  // The whole page: the content and its dialogs, and the shell around them, the top bar, the sidebar with the project switcher above
+  // its navigation, the breadcrumbs, a banner, the menus and the notices. Measured in `main` and the dialogs only, the checks passed a
+  // project's long name cut in the switcher with its whole text nowhere (Q-UI-2416).
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
     const isField =
       el instanceof HTMLInputElement &&
       el.readOnly &&
@@ -1308,15 +1309,19 @@ export function layoutFindings(): LayoutFinding[] {
     if (!isField) labelCut(el, cut);
   }
 
-  // ---- label-cut: a chip's or a button's words cut by an ellipsis (R-UI-171, Q-UI-2412) --------------------------------------------
+  // ---- label-cut: a control's words cut by an ellipsis (R-UI-171, Q-UI-2412, Q-UI-2416) ---------------------------------------------
   // A chip and a button keep their words on one line (R-UI-171), and `clipped` passes an ellipsis wherever its box has no room beside
   // it. A control's words are cut only where the ellipsis is the design: a name or a value longer than the control has room for (a
   // principal's chip, a version in its switch, a filter's value in a chip squeezed alone on its line, Q-UI-2134), whose whole text the
   // control offers as a title or a tooltip. Found: a cut whose whole text no title and no tooltip of the control offers, and a cut that
   // reaches a filter chip's name (`.chip-label`), which stands whole beside its cut value: the audit log's chip "Outcome: maybe" stood
-  // as "Outco…" at 1,440 px, its whole text in the tooltip and no room beside it (Q-UI-2412).
+  // as "Outco…" at 1,440 px, its whole text in the tooltip and no room beside it (Q-UI-2412). A link and an option are controls too:
+  // the project switcher's panel and the search's suggestions cut a long name or key with its whole text nowhere (Q-UI-2416); an entry
+  // of the sidebar keeps a recent repository's key whole in its title (Q-UI-661).
   function labelCut(el: HTMLElement, cut: number): void {
-    const control = el.closest('button, a.btn, [role="button"], [role="tab"], .chip, .search-chip');
+    const control = el.closest(
+      'button, a[href], [role="button"], [role="link"], [role="tab"], [role="option"], [role="menuitem"], .chip, .search-chip',
+    );
     if (!control) return;
     const words = visibleText(el);
     if (!words) return;
@@ -1330,7 +1335,15 @@ export function layoutFindings(): LayoutFinding[] {
         .join(' ');
       offered = [e.getAttribute('title') ?? '', described].some((t) => t.replace(/\s+/g, ' ').includes(words));
     }
-    const kind = control.matches('.chip, .search-chip') ? 'a chip' : 'a button';
+    const kind = control.matches('.chip, .search-chip')
+      ? 'a chip'
+      : control.matches('[role="option"], [role="menuitem"]')
+        ? 'an option'
+        : control.matches('a.nav-link')
+          ? 'an entry of the sidebar'
+          : control.matches('button, .btn, [role="button"], [role="tab"]')
+            ? 'a button'
+            : 'a link';
     if (!offered) {
       add('label-cut', el, words, `the words of ${kind} cut by an ellipsis (${cut} px of them), its whole text in no title and no tooltip`);
       return;

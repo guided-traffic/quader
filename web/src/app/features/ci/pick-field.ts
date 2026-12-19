@@ -125,9 +125,9 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
                 >
                   <span class="material-icons mark" aria-hidden="true">{{ o.icon }}</span>
                   <span class="who">
-                    <span class="primary" translate="no">{{ o.primary }}</span>
+                    <span class="primary" translate="no" [attr.title]="o.primary">{{ o.primary }}</span>
                     @if (o.secondary) {
-                      <span class="secondary">{{ o.secondary }}</span>
+                      <span class="secondary" [attr.title]="o.secondary">{{ o.secondary }}</span>
                     }
                   </span>
                   @if (o.mark) {

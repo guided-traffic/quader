@@ -332,14 +332,18 @@ export class SearchField {
     this.field()?.nativeElement.focus();
   }
 
+  /** The words an entry shows, its name and "· <where>": the title of a text cut with an ellipsis (R-UI-171). */
+  protected optionText(entry: SearchEntry): string {
+    return entry.secondary ? `${entry.label} · ${entry.secondary}` : entry.label;
+  }
+
   /**
    * The spoken name of an entry, one text: the name, "· <where>", ", Disabled" and ", Admin area" where they apply
    * ("Users, Admin area", R-UI-099). Written out, because hidden words in their own span get a space before their comma in a
    * browser's name.
    */
   protected optionName(entry: SearchEntry): string {
-    let name = entry.label;
-    if (entry.secondary) name += ` · ${entry.secondary}`;
+    let name = this.optionText(entry);
     if (entry.disabled) name += `, ${this.disabledText}`;
     if (entry.system) name += `, ${this.systemText}`;
     if (entry.deprecated) name += `, ${deprecatedWord(entry.format)}`;

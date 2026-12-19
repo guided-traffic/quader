@@ -715,6 +715,24 @@ Other screens over 90 s in that run, not changed here [V, J]: `admin-upstream-bu
 were not taken apart; `files-many` (96 s) and `admin-audit` had the same stacked names (390 px: 10.2 s and 6.3 s a state, now 37 ms and
 25 ms). Data: none added.
 
+### 3.5f The checks `clipped` and `label-cut` over the whole page (Q-UI-2416, measured 2026-12-19)
+
+The two checks walk every element of the page, not only `main` and the dialogs, and `label-cut` takes a link, an option and a menu
+item for a control. In every light picture of a full pass the function before and the one after ran side by side inside the page, once
+to warm up and three times timed, alternating [V; development machine, instance 4, three workers, other builders' load of 26 to 39]:
+
+| Per light picture, English pass (10,301 pictures) | `main` and dialogs | The whole page |
+|---|---|---|
+| Elements walked, mean / median | 448 / 212 | 556 / 330 |
+| `layoutFindings`, mean | 13.45 ms | 13.61 ms |
+| Summed over the pass | 138.6 s | 140.2 s |
+
++1.59 s for the English set (+1.15 % of the checks' time): median 0.03 ms a picture, 95th percentile 1.0 ms; single pictures vary by
+±30 ms both ways, the largest (+292 ms, one picture of `profile-usage` at 390 px) is a pause of the page, not the walk [I]. Each of the
+six legs gains about 0.27 s [I: the set divided by six]. The German pass, with the wider walk before the controls were added: 7,389
+pictures, 101.8 → 102.7 s [V]. `make ui-layout-test` gains one case per engine, 0.22 s in Chromium and WebKit, 0.35 s in Firefox [V];
+the unit tests gain assertions in cases they have. Data: none added; the fixture is a page of 35 elements. Per format: 0.
+
 ### 3.6 Nightly legs, per test
 
 

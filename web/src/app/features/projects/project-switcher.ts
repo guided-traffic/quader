@@ -33,7 +33,9 @@ const SHOWN = 20;
     >
       <quader-project-mark [key]="current() ?? ''" [name]="label()" size="medium" />
       <span class="switcher-text">
-        <span class="switcher-name" translate="no">
+        <!-- A name longer than the side bar is cut with an ellipsis; the title offers it whole (R-UI-171). On the name, not the button:
+             the button's title would be its accessible description and repeat the name its content gives. -->
+        <span class="switcher-name" translate="no" [attr.title]="label()">
           <!-- The built-in project has no level of its own: each registry has one (Q-UI-844). -->
           @if (context.current(); as project) {
             @if (!builtIn(project.key)) {
@@ -64,13 +66,14 @@ const SHOWN = 20;
         />
         @if (recent().length > 0 && query().trim() === '') {
           <p class="switcher-heading" i18n="@@switcher.recent">Recently opened</p>
+          <!-- In each list of the panel a name or a key longer than its line is cut with an ellipsis, its title the whole (R-UI-171). -->
           <ul class="switcher-list">
             @for (p of recent(); track p.key) {
               <li>
                 <a class="switcher-item" [routerLink]="['/projects', p.key]" (click)="close(false)">
                   <quader-project-mark size="medium" [key]="p.key" [name]="p.displayName" />
-                  <span class="switcher-name" translate="no">{{ p.displayName }}</span>
-                  <span class="switcher-key" translate="no">{{ p.key }}</span>
+                  <span class="switcher-name" translate="no" [attr.title]="p.displayName">{{ p.displayName }}</span>
+                  <span class="switcher-key" translate="no" [attr.title]="p.key">{{ p.key }}</span>
                 </a>
               </li>
             }
@@ -84,8 +87,8 @@ const SHOWN = 20;
             <li>
               <a class="switcher-item" [routerLink]="['/projects', b.key]" [attr.aria-current]="b.key === current() ? 'true' : null" (click)="close(false)">
                 <quader-project-mark size="medium" [key]="b.key" [name]="b.displayName" />
-                <span class="switcher-name" translate="no">{{ b.displayName }}</span>
-                <span class="switcher-key" translate="no">{{ b.key }}</span>
+                <span class="switcher-name" translate="no" [attr.title]="b.displayName">{{ b.displayName }}</span>
+                <span class="switcher-key" translate="no" [attr.title]="b.key">{{ b.key }}</span>
               </a>
             </li>
           </ul>
@@ -102,8 +105,8 @@ const SHOWN = 20;
                   (click)="close(false)"
                 >
                   <quader-project-mark size="medium" [key]="p.key" [name]="p.displayName" />
-                  <span class="switcher-name" translate="no">{{ p.displayName }}</span>
-                  <span class="switcher-key" translate="no">{{ p.key }}</span>
+                  <span class="switcher-name" translate="no" [attr.title]="p.displayName">{{ p.displayName }}</span>
+                  <span class="switcher-key" translate="no" [attr.title]="p.key">{{ p.key }}</span>
                 </a>
               </li>
             }

@@ -489,6 +489,70 @@ test.describe("a chip's or a button's words cut by an ellipsis (R-UI-171)", () =
     );
     expect(only(described, 'label-cut'), describe(described)).toEqual([]);
   });
+
+  // The shell around the page, with the app's stylesheet: the project switcher on top of the sidebar (outside its navigation, the
+  // sidebar's `aside`) with a project's name longer than the sidebar's 15 rem and its panel open, a link whose name is longer than the
+  // panel; in the top bar (`header`) a button whose label is cut and an option of the search's suggestions. Until 2026-12-19 the check
+  // measured only `main` and the dialogs and took no link and no option for a control: the switcher's names stood cut, whole nowhere.
+  const shell = (titled: boolean): string => {
+    const title = (words: string): string => (titled ? ` title="${words}"` : '');
+    const suggestion = 'release-candidates-for-the-customer-portal-frontend · web-frontend';
+    const panelName = 'Customer portal release engineering and delivery operations';
+    return (
+      '<quader-root><header class="topbar"><div class="topbar-start"><div role="listbox" aria-label="Suggestions">' +
+      '<div role="option" aria-selected="false" class="search-option"><span class="search-option-text" style="display: block; ' +
+      `inline-size: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"${title(suggestion)}>${suggestion}</span>` +
+      '</div></div></div><span></span><div class="topbar-actions">' +
+      '<button type="button" class="btn btn-default" style="inline-size: 64px"><span style="min-inline-size: 0; overflow: hidden; ' +
+      'text-overflow: ellipsis">Documentation</span></button></div></header>' +
+      '<div class="frame"><aside class="sidebar"><quader-project-switcher class="project-switcher">' +
+      '<button type="button" class="switcher-button" aria-expanded="true">' +
+      '<quader-project-mark style="display: inline-block; flex: none; inline-size: 32px; block-size: 32px"></quader-project-mark>' +
+      '<span class="switcher-text"><span class="switcher-name" translate="no"' +
+      `${title('Platform engineering and release tooling')}>Platform engineering and release tooling</span>` +
+      '<span class="visually-hidden"> Switch project</span></span>' +
+      '<span class="material-icons switcher-chevron" aria-hidden="true">unfold_more</span></button>' +
+      '<div class="switcher-panel" id="project-switcher-panel"><ul class="switcher-list"><li><a class="switcher-item" href="#p">' +
+      '<quader-project-mark style="display: inline-block; inline-size: 32px; block-size: 32px; grid-row: 1 / span 2"></quader-project-mark>' +
+      `<span class="switcher-name" translate="no"${title(panelName)}>${panelName}</span>` +
+      '<span class="switcher-key" translate="no">customer-portal</span></a></li></ul></div></quader-project-switcher>' +
+      '<nav aria-label="Main navigation"><ul class="nav-list"><li><a class="nav-link" href="#r">' +
+      '<span class="material-icons nav-icon" aria-hidden="true">inventory_2</span><span class="nav-label">Repositories</span></a></li></ul></nav>' +
+      '</aside><div class="panel"><main class="content"><p>The page</p></main></div></div></quader-root>'
+    );
+  };
+  const inShell = async (page: Page, titled: boolean): Promise<LayoutFinding[]> => {
+    await page.setContent(
+      `<!doctype html><html lang="en"><head><style>${shared()}</style><style>${fonts}</style></head><body>${shell(titled)}</body></html>`,
+    );
+    await page.evaluate(async () => {
+      await document.fonts.load('16px "Material Icons"', 'unfold_more');
+      await document.fonts.load('600 14px "Inter Variable"', 'a');
+      await document.fonts.ready;
+    });
+    return page.evaluate(layoutFindings);
+  };
+
+  test("R-UI-171 a project's name cut in the sidebar's switcher and its panel, a label cut in the top bar and a cut suggestion are found outside the page's content", async ({
+    page,
+  }) => {
+    const bare = await inShell(page, false);
+    expect(
+      only(bare, 'label-cut').map((f) => [f.what, f.text]),
+      describe(bare),
+    ).toEqual([
+      ['div.topbar-start > div > div.search-option > span.search-option-text', 'release-candidates-for-the-customer-portal-frontend · web-frontend'],
+      ['header.topbar > div.topbar-actions > button.btn.btn-default > span', 'Documentation'],
+      [
+        'quader-project-switcher.project-switcher > button.switcher-button > span.switcher-text > span.switcher-name',
+        'Platform engineering and release tooling',
+      ],
+      ['ul.switcher-list > li > a.switcher-item > span.switcher-name', 'Customer portal release engineering and delivery operations'],
+    ]);
+    // The names as the shell and the search draw them: each one's whole text its title.
+    const titled = await inShell(page, true);
+    expect(only(titled, 'label-cut').map((f) => f.text), describe(titled)).toEqual(['Documentation']);
+  });
 });
 
 test.describe("a technical token's name fits its column (R-UI-171)", () => {

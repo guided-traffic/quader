@@ -21655,10 +21655,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1183 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1184 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1183 questions</summary>
+<summary>Q-UI: 1184 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22843,6 +22843,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2413](spec/api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content) | An incomplete copy is described by a complete copy of the same content | Decided by the development agent on 2026-12-19 | (a) The format says that a copy is incomplete (`ViewData.Incomplete`); the page looks for another copy of the same content where the described copy is incomplete or holds a README the reader may not read, and takes the oldest complete one | [ADR-805](#adr-805--a-copy-says-that-it-is-incomplete) |
 | [Q-UI-2414](spec/api-and-ui.md#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again) | A copy refused for a moment is offered again | Decided by the development agent on 2026-12-19 | (a) A list of codes the same run passes in a moment, `not_described_yet` alone: **Copy** stays after the dry run, and the run offers **Copy again** with its choices kept | — |
 | [Q-UI-2415](spec/api-and-ui.md#q-ui-2415--a-version-refused-for-a-moment-is-not-yet-not-refused) | A version refused for a moment is "not yet", not "refused" | Decided by the development agent on 2026-12-19 | (a) The word **not yet** in the text's colour, as the outcomes that are no error | — |
+| [Q-UI-2416](spec/api-and-ui.md#q-ui-2416--the-checks-clipped-and-label-cut-measure-the-whole-page-and-a-cut-link-or-option-offers-its-whole-text) | The checks clipped and label-cut measure the whole page, and a cut link or option offers its whole text | Decided by the development agent on 2026-12-19 (package LABEL-SCOPE) | (a) The whole page (`body *`), and a link, an option and a menu item are controls of `label-cut` besides a button, a tab and a chip; (d) A name longer than its line stays on one line, cut with an ellipsis, its whole text the title of the cut text | — |
 | [Q-UI-2417](spec/api-and-ui.md#q-ui-2417--a-panel-hung-below-its-button-is-as-tall-as-the-shown-tab) | A panel hung below its button is as tall as the shown tab | Decided by the development agent on 2026-12-19 | (a) Hung below its button, only the shown tab takes room; standing above, the tallest; the side chosen by the tallest | — |
 | [Q-UI-2418](spec/api-and-ui.md#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case) | A commit tag's name reads as a sentence, with today's word in lower case | Decided by the development agent on 2026-12-19 | (a). | — |
 

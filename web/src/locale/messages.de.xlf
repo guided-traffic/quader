@@ -38052,7 +38052,7 @@
     </unit>
     <unit id="switcher.button">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:45,46</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:47,48</note>
       </notes>
       <segment>
         <source>Switch project</source>
@@ -38061,7 +38061,7 @@
     </unit>
     <unit id="switcher.title">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:51,53</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:53,55</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -38070,8 +38070,8 @@
     </unit>
     <unit id="switcher.search">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:59,60</note>
-        <note category="location">src/app/features/projects/project-switcher.ts:61,63</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:61,62</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:63,65</note>
       </notes>
       <segment>
         <source>Find a project</source>
@@ -38080,7 +38080,7 @@
     </unit>
     <unit id="switcher.recent">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:66,67</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:68,69</note>
       </notes>
       <segment>
         <source>Recently opened</source>
@@ -38089,7 +38089,7 @@
     </unit>
     <unit id="projects.built-in">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:82,83</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:85,86</note>
         <note category="location">src/app/features/projects/projects-home.ts:86,88</note>
         <note category="location">src/app/features/search/search-results.ts:301,303</note>
       </notes>
@@ -38100,8 +38100,8 @@
     </unit>
     <unit id="switcher.all">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:94,95</note>
-        <note category="location">src/app/features/projects/project-switcher.ts:112,113</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:97,98</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:115,116</note>
       </notes>
       <segment>
         <source>Your projects</source>
@@ -38110,7 +38110,7 @@
     </unit>
     <unit id="switcher.none">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:113,115</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:116,118</note>
       </notes>
       <segment>
         <source>No project matches.</source>
@@ -38119,7 +38119,7 @@
     </unit>
     <unit id="switcher.overview">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:115,120</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:118,123</note>
       </notes>
       <segment>
         <source>All projects</source>
@@ -62404,10 +62404,10 @@
     <unit id="search.label">
       <notes>
         <note category="location">src/app/features/search/search-field.html:13,15</note>
-        <note category="location">src/app/features/search/search-field.html:196</note>
-        <note category="location">src/app/features/search/search-field.html:198</note>
-        <note category="location">src/app/features/search/search-field.html:210,211</note>
-        <note category="location">src/app/features/search/search-field.html:221</note>
+        <note category="location">src/app/features/search/search-field.html:197</note>
+        <note category="location">src/app/features/search/search-field.html:199</note>
+        <note category="location">src/app/features/search/search-field.html:211,212</note>
+        <note category="location">src/app/features/search/search-field.html:222</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -62425,7 +62425,7 @@
     </unit>
     <unit id="search.close">
       <notes>
-        <note category="location">src/app/features/search/search-field.html:215,217</note>
+        <note category="location">src/app/features/search/search-field.html:216,218</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -62517,7 +62517,7 @@
     <unit id="search.limited">
       <notes>
         <note category="location">src/app/features/search/search-field.ts:286</note>
-        <note category="location">src/app/features/search/search-field.ts:527</note>
+        <note category="location">src/app/features/search/search-field.ts:531</note>
       </notes>
       <segment>
         <source>Too many searches. Suggestions return in <ph id="0" equiv="seconds" disp="f.seconds"/> s.</source>
@@ -62527,7 +62527,7 @@
     <unit id="search.error">
       <notes>
         <note category="location">src/app/features/search/search-field.ts:287</note>
-        <note category="location">src/app/features/search/search-field.ts:531</note>
+        <note category="location">src/app/features/search/search-field.ts:535</note>
       </notes>
       <segment>
         <source>Suggestions are not available.</source>
@@ -62554,7 +62554,7 @@
     </unit>
     <unit id="search.announce-none">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:547</note>
+        <note category="location">src/app/features/search/search-field.ts:551</note>
       </notes>
       <segment>
         <source>No suggestions.</source>
@@ -62563,7 +62563,7 @@
     </unit>
     <unit id="search.announce-one">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:549</note>
+        <note category="location">src/app/features/search/search-field.ts:553</note>
       </notes>
       <segment>
         <source>1 suggestion.</source>
@@ -62572,7 +62572,7 @@
     </unit>
     <unit id="search.announce-many">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:550</note>
+        <note category="location">src/app/features/search/search-field.ts:554</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> suggestions.</source>
@@ -62581,7 +62581,7 @@
     </unit>
     <unit id="search.choose-user">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:595</note>
+        <note category="location">src/app/features/search/search-field.ts:599</note>
       </notes>
       <segment>
         <source>Choose a user from the list.</source>
@@ -62590,7 +62590,7 @@
     </unit>
     <unit id="search.choose-group">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:596</note>
+        <note category="location">src/app/features/search/search-field.ts:600</note>
       </notes>
       <segment>
         <source>Choose a group from the list.</source>

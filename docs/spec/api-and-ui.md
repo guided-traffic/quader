@@ -4594,6 +4594,8 @@ Priority: **MVP** · Covers: UI-001, UI-004
   when the caller may use one of its entries,
   [Q-UI-621](#q-ui-621--the-admin-button-is-shown-when-the-admin-area-has-an-entry-for-the-caller)). The project's side bar starts with the **project switcher**
   (the project's mark and name as a button; a panel with a search field, the recently visited projects and the matches,
+  a name or a key longer than its line cut with an ellipsis and offered whole as its title in the button and in the panel,
+  [Q-UI-2416](#q-ui-2416--the-checks-clipped-and-label-cut-measure-the-whole-page-and-a-cut-link-or-option-offers-its-whole-text);
   opened and closed like a disclosure, closed by Escape with the focus back on the button) and lists the project's
   screens: repositories, packages, vulnerabilities
   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022), a folding group **Access** (members, permission
@@ -10460,9 +10462,10 @@ hint under its name (`qdr_sat_BfSE`) in every list of tokens (a person's, a serv
 is one too: on one line, cut with an ellipsis at its edge only where its line is narrower, its whole hint the title (`.token-hint`,
 [Q-UI-1902](#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower)); as a value of running text it
 stood as "qdr_sat_" / "BfSE" beside the token's actions at 390 px until 2026-12-10. The toggle of an inline fold is a button, so its label stays on one line
-too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810). A chip's or a button's words are cut by an
-ellipsis only where they are a name or a value longer than the control's room, whose whole text the control offers as its title or its
-tooltip; a filter chip's name is never cut, only its value (the audit log's chip "Outcome: maybe" stood as "Outco…" at 1,440 px,
+too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810). A control's words (a chip's, a button's, a
+link's, an option's) are cut by an ellipsis only where they are a name or a value longer than the control's room, whose whole text the
+control offers as its title or its tooltip (the project switcher's long name, a search suggestion's long key,
+[Q-UI-2416](#q-ui-2416--the-checks-clipped-and-label-cut-measure-the-whole-page-and-a-cut-link-or-option-offers-its-whole-text)); a filter chip's name is never cut, only its value (the audit log's chip "Outcome: maybe" stood as "Outco…" at 1,440 px,
 [Q-UI-2412](#q-ui-2412--a-filter-chips-name-is-never-cut-and-the-renders-find-a-controls-words-cut-by-an-ellipsis)). Not covered: a name that breaks inside itself beside its icon
 (Q-UI-425), a key a list lets break after its hyphens (`th.wrap-name`, Q-UI-303), and the name of a row that stands as a block
 (R-UI-174).
@@ -44792,6 +44795,41 @@ flowchart LR
 **Choice:** (a). The position below carries the CDK's `panelClass` `hung-below`; the CDK clears it while it measures, so the side is
 chosen by the tallest tab, and adds it once placed, so the tab group (`:host-context(.hung-below)`) takes the hidden tabs out of the
 layout. Every other `<quader-tab-group>` has no `keepAll` and shows only the chosen tab already. **Applied in the spec:** R-UI-009.
+
+### Q-UI-2416 · The checks clipped and label-cut measure the whole page, and a cut link or option offers its whole text
+
+Status: **Decided by the development agent** on 2026-12-19 (package LABEL-SCOPE) — it stands until the owner objects. Code: the walk of
+`clipped` and `label-cut` and the controls of `label-cut` in `layoutFindings` of [layout.ts](../../web/e2e/renders/layout.ts); the
+titles in [project-switcher.ts](../../web/src/app/features/projects/project-switcher.ts),
+[search-field.html](../../web/src/app/features/search/search-field.html), [principal-field.ts](../../web/src/app/shared/ui/principal-field.ts),
+[pick-field.ts](../../web/src/app/features/ci/pick-field.ts), [audit-search.ts](../../web/src/app/features/audit/audit-search.ts) and the
+documentation's [search.ts](../../web/src/docs/search.ts). Tests: the fixture of the shell in `layout-checks.spec.ts`;
+`app.projects.spec.ts`, `search-field.spec.ts`, `principal-field.spec.ts` and the documentation's `search.spec.ts` (web unit); the renders
+of every screen.
+
+Context: the two checks walked `main` and the dialogs, and `label-cut` took a button, a tab or a chip for a control, no link and no
+option. The project switcher stands in the sidebar (`aside`) above its navigation, and its button cut the project's name with an
+ellipsis and offered it nowhere: the seed's "Platform engineering" stood as "Platform engine…" at 1,440 and 1,024 px. The first English
+pass over the whole page found that and nothing else: 2,184 pictures of 340 screens, every screen of a project whose sidebar is shown,
+as every kind of user ("Customer portal release engineering and delivery" on the two screens of its quota). The switcher's panel cut a
+long name the same way ("Customer portal release engineering and de…" in `sidebar-recent`), seen in its picture and found by no check:
+its entries are links. With links, options and menu items as controls, the German pass found the search's suggestions, a long key or
+file name in `search-field`, `search-field-files`, `sidebar-recent` and `deprecation-search-composer`, and the principal field's options
+in `repository-settings-names`; the English pass with them the documentation's search, its results' lines of text (`docs-search`). Each
+now offers its whole text as its title.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The whole page (`body *`), and a link, an option and a menu item are controls of `label-cut` besides a button, a tab and a chip (chosen) | No part of the page and no control left out | +1.6 s over the English set's 10,301 pictures, +1.15 % of the checks' time, about 0.3 s a leg ([test-cost.md](../developer/test-cost.md#35f-the-checks-clipped-and-label-cut-over-the-whole-page-q-ui-2416-measured-2026-12-19)) |
+| (b) The whole page, with buttons, tabs and chips only | Q-UI-2412's controls unchanged | The panel's names and the suggestions' keys stay cut, found by no check |
+| (c) `main`, the dialogs, `header` and `nav` | The landmarks of the top bar and the navigation | The switcher stands in `aside`, before the sidebar's `nav`: the cut that asked for the change stays unfound |
+
+| Option | For | Against |
+|---|---|---|
+| (d) A name longer than its line stays on one line, cut with an ellipsis, its whole text the title of the cut text (chosen) | R-UI-171's rule for a control's name longer than its room; the switcher, a suggestion and an option keep their height; on the text, the title adds no description to the control's name | Read whole only on hover: beside the switcher's mark, level and chevron about 130 px of the sidebar's 15 rem are left, and "Platform engineering" needs 15 px more |
+| (e) The name wrapped onto two lines | More names read whole | A button's label in two lines, which `broken` holds to one; a name of 128 characters needs a cut and the title anyway |
+
+**Choice:** (a) and (d). **Applied in the spec:** R-UI-002, R-UI-171.
 
 ## What this does not cover
 

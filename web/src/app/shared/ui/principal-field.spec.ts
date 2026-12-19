@@ -83,6 +83,9 @@ describe('The principal field (R-UI-150)', () => {
     const [sam] = options();
     expect(text(sam!)).toContain('Sam Reader');
     expect(text(sam!)).toContain('@sam');
+    // A name longer than the list is cut with an ellipsis: its title offers it whole (R-UI-171).
+    expect(sam!.querySelector('.primary')?.getAttribute('title')).toBe('Sam Reader');
+    expect(sam!.querySelector('.secondary')?.getAttribute('title')).toBe(text(sam!.querySelector('.secondary')!));
     expect(sam!.querySelector('quader-avatar')).not.toBeNull();
     await expectAccessible(root);
   });

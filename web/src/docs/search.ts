@@ -288,17 +288,21 @@ export function wireSearch(doc: Document, load: IndexLoader = fetchIndex): void 
       a.tabIndex = -1;
       a.setAttribute('role', 'option');
       a.setAttribute('aria-selected', 'false');
+      // Each line is cut with an ellipsis where the list is narrower; its title offers it whole (R-UI-171).
       const title = doc.createElement('span');
       title.className = 'search-option-title';
+      title.title = r.title;
       for (const s of segments(r.title, terms)) title.append(s.match ? bold(doc, s.text) : doc.createTextNode(s.text));
       const where = doc.createElement('span');
       where.className = 'search-option-where';
+      where.title = r.where;
       where.textContent = r.where;
       const head = doc.createElement('span');
       head.className = 'search-option-head';
       head.append(title, where);
       const text = doc.createElement('span');
       text.className = 'search-option-snippet';
+      text.title = r.snippet;
       for (const s of segments(r.snippet, terms)) text.append(s.match ? bold(doc, s.text) : doc.createTextNode(s.text));
       a.append(head, text);
       a.addEventListener('mousemove', () => setActive(i));

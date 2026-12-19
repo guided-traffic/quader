@@ -286,8 +286,8 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
                     </span>
                   }
                   <span class="who">
-                    <span class="primary" translate="no">{{ primaryOf(m) }}</span>
-                    <span class="secondary" [attr.translate]="m.kind === 'user' || m.kind === 'project' ? 'no' : null">{{ secondaryOf(m) }}</span>
+                    <span class="primary" translate="no" [attr.title]="primaryOf(m)">{{ primaryOf(m) }}</span>
+                    <span class="secondary" [attr.translate]="m.kind === 'user' || m.kind === 'project' ? 'no' : null" [attr.title]="secondaryOf(m)">{{ secondaryOf(m) }}</span>
                   </span>
                 </div>
               }

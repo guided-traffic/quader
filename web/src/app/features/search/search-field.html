@@ -116,7 +116,8 @@
         <span class="material-icons">{{ e.icon }}</span>
       }
     </span>
-    <span class="search-option-text">
+    <!-- A long key is cut with an ellipsis inside its entry; the title offers the entry's words whole (R-UI-171). -->
+    <span class="search-option-text" [attr.title]="optionText(e)">
       <span class="search-option-label" [attr.translate]="e.literal ? 'no' : null"
         >@for (s of segments(e); track $index) {@if (s.match) {<b>{{ s.text }}</b>} @else {{{ s.text }}}}</span
       >
