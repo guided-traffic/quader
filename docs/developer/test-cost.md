@@ -3024,3 +3024,23 @@ Q-UI-2415). Measured on the development machine (`darwin/arm64`, beside other se
 | Web unit, `copy-model.spec.ts` | `R-UI-013 a refusal that passes in a moment is "not yet", any other refusal "refused", …` and `R-UI-013 what was taken says whether the dry run would or the run did, by copy or move` | under 1 ms each | none | the job `web`: nothing measurable |
 | Web unit, `copy-dialog.spec.ts` | section 66's test and the plain refusal's read the line's class and word: no case added | 50 ms and 24 ms, as before | as section 66 | nothing |
 | Render | `copy-npm-not-described` (its second state now `not-yet`) and `copy-pypi-page-stale`: no screen added | 5.6 s and 6.4 s in the English pass | as before | nothing |
+
+## 68. What a commands button's name, Python's colours, the panel's height and the dataset case's commands add (HFDS-FOLLOW, 2026-12-19)
+
+A row's and a head's commands button and panel and a commit tag's acts on the tab Upstream named by the version's name (R-UI-283), the
+render check reading accessible names,
+the code window's tokenizer for `python`, the panel hung below its button as tall as the shown tab (api-and-ui.md Q-UI-2417), and the
+e2e dataset case's downloads taken from the setup. Measured on the development machine (`darwin/arm64`, beside other sessions' runs)
+[V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface`, `internal/api/v1` | `TestR_HF_050_TheSnippetsOfDatasetsInEveryClass` and `TestR_API_030_TheCommandLinesKeepTheirLanguage` assert `python`: no case added | unchanged | strings | nothing |
+| Web unit | `R-UI-121 a Python script colours …` (`code-syntax.spec.ts`), `R-UI-009 keepAll stacks every tab …` (`tabs.spec.ts`), `R-UI-009 a position below the button …` (`client-command-menu.spec.ts`), `R-UI-283 a row's version …` (`commit-name.spec.ts`), `R-UI-283 an image whose tags are hashes …` (`package-detail.spec.ts`), `R-UI-283 a commit tag's acts are named "Commit tag" …` (`remote-upstream.spec.ts`, two renders of the tab); the names asserted in four tests of `package-version.spec.ts`, `package-detail.spec.ts`, `repository-content.spec.ts`, `client-command-menu.spec.ts` | under 10 ms each, the image's page 79 ms [V, `.out/test-web.xml`]; the whole run 143 s | the fakes' model, dataset and image | the job `web`: nothing measurable |
+| Layout fixture | `R-UI-283 a name a screen reader speaks is read …` (`layout-checks.spec.ts`) in Chromium, Firefox and WebKit | 33, 29 and 42 ms [V] | one fixture page | the job `ui-layout-fixtures`: about 0.1 s |
+| Render check | `hash-primary` reads every `aria-label`, `alt` and visually hidden text once per light picture | the layout checks with it 47.9 ms a picture, 47.6 ms without (means of 21 pictures each of `repositories-long-keys` and `package-huggingface-versions`, medians 52 and 51 ms) [V]: inside the noise; the whole English pass (1,410 screen tests, 1.0 h locally at a load average of 36 to 49) found one screen, `repository-oci-upstream-lookup`, whose commit tag's cache act and switch were named by the hash | none | the layout legs: nothing measurable [I] |
+| Renders | no screen added; the manual's shot `huggingface-dataset` retaken (its button's name) | — | — | nothing |
+| e2e, set `huggingface` | `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne` reads the setup twice (`hf.install.dataset` of the remote, `hf.install.dataset.local` of the virtual) instead of writing its two `hf download` lines | the test 10.4 s (setup 2.6 s with the two reads, the steps 0.9 to 1.6 s), the set's go test 31.6 s, `make e2e SET=huggingface` 202 s, at a load average of about 30 [V]; section 65's run: 9.0 s, setup 1.6 s, the set 28.3 s | two answers of the setup API of about a kilobyte | `e2e (huggingface)` and the nightly's `format-huggingface`: up to a second [I: two requests in process; the rest of the difference is the machine's load] |
+
+With 25 formats the cost stays the same: the tokenizer, the tabs and the check are shared code, tested once without a format's client,
+and the e2e case's two reads are Hugging Face's own.

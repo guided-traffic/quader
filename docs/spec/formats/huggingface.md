@@ -2126,7 +2126,8 @@ cases (R-HF-047, R-HF-048), and the e2e case `TestHuggingFace_R_HF_051_HfReadsAD
 ([huggingface_datasets_test.go](../../../test/e2e/huggingface_datasets_test.go), HFDS-7; 9.0 s, up to 18 s under load,
 [test-cost.md](../../developer/test-cost.md#65-what-the-hugging-face-datasets-client-case-adds-hfds-7-2026-12-19)); its two
 `hf download` lines are the setup's for the kind dataset (`hf.install.dataset`, `hf.install.dataset.local`), as R-HF-001's are the
-model's, so a change of the snippet is what the client runs (HFDS-FOLLOW). The web unit tests and the renders of R-HF-049 and
+model's, so a change of the snippet is what the client runs (HFDS-FOLLOW; 10.4 s with the two reads,
+[test-cost.md](../../developer/test-cost.md#68-what-a-commands-buttons-name-pythons-colours-the-panels-height-and-the-dataset-cases-commands-add-hfds-follow-2026-12-19)). The web unit tests and the renders of R-HF-049 and
 R-HF-050 (HFDS-6).
 
 Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seconds estimated [I] until the packages measure them in
