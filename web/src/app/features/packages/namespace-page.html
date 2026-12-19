@@ -48,7 +48,7 @@
         <span class="name-line">
           <quader-package-name [format]="row.format" [name]="row.name" [key]="row.key" [link]="packageLink(row)" [project]="scope()" />
           <!-- The deprecation of the package's latest version (R-API-085) and a verified latest version's badge (R-ANS-057). -->
-          <quader-deprecation-mark [deprecation]="row.deprecation" />
+          <quader-deprecation-mark [format]="row.format" [deprecation]="row.deprecation" />
           <quader-signature-badge [state]="row.signature" />
         </span>
         @if (row.description) {

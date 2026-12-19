@@ -138,7 +138,7 @@
     }
     <!-- A deprecated package (R-API-085): the mark of every list; the word is part of the option's name. -->
     @if (e.deprecated) {
-      <quader-deprecation-mark aria-hidden="true" [deprecation]="true" />
+      <quader-deprecation-mark aria-hidden="true" [format]="e.format" [deprecation]="true" />
     }
     @if (e.href) {
       <!-- A place outside the application opens in a tab of its own (Q-UI-1672). -->

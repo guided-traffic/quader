@@ -99,7 +99,7 @@ export type ItemSort = PackageSort;
                   >@for (part of nameParts(p.name); track $index) {{{ part }}<wbr />}</a
                 >
                 <!-- The deprecation of its latest version (R-API-085, Q-UI-1300). -->
-                &ngsp;<quader-deprecation-mark [deprecation]="p.deprecation" />
+                &ngsp;<quader-deprecation-mark [format]="p.format" [deprecation]="p.deprecation" />
                 <!-- A model is marked as one, so that the list tells it from an image (R-UI-287). -->
                 &ngsp;<quader-kind-mark [format]="p.format" [kind]="p.kind" />
                 @if (p.description; as d) {

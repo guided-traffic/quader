@@ -257,7 +257,7 @@
           <!-- A deprecated, unlisted or yanked version takes the mark of every list (R-API-085, Q-UI-1300, Q-UI-2016); the upstream's
                other flags their words. -->
           @if (f === 'deprecated' || f === 'unlisted' || f === 'yanked') {
-            <quader-deprecation-mark [deprecation]="f === 'deprecated'" [unlisted]="f === 'unlisted'" [yanked]="f === 'yanked'" />
+            <quader-deprecation-mark [format]="actions.format()" [deprecation]="f === 'deprecated'" [unlisted]="f === 'unlisted'" [yanked]="f === 'yanked'" />
           } @else if (f !== 'commit') {
             <span class="badge">{{ flag(f) }}</span>
           }

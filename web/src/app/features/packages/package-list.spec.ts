@@ -270,6 +270,20 @@ describe('Packages list', () => {
     expect(chipTexts(filtered.root)).toEqual(['State: Deprecated']);
   });
 
+  it("R-COMPOSER-025 a list says each format's word: an abandoned Composer package Abandoned beside a deprecated npm package's Deprecated", async () => {
+    const r = await open({}, (fake) => {
+      const pad = fake.packages.find((p) => p.name === 'left-pad')!;
+      fake.packages = [
+        ...fake.packages.map((p) => (p === pad ? { ...p, deprecation: { scope: 'version' as const } } : p)),
+        { ...pad, id: 'pkg_01JBQ7COMPOSR', format: 'composer', name: 'acme/billing', repositories: ['web/composer-local'], deprecation: { scope: 'package' as const } },
+      ];
+    });
+    const word = (name: string): string | undefined =>
+      [...r.root.querySelectorAll('tbody tr')].find((tr) => text(tr).includes(name))?.querySelector('[data-testid="deprecated-mark"]')?.textContent?.trim();
+    expect(word('acme/billing')).toMatch(/Abandoned$/);
+    expect(word('left-pad')).toMatch(/Deprecated$/);
+  });
+
   it('R-API-086 the list "Used by" leads to asks for the packages that depend on a name; its chip goes with the package type', async () => {
     const r = await open({ format: 'npm', dependsOn: '@team-a/ui' });
     expect(r.fake.listFilters.at(-1)?.dependsOn).toBe('@team-a/ui');

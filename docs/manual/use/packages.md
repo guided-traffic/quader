@@ -88,7 +88,7 @@ repository, the reason and its tab **Upstream**.
 
 ## Deprecated, yanked and unlisted versions
 
-A deprecated version still installs; Quader marks it **Deprecated** in every list, and pointing at the mark shows the publisher's
+A deprecated version still installs; every list marks it **Deprecated** (Composer: **Abandoned**), its tooltip the publisher's
 message. A NuGet version can also be **Unlisted**: hidden from search, installed when asked for exactly. A version of a format that
 yanks is **Yanked**: still found and downloaded, installed only when asked for exactly; the mark and the version's banner show the reason.
 

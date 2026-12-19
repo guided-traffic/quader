@@ -2979,7 +2979,9 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
 - The mark **Deprecated** (a warning badge, the message as its title) and **Unlisted** stand beside the version in the table of
   versions, in the switch of the version's head, in the opened row of a repository's content, beside the package in a repository's
   package list, the product's list **Packages**, the search's hits and suggestions, and on the tab **Upstream** of a remote, where the
-  catalogue's hit and an opened package's version rows carry the upstream's flags.
+  catalogue's hit and an opened package's version rows carry the upstream's flags. The mark says the word of the format's banner, so that
+  a list and a page never disagree: Composer's **Abandoned** (`deprecatedWord` of
+  [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts)), every other format's **Deprecated**.
 - The act ([Q-UI-1301](#q-ui-1301--deprecating-is-an-act-in-the-menu-of-the-versions-head-with-a-small-dialog)): a menu at the end of
   the version's head, for a reader who may deploy the package in a local repository that holds the version: **Deprecate version**
   (npm, NuGet) or **Deprecate collection** (Ansible Galaxy), which opens a small dialog of what the format carries; on a deprecated

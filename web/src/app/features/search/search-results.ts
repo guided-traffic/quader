@@ -203,7 +203,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                        (R-ANS-057) beside the name. -->
                   <span class="name-line">
                     <quader-package-name [format]="row.format" [name]="row.name" [key]="row.key" [link]="packageLink(row)" />
-                    <quader-deprecation-mark [deprecation]="row.deprecation" />
+                    <quader-deprecation-mark [format]="row.format" [deprecation]="row.deprecation" />
                     <quader-signature-badge [state]="row.signature" />
                     <!-- The format after the name, the time under the version: no columns Format and Updated, as in a project's list
                          (the owner's "Paketliste bei 1024 px: Option e"). -->
@@ -363,7 +363,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                   <!-- The collection, with its deprecation in the hit's repository beside its name (R-ANS-060, R-API-085). -->
                   <span class="name-line">
                     <quader-package-name [format]="d.format" [name]="d.package" [link]="docLink(d)" />
-                    <quader-deprecation-mark [deprecation]="d.deprecation" />
+                    <quader-deprecation-mark [format]="d.format" [deprecation]="d.deprecation" />
                   </span>
                   <span class="secondary" translate="no">{{ d.version }}</span>
                 </td>

@@ -21,8 +21,9 @@ export interface UpstreamGoneLike {
  * The one look of a deprecated, a yanked or an unlisted version or package (R-API-085, Q-UI-1300, Q-UI-2016), wherever one is listed or
  * named: the table of a package's versions, the switch in a version's head, a repository's and the product's package lists, the search's
  * hits and suggestions, and the tab Upstream of a remote. **Deprecated** is a warning badge; its title is the publisher's message, plain
- * text. **Yanked** (PEP 592: found and served, installed only when pinned exactly) is a warning badge of its own word, the reason as its
- * title. **Unlisted** (NuGet: hidden from search, still restored by its number) is a plain badge of its own word and never a deprecation.
+ * text; its word is the format's version page's (`deprecatedWord`), so that a list and a page never disagree. **Yanked** (PEP 592: found
+ * and served, installed only when pinned exactly) is a warning badge of its own word, the reason as its title. **Unlisted** (NuGet:
+ * hidden from search, still restored by its number) is a plain badge of its own word and never a deprecation.
  * **No longer upstream** (R-REPO-079, Q-UI-2196) is a plain badge: a remote learned that its upstream no longer offers the version; its
  * title says when, and that the stored copy stays served. Nothing renders for a version that is none of them.
  */
@@ -32,7 +33,7 @@ export interface UpstreamGoneLike {
     @if (deprecated()) {
       <span class="badge warn" data-testid="deprecated-mark" [attr.title]="title()">
         <span class="material-icons" aria-hidden="true">warning</span>
-        <ng-container i18n="@@mark.deprecated">Deprecated</ng-container>
+        {{ deprecatedText() }}
       </span>
     }
     @if (isYanked()) {
@@ -61,6 +62,8 @@ export interface UpstreamGoneLike {
   `,
 })
 export class DeprecationMark {
+  /** The format of the version or package, which decides the deprecation's word (`deprecatedWord`); every place states it. */
+  readonly format = input.required<string | null | undefined>();
   /** The deprecation, `true` when only its existence is known, nothing for none. */
   readonly deprecation = input<DeprecationLike | boolean | null | undefined>(null);
   /** The yank, `true` when only its existence is known, nothing for none. */
@@ -71,6 +74,7 @@ export class DeprecationMark {
   readonly upstreamGone = input<UpstreamGoneLike | null | undefined>(null);
 
   protected readonly deprecated = computed(() => !!this.deprecation());
+  protected readonly deprecatedText = computed(() => deprecatedWord(this.format()));
   /** The message as the badge's title, plain text; none when the publisher gave none. */
   protected readonly title = computed(() => {
     const d = this.deprecation();
@@ -89,6 +93,15 @@ export class DeprecationMark {
     const g = this.upstreamGone();
     return g ? upstreamGoneTitle(g.at) : null;
   });
+}
+
+/**
+ * The word of a deprecation in a list, the one the format's version page says in its banner (R-API-085): Composer's is **Abandoned**
+ * (formats/composer.md R-COMPOSER-012, R-COMPOSER-025), every other format's **Deprecated**. A yank is **Yanked** in every format that has
+ * one, a Go retraction included, on the page as in a list.
+ */
+export function deprecatedWord(format: string | null | undefined): string {
+  return format === 'composer' ? $localize`:@@mark.abandoned:Abandoned` : $localize`:@@mark.deprecated:Deprecated`;
 }
 
 /** The sentence of a version its upstream no longer offers (R-REPO-079): when Quader learned it, and that the stored copy stays served. */

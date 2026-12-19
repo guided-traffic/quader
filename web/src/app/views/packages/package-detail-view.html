@@ -120,7 +120,7 @@
                 @if (v.prerelease) {
                   <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
                 }
-                <quader-deprecation-mark [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" [upstreamGone]="v.upstreamGone" />
+                <quader-deprecation-mark [format]="format()" [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" [upstreamGone]="v.upstreamGone" />
                 @if (stateBadge(v.state); as b) {
                   <span [class]="b.cls">
                     @if (b.cls === 'ok') {

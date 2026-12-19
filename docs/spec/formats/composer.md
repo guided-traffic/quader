@@ -967,7 +967,9 @@ package's banner and its acts in Composer's word, [package-version.ts](../../../
 [deprecation-dialog.ts](../../../web/src/app/features/packages/deprecation-dialog.ts); web unit `composer-archive.spec.ts`,
 `composer-upload-dialog.spec.ts`, the Composer cases of `package-version.spec.ts` and `deprecation-dialog.spec.ts`; renders
 `new-composer-local`, `repository-composer-upload`, `package-version-composer-abandoned`; no render shows a dev version, which a local
-never holds and the renders' remote never fetches. COMPOSER-7: the view data, [view.go](../../../internal/formats/composer/view.go), the README read from the stored
+never holds and the renders' remote never fetches. UI-FOLLOW: the lists' mark in Composer's word, `deprecatedWord` of
+[deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts); web unit `R-COMPOSER-025 …` of `deprecation-mark.spec.ts` and
+`package-list.spec.ts`. COMPOSER-7: the view data, [view.go](../../../internal/formats/composer/view.go), the README read from the stored
 archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go), `ViewReadme` of
 [facts.go](../../../internal/formatdata/composer/facts.go), Q-COMPOSER-45), the search by description and keyword from the version's
 attributes, and a version's page with **Package**, the dependencies, **Provides and replaces**, **Conflicts** and **Suggests**,
@@ -983,7 +985,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   target**. Periods, mirror, delivery rules, advisories' mode and notes stay in the details.
 - **The upload** on a local's or a virtual's page: the archive, the package its `composer.json` names, and a **Version** field only when
   its `composer.json` names none (R-COMPOSER-009, Q-COMPOSER-52).
-- **Abandoned** is Composer's word on the page: the banner **Abandoned.** with the package to use instead, the acts **Mark as abandoned**,
+- **Abandoned** is Composer's word on the page and in every list: the banner **Abandoned.** with the package to use instead, the mark
+  **Abandoned** beside the package in the lists, the search's hits and suggestions and the tab Upstream, the acts **Mark as abandoned**,
   **Change abandonment** and **Undo abandonment**, a dialog that asks the package to use instead and no message (R-COMPOSER-012).
 - **A version's page** shows **Package** (name, version, type, released, published, license, PHP it needs, homepage and support links),
   **Dependencies** grouped as `require` and `require-dev`, each with its constraint, platform packages (`php`, `ext-…`) apart, linked to its

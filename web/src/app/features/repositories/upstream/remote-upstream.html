@@ -304,7 +304,7 @@
                 <span>
                   <span class="hit-name" translate="no">{{ h.name }}</span>
                   <!-- A package the upstream marks deprecated (R-API-085, Q-UI-1300). -->
-                  &ngsp;<quader-deprecation-mark [deprecation]="h.flags.includes('deprecated')" />
+                  &ngsp;<quader-deprecation-mark [format]="format()" [deprecation]="h.flags.includes('deprecated')" />
                   @if (h.description) {
                     <quader-row-description class="secondary" [text]="h.description" [of]="h.name" />
                   }

@@ -64,7 +64,7 @@ import { versionCommandReads } from './version-command';
                 [project]="project()"
                 [namespaceLinks]="namespaceLinks()"
               />
-              <quader-deprecation-mark [deprecation]="row.deprecation" />
+              <quader-deprecation-mark [format]="row.format" [deprecation]="row.deprecation" />
               <quader-kind-mark [format]="row.format" [kind]="row.kind" />
               <quader-signature-badge [state]="row.signature" />
               <quader-format-word [format]="row.format" [label]="formatLabel()(row.format)" />

@@ -411,6 +411,23 @@ test.describe('a text cut with room beside it (R-UI-173)', () => {
     const free = await check(page, chip(50));
     expect(only(free, 'clipped'), describe(free)).toHaveLength(1);
   });
+
+  // A package's suggestion at 390 px: its name cut by 20 px before the deprecation mark, whose host is `display: contents` and so has no
+  // box of its own; the row has 160 px past the name, which the mark holds while it shows a badge.
+  const suggestion = (mark: string): string =>
+    '<div style="display: flex; gap: 8px; inline-size: 300px">' +
+    '<span style="flex: none; inline-size: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">' +
+    '<span style="display: inline-block; inline-size: 160px">acme/http-client</span></span>' +
+    `<span style="display: contents">${mark}</span></div>`;
+
+  test('R-UI-173 a name cut before a mark whose host has no box passes: the badge holds the room; with no badge the room is found', async ({
+    page,
+  }) => {
+    const marked = await check(page, suggestion('<span style="flex: none; inline-size: 152px">Abandoned</span>'));
+    expect(only(marked, 'clipped'), describe(marked)).toEqual([]);
+    const empty = await check(page, suggestion(''));
+    expect(only(empty, 'clipped'), describe(empty)).toHaveLength(1);
+  });
 });
 
 test.describe("a technical token's name fits its column (R-UI-171)", () => {

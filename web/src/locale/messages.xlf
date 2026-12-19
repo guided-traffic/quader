@@ -55172,18 +55172,9 @@
         <source>Disabled</source>
       </segment>
     </unit>
-    <unit id="mark.deprecated">
-      <notes>
-        <note category="location">src/app/features/search/search-field.ts:140</note>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:35,37</note>
-      </notes>
-      <segment>
-        <source>Deprecated</source>
-      </segment>
-    </unit>
     <unit id="search.files.similar">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:142</note>
+        <note category="location">src/app/features/search/search-field.ts:141</note>
         <note category="location">src/app/features/search/search-files.ts:323</note>
       </notes>
       <segment>
@@ -55192,7 +55183,7 @@
     </unit>
     <unit id="search.placeholder-slash">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:149</note>
+        <note category="location">src/app/features/search/search-field.ts:148</note>
       </notes>
       <segment>
         <source>Search or go to… (/)</source>
@@ -55200,7 +55191,7 @@
     </unit>
     <unit id="search.placeholder">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:150</note>
+        <note category="location">src/app/features/search/search-field.ts:149</note>
       </notes>
       <segment>
         <source>Search or go to…</source>
@@ -55208,7 +55199,7 @@
     </unit>
     <unit id="search.filter.all">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:162</note>
+        <note category="location">src/app/features/search/search-field.ts:161</note>
       </notes>
       <segment>
         <source>All</source>
@@ -55216,7 +55207,7 @@
     </unit>
     <unit id="search.filter.button">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:181</note>
+        <note category="location">src/app/features/search/search-field.ts:180</note>
       </notes>
       <segment>
         <source>Filter: <ph id="0" equiv="kind" disp="this.filterLabel()"/></source>
@@ -55224,7 +55215,7 @@
     </unit>
     <unit id="search.filter.remove">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:182</note>
+        <note category="location">src/app/features/search/search-field.ts:181</note>
       </notes>
       <segment>
         <source>Remove the filter <ph id="0" equiv="kind" disp="this.filterLabel()"/></source>
@@ -55232,7 +55223,7 @@
     </unit>
     <unit id="search.all-projects">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:224</note>
+        <note category="location">src/app/features/search/search-field.ts:223</note>
       </notes>
       <segment>
         <source>View all my projects</source>
@@ -55240,8 +55231,8 @@
     </unit>
     <unit id="search.limited">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:287</note>
-        <note category="location">src/app/features/search/search-field.ts:528</note>
+        <note category="location">src/app/features/search/search-field.ts:286</note>
+        <note category="location">src/app/features/search/search-field.ts:527</note>
       </notes>
       <segment>
         <source>Too many searches. Suggestions return in <ph id="0" equiv="seconds" disp="f.seconds"/> s.</source>
@@ -55249,8 +55240,8 @@
     </unit>
     <unit id="search.error">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:288</note>
-        <note category="location">src/app/features/search/search-field.ts:532</note>
+        <note category="location">src/app/features/search/search-field.ts:287</note>
+        <note category="location">src/app/features/search/search-field.ts:531</note>
       </notes>
       <segment>
         <source>Suggestions are not available.</source>
@@ -55258,7 +55249,7 @@
     </unit>
     <unit id="search.searching">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:289</note>
+        <note category="location">src/app/features/search/search-field.ts:288</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -55266,7 +55257,7 @@
     </unit>
     <unit id="search.no-match">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:292</note>
+        <note category="location">src/app/features/search/search-field.ts:291</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”. Press Enter to search everything.</source>
@@ -55274,7 +55265,7 @@
     </unit>
     <unit id="search.announce-none">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:548</note>
+        <note category="location">src/app/features/search/search-field.ts:547</note>
       </notes>
       <segment>
         <source>No suggestions.</source>
@@ -55282,7 +55273,7 @@
     </unit>
     <unit id="search.announce-one">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:550</note>
+        <note category="location">src/app/features/search/search-field.ts:549</note>
       </notes>
       <segment>
         <source>1 suggestion.</source>
@@ -55290,7 +55281,7 @@
     </unit>
     <unit id="search.announce-many">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:551</note>
+        <note category="location">src/app/features/search/search-field.ts:550</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> suggestions.</source>
@@ -55298,7 +55289,7 @@
     </unit>
     <unit id="search.choose-user">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:596</note>
+        <note category="location">src/app/features/search/search-field.ts:595</note>
       </notes>
       <segment>
         <source>Choose a user from the list.</source>
@@ -55306,7 +55297,7 @@
     </unit>
     <unit id="search.choose-group">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:597</note>
+        <note category="location">src/app/features/search/search-field.ts:596</note>
       </notes>
       <segment>
         <source>Choose a group from the list.</source>
@@ -86041,7 +86032,7 @@
     </unit>
     <unit id="mark.yanked">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:41,42</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:42,43</note>
       </notes>
       <segment>
         <source>Yanked</source>
@@ -86049,7 +86040,7 @@
     </unit>
     <unit id="mark.unlisted">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:47,48</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:48,49</note>
       </notes>
       <segment>
         <source>Unlisted</source>
@@ -86057,7 +86048,7 @@
     </unit>
     <unit id="mark.upstream-gone">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:53,55</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:54,56</note>
       </notes>
       <segment>
         <source>No longer upstream</source>
@@ -86065,7 +86056,7 @@
     </unit>
     <unit id="mark.yanked-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:85</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:89</note>
       </notes>
       <segment>
         <source>Installed only when a project asks for exactly this version.</source>
@@ -86073,15 +86064,31 @@
     </unit>
     <unit id="mark.unlisted-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:86</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:90</note>
       </notes>
       <segment>
         <source>Hidden from search; still downloaded when a project asks for exactly this version.</source>
       </segment>
     </unit>
+    <unit id="mark.abandoned">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:104</note>
+      </notes>
+      <segment>
+        <source>Abandoned</source>
+      </segment>
+    </unit>
+    <unit id="mark.deprecated">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:104</note>
+      </notes>
+      <segment>
+        <source>Deprecated</source>
+      </segment>
+    </unit>
     <unit id="mark.upstream-gone-title">
       <notes>
-        <note category="location">src/app/shared/ui/deprecation-mark.ts:97</note>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:110</note>
       </notes>
       <segment>
         <source>Quader noticed on <ph id="0" equiv="date" disp="date"/> that the upstream no longer offers this version; it keeps serving its stored copy.</source>

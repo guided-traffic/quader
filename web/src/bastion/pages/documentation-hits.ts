@@ -53,7 +53,7 @@ const MIN_TEXT = 2;
               <td class="wrap-name">
                 <span class="name-line">
                   <quader-package-name [format]="d.format" [name]="d.package" [link]="link(d)" [namespaceLinks]="false" />
-                  <quader-deprecation-mark [deprecation]="d.deprecation" />
+                  <quader-deprecation-mark [format]="d.format" [deprecation]="d.deprecation" />
                 </span>
                 <span class="secondary" translate="no">{{ d.version }}</span>
               </td>

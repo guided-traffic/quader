@@ -128,7 +128,7 @@ import {
 } from './assistant-fills';
 import { assistantSavesIssuer, assistantSavesServiceAccount } from './assistant-saves';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
-import { deprecatedCollection, deprecationActs } from './deprecations';
+import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { fileMove, folderCopy, imageCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
@@ -5944,6 +5944,11 @@ export const screens: readonly Screen[] = [
     states: overlays('install', 'switch', 'acts', 'dialog'),
   },
   { id: 'deprecation-packages', path: `${P}/packages?deprecated=true`, kinds: ['plain'], de: true },
+  // The mark in the format's word (R-API-085, R-COMPOSER-025): the abandoned Composer package beside the other project's deprecated
+  // packages, a search hit of it with the top bar's suggestion, and the deprecated npm package's hit.
+  { id: 'deprecation-packages-composer', path: `${O}/packages?deprecated=true`, kinds: ['plain'], de: true },
+  { id: 'deprecation-search-composer', path: `/ui/search?q=${encodeURIComponent(composerAbandoned.name)}&kind=package`, kinds: ['plain'], walk: abandonedSuggestion, de: true },
+  { id: 'deprecation-search-npm', path: `/ui/search?q=${encodeURIComponent(deprecatedNpm.name)}&kind=package`, kinds: ['plain'], walk: deprecatedHit, de: true },
   // The assistant fills a dialog by its map and a settings page by its own hook, opening the dialog and the sections (R-AGENT-011, R-AGENT-014).
   { id: 'assistant-fill-deprecation', path: ver(O, nugetPackage, nugetPackage.versions[0]), kinds: ['power'], de: true, walk: assistantFillsDialog },
   { id: 'assistant-fill-settings', path: `${P}/repositories/assets/settings`, kinds: ['power'], de: true, walk: assistantFillsSettings },

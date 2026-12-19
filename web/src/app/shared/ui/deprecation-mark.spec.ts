@@ -1,14 +1,15 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike } from './deprecation-mark';
+import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike, deprecatedWord } from './deprecation-mark';
 
 @Component({
   imports: [DeprecationMark],
   template: `<p>
-    <quader-deprecation-mark [deprecation]="deprecation()" [yanked]="yanked()" [unlisted]="unlisted()" [upstreamGone]="upstreamGone()" />
+    <quader-deprecation-mark [format]="format()" [deprecation]="deprecation()" [yanked]="yanked()" [unlisted]="unlisted()" [upstreamGone]="upstreamGone()" />
   </p>`,
 })
 class Host {
+  readonly format = signal('npm');
   readonly deprecation = signal<DeprecationLike | boolean | null>(null);
   readonly yanked = signal<YankLike | boolean | null>(null);
   readonly unlisted = signal(false);
@@ -21,8 +22,10 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     unlisted = false,
     yanked: YankLike | boolean | null = null,
     upstreamGone: UpstreamGoneLike | null = null,
+    format = 'npm',
   ): HTMLElement {
     const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.format.set(format);
     fixture.componentInstance.deprecation.set(deprecation);
     fixture.componentInstance.yanked.set(yanked);
     fixture.componentInstance.unlisted.set(unlisted);
@@ -38,6 +41,19 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     expect(badge.textContent?.trim()).toContain('Deprecated');
     expect(badge.getAttribute('title')).toBe('Use <b>2.0</b> instead');
     expect(root.querySelector('b')).toBeNull();
+  });
+
+  it("R-COMPOSER-025 a Composer package's deprecation says Abandoned, the word of its page; every other format's says Deprecated", () => {
+    const badge = render({ scope: 'package' }, false, null, null, 'composer').querySelector('[data-testid="deprecated-mark"]')!;
+    expect(badge.textContent).toContain('Abandoned');
+    expect(badge.textContent).not.toContain('Deprecated');
+    expect(badge.classList).toContain('warn');
+    // The word of the version page's banner of each format that deprecates (R-API-085): only Composer has a word of its own.
+    expect(['npm', 'nuget', 'ansible', 'helm', 'go', 'composer', '', null].map(deprecatedWord)).toEqual([
+      'Deprecated', 'Deprecated', 'Deprecated', 'Deprecated', 'Deprecated', 'Abandoned', 'Deprecated', 'Deprecated',
+    ]);
+    // A yank keeps its one word in every format, as the page's banner does.
+    expect(render(null, false, true, null, 'cargo').querySelector('[data-testid="yanked-mark"]')?.textContent).toContain('Yanked');
   });
 
   it('R-API-085 a list that knows only that there is one marks it without a title; nothing for none', () => {

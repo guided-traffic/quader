@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { collection, expectStatus, lit, longNamePackage, mainProject, nugetPackage, otherProject, patient, psql } from './seed';
+import { ui } from '../texts';
+import { composerAbandoned } from './composer';
+import { locale } from './paths';
 import { versionHead } from './version-heads';
 
 /*
@@ -86,4 +89,24 @@ export async function* deprecationActs(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.quader-dialog')).toBeVisible();
   yield 'dialog';
   await page.keyboard.press('Escape');
+}
+
+/** A search's hits of the abandoned Composer package, then the top bar's suggestion of it, each with the mark in Composer's word. */
+export async function* abandonedSuggestion(page: Page): AsyncGenerator<string> {
+  const word = ui('mark.abandoned', locale);
+  await expect(page.locator('main tbody tr [data-testid="deprecated-mark"]').first()).toContainText(word);
+  yield '';
+  const narrow = (page.viewportSize()?.width ?? 1440) < 576;
+  if (narrow) await page.getByRole('button', { name: ui('search.label', locale), exact: true }).click();
+  else await page.locator('#global-search').click();
+  await page.locator('#global-search').fill(composerAbandoned.name);
+  await expect(page.locator('#search-suggestions [role=option]', { hasText: composerAbandoned.name })).toContainText(word);
+  yield 'suggestion';
+  await page.keyboard.press('Escape');
+}
+
+/** A search's hit of the deprecated npm package, with the mark in the word of every format but Composer; no other tab. */
+export async function* deprecatedHit(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main tbody tr [data-testid="deprecated-mark"]').first()).toContainText(ui('mark.deprecated', locale));
+  yield '';
 }

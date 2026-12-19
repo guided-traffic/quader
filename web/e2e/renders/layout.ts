@@ -1241,7 +1241,10 @@ export function layoutFindings(): LayoutFinding[] {
     const row = el.parentElement ? getComputedStyle(el.parentElement) : null;
     const gap = row && /flex|grid/.test(row.display) ? parseFloat(row.columnGap) || 0 : 0;
     for (let next = el.nextElementSibling; next; next = next.nextElementSibling) {
-      const r = next.getBoundingClientRect();
+      // A host of `display: contents` (the deprecation mark beside a suggestion's name) has no box: its first child's is on the line.
+      const boxed = getComputedStyle(next).display === 'contents' ? next.firstElementChild : next;
+      if (!boxed) continue;
+      const r = boxed.getBoundingClientRect();
       if (r.width > 0 && r.top < own.bottom && r.bottom > own.top && r.left >= own.right - 1) {
         right = Math.min(right, r.left - gap);
         break;

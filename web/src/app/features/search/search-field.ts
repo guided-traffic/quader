@@ -28,7 +28,7 @@ import { ProjectContext } from '../../core/project-context';
 import { SessionStore } from '../../core/session-store';
 import { systemBadge } from '../../core/upstream-project';
 import { FormatIconView } from '../../shared/format-icon';
-import { DeprecationMark } from '../../shared/ui/deprecation-mark';
+import { DeprecationMark, deprecatedWord } from '../../shared/ui/deprecation-mark';
 import { ActiveOption, heldEnter, optionDomId } from '../../shared/ui/active-option';
 import { QuaderAvatar } from '../../shared/ui/avatar';
 import { Segment, highlight } from './highlight';
@@ -137,7 +137,6 @@ export class SearchField {
   protected readonly disabledText = $localize`:@@search.user-disabled:Disabled`;
   /** The mark of a system repository of upstream (R-UI-193, Q-UI-902). */
   protected readonly systemText = systemBadge();
-  protected readonly deprecatedText = $localize`:@@mark.deprecated:Deprecated`;
   /** The mark of a file found by a similar spelling (Q-API-500), as the results page's tab Files says it. */
   protected readonly similarText = $localize`:@@search.files.similar:Similar name`;
   protected readonly anonymous = computed(() => !this.session.authenticated());
@@ -343,7 +342,7 @@ export class SearchField {
     if (entry.secondary) name += ` · ${entry.secondary}`;
     if (entry.disabled) name += `, ${this.disabledText}`;
     if (entry.system) name += `, ${this.systemText}`;
-    if (entry.deprecated) name += `, ${this.deprecatedText}`;
+    if (entry.deprecated) name += `, ${deprecatedWord(entry.format)}`;
     if (entry.similar) name += `, ${this.similarText}`;
     if (entry.area === 'admin') name += `, ${this.adminText}`;
     if (entry.href) name += ` ${this.newTabText}`;
