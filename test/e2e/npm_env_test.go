@@ -493,9 +493,10 @@ func (c *npmClient) exec(dir string, extraEnv []string, argv ...string) npmRun {
 }
 
 // execPTY runs argv under a pseudo-terminal in the pod (util-linux script), as a person at a prompt would: the
-// clients ask for a user name and a password only when stdin is a terminal. The answers are typed ahead, each after a
-// pause, and stdin stays open until the client ends; its 2-minute context ends a client that does not (typeahead.Run).
-func (c *npmClient) execPTY(dir string, answers []string, argv ...string) npmRun {
+// clients ask for a user name and a password only when stdin is a terminal. Each answer is typed once its prompt shows,
+// and stdin stays open until the client ends; its 2-minute context ends a client that does not (typeahead.Run). The
+// output ends with the transcript of what was typed when, without the answers.
+func (c *npmClient) execPTY(dir string, answers []typeahead.Answer, argv ...string) npmRun {
 	c.t.Helper()
 	pod := npmClientPod(c.t, c.pod)
 	args := []string{"--context", cfg.kubeContext, "-n", cfg.namespace, "exec", "-i", pod, "--", "env", "-C", dir}
@@ -507,8 +508,8 @@ func (c *npmClient) execPTY(dir string, answers []string, argv ...string) npmRun
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	start := time.Now()
-	err := typeahead.Run(cmd, answers, 1500*time.Millisecond, 1200*time.Millisecond)
-	r := npmRun{Out: ansiEscape.ReplaceAllString(out.String(), ""), Dur: time.Since(start)}
+	typed, err := typeahead.Run(cmd, answers)
+	r := npmRun{Out: ansiEscape.ReplaceAllString(out.String(), "") + "\n" + typeahead.Transcript(answers, typed), Dur: time.Since(start)}
 	var ee *exec.ExitError
 	switch {
 	case err == nil:

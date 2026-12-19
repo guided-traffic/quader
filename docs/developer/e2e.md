@@ -1533,11 +1533,13 @@ The registry is `npm-all` when the build serves the virtual class and `npm-local
 | `yarn4-switch-registry` (R-NPM-042) | n/a | n/a | install through `npm-all`, point `npmRegistryServer` at `npm-remote`, `yarn install --immutable` | n/a |
 | `pnpm-workspace` (R-NPM-040) | n/a | 3 internal and 300 corpus packages: install, install `--frozen-lockfile`, delete `node_modules`, install again | n/a | n/a |
 
-The logins ask for a user name and a password only at a terminal; `npmClient.execPTY` runs them under `script` with typed answers
-([typeahead](../../test/e2e/typeahead/typeahead.go), without the build tag, checked by `go test ./test/e2e/typeahead/`): stdin stays
-open until the client ends, and the 2-minute context ends one that does not. The status a
-client reports depends on whether it sends its credential to the login endpoint: npm does and gets the 501 of the `POST` and the 404 of the `PUT`;
-pnpm, Yarn 4 and Yarn 1 log in anonymously and, at a repository that requires authentication, get the 401 of the authentication gate first.
+The logins ask for a user name and a password only at a terminal; `npmClient.execPTY` runs them under `script` and types each answer
+once the client has printed its prompt (`Username:`, `Password:` for npm 10 to 12, pnpm 10 and Yarn 4;
+[typeahead](../../test/e2e/typeahead/typeahead.go), without the build tag, checked by `go test ./test/e2e/typeahead/`). An answer
+typed before its prompt is lost: npm's prompt (Node's readline) reads everything typed so far at the first prompt, keeps one line and drops the
+rest, so a client that started slowly waited at `Password:` until its context ended (run 50418944804, during the Valkey flushes,
+and the request never reached the edge). Stdin stays open until the client ends, the 2-minute context ends one that does not, and
+the output ends with the transcript of which prompt was answered when, never with an answer.
 
 ### Repositories of a test
 

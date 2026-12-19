@@ -27,6 +27,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm"
+	"github.com/guided-traffic/quader/test/e2e/typeahead"
 	"github.com/guided-traffic/quader/test/npmstub"
 	"github.com/guided-traffic/quader/test/npmstub/corpus"
 )
@@ -521,7 +522,8 @@ func scenarioUnpublish(t *testing.T, c *npmClient) {
 
 // scenarioLogin (R-NPM-021, R-AUTH-035): every client's own login command takes a token as password and stores it: npm's
 // legacy login (pnpm 10 hands its login to npm, flags and all) and Yarn 4's npm login, under a pseudo-terminal with typed answers
-// because the clients ask for the user name and the password only at a terminal. A password that is no token stays an immediate
+// because the clients ask for the user name and the password only at a terminal; each answer is typed at its prompt, which both
+// clients print as "Username:" and "Password:". A password that is no token stays an immediate
 // refusal. npm's web login, whose approval happens in a browser, is shown by the protocol test of test/integration/login
 // (R-AUTH-034): it differs from the legacy login only in what the server does, which is tested once at the cheaper tier.
 //
@@ -551,11 +553,14 @@ func scenarioLogin(t *testing.T, c *npmClient) {
 		t.Skipf("%s runs anonymously: it holds no token to log in with", c.row)
 	}
 	what := strings.Join(argv, " ")
-	ok := c.execPTY(dir, []string{"someone", c.token, "someone@example.com"}, argv...)
+	answers := func(password string) []typeahead.Answer {
+		return []typeahead.Answer{{Prompt: "Username:", Text: "someone"}, {Prompt: "Password:", Text: password}}
+	}
+	ok := c.execPTY(dir, answers(c.token), argv...)
 	if ok.Code != 0 {
 		t.Fatalf("%s with an access token as password failed:\n%s", what, tailLines(ok.Out, 20))
 	}
-	bad := c.execPTY(dir, []string{"someone", "not-a-token", "someone@example.com"}, argv...)
+	bad := c.execPTY(dir, answers("not-a-token"), argv...)
 	if bad.Code == 0 {
 		t.Fatalf("%s with a password that is no token succeeded:\n%s", what, tailLines(bad.Out, 20))
 	}
