@@ -312,7 +312,11 @@ load of 25 to 45 on 20 cores, so the times are rough):
 | 8, the pipeline's count until then | killed at an 8 GiB limit; the pod's 10 GiB lost the runner of run 50418944804 | – |
 
 So a unit-test run costs 2.25 GiB and 1.5 GiB a worker: 3 workers in a 10 GiB pod, the cores less one (19) on the development
-machine. The dialog states cost 3 GiB and 0.25 GiB a page of their one Chromium, at most 8 pages (as fast as 12). Both costs are
+machine. The lander's gate ([gate.sh](../../hack/lander/gate.sh)) runs the unit tests with `WEB_TEST_MEMORY=10Gi`, the pipeline's 3
+workers, about 80 s against 20 s with 19: which files share a worker decides whether a test that changes a module's fixture fails a later
+file, and on 2026-12-19 a Composer test that renamed the shared Ansible collection was green with 19 workers and red with the pipeline's 3
+(a fixture now adds a copy of its package). The dialog states cost 3 GiB and 0.25 GiB a page of their one Chromium, at most 8 pages (as
+fast as 12). Both costs are
 written in `test-workers.mjs`; `TestEveryJobThatRunsVitestStatesItsMemory`
 ([vitestmemory_test.go](../../internal/tools/ciworkflows/vitestmemory_test.go), milliseconds) fails on a self-hosted job that starts
 Vitest without `WEB_TEST_MEMORY` and on a workflow that sets `VITEST_MAX_WORKERS`.

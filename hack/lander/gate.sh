@@ -50,7 +50,9 @@ check cyclo make cyclo
 check versions-check make versions-check
 check coverage-check go run ./internal/tools/coverage -check
 check coverage-links go run ./internal/tools/coverage -links
-check web-test make web-test
+# The pipeline's 3 workers (its 10 GiB), not the machine's 19: the spec files of a worker share its modules (isolate: false), so a test
+# that changes a shared fixture fails a later file only where the same files meet in one worker (chain 35, 2026-12-19).
+check web-test env WEB_TEST_MEMORY=10Gi make web-test
 check web-lint make web-lint
 check web-i18n-check make web-i18n-check
 check ui-layout-test make ui-layout-test

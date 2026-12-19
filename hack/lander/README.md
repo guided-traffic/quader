@@ -24,7 +24,7 @@ STOP=1 make lander-gate IT=...         # stop at the first failed check
 |---|---|---|
 | 1 | `make build`, `make web-ci`, `make generate-check`, `make lint`, `make cyclo`, `make versions-check` | the pinned tools ([workstation.md](../../docs/developer/workstation.md)) |
 | 2 | `go run ./internal/tools/coverage -check` and `-links` | nothing |
-| 3 | `make web-test`, `make web-lint`, `make web-i18n-check`, `make ui-layout-test`, `make ui-states` | Playwright's browsers |
+| 3 | `make web-test` (with the pipeline's `WEB_TEST_MEMORY=10Gi`, so 3 workers as in CI), `make web-lint`, `make web-i18n-check`, `make ui-layout-test`, `make ui-states` | Playwright's browsers |
 | 4 | `make test` (race detector, coverage), `make chart-test` | promtool (fetched by make) |
 | 5 | `test/integration/run.sh $IT` when `IT` is set | a running integration stack of the main checkout |
 | 6 | `node web/scripts/render-selection.mjs` when `GREP` is empty: the screens and docs shots the change from `origin/main` shows, a line per reason in the gate's output and in `.out/lander/selection/selection.txt` | `web/node_modules` (check 1) |
