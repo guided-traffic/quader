@@ -70,6 +70,9 @@ was checked when Quader took it. openSUSE's own file holds an expired copy of it
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** runs the test that offers the key, **Enter the keys yourself** opens the field.
 
+A first lookup you type on the tab **Upstream** reads the preset's folder (Rocky's `10/BaseOS/x86_64/os`) or the address; a client
+reads other folders.
+
 **Upload package** on a local repository's page asks for the file and the folder, offers the repository's folders and refuses a folder
 above the depth before anything is sent. **Indexes** in the settings lists every folder with the state of its index.
 

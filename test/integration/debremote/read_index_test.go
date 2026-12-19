@@ -20,11 +20,33 @@ import (
 // the Description-md5 the record names (quader-tools of the stub's testing suite, as Debian's archive does). Names only finds neither,
 // and a level the format reads no index of answers 422. The suite lists the components its release names, unread until the read, and
 // after it the one the mirror did not read still unread (Q-CUR-272), so the catalogue's cache kept no page that named an unread level.
-// Integration tier, about 2 s, the stub's testing suite (a few KB, its translation 0.2 KB).
-func TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable(t *testing.T) {
+// A lookup before the read asks the upstream nothing and answers 404 catalogue_not_indexed with the suite a first read takes, the first
+// of deb.mirror.suites (R-CUR-007, Q-CUR-297, Q-CUR-298); after the read the lookup finds the package from the parsed rows, again without
+// a request to the upstream. Integration tier, about 2 s, the stub's testing suite (a few KB, its translation 0.2 KB).
+func TestR_DEB_036_R_CUR_007_ReadTheIndexMakesTheLongDescriptionsSearchableAndALookupFindsThePackage(t *testing.T) {
 	e := newEnv(t)
-	repo := e.fresh(true)
+	repo := "deb-first"
+	if st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
+		"key": repo, "class": "remote", "format": "deb", "remote": map[string]any{"url": e.srv.URL + "/debian/"},
+		"deb": map[string]any{"upstreamKeys": e.keyA, "mirror": map[string]any{"suites": []string{"testing"}}},
+	}); st != http.StatusCreated {
+		t.Fatalf("create %s: %d %s", repo, st, raw)
+	}
 	base := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + repo
+	lookup := func() testenv.Answer {
+		t.Helper()
+		before := e.stub.Counts().Total()
+		a := e.st.Do(e.r, http.MethodGet, base+"/upstream/package?name=quader-hello", e.admin, nil)
+		if n := e.stub.Counts().Total() - before; n != 0 {
+			t.Errorf("the lookup sent %d requests to the upstream, want none: it answers from the indexes Quader read", n)
+		}
+		return a
+	}
+	if a := lookup(); a.Status != http.StatusNotFound {
+		t.Fatalf("the lookup before the read: %d %s, want 404", a.Status, a.Body)
+	} else if p := a.JSON(t); p["code"] != "catalogue_not_indexed" || p["indexesRead"] != false || p["index"] != "testing" {
+		t.Fatalf("the lookup before the read: %s, want catalogue_not_indexed, indexesRead false and the index testing", a.Body)
+	}
 	found := func(name, q string, namesOnly bool) bool {
 		t.Helper()
 		u := base + "/upstream/search?q=" + url.QueryEscape(q)
@@ -105,5 +127,10 @@ func TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable(t *testing.T) 
 		if found(w.name, w.word, true) {
 			t.Errorf("names only finds %s by %q, a word of its long description", w.name, w.word)
 		}
+	}
+	if a := lookup(); a.Status != http.StatusOK {
+		t.Errorf("the lookup after the read: %d %s, want the package", a.Status, a.Body)
+	} else if vs, _ := a.JSON(t)["versions"].([]any); len(vs) == 0 {
+		t.Errorf("the lookup after the read lists no version: %s", a.Body)
 	}
 }

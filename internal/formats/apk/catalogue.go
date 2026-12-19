@@ -161,7 +161,12 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 			return discover.PackageInfo{}, err
 		}
 		names, err := st.RemoteNames(ctx, repoID, SettingsOf(u.Settings()).MirrorDirectories, "", 1)
-		return discover.PackageInfo{Indexed: true, IndexesRead: len(names) > 0}, err
+		info := discover.PackageInfo{Indexed: true, IndexesRead: len(names) > 0}
+		if !info.IndexesRead {
+			// None is read: the lookup names the directory a first read takes (Q-CUR-297).
+			info.FirstIndex = firstIndex(u)
+		}
+		return info, err
 	}
 	var versions []discover.VersionFacts
 	for i, e := range es {

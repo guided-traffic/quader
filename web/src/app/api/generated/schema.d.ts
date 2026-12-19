@@ -12796,7 +12796,12 @@ export interface paths {
          *     the field `/name` for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found`
          *     when the upstream does not have a well-formed name; `404 catalogue_not_indexed` with `indexesRead` where the format answers
          *     from the indexes Quader has read of an upstream that looks no name up (Debian, RPM, apk) and none of them lists it (Q-CUR-287).
-         *     Needs `read`; a local or virtual repository answers `400 not_applicable`.
+         *     While Quader has read no index of the upstream, the answer's `index` names the level a first read of the index takes (Q-CUR-297,
+         *     Q-CUR-298): Debian's first suite, an RPM repository's root (`.` the top of the tree), an apk directory of an architecture; it is
+         *     absent where the format knows no level of that upstream. The lookup itself reads nothing: a read is a `POST …/downloads` with
+         *     the level `index` and that `section`, which the screen sends for a caller who may populate the repository when the person asked
+         *     the lookup, and offers as a button when it was opened from an address. Needs `read`;
+         *     a local or virtual repository answers `400 not_applicable`.
          */
         get: operations["getUpstreamPackage"];
         put?: never;
@@ -29382,10 +29387,11 @@ export interface components {
          *     `includePrereleases`, then `maxVersions` and `maxBytes`.
          *
          *     `index` with `section` reads the upstream's index of that level of the catalogue (Read the index, formats/debian.md
-         *     R-DEB-036, Q-CUR-270): one row whose `name` is the level, charged to the caller and allowed to whoever may populate the
-         *     repository; it takes no other member. Only a format whose catalogue searches the indexes it parsed offers it (Debian); any
-         *     other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`. Preview answers `422`
-         *     at `/level` for it.
+         *     R-DEB-036, Q-CUR-270, Q-CUR-297): one row whose `name` is the level, charged to the caller and allowed to whoever may populate
+         *     the repository; it takes no other member. Only a format whose catalogue searches the indexes it read offers it: Debian (a suite,
+         *     its component or an architecture of it), RPM (a repository's root, `.` the top of the tree) and apk (a directory of an
+         *     architecture); any other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`.
+         *     Preview answers `422` at `/level` for it.
          */
         RemoteDownloadRequest: {
             /** @enum {string} */

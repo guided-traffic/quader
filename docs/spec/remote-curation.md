@@ -605,6 +605,7 @@ Priority: **P1** · Covers: ART-044
       Readme                  *Readme // a README the lookup read anyway (npm), handed to the README call
       Indexed                 bool    // answered from the indexes Quader read, as the upstream looks no name up (Q-CUR-287)
       IndexesRead             bool    // with Indexed: Quader holds an index of the upstream at all
+      FirstIndex              []string // with Indexed and not IndexesRead: the level a first read of the index takes (Q-CUR-297)
   }
   var ErrDocumentRefused error // a document the upstream refused with 401 or 403 (a gated model's refs, Q-CUR-294)
 
@@ -636,6 +637,8 @@ Priority: **P1** · Covers: ART-044
     P -- found --> K["the package; the version<br/>asked filters (Q-CUR-288)"]
     P -- "not found" --> N["404 catalogue_not_found"]
     P -- "not in the indexes read" --> I["404 catalogue_not_indexed<br/>(Q-CUR-287)"]
+    I -- "none read: index names the level" --> F["the person's lookup reads that index,<br/>one from an address offers it:<br/>a queue row (Q-CUR-297)"]
+    F -- done --> P
   ```
 
   | What failed | The rule | Decision |
@@ -643,7 +646,7 @@ Priority: **P1** · Covers: ART-044
   | A copied install command, a provider page's address, a build file's line, `name@version` | the format reads the name it holds, and the version it names, before the guard and before any request | [Q-CUR-286](#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds) |
   | The version in the text was dropped | the first page shows the versions it matches, as a filter typed in the field | [Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page) |
   | A name in another case (`React`, `Prometheus`, `qwen/qwen2.5-0.5b-instruct`) | the package of the case the ecosystem gives names in, and the upstream's own spelling | [Q-CUR-295](#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) |
-  | Debian, RPM and apk said "no package named" for every package before a client read an index | `404 catalogue_not_indexed`, which says whether an index was read | [Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read) |
+  | Debian, RPM and apk said "no package named" for every package before a client read an index | `404 catalogue_not_indexed`, which says whether an index was read and, while none is, the level whose index a first read takes; a lookup the person asks with the tab's field reads it at once for whoever may fill the repository, one opened from an address offers it as a button, and the screen asks the lookup again | [Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read), [Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs), [Q-CUR-298](#q-cur-298--a-first-read-takes-the-level-the-remote-names-first) |
   | A format read only what a client had stored (Helm), a reader refused a valid answer (the Gradle Plugin Portal), a gated model's refs answered `401` (Hugging Face) | the format reads the upstream's answer itself | [Q-CUR-289](#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read) and [Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed), [Q-CUR-290](#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii), [Q-CUR-294](#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) |
   | A name the ecosystem completes (a Go package's path, a provider type without a namespace, a Galaxy role) | the format completes it as its client does | [Q-CUR-291](#q-cur-291--a-go-packages-path-finds-its-module), [Q-CUR-292](#q-cur-292--a-terraform-provider-type-alone-is-hashicorps), [Q-CUR-293](#q-cur-293--a-galaxy-role-is-found-by-its-name) |
 
@@ -686,17 +689,29 @@ Acceptance criteria:
   such a page and drops `Unknown` from a page that lists something (`TestR_CUR_007_AnUnknownLevelIsKeptAndAPageWithEntriesIsKnown`).
 - Unit (a first lookup, milliseconds, documents of bytes to a few kilobytes, the npm and Gradle documents captured from the real
   upstreams on 2026-12-18): a name no index lists answers `catalogue_not_indexed` with `indexesRead`
-  (`TestR_CUR_007_ANameNoIndexListsIsNotCalledAbsentFromTheUpstream` in `internal/remotecuration/catalogue`; per format, with indexes
-  `TestR_CUR_007_ADebianLookupOfANameNoIndexListsSaysItAnswersFromTheIndexes`, without
-  `TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo`, `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo`; kit check 22 holds
-  `Indexed` and `IndexesRead` together once the case's package was found); npm's case
+  (`TestR_CUR_007_ANameNoIndexListsIsNotCalledAbsentFromTheUpstream` in `internal/remotecuration/catalogue`, which also holds the
+  answer's `index` while none is read and that no such miss is kept, so the lookup after a read finds the package; per format, with
+  indexes `TestR_CUR_007_ADebianLookupOfANameNoIndexListsSaysItAnswersFromTheIndexes`, without and with the level a first read takes
+  `TestR_CUR_007_ADebianLookupBeforeAnyIndexIsReadNamesTheSuiteAFirstReadTakes`,
+  `TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo`, `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo`; the levels an RPM and
+  an apk read of the index takes, `TestR_CUR_007_AReadOfAnRPMIndexNamesOneRoot`, `TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory`;
+  kit check 22 holds `Indexed` and `IndexesRead` together once the case's package was found, and no `FirstIndex` then); npm's case
   (`TestR_CUR_007_AnNpmLookupOfANameInUpperCaseFindsTheLowerCasePackage`); Helm's chart on a fresh remote
   (`TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex`, `TestR_CUR_008_AHelmRemoteThatStoresNoIndexKeepsTheUpstreamsIndex`); the
   Gradle Plugin Portal's document (`TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead`); Go's package path
   (`TestR_CUR_007_AGoLookupOfAPackagesPathFindsItsModule`); a Galaxy role (`TestR_CUR_007_ALookupOfARolesNameFindsTheRole`); a gated
   model (`TestR_CUR_007_AGatedModelIsLookedUpWithItsHeadCommit`).
-- Web unit (`remote-upstream.spec.ts`, one case, about 0.2 s): the sentence of a name no index lists, for Debian with Read the index and
-  for RPM.
+- Web unit (`remote-upstream.spec.ts`, three cases, about 4 s): the sentence of a name no index lists, for Debian with Read the index and
+  for RPM; a first lookup asked with the field that names a level starts its read once, shows what loads and finds the package when the
+  row is done; one opened from an address starts nothing and offers the read, a read of that level already queued is followed without a
+  toast, a failed one says why beside the lookup and is offered again, and a reader is offered none.
+- Integration (`test/integration/debremote`, `rpmremote`, `apkremote`, each against its counting stub in process, about 1 s past the
+  stack, indexes of under 2 KB): the lookup before a read asks the upstream nothing and names the level, the read of that level fetches
+  its index once and the lookup then finds the package without a request
+  (`TestR_DEB_036_R_CUR_007_ReadTheIndexMakesTheLongDescriptionsSearchableAndALookupFindsThePackage`, the subtests R-CUR-007 of
+  `TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor` and
+  `TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor`); an RPM read of a level that holds no `repomd.xml` fails, and a
+  second read parses nothing anew.
 
 ### R-CUR-008 · The catalogue's calls: no cache fill, a budget of their own, short caching, bounds
 Priority: **P1** · Covers: ART-044
@@ -704,7 +719,9 @@ Priority: **P1** · Covers: ART-044
 - **Nothing is stored.** A catalogue call never writes the repository's cache, its format rows or a negative entry: the `discover.Upstream`
   the catalogue lends a format answers `Document` from the stored copy when the repository holds one (fresh or stale, with its age),
   else fetches it without storing, and refuses `Artifact`. Browsing therefore never populates, and the session cookie's rule of R-AUTHZ-008
-  needs no exception for it (Q-CUR-13).
+  needs no exception for it (Q-CUR-13). A first lookup on a remote whose indexes Quader reads names the level to read and reads nothing
+  itself; the read is the screen's `POST …/downloads` of the level `index`, a row of the download queue charged to the person
+  ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)).
 - **The upstream engine.** Every request goes through the repository's upstream client: its credentials, TLS, the egress address policy
   ([../security/egress.md](../security/egress.md)), the redirect rules, the circuit (read, never moved, as a background request reads it,
   R-REPO-054) and a background fetch slot that yields to clients (R-REPO-055). An open circuit or offline mode answers
@@ -820,7 +837,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 | `upstream` | the capabilities (R-CUR-007, with `guide` and `sites` of R-CUR-029) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
 | `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note: guarded` where the guard withheld the level (R-CUR-008) |
-| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `404 catalogue_not_indexed` with `indexesRead` when no index Quader read of an upstream that looks no name up lists it ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)); `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)); `name` may be a copied command or a page's address, read as the package it names, and `askedVersion` is the version it named, which filters a first page asked without `filter` or `cursor` ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)) |
+| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `404 catalogue_not_indexed` with `indexesRead` when no index Quader read of an upstream that looks no name up lists it ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)), and while none is read `index`, the level a first read of the index takes ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)); `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)); `name` may be a copied command or a page's address, read as the package it names, and `askedVersion` is the version it named, which filters a first page asked without `filter` or `cursor` ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)) |
 | `upstream/readme?name=&version=` | the README of a version of the package, read through and not stored, rendered and sanitized, or why there is none (`none`, `unreachable` with the host, `limited` with `until`); asked after the wiki check, `404` for a reader who may not read the wiki; `400 catalogue_not_offered` for a format whose packages carry none ([R-CUR-028](#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) |
 | `upstream/vulnerabilities` (`POST`, `{"name", "versions": [≤ 50]}`) | the vulnerability verdict of each version that is not stored, computed as the miss gate computes it (`Evaluator.EvaluateMiss`, nothing written, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); a format the vulnerability scanning does not cover answers `"notCovered": true` (R-CUR-014) |
 
@@ -879,10 +896,13 @@ Priority: **P1** · Covers: RMT-027
 
   The preview of a version or a package is one catalogue call (`Package`); of a section the level's count where the upstream tells it
   (Debian's index rows, a Galaxy namespace's count, a Docker Hub namespace's count), else `null`; a section of an upstream that lists no
-  levels answers `400 catalogue_not_offered`. Where the format's catalogue searches the indexes its remote parsed (Debian), `POST downloads`
-  also takes `{"level": "index", "section": <level>}`, **Read the index** of the level: one row whose name is the level and whose version
-  is empty, which reads the level's indexes and parses them, charged to the caller; preview answers `422` for it
-  ([Q-CUR-270](#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)). A package's bulk is expanded through the catalogue's `Package`, a section's through its
+  levels answers `400 catalogue_not_offered`. Where the format's catalogue searches the indexes its remote read (Debian, RPM, apk),
+  `POST downloads` also takes `{"level": "index", "section": <level>}`, **Read the index** of the level: one row whose name is the level
+  and whose version is empty, which reads the level's indexes and parses them, charged to the caller; preview answers `422` for it
+  ([Q-CUR-270](#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)). Debian's level is
+  a suite, its component or an architecture of it; RPM's a repository's root (`.` the top of the tree); apk's a directory of an
+  architecture ([Q-CUR-298](#q-cur-298--a-first-read-takes-the-level-the-remote-names-first)). The first lookup the person asks on a remote none of
+  whose indexes is read starts it at once on the screen; one opened from an address offers it ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)). A package's bulk is expanded through the catalogue's `Package`, a section's through its
   `Children` and `Package`, on the hosts the tab Upstream's catalogue reaches (a preset's catalogue hosts among them,
   [Q-CUR-167](#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more)), with the bulk's bounds ([Q-CUR-65](#q-cur-65--a-bulk-and-a-preview-read-the-catalogue-a-preview-is-one-page-of-the-bulks-bound),
   which replaces the mirror plan's expansion of [Q-CUR-80](#q-cur-80--a-download-of-one-version-runs-before-the-catalogue-the-call-that-names-its-files-is-a-contract-interface-of-its-own)).
@@ -5099,8 +5119,11 @@ every package (`curl`, `bash`, `htop`) answered "The upstream has no package nam
 | (b) Fetch the indexes on the first lookup | Finds the package | A Debian or RPM index is megabytes to tens of megabytes per suite and architecture, against the catalogue's bound and the person's budget (R-CUR-008); which suites and architectures is a choice the person has not made |
 | (c) Keep `catalogue_not_found` with another sentence | No code | A client of the API cannot tell a package absent from the upstream from one no index read lists |
 
-**Choice:** (a). **Applied in the spec:** R-CUR-007, R-CUR-009, R-CUR-029; [api-and-ui.md](api-and-ui.md) Q-UI-2389. The gap that an RPM
-and an apk remote have no Read the index of their own: [H-4260](#h-4260--an-rpm-or-apk-remote-finds-a-package-only-after-a-client-read-its-index).
+**Choice:** (a). **Applied in the spec:** R-CUR-007, R-CUR-009, R-CUR-029; [api-and-ui.md](api-and-ui.md) Q-UI-2389. Option (b) is
+taken in part by [Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) (the owner's
+"… dass sie einfach funktioniert", 2026-12-18): not by the lookup, but by a row of the download queue the screen starts, charged to the
+person, of the one level the remote names first. What a first lookup still reads of an RPM or apk remote:
+[H-4260](#h-4260--an-rpm-or-apk-remote-reads-for-a-lookup-only-the-index-of-its-first-root-or-directory).
 
 ### Q-CUR-288 · The version a lookup's text names filters its first page
 
@@ -5254,6 +5277,80 @@ advertises versions, which counts as populating (R-AUTHZ-008). A remote that sto
 the catalogue shows equals what clients get. A call the search guard withholds is lent no keeper: it answers from what the repository
 holds, never from a form of the upstream's answer. Closes H-4259; H-4261 narrowed to what cannot be kept or revalidated. **Applied in the
 spec:** R-CUR-007, R-CUR-008; [formats/helm.md](formats/helm.md) R-HELM-014.
+
+### Q-CUR-297 · A first lookup on a remote whose indexes Quader reads reads the index it needs
+
+Status: **Decided by the development agent on 2026-12-19** (package INDEX-ON-DEMAND) — it stands until the owner objects. Built:
+`PackageInfo.FirstIndex` ([catalogue.go](../../internal/mirror/discover/catalogue.go)), the extension `index` of `notIndexed` and the
+miss that is never kept (`readsSoon`) in the engine ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)),
+`formats.IndexReader` of RPM ([read_index.go](../../internal/formats/rpm/read_index.go), `ReadRemoteRoot` of
+[remote_parse.go](../../internal/formatdata/rpm/remote_parse.go)) and apk ([read_index.go](../../internal/formats/apk/read_index.go)),
+`readFirstIndex` and the view's first read ([upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts)).
+
+Context: the owner, 2026-12-18: "Jedes mal wenn ich auf irgendeinen remote gehe und ihn das erste mal ausprobieren möchte, sagt er mir,
+er kann nicht finden wonach ich suche. Wieso bekommst du eine solche Suche nicht so umgesetzt, dass sie einfach funktioniert." After
+[Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read) a fresh Debian, RPM or apk remote answered
+every lookup `404 catalogue_not_indexed` with `indexesRead` false: true, but nothing found. The lookup and the search are `GET`s that a
+browser sends with the session cookie, and the session cookie never makes a remote fill ([authorization.md](authorization.md)
+R-AUTHZ-008), so that a page of another site cannot make a browser fill what the remote does not store
+([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-626); an index read counts as a fill. Measured on 2026-12-19 through
+a local instance, a first read of the preset's default level: Debian's `stable` (`main`, `amd64`, `all`, `Translation-en`) 3 files,
+20,699,584 bytes, 13.3 s; Rocky's `10/BaseOS/x86_64/os` 1 root, 10,330,259 bytes, 3.1 s; Alpine's `latest-stable/main/x86_64` 1 index,
+538,976 bytes, 0.4 s.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The lookup's `GET` starts the read itself | One request; an API client finds the package too | A `GET` with the session cookie would fill, which R-AUTHZ-008 refuses: a link, a prefetch or an image of another site would make a browser start a read of up to 20 MB |
+| (b) The lookup reads the upstream's index itself and stores nothing: a scan for the one name per lookup, or a parsed form kept per replica in the catalogue's cache and revalidated after its period | No queue and no charge; an API client finds the package too | Still a `GET` that makes the upstream send megabytes, at each replica. A level's index is several documents verified against the remote's keys (a suite's release and a `Packages` per component and architecture, a root's `repomd.xml` and primary), which the stored index Debian's search and a client's install read already (R-DEB-036); a kept form would be a second copy of up to 20 MB per remote and replica in a cache of `proxy.catalogue.cache_bytes` (32 MiB) |
+| (c) The lookup names the level (`index`). A lookup the person asks with the tab's field starts **Read the index** of that level at once; one opened from an address offers it as a button; the screen follows the row in place and asks the lookup again when it is done (chosen) | The read stays the explicit `POST` with its CSRF token, its right and its charge (Q-CUR-270), the act R-AUTHZ-008 lets populate; no page of another site can submit the field, and an address opened from a link starts nothing, so Q-REPO-626 holds; the server adds only the level's name; an API client reads the same `index` and starts the same row | Two requests; a lookup opened from a link takes a click; a reader without the right still waits for a client |
+| (d) Keep the sentence; the person clicks Read the index at a level | Nothing to build | RPM and apk have no levels to click on; the owner's "einfach funktioniert" is not met |
+
+**Choice:** (c). **Rationale:** R-AUTHZ-008 decides it: a `GET` with the session cookie never fills, which rules out (a) and (b), and
+a `POST` with the CSRF token, started by the person, may; Q-REPO-626 decides where the screen stops, as an address opened from a link is
+a read a page of another site can cause, so it is offered, not started. The engine's answer carries `index` only while no index of the
+upstream is read and the format names a level ([Q-CUR-298](#q-cur-298--a-first-read-takes-the-level-the-remote-names-first)); a miss of
+a format that answers from its indexes is never kept in the catalogue's cache, so the lookup after the read finds the package. The view
+starts the read once per name and level: a `409 already_queued` (another person's or another tab's read of the same level) is followed
+as its own row, a refusal stands as the failure's notice with **Try again**, a row that fails says the sentence of its code beside the
+lookup's and offers the read again as the button, without starting it by itself. RPM and apk gain the `formats.IndexReader` Debian has:
+RPM's level is a root, its run takes the root's snapshot (`repomd.xml` and its signature, verified against `rpm.upstreamKeys`) and parses
+the primary in the run, a parse that removes stored mismatches handed to the job `rpm-remote-parse`; apk's level is a directory, its run
+reads the directory's index as `apk update` does, and the fill verifies it and writes its rows. A second read revalidates the index
+document, as `apt update`, `dnf makecache` and `apk update` do, and parses nothing anew while it did not change. The bound of what a
+lookup now makes Quader fetch is on the security page
+([../security/remote-curation.md](../security/remote-curation.md#who-can-make-quader-download-how-much)).
+
+**Applied in the spec:** R-CUR-007, R-CUR-008, R-CUR-009, R-CUR-010; [formats/debian.md](formats/debian.md) R-DEB-036,
+[formats/rpm.md](formats/rpm.md) R-RPM-016, [formats/alpine.md](formats/alpine.md) R-APK-017; [api-and-ui.md](api-and-ui.md) Q-UI-2391;
+[decisions.md](../decisions.md) ADR-755 (the contract's new field).
+
+### Q-CUR-298 · A first read takes the level the remote names first
+
+Status: **Decided by the development agent on 2026-12-19** (package INDEX-ON-DEMAND) — it stands until the owner objects. Built:
+`firstIndex` of Debian ([read_index.go](../../internal/formats/deb/read_index.go)), RPM
+([read_index.go](../../internal/formats/rpm/read_index.go)) and apk ([read_index.go](../../internal/formats/apk/read_index.go)).
+
+Context: an archive has many suites, components and architectures, an RPM tree many roots (Rocky's 10 has BaseOS, AppStream, CRB and
+more, each per architecture), an Alpine tree a directory per branch, repository and architecture. Reading all of them for one lookup
+would fetch an index per level, each up to megabytes; the person has not said which.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One level: the one the remote's settings name first, else the one its preset's connection test probes, else the format's default; others on demand (chosen) | One index per remote, the one a client of the preset's default reads first; the person's own choice (`deb.mirror.suites`, `apk.mirror.directories`) wins | A package of another level is not found by the first read |
+| (b) Every level the upstream lists | Finds every package | An index per level for one lookup; an RPM or apk tree lists no levels |
+| (c) Ask the person which | Exact | A question in the plain path (CLAUDE.md "simple by default") |
+
+**Choice:** (a), per format:
+
+| Format | The first level | Others |
+|---|---|---|
+| Debian | the first of `deb.mirror.suites`; else Debian's `stable`, its security archive's `stable-security`, Ubuntu's LTS release (`noble`, `noble-security`, the ports `noble`); an archive of no preset without mirror suites names none, as its suites are not listed. The suite's read takes `deb.mirror`'s components and architectures (by default `main`, `amd64`, with `all` and `Translation-en`) | **Read the index** of the tab at any suite, component or architecture (Q-CUR-270), a client's `apt update` |
+| RPM | the root of the preset's probe (Rocky and Alma `10/BaseOS/x86_64/os`, CentOS Stream `10-stream/BaseOS/x86_64/os`, Fedora `development/rawhide/Everything/x86_64/os`, EPEL `10/Everything/x86_64`, openSUSE `tumbleweed/repo/oss`); a URL of no preset is a root itself, the level `.` | a client's `dnf makecache` of another root, `POST …/downloads` with the root as `section` |
+| apk | the first of `apk.mirror.directories`; else the directory of the preset's probe (OpenWrt `releases/25.12.6/packages/x86_64/base`), else Alpine's `latest-stable/main/x86_64` | a client's `apk update` of another directory, `POST …/downloads` with the directory as `section` |
+
+A lookup after a read that did not list the name says which index was read for it and that another level may list it
+(Q-UI-2391). **Applied in the spec:** R-CUR-007, R-CUR-010; the format pages of Q-CUR-297. The gap of RPM's and apk's other levels:
+[H-4260](#h-4260--an-rpm-or-apk-remote-reads-for-a-lookup-only-the-index-of-its-first-root-or-directory).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 
@@ -6015,18 +6112,23 @@ more expensively than its plan.
 - The conditions of a curation policy and their wizard (SEC-009 to SEC-011), curation across sites (SEC-040, REPL-061).
 - Rules of a local or a virtual repository.
 - PyPI and every other format that does not exist (R-CUR-023).
-- [H-4260](#h-4260--an-rpm-or-apk-remote-finds-a-package-only-after-a-client-read-its-index) and
+  [H-4260](#h-4260--an-rpm-or-apk-remote-reads-for-a-lookup-only-the-index-of-its-first-root-or-directory) and
   [H-4262](#h-4262--a-nuget-lookup-does-not-read-a-copied-command): what a first lookup still cannot find (R-CUR-007);
-  [H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call) on the security page.
+  [H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call) and
+  [H-4265](../security/remote-curation.md#h-4265--a-read-of-the-index-that-fails-is-started-again-by-the-next-lookup-a-person-asks) on the
+  security page.
 
-### H-4260 · An RPM or apk remote finds a package only after a client read its index
+### H-4260 · An RPM or apk remote reads for a lookup only the index of its first root or directory
 
-Component: the catalogues of RPM and apk (R-CUR-007, [Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)).
-Subject: a person who looks a package up on a fresh RPM or Alpine remote. Live. The repositories look no name up, Quader answers from the
-primaries and `APKINDEX` a client read through the remote, and neither format has a **Read the index** of its own as Debian has
-(R-DEB-036): the answer says so (`catalogue_not_indexed`, `indexesRead` false) and names the client as the only way. What makes it real:
-a remote created to try a package before any machine is pointed at it. The way out is the act Debian has, a row of the download queue
-that reads one root's index, charged to who starts it.
+Component: the catalogues of RPM and apk (R-CUR-007, [Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs),
+[Q-CUR-298](#q-cur-298--a-first-read-takes-the-level-the-remote-names-first)). Subject: a person who looks a package up on a fresh RPM
+or Alpine remote. Live. A first lookup reads the index of one root (Rocky's BaseOS) or one directory (Alpine's `latest-stable/main`) and
+finds what it lists; a package of another root (Rocky's AppStream, `htop` of EPEL) or directory (Alpine's `community`) is found only once
+a client read that index, or someone sent `POST …/downloads` with it as the `section`: the tab offers no **Read the index** of its own
+for either format, as neither lists levels. A URL of no preset that is not a root itself (a tree's top above `10/BaseOS/…`) names the
+level `.`, whose read fails with the upstream's `404`. A reader without the right to populate is told how an index is read and waits for
+a client, as before. What makes it real: a package of AppStream or of Alpine's `community` looked up first. The way out is a listing of
+the roots and directories the remote has read and the ones its preset names, with **Read the index** beside each, as Debian's levels.
 
 ### H-4262 · A NuGet lookup does not read a copied command
 

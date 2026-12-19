@@ -142,7 +142,8 @@ func indexSubject(format, section string) (string, error) {
 	}
 	subject, ok := ir.IndexLevel(l.Path)
 	if !ok {
-		detail := "The level " + strconv.Quote(section) + " has no index Quader reads: name a suite, its component or an architecture of it."
+		detail := "The level " + strconv.Quote(section) + " has no index Quader reads: name a Debian suite, its component or an architecture of it, " +
+			"an RPM repository's root or an apk directory of an architecture."
 		return "", errs.E(errs.Invalid, errs.CodeValidation, detail,
 			errs.WithFields(errs.FieldError{Pointer: "/section", Code: errs.CodeValidation, Detail: detail}))
 	}

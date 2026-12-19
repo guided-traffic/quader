@@ -557,7 +557,7 @@ func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.Ver
 	}
 	switch {
 	case !info.Found && info.Indexed:
-		return PackagePage{PackageInfo: info}, notIndexed(t, name, info.IndexesRead)
+		return PackagePage{PackageInfo: info}, notIndexed(t, name, info)
 	case !info.Found:
 		return PackagePage{PackageInfo: info}, errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The upstream of "+t.Repo+" does not have a package named "+name+".")
 	}
@@ -566,15 +566,21 @@ func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.Ver
 
 // notIndexed is the answer of a lookup a format answers from the indexes Quader holds of the upstream, whose upstream looks no name up
 // (Q-CUR-287): 404 catalogue_not_indexed, with indexesRead false while Quader holds no index of the upstream, and never a word that
-// the upstream does not have the package.
-func notIndexed(t Target, name string, read bool) error {
+// the upstream does not have the package. While none is read, index names the level whose index a first lookup reads (Q-CUR-297), as
+// a read of the index takes it (POST …/downloads with the level index), where the format knows one.
+func notIndexed(t Target, name string, info discover.PackageInfo) error {
+	read := info.IndexesRead
 	detail := "Quader has read no package index of the upstream of " + t.Repo + " yet, so it cannot look up " + name +
-		"; an index is read when a client reads it through the repository."
+		"; an index is read when a client reads it through the repository, or by a read of the index."
 	if read {
 		detail = "None of the package indexes Quader has read of the upstream of " + t.Repo + " lists " + name +
 			"; the upstream may list it in an index no client has read through the repository yet."
 	}
-	return errs.E(errs.NotFound, errs.CodeCatalogueNotIndexed, detail, errs.WithExtension("indexesRead", read))
+	opts := []errs.Option{errs.WithExtension("indexesRead", read)}
+	if !read && len(info.FirstIndex) > 0 {
+		opts = append(opts, errs.WithExtension("index", discover.FormatLevel(discover.LevelRef{Path: info.FirstIndex})))
+	}
+	return errs.E(errs.NotFound, errs.CodeCatalogueNotIndexed, detail, opts...)
 }
 
 // bound holds a package to the bounds of a lookup's answer: its texts cut, at most the page's versions, no attestation among a version's
@@ -737,11 +743,17 @@ func (e *Engine) callWith(
 	return assign(v, into)
 }
 
-// readsSoon says that a page names a level whose index Quader has not read yet (Q-CUR-272): it changes as soon as Read the index ends,
-// so it is never kept, and the next listing reads what Quader holds again.
+// readsSoon says that a page names a level whose index Quader has not read yet (Q-CUR-272), or is a lookup answered from the indexes
+// Quader read that did not find the name (Q-CUR-297): it changes as soon as a read of the index ends, so it is never kept, and the next
+// call reads what Quader holds again.
 func readsSoon(v any) bool {
-	p, ok := v.(discover.LevelPage)
-	return ok && len(p.Unread) > 0
+	switch p := v.(type) {
+	case discover.LevelPage:
+		return len(p.Unread) > 0
+	case discover.PackageInfo:
+		return p.Indexed && !p.Found
+	}
+	return false
 }
 
 // foundNothing says that a page found nothing: a package not found, a search without a hit, a level without an entry. Such a page is

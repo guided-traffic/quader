@@ -230,7 +230,9 @@ flowchart LR
   API["GET …/upstream/package?name="] --> R["Engine.Read<br/>CheckName, LookupReader"]
   R --> G["guard (Withheld)"] --> P["format's Package<br/>(the name read)"]
   P --> A["PackagePage{Asked}<br/>askedVersion"]
-  P -. "Indexed, !Found" .-> N["404 catalogue_not_indexed<br/>indexesRead"]
+  P -. "Indexed, !Found" .-> N["404 catalogue_not_indexed<br/>indexesRead, index"]
+  N -. "none read, may populate,<br/>asked in the field or clicked" .-> W["the view: POST …/downloads<br/>level index (Q-CUR-297)"]
+  W -. "row done" .-> API
 ```
 
 | File | What |
@@ -238,9 +240,10 @@ flowchart LR
 | [discover/typed.go](../../internal/mirror/discover/typed.go) | `LookupReader`, `Typed`, `Copied` (`Command`, `SitePage`), `Pinned`: the shell words, a prompt, `sudo`, flags, joined commands and a site page's address, the same for every format |
 | `catalogue_read.go` of each format but NuGet and Ollama | the format's `lookupTexts` (its clients' commands, its sites' pages) and `ReadLookup`: the name's own forms (a tag or a `==` version, a default namespace, a build file's line), the case it folds, the shape error |
 | `Read`, `Package`, `notIndexed` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go) | the reading before the guard; the asked version as the first page's filter; `Versions` takes a package's name and reads no copied text |
-| `PackageInfo.Indexed`, `IndexesRead`, `ErrDocumentRefused` of [discover/catalogue.go](../../internal/mirror/discover/catalogue.go) | a miss of Debian, RPM and apk (Q-CUR-287); a document refused with 401 or 403 (Q-CUR-294, wrapped by [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go)) |
+| `PackageInfo.Indexed`, `IndexesRead`, `FirstIndex`, `ErrDocumentRefused` of [discover/catalogue.go](../../internal/mirror/discover/catalogue.go) | a miss of Debian, RPM and apk (Q-CUR-287) and the level a first read takes (Q-CUR-297), which `notIndexed` answers as `index`; `readsSoon` keeps no such miss; a document refused with 401 or 403 (Q-CUR-294, wrapped by [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go)) |
+| `read_index.go` of [deb](../../internal/formats/deb/read_index.go), [rpm](../../internal/formats/rpm/read_index.go), [apk](../../internal/formats/apk/read_index.go) | `formats.IndexReader` and `firstIndex`, the level a first lookup names (Q-CUR-298) |
 | [untrusted/xml.go](../../internal/formats/untrusted/xml.go) | a document declared US-ASCII whose bytes are ASCII (Q-CUR-290, ADR-752) |
-| [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) | the not-indexed sentences (Q-UI-2389) and the asked version in the filter's field (Q-UI-2390) |
+| [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) | the not-indexed sentences (Q-UI-2389), the asked version in the filter's field (Q-UI-2390), and the first read: started once per name and level when the input `asked` says the person submitted the field (`askedHere` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts)), else offered as a button, followed every 3 s, the lookup asked again when it is done (Q-UI-2391; `readFirstIndex` of [upstream-actions.ts](../../web/src/app/features/repositories/upstream/upstream-actions.ts) follows a `409 already_queued` row) |
 
 **How to give a format's lookup a reader:** list its clients' install commands as `discover.Command` (the words, the flags that take a
 value, the flag of the version, `Last` where the name is the last argument) and its sites' package pages as `discover.SitePage` in
@@ -259,11 +262,15 @@ answered.
 | `TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead` | unit | milliseconds | `gradle-shadow-metadata.xml`, 1.7 KB, captured 2026-12-18 |
 | `TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex` | unit | milliseconds | an index of a few hundred bytes built in the test |
 | `TestR_CUR_007_AGoLookupOfAPackagesPathFindsItsModule`, `TestR_CUR_007_ALookupOfARolesNameFindsTheRole`, `TestR_CUR_007_AGatedModelIsLookedUpWithItsHeadCommit` | unit | milliseconds | answers of a few hundred bytes |
-| `TestR_CUR_007_ADebianLookupOfANameNoIndexListsSaysItAnswersFromTheIndexes`, `TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo`, `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo` | unit | milliseconds | the formats' twins, empty or the Debian fixture |
+| `TestR_CUR_007_ADebianLookupOfANameNoIndexListsSaysItAnswersFromTheIndexes`, `TestR_CUR_007_ADebianLookupBeforeAnyIndexIsReadNamesTheSuiteAFirstReadTakes`, `TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo`, `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo` | unit | milliseconds | the formats' twins, empty or the Debian fixture; settings of a few bytes |
+| `TestR_CUR_007_AReadOfAnRPMIndexNamesOneRoot`, `TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory` | unit | under 1 ms | strings |
+| `TestR_DEB_036_R_CUR_007_…AndALookupFindsThePackage` (`debremote`), the subtests R-CUR-007 of `rpmremote` and `apkremote` | integration | about 1 s each past the stack | the stubs' indexes, under 2 KB |
 | the subtest "a US-ASCII document of ASCII bytes" (`internal/formats/untrusted`) | unit | microseconds | a few bytes |
 | "R-CUR-007 a name no index … " and "R-CUR-029 a copied command …" (`remote-upstream.spec.ts`) | Vitest | about 0.2 s each | canned answers |
+| "R-CUR-007 R-UI-217 R-UI-213 a first lookup asked in the field starts the read …", "R-CUR-007 a lookup opened from an address offers the read …" (`remote-upstream.spec.ts`) | Vitest | about 0.3 s and 3 s (one live interval) | canned answers |
 
-What a leg gains: the unit job well under a second; no integration or end-to-end case.
+What a leg gains: the unit job well under a second; the integration shards about 2 s in three existing tests (no new stack); no
+end-to-end case.
 
 ### A document the remote does not store is kept parsed (R-CUR-008, Q-CUR-296)
 

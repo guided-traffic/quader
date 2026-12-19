@@ -634,7 +634,11 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   (Alpine's `v3.25/main/x86_64` alone lists 6,118 packages).
 - **The upstream catalogue** (remote-curation.md R-CUR-007): a package is looked up by its exact name and searched by the words of its
   name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex`; a name has no levels
-  (Q-APK-43).
+  (Q-APK-43). **Read the index** of a directory (remote-curation.md Q-CUR-297) is a queue row whose name is the directory
+  (`latest-stable/main/x86_64`); its run reads the directory's index as `apk update` does (`APKINDEX.tar.gz`, else `Packages.adb`, else
+  `packages.adb`), verified and written into rows by the fill, charged to who starts it. The first lookup a person asks on a remote no index of
+  which is read starts it on the screen (one opened from an address offers it) for the first of `apk.mirror.directories`, else the
+  directory of the preset's probe (Q-CUR-298).
 
 Acceptance criteria:
 

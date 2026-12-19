@@ -13,10 +13,12 @@ import (
 )
 
 // readingCatalogue is fakeCatalogue with a reader of lookups: "get <name>[@<version>]" names <name>, a name with a space is no name,
-// and every name is read in lower case; "listed-nowhere" is answered from indexes, of which "indexes:none" says none are read.
+// and every name is read in lower case; "listed-nowhere" is answered from indexes, and "unread" from none, naming the suite stable as
+// the first to read, until read is set.
 type readingCatalogue struct {
 	fakeCatalogue
 	bases []string
+	read  bool
 }
 
 func (c *readingCatalogue) ReadLookup(base *url.URL, text string) (discover.Typed, error) {
@@ -37,7 +39,9 @@ func (c *readingCatalogue) Package(ctx context.Context, u discover.Upstream, nam
 	case "listed-nowhere":
 		return discover.PackageInfo{Indexed: true, IndexesRead: true}, nil
 	case "unread":
-		return discover.PackageInfo{Indexed: true}, nil
+		if !c.read {
+			return discover.PackageInfo{Indexed: true, FirstIndex: []string{"stable"}}, nil
+		}
 	}
 	all := []discover.VersionFacts{{Version: "2.0.0"}, {Version: "1.2.0"}, {Version: "1.1.0"}}
 	info := discover.PackageInfo{Found: true, Name: name}
@@ -92,11 +96,13 @@ func TestR_CUR_029_ALookupIsReadBeforeTheGuardAndShowsTheVersionItNames(t *testi
 
 // TestR_CUR_007_ANameNoIndexListsIsNotCalledAbsentFromTheUpstream: a format that answers from the indexes Quader holds, whose upstream
 // looks no name up, answers a miss with 404 catalogue_not_indexed and whether any index is read, never catalogue_not_found
-// (Q-CUR-287). A fake format in process; microseconds, no data.
+// (Q-CUR-287); while none is read, the answer names the level a first read takes as the read of the index spells it, and the miss is not
+// kept, so the lookup after the read finds the package (Q-CUR-297). A fake format in process; microseconds, no data.
 func TestR_CUR_007_ANameNoIndexListsIsNotCalledAbsentFromTheUpstream(t *testing.T) {
 	ctx := context.Background()
 	tgt := Target{RepoID: 7, Repo: "it/deb-remote", Format: "deb", Upstream: "https://deb.example/"}
-	e := newEngine(t, &readingCatalogue{}, &fakeLender{}, defaults(), time.Now)
+	cat := &readingCatalogue{}
+	e := newEngine(t, cat, &fakeLender{}, defaults(), time.Now)
 	for name, read := range map[string]bool{"listed-nowhere": true, "unread": false} {
 		_, err := e.Package(ctx, tgt, name, discover.VersionsRequest{})
 		ee, ok := errs.As(err)
@@ -104,5 +110,12 @@ func TestR_CUR_007_ANameNoIndexListsIsNotCalledAbsentFromTheUpstream(t *testing.
 			strings.Contains(ee.Detail, "does not have") {
 			t.Errorf("the lookup of %s: %v, want 404 catalogue_not_indexed with indexesRead %v", name, err, read)
 		}
+		if want := map[bool]any{false: "stable", true: nil}[read]; ok && ee.Extensions["index"] != want {
+			t.Errorf("the lookup of %s names the first index %v, want %v", name, ee.Extensions["index"], want)
+		}
+	}
+	cat.read = true
+	if p, err := e.Package(ctx, tgt, "unread", discover.VersionsRequest{}); err != nil || !p.Found {
+		t.Errorf("the lookup after the index was read: %+v %v, want the package: a miss from the indexes is not kept", p, err)
 	}
 }

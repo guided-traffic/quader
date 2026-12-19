@@ -44124,7 +44124,9 @@ Context: a Debian, RPM or apk remote answers a lookup from the indexes Quader ha
 | (b) The problem's detail as it comes | No text of the screen's own | English only (R-UI-214), and it names the repository, which the page shows already |
 
 **Choice:** (a). The site's search links stay where the format offers them. **Applied in the spec:**
-[remote-curation.md](remote-curation.md) R-CUR-029.
+[remote-curation.md](remote-curation.md) R-CUR-029. Where the answer names the level of a first read and the person may populate the
+repository, a lookup asked with the field reads it first, one opened from an address offers it as a button, and the sentences follow
+only when the read did not find the name ([Q-UI-2391](#q-ui-2391--a-first-lookup-loads-the-index-it-reads-in-place-and-answers-when-it-is-in)).
 
 ### Q-UI-2390 · The version a looked-up text names stands in the filter's field
 
@@ -44141,6 +44143,34 @@ Context: the lookup answers `askedVersion` where the text named a version, and t
 | (b) A line above the list "Showing 1.27" with a link to all | Says it apart | A second control for what the filter does |
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029.
+
+### Q-UI-2391 · A first lookup loads the index it reads in place and answers when it is in
+
+Status: **Decided by the development agent on 2026-12-19** (package INDEX-ON-DEMAND) — it stands until the owner objects. Built:
+`firstIndex`, `firstRead`, `offerFirstRead`, `readFirstIndex`, `startFirstRead`, `followFirstRead` and the input `asked` of
+[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) with its blocks `upstream-first-read`,
+`upstream-first-read-start` and `upstream-first-read-failed`; `askedHere` of
+[remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts); `readFirstIndex` of
+[upstream-actions.ts](../../web/src/app/features/repositories/upstream/upstream-actions.ts). Tests: the cases "R-CUR-007 R-UI-217
+R-UI-213 a first lookup asked in the field starts the read of the index it names …" and "R-CUR-007 a lookup opened from an address
+offers the read …" of `remote-upstream.spec.ts`; the render `repository-deb-upstream-not-indexed` (`first-offer`, `first-reading`,
+`first-found`, `first-failed`).
+
+Context: the lookup of a fresh Debian, RPM or apk remote names the level whose index a first read takes; a lookup the person asks with
+the tab's field starts that read, one opened from an address offers it ([remote-curation.md](remote-curation.md) Q-CUR-297). A first
+read took 13.3 s for Debian's `stable`, 3.1 s for Rocky's BaseOS and 0.4 s for Alpine's `main` (measured on 2026-12-19); the person
+asked for a package, not for an index.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389; a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences (chosen) | R-UI-217 and R-UI-213: the person sees what loads and the package without a reload; the act that waits says why; the button is where the answer is missing | A sentence and a button more per state |
+| (b) A toast "Reading the index…" and the sentences of Q-UI-2389 | No new block | The package does not appear by itself; a toast is not the place of the answer |
+
+**Choice:** (a). A read of the same level that already waits or runs (`409 already_queued`) is followed as if started here, without a
+toast; the level is named as the levels name it (`10 / BaseOS / x86_64 / os`), RPM's top of the tree as "the upstream's package index".
+A read that ended without finding the name adds "Quader has read the package index of stable for this lookup." before the sentences of
+Q-UI-2389. The button is shown only to whoever may fill the repository or manages it; a reader sees the sentences alone. **Applied in
+the spec:** [remote-curation.md](remote-curation.md) R-CUR-007.
 
 ## What this does not cover
 

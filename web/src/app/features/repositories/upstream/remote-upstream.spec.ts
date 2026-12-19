@@ -12,7 +12,7 @@ import { DeliveryRulesApi } from '../../../api/delivery-rules-api';
 import { UpstreamCatalogueApi } from '../../../api/upstream-catalogue-api';
 import { FakeRepositoriesApi, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeSessionApi } from '../../../api/testing/fakes';
-import { FakeRemoteDownloadsApi } from '../../../api/testing/fakes-remote-downloads';
+import { FakeRemoteDownloadsApi, downloadRow } from '../../../api/testing/fakes-remote-downloads';
 import {
   DELIVERED,
   NOT_ALLOWED,
@@ -27,6 +27,7 @@ import {
   upstreamVersion,
 } from '../../../api/testing/fakes-upstream-catalogue';
 import { Notifier } from '../../../core/notifier';
+import { FailureToasts } from '../../../shared/failure-dialog';
 import { expectAccessible, holdCalls, renderScreen, settle, text, waitUntil } from '../../../testing/screen';
 import { contentShapeOf } from '../../../views/repositories/content-shape';
 import { RepositoryContent } from '../content/repository-content';
@@ -834,6 +835,8 @@ describe('The tab Upstream of a remote repository', () => {
     ]);
     expect(unread.root.querySelector('[data-testid="upstream-not-found"]')).toBeNull();
     expect(unread.root.querySelector('quader-error-notice')).toBeNull();
+    // An archive of no preset and without deb.mirror.suites: the lookup names no level, so nothing is read by itself (Q-CUR-298).
+    expect(unread.downloads.starts).toEqual([]);
     const read = await open({
       format: 'rpm',
       url: '/projects/web/repositories/npmjs/upstream?name=htop',
@@ -844,6 +847,94 @@ describe('The tab Upstream of a remote repository', () => {
       'An index is read when a client installs through this repository.',
     ]);
     await expectAccessible(read.root);
+  });
+
+  it('R-CUR-007 R-UI-217 R-UI-213 a first lookup asked in the field starts the read of the index it names, shows what loads and answers when the index is in', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const unread = new ApiError(404, { code: 'catalogue_not_indexed', detail: 'x', indexesRead: false, index: '10/BaseOS/x86_64/os' }, 'rid');
+      const { root, fixture, catalogue, downloads } = await open({ format: 'rpm', fake: (c) => (c.packageError = unread) });
+      const field = root.querySelector<HTMLInputElement>('#upstream-text')!;
+      field.value = 'htop';
+      field.dispatchEvent(new Event('input'));
+      await settle(fixture);
+      button(root.querySelector<HTMLElement>('form.search')!, 'Look up by exact name').click();
+      await settle(fixture);
+      // The lookup the person asked starts the read without a further click, once, as Read the index starts it: a row of the queue
+      // charged to the caller (Q-CUR-297).
+      expect(downloads.starts).toEqual([{ level: 'index', section: '10/BaseOS/x86_64/os' }]);
+      const loading = () => root.querySelector<HTMLElement>('[data-testid="upstream-first-read"]');
+      expect(text(loading()!)).toBe('Reading the package index of 10 / BaseOS / x86_64 / os from the upstream. It is read once; later lookups answer from it.');
+      expect(loading()!.querySelector('quader-spinner')).toBeTruthy();
+      expect(root.querySelector('[data-testid="upstream-not-indexed"]')).toBeNull();
+      // The row ends done: the lookup is asked again in place, no reload (R-UI-213), and finds the package from the index.
+      catalogue.packageError = null;
+      catalogue.packages['htop'] = upstreamPackage({ name: 'htop', versions: [upstreamVersion({ version: '3.3.0-4.el10' })] });
+      downloads.rows = downloads.rows.map((r) => ({ ...r, state: 'done', outcome: 'completed', files: 1, stored: 1 }));
+      vi.advanceTimersByTime(3_000);
+      await settle(fixture);
+      expect(versionRow(root, '3.3.0-4.el10')).toBeTruthy();
+      expect(loading()).toBeNull();
+      expect(downloads.starts.length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('R-CUR-007 a lookup opened from an address offers the read; one already queued is followed, a failed one says why, and a reader is offered none', async () => {
+    const queued = downloadRow({ id: 'row-q', name: 'latest-stable/main/x86_64', version: '', index: true, state: 'running' });
+    let alerts: { mock: { calls: unknown[] } } | null = null;
+    const first = await open({
+      format: 'apk',
+      url: '/projects/web/repositories/npmjs/upstream?name=curl',
+      fake: (c) => {
+        c.packageError = new ApiError(404, { code: 'catalogue_not_indexed', detail: 'x', indexesRead: false, index: 'latest-stable/main/x86_64' }, 'rid');
+        const downloads = TestBed.inject(RemoteDownloadsApi) as FakeRemoteDownloadsApi;
+        downloads.rows = [queued];
+        downloads.startError = new ApiError(409, { code: 'already_queued', detail: 'x', download: queued }, 'rid');
+        alerts = vi.spyOn(TestBed.inject(FailureToasts), 'alert');
+      },
+    });
+    // An address, which a link of another site can be, starts nothing: the read is offered as the person's act (Q-REPO-626).
+    expect(first.downloads.starts).toEqual([]);
+    const offer = () => first.root.querySelector<HTMLButtonElement>('[data-testid="upstream-first-read-start"]');
+    expect(text(offer()!)).toBe('Read the package index of latest-stable / main / x86_64');
+    await expectAccessible(first.root);
+    offer()!.click();
+    await settle(first.fixture);
+    // Another lookup started the read: its row is followed, and nothing is said of a refusal.
+    expect(text(first.root.querySelector('[data-testid="upstream-first-read"]')!)).toBe(
+      'Reading the package index of latest-stable / main / x86_64 from the upstream. It is read once; later lookups answer from it.',
+    );
+    expect(first.downloads.starts).toEqual([{ level: 'index', section: 'latest-stable/main/x86_64' }]);
+    expect(alerts!.mock.calls).toEqual([]);
+    await expectAccessible(first.root);
+    const detail = 'The upstream has no index in latest-stable/main/x86_64.';
+    first.downloads.rows = [{ ...queued, state: 'failed', failure: { ...(queued.failure ?? {}), class: 'upstream_not_found', code: 'not_found', detail } as typeof queued.failure }];
+    await waitUntil(first.fixture, () => !!first.root.querySelector('[data-testid="upstream-first-read-failed"]'), 'the failed read', 6_000);
+    const banner = first.root.querySelector<HTMLElement>('[data-testid="upstream-first-read-failed"]')!;
+    expect(text(banner.querySelector('p')!)).toMatch(/^Reading the package index of latest-stable \/ main \/ x86_64 failed\./);
+    expect(text(banner.querySelector('[data-testid="technical-details"]')!)).toBe(`${detail} not_found`);
+    expect(first.root.querySelector('[data-testid="upstream-not-indexed"]')).toBeTruthy();
+    // The read is offered again, as the person's act.
+    expect(text(offer()!)).toBe('Read the package index of latest-stable / main / x86_64');
+    await expectAccessible(first.root);
+
+    const reader = await open({
+      format: 'apk',
+      url: '/projects/web/repositories/npmjs/upstream?name=curl',
+      fake: (c) => {
+        c.packageError = new ApiError(404, { code: 'catalogue_not_indexed', detail: 'x', indexesRead: false, index: 'latest-stable/main/x86_64' }, 'rid');
+        (TestBed.inject(SessionApi) as FakeSessionApi).allow = () => false;
+      },
+    });
+    expect(reader.downloads.starts).toEqual([]);
+    expect(reader.root.querySelector('[data-testid="upstream-first-read"]')).toBeNull();
+    expect(reader.root.querySelector('[data-testid="upstream-first-read-start"]')).toBeNull();
+    expect([...reader.root.querySelectorAll('[data-testid="upstream-not-indexed"] p')].map((p) => text(p))).toEqual([
+      'Quader has not read a package index of this upstream yet. The upstream does not look names up, so curl is found once an index that lists it is read.',
+      'An index is read when a client installs through this repository.',
+    ]);
   });
 
   it('R-CUR-029 a copied command is looked up as the package it names, and the version it names stands in the filter', async () => {

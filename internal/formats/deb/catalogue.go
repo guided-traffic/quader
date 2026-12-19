@@ -366,7 +366,12 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		// The archive looks no name up: the answer is what the parsed indexes list, and says whether there are any (Q-CUR-287).
 		suites, err := st.CatalogueSuites(ctx, repoID)
 		read := slices.ContainsFunc(suites, func(s rows.CatalogueSuite) bool { return len(s.Indexes) > 0 })
-		return discover.PackageInfo{Indexed: true, IndexesRead: read}, err
+		info := discover.PackageInfo{Indexed: true, IndexesRead: read}
+		if !read {
+			// None is read: the lookup names the suite a first read takes (Q-CUR-297).
+			info.FirstIndex = firstIndex(u)
+		}
+		return info, err
 	}
 	byVersion := map[string]*discover.VersionFacts{}
 	var order []string

@@ -12,6 +12,7 @@ import (
 	"hash"
 	"log/slog"
 	"path"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -134,6 +135,16 @@ func (p *RemoteParse) Run(ctx context.Context, run *jobs.Run) error {
 			packages += n
 		}
 	}
+	for _, root := range args.Check {
+		// A read of the index parsed the root in its own run (ReadRemoteRoot): its stored files are held to the rows here, where the
+		// item store is at hand.
+		if slices.ContainsFunc(todo, func(r q.RpmRemoteUnparsedRow) bool { return r.Root == root }) {
+			continue
+		}
+		if err := p.removeMismatches(ctx, ref, root); err != nil {
+			failed = errors.Join(failed, err)
+		}
+	}
 	_ = run.SetResult(map[string]int{"roots": parsed, "packages": packages}) //nolint:errcheck // the result is a report, not the outcome
 	return failed
 }
@@ -153,33 +164,47 @@ func (p *RemoteParse) repo(ctx context.Context, repoID int64) (items.RepoRef, bo
 	return items.RepoRef{ID: repoID, Name: qname.Repo{Project: rs[0].Project, Key: rs[0].Key}, Class: "remote", Format: "rpm"}, true, nil
 }
 
-// parseRoot reads the primary the root's snapshot names into the root's rows, in one transaction that replaces them, and records the
-// snapshot as parsed while it is still the root's. It returns the number of rows.
+// parseRoot reads the primary the root's snapshot names into the root's rows (parsePrimary), then removes the stored packages of the root
+// whose bytes the rows refuse. It returns the number of rows.
 func (p *RemoteParse) parseRoot(ctx context.Context, up discover.Upstream, ref items.RepoRef, r q.RpmRemoteUnparsedRow) (int, error) {
-	md, err := repodata.ReadRepoMD(r.Repomd, untrusted.Limits{})
+	n, _, err := p.Store.parsePrimary(ctx, up, p.Read, ref.ID, r)
 	if err != nil {
 		return 0, err
+	}
+	return n, p.removeMismatches(ctx, ref, r.Root)
+}
+
+// RootReader reads a file of a remote's tree through an upstream as a request does (internal/formats/rpm ReadRootFile): found is false
+// when the upstream does not have it; a file above max answers a nil body.
+type RootReader = func(ctx context.Context, up discover.Upstream, path string, max int64) ([]byte, bool, error)
+
+// parsePrimary reads the primary the root's snapshot names through up into the root's rows, in one transaction that replaces them, and
+// records the snapshot as parsed while it is still the root's. It returns the number of rows and the compressed primary's size.
+func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read RootReader, repoID int64, r q.RpmRemoteUnparsedRow) (int, int64, error) {
+	md, err := repodata.ReadRepoMD(r.Repomd, untrusted.Limits{})
+	if err != nil {
+		return 0, 0, err
 	}
 	prim, ok := md.Find("primary")
 	if !ok || prim.LocationBase != "" || !repodata.RelativePath(prim.Location) {
-		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The repomd.xml of "+rootName(r.Root)+" names no primary below its root.")
+		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The repomd.xml of "+rootName(r.Root)+" names no primary below its root.")
 	}
 	loc := under(r.Root, prim.Location)
-	body, found, err := p.Read(ctx, up, loc, maxPrimaryDownload)
+	body, found, err := read(ctx, up, loc, maxPrimaryDownload)
 	switch {
 	case err != nil:
-		return 0, err
+		return 0, 0, err
 	case !found:
-		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream has no "+loc+", which its repomd.xml names.")
+		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream has no "+loc+", which its repomd.xml names.")
 	case body == nil:
-		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+loc+" is larger than 256 MiB.")
+		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+loc+" is larger than 256 MiB.")
 	}
 	if !matches(body, prim.ChecksumType, prim.Checksum) {
-		return 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+loc+" is not the file its repomd.xml names.")
+		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+loc+" is not the file its repomd.xml names.")
 	}
 	plain, err := repodata.Decompress(bytes.NewReader(body), prim.Location, repodata.DefaultLimits().Bytes)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	var batch []rows.RemotePackage
 	if _, err := repodata.ReadPrimary(plain, repodata.DefaultLimits(), func(pr repodata.PackageRow) error {
@@ -188,12 +213,50 @@ func (p *RemoteParse) parseRoot(ctx context.Context, up discover.Upstream, ref i
 		}
 		return nil
 	}); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	if err := p.Store.putRemotePackages(ctx, ref.ID, r.Root, r.RepomdSha256, batch); err != nil {
-		return 0, err
+	if err := s.putRemotePackages(ctx, repoID, r.Root, r.RepomdSha256, batch); err != nil {
+		return 0, 0, err
 	}
-	return len(batch), p.removeMismatches(ctx, ref, r.Root)
+	return len(batch), int64(len(body)), nil
+}
+
+// ReadRemoteRoot is the parse of a read of the index of one root (remote-curation.md Q-CUR-297, the run of a queue row that names the
+// root): the primary of the root's stored snapshot, read through up, the row's upstream, whose fetches the queue charges to the person
+// who started it as a client's dnf makecache would be, and parsed in the run, so that the row ends when the lookup finds the root's
+// packages. parsed is false when the rows are of the snapshot already, and the root's stored packages whose bytes the rows refuse are
+// left to the job rpm-remote-parse, which holds the item store (RemoteParseArgs.Check).
+func (s *Store) ReadRemoteRoot(ctx context.Context, up discover.Upstream, repoID int64, root string, read RootReader) (parsed bool, size int64, err error) {
+	var todo []q.RpmRemoteUnparsedRow
+	if err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		todo, err = qs.RpmRemoteUnparsed(ctx, repoID)
+		return err
+	}); err != nil {
+		return false, 0, err
+	}
+	i := slices.IndexFunc(todo, func(r q.RpmRemoteUnparsedRow) bool { return r.Root == root })
+	if i < 0 {
+		return false, 0, nil
+	}
+	if _, size, err = s.parsePrimary(ctx, up, read, repoID, todo[i]); errors.Is(err, errStale) {
+		// The snapshot changed while the run read it: the job the change enqueued parses the new one.
+		return false, 0, nil
+	} else if err != nil {
+		return false, 0, err
+	}
+	var mismatched []string
+	if err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		mismatched, err = qs.RpmRemoteStoredMismatches(ctx, q.RpmRemoteStoredMismatchesParams{RepoID: repoID, Root: root})
+		return err
+	}); err != nil {
+		return true, size, err
+	}
+	if len(mismatched) > 0 {
+		return true, size, s.runTx(ctx, nil, func(tx meta.Tx, _ *q.Queries) error {
+			return s.enqueueParseArgs(ctx, tx, RemoteParseArgs{RepoID: repoID, Check: []string{root}})
+		})
+	}
+	return true, size, nil
 }
 
 // remoteRow is the row of a package of a root's primary; ok is false for one the remote cannot hold to its checksum: a location below

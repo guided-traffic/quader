@@ -25056,10 +25056,11 @@ type RemoteDownloadPreviewNote string
 // `includePrereleases`, then `maxVersions` and `maxBytes`.
 //
 // `index` with `section` reads the upstream's index of that level of the catalogue (Read the index, formats/debian.md
-// R-DEB-036, Q-CUR-270): one row whose `name` is the level, charged to the caller and allowed to whoever may populate the
-// repository; it takes no other member. Only a format whose catalogue searches the indexes it parsed offers it (Debian); any
-// other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`. Preview answers `422`
-// at `/level` for it.
+// R-DEB-036, Q-CUR-270, Q-CUR-297): one row whose `name` is the level, charged to the caller and allowed to whoever may populate
+// the repository; it takes no other member. Only a format whose catalogue searches the indexes it read offers it: Debian (a suite,
+// its component or an architecture of it), RPM (a repository's root, `.` the top of the tree) and apk (a directory of an
+// architecture); any other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`.
+// Preview answers `422` at `/level` for it.
 type RemoteDownloadRequest struct {
 	// FromVersion The lowest version of a package's bulk, included (Q-CUR-190); absent for no lower bound.
 	FromVersion        *string                    `json:"fromVersion,omitempty"`

@@ -1086,7 +1086,9 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
 
 /**
  * A Debian remote whose upstream looks no name up (Q-CUR-287, Q-UI-2389): a name looked up before any index was read, then one none
- * of the indexes read lists; each says what Quader read and how an index is read, and never that the upstream lacks the package.
+ * of the indexes read lists; each says what Quader read and how an index is read, and never that the upstream lacks the package. Then
+ * a first lookup that names the suite a first read takes (Q-CUR-297, Q-UI-2391): opened from an address it offers the read, the read
+ * loads in place, the lookup answers when the index is in, and a read that failed says why beside the lookup.
  */
 export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
@@ -1111,7 +1113,84 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?name=htop');
   await expect(p.locator(`${tab} [data-testid="upstream-not-indexed"]`)).toContainText('htop');
   yield 'read';
+  let row = debIndexRow({ name: 'stable', state: 'running', attempts: 1, startedAt: at(0) });
+  let found = false;
+  await p.route(downloadRowUrl, (r) => answer<'RemoteDownload'>(r, row));
+  await p.route(downloadsUrl, (r) => (r.request().method() === 'POST' ? answer<'RemoteDownloadStarted'>(r, { download: row }, { status: 202 }) : r.fallback()));
+  await p.unroute(packageUrl);
+  await p.route(packageUrl, (r) =>
+    found
+      ? answer<'UpstreamPackage'>(r, curlPackage())
+      : problem(r, {
+          type: '/api/v1/problems/catalogue_not_indexed',
+          code: 'catalogue_not_indexed',
+          title: 'Not in the indexes read',
+          status: 404,
+          detail: 'x',
+          indexesRead: false,
+          index: 'stable',
+        }),
+  );
+  await open(p, '?name=curl');
+  const offer = p.locator(`${tab} [data-testid="upstream-first-read-start"]`);
+  await expect(offer).toBeVisible();
+  yield 'first-offer';
+  await offer.click();
+  await expect(p.locator(`${tab} quader-loading[data-testid="upstream-first-read"]`)).toBeVisible();
+  yield 'first-reading';
+  found = true;
+  row = { ...row, state: 'done', outcome: 'completed', files: 4, stored: 4, bytes: 9_812_402, finishedAt: at(0) };
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible({ timeout: 15_000 });
+  yield 'first-found';
+  found = false;
+  row = debIndexRow({
+    id: '0193a1b2-0000-7000-8000-0000000000f1',
+    name: 'stable',
+    state: 'failed',
+    attempts: 1,
+    startedAt: at(0),
+    finishedAt: at(0),
+    failure: {
+      class: 'integrity', step: 'verify', code: 'deb_upstream_signature_invalid', file: null, address: null, target: null, status: null, excerpt: null,
+      retryAfter: null, upstreamWithheld: false, detail: 'No key of deb.upstreamKeys verifies the release of dists/stable; Quader reads no index of it.',
+      attempt: 1, at: at(0),
+    },
+  });
+  await open(p, '?name=wget');
+  await offer.click();
+  await expect(p.locator(`${tab} [data-testid="upstream-first-read-failed"]`)).toBeVisible();
+  yield 'first-failed';
   await leaveRoutes(p);
+}
+
+/** curl as a lookup finds it once the index of stable is read: its versions of the suite. */
+function curlPackage(): Schema<'UpstreamPackage'> {
+  return {
+    askedVersion: null,
+    name: 'curl',
+    note: null,
+    description: 'command line tool for transferring data with URL syntax',
+    tags: {},
+    delivery: allExceptBlocked,
+    stored: 'none',
+    request: null,
+    versions: ['8.14.1-2', '8.14.1-1'].map((version) => ({
+      version,
+      published: null,
+      size: 269_872,
+      unpackedSize: null,
+      flags: [],
+      platforms: ['amd64'],
+      digest: null,
+      delivery: allExceptBlocked,
+      stored: 'none',
+      queued: null,
+      request: null,
+    })),
+    total: 2,
+    nextCursor: null,
+    done: true,
+  };
 }
 
 /** A remote of another format without a search: the site's link beside the sentence, then the guide opened. */

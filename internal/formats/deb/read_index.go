@@ -55,6 +55,40 @@ func (remoteAdapter) IndexLevel(path []string) (string, bool) {
 	return strings.Join(parts, "/"), true
 }
 
+// firstSuite is the suite a first lookup reads of a preset's archive (remote-curation.md Q-CUR-298): Debian's current stable release
+// by its alias, which follows each release without a change here, and Ubuntu's current LTS release, the one its probes name; empty
+// for a preset of no such suite.
+func firstSuite(preset string) string {
+	switch preset {
+	case "debian":
+		return "stable"
+	case "debian-security":
+		return "stable-security"
+	case "ubuntu", "ubuntu-ports":
+		return ubuntuSuite
+	case "ubuntu-security":
+		return ubuntuSuite + "-security"
+	}
+	return ""
+}
+
+// firstIndex is the level a first lookup reads (Q-CUR-297, Q-CUR-298): the first suite of deb.mirror.suites, else the suite of the
+// remote's preset; nil for an archive of no preset and without mirror suites, whose suites the protocol does not list. A read of the
+// suite takes deb.mirror's components and architectures (ReadIndex).
+func firstIndex(u discover.Upstream) []string {
+	if s := SettingsOf(u.Settings()).Mirror.Suites; len(s) > 0 {
+		if _, ok := (remoteAdapter{}).IndexLevel(s[:1]); ok {
+			return s[:1]
+		}
+	}
+	for _, p := range upstreamPresets() {
+		if suite := firstSuite(p.ID); suite != "" && discover.SameUpstream(u.Base(), p.URL) {
+			return []string{suite}
+		}
+	}
+	return nil
+}
+
 // levelOfSubject reads a row's subject back into the level's path.
 func levelOfSubject(subject string) ([]string, bool) {
 	var path []string

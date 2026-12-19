@@ -433,6 +433,10 @@ type PackageInfo struct {
 	// holds any index of the upstream yet.
 	Indexed     bool
 	IndexesRead bool
+	// FirstIndex is, with Indexed and not IndexesRead, the level whose index a first lookup reads (remote-curation.md Q-CUR-297): its
+	// path as the levels API names it, the run of a queue row whose subject the format's IndexReader names. nil where the format knows
+	// no level of this upstream to read.
+	FirstIndex []string
 }
 
 // Catalogue is the part of a format's upstream catalogue that browses (R-CUR-007): a remote adapter that has a catalogue implements it

@@ -13,11 +13,45 @@
     }
   </div>
 } @else if (notIndexedText(); as t) {
-  <!-- An upstream that looks no name up, answered from the indexes Quader has read (Q-CUR-287): never "the upstream has no package". -->
-  <div class="lookup-miss" role="status" data-testid="upstream-not-indexed">
-    <p>{{ t.what }}</p>
-    <p class="muted">{{ t.how }}</p>
-  </div>
+  @if (firstReading()) {
+    <!-- The read of the index the lookup named, started by the person's lookup or click for whoever may fill the repository
+         (Q-CUR-297): the spinner with what loads (R-UI-217) until the row ends, then the lookup is asked again in place (R-UI-213). -->
+    <quader-loading data-testid="upstream-first-read">{{ firstReadingText() }}</quader-loading>
+  } @else {
+    @if (firstReadEnd(); as end) {
+      <!-- The screen's sentence from the failure's code; the server's English under Technical details (R-UI-214). -->
+      <div class="banner-warning" role="status" data-testid="upstream-first-read-failed">
+        <span class="material-icons inline warn" aria-hidden="true">warning</span>
+        <div>
+          <p>
+            {{ end.text }}
+            @if (end.failure; as f) {
+              <quader-value-text [text]="sentence(f)" />
+            }
+          </p>
+          @if (end.failure; as f) {
+            <quader-technical-details [text]="f.detail" [code]="f.code" />
+          }
+        </div>
+      </div>
+    } @else if (firstRead()?.refused; as refused) {
+      <quader-error-notice [error]="refused" (retry)="readFirstIndex()" />
+    }
+    <!-- An upstream that looks no name up, answered from the indexes Quader has read (Q-CUR-287): never "the upstream has no package". -->
+    <div class="lookup-miss" role="status" data-testid="upstream-not-indexed">
+      @if (t.read; as read) {
+        <p>{{ read }}</p>
+      }
+      <p>{{ t.what }}</p>
+      <p class="muted">{{ t.how }}</p>
+      @if (offerFirstRead()) {
+        <!-- A lookup opened from an address, or a read that ended without the index: the read is the person's act (Q-CUR-297). -->
+        <p>
+          <button class="btn btn-default" type="button" data-testid="upstream-first-read-start" (click)="readFirstIndex()">{{ offerFirstReadText() }}</button>
+        </p>
+      }
+    </div>
+  }
 } @else if (shapeRefused()) {
   <!-- A name of no shape the lookup reads (400 validation_failed on /name): the shapes it takes, each with an example. -->
   <div class="lookup-miss" role="status" data-testid="upstream-name-shape">

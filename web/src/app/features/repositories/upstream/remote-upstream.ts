@@ -148,6 +148,15 @@ export class RemoteUpstream {
   protected readonly namesOnly = computed(() => this.query().namesOnly);
   /** The text of the field: what the address holds until the person types. */
   protected readonly text = signal('');
+  /**
+   * The lookup the person asked with this tab's field, by repository and name: a read of the index it names starts at once. A lookup
+   * opened from an address, which a link of another site can be, offers that read as a button (remote-curation.md Q-CUR-297).
+   */
+  private readonly asked = signal<{ readonly repository: string; readonly name: string } | null>(null);
+  protected readonly askedHere = computed(() => {
+    const a = this.asked();
+    return !!a && a.repository === this.repository() && a.name === this.lookupName();
+  });
 
   protected readonly capsRead = resource({
     params: () => ({ repository: this.repository(), changed: this.actions.changed() }),
@@ -420,6 +429,7 @@ export class RemoteUpstream {
 
   /** The name looked up is named as the repository stores it (R-CUR-029): the address and the heading take it, in place. */
   protected resolveName(name: string): void {
+    if (this.askedHere()) this.asked.set({ repository: this.repository(), name });
     this.navigate({ name }, true);
   }
 
@@ -429,12 +439,17 @@ export class RemoteUpstream {
     // A search that runs is not started again by a second Enter; its button is busy (R-UI-217).
     if (text === '' || this.listLoading()) return;
     if (this.searches()) this.navigate({ q: text, name: null });
-    else this.navigate({ name: text, q: null });
+    else this.lookUp(text);
   }
 
   protected lookup(): void {
     const text = this.text().trim();
-    if (text !== '') this.navigate({ name: text, q: null });
+    if (text !== '') this.lookUp(text);
+  }
+
+  private lookUp(name: string): void {
+    this.asked.set({ repository: this.repository(), name });
+    this.navigate({ name, q: null });
   }
 
   protected clearLookup(): void {

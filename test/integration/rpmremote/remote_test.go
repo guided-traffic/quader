@@ -5,7 +5,8 @@
 // through byte for byte, a package fetched once; the job rpm-remote-parse writing the rows of a root's primary, the catalogue's search
 // over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a changed repomd.xml
 // served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal recorded with
-// the signing key, and the same pair served by a remote without keys; the connection test's stage Signature (conntest_test.go). The
+// the signing key, and the same pair served by a remote without keys; the connection test's stage Signature (conntest_test.go); a first
+// lookup that names the root a read of the index takes, and the read that parses its primary in its run (R-CUR-007). The
 // adapter's grammar, digests and refusals, the kit's checks and the shadowing lookup are the unit tests' (internal/formats/rpm). The
 // stub runs in the test process on plain HTTP and the installation admits its loopback address as an operator would; packages of a few
 // hundred bytes, metadata of about 2 KB.
@@ -78,6 +79,20 @@ func (e *env) at(t *testing.T) *env {
 	c := *e
 	c.t = t
 	c.st = e.st.For(t)
+	return &c
+}
+
+// alone is the view of e with a stub of its own, so that the requests it counts are this case's: a parse job the cases before
+// enqueued may still fetch a primary of the shared stub.
+func (e *env) alone() *env {
+	stub, err := rpmstub.New()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	srv := httptest.NewServer(stub)
+	e.t.Cleanup(srv.Close)
+	c := *e
+	c.stub, c.srv = stub, srv
 	return &c
 }
 
@@ -309,4 +324,75 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e := e.at(t)
 		connectionTest(e)
 	})
+
+	t.Run("R-CUR-007 a first lookup names the root a read of the index takes, whose run parses the primary once", func(t *testing.T) {
+		e := e.at(t).alone()
+		e.readIndex(libfoo.Name)
+	})
+}
+
+// readIndex is the first lookup on a remote no client read through (remote-curation.md Q-CUR-297, Q-CUR-298): it asks the upstream
+// nothing and answers 404 catalogue_not_indexed with the root a first read takes, the top of the tree for the stub's URL of no preset. A
+// read of the top finds no repomd.xml in the stub's tree and fails; the read of the stub's root takes its snapshot and parses its primary
+// in its run, one request each, and the lookup finds the package from the rows, again without a request; a second read asks for
+// repomd.xml again, as dnf makecache does (the stub knows no validators, so it sends it whole), and fetches and parses no primary anew.
+// About 1 s, the stub's tree (repomd.xml and a primary of under 2 KB).
+func (e *env) readIndex(name string) {
+	t := e.t
+	t.Helper()
+	e.create("rpm-first", 600, "a")
+	base := reposPath + "/rpm-first"
+	lookup := func() testenv.Answer {
+		t.Helper()
+		before := e.stub.Counts().Total()
+		a := e.api(http.MethodGet, base+"/upstream/package?name="+url.QueryEscape(name), nil)
+		if n := e.stub.Counts().Total() - before; n != 0 {
+			t.Errorf("the lookup sent %d requests to the upstream, want none", n)
+		}
+		return a
+	}
+	if a := lookup(); a.Status != http.StatusNotFound {
+		t.Fatalf("the lookup before a read: %d %s, want 404", a.Status, a.Body)
+	} else if p := a.JSON(t); p["code"] != "catalogue_not_indexed" || p["indexesRead"] != false || p["index"] != "." {
+		t.Fatalf("the lookup before a read: %s, want catalogue_not_indexed, indexesRead false and the index .", a.Body)
+	}
+	read := func(section string) map[string]any {
+		t.Helper()
+		a := e.api(http.MethodPost, base+"/downloads", map[string]any{"level": "index", "section": section})
+		if a.Status != http.StatusAccepted {
+			t.Fatalf("the read of %s: %d %s", section, a.Status, a.Body)
+		}
+		row := a.JSON(t)["download"].(map[string]any)
+		if row["index"] != true || row["name"] != section || row["version"] != "" {
+			t.Fatalf("the row of the read of %s: %v", section, row)
+		}
+		id := row["id"].(string)
+		testenv.WaitFor(t, "the read of "+section, 30*time.Second, func() bool {
+			row = e.api(http.MethodGet, base+"/downloads/"+id, nil).JSON(t)
+			return row["state"] == "done" || row["state"] == "failed"
+		})
+		return row
+	}
+	if row := read("."); row["state"] != "failed" {
+		t.Errorf("the read of the top of the stub's tree, which holds no repomd.xml: %v, want failed", row)
+	}
+	repomd, primary := e.gets(repoMD), e.gets(e.primary())
+	if row := read(rpmstub.Root); row["state"] != "done" || row["files"] != 1.0 || row["stored"] != 1.0 {
+		t.Fatalf("the read of %s: %v, want done with one index parsed", rpmstub.Root, row)
+	}
+	if n, m := e.gets(repoMD)-repomd, e.gets(e.primary())-primary; n != 1 || m != 1 {
+		t.Errorf("the read fetched repomd.xml %d and the primary %d times, want once each", n, m)
+	}
+	if a := lookup(); a.Status != http.StatusOK {
+		t.Errorf("the lookup after the read: %d %s, want the package", a.Status, a.Body)
+	} else if vs, _ := a.JSON(t)["versions"].([]any); len(vs) == 0 {
+		t.Errorf("the lookup after the read lists no version: %s", a.Body)
+	}
+	primary = e.gets(e.primary())
+	if row := read(rpmstub.Root); row["state"] != "done" || row["stored"] != 0.0 {
+		t.Errorf("a second read: %v, want done with nothing parsed anew", row)
+	}
+	if n := e.gets(e.primary()) - primary; n != 0 {
+		t.Errorf("a second read fetched the primary %d times, want none: repomd.xml did not change", n)
+	}
 }

@@ -15220,6 +15220,37 @@ document would repeat it.
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-025; [spec/remote-curation.md](spec/remote-curation.md) R-CUR-008,
 Q-CUR-296.
 
+### ADR-755 · A lookup that answers from no index names the level a first read takes, and RPM and apk read an index as Debian does
+
+**Status:** Decided by the development agent on 2026-12-19 (package INDEX-ON-DEMAND), building
+[Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) and
+[Q-CUR-298](spec/remote-curation.md#q-cur-298--a-first-read-takes-the-level-the-remote-names-first). An addition: `ContractVersion`
+stays where it stands.
+
+**Context.** After ADR-751 a fresh Debian, RPM or apk remote answered every lookup `404 catalogue_not_indexed` with `indexesRead`
+false. Debian alone had **Read the index** (`formats.IndexReader`, Q-CUR-270); RPM and apk had no way to read an index but a client's.
+
+**Decision.**
+
+- `discover.PackageInfo` gains `FirstIndex []string`: with `Indexed` and not `IndexesRead`, the level whose index a first read takes,
+  as the levels API names its path; nil where the format knows none. The engine answers it as the extension `index` of
+  `catalogue_not_indexed`, and keeps no such miss in its cache.
+- RPM and apk implement the optional `formats.IndexReader`. RPM's level is a root (`.` the top of the tree); its run takes the root's
+  snapshot and parses the primary in the run through the data port's `IndexStore.ReadRemoteRoot`. apk's level is a directory; its run
+  reads the directory's index through the run's upstream and the fill writes the rows.
+- Kit check 22 fails a case whose package was found from an index and still names a `FirstIndex`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. A format that answers from its indexes names its first
+level in `Package`; one that leaves `FirstIndex` nil keeps the sentences of Q-CUR-287. The web interface starts the read as the existing
+`POST …/downloads` of the level `index`, so no GET of the API fills anything (R-AUTHZ-008), and only on the person's act in Quader's
+own page: a lookup asked with the tab's field, or a click on the button a lookup opened from an address offers (Q-REPO-626).
+
+**Alternatives considered.** The lookup's GET starting the read: a side effect of a GET charged to the person. A level chosen by the web
+interface: every client would need each format's presets and settings.
+
+**Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-009, R-CUR-010, Q-CUR-297, Q-CUR-298;
+[spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2391.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17508,10 +17539,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-165 questions on [spec/remote-curation.md](spec/remote-curation.md).
+167 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 165 questions</summary>
+<summary>Q-CUR: 167 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17653,7 +17684,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-267](spec/remote-curation.md#q-cur-267--a-package-the-rules-block-still-shows-its-documentation) | A package the rules block still shows its documentation | Decided by the development agent | (a): delivery rules decide what is delivered, not what is read about. | — |
 | [Q-CUR-268](spec/remote-curation.md#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row) | What an upstream wrote into a failure is shown to who manages the repository or started the row | Decided by the owner on 2026-12-02 | (b), the owner's. | — |
 | [Q-CUR-269](spec/remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5) | Debian's long descriptions come from Translation-en and from a Packages record's own lines, under apt's Description-md5 | Decided by the development agent while building the rest of T-24 | (a). apt's md5 (the field's value with `\n ` before each continuation line and a final newline) was checked against 2,000 paragraphs of trixie's `Translation-en`: all equal. | — |
-| [Q-CUR-270](spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run) | Read the index is a row of the download queue, charged to who starts it, parsed in its run | Decided by the development agent while building the rest of T-24 | (a) A row of the queue (origin `person`, its probe `{"index": true}`, its name the level as the levels API spells it, its version empty); its run reads the release and the level's indexes through the row's upstream and parses them in the run | — |
+| [Q-CUR-270](spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run) | Read the index is a row of the download queue, charged to who starts it, parsed in its run | Decided by the development agent while building the rest of T-24 | (a) A row of the queue (origin `person`, its probe `{"index": true}`, its name the level as the levels API spells it, its version empty); its run reads the release and the level's indexes through the row's upstream and parses them in the run | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-CUR-271](spec/remote-curation.md#q-cur-271--the-gauge-of-open-requests-is-set-by-the-dispatch-task-with-the-queues-gauges) | The gauge of open requests is set by the dispatch task with the queue's gauges | Decided by the development agent while building the rest of T-24 | (a) `quader_remote_delivery_requests_open{repo}` in the queue's metrics, set by `remote-downloads-dispatch` every minute from `DeliveryRequestsOpenCounts`, as `quader_remote_downloads` is | — |
 | [Q-CUR-272](spec/remote-curation.md#q-cur-272--debians-levels-list-what-the-release-names-and-mark-what-quader-has-not-read) | Debian's levels list what the release names and mark what Quader has not read | Decided by the development agent on 2026-12-10 | (a) A suite lists its release's `Components`, a component the release's `Architectures`, beside the parsed ones; a level not parsed is in the page's `unread`, and the screen marks it "not read yet" with its own **Read the index** | — |
 | [Q-CUR-273](spec/remote-curation.md#q-cur-273--the-format-names-the-search-of-a-well-known-upstreams-site-only-where-the-protocol-offers-none) | The format names the search of a well-known upstream's site, only where the protocol offers none | Decided by the development agent on 2026-12-13 | (a) The format's caps name the site's searches per well-known upstream (`CatalogueCaps.Sites`), matched by the preset's URL; the engine keeps them only where the search is `none` and only safe https addresses | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
@@ -17670,7 +17701,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-284](spec/remote-curation.md#q-cur-284--a-refused-examination-is-stored-as-a-code) | A refused examination is stored as a code | Decided by the development agent on 2026-12-15 | (a) A code of five (`guarded`, `budget`, `upstreamLimit`, `blocked`, `queueFull`), stored, answered as an enum and said by the screen | — |
 | [Q-CUR-285](spec/remote-curation.md#q-cur-285--the-refusal-names-the-page-to-ask-on-at-the-web-interfaces-origin) | The refusal names the page to ask on at the web interface's origin | Decided by the development agent on 2026-12-15 | (a) The page through the request's page builder (`rules.Page`: `LinkBuilder.Page` in a format, `RequestInfo.Page` for `/files/` and a virtual repository's remote member), on the origin of [endpoints.md](spec/endpoints.md) Q-EP-111 | — |
 | [Q-CUR-286](spec/remote-curation.md#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds) | A lookup reads what a person copies as the name it holds | Decided by the development agent on 2026-12-18 | (a) The format reads the text before the guard and before any request: a shared part for commands and pages, the name's own forms per format | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
-| [Q-CUR-287](spec/remote-curation.md#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read) | Where the upstream looks no name up, a miss says what Quader read | Decided by the development agent on 2026-12-18 | (a) `404 catalogue_not_indexed` with `indexesRead`, a sentence that says whether an index was read and how one is read | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
+| [Q-CUR-287](spec/remote-curation.md#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read) | Where the upstream looks no name up, a miss says what Quader read | Decided by the development agent on 2026-12-18 | (a) `404 catalogue_not_indexed` with `indexesRead`, a sentence that says whether an index was read and how one is read | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read), [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-CUR-288](spec/remote-curation.md#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page) | The version a lookup's text names filters its first page | Decided by the development agent on 2026-12-18 | (a) The version filters the first page as a filter typed in the field, and the answer says it as `askedVersion` | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-CUR-289](spec/remote-curation.md#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read) | Helm reads a chart's part of an index no client has read | Decided by the development agent on 2026-12-18 | (a) Where no fill wrote rows, the chart's part of the index the catalogue read is cut out as text and parsed alone | — |
 | [Q-CUR-290](spec/remote-curation.md#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii) | An XML document declared US-ASCII is read when its bytes are ASCII | Decided by the development agent on 2026-12-18 | (a) A document declared US-ASCII whose bytes are all ASCII is read as UTF-8, of which it is a subset; one with a byte above 127 stays refused | [ADR-752](#adr-752--the-xml-reader-of-untrusted-documents-reads-one-declared-us-ascii-whose-bytes-are-ascii) |
@@ -17680,6 +17711,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-294](spec/remote-curation.md#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) | A gated model is shown by its head where its refs are refused | Decided by the development agent on 2026-12-18 | (a) The model is answered with the head commit its info names, as its one version, where the refs are refused | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-CUR-295](spec/remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) | A name typed in another case finds the package of the case the ecosystem uses | Decided by the development agent on 2026-12-18 | (a) A name not found is asked once more in lower case where the ecosystem names packages so (npm since 2017, Helm's charts); the Hub's answer names the model in its own case | — |
 | [Q-CUR-296](spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed) | A Helm remote that stores no index reads the upstream's index once and keeps it parsed | Decided by the development agent on 2026-12-19 | (b) The catalogue keeps an upstream's document parsed per replica, revalidated with its `ETag` and `Last-Modified` after the period, shared by the lookup and the search, storing nothing | [ADR-754](#adr-754--the-catalogues-upstream-keeps-a-document-a-format-parses-for-every-call) |
+| [Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) | A first lookup on a remote whose indexes Quader reads reads the index it needs | Decided by the development agent on 2026-12-19 | (c) The lookup names the level (`index`). A lookup the person asks with the tab's field starts **Read the index** of that level at once; one opened from an address offers it as a button; the screen follows the row in place and asks the lookup again when it is done | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
+| [Q-CUR-298](spec/remote-curation.md#q-cur-298--a-first-read-takes-the-level-the-remote-names-first) | A first read takes the level the remote names first | Decided by the development agent on 2026-12-19 | (a), per format: | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 
 </details>
 
@@ -19992,7 +20025,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-622](spec/repositories-and-proxy.md#q-repo-622--a-version-says-upstreamgone-while-every-remote-that-holds-it-has-learned-it) | A version says upstreamGone while every remote that holds it has learned it | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) The version's `upstreamGone` while every remote among its rows has the fact, `at` the latest; each remote's entry carries its own | — |
 | [Q-REPO-624](spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last) | The first publishes into one repository share their checks and raise the claims version last | Decided by the development agent on 2026-12-16 (package LO-145) | (a) The step shares the configuration locks of virtual membership `(4, 1)` and of the claims `(4, 5)` (exclusive for an auto claim into a virtual member), holds the repository `FOR KEY SHARE`, and the claims version is raised in a later stage of the pre-commit step, after the work of every step | — |
 | [Q-REPO-625](spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background) | A screen's read renews a remote's stale page of the package in the background | Decided by the development agent on 2026-12-16 (package LO-63), building the owner's answer of 2026-12-15 to [formats/pypi.md](spec/formats/pypi.md) H-3698, "(b) Ansicht lädt nach" ([Q-PYPI-70](spec/formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from)) | (a) The read of one package or one version starts, on the replica that answers, one background refresh of each named page stored past its period, answers at once and says `refreshing` while it runs | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew) |
-| [Q-REPO-626](spec/repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal) | A screen's refresh asks the remote's populate check without the session cookie's refusal | Decided by the development agent on 2026-12-16 (package LO-63) | (a) The populate check without the session cookie's refusal, as an act of the management API asks it (`MayPopulateAct`, Q-CUR-27) | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew) |
+| [Q-REPO-626](spec/repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal) | A screen's refresh asks the remote's populate check without the session cookie's refusal | Decided by the development agent on 2026-12-16 (package LO-63) | (a) The populate check without the session cookie's refusal, as an act of the management API asks it (`MayPopulateAct`, Q-CUR-27) | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew), [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-REPO-627](spec/repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from) | Every remote format names the pages its screens show the upstream's state from | Decided by the development agent on 2026-12-16 (package LO-63), applying the owner's "(b) Ansicht lädt nach" of 2026-12-15 to the screens of every remote, not PyPI's alone | (a) `ViewPages(pkg, version)`: the package's pages on every screen of it, and the version's own on that version's screen | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew) |
 | [Q-REPO-628](spec/repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages) | The upstream test's answer is its stages | Decided by the development agent on 2026-12-17 | (a) The answer is the connection test's: the stream and `ConnectionTestResult` of R-UI-288, the upstream's own stages HTTP, Credential and Format after the connection's, and `UpstreamTestResult` goes | — |
 | [Q-REPO-629](spec/formats/ollama.md#q-repo-629--the-ollama-presets-test-asks-a-small-models-manifest) | The Ollama presets' test asks a small model's manifest | Decided by the development agent on 2026-12-17 | (a) Each preset names the manifest of a small model's `latest` as its probe path; the format keeps `/v2/` for every other registry | — |
@@ -20954,10 +20987,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1164 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1165 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1164 questions</summary>
+<summary>Q-UI: 1165 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22125,6 +22158,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2388](spec/api-and-ui.md#q-ui-2388--a-cloud-models-page-says-where-it-runs-in-place-of-its-size) | A cloud model's page says where it runs in place of its size | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) A note under the facts line, "Cloud model: runs at ollama.com, nothing to download.", and no size in the facts line | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
 | [Q-UI-2389](spec/api-and-ui.md#q-ui-2389--a-name-no-index-lists-says-what-quader-read-and-how-an-index-is-read) | A name no index lists says what Quader read and how an index is read | Decided by the development agent on 2026-12-18 | (a) Two sentences in the place of the not-found one: what was read (none yet, or none that lists the name), then how an index is read, naming **Read the index** on a Debian remote, which has it beside each suite once **Close** shows the suites again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-UI-2390](spec/api-and-ui.md#q-ui-2390--the-version-a-looked-up-text-names-stands-in-the-filters-field) | The version a looked-up text names stands in the filter's field | Decided by the development agent on 2026-12-18 | (a) The version stands in the field **Filter versions** as if typed, and the address names the stored name; the answer is not asked for again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
+| [Q-UI-2391](spec/api-and-ui.md#q-ui-2391--a-first-lookup-loads-the-index-it-reads-in-place-and-answers-when-it-is-in) | A first lookup loads the index it reads in place and answers when it is in | Decided by the development agent on 2026-12-19 | (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389; a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 
 </details>
 

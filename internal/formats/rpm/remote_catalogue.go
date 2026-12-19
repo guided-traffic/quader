@@ -160,7 +160,12 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 			return discover.PackageInfo{}, err
 		}
 		some, err := st.RemoteSearch(ctx, repoID, nil, "", 1)
-		return discover.PackageInfo{Indexed: true, IndexesRead: len(some) > 0}, err
+		info := discover.PackageInfo{Indexed: true, IndexesRead: len(some) > 0}
+		if !info.IndexesRead {
+			// None is read: the lookup names the root a first read takes (Q-CUR-297).
+			info.FirstIndex = firstIndex(u)
+		}
+		return info, err
 	}
 	var versions []discover.VersionFacts
 	for i, r := range rs {

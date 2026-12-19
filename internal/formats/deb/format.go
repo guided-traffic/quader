@@ -42,8 +42,9 @@ const Layout = "deb"
 // their root with a listing, which the format's empty probe path asks. A release leaves these archives at its end of life, and the
 // paths then name a newer LTS release.
 const (
-	ubuntuProbePath         = "dists/noble/Release"
-	ubuntuSecurityProbePath = "dists/noble-security/Release"
+	ubuntuSuite             = "noble"
+	ubuntuProbePath         = "dists/" + ubuntuSuite + "/Release"
+	ubuntuSecurityProbePath = "dists/" + ubuntuSuite + "-security/Release"
 )
 
 // upstreamPresets are the public archives of Debian and Ubuntu a remote proposes (R-DEB-001, R-REPO-062, Q-REPO-321), Debian the

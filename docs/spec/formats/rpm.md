@@ -689,6 +689,10 @@ of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fil
   parse reads those 16 MB once per change of the tree and writes 77,664 rows of about 150 bytes.
 - The catalogue of a remote (the package list before anything is cached, PKG-RPM-014) is those rows, the newest `<EVR>` first; its search
   finds the names that hold every word asked (Q-RPM-60).
+- **Read the index** of a root (remote-curation.md Q-CUR-297): a queue row whose name is the root's path (`10/BaseOS/x86_64/os`, `.` the
+  top of the tree) takes the root's snapshot as a request for its `repomd.xml` does (R-RPM-017) and parses its `primary` in the run,
+  charged to who starts it. The first lookup a person asks on a remote no index of which is read starts it on the screen (one opened
+  from an address offers it) for the root of the preset's probe, or `.` for a URL of no preset (Q-CUR-298).
 
 Acceptance criteria:
 

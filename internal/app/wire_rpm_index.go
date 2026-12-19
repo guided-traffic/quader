@@ -72,8 +72,11 @@ func (a *App) rpmRemoteParse(st *rpmdata.Store) *rpmdata.RemoteParse {
 	}
 }
 
-// The RPM data port holds the remote class's rows.
-var _ rpmformat.RemoteStore = (*rpmdata.Store)(nil)
+// The RPM data port holds the remote class's rows, and parses a root's primary in the run of a read of the index (Q-CUR-297).
+var (
+	_ rpmformat.RemoteStore = (*rpmdata.Store)(nil)
+	_ rpmformat.IndexStore  = (*rpmdata.Store)(nil)
+)
 
 // RPMIndexer is this replica's builder of the RPM metadata, or nil on a replica that claims no jobs.
 func (a *App) RPMIndexer() *rpmdata.Indexer {

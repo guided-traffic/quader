@@ -1593,6 +1593,7 @@ discover.PackageInfo: field About About
 discover.PackageInfo: field Cursor Cursor
 discover.PackageInfo: field Description string
 discover.PackageInfo: field Done bool
+discover.PackageInfo: field FirstIndex []string
 discover.PackageInfo: field Found bool
 discover.PackageInfo: field Indexed bool
 discover.PackageInfo: field IndexesRead bool

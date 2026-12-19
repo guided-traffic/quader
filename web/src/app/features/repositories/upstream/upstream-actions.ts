@@ -9,7 +9,7 @@ import { RemoteDownload, RemoteDownloadRequest, RemoteDownloadsApi } from '../..
 import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
 import { Confirm } from '../../../shared/confirm-dialog';
-import { valueOf } from '../../../shared/paged-resource';
+import { asApiError, valueOf } from '../../../shared/paged-resource';
 import { QuaderDialog } from '../../../shared/ui/dialog';
 import { AskDialog, AskDialogData } from './request-dialogs';
 import { DownloadPreviewDialog, DownloadPreviewData, DownloadPreviewResult } from './download-preview-dialog';
@@ -150,6 +150,26 @@ export class UpstreamActions {
     const section = path.map((p) => encodeURIComponent(p)).join('/');
     const out = await this.run(`index ${section}`, () => this.downloads.start(this.repository(), { level: 'index', section }, newIdempotencyKey()));
     return out?.download ?? null;
+  }
+
+  /**
+   * The read of the index a first lookup starts at once (remote-curation.md Q-CUR-297): one row of the queue, as **Read the index**
+   * starts it, or the row of a read of the same level that waits or runs already, which the refusal `409 already_queued` names. Any
+   * other refusal is thrown, not toasted: the lookup says it in its place.
+   */
+  async readFirstIndex(section: string): Promise<RemoteDownload> {
+    let started;
+    try {
+      started = await this.downloads.start(this.repository(), { level: 'index', section }, newIdempotencyKey());
+    } catch (e) {
+      const queued = asApiError(e).problem;
+      if (queued?.code === 'already_queued' && typeof queued['download'] === 'object' && queued['download'] !== null) {
+        return queued['download'] as RemoteDownload;
+      }
+      throw e;
+    }
+    if (!started.download) throw new Error('The read of the index started no row.');
+    return started.download;
   }
 
   /** The row of a read of the index again, as the tab follows it (R-UI-213). */

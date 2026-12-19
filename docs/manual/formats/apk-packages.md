@@ -60,6 +60,11 @@ apk add hello=1.0-r0
 keys**, which an upstream of another address needs. **Test connection** ends with the check of the index's signature. A virtual asks
 its **Members** and its **Deployment target**. Remote and virtual say which key their clients trust.
 
+The tab **Upstream** of a remote finds the packages of the directories whose index the remote read. A first lookup you type on a remote
+that read none reads one directory's index for you, charged to you; one opened from a link offers it as a button. That is the first
+mirror directory, else the preset's: Alpine's `latest-stable/main/x86_64`, OpenWrt's release. A package of another directory, such as
+`community`, is found once a client ran `apk update` with it through the remote.
+
 ## The repository's settings
 
 **Signing keys** lists the key with the address of its key file and **Copy**; during a rotation the next key's file too. The

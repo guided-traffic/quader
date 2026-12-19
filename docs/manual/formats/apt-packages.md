@@ -81,7 +81,8 @@ The tab **Upstream** of a remote searches the indexes the remote holds, as `apt 
 `apt update` through the remote, or after **Read the index** at a suite, component or architecture, also one the tab does not list yet.
 The read verifies the release with the **Upstream keys** and fetches the
 level's `Packages` and `Translation-en`. It is a row on the tab **Downloads**, charged to you
-([Downloads into a remote's cache](../administer/remote-downloads.md)).
+([Downloads into a remote's cache](../administer/remote-downloads.md)). A first lookup you type reads the first mirror suite's index, else
+the preset's (`stable`, Ubuntu's LTS); one from a link offers it.
 
 ## Keys and clocks
 

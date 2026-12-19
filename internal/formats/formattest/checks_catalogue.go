@@ -480,6 +480,9 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 		// The case's package was found, so a format answering from the indexes it read has read one (Q-CUR-287).
 		failf("Package %s answers indexed %v and indexes read %v after %s was found, want both or neither", c.Absent, p.Indexed, p.IndexesRead,
 			c.Package)
+	} else if len(p.FirstIndex) > 0 {
+		// The level a first lookup reads is named only while no index is read (Q-CUR-297).
+		failf("Package %s names the first index %v after %s was found from an index", c.Absent, p.FirstIndex, c.Package)
 	}
 	reader, isReader := cat.(discover.LookupReader)
 	if isReader {

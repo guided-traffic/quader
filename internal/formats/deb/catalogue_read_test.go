@@ -2,9 +2,12 @@ package deb
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -52,5 +55,62 @@ func TestR_CUR_007_ADebianLookupOfANameNoIndexListsSaysItAnswersFromTheIndexes(t
 	p, err := (remoteAdapter{f: f}).Package(context.Background(), u, "absent-package", discover.VersionsRequest{})
 	if err != nil || p.Found || !p.Indexed || !p.IndexesRead {
 		t.Fatalf("Package(absent-package) = %+v, %v; want not found, indexed, indexes read", p, err)
+	}
+}
+
+// unreadTwin is the catalogue's twin of an archive no index of which is read.
+type unreadTwin struct{ *catalogueTwin }
+
+func (unreadTwin) CatalogueSuites(context.Context, int64) ([]rows.CatalogueSuite, error) {
+	return nil, nil
+}
+
+func (unreadTwin) CatalogueRows(context.Context, int64, string) ([]rows.Entry, error) {
+	return nil, nil
+}
+
+// TestR_CUR_007_ADebianLookupBeforeAnyIndexIsReadNamesTheSuiteAFirstReadTakes: a lookup on an archive no index of which is read names
+// the suite a first read of the index takes (Q-CUR-297, Q-CUR-298): the first of deb.mirror.suites, else the preset's (Debian's stable,
+// its security archive's stable-security, Ubuntu's LTS release on the archive, its security archive and the ports), and none for an
+// archive of no preset, whose suites the protocol does not list; each suite named is a level the read takes. Unit, milliseconds, no
+// document, no request.
+func TestR_CUR_007_ADebianLookupBeforeAnyIndexIsReadNamesTheSuiteAFirstReadTakes(t *testing.T) {
+	twin, err := newCatalogueTwin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := New()
+	f.Bind(formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: unreadTwin{twin}, Resolver: noShadow{}}), nil, nil)
+	for _, c := range []struct {
+		base, settings string
+		want           []string
+	}{
+		{"https://deb.debian.org/debian/", "", []string{"stable"}},
+		{"https://deb.debian.org/debian-security/", "", []string{"stable-security"}},
+		{"https://archive.ubuntu.com/ubuntu/", "", []string{"noble"}},
+		{"https://security.ubuntu.com/ubuntu/", "", []string{"noble-security"}},
+		{"https://ports.ubuntu.com/ubuntu-ports/", "", []string{"noble"}},
+		{"https://deb.debian.org/debian/", `{"mirror":{"suites":["bookworm","trixie"]}}`, []string{"bookworm"}},
+		{"https://download.docker.com/linux/debian/", `{"mirror":{"suites":["trixie"]}}`, []string{"trixie"}},
+		{"https://download.docker.com/linux/debian/", "", nil},
+	} {
+		var settings json.RawMessage
+		if c.settings != "" {
+			settings = json.RawMessage(c.settings)
+		}
+		u, reads, err := formattest.CatalogueUpstream(formattest.CatalogueCase{Base: c.base, Settings: settings})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := (remoteAdapter{f: f}).Package(context.Background(), u, "curl", discover.VersionsRequest{})
+		if err != nil || p.Found || !p.Indexed || p.IndexesRead || !slices.Equal(p.FirstIndex, c.want) || reads() != 0 {
+			t.Errorf("Package(curl) of %s %s = %+v, %v after %d reads; want the first index %v and no read", c.base, c.settings, p, err,
+				reads(), c.want)
+		}
+		if c.want != nil {
+			if s, ok := (remoteAdapter{}).IndexLevel(c.want); !ok || s != c.want[0] {
+				t.Errorf("IndexLevel(%v) = %q, %v; want the suite", c.want, s, ok)
+			}
+		}
 	}
 }

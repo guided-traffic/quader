@@ -109967,5 +109967,95 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="upstream.lookup.first-read.start-top">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:235</note>
+      </notes>
+      <segment>
+        <source>Read the upstream&apos;s package index</source>
+        <target>Paketindex des Upstreams lesen</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.start">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:236</note>
+      </notes>
+      <segment>
+        <source>Read the package index of <ph id="0" equiv="level" disp="level"/></source>
+        <target>Paketindex von <ph id="0" equiv="level" disp="level"/> lesen</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.reading-top">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:250</note>
+      </notes>
+      <segment>
+        <source>Reading the upstream&apos;s package index. It is read once; later lookups answer from it.</source>
+        <target>Der Paketindex des Upstreams wird gelesen. Er wird einmal gelesen; danach antwortet das Nachschlagen aus ihm.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.reading">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:251</note>
+      </notes>
+      <segment>
+        <source>Reading the package index of <ph id="0" equiv="level" disp="level"/> from the upstream. It is read once; later lookups answer from it.</source>
+        <target>Der Paketindex von <ph id="0" equiv="level" disp="level"/> wird vom Upstream gelesen. Er wird einmal gelesen; danach antwortet das Nachschlagen aus ihm.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.cancelled-top">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:262</note>
+      </notes>
+      <segment>
+        <source>The read of the upstream&apos;s package index was cancelled.</source>
+        <target>Das Lesen des Paketindex des Upstreams wurde abgebrochen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.cancelled">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:263</note>
+      </notes>
+      <segment>
+        <source>The read of the package index of <ph id="0" equiv="level" disp="level"/> was cancelled.</source>
+        <target>Das Lesen des Paketindex von <ph id="0" equiv="level" disp="level"/> wurde abgebrochen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.failed-top">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:270</note>
+      </notes>
+      <segment>
+        <source>Reading the upstream&apos;s package index failed.</source>
+        <target>Das Lesen des Paketindex des Upstreams ist fehlgeschlagen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.failed">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:271</note>
+      </notes>
+      <segment>
+        <source>Reading the package index of <ph id="0" equiv="level" disp="level"/> failed.</source>
+        <target>Das Lesen des Paketindex von <ph id="0" equiv="level" disp="level"/> ist fehlgeschlagen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.done-top">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:679</note>
+      </notes>
+      <segment>
+        <source>Quader has read the upstream&apos;s package index for this lookup.</source>
+        <target>Quader hat für dieses Nachschlagen den Paketindex des Upstreams gelesen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.done">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:680</note>
+      </notes>
+      <segment>
+        <source>Quader has read the package index of <ph id="0" equiv="level" disp="name"/> for this lookup.</source>
+        <target>Quader hat für dieses Nachschlagen den Paketindex von <ph id="0" equiv="level" disp="name"/> gelesen.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

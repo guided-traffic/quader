@@ -191,9 +191,33 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 |---|---|---|---|
 | A reader who may populate | one delivered version, through the management API | the person's upstream budget and the remote's ceiling (R-LIM-037), one row per version, the waiting rows of the repository | the person |
 | A reader who asks for an allow | the examination of the version asked (of a package, its newest) | 20 open requests per person and repository; the person's budget | the person |
+| A reader who may populate, or a holder of `manage` | the index of one level of a Debian, RPM or apk remote (Read the index, [remote-curation.md](../spec/remote-curation.md) Q-CUR-270), by a click on it or on the button a first lookup offers, or by the screen at once when the person asks a first lookup with the tab's field on a remote no index of which is read (Q-CUR-297) | the person's upstream budget, one row per level while it waits or runs (`409 already_queued` otherwise), the waiting rows of the repository, the format's bounds of an index (R-DEB-023, R-RPM-016, R-APK-015); the screen's read takes the one level the remote names first (Q-CUR-298) and runs only while Quader has read no index of the upstream; a first read of a preset's level measured 20,699,584 bytes for Debian's `stable`, 10,330,259 for Rocky's BaseOS and 538,976 for Alpine's `main` (2026-12-19) | the person |
 | A holder of `manage` | one version for examination; every version of a package; a sub-section | per bulk 10,000 versions and 100 GiB, the waiting rows (10,000) and four running rows per repository, the background share of the fetch slots, the upstream's throttling | nobody: system work, recorded with the person ([H-1725](#h-1725--a-holder-of-manage-can-make-quader-fetch-up-to-a-bulks-bound-without-a-ceiling)) |
 | A holder of `manage` | a sync: every version of a package or a sub-section again at every interval ([remote-curation.md](../spec/remote-curation.md) R-CUR-027) | a bulk's bounds per run, one run of a sync at a time, the repository's interval (at least five minutes, an hour by default), 100 syncs per repository, `remote.syncs.maxBytes` and `remote.syncs.paused` (configuration), only what the rules deliver | nobody: system work, the run's event names `system:download-sync` ([H-2030](../spec/remote-curation.md#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time)) |
 | An administrator | a mirror's scope | `remote.mirror.include`, `maxBytes` | nobody (Q-LIM-19) |
+
+- A lookup itself fetches nothing for the index: it is a GET with the session cookie, which never fills (R-AUTHZ-008). The read is the
+  screen's `POST …/downloads` with the CSRF token and the populate right a click sends, started only by an act in Quader's own page: the
+  person's submit of the tab's field, or a click. A lookup opened from an address, which a link of another site can be, offers the read
+  as a button and starts nothing, so a link, a prefetch or an image never makes a browser fill what the remote does not store
+  (Q-REPO-626 of [repositories-and-proxy.md](../spec/repositories-and-proxy.md)). A reader without the right is told how an index is
+  read and offered no button; the server decides the right again at the start
+  ([H-4265](#h-4265--a-read-of-the-index-that-fails-is-started-again-by-the-next-lookup-a-person-asks)).
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (may populate)
+  participant A as API
+  participant Q as Download queue
+  participant U as Upstream
+  B->>A: GET …/upstream/package?name=curl (session cookie: fills nothing)
+  A-->>B: 404 catalogue_not_indexed, indexesRead false, index "stable"
+  Note over B: the person submitted the field: start at once;<br/>opened from an address: offer the button, start on its click
+  B->>A: POST …/downloads {level: index, section: stable} + CSRF
+  A->>Q: row "stable", charged to the person (409 already_queued while one waits or runs)
+  Q->>U: release and Packages of stable (the row's upstream, its budget)
+  B->>A: GET …/downloads/{id} every 3 s, then the lookup again
+```
 
 - A probe's background download keeps its charge and bounds (R-REPO-065), as a row of the queue.
 - A retry fetches again, so it asks the right a start of the row asks, decided at the retry: the person who started a row retries it
@@ -472,3 +496,18 @@ that sends neither `ETag` nor `Last-Modified`; at every call for an index whose 
 `proxy.catalogue.cache_bytes` (8 MiB by default; prometheus-community's form counts 2,979,520 bytes) or with `cache_bytes: 0`; and once
 more whenever the replica's other kept forms push it out. The budget still bounds each case to 120 reads a minute per repository. What
 makes it real: an index of tens of megabytes, or a chart repository behind a server without validators.
+
+### H-4265 · A read of the index that fails is started again by the next lookup a person asks
+
+Component: the first lookup's read of the index ([remote-curation.md](../spec/remote-curation.md) Q-CUR-297, Q-UI-2391 of
+[api-and-ui.md](../spec/api-and-ui.md)). Subject: the upstream of a Debian, RPM or apk remote and the budget of the person who looks a
+package up. Live while no index of the upstream is read. The view starts the read once per name and level and not again after it
+failed, and a lookup opened from an address (a reload, a link) only offers it; but a lookup a person asks again with the tab's field (in
+a new view, another tab, by another person), or a click on the offered button, starts another row while the failed one holds no index:
+the queue's `409 already_queued` holds only while a row waits or runs. A read that fails before the index (a release or
+a `repomd.xml` no key verifies, a top of the tree with no `repomd.xml`) costs a few kilobytes each time; one that fails after it (an
+index over the format's bound, a connection cut mid-file) fetches the index again, up to megabytes. Each start is charged to the person
+and bounded by the person's upstream budget and the queue's waiting rows; nothing bounds the starts across people over time. What makes
+it real: a remote whose keys do not verify its upstream, or whose index exceeds the bound, opened by several people. The way out is a
+failed read of the same level within its period answered as the `409` names a waiting one, so the view shows that failure instead of
+starting a row.

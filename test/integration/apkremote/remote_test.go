@@ -3,9 +3,10 @@
 // Package apkremote tests what only the integration stack shows of the remote class of the apk format (formats/alpine.md R-APK-015 to
 // R-APK-017) against the counting tree of test/apkstub: an index fetched once in its period and its rows written, a package checked
 // against them and stored, a package whose bytes differ from its index refused with nothing stored, an index another key signs refused,
-// a change of apk.upstreamKeys that verifies the stored index again, an OpenWrt feed signed with an ECDSA P-256 key (openwrt_test.go), and
-// the connection test's stage Signature with the right and a wrong key, saved and unsaved. The adapter's refusals, the probe's verdict, the catalogue, the mirror and the delivery rules are the unit
-// tests' and the kit's (internal/formats/apk). The stub runs in the test process on plain HTTP and the installation admits its loopback
+// a change of apk.upstreamKeys that verifies the stored index again, an OpenWrt feed signed with an ECDSA P-256 key (openwrt_test.go),
+// the connection test's stage Signature with the right and a wrong key, saved and unsaved, and a first lookup that names the directory a
+// read of the index takes, and that read (R-CUR-007). The adapter's refusals, the probe's verdict, the catalogue, the mirror and the
+// delivery rules are the unit tests' and the kit's (internal/formats/apk). The stub runs in the test process on plain HTTP and the installation admits its loopback
 // address as an operator would; packages of about 600 bytes, indexes of under 1 KiB.
 //
 // What these tests do not prove, and who does: that apk installs through a remote, which is the e2e set apk's (package APK-10).
@@ -212,6 +213,75 @@ func TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor(t *testi
 			t.Errorf("the stub served the main index %d times, want once: a change of the keys verifies the stored bytes again", n)
 		}
 	})
+
+	t.Run("R-CUR-007 a first lookup names the directory a read of the index takes, whose run reads its index once", func(t *testing.T) {
+		e := e.at(t)
+		e.readIndex(libfoo.Name)
+	})
+}
+
+// readIndex is the first lookup on a remote no client read through (remote-curation.md Q-CUR-297, Q-CUR-298): it asks the upstream
+// nothing and answers 404 catalogue_not_indexed with the directory a first read takes, the one the format's probe asks for the stub's URL
+// of no preset (latest-stable/main/x86_64). The read takes the directory's APKINDEX.tar.gz through the upstream, one request, and its
+// fill writes the rows the lookup then finds the package in, again without a request; a second read asks for the index again, once, as
+// apk update does (the stub knows no validators, so it sends it whole), and stores nothing anew. About 1 s, the stub's index of under
+// 1 KiB.
+func (e *env) readIndex(name string) {
+	t := e.t
+	t.Helper()
+	e.create("apk-first", "a")
+	base := reposPath + "/apk-first"
+	lookup := func() testenv.Answer {
+		t.Helper()
+		before := e.stub.Counts().Total()
+		a := e.api(http.MethodGet, base+"/upstream/package?name="+name, nil)
+		if n := e.stub.Counts().Total() - before; n != 0 {
+			t.Errorf("the lookup sent %d requests to the upstream, want none", n)
+		}
+		return a
+	}
+	if a := lookup(); a.Status != http.StatusNotFound {
+		t.Fatalf("the lookup before a read: %d %s, want 404", a.Status, a.Body)
+	} else if p := a.JSON(t); p["code"] != "catalogue_not_indexed" || p["indexesRead"] != false || p["index"] != apkstub.LatestDir {
+		t.Fatalf("the lookup before a read: %s, want catalogue_not_indexed, indexesRead false and the index %s", a.Body, apkstub.LatestDir)
+	}
+	read := func() map[string]any {
+		t.Helper()
+		a := e.api(http.MethodPost, base+"/downloads", map[string]any{"level": "index", "section": apkstub.LatestDir})
+		if a.Status != http.StatusAccepted {
+			t.Fatalf("the read: %d %s", a.Status, a.Body)
+		}
+		row := a.JSON(t)["download"].(map[string]any)
+		if row["index"] != true || row["name"] != apkstub.LatestDir || row["version"] != "" {
+			t.Fatalf("the row of the read: %v", row)
+		}
+		id := row["id"].(string)
+		testenv.WaitFor(t, "the read", 30*time.Second, func() bool {
+			row = e.api(http.MethodGet, base+"/downloads/"+id, nil).JSON(t)
+			return row["state"] == "done" || row["state"] == "failed"
+		})
+		return row
+	}
+	index := apkstub.LatestDir + "/APKINDEX.tar.gz"
+	before := e.gets(index)
+	if row := read(); row["state"] != "done" || row["files"] != 1.0 || row["stored"] != 1.0 {
+		t.Fatalf("the read: %v, want done with one index stored", row)
+	}
+	if n := e.gets(index) - before; n != 1 {
+		t.Errorf("the read fetched the index %d times, want once", n)
+	}
+	if a := lookup(); a.Status != http.StatusOK {
+		t.Errorf("the lookup after the read: %d %s, want the package", a.Status, a.Body)
+	} else if vs, _ := a.JSON(t)["versions"].([]any); len(vs) == 0 {
+		t.Errorf("the lookup after the read lists no version: %s", a.Body)
+	}
+	before = e.gets(index)
+	if row := read(); row["state"] != "done" || row["stored"] != 0.0 {
+		t.Errorf("a second read: %v, want done with nothing stored anew", row)
+	}
+	if n := e.gets(index) - before; n != 1 {
+		t.Errorf("a second read asked for the index %d times, want once", n)
+	}
 }
 
 // stage is a stage of a connection test's result.

@@ -221,30 +221,41 @@ func (s *Store) EnqueueRemoteParse(ctx context.Context, tx meta.Tx, repoID int64
 	return s.runTx(ctx, tx, func(tx meta.Tx, _ *q.Queries) error { return s.enqueueParse(ctx, tx, repoID, fetch) })
 }
 
-// RemoteParseArgs are the arguments of the job rpm-remote-parse: the repository, and the roots whose snapshot the run fetches first
-// when it has none (the shadowing lookup's, R-RPM-018).
+// RemoteParseArgs are the arguments of the job rpm-remote-parse: the repository, the roots whose snapshot the run fetches first when it
+// has none (the shadowing lookup's, R-RPM-018), and the roots a read of the index parsed whose stored packages the run holds to their
+// rows (ReadRemoteRoot).
 type RemoteParseArgs struct {
 	RepoID int64    `json:"repoId"`
 	Fetch  []string `json:"fetch,omitempty"`
+	Check  []string `json:"check,omitempty"`
 }
 
 // enqueueParse enqueues the job under its key parse:<repository id>; a job that waits already takes the roots to fetch as well.
 func (s *Store) enqueueParse(ctx context.Context, tx meta.Tx, repoID int64, fetch []string) error {
+	return s.enqueueParseArgs(ctx, tx, RemoteParseArgs{RepoID: repoID, Fetch: fetch})
+}
+
+// enqueueParseArgs enqueues the job with args; a job that waits already takes their roots to fetch and to check as well.
+func (s *Store) enqueueParseArgs(ctx context.Context, tx meta.Tx, args RemoteParseArgs) error {
 	if s.o.Jobs == nil {
 		return nil
 	}
-	args := RemoteParseArgs{RepoID: repoID, Fetch: fetch}
 	_, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
-		Kind: RemoteParseJobKind, Args: args, DedupKey: "parse:" + strconv.FormatInt(repoID, 10), KeepRetry: true,
+		Kind: RemoteParseJobKind, Args: args, DedupKey: "parse:" + strconv.FormatInt(args.RepoID, 10), KeepRetry: true,
 		MergeArgs: func(waiting json.RawMessage) (json.RawMessage, bool) {
 			var w RemoteParseArgs
 			if json.Unmarshal(waiting, &w) != nil {
-				w = RemoteParseArgs{RepoID: repoID}
+				w = RemoteParseArgs{RepoID: args.RepoID}
 			}
 			changed := false
-			for _, r := range fetch {
+			for _, r := range args.Fetch {
 				if !slices.Contains(w.Fetch, r) {
 					w.Fetch, changed = append(w.Fetch, r), true
+				}
+			}
+			for _, r := range args.Check {
+				if !slices.Contains(w.Check, r) {
+					w.Check, changed = append(w.Check, r), true
 				}
 			}
 			out, err := json.Marshal(w)

@@ -93,7 +93,7 @@ Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the 
 | **How to find a package's name** | Where the site shows the name, and the forms the lookup takes with an example each |
 | "The upstream has no package named …" | The registry does not have it: check the name on the site |
 | "The lookup does not read this name" | The name has none of the forms listed under it |
-| "Quader has not read a package index …" | Debian, RPM, Alpine: an install through the remote reads one, on Debian also **Read the index** |
+| "Quader has not read a package index …" | Debian, RPM, Alpine: click **Read the package index of …**, or a client's install reads one |
 
 ### npm tags
 
