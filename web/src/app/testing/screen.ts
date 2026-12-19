@@ -1,5 +1,5 @@
 import { expect, onTestFinished, vi } from 'vitest';
-import { Provider, Type } from '@angular/core';
+import { Provider, Type, ɵgetComponentDef as componentDef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideFakeApis } from '../api/testing/fakes';
@@ -151,6 +151,22 @@ export async function drawUntil(fixture: ComponentFixture<unknown>, ready: () =>
 export const principalSearchAnswered = (): boolean =>
   document.querySelector('quader-principal-field [role="listbox"][aria-busy="true"]') === null;
 
+/**
+ * Drops the template Angular keeps of every component of the screen, its own and those it imports, so the screen is built from them
+ * afresh. A template keeps the texts `$localize` gave it when it was first built. The spec files of a worker share it
+ * (`isolate: false`), and one that reached a screen through the router built it outside TestBed, which resets only what a test
+ * imports: a later test that loaded the German texts then saw English (R-ANS-053 after app.routes.spec.ts in one worker). TestBed
+ * puts each component's template back after the test.
+ */
+function freshTemplates(type: unknown, seen = new Set<unknown>()): void {
+  const def = seen.has(type) ? null : componentDef(type);
+  seen.add(type);
+  if (!def) return;
+  def.tView = null;
+  const deps = typeof def.dependencies === 'function' ? def.dependencies() : (def.dependencies ?? []);
+  for (const dep of deps) freshTemplates(dep, seen);
+}
+
 /** Renders one screen against the in-memory fakes (R-UI-047 component tier). */
 export async function renderScreen<T>(
   component: Type<T>,
@@ -175,6 +191,7 @@ export async function renderScreen<T>(
   }
   await options.setup?.(get);
   await TestBed.inject(SessionStore).load();
+  freshTemplates(component);
   const fixture = TestBed.createComponent(component);
   for (const [name, value] of Object.entries(options.inputs ?? {})) {
     fixture.componentRef.setInput(name, value);
