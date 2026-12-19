@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -277,7 +278,11 @@ func (s *Server) docsPlan(ctx context.Context, v repository.Repository, name, ve
 	if !ok {
 		return nil, docsNotFound()
 	}
-	d, err := resolutionDescriptor(v, path)
+	f, ok := formats.Lookup(v.Format)
+	if !ok {
+		return nil, docsNotFound()
+	}
+	d, err := storedDescriptor(f, v, path)
 	if err != nil {
 		return nil, err
 	}

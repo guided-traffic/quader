@@ -437,6 +437,17 @@ type DocumentRewriter interface {
 	PackageDocumentRewrite() []catalog.Rewrite
 }
 
+// StoredPather is the optional hook of a format whose clients ask a path that is not the path it stores (NuGet's
+// "v3/flatcontainer/{id}/…" for "{id}/…", an OCI tag's "<name>/manifests/<tag>" for "<name>/_tags/<tag>"): StoredPath returns the
+// stored path that a route of the format addresses at escaped, the repository-relative path as the client sends it, which is what
+// Classify is asked about (R-REPO-003); ok is false for a path that addresses nothing stored (a service index, a listing, a search, a
+// path of no route). The explanation of a virtual repository's resolution reads a client's path through it (repositories-and-proxy.md
+// R-REPO-019), and the conformance kit classifies every route example through it (check 3). A format without it stores what its
+// clients ask. The inverse is [DownloadPather]. [CapabilitiesOf] finds it.
+type StoredPather interface {
+	StoredPath(escaped string) (stored string, ok bool)
+}
+
 // RemovalLocker is the optional hook of a format whose writers take a lock of their own first (a package row): LockRemoval runs in the
 // transaction of a removal, before the item store deletes the rows of the files at paths, with the writer of the transaction, so that the
 // removal waits in the order a commit does (OCI: a manifest push takes the package row and then holds the rows of the layers it names).
@@ -489,6 +500,8 @@ type Capabilities struct {
 	NameSpellingRewriter NameSpellingRewriter
 	// DocumentRewriter states the path of a package's document as rewrite rules (Q-API-489); nil for a format that states none.
 	DocumentRewriter DocumentRewriter
+	// StoredPather reads a client's path as the path the format stores (R-REPO-019); nil for a format that stores what its clients ask.
+	StoredPather StoredPather
 	// ViewSizer reports the size of a version that is not the sum of its files (ADR-177); nil for a format whose versions are.
 	ViewSizer ViewSizer
 	// ViewEmbedder reads a file a version's package embeds for the screens (formats/nuget.md R-NUGET-038: an icon, a licence file); nil
@@ -595,6 +608,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if d, ok := f.(DocumentRewriter); ok {
 		c.DocumentRewriter = d
 	}
+	c.StoredPather, _ = f.(StoredPather)
 	if k, ok := f.(ServeFactsKeyer); ok {
 		c.ServeFacts = k
 	}

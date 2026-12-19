@@ -228,14 +228,14 @@ func (r *run) servedAuthorized(what string, h *Host) {
 }
 
 // packageAuthorized is the fourth rule: a request whose canonical path Classify places in a package authorized that
-// package at a path. A route that addresses no canonical path (Fixture.Canonical answers false) has none to place.
+// package at a path. A route that addresses no canonical path (the format's StoredPath or Fixture.Canonical answers false) has none
+// to place.
 func (r *run) packageAuthorized(what string, rq *formats.Request, h *Host) {
 	if !r.d.PackageNames {
 		return
 	}
 	canon := rq.Path
-	if r.fx.Canonical != nil {
-		p, ok := r.fx.Canonical(rq.Escaped)
+	if p, ok, mapped := r.storedPath(rq.Escaped); mapped {
 		if !ok {
 			return
 		}

@@ -1,6 +1,7 @@
 package ansible
 
 import (
+	"net/http"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -212,6 +213,22 @@ func digits(s string, max int) bool {
 		}
 	}
 	return true
+}
+
+// StoredPath implements formats.StoredPather: the canonical path of the stored thing the read route of a protocol path addresses
+// (CanonicalPath), through the route the format matches it to, with the namespace and the name folded to lower case as every class's
+// handler folds them; ok is false for a path of no read route and for one that addresses no stored path of a single collection.
+func (f *Format) StoredPath(escaped string) (string, bool) {
+	r, params, err := f.Match(http.MethodGet, escaped)
+	if err != nil {
+		return "", false
+	}
+	for _, k := range []string{paramNamespace, paramName} {
+		if v, ok := params[k]; ok {
+			params[k] = strings.ToLower(v)
+		}
+	}
+	return CanonicalPath(r.Name, params)
 }
 
 // CanonicalPath returns the canonical path of the stored thing a matched read route addresses: the collection document, the version

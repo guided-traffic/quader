@@ -88,7 +88,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/terraform/format.go) | The descriptor (classes `local`, `remote` and `virtual`, clients `terraform` and `tofu`, namespace rule `/`, `untrusted.Limits`), the eleven routes, `Classify`, `PackageDocumentPath` and its two rewrite rules |
+| [format.go](../../internal/formats/terraform/format.go) | The descriptor (classes `local`, `remote` and `virtual`, clients `terraform` and `tofu`, namespace rule `/`, `untrusted.Limits`), the eleven routes, `Classify`, `PackageDocumentPath` and its two rewrite rules, `StoredPath` (a client's path to the layout's, Q-REPO-689) |
 | [names.go](../../internal/formats/terraform/names.go) | The module address grammar of R-TF-003 (held against terraform-registry-address v0.5.0), `Normalize`, the stored layout (`ArchivePath`, `ParsePath`) |
 | [provider_names.go](../../internal/formats/terraform/provider_names.go) | The provider address grammar, `Provider`, the stored layout of a provider version (`ProviderFilePath`, `ParseProviderPath`, the folder `publisher/`), `SigningKeyPath` |
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |

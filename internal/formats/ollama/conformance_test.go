@@ -12,25 +12,6 @@ import (
 
 const digestZero = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
-// canonicalOf maps a route example to the canonical path it stands for: a manifest by tag to the tag item, by digest to the manifest
-// item, a blob to the blob item, with the name and the tag folded. An upload addresses no path before its body is read.
-func canonicalOf(example string) (string, bool) {
-	segs := strings.Split(strings.TrimPrefix(example, apiRoot+"/"), "/")
-	if len(segs) != 4 {
-		return "", false
-	}
-	name := strings.ToLower(segs[0] + "/" + segs[1])
-	switch {
-	case segs[2] == wordManifests && strings.Contains(segs[3], ":"):
-		return ManifestPath(name, segs[3]), true
-	case segs[2] == wordManifests:
-		return TagPath(name, strings.ToLower(segs[3])), true
-	case segs[2] == wordBlobs && segs[3] != wordUploads:
-		return BlobPath(name, segs[3]), true
-	}
-	return "", false
-}
-
 // protocolOf maps the package document "<name>/_tags" to the request a client sends for a name: the manifest of the tag latest, the
 // tag Ollama pulls when a name names none. Ollama has no tags list.
 func protocolOf(canonical string) string {
@@ -77,8 +58,7 @@ func conformance() formattest.Fixture {
 			{Path: "Team/llama/_tags/3b", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: "team/llama/_other/x", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},
-		Canonical: canonicalOf,
-		Protocol:  protocolOf,
+		Protocol: protocolOf,
 		Names: []formattest.NameCase{
 			{Spellings: []string{"library/llama3.2", "Library/Llama3.2", "LIBRARY/LLAMA3.2"}},
 			{Spellings: []string{"_team/model-a_b.c"}},

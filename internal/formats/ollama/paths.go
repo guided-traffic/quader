@@ -82,3 +82,22 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	}
 	return info
 }
+
+// StoredPath implements formats.StoredPather (R-OLL-005): a manifest by tag is the tag item, by digest the manifest item, a blob the
+// blob item, with the name and the tag folded to lower case; an upload addresses no path before its body is read.
+func (f *Format) StoredPath(escaped string) (string, bool) {
+	segs := strings.Split(strings.TrimPrefix(escaped, apiRoot+"/"), "/")
+	if len(segs) != 4 {
+		return "", false
+	}
+	name := strings.ToLower(segs[0] + "/" + segs[1])
+	switch {
+	case segs[2] == wordManifests && strings.Contains(segs[3], ":"):
+		return ManifestPath(name, segs[3]), true
+	case segs[2] == wordManifests:
+		return TagPath(name, strings.ToLower(segs[3])), true
+	case segs[2] == wordBlobs && segs[3] != wordUploads:
+		return BlobPath(name, segs[3]), true
+	}
+	return "", false
+}

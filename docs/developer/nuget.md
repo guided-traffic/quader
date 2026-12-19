@@ -18,7 +18,7 @@ imports the format contract and the leaf packages below, and reaches its tables 
 | [format.go](../../internal/formats/nuget/format.go) | `Format`, `Descriptor` (the catalog facts: the classes `local`, `remote` and `virtual`, Q-NUGET-28, Q-NUGET-56; the upstream, the 300 s and 1800 s periods, `ChecksumRequireUnsupported`, `NotifyAreas`, `DataPort`), `Inspect` (reads a package for the roads around the push route, Q-NUGET-38) |
 | [routes.go](../../internal/formats/nuget/routes.go) | The route table of R-NUGET-001, written once; the route names (`nuget.flatcontainer.nupkg`, Q-NUGET-30); `op`, which records `X-NuGet-Session-Id` |
 | [match.go](../../internal/formats/nuget/match.go) | The matchers of the protocol paths of both feeds, `Match` (the 404 `nuget_unknown_path`, the normalization of the ID, the version and the file name), the package-name rule `names` |
-| [paths.go](../../internal/formats/nuget/paths.go) | The canonical paths (`NupkgPath`, `NuspecPath`, `PackageDocumentPath`), `Classify`, `CanonicalPath` (route to canonical path), the routing name of a symbol key |
+| [paths.go](../../internal/formats/nuget/paths.go) | The canonical paths (`NupkgPath`, `NuspecPath`, `PackageDocumentPath`), `Classify`, `CanonicalPath` (route to canonical path) and `StoredPath` (protocol path to canonical path), the routing name of a symbol key |
 | [index.go](../../internal/formats/nuget/index.go) | `ServiceIndex` (the document), `handleIndex`, the weak ETag and `If-None-Match` |
 | [errors.go](../../internal/formats/nuget/errors.go) | `WriteError`: the one-line `text/plain` body `<code>: <message>`, the Basic challenge, `Retry-After` capped at 30 s, the message of the 404 of an unknown path, which names both roots (`unknownPathMessage`) |
 | [settings.go](../../internal/formats/nuget/settings.go), [settings.schema.json](../../internal/formats/nuget/settings.schema.json) | The `nuget` member of a repository document: `deleteMode`, `forwardSearch`, `vulnerabilityInfo`; `settingsOf` |
@@ -42,7 +42,7 @@ imports the format contract and the leaf packages below, and reaches its tables 
 A *protocol path* is what a client requests below `/api/nuget/<projectKey>/<repoKey>/` (`v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg`); the routes match
 it. A *canonical path* is where the item lives (`acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg`, R-NUGET-005); `Classify`, `PackageDocumentPath` and the helpers of
 `paths.go` speak it, and `CanonicalPath(route, params)` maps one to the other. The two are never mixed, because the package ID `v3` has the canonical path
-`v3/index.json`, which is also the service index (Q-NUGET-29). The kit's fixture maps between them (`Fixture.Canonical`, `Fixture.Protocol`, [formats.md](formats.md)).
+`v3/index.json`, which is also the service index (Q-NUGET-29). `StoredPath`, the contract's `formats.StoredPather`, maps a protocol path through `Match` and `CanonicalPath`; the kit classifies the route examples through it and the explanation of a virtual repository reads a client's path with it (Q-REPO-689). The fixture maps a package document back (`Fixture.Protocol`, [formats.md](formats.md)).
 
 ### The routes
 

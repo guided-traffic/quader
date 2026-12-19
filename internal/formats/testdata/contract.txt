@@ -78,6 +78,7 @@ formats.Capabilities: field SignatureCarriers SignatureCarriers
 formats.Capabilities: field SignatureCoverage SignatureCoverage
 formats.Capabilities: field SignaturePublishers SignaturePublishers
 formats.Capabilities: field SourceSpeller SourceSpeller
+formats.Capabilities: field StoredPather StoredPather
 formats.Capabilities: field VersionCopier VersionCopier
 formats.Capabilities: field VersionLine VersionLiner
 formats.Capabilities: field ViewEmbedder ViewEmbedder
@@ -889,6 +890,7 @@ formats.StoodChallengeReader: method StoodMissing(Path, http.Header) bool
 formats.Stored: field Tags map[string]string
 formats.Stored: field Versions []string
 formats.StoredDeletion: method DeletedStoredVersions(Path, string) (string, string, bool)
+formats.StoredPather: method StoredPath(string) (string, bool)
 formats.StoredQuery: field Limit int
 formats.StoredQuery: field Package string
 formats.StoredQuery: field Repo RepoRef

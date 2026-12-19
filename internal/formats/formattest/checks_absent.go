@@ -101,11 +101,9 @@ func (r *run) judgeAbsent(what string, h *Host, method, path string) int {
 // and every package a decision of the request named.
 func (r *run) addressed(rq *formats.Request, h *Host) (formats.Path, []string) {
 	canon := rq.Path
-	if r.fx.Canonical != nil {
-		if p, ok := r.fx.Canonical(rq.Escaped); ok {
-			if c, err := repository.CleanPath(p); err == nil {
-				canon = c
-			}
+	if p, ok, _ := r.storedPath(rq.Escaped); ok {
+		if c, err := repository.CleanPath(p); err == nil {
+			canon = c
 		}
 	}
 	var pkgs []string

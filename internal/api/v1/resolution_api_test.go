@@ -128,6 +128,19 @@ func TestResolutionAPI(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-019 the engine gets the stored path a client's path addresses, and a search is refused as naming nothing stored", func(t *testing.T) {
+		nugetAll := repository.Repository{ID: "5", Name: qr("nuget-all"), Class: repository.Virtual, Format: "nuget", Lifecycle: repository.Active}
+		ex := &fakeExplainer{}
+		s := resolutionSetup(t, val, &actionAccess{}, ex, nugetAll)
+		if w := s.do("GET", resolutionURL("nuget-all", "v3/flatcontainer/Acme.Widgets/1.2.3/acme.widgets.1.2.3.nupkg"), "", nil); w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		if ex.d.Path != "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg" || ex.d.Package != "acme.widgets" || ex.d.Version != "1.2.3" {
+			t.Fatalf("descriptor %+v", ex.d)
+		}
+		problem(t, s.do("GET", resolutionURL("nuget-all", "v3/search"), "", nil), 400, "not_applicable")
+	})
+
 	t.Run("R-REPO-019 a repository that is not virtual answers 400 not_applicable", func(t *testing.T) {
 		local := repository.Repository{ID: "1", Name: qr("files"), Class: repository.Local, Format: "generic", Lifecycle: repository.Active}
 		s := resolutionSetup(t, val, &actionAccess{}, &fakeExplainer{}, local)

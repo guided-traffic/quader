@@ -12,7 +12,7 @@ what an `ollama` client needs. The format imports no sibling: it stands on the p
 |---|---|
 | [format.go](../../internal/formats/ollama/format.go) | The descriptor and its facts (folded paths, the registry's error shape, `NoSignatures`), the routes below `v2/` and `Match` |
 | [names.go](../../internal/formats/ollama/names.go) | Ollama's grammar of a name, a tag and a digest; folding to lower case (R-OLL-002) |
-| [paths.go](../../internal/formats/ollama/paths.go) | The layout `<name>/_manifests/`, `_tags/`, `_blobs/`; `Classify`; the package document `<name>/_tags` |
+| [paths.go](../../internal/formats/ollama/paths.go) | The layout `<name>/_manifests/`, `_tags/`, `_blobs/`; `Classify`; the package document `<name>/_tags`; `StoredPath` (a client's path below `v2/` to the layout's, Q-REPO-689) |
 | [manifest.go](../../internal/formats/ollama/manifest.go), [inspect.go](../../internal/formats/ollama/inspect.go) | The strict reader of a model and of a model list on `internal/formats/untrusted` (R-OLL-004); `Inspect` for kit check 6 |
 | [handlers_manifest.go](../../internal/formats/ollama/handlers_manifest.go), [handlers_blob.go](../../internal/formats/ollama/handlers_blob.go) | Reads of manifests and blobs; a blob's `GET` on the bound host names the URL its parts read, with a grant (`blobLocation`, R-OLL-007); the manifest push, which checks every reference before it commits (R-OLL-009) |
 | [push.go](../../internal/formats/ollama/push.go) | The blob push: a session, the bodyless `POST ?digest=` of the tensor path, a monolithic upload, a mount (R-OLL-008) |

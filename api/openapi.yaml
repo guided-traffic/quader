@@ -21219,7 +21219,11 @@ paths:
         Evaluates steps 1 to 6 of the resolution algorithm (R-REPO-019) for the calling principal and a
         path, without transferring content and without contacting an upstream, and says per member of
         the virtual repository what would happen to it. `path` is the repository-relative path as the
-        package client sends it, decoded once (`@acme/util/-/util-1.4.0.tgz`, `lodash`). `decidedBy`
+        package client sends it, decoded once (`@acme/util/-/util-1.4.0.tgz`, `lodash`); a format whose
+        clients ask other paths than it stores (NuGet, OCI, Ollama, Terraform, Ansible) reads it as its
+        stored path, which `descriptor.path` names, and a path that names nothing a member stores (a
+        service index, a listing, a search, no route of the format) answers `400 not_applicable`
+        (Q-REPO-689). `decidedBy`
         names the claim or the pin rule that narrowed the members; its `claimedBy` lists only the
         repositories the caller can read. A member the caller cannot read is not named: it counts in
         `unreadableMembers`, unless the caller holds `repositories:read-config`, who gets it as the

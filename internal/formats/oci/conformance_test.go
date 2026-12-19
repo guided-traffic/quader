@@ -151,7 +151,6 @@ func conformance() formattest.Fixture {
 		},
 		Signatures: signatureCases(),
 		GateCases:  gateCases(),
-		Canonical:  canonical,
 		Protocol:   protocol,
 		Inspect:    formattest.InspectJSON("team/app/_manifests/" + digestZero),
 		Names:      []formattest.NameCase{{Spellings: []string{"library/nginx"}}, {Spellings: []string{"a__b/c-d"}}},
@@ -407,24 +406,6 @@ func conformance() formattest.Fixture {
 
 // unbuiltStore is the data port of a test that reaches no handler which reads it: a call would panic on the nil interface.
 type unbuiltStore struct{ Store }
-
-// canonical maps the example of a route to the canonical item path Classify is asked about; a route that addresses no item (an
-// upload, the referrers) is held to its kind alone.
-func canonical(example string) (string, bool) {
-	segs := strings.Split(example, "/")
-	n := len(segs)
-	switch {
-	case n >= 3 && segs[n-2] == wordManifests && ValidDigest(segs[n-1]):
-		return ManifestPath(strings.Join(segs[:n-2], "/"), segs[n-1]), true
-	case n >= 3 && segs[n-2] == wordManifests:
-		return TagPath(strings.Join(segs[:n-2], "/"), segs[n-1]), true
-	case n >= 3 && segs[n-2] == wordBlobs && segs[n-1] != wordUploads:
-		return BlobPath(strings.Join(segs[:n-2], "/"), segs[n-1]), true
-	case n >= 3 && segs[n-2] == wordTags && segs[n-1] == wordList:
-		return TaglistPath(strings.Join(segs[:n-2], "/")), true
-	}
-	return "", false
-}
 
 // protocol is the inverse of canonical for the package document: "<name>/_taglist" is requested at "<name>/tags/list".
 func protocol(canonical string) string {

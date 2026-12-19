@@ -1,0 +1,21 @@
+{
+  "ansible": {"path": "v3/artifacts/collections/acme-tools-1.0.0.tar.gz", "stored": "collections/acme/tools/acme-tools-1.0.0.tar.gz", "kind": "artifact", "package": "acme.tools", "version": "1.0.0"},
+  "apk": {"path": "x86_64/hello-1.0-r0.apk", "stored": "x86_64/hello-1.0-r0.apk", "kind": "artifact", "package": "hello", "version": "1.0-r0"},
+  "cargo": {"path": "crates/serde/serde-1.0.228.crate", "stored": "crates/serde/serde-1.0.228.crate", "kind": "artifact", "package": "serde", "version": "1.0.228"},
+  "composer": {"path": "p2/acme/hello.json", "stored": "p2/acme/hello.json", "kind": "metadata", "package": "acme/hello", "version": ""},
+  "conda": {"path": "noarch/acme-hello-1.0.0-py_0.conda", "stored": "noarch/acme-hello-1.0.0-py_0.conda", "kind": "artifact", "package": "acme-hello", "version": "1.0.0"},
+  "deb": {"path": "pool/h/hello/hello_2.10-3_amd64.deb", "stored": "pool/h/hello/hello_2.10-3_amd64.deb", "kind": "artifact", "package": "hello", "version": "2.10-3"},
+  "generic": {"path": "releases/v1.2/tool.tar.gz", "stored": "releases/v1.2/tool.tar.gz", "kind": "artifact", "package": "", "version": ""},
+  "go": {"path": "golang.org/x/text/@v/v0.3.0.zip", "stored": "golang.org/x/text/@v/v0.3.0.zip", "kind": "artifact", "package": "golang.org/x/text", "version": "v0.3.0"},
+  "helm": {"path": "charts/ingress-gateway/ingress-gateway-1.4.0.tgz", "stored": "charts/ingress-gateway/ingress-gateway-1.4.0.tgz", "kind": "artifact", "package": "ingress-gateway", "version": "1.4.0"},
+  "huggingface": {"path": "gpt2/resolve/main/config.json", "stored": "gpt2/resolve/main/config.json", "kind": "artifact", "package": "gpt2", "version": ""},
+  "maven": {"path": "org/acme/lib/1.0/lib-1.0.jar", "stored": "org/acme/lib/1.0/lib-1.0.jar", "kind": "artifact", "package": "org.acme:lib", "version": "1.0"},
+  "npm": {"path": "@acme/util/-/util-1.4.0.tgz", "stored": "@acme/util/-/util-1.4.0.tgz", "kind": "artifact", "package": "@acme/util", "version": "1.4.0"},
+  "nuget": {"path": "v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", "stored": "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", "kind": "artifact", "package": "acme.widgets", "version": "1.2.3"},
+  "oci": {"path": "library/nginx/manifests/latest", "stored": "library/nginx/_tags/latest", "kind": "metadata", "package": "library/nginx", "version": "latest"},
+  "ollama": {"path": "v2/library/llama3.2/manifests/3b", "stored": "library/llama3.2/_tags/3b", "kind": "metadata", "package": "library/llama3.2", "version": "3b"},
+  "pypi": {"path": "simple/six/", "stored": "simple/six", "kind": "metadata", "package": "six", "version": ""},
+  "rpm": {"path": "el10/x86_64/hello-1.0-1.el10.x86_64.rpm", "stored": "el10/x86_64/hello-1.0-1.el10.x86_64.rpm", "kind": "artifact", "package": "hello", "version": "1.0-1.el10"},
+  "rubygems": {"path": "gems/rack-3.2.9.gem", "stored": "gems/rack-3.2.9.gem", "kind": "artifact", "package": "rack", "version": "3.2.9"},
+  "terraform": {"path": "v1/modules/acme/network/aws/versions", "stored": "modules/acme/network/aws/versions", "kind": "metadata", "package": "acme/network/aws", "version": ""}
+}

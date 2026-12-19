@@ -125,18 +125,6 @@ func nugetChanges(f *Format) []formattest.ChangeCase {
 	}
 }
 
-// canonicalOf maps a route example to the canonical path Classify is asked about (kit check
-// 3), through the route the format itself matches it to.
-func canonicalOf(f *Format) func(string) (string, bool) {
-	return func(example string) (string, bool) {
-		r, p, err := f.Match(http.MethodGet, example)
-		if err != nil {
-			return "", false
-		}
-		return CanonicalPath(r.Name, p)
-	}
-}
-
 // seedVersions stores a package at the versions, in this order, the way a push stores them: the
 // package row and the version rows of the core through the writer of the Host, the NuGet row
 // through the data port (the ingestion pipeline of R-NUGET-005 is WP3.1e; its Store calls are
@@ -212,9 +200,8 @@ func conformance(f *Format) formattest.Fixture {
 			{Path: ".nuget/index.json", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: ".symbols/acme.widgets.pdb/0123456789abcdef0123456789abcdefFFFFFFFF/acme.widgets.pdb", Want: formats.PathInfo{Kind: formats.Content, RoutingName: "acme.widgets"}},
 		},
-		Inspect:   formattest.InspectZip("acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", "acme.widgets.nuspec"),
-		Canonical: canonicalOf(f),
-		Protocol:  func(c string) string { return feed("flatcontainer/" + c) },
+		Inspect:  formattest.InspectZip("acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", "acme.widgets.nuspec"),
+		Protocol: func(c string) string { return feed("flatcontainer/" + c) },
 		Content: []formattest.ContentCase{
 			{Name: "service index", Path: "v3/index.json"},
 			{Name: "service index with a slash", Path: "v3/"},

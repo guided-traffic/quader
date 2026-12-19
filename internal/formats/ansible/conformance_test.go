@@ -50,7 +50,6 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Path: "roles/lookup.json", Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
 			{Path: "roles/search", Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
 		},
-		Canonical: canonicalOfExample,
 		Protocol: func(canonical string) string {
 			if id, ok := strings.CutSuffix(strings.TrimPrefix(canonical, "roles/"), "/versions.json"); ok && strings.HasPrefix(canonical, "roles/") {
 				return "v1/roles/" + id + "/versions/"
@@ -180,24 +179,6 @@ func publishOther() func(h *formattest.Host) error {
 		}
 		return err
 	}
-}
-
-// canonicalOfExample maps an escaped route example to the canonical path of the thing it addresses (kit check 3).
-func canonicalOfExample(example string) (string, bool) {
-	f := New()
-	r, params, err := f.Match(http.MethodGet, example)
-	if err != nil {
-		r, params, err = f.Match(http.MethodPost, example)
-	}
-	if err != nil {
-		return "", false
-	}
-	for _, k := range []string{paramNamespace, paramName} {
-		if v, ok := params[k]; ok {
-			params[k] = strings.ToLower(v)
-		}
-	}
-	return CanonicalPath(r.Name, params)
 }
 
 // TestR_ARCH_010_Conformance runs the conformance kit over the local class.

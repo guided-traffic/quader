@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -75,17 +76,33 @@ func (s *Server) explainer() (ResolutionExplainer, error) {
 	return s.o.Resolution, nil
 }
 
-// resolutionDescriptor gives a client path the R-REPO-003 descriptor of the format of the
-// repository, with each member's own for a virtual repository that takes members of every
-// format (formathost.MemberDescriptors, Q-REPO-543), as a request through it is decided.
+// resolutionDescriptor gives a client path the R-REPO-003 descriptor of the path the format of the repository stores it at, as a
+// request of the path is decided: a format whose clients ask other paths than it stores reads the path through its StoredPather
+// (Q-REPO-689); a path that addresses nothing stored (a service index, a listing, a search) has nothing to resolve and answers
+// 400 not_applicable.
 func resolutionDescriptor(v repository.Repository, path string) (virtual.Descriptor, error) {
-	cleaned, err := repository.CleanPath(path)
-	if err != nil {
-		return virtual.Descriptor{}, err
-	}
 	f, ok := formats.Lookup(v.Format)
 	if !ok {
 		return virtual.Descriptor{}, errs.E(errs.Internal, errs.CodeInternal, "The format of the repository is not registered.")
+	}
+	if sp := formats.CapabilitiesFor(f.Descriptor().ID).StoredPather; sp != nil {
+		stored, ok := sp.StoredPath(strings.TrimPrefix(path, "/"))
+		if !ok {
+			return virtual.Descriptor{}, errs.E(errs.Invalid, errs.CodeNotApplicable, "The path "+strconv.Quote(path)+
+				" names no file or document a member stores (it is a service index, a listing or a search, which the virtual repository"+
+				" answers itself, or no path a client of the format reads), so no member holds or misses it.")
+		}
+		path = stored
+	}
+	return storedDescriptor(f, v, path)
+}
+
+// storedDescriptor gives a stored path the R-REPO-003 descriptor of the format of the repository, with each member's own for a virtual
+// repository that takes members of every format (formathost.MemberDescriptors, Q-REPO-543), as a request through it is decided.
+func storedDescriptor(f formats.Format, v repository.Repository, path string) (virtual.Descriptor, error) {
+	cleaned, err := repository.CleanPath(path)
+	if err != nil {
+		return virtual.Descriptor{}, err
 	}
 	info := f.Classify(cleaned)
 	d := virtual.Descriptor{

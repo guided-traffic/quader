@@ -1406,7 +1406,11 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   evaluates steps 1 to 6 for the calling principal without transferring content and without
   contacting upstreams, deciding each member as a request of the path does (a path the format classifies `NameFiltered`, such as a
   Conda index, anywhere in the member, [authorization.md](authorization.md) Q-AUTHZ-456, [formats/conda.md](formats/conda.md)
-  Q-CONDA-75), and returns per member the decision and its reason (`disabled`,
+  Q-CONDA-75). A format whose clients ask other paths than it stores (NuGet, OCI, Ollama, Terraform, Ansible) reads the client's path
+  as its stored path first, the path its handler decides on, and `descriptor.path` is that stored path; a path that names nothing a
+  member stores (a service index, a listing, a search, no route of the format) answers `400 not_applicable`
+  ([Q-REPO-689](#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores)). It returns per member the decision
+  and its reason (`disabled`,
   `not_admitted`, `pinned-out`, `claimed-elsewhere`, `refused-claimed`, `no-read`, `no-cache-fill`,
   `not-allowed` (a remote member's delivery rules refuse the path, [remote-curation.md](remote-curation.md) R-CUR-004),
   `hit`, `miss`, `negative`, `offline`, `circuit-open`). Members the caller cannot read appear only
@@ -14612,6 +14616,30 @@ states are true.
 **Choice:** (a). The page asks the read once to learn whether the panel stands ([api-and-ui.md](api-and-ui.md) R-UI-291).
 **Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-090, R-UI-291; [formats/alpine.md](formats/alpine.md) R-APK-022.
 
+### Q-REPO-689 · The explanation reads a client's path as the path the format stores
+
+Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-PATH) — selected from the options below; it stands until the
+owner objects ([ADR-797](../decisions.md#adr-797--the-format-contract-gains-the-stored-path-a-clients-path-addresses)). Built:
+`resolutionDescriptor` of [resolution_api.go](../../internal/api/v1/resolution_api.go) over `formats.StoredPather`, implemented by
+NuGet, OCI, Ollama, Terraform and Ansible; the examples of the screen's hint are
+[explain_examples.json](../../internal/api/v1/explain_examples.json). Tests: `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`
+(unit), `TestR_REPO_019_KitHoldsTheStoredPathToTheRequestsPackage` (unit, kit check 3).
+
+Context: the explanation classified the path as it was sent, while a format's virtual handler first turns it into its stored path.
+NuGet's `v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg` read as the package `v3`, and the example paths of OCI, Ollama,
+Terraform and Ansible as no package, so a claim or a pin rule narrowed nothing and a local member that holds the file read as a miss
+(the gap H-4296 of this page, closed by this decision). The mapping existed only in the conformance tests (`Fixture.Canonical`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional interface of the format contract, `StoredPather.StoredPath(clientPath)`, which the explanation and the kit's check 3 read; the kit also sends every `GET` example through the virtual handler and holds the package it plans to the one `StoredPath` reads (chosen) | One mapping per format, in its own package; the kit's classification and the explanation read the same function; a handler that parts from it fails the format's own tests | Five formats move their test mapping into product code |
+| (b) A table of client prefixes per format in the API | No contract change | A second mapping beside every handler, which parts from it silently |
+| (c) Run the format's virtual handler for the explanation, with a resolver that records its plan | The explanation is the request by construction | A dry run of every handler, its reads of the data port included, on an operation that must not transfer content |
+
+**Choice:** (a). A path that names nothing a member stores answers `400 not_applicable` with that sentence instead of a line of misses:
+NuGet's service index and search, OCI's referrers, Ansible's API root, role lookup and role search, a path of no route.
+**Applied in the spec:** R-REPO-019; [architecture.md](architecture.md) R-ARCH-008; [api-and-ui.md](api-and-ui.md) R-UI-022.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -14800,19 +14828,3 @@ fails with `no_signing_key`, its last generation stays served with the signature
 so a client set up afterwards has nothing to trust until a manager creates a next key and promotes it (R-DEB-017); clients that kept the
 old key fail at the first generation the new key signs. Live once, on an installation that held Debian repositories before the update;
 real for the owner's installation, which is pre-alpha and has no users.
-
-### H-4296 · The explanation of a path reads a client's path as a stored path where a format's two differ
-
-Component: the resolution explanation of R-REPO-019 (`resolutionDescriptor` of
-[resolution_api.go](../../internal/api/v1/resolution_api.go)). Subject: a virtual repository of a format whose clients ask a path that
-is not the path the format stores. The explanation classifies the path as it is sent, while the format's own virtual handler first turns
-it into its stored path; for a path its client sends (the example of the screen's hint, R-UI-022) NuGet's
-`v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg` reads as the package `v3`, and OCI's `library/nginx/manifests/latest`,
-Ollama's `v2/library/llama3.2/manifests/3b`, Terraform's `v1/modules/acme/network/aws/versions` and Ansible Galaxy's
-`v3/artifacts/collections/acme-tools-1.0.0.tar.gz` read as no package (measured with each format's `Classify`, 2026-12-19). A claim or a
-pin rule of the package then narrows nothing in the explanation, and a local member is asked for what the path reads as
-(`virtualLocals.Holds`), so one that holds the file can read as a miss. The client's own request is decided by its handler; only the
-explanation differs. Live since the explanation exists. What makes it
-real: an administrator who explains a path of one of these formats; npm, PyPI, RubyGems, apk, Conda, Debian, RPM, Cargo, Go, Helm, Maven,
-Composer and Hugging Face read their example's package.
-

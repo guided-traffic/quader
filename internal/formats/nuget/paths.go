@@ -1,6 +1,7 @@
 package nuget
 
 import (
+	"net/http"
 	"slices"
 	"strings"
 
@@ -271,4 +272,15 @@ func CanonicalPath(route string, p formats.Params) (string, bool) {
 		return canonSymbols + "/" + strings.ToLower(p["key"]), true
 	}
 	return "", false
+}
+
+// StoredPath implements formats.StoredPather: the canonical path of the stored thing the read route of a protocol path addresses
+// (CanonicalPath), through the route the format matches it to; ok is false for a path of no read route and for one that addresses no
+// stored path (the service index, search, the v2 feed's documents and queries).
+func (f *Format) StoredPath(escaped string) (string, bool) {
+	r, p, err := f.Match(http.MethodGet, escaped)
+	if err != nil {
+		return "", false
+	}
+	return CanonicalPath(r.Name, p)
 }

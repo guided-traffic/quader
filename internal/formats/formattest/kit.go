@@ -141,11 +141,13 @@ type Fixture struct {
 	// Paths are further paths and what Classify must say of them (check 3).
 	Paths []PathCase
 	// Canonical maps an escaped route example to the canonical repository path Classify
-	// is asked about (check 3). A format whose protocol paths are its canonical paths
-	// (npm, generic) leaves it nil. A format that serves a document below a prefix of its
-	// own (NuGet: "v3/flatcontainer/{id}/index.json" for the canonical "{id}/index.json")
-	// maps the example; ok is false for a route that addresses no canonical path (a
-	// service index, a search), which the check then holds to its kind alone.
+	// is asked about (check 3), for a format that does not state the mapping itself. A
+	// format whose clients ask a path that is not the path it stores states it as
+	// [formats.StoredPather] (NuGet: "v3/flatcontainer/{id}/index.json" for the canonical
+	// "{id}/index.json"), which the kit reads instead, and leaves Canonical nil; so does a
+	// format whose protocol paths are its canonical paths (npm, generic). ok is false for a
+	// route that addresses no canonical path (a service index, a search), which the check
+	// then holds to its kind alone.
 	Canonical func(example string) (p string, ok bool)
 	// Protocol maps a canonical package-document path to the escaped path a client
 	// requests it at (check 10), the inverse of Canonical for the package document. nil:
@@ -668,6 +670,20 @@ type run struct {
 	journaledDelete bool
 	// lastRead are the documents the format read in the last request of check 24's version case.
 	lastRead []readDoc
+}
+
+// storedPath maps an escaped request path to the canonical path Classify is asked about: the format's own [formats.StoredPather],
+// else the fixture's Canonical. mapped is false for a format with neither, whose protocol paths are its canonical paths.
+func (r *run) storedPath(escaped string) (p string, ok, mapped bool) {
+	if sp := formats.CapabilitiesOf(r.f).StoredPather; sp != nil {
+		p, ok = sp.StoredPath(escaped)
+		return p, ok, true
+	}
+	if r.fx.Canonical != nil {
+		p, ok = r.fx.Canonical(escaped)
+		return p, ok, true
+	}
+	return "", false, false
 }
 
 func (r *run) failf(format string, a ...any) {

@@ -10,33 +10,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// canonicalOf maps a route example to the canonical path it stands for: the module routes below v1/ to the layout's paths with the
-// address in lower case, the discovery document to itself; an upload addresses no path before its archive is read.
-func canonicalOf(example string) (string, bool) {
-	if example == DiscoveryPath || example == SigningKeyPath {
-		return example, true
-	}
-	if strings.HasPrefix(example, mirrorV1) {
-		return mirrorCanonical(example)
-	}
-	rest, ok := strings.CutPrefix(example, protocolV1)
-	if !ok {
-		return "", false
-	}
-	seg := strings.Split(rest, "/")
-	last := 3
-	if seg[0] == dirProviders {
-		last = 2
-	}
-	if len(seg) <= last {
-		return rest, true
-	}
-	for i := 1; i <= last; i++ {
-		seg[i] = strings.ToLower(seg[i])
-	}
-	return strings.Join(seg, "/"), true
-}
-
 // conformance is the fixture of the kit (R-TF-014): over the local class a publish goes through the upload route into the in-memory
 // twin of the data port; over the remote class the network mirror's routes read a fake upstream (remote_fixture_test.go). The checks of
 // the virtual class merge the members' version lists (virtual_fixture_test.go).
@@ -127,7 +100,6 @@ func conformance() formattest.Fixture {
 			{Path: MirrorFilePath(upstreamPkg, "0.3.0", "terraform-provider-inventory_0.3.0_linux_amd64.zip"), Want: formats.PathInfo{Kind: formats.Content, Package: upstreamPkg, Version: "0.3.0"}},
 			{Path: UpstreamDiscoveryPath, Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},
-		Canonical: canonicalOf,
 		Protocol: func(canonical string) string {
 			if pkg, ok := strings.CutSuffix(strings.TrimPrefix(canonical, dirMirror+"/"), "/"+fileVersions); ok && strings.HasPrefix(canonical, dirMirror+"/") {
 				return mirrorV1 + pkg + "/" + fileIndexJSON

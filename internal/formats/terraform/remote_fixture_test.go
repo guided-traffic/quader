@@ -262,28 +262,6 @@ func remoteContent() []formattest.ContentCase {
 	}
 }
 
-// mirrorCanonical maps an example of a network mirror route to the stored path it stands for: index.json to the version list, a zip to
-// itself below mirror/, both with the address in lower case. A version document is rendered from several stored documents and stands
-// for none.
-func mirrorCanonical(example string) (string, bool) {
-	rest, ok := strings.CutPrefix(example, mirrorV1)
-	if !ok {
-		return "", false
-	}
-	seg := strings.Split(rest, "/")
-	if len(seg) < 4 {
-		return "", false
-	}
-	pkg := strings.ToLower(strings.Join(seg[:3], "/"))
-	switch {
-	case len(seg) == 4 && seg[3] == fileIndexJSON:
-		return MirrorVersionsPath(pkg), true
-	case len(seg) == 5:
-		return MirrorFilePath(pkg, seg[3], seg[4]), true
-	}
-	return "", false
-}
-
 // remoteSignatureCase is the sample of the registry kind (Q-SIG-499): the upstream's SHA256SUMS.sig of upstreamKept as a remote stores
 // it, one packet whose subject is the SHA256SUMS beside it.
 func remoteSignatureCase() formattest.SignatureCase {

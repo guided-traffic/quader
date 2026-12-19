@@ -2582,6 +2582,7 @@ type Capabilities struct {
 	ViewEmbedder  ViewEmbedder         // nil for a format whose packages embed no file the screens show (formats/nuget.md R-NUGET-038, ADR-293)
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, ADR-293)
 	DownloadPather DownloadPather      // nil for a format whose clients download a file at its stored path (formats/huggingface.md R-HF-005, ADR-543)
+	StoredPather  StoredPather         // nil for a format that stores what its clients ask (repositories-and-proxy.md R-REPO-019, ADR-797)
 	RawDeployer   RawDeployer          // nil for a format whose repositories take nothing through /files/ (formats/npm.md R-NPM-036, ADR-337)
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, formats/debian.md R-DEB-006, ADR-293)
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
@@ -2693,6 +2694,15 @@ type ScreenPublisher interface {
 // takes it as the file's contentUrl (bastion.md Q-BAS-398, ADR-543).
 type DownloadPather interface {
 	DownloadPath(stored string) (string, bool)
+}
+
+// StoredPather is the optional interface of a Format whose clients ask a path that is not the path it stores (NuGet's
+// v3/flatcontainer/{id}/… for {id}/…, an OCI tag's <name>/manifests/<tag> for <name>/_tags/<tag>): StoredPath answers the stored path a
+// route addresses at a client's path, false for one that addresses nothing stored (a service index, a listing, a search, no route). The
+// explanation of a virtual repository reads a client's path through it, and the conformance kit classifies every route example through
+// it (check 3); the inverse is DownloadPather (repositories-and-proxy.md R-REPO-019, ADR-797).
+type StoredPather interface {
+	StoredPath(escaped string) (stored string, ok bool)
 }
 
 // RawDeployer is the optional interface of a Format whose repositories take a file through /files/ and turn it into the format's own
@@ -3632,7 +3642,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 72: 36 on the format and 36 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 73: 37 on the format and 36 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from ten of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3657,6 +3667,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewEmbedder` | `ViewEmbedder` | a file a package embeds for the screens, by its name `EmbeddedIcon` or `EmbeddedLicense` | R-NUGET-038, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens) |
 | `ScreenPublisher` | `ScreenPublisher` | the client's publish routes an upload on the screen sends a package to | R-ANS-061, R-NUGET-006, ADR-293 |
 | `DownloadPather` | `DownloadPather` | the path a client downloads a stored file at, where it is not the stored path (a model's file) | R-HF-005, [ADR-543](../decisions.md#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) |
+| `StoredPather` | `StoredPather` | the stored path a client's path addresses, where it is not the client's path (a NuGet package, an OCI tag) | R-REPO-019, [ADR-797](../decisions.md#adr-797--the-format-contract-gains-the-stored-path-a-clients-path-addresses) |
 | `RawDeployer` | `RawDeployer` | a `PUT` through `/files/` turned into the format's own publish, answered as `Deployed` | R-NPM-036, [ADR-337](../decisions.md#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself) |
 | `ViewRanker` | `ViewRanker` | the ranks of what the package search finds | R-ANS-057, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package) |
 | `ViewWikiFinder` | `ViewWikiFinder` | the versions the package search finds by their wiki text, kept by the core for a reader of the wiki | R-API-029, [ADR-555](../decisions.md#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |

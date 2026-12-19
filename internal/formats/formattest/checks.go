@@ -162,6 +162,10 @@ func show(s string) string {
 // document is held to what the engine needs of it (documentNamed).
 func (r *run) classify() {
 	n := 0
+	if formats.CapabilitiesOf(r.f).StoredPather != nil && r.fx.Canonical != nil {
+		r.failf("the format states its stored paths (formats.StoredPather) and the fixture maps them again (Fixture.Canonical): " +
+			"the kit would judge the fixture's mapping and not the one the explanation of a virtual repository reads (R-REPO-019)")
+	}
 	named := formats.CapabilitiesOf(r.f).Remote.DocumentNamed
 	for _, rt := range r.f.Routes() {
 		if rt.Identity {
@@ -174,12 +178,11 @@ func (r *run) classify() {
 				r.failf("route %q: example %q is no clean path: %v", rt.Name, ex, err)
 				continue
 			}
-			if r.fx.Canonical != nil {
+			if canon, ok, mapped := r.storedPath(ex); mapped {
 				// The example is a protocol path; Classify is asked about the canonical path
 				// it stands for. A route that addresses none (a service index, a search, a
 				// write) has no path to classify, and checks 7 and 9 hold it to its kind; a
 				// download serves a stored item, so its example must address one.
-				canon, ok := r.fx.Canonical(ex)
 				if !ok {
 					if rt.Kind == formats.Download {
 						r.failf("route %q is a download and its example %q addresses no canonical path", rt.Name, ex)
@@ -221,6 +224,7 @@ func (r *run) classify() {
 	if n == 0 {
 		r.failf("%s: the format has no route example and the fixture no Paths, and the check is not skipped", CheckClassify)
 	}
+	r.storedPlans()
 }
 
 // documentNamed holds a path the remote adapter names by a document (formats.DocumentNamedArtifacts, repositories-and-proxy.md Q-REPO-552,
@@ -1252,9 +1256,9 @@ func (r *run) mergedPath() string {
 	var paths []string
 	for _, rt := range r.f.Routes() {
 		for _, ex := range rt.Examples {
-			if r.fx.Canonical == nil {
+			if p, ok, mapped := r.storedPath(ex); !mapped {
 				paths = append(paths, ex)
-			} else if p, ok := r.fx.Canonical(ex); ok {
+			} else if ok {
 				paths = append(paths, p)
 			}
 		}

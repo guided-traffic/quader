@@ -86,3 +86,22 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	}
 	return info
 }
+
+// StoredPath implements formats.StoredPather (R-OCI-007): a manifest by tag is the tag item, a manifest by digest the manifest item, a
+// blob the blob item and the tags list the name's tags list document; a route that addresses no item (an upload, the referrers, which
+// list the manifests of a subject) has none.
+func (f *Format) StoredPath(escaped string) (string, bool) {
+	segs := strings.Split(escaped, "/")
+	n := len(segs)
+	switch {
+	case n >= 3 && segs[n-2] == wordManifests && ValidDigest(segs[n-1]):
+		return ManifestPath(strings.Join(segs[:n-2], "/"), segs[n-1]), true
+	case n >= 3 && segs[n-2] == wordManifests:
+		return TagPath(strings.Join(segs[:n-2], "/"), segs[n-1]), true
+	case n >= 3 && segs[n-2] == wordBlobs && segs[n-1] != wordUploads:
+		return BlobPath(strings.Join(segs[:n-2], "/"), segs[n-1]), true
+	case n >= 3 && segs[n-2] == wordTags && segs[n-1] == wordList:
+		return TaglistPath(strings.Join(segs[:n-2], "/")), true
+	}
+	return "", false
+}

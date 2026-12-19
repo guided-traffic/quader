@@ -15614,6 +15614,36 @@ download.
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1381; [spec/formats/rubygems.md](spec/formats/rubygems.md)
 R-GEMS-017, Q-GEMS-55.
 
+### ADR-797 · The format contract gains the stored path a client's path addresses
+
+**Status:** Decided by the development agent on 2026-12-19, building package EXPLAIN-PATH
+([Q-REPO-689](spec/repositories-and-proxy.md#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores)); it stands
+until the owner objects. An addition: `ContractVersion` stays 28.
+
+**Context.** The explanation of a virtual repository (R-REPO-019) took a client's path as a stored path. NuGet, OCI, Ollama, Terraform and
+Ansible store other paths than their clients ask, so their example paths read as the wrong package or as none. Each had the mapping only as
+the conformance fixture's `Canonical`, in its tests.
+
+**Decision.**
+
+- `formats.StoredPather` (`StoredPath(escaped) (stored, ok)`) is an optional interface of a `Format`, found by `CapabilitiesOf`
+  (`Capabilities.StoredPather`): the stored path a route addresses at a client's path; false for a path that addresses nothing stored. The
+  inverse of `DownloadPather`.
+- The five formats move their fixture's mapping into it. The kit's check 3 reads it in place of `Fixture.Canonical`, refuses a fixture
+  that sets both, and sends every `GET` example of a format with it and the class virtual through the virtual handler: a package the
+  handler plans is the package of the stored path.
+- The resolution API reads a client's path through it; a path with no stored path answers `400 not_applicable`.
+
+**Consequences.** The explanation and a request decide claims and pin rules on the same package, and a handler that parts from
+`StoredPath` fails its format's conformance test. `Fixture.Canonical` stays for Hugging Face, whose stored path of a revision needs a lookup,
+and ClamAV, which has no virtual class. `internal/formats/testdata/contract.txt` records the method.
+
+**Alternatives considered.** A table of client prefixes in the API: a second mapping that parts from the handlers silently. A dry run of the
+virtual handler for the explanation: it would read the data port and stream answers on an operation that must not transfer content.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-019, Q-REPO-689; [spec/api-and-ui.md](spec/api-and-ui.md) R-UI-022.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20222,10 +20252,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-344 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+345 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 344 questions</summary>
+<summary>Q-REPO: 345 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20573,6 +20603,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-680](spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store) | The system roots are the platform's own trust store | Decided by the development agent on 2026-12-19 (package GITLAB-TLS) | (a) `godebug x509sslcertoverrideplatform=0` in go.mod: on macOS and Windows the platform's verifier; on Linux, as always, the files the variables name, else the distribution's | [ADR-753](#adr-753--the-system-roots-are-the-platforms-own-trust-store) |
 | [Q-REPO-681](spec/repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own) | A format says which of its repositories keep an index of their own | Decided by the development agent on 2026-12-19 (package GEMS-REINDEX) | (a) The data port answers for the repository, `KeepsIndex(repository)`, by its class and state; a port that does not answer keeps one for a local repository alone | [ADR-775](#adr-775--a-format-says-which-of-its-repositories-keep-an-index-of-their-own) |
 | [Q-REPO-682](spec/repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds) | The index state is read where the reindex rebuilds | Decided by the development agent on 2026-12-19 (package INDEX-PANEL) | (a) The read answers where the format keeps the repository an index of its own (`keepsIndex`, Q-REPO-681), else `400 not_applicable` | — |
+| [Q-REPO-689](spec/repositories-and-proxy.md#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores) | The explanation reads a client's path as the path the format stores | Decided by the development agent on 2026-12-19 (package EXPLAIN-PATH) | (a) An optional interface of the format contract, `StoredPather.StoredPath(clientPath)`, which the explanation and the kit's check 3 read; the kit also sends every `GET` example through the virtual handler and holds the package it plans to the one `StoredPath` reads | [ADR-797](#adr-797--the-format-contract-gains-the-stored-path-a-clients-path-addresses) |
 
 </details>
 

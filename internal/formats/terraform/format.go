@@ -556,3 +556,56 @@ func MediaTypeOf(typ string) string {
 	}
 	return "application/gzip"
 }
+
+// StoredPath implements formats.StoredPather (R-TF-003): a module or a provider route below v1/ addresses the layout's path with the
+// address in lower case, a network mirror's index.json the mirror's version list and its zip itself below mirror/, the discovery
+// document and the signing key themselves; an upload addresses no path before its archive is read, and a mirror's version document is
+// rendered from several stored documents and stands for none. A path of no read route has none.
+func (f Format) StoredPath(escaped string) (string, bool) {
+	if _, _, err := f.Match(http.MethodGet, escaped); err != nil {
+		return "", false
+	}
+	if escaped == DiscoveryPath || escaped == SigningKeyPath {
+		return escaped, true
+	}
+	if strings.HasPrefix(escaped, mirrorV1) {
+		return mirrorStoredPath(escaped)
+	}
+	rest, ok := strings.CutPrefix(escaped, protocolV1)
+	if !ok {
+		return "", false
+	}
+	seg := strings.Split(rest, "/")
+	last := 3
+	if seg[0] == dirProviders {
+		last = 2
+	}
+	if len(seg) <= last {
+		return rest, true
+	}
+	for i := 1; i <= last; i++ {
+		seg[i] = strings.ToLower(seg[i])
+	}
+	return strings.Join(seg, "/"), true
+}
+
+// mirrorStoredPath is the stored path of a network mirror route: index.json is the version list, a zip itself below mirror/, both with
+// the address in lower case; a version document stands for none.
+func mirrorStoredPath(escaped string) (string, bool) {
+	rest, ok := strings.CutPrefix(escaped, mirrorV1)
+	if !ok {
+		return "", false
+	}
+	seg := strings.Split(rest, "/")
+	if len(seg) < 4 {
+		return "", false
+	}
+	pkg := strings.ToLower(strings.Join(seg[:3], "/"))
+	switch {
+	case len(seg) == 4 && seg[3] == fileIndexJSON:
+		return MirrorVersionsPath(pkg), true
+	case len(seg) == 5:
+		return MirrorFilePath(pkg, seg[3], seg[4]), true
+	}
+	return "", false
+}
