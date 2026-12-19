@@ -1,0 +1,50 @@
+-- The statements of the built index of a virtual RubyGems repository and of a remote with delivery rules (internal/formatdata/rubygems;
+-- formats/rubygems.md R-GEMS-020): the build's row and its files, a failed build, the delay that keeps rubygems.virtual_index_interval
+-- between two builds, the claims a build depends on, and a member's state a build is made from.
+
+-- name: RubyGemsBuild :many
+-- The build of a repository (R-GEMS-020): no row for a repository never built.
+SELECT fingerprint, config, members, created_at, cursors::text AS cursors, built_at, failed_fingerprint, failure
+FROM rubygems_builds
+WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: RubyGemsBuildFiles :many
+-- The files of a repository's build with their blobs.
+SELECT file, blob_sha256, size
+FROM rubygems_build_files
+WHERE repo_id = sqlc.arg(repo_id)::bigint
+ORDER BY file;
+
+-- name: RubyGemsPutBuild :exec
+-- Stores the row of a build: the state it was built from, the versions file's created_at (in seconds, as its header writes it), the
+-- members' cursors and the time; a failure recorded before is cleared. Its files are written beside it (RubyGemsPutBuildFile) in the same transaction.
+INSERT INTO rubygems_builds (repo_id, fingerprint, config, members, created_at, cursors, built_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(fingerprint)::text, sqlc.arg(config)::text, sqlc.arg(members)::bigint[],
+        to_timestamp(sqlc.arg(created_unix)::bigint), sqlc.arg(cursors)::jsonb, now())
+ON CONFLICT (repo_id) DO UPDATE
+   SET fingerprint = EXCLUDED.fingerprint, config = EXCLUDED.config, members = EXCLUDED.members, created_at = EXCLUDED.created_at,
+       cursors = EXCLUDED.cursors, built_at = EXCLUDED.built_at, failed_fingerprint = '', failure = '';
+
+-- name: RubyGemsPutBuildFile :exec
+-- Writes one file of a build.
+INSERT INTO rubygems_build_files (repo_id, file, blob_sha256, size)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(file)::text, sqlc.arg(blob_sha256)::bytea, sqlc.arg(size)::bigint)
+ON CONFLICT (repo_id, file) DO UPDATE SET blob_sha256 = EXCLUDED.blob_sha256, size = EXCLUDED.size;
+
+-- name: RubyGemsFailBuild :exec
+-- Records that the build of a state failed; the build stored before stays served.
+INSERT INTO rubygems_builds (repo_id, failed_fingerprint, failure)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(fingerprint)::text, left(sqlc.arg(failure)::text, 1024))
+ON CONFLICT (repo_id) DO UPDATE SET failed_fingerprint = EXCLUDED.failed_fingerprint, failure = EXCLUDED.failure;
+
+-- name: RubyGemsBuildDelay :one
+-- How long a build waits so that two builds of a repository are at least the interval apart (R-GEMS-020): zero for one never built.
+SELECT COALESCE(GREATEST(0, (EXTRACT(EPOCH FROM (built_at - now())) * 1000000)::bigint + sqlc.arg(interval_us)::bigint), 0)::bigint
+FROM (SELECT max(built_at) AS built_at FROM rubygems_builds WHERE repo_id = sqlc.arg(repo_id)::bigint) b;
+
+-- name: RubyGemsClaimsFingerprint :one
+-- A digest of the claim revisions of the RubyGems repositories: a change of a claim changes which member a virtual repository takes a
+-- name from (R-REPO-023, R-GEMS-019).
+SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
+  FROM repositories WHERE format = 'rubygems';
+

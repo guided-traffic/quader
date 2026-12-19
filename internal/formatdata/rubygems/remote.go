@@ -14,9 +14,10 @@ import (
 // What a remote reads beyond the rows of a local (formats/rubygems.md R-GEMS-015 to R-GEMS-017): the upstream's info file it stores,
 // which a .gem's fill reads the file's line from, and the purge of its cache after a restore that left the remote caches out.
 
-// BlobReader reads a stored blob whole, verified against its digest.
+// BlobReader reads a stored blob: whole, verified against its digest, or a range of it, which no digest verifies (R-STOR-013).
 type BlobReader interface {
 	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
+	OpenRange(ctx context.Context, sha256 [32]byte, size, off, n int64) (io.ReadCloser, error)
 }
 
 // StoredDocument implements the port: the document a remote stores at path, read in tx and whole from the blob store, verified against

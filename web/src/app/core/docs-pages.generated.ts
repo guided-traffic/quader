@@ -656,6 +656,7 @@ export interface DocPages {
     | 'proxy'
     | 'repositories'
     | 'rpm'
+    | 'rubygems'
     | 'runtime'
     | 'secrets'
     | 'server'

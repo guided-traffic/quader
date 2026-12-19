@@ -29,8 +29,11 @@ const docCacheControl = "no-cache"
 // RubyGems' order, rendered from the rows at each request. The path must name the gem's spelling; a gem the repository does not hold,
 // none of whose files is listed, or that the caller may not read, is 404. A remote's is held.go's.
 func (f *Format) handleInfo(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.Repo.Class == formats.Remote {
+	switch rq.Repo.Class {
+	case formats.Remote:
 		return f.handleRemoteInfo(ctx, rq, w)
+	case formats.Virtual:
+		return f.handleVirtualInfo(ctx, rq, w)
 	}
 	name := rq.Params.Get(paramName)
 	target := formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}

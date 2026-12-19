@@ -39,6 +39,10 @@ func (f *Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankCh
 // handleYank is DELETE api/v1/gems/yank (R-GEMS-012) with the form gem_name, version and optional platform: 200 with rubygems.org's
 // sentence, also when the version already was yanked, whose reason it keeps.
 func (f *Format) handleYank(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
 	form, err := yankForm(rq.Body)
 	if err != nil {
 		return err

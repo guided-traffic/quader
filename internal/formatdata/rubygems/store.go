@@ -40,12 +40,16 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
-	// Blobs reads a remote's stored upstream document whole, verified against its digest (remote.go); nil reads none.
+	// Blobs reads a remote's stored upstream document and a build's files (remote.go, build.go); nil reads none.
 	Blobs BlobReader
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o Options
+	// b is what the built index needs (build.go).
+	b Builds
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {

@@ -249,6 +249,8 @@ type App struct {
 	terraformReindex late[jobs.Handler]
 	// condaIndex is the handler of the job conda-index, the built classic index and the reindex (wire_conda_index.go).
 	condaIndex late[jobs.Handler]
+	// rubygemsIndex is the handler of the job rubygems-index, the built index (wire_rubygems_index.go).
+	rubygemsIndex late[jobs.Handler]
 	// terraformResign is the handler of the job terraform-resign (wire_formats.go).
 	terraformResign late[jobs.Handler]
 	// terraformDocs is the handler of the job terraform-provider-docs (wire_formats.go).

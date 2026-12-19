@@ -17,8 +17,11 @@ func (f *Format) handleGem(ctx context.Context, rq *formats.Request, w http.Resp
 	if len(readings) == 0 {
 		return notFound("file " + rq.Path.Path)
 	}
-	if rq.Repo.Class == formats.Remote {
+	switch rq.Repo.Class {
+	case formats.Remote:
 		return f.handleRemoteFile(ctx, rq, w, readings, true)
+	case formats.Virtual:
+		return f.handleVirtualFile(ctx, rq, w, readings, f.handleGem)
 	}
 	held, err := gemReading(ctx, rq, readings)
 	if err != nil {

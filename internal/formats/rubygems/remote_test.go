@@ -263,27 +263,30 @@ func served(t *testing.T, h *formattest.Host, p string) []byte {
 	return r.Body.Bytes()
 }
 
-// TestR_GEMS_015_ARuleThatRefusesAGemTakesItOutOfVersionsAndNames: a remote whose delivery rules refuse a gem serves versions and names
-// without the gem's lines, while they are sent and without ETag, and no specs file, whose Marshal the format does not read (Q-GEMS-43).
-func TestR_GEMS_015_ARuleThatRefusesAGemTakesItOutOfVersionsAndNames(t *testing.T) {
+// TestR_GEMS_020_ARemoteWithRulesServesItsBuild: a remote whose delivery rules refuse a gem serves the build of its index, versions and
+// names without the gem's lines, as stored with an ETag, and the specs files.
+func TestR_GEMS_020_ARemoteWithRulesServesItsBuild(t *testing.T) {
 	up := kitRemote(kitKept, kitRefused)
 	up.Docs[pathVersions] = append(up.Docs[pathVersions], []byte("other 1.0.0 0123456789abcdef0123456789abcdef\n")...)
-	up.Docs[pathNames] = []byte("---\n" + kitGem + "\nother\n")
 	o := hostOptions()
 	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
 	o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: kitGem, Effect: rc.Block}}}
 	h := formattest.NewHost(New(), o)
+	tw := h.FormatData(ID).(*twin)
+	tw.buildsFor(h)
+	// What the engine stores of the upstream's versions, as the build reads it (StoredBlob).
+	tw.storeDocument(h.Ref().ID, pathVersions, up.Docs[pathVersions])
 	r, err := send(h, http.MethodGet, pathVersions, nil)
 	if err != nil || r.Code != http.StatusOK {
 		t.Fatalf("versions: %v %v", r, err)
 	}
-	if want := "created_at: 2026-12-01T00:00:00Z\n---\nother 1.0.0 0123456789abcdef0123456789abcdef\n"; r.Body.String() != want || r.Header().Get("ETag") != "" {
-		t.Errorf("versions %q %v, want %q", r.Body.String(), r.Header(), want)
+	if got := r.Body.String(); !strings.HasSuffix(got, "\n---\nother 1.0.0 0123456789abcdef0123456789abcdef\n") || r.Header().Get("ETag") == "" {
+		t.Errorf("versions %q %v", got, r.Header())
 	}
 	if got := string(served(t, h, pathNames)); got != "---\nother\n" {
 		t.Errorf("names %q", got)
 	}
-	if r, _ := send(h, http.MethodGet, fileSpecs, nil); r.Code != http.StatusNotFound {
+	if r, _ := send(h, http.MethodGet, fileSpecs, nil); r.Code != http.StatusOK {
 		t.Errorf("specs: %d", r.Code)
 	}
 }

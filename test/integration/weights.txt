@@ -90,6 +90,7 @@ rpmremote 10 # not from that run, which predates the package: 6.7 to 16.2 s on f
 roles 21
 rubygemslocal 5 # not from that run, which predates the package: 4.9 s of one local run, until weights.sh next reads CI
 rubygemsremote 5 # not from that run, which predates the package: 4.9 s of one local run, until weights.sh next reads CI
+rubygemsvirtual 8 # not from that run, which predates the package: 4.8 s and 10.4 s of two local runs, until weights.sh next reads CI
 search 25
 server 76
 signatures 36

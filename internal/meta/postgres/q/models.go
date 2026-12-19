@@ -2534,6 +2534,26 @@ type RpmRootGeneration struct {
 	SupersededAt pgtype.Timestamptz
 }
 
+type RubygemsBuild struct {
+	RepoID            int64
+	Fingerprint       string
+	Config            string
+	Members           []int64
+	CreatedAt         pgtype.Timestamptz
+	Cursors           json.RawMessage
+	BuiltAt           pgtype.Timestamptz
+	FailedFingerprint string
+	Failure           string
+}
+
+type RubygemsBuildFile struct {
+	ID         pgtype.Int8
+	RepoID     int64
+	File       string
+	BlobSha256 []byte
+	Size       int64
+}
+
 type RubygemsFile struct {
 	RepoID           int64
 	NameFold         string

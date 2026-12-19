@@ -2,8 +2,8 @@
 
 Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built (GEMS-1, GEMS-3, GEMS-4) with its delete, restore,
 copy and signatures (GEMS-5), its view data, dependencies, advisories, runtime and exposure (GEMS-8), the remote engine's refresh of a
-document by its tail (GEMS-2) and the class `remote` (GEMS-6); the remote's connection test, search and mirror, the class `virtual`, the
-clients' cases, the setup, the screens and the e2e set (GEMS-7, GEMS-9 to GEMS-11) are not. Every requirement names the package of
+document by its tail (GEMS-2), the class `remote` (GEMS-6) and the class `virtual` with the built index (GEMS-9); the remote's connection
+test, search and mirror, the clients' cases, the setup, the screens and the e2e set (GEMS-7, GEMS-10, GEMS-11) are not. Every requirement names the package of
 [rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (GEMS-1, the
 bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
 why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).
@@ -103,8 +103,9 @@ GEMS-5: `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier` and the
 [signatures.go](../../../internal/formats/rubygems/signatures.go),
 [store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; GEMS-6: the class `remote` with its facts
 (`upstreamPresets`, `probePath`, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`, `Probes`) and
-its adapter, [remote.go](../../../internal/formats/rubygems/remote.go), [presets.go](../../../internal/formats/rubygems/presets.go); not
-built: the class `virtual`, GEMS-9, since the contract refuses a class without its adapter; GEMS-8: the view's `Describe` and `Find`,
+its adapter, [remote.go](../../../internal/formats/rubygems/remote.go), [presets.go](../../../internal/formats/rubygems/presets.go); GEMS-9:
+the class `virtual` with its adapter, [virtual.go](../../../internal/formats/rubygems/virtual.go), and the kit's virtual exposure fixture;
+GEMS-8: the view's `Describe` and `Find`,
 `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`, [view.go](../../../internal/formats/rubygems/view.go),
 [cleanup.go](../../../internal/formats/rubygems/cleanup.go), [dependencies.go](../../../internal/formats/rubygems/dependencies.go),
 [vulnerability.go](../../../internal/formats/rubygems/vulnerability.go), [exposure.go](../../../internal/formats/rubygems/exposure.go)).
@@ -157,7 +158,9 @@ Priority: **P2** · Covers: PKG-GEMS-002
 Status: **Built** for the class `local` (GEMS-4): [routes.go](../../../internal/formats/rubygems/routes.go), every route with its own
 matcher and `AuthScheme: formats.AuthSchemeBare` on the push, the yank, the signin and the owners; integration `rubygemslocal`; GEMS-5:
 the signed link's route fact, no `ClientDigest` on `rubygems.gem.get` (Q-GEMS-40), the format's row of
-`TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`. Not built: the remote's and the virtual's kinds (GEMS-6, GEMS-9).
+`TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`; GEMS-6: the remote's kinds; GEMS-9: the virtual's routes, the push and the
+yank on the class `virtual`, the build served by [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go), integration
+`rubygemsvirtual`.
 
 The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
 
@@ -323,8 +326,8 @@ Priority: **P2** · Covers: PKG-GEMS-013, PKG-GEMS-014
 
 Status: **Partly built** (GEMS-3: the writer, [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go), unit
 `TestR_GEMS_006_*`; GEMS-4: a local's files rendered from the rows and served, [specs.go](../../../internal/formats/rubygems/specs.go),
-[spec.go](../../../internal/formats/rubygems/spec.go), integration `rubygemslocal`; not built: the remote's and the virtual's, GEMS-6 and
-GEMS-9).
+[spec.go](../../../internal/formats/rubygems/spec.go), integration `rubygemslocal`; GEMS-6: the remote's; GEMS-9: the specs files of
+the build, [build.go](../../../internal/formats/rubygems/build.go), and a virtual's `.rz` from the member that serves the name).
 
 `gem install` needs a version's `.rz`; `gem sources -a`, `gem search -r`, `gem fetch`, `gem outdated` and `gem update` need the specs files
 [V-doc, V-run]. Every class serves them (Q-GEMS-3); a local renders them from its rows with a Ruby Marshal 4.8 writer in Go, the leaf
@@ -415,8 +418,8 @@ Status: **Partly built** (GEMS-4: [push.go](../../../internal/formats/rubygems/p
 [hooks.go](../../../internal/formats/rubygems/hooks.go), [store.go](../../../internal/formatdata/rubygems/store.go); unit
 `TestR_GEMS_009_TheAttestationsOfAPush`, integration `rubygemslocal`; GEMS-5: the attestations kept beside the `.gem` at
 `gems/<full>.gem.attestations.json`, each bundle a `provenance` signature of the `.gem`
-([signatures.go](../../../internal/formats/rubygems/signatures.go), the kit's signature case); not built: the virtual's deploy target,
-GEMS-9).
+([signatures.go](../../../internal/formats/rubygems/signatures.go), the kit's signature case); GEMS-9: the virtual's deploy target,
+R-GEMS-021).
 
 `POST <repo>/api/v1/gems` publishes a gem to a local repository, or to a virtual repository's deploy target (R-GEMS-021):
 
@@ -583,7 +586,8 @@ A remote repository's upstream URL is a source URL, `https://rubygems.org/` by d
   to the remote; a second one with Bundler's cache sent `versions` with its `ETag` (`304`) and fetched 65 `.gem`s, none from the upstream.
 - **A caller who reads only some names** (a delivery rule, a policy with name patterns) gets `versions` and `names` without the lines of
   the names it may not read, filtered while sent, without `ETag` and `Range`; the specs files, whose Ruby Marshal the format does not read,
-  answer `404` to that caller (Q-GEMS-43); the built index of R-GEMS-020 replaces both.
+  answer `404` to that caller (Q-GEMS-43). A remote with delivery rules serves the built index of R-GEMS-020 instead, filtered the same
+  way for a caller who reads fewer names (Q-GEMS-52).
 - A credential configured for the remote is sent as `Basic` (R-REPO-026), the form any gem server reads from a source URL [V-doc].
 
 ```mermaid
@@ -720,12 +724,17 @@ Acceptance criteria:
 ### R-GEMS-019 · Virtual: each gem name whole from its first member
 Priority: **P2** · Covers: PKG-GEMS-016
 
-Status: **Not built** (package GEMS-9).
+Status: **Built** (GEMS-9): the build's choice of a name's member, `resolve` of
+[build.go](../../../internal/formats/rubygems/build.go); `info/<name>`, the `.rz` and the `.gem` through the member that serves the name,
+`owner` of [virtual.go](../../../internal/formats/rubygems/virtual.go) (Q-GEMS-54); unit `TestR_GEMS_019_ANameIsTakenWholeFromItsFirstMember`
+and `TestR_REPO_065_WhatAProbeOfRubyGemsIsThroughAVirtualRepository`, integration `rubygemsvirtual`.
 
 A virtual repository serves each gem name from exactly one member: the first in resolution order that holds the name, after claims and
 pins (R-REPO-019 to R-REPO-023; Q-GEMS-23). Its `info/<name>`, `quick/Marshal.4.8/…` and `gems/…` of that name come from that member, so
 the lines, the `.rz` and the file a client reads agree, and the checksum in `Gemfile.lock` is the member's. The catalogue's "no priority
-resolution" does not apply: the compact index carries no order, and the virtual decides the member per name.
+resolution" does not apply: the compact index carries no order, and the virtual decides the member per name. The build decides it for
+`versions`, `names` and the specs files; a request for `info/<name>`, a `.rz` or a `.gem` asks the plan's members in order and takes the
+first whose `info/<name>` answers the caller, and that member's `.rz` and `.gem` alone (Q-GEMS-54, H-4281).
 
 Acceptance criteria:
 
@@ -735,15 +744,26 @@ Acceptance criteria:
 ### R-GEMS-020 · The built index of a virtual repository and of a remote with rules
 Priority: **P2** · Covers: PKG-GEMS-015, PKG-GEMS-016
 
-Status: **Not built** (package GEMS-9).
+Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubygems/build.go) and
+[formatdata/rubygems/build.go](../../../internal/formatdata/rubygems/build.go) over the tables of
+[00317_rubygems_builds.sql](../../../internal/meta/postgres/migrations/00317_rubygems_builds.sql), wired in
+[wire_rubygems_index.go](../../../internal/app/wire_rubygems_index.go); the build served,
+[handlers_built.go](../../../internal/formats/rubygems/handlers_built.go); the key `rubygems.virtual_index_interval`,
+[config/rubygems.go](../../../internal/config/rubygems.go); unit `TestR_GEMS_020_*` (`rubygems`, `config`), integration `rubygemsvirtual`
+`TestR_GEMS_020_TheVirtualIndex`.
 
-`versions`, `names` and the three specs files of a virtual repository, and of a remote repository with delivery rules or an endpoint's
-exposure, are built by a job, as a Conda virtual's classic index is (R-CONDA-018; Q-GEMS-24): the files are the size of the upstream's
+`versions`, `names` and the three specs files of a virtual repository, and of a remote repository with delivery rules, are built by a job
+(an endpoint's exposure filters the build while it is sent, Q-GEMS-52), as a Conda virtual's classic index is (R-CONDA-018; Q-GEMS-24): the files are the size of the upstream's
 (25 MB of `versions`, 6.5 MB of `specs.4.8.gz` [V-live]), which no request may render (Q-ARCH-12 (d)).
 
 - **The job** `rubygems-index` on the queue `index`, key `index:<repository id>`, runs when a member's index changes and at most every
-  `rubygems.virtual_index_interval` (default 60 s); it reads only what each member appended since its last run where the member's own
-  `versions` is append-only (R-GEMS-016).
+  `rubygems.virtual_index_interval` (default 60 s, 10 s to 1 h); it reads only what each member appended since its last run where the
+  member's own `versions` is append-only (R-GEMS-016). A request finds the change: it compares the build's fingerprint (the repository's
+  and each member's settings and rules, the format's claims, each member's listed files, stored `versions` and held files) with the
+  members' state and asks for the job where they differ, served the last build meanwhile (Q-GEMS-53).
+- **What a build keeps**: the five files, and a sixth, `state`, the lines each name is served with and its member, from which the next
+  run appends and a filtered caller is served; per remote member a cursor (the file's header, the offset read up to and the bytes before
+  it), from which the next run reads the member's appended tail, or the member whole where its file no longer begins so.
 - **The build appends.** Each run appends a line per name whose served state changed: its new versions, `-<v>` for each removed, and its
   new MD5; on the first run of a month it writes the file anew, as rubygems.org does [V-doc] (Q-GEMS-24). A Bundler client's `Range`
   request then reads only the appended lines, and the stored build serves `Range`, its `ETag` and `Repr-Digest`.
@@ -752,21 +772,40 @@ exposure, are built by a job, as a Conda virtual's classic index is (R-CONDA-018
   file has, so Bundler revalidates that `info` on every run and gets `304` [V-doc].
 - **Before the first build** a request waits up to 8 s, below Bundler's 10 s timeout [V-doc], then answers `503` with `Retry-After` and
   the sentence "The index of <repo> is being built; try again in a minute." (H-4231). Afterwards a request is served the last build while
-  the next runs.
-- **A caller whose names are filtered** (hidden existence, R-AUTHZ-016; `PathInfo.NameFiltered` [V]) gets the build with the names it may
-  not see left out while it is sent, without `ETag` or `Repr-Digest` and without `Range` (H-4238).
+  the next runs. Without a build, a build that failed for the same state answers `503` at once with "The index of <repo> could not be
+  built: <reason>".
+- **A caller whose names are filtered** (hidden existence, R-AUTHZ-016; `PathInfo.NameFiltered` [V]), or an endpoint that exposes a part
+  (R-GEMS-026), gets the build with the names it may not see left out while it is sent, read from the build's `state`, the lines of a
+  version it may not see left out and the name's MD5 then the 32 zeros, without `ETag` or `Repr-Digest` and without `Range`; the specs files
+  answer `404` to it (H-4238, Q-GEMS-52).
+
+```mermaid
+flowchart LR
+  rq["GET versions, names, specs"] --> fp{"the build's fingerprint<br/>= the members' state?"}
+  fp -- yes --> serve["the stored file<br/>ETag, Repr-Digest, Range"]
+  fp -- "no: ask the job" --> old{"a build?"}
+  old -- yes --> serve
+  old -- "no: wait 8 s" --> e503["503, Retry-After: 60"]
+  job["job rubygems-index<br/>at most every interval"] --> rd["members: a local's rows,<br/>a remote's tail from its cursor"]
+  rd --> ap["a line appended per changed name;<br/>anew on the month's first run"]
+  ap --> st[("rubygems_builds<br/>rubygems_build_files")]
+  st --> serve
+```
 
 Acceptance criteria:
 
-- Unit (`rubygems`): the append of a run over fakes: a new name, a new version, a removed version, a changed MD5, the month's rewrite.
-- Integration (`rubygemsvirtual`): the first request `503` within 8 s then the build; a push to the local member appends one line within
-  the interval; a Bundler-shaped `Range` request returns only that line and its digest checks; a filtered caller's `versions` without the
+- Unit (`rubygems`): the append of a run over fakes: a new name, a new version, a removed version, a changed MD5, the month's rewrite;
+  the first request's `503` after its wait and a failed build's `503` at once.
+- Integration (`rubygemsvirtual`): the first request is served the build; a push to the local member appends one line within the
+  interval; a Bundler-shaped `Range` request returns only that line and its digest checks; a filtered caller's `versions` without the
   hidden name.
 
 ### R-GEMS-021 · Virtual: push and yank go to the deploy target
 Priority: **P2** · Covers: PKG-GEMS-006, PKG-GEMS-008, PKG-GEMS-016
 
-Status: **Not built** (package GEMS-9).
+Status: **Built** (GEMS-9): `writeTarget` of [virtual.go](../../../internal/formats/rubygems/virtual.go), the push and the yank on the
+class `virtual` in [routes.go](../../../internal/formats/rubygems/routes.go), the sentence of the `405` in
+[errors.go](../../../internal/formats/rubygems/errors.go); integration `rubygemsvirtual`.
 
 `gem push --host <virtual>` and `gem yank --host <virtual>` act on the virtual repository's deploy target (R-REPO-021); without one they
 answer `405` "<repo> has no deploy target; push to a local repository". A push the target refuses answers the target's refusal.
@@ -898,12 +937,16 @@ Acceptance criteria:
 ### R-GEMS-026 · Endpoint exposure
 Priority: **P2** · Covers: PKG-GEMS-016
 
-Status: **Partly built** (GEMS-8: `Exposure()`, [exposure.go](../../../internal/formats/rubygems/exposure.go), and the local class's
-documents filtered by `readable` of [filter.go](../../../internal/formats/rubygems/filter.go); kit, integration `rubygemslocal`. The
-remote's and the virtual's built index with GEMS-6 and GEMS-9).
+Status: **Built** (GEMS-8: `Exposure()`, [exposure.go](../../../internal/formats/rubygems/exposure.go), and the local class's
+documents filtered by `readable` of [filter.go](../../../internal/formats/rubygems/filter.go); kit, integration `rubygemslocal`; GEMS-9: a
+remote's stored `versions` filtered by version, `serveFiltered` of
+[handlers_remote.go](../../../internal/formats/rubygems/handlers_remote.go), the build filtered while sent,
+[handlers_built.go](../../../internal/formats/rubygems/handlers_built.go), the kit's virtual exposure fixture, integration
+`rubygemsvirtual`).
 
-`Exposure()` names gems by name, versions by version and a range in RubyGems' requirement grammar (Q-GEMS-30). A remote or virtual
-repository whose endpoint exposes a part serves the built index of R-GEMS-020 for that part, and `info/<name>` filtered while sent.
+`Exposure()` names gems by name, versions by version and a range in RubyGems' requirement grammar (Q-GEMS-30). A virtual repository and a
+remote with rules whose endpoint exposes a part serve the built index of R-GEMS-020 filtered to that part while it is sent, a remote
+without rules its stored `versions` so filtered (Q-GEMS-52); `info/<name>` is filtered while sent.
 
 Acceptance criteria:
 
@@ -1310,6 +1353,7 @@ immutable files once. **Applied in the spec:** R-GEMS-018; R-REPO-062's row.
 ### Q-GEMS-23 · A virtual takes each gem name whole from its first member
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+Built: GEMS-9.
 
 Context: the catalogue's PKG-GEMS-016 leaves the merge open. A name's `info` carries one MD5 in `versions`, and its `.rz` and `.gem`
 must agree with its lines; Conda's virtual takes each name from its first member (R-CONDA-015).
@@ -1324,6 +1368,7 @@ must agree with its lines; Conda's virtual takes each name from its first member
 ### Q-GEMS-24 · The index of a virtual and of a filtered remote is built by an appending job
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+Built: GEMS-9.
 
 Context: the files are 25 MB and 6.5 MB for rubygems.org [V-live]; Q-ARCH-12 (d) allows a job when rendering misses the latency target at
 the reference size; Conda's virtual index is built by a job of the queue `index` (R-CONDA-018). Bundler fetches only a tail when the file
@@ -1340,6 +1385,7 @@ grew by appending, and the whole file twice when it changed in the middle [V-run
 ### Q-GEMS-25 · A served `info` that differs from its member's announces an MD5 no file has
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+Built: GEMS-9.
 
 | Option | For | Against |
 |---|---|---|
@@ -1595,7 +1641,7 @@ info line may name no checksum; an old `.gem` may hold a specification `gem buil
 ### Q-GEMS-43 · A caller who reads some names gets `versions` and `names` filtered while sent, and no specs file
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-6.
+Built: GEMS-6; since GEMS-9 a remote with rules serves its build, filtered the same way (Q-GEMS-52).
 
 Context: a remote's delivery rules and a policy's name patterns hide gems from a caller. `versions` and `names` are one line per name; the
 specs files are Ruby Marshal, which the format writes but never reads (Q-GEMS-4). The built index of R-GEMS-020, which a remote with rules
@@ -1677,6 +1723,55 @@ resolves; Bundler reads `info` and never a `.rz` [V-doc].
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-018; R-REPO-065's row.
 
+### Q-GEMS-52 · An endpoint's exposure and a caller's hidden names filter the one build while it is sent
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-9.
+
+Context: R-GEMS-026 asked for the built index "for that part" an endpoint exposes. A repository has one build; the endpoints that expose
+a part of it, and the callers with hidden names, are many, and each build of a virtual over rubygems.org is 25 MB of `versions` [V-live].
+The build keeps each name's served lines (R-GEMS-020's `state`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One build per repository; an exposure and a caller's hidden names filter it while it is sent, by name and by version, from the build's `state`, without validators; the specs files `404` (chosen) | One build and one job per repository; no file per endpoint; the same filter for a policy's patterns, a rule and an exposure | Such a caller fetches `versions` whole on every run (H-4238) |
+| (b) A build per endpoint that exposes a part | `Range` and validators for an endpoint's clients | A build and a job per endpoint and repository; the job would read every endpoint's exposure |
+| (c) Refuse an exposure on a virtual repository | Nothing to build | The exposure of R-EP-012 does not hold for the format |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026.
+
+### Q-GEMS-53 · A read asks for the build where the members' state changed
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-9.
+
+Context: R-GEMS-020's job "runs when a member's index changes". A member's served state changes by a push, a yank, a delete, a restore,
+a copy, a remote's fill or refresh, a member switched off, a rule and a claim; Conda's virtual is asked for by the read that finds its
+members changed (R-CONDA-018).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A read compares the build's fingerprint with the members' state and asks for the job where they differ; it is served the last build meanwhile (chosen) | One place; a virtual nobody reads costs nothing; the precedent's shape | The first read after a change is served the build before it (H-4236) |
+| (b) Every write path asks for the build of each virtual over its repository | The build starts at the change | Every writer of every member must find the virtuals over it; a missed path leaves a build stale for good |
+| (c) A schedule builds every virtual each interval | No trigger to miss | A job per virtual and interval whether anything changed or anyone reads |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-020.
+
+### Q-GEMS-54 · A virtual's `info`, `.rz` and `.gem` come from the first member whose `info` answers the caller
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: GEMS-9.
+
+Context: R-GEMS-019 serves a name from one member. The build decides it for `versions` at its last run; `info/<name>` is a few kilobytes
+and is read through the member's own handler, with the member's reads, rules and held lines.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The plan's members in order, after claims and pins; the first whose `info/<name>` answers the caller serves it, and its `.rz` and `.gem` alone (chosen) | The member's own answer, current at the request; the caller's reads and the member's rules decide as on the member | The `info` can come from another member than the build's line (H-4281) |
+| (b) The member the build's `state` names | `versions` and `info` always agree | An `info` waits for a build; a caller who cannot read that member's name gets nothing where a later member serves it |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-019.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -1689,7 +1784,7 @@ guide's first path, keeps the token in its configuration or the environment.
 ### H-4231 · The first request to a new virtual repository waits for its build
 
 Component: the built index (R-GEMS-020). Subject: a virtual repository or a remote with rules over rubygems.org, before its first build.
-Dormant until GEMS-9 lands. The first build reads 25 MB of `versions`; a request waits 8 s, then `503`, and Bundler falls back to the
+Live since GEMS-9. The first build reads 25 MB of `versions`; a request waits 8 s, then `503`, and Bundler falls back to the
 dependency API and the full index of the same repository, which answer `404` and `503`. What makes it real: a CI job that runs right
 after the repository is created. The answer's sentence says to retry; the creation flow can start the build at once.
 
@@ -1721,9 +1816,9 @@ thousands of gems read directly by many clients; at a few hundred gems the file 
 
 ### H-4236 · A gem new in a member reaches a virtual a build interval late
 
-Component: the built index (R-GEMS-020). Subject: a push to a local member, a new version upstream. Dormant until GEMS-9 lands. The
-virtual's `versions` lists it after the next run, at most `rubygems.virtual_index_interval` (60 s) plus the run's time; a client that
-resolves in between does not see it. What makes it real: a pipeline that pushes and installs through the virtual in consecutive steps.
+Component: the built index (R-GEMS-020). Subject: a push to a local member, a new version upstream. Live since GEMS-9. The
+virtual's `versions` lists it after the next run, at most `rubygems.virtual_index_interval` (60 s) plus the run's time after the first
+read that follows the change, which is still served the build before it (Q-GEMS-53); a client that resolves in between does not see it. What makes it real: a pipeline that pushes and installs through the virtual in consecutive steps.
 
 ### H-4237 · A platform's file of a multi-platform version cannot be yanked alone
 
@@ -1733,8 +1828,8 @@ platform build was pushed broken.
 
 ### H-4238 · A caller with hidden names fetches the whole `versions` on every run
 
-Component: the built index (R-GEMS-020). Subject: a caller to whom a virtual or a remote hides names. Live for a remote since GEMS-6
-(Q-GEMS-43); for a virtual dormant until GEMS-9 lands. The file is filtered while sent, without `ETag`, `Repr-Digest` or `Range`, so
+Component: the built index (R-GEMS-020). Subject: a caller to whom a virtual or a remote hides names, and a client of an endpoint that
+exposes a part. Live for a remote since GEMS-6 (Q-GEMS-43), for a virtual and an exposure since GEMS-9 (Q-GEMS-52). The file is filtered while sent, without `ETag`, `Repr-Digest` or `Range`, so
 Bundler fetches it whole (25 MB through a remote of rubygems.org) on every run. What makes it real: hidden existence on a repository that includes rubygems.org's names.
 
 ### H-4239 · A `.gem` of a gem server without a compact index is stored unchecked
@@ -1749,7 +1844,9 @@ it real: a private gem server that serves only the classic index, or a compromis
 Component: the remote (R-GEMS-015, Q-GEMS-43). Subject: a remote with a rule on a version, not on a whole gem. Live since GEMS-6. `versions`
 is filtered by name alone, so it still lists the refused version and the upstream's MD5 of the gem's info file; the info file is served
 without the version's line, its MD5 differs, and Bundler asks it on every run (one request per such gem, answered `304`). The version
-is not installable: its `.gem` is `403`. What makes it real: a rule that refuses one version of a gem every project uses.
+is not installable: its `.gem` is `403`. What makes it real: a rule that refuses one version of a gem every project uses. **Closed on
+2026-12-19** by package GEMS-9: a remote with rules serves the built index, whose line leaves the refused version out and carries the 32
+zeros (R-GEMS-020, Q-GEMS-25).
 
 ### H-4279 · The connection test does not reach `index.rubygems.org`
 
@@ -1757,3 +1854,11 @@ Component: the connection test (R-GEMS-018, Q-GEMS-49). Subject: a remote of rub
 `rubygems.org` and names `https://index.rubygems.org/` as a fact, but asks nothing of that host; the remote reads its compact index there
 (Q-GEMS-17). A test passes where the egress policy or a proxy refuses `index.rubygems.org`, or where the repository's `extraHosts` lost it,
 and every request for `info` and `versions` then fails. What makes it real: an egress policy that lists `rubygems.org` alone.
+
+### H-4281 · A virtual's `info` can come from another member than its `versions` line
+
+Component: the virtual (R-GEMS-019, Q-GEMS-54). Subject: a gem name two members hold. Live since GEMS-9. `versions` names the member the
+last build chose; `info/<name>`, the `.rz` and the `.gem` come from the first member that answers the request: another one while the
+build lags a push (H-4236), while the first member's upstream fails, or for a caller who cannot read the name in the first member. Bundler
+then holds an `info` whose MD5 differs from the line, asks it again on every run and resolves against that member's lines; a version only
+the line names answers `404`. What makes it real: the first push of an internal gem whose name a remote serves, until the next build.

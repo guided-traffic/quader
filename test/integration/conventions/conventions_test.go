@@ -75,6 +75,9 @@ var (
 		"rpm_remote_absent_roots",
 		// The gems of a RubyGems repository; their files cascade from them (formats/rubygems.md R-GEMS-014, migration 00313).
 		"rubygems_gems",
+		// The built index of a virtual RubyGems repository or a remote with delivery rules; its files cascade from it (formats/rubygems.md
+		// R-GEMS-020, migration 00317).
+		"rubygems_builds",
 		// The versions a Composer remote stored and the abandoned marks its upstream's documents state (formats/composer.md R-COMPOSER-012,
 		// R-COMPOSER-016, migration 00316).
 		"composer_abandoned", "composer_versions",

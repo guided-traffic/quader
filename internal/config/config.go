@@ -51,6 +51,8 @@ type Config struct {
 	Apk Apk `yaml:"apk"`
 	// The Conda format's built classic index (conda.go).
 	Conda Conda `yaml:"conda"`
+	// The RubyGems format's built index (rubygems.go).
+	RubyGems RubyGems `yaml:"rubygems"`
 	// The RPM format's index timing (rpm.go).
 	RPM RPM `yaml:"rpm"`
 	// The Ansible Galaxy format's limits and retention (ansible.go).

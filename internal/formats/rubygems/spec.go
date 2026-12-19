@@ -19,6 +19,9 @@ import (
 // A file the repository does not list (one of a yanked version included) or that the caller may not read is 404. A remote's .rz is the
 // upstream's, kept once fetched (handleRemoteFile).
 func (f *Format) handleSpec(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Virtual {
+		return f.handleVirtualFile(ctx, rq, w, names.ParseSpecPath(rq.Path.Path), f.handleSpec)
+	}
 	if rq.Repo.Class == formats.Remote {
 		readings := names.ParseSpecPath(rq.Path.Path)
 		if len(readings) == 0 {

@@ -18,6 +18,9 @@ import (
 // tuples [name, version, platform] of the files the caller may read, rendered from the rows at each request. There is nothing to reindex:
 // the files follow the rows at once. A remote's are the upstream's (handleRemoteIndex).
 func (f *Format) handleSpecs(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if builds(rq) {
+		return f.handleBuilt(ctx, rq, w, mediaBytes)
+	}
 	if rq.Repo.Class == formats.Remote {
 		return f.handleRemoteIndex(ctx, rq, w, mediaBytes)
 	}

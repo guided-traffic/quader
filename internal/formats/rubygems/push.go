@@ -72,6 +72,10 @@ func (in *incoming) sentence() string {
 // 200 with the sentence gem push prints, for a stored file and for a repeat of the same bytes (R-GEMS-010); the file is in the index when
 // the answer is sent.
 func (f *Format) handlePush(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
 	in, err := f.readPush(ctx, rq)
 	if err != nil {
 		return err

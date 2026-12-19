@@ -120,3 +120,48 @@ type Published struct {
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
 }
+
+// The files of a build of a virtual repository or of a remote with delivery rules (R-GEMS-020): the compact index's versions and names,
+// the three specs files, and the build's state, the lines it serves per name, which the next run appends to.
+const (
+	BuildVersions        = "versions"
+	BuildNames           = "names"
+	BuildSpecs           = "specs.4.8.gz"
+	BuildLatestSpecs     = "latest_specs.4.8.gz"
+	BuildPrereleaseSpecs = "prerelease_specs.4.8.gz"
+	BuildState           = "state"
+)
+
+// Blob is a stored blob: a remote's stored document or a file of a build.
+type Blob struct {
+	SHA256 [32]byte
+	Size   int64
+}
+
+// Cursor is how far a build read a remote member's stored versions: the file's header line (its created_at), the offset up to which its
+// lines were read, and the last line before the offset, which the next run finds there again before it reads on from it; a file that
+// begins otherwise or holds another line there was written anew and is read whole.
+type Cursor struct {
+	Member int64  `json:"member"`
+	Header string `json:"header"`
+	Offset int64  `json:"offset"`
+	Last   string `json:"last"`
+}
+
+// Build is the build of a repository's index (R-GEMS-020): the state it was made from (Fingerprint: the settings, rules and claims, and
+// the members' stored states; Config: the settings, rules and claims alone), its members in the resolution order, the versions file's
+// created_at, the cursors of its remote members, its files and when it was built. Failed is the fingerprint the last failed build was
+// asked for and Failure its reason. A row of a repository whose first build failed has a zero BuiltAt.
+type Build struct {
+	RepoID              int64
+	Fingerprint, Config string
+	Members             []int64
+	CreatedAt           time.Time
+	Cursors             []Cursor
+	Files               map[string]Blob
+	BuiltAt             time.Time
+	Failed, Failure     string
+}
+
+// Built reports whether the build stored its files.
+func (b Build) Built() bool { return !b.BuiltAt.IsZero() }

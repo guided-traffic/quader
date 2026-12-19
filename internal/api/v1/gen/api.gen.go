@@ -11000,6 +11000,7 @@ const (
 	VirtualFormatNameOllama      VirtualFormatName = "ollama"
 	VirtualFormatNamePypi        VirtualFormatName = "pypi"
 	VirtualFormatNameRpm         VirtualFormatName = "rpm"
+	VirtualFormatNameRubygems    VirtualFormatName = "rubygems"
 	VirtualFormatNameTerraform   VirtualFormatName = "terraform"
 )
 
@@ -11039,6 +11040,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNamePypi:
 		return true
 	case VirtualFormatNameRpm:
+		return true
+	case VirtualFormatNameRubygems:
 		return true
 	case VirtualFormatNameTerraform:
 		return true

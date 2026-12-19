@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"sync"
@@ -28,6 +31,16 @@ type twin struct {
 	docs map[docKey][]byte
 	// versions are the package versions PutVersionFacts named, by id: the twin's way from a version to its files.
 	versions map[int64]twinVersion
+	// builds are the built indexes by repository, blobs their files and the remotes' stored documents by digest; requested counts
+	// RequestBuild, onRequest builds at once where a test asks (buildsFor), clock is the time a build is stored at and putErr, where a
+	// test sets it, is what PutBuild answers.
+	builds    map[int64]rows.Build
+	blobs     map[[32]byte][]byte
+	requested int
+	onRequest func(repoID int64) error
+	clock     func() time.Time
+	claims    string
+	putErr    error
 }
 
 // twinVersion is a package version of a repository.
@@ -64,7 +77,7 @@ func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, repoID int64, pat
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{} }
+func newTwin() *twin { return &twin{clock: time.Now} }
 
 func (t *twin) gem(repoID int64, fold string) int {
 	return slices.IndexFunc(t.gems, func(g rows.Gem) bool { return g.RepoID == repoID && g.Fold == fold })
@@ -325,4 +338,126 @@ func pushed(s gemtest.Spec) func(h *formattest.Host) error {
 		}
 		return err
 	}
+}
+
+func (t *twin) Build(_ context.Context, repoID int64) (rows.Build, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	b, ok := t.builds[repoID]
+	if ok {
+		b.Files = maps.Clone(b.Files)
+		b.Cursors = slices.Clone(b.Cursors)
+	}
+	return b, ok, nil
+}
+
+func (t *twin) PutBuild(_ context.Context, b rows.Build, files map[string]io.Reader) error {
+	if t.putErr != nil {
+		return t.putErr
+	}
+	read := map[string][]byte{}
+	for n, r := range files {
+		body, err := io.ReadAll(r)
+		if err != nil {
+			return err
+		}
+		read[n] = body
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.init()
+	old := t.builds[b.RepoID]
+	b.Files = maps.Clone(old.Files)
+	if b.Files == nil {
+		b.Files = map[string]rows.Blob{}
+	}
+	for n, body := range read {
+		sum := sha256.Sum256(body)
+		t.blobs[sum] = body
+		b.Files[n] = rows.Blob{SHA256: sum, Size: int64(len(body))}
+	}
+	b.BuiltAt, b.Failed, b.Failure = t.clock(), "", ""
+	t.builds[b.RepoID] = b
+	return nil
+}
+
+func (t *twin) init() {
+	if t.builds == nil {
+		t.builds = map[int64]rows.Build{}
+	}
+	if t.blobs == nil {
+		t.blobs = map[[32]byte][]byte{}
+	}
+}
+
+func (t *twin) FailBuild(_ context.Context, repoID int64, fingerprint, reason string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.init()
+	b := t.builds[repoID]
+	b.RepoID, b.Failed, b.Failure = repoID, fingerprint, reason
+	t.builds[repoID] = b
+	return nil
+}
+
+func (t *twin) RequestBuild(_ context.Context, repoID int64) error {
+	t.mu.Lock()
+	t.requested++
+	run := t.onRequest
+	t.mu.Unlock()
+	if run == nil {
+		return nil
+	}
+	return run(repoID)
+}
+
+func (t *twin) ClaimsFingerprint(context.Context) (string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.claims, nil
+}
+
+func (t *twin) StoredBlob(_ context.Context, repoID int64, path string) (rows.Blob, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	doc, ok := t.docs[docKey{repo: repoID, path: path}]
+	if !ok {
+		return rows.Blob{}, false, nil
+	}
+	t.init()
+	sum := sha256.Sum256(doc)
+	t.blobs[sum] = doc
+	return rows.Blob{SHA256: sum, Size: int64(len(doc))}, true, nil
+}
+
+func (t *twin) OpenBlob(_ context.Context, b rows.Blob, off, n int64) (io.ReadCloser, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	body, ok := t.blobs[b.SHA256]
+	if !ok || off < 0 || n < 0 || off+n > int64(len(body)) {
+		return nil, fmt.Errorf("twin: no blob of %d bytes from %d", n, off)
+	}
+	return io.NopCloser(bytes.NewReader(body[off : off+n])), nil
+}
+
+// buildsFor makes the twin build what a request of the Host asks for at once, as the job rubygems-index would: the Host's repository,
+// a remote under its rules or a virtual repository over the Host's members, read without a claim.
+func (t *twin) buildsFor(h *formattest.Host) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.onRequest = func(repoID int64) error {
+		// The job keeps a build's error and tries again; the request that asked sees only the failure FailBuild recorded.
+		_ = RunIndex(context.Background(), t, hostSource{h}, repoID, 0, t.clock())
+		return nil
+	}
+}
+
+// hostSource is the repository model of a Host for a build.
+type hostSource struct{ h *formattest.Host }
+
+func (s hostSource) BuildRepository(_ context.Context, id int64) (BuildRepo, bool, error) {
+	if id != s.h.Ref().ID {
+		return BuildRepo{}, false, nil
+	}
+	return BuildRepoOf(&formats.Request{Repo: s.h.Repo()}), true, nil
 }

@@ -23,10 +23,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// conformance is the fixture of the kit over the local and the remote class (R-GEMS-001, R-GEMS-002, R-GEMS-015): a push goes through its
+// conformance is the fixture of the kit over the three classes (R-GEMS-001, R-GEMS-002, R-GEMS-015, R-GEMS-019): a push goes through its
 // route into the in-memory twin of the data port and is read back through the compact index, the specs files, the .rz and the download;
-// a yank takes the version out of the index; a remote's documents and files come from the kit's upstream (remoteConformance). The checks
-// of the virtual class are skipped until its package joins.
+// a yank takes the version out of the index; a remote's documents and files come from the kit's upstream (remoteConformance); a virtual
+// repository's index is built over a local member (exposedVirtual).
 func conformance() formattest.Fixture {
 	demo := gemtest.Spec{Name: "Acme_Tools", Version: "1.0.0", Deps: []gemtest.Dep{{Name: "rack", Req: []string{"~> 3.0"}}}}
 	demoLinux := gemtest.Spec{Name: "Acme_Tools", Version: "1.0.0", Platform: "x86_64-linux"}
@@ -72,7 +72,8 @@ func conformance() formattest.Fixture {
 	attPath := gemtest.Path(demo) + attestationsSuffix
 	versions := []string{"0.1.0", "0.9", "1.0.0.a", "1.0.0.rc1", "1.0.0", "1.0.1", "2.0.0"}
 	fx := formattest.Fixture{
-		Host: hostOptions,
+		Host:            hostOptions,
+		NoLocalDocument: "the virtual handlers take each name from one member themselves and never ask Resolver.Metadata, so the merged-metadata cache keeps no RubyGems document (R-GEMS-019)",
 		Rejects: []string{
 			"info", "info/", "info/12", "info/a/b", "info/-a", "gems/rack.gem", "gems/rack-.gem", "gems/rack-1.0.gem/x", "gems/-1.0.gem",
 			"quick/Marshal.4.8/rack.gemspec.rz", "quick/Marshal.4.8/rack-1.0.gemspec", "quick/Marshal.4.4/rack-1.0.gemspec.rz",
@@ -181,6 +182,7 @@ func conformance() formattest.Fixture {
 			// Check 35 (R-GEMS-026): the versions line and the gem's info file, with the newest release hidden.
 			Documents: []string{pathVersions, "info/Acme_Tools"},
 			Hidden:    "2.0.0",
+			Virtual:   exposedVirtual(),
 		},
 		Yank: &formattest.YankFixture{Package: "Acme_Tools", Version: "1.0.0", Absent: "9.9.9", Seed: held},
 		View: &formattest.ViewFixture{
@@ -214,7 +216,7 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "local class only: the virtual class joins with R-GEMS-019 (package GEMS-9)",
+			formattest.CheckMerge: "the core merges no path: the handlers take each name from one member and the job builds the index (R-GEMS-019, R-GEMS-020)",
 			formattest.CheckWiki:  "no wiki content: a gem's description is a fact of its version (formats/rubygems.md R-GEMS-024)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of RubyGems are R-GEMS-023's (package GEMS-10)",
 		},

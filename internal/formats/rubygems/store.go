@@ -2,6 +2,7 @@ package rubygems
 
 import (
 	"context"
+	"io"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -57,6 +58,25 @@ type Store interface {
 	// CopyFile records the source's live row of a file in the target in tx (R-GEMS-013, Q-GEMS-39), its specification, info line and
 	// publish time unchanged, with the yank given; found is false when the source holds no live row of it.
 	CopyFile(ctx context.Context, tx formats.Tx, c rows.CopiedFile) (found bool, err error)
+
+	// The built index of a virtual repository and of a remote with delivery rules (R-GEMS-020, build.go).
+
+	// Build reads the build of a repository; found is false for a repository whose build was never asked for.
+	Build(ctx context.Context, repoID int64) (b rows.Build, found bool, err error)
+	// PutBuild stores a build: its row with b's state and cursors, and each file given read whole from its reader, in one commit. A file
+	// not given keeps the blob the build stored before.
+	PutBuild(ctx context.Context, b rows.Build, files map[string]io.Reader) error
+	// FailBuild records that the build of a state failed for reason; the build stored before stays served.
+	FailBuild(ctx context.Context, repoID int64, fingerprint, reason string) error
+	// RequestBuild enqueues the job rubygems-index of a repository, after the delay that keeps rubygems.virtual_index_interval since its
+	// last build.
+	RequestBuild(ctx context.Context, repoID int64) error
+	// ClaimsFingerprint is a digest of the claims of every RubyGems repository: a change of one changes which member a name comes from.
+	ClaimsFingerprint(ctx context.Context) (string, error)
+	// StoredBlob is the blob of the document a remote stores at path, unread; found is false when it stores none.
+	StoredBlob(ctx context.Context, repoID int64, path string) (b rows.Blob, found bool, err error)
+	// OpenBlob opens n bytes of a stored blob from off: the whole blob verified against its digest, a part of it unverified.
+	OpenBlob(ctx context.Context, b rows.Blob, off, n int64) (io.ReadCloser, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

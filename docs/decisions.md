@@ -18268,10 +18268,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-47 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+50 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 47 questions</summary>
+<summary>Q-GEMS: 50 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18322,6 +18322,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-49](spec/formats/rubygems.md#q-gems-49--the-connection-test-reads-versions-on-the-source-once) | The connection test reads `versions` on the source once | Decided by the development agent on 2026-12-19 | (a) One `GET <url>versions`: the hint reads the answer; the facts name the compact index's address, the file's `created_at` and the search | [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
 | [Q-GEMS-50](spec/formats/rubygems.md#q-gems-50--the-search-is-the-sources-search-api-a-gems-name-first) | The search is the source's search API, a gem's name first | Decided by the development agent on 2026-12-19 | (a) The first page of the search API; a text that is a gem's name pins that gem first, from the page or from its `info`; the mirror reads no `names`, only the names its include patterns name | — |
 | [Q-GEMS-51](spec/formats/rubygems.md#q-gems-51--a-probe-downloads-the-gem-not-its-rz) | A probe downloads the `.gem`, not its `.rz` | Decided by the development agent on 2026-12-19 | (a) The `.gem` alone; the `.rz` is fetched at its first read | — |
+| [Q-GEMS-52](spec/formats/rubygems.md#q-gems-52--an-endpoints-exposure-and-a-callers-hidden-names-filter-the-one-build-while-it-is-sent) | An endpoint's exposure and a caller's hidden names filter the one build while it is sent | Decided by the development agent on 2026-12-19 | (a) One build per repository; an exposure and a caller's hidden names filter it while it is sent, by name and by version, from the build's `state`, without validators; the specs files `404` | — |
+| [Q-GEMS-53](spec/formats/rubygems.md#q-gems-53--a-read-asks-for-the-build-where-the-members-state-changed) | A read asks for the build where the members' state changed | Decided by the development agent on 2026-12-19 | (a) A read compares the build's fingerprint with the members' state and asks for the job where they differ; it is served the last build meanwhile | — |
+| [Q-GEMS-54](spec/formats/rubygems.md#q-gems-54--a-virtuals-info-rz-and-gem-come-from-the-first-member-whose-info-answers-the-caller) | A virtual's `info`, `.rz` and `.gem` come from the first member whose `info` answers the caller | Decided by the development agent on 2026-12-19 | (a) The plan's members in order, after claims and pins; the first whose `info/<name>` answers the caller serves it, and its `.rz` and `.gem` alone | — |
 
 </details>
 

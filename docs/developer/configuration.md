@@ -388,6 +388,8 @@ ansible:
   import_task_keep: 720h           # default; 24h to 8760h, how long an import task stays readable (R-ANS-009)
 conda:
   virtual_index_interval: 60s      # default; 10s to 1h, the least time between two builds of a subdir's classic index of a virtual Conda repository or a remote with delivery rules (R-CONDA-018)
+rubygems:
+  virtual_index_interval: 60s      # default; 10s to 1h, the least time between two builds of the index of a virtual RubyGems repository or a remote with delivery rules (R-GEMS-020)
 ui:
   readme:
     max_source_bytes: 512KiB         # default; 1KiB to 16MiB, a longer README is cut and flagged (R-UI-008)

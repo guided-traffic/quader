@@ -127,8 +127,8 @@ func matchOwners(escaped string) (formats.Params, bool) {
 
 func (f *Format) buildRoutes() []formats.Route {
 	const read, deploy = formats.ActionRead, formats.ActionDeploy
-	// A push and a yank write to a local repository; the virtual class adds itself with its deploy target (R-GEMS-021).
-	writable := []formats.Class{formats.Local}
+	// A push and a yank write to a local repository, through a virtual repository to its deploy target (R-GEMS-021, writeTarget).
+	writable := []formats.Class{formats.Local, formats.Virtual}
 	gems := []string{"gems/rack-3.2.9.gem", "gems/nokogiri-1.19.7-x86_64-linux-gnu.gem", "gems/Acme_Tools-1.0.0.rc1.gem"}
 	specs := []string{"quick/Marshal.4.8/rack-3.2.9.gemspec.rz", "quick/Marshal.4.8/nokogiri-1.19.7-java.gemspec.rz"}
 	owners := []string{pathPush + "/rack/owners", pathPush + "/rack/owners.json", pathPush + "/Acme_Tools/owners.yaml"}

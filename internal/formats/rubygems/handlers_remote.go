@@ -29,7 +29,8 @@ import (
 
 // remoteFilter decides a caller's read of a document of many names on a remote (R-GEMS-015, Q-GEMS-43): nil for a caller who reads every
 // gem of the repository through a request nothing narrows, the refusal of the path for one who reads no gem, and otherwise the filter of
-// names, the caller's read of each by name and the exposure and delivery rules of the request on the name. The request returned is the one
+// names, the caller's read of each by name and the exposure and delivery rules of the request on the name (serveFiltered decides the
+// versions). The request returned is the one
 // the handler goes on with: for a caller with a filter one whose fetch of the document decides the populate check anywhere in the
 // repository (formats.Request.WithRepositoryFill), since its grants name gems, not the document.
 func remoteFilter(ctx context.Context, rq *formats.Request) (*formats.Request, func(string) bool, error) {
@@ -56,9 +57,10 @@ func remoteFilter(ctx context.Context, rq *formats.Request) (*formats.Request, f
 
 // handleRemoteIndex is GET and HEAD of versions, names and a specs file on a remote (R-GEMS-015, R-GEMS-016): the upstream's document
 // brought up to date through the engine (versions by its tail) and served as stored, with its ETag, its Repr-Digest and a Range, so a
-// Bundler client reads only the tail it lacks. A caller whose names are filtered, or a request a rule narrows, is served versions and
-// names with the lines of the names it may not see left out while they are sent, without ETag, Repr-Digest and Range, and no specs file,
-// whose Marshal the format does not read (Q-GEMS-4): the built index of R-GEMS-020 is package GEMS-9's.
+// Bundler client reads only the tail it lacks. A caller whose names are filtered, or an endpoint that exposes a part, is served versions
+// and names with the lines of the names and the versions it may not see left out while they are sent, without ETag, Repr-Digest and
+// Range, and no specs file, whose Marshal the format does not read (Q-GEMS-4, Q-GEMS-43). A remote with delivery rules serves its build
+// (handleBuilt, R-GEMS-020).
 func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, contentType string) error {
 	frq, keep, err := remoteFilter(ctx, rq)
 	if err != nil {
@@ -186,8 +188,15 @@ func openStored(ctx context.Context, doc *formats.RemoteDocument, off, n int64) 
 }
 
 // serveFiltered answers versions or names with the lines of the names keep refuses left out while they are sent: every line before the
-// separator, then each line whose first word, the gem's name, keep admits.
+// separator, then each line whose first word, the gem's name, keep admits. A line of versions also loses the versions the request's view
+// hides (R-GEMS-026); from such a name's first hidden version on its lines carry zeroMD5, since its info as served is not the upstream's
+// (Q-GEMS-25), and a line left without a version is left out.
 func serveFiltered(ctx context.Context, w http.ResponseWriter, rq *formats.Request, doc *formats.RemoteDocument, keep func(string) bool) error {
+	view := formats.DocumentView(rq)
+	if rq.Path.Path != pathVersions {
+		view = nil
+	}
+	tainted := map[string]bool{}
 	rc, err := doc.Open(ctx)
 	if err != nil {
 		return err
@@ -209,6 +218,12 @@ func serveFiltered(ctx context.Context, w http.ResponseWriter, rq *formats.Reque
 			name, _, _ := bytes.Cut(line, []byte(" "))
 			if len(name) == 0 || !keep(string(name)) {
 				continue
+			}
+			if view != nil {
+				var ok bool
+				if line, ok = viewLine(line, view, tainted); !ok {
+					continue
+				}
 			}
 		}
 		if string(line) == index.Separator {
@@ -254,4 +269,28 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: r.Name, Version: version, Files: []formats.Path{p}})
 	}
 	return nil
+}
+
+// viewLine is a line of versions with the versions the view hides left out; ok is false for a line left without a version.
+func viewLine(line []byte, view formats.ExposureView, tainted map[string]bool) ([]byte, bool) {
+	l, err := index.ParseVersionsLine(string(line))
+	if err != nil {
+		return line, true
+	}
+	kept := l.Versions[:0]
+	for _, e := range l.Versions {
+		if view.Version(l.Name, e.Version) {
+			kept = append(kept, e)
+		} else if !e.Removed {
+			tainted[l.Name] = true
+		}
+	}
+	if len(kept) == 0 {
+		return nil, false
+	}
+	l.Versions = kept
+	if tainted[l.Name] {
+		l.MD5 = zeroMD5
+	}
+	return []byte(l.String()), true
 }
