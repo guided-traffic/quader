@@ -197,9 +197,12 @@ jobs:
           module: cmd/quader-grype
 
       # The build cache golangci-lint loads the packages through: without it a warm lint cache still loads the tree cold (Q-ARCH-1303).
+      # A restore that does not finish in its 5 minutes is a miss, not a failed lint: the lint then loads the tree cold (about 400 s);
+      # its outcome stays 'failure', so the save below does not run (on 2026-12-19 the 1.3 GB entry came at 3.9 MB/s and stopped at 93 %).
       - name: Restore the Go build cache of the lint
         id: go_build_cache
         timeout-minutes: 5
+        continue-on-error: true
         uses: ./.github/actions/go-build-cache
 
       - name: Install build tools
@@ -291,9 +294,10 @@ jobs:
           package: github.com/golangci/golangci-lint/v2/cmd/golangci-lint
           version: ${{ env.GOLANGCI_LINT_VERSION }}
 
-      # The lint job's build cache of the day (Q-ARCH-1303); this job does not save it.
+      # The lint job's build cache of the day (Q-ARCH-1303); this job does not save it. A restore that does not finish in time is a miss.
       - name: Restore the Go build cache of the lint
         timeout-minutes: 5
+        continue-on-error: true
         uses: ./.github/actions/go-build-cache
 
       - name: make gosec
