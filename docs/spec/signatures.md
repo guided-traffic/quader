@@ -2479,7 +2479,8 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
   what was stored before an identity existed, what a restore of the database loaded, what a rotation or a retirement left.
 - **Attempts:** an operation that could not run (the object store for an OCI referrer, the database) spends one of `signing.max_attempts`
   (default 5) and is due again after a doubling back-off from one minute; after the last it is `failed`, recorded once an hour per kind and
-  code (`signing.failed`), and discovery makes it due once a day.
+  code (`signing.failed`), and discovery makes it due once a day. A current identity's key that does not open fails the run, and the job's
+  own back-off tries it again within seconds ([Q-SIG-522](#q-sig-522--a-key-that-does-not-open-fails-the-run-and-the-jobs-back-off-tries-it-again)).
 - **Replicas.** Every worker replica holds the same key; the job runs once in the installation (`coalesce`), so no two replicas sign the same
   item. Should a lost lease ever let two sign, ECDSA's two signatures differ and both verify, npm checks every entry of `dist.signatures`
   (verified in pacote) and both pass, and a second attestation replaces the first: no coordination is needed beyond the switch's lock of
@@ -2489,12 +2490,13 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
 
 - **Built:** the frame ([job/job.go](../../internal/signing/job/job.go)): the table `signing_work`, `store.Enqueue` (in the commit's transaction, waking the job), the job `signing` on the queue `signing` with its task, the order by priority and time, the attempts with their back-off and the daily retry, `signing.failed`, the metrics, and `job.Kind` that a package registers ([Q-SIG-150](#q-sig-150--the-jobs-frame-kinds-the-packages-register-one-discovery-step-per-run-a-job-that-only-switches-without-a-kind)). Only the roles worker and all build the holder and the job; `internal/archtest` holds the importers of `internal/signing/key` and `internal/signing/job` (`CheckSigningKey`).
 - **Built** (package 2 of stage 2): the kind `npm` ([npmsign](../../internal/signing/npmsign/npmsign.go)): a publish to a local repository writes its row (reason `upload`, priority 0) in the commit's transaction through the npm data port, only while signing is on and an identity is current ([Q-SIG-158](#q-sig-158--a-publish-writes-its-work-only-while-signing-is-on-and-an-identity-is-current)) whose key is P-256 ([Q-SIG-429](#q-sig-429--npms-work-is-written-only-while-the-current-identity-signs-npm)); one operation signs the versions of a package that have due rows together and raises the package's revision once ([Q-SIG-157](#q-sig-157--one-operation-signs-the-due-versions-of-a-package-together)); discovery finds the tarballs of the live versions of local repositories without a served signature. The frame gained `Kind.Served`, called once per run whatever the identity's state (Q-SIG-160). Measured on the development machine: a publish's signature stood in the document 0.33 s after the publish's answer (the integration test asserts 5 s, so that a loaded runner does not fail it).
+- **Built** (package SIG-FOLLOW): a key that does not open is an error of the run (Q-SIG-522).
 
 Acceptance criteria:
 
-- Unit (`internal/signing/job`, under a second): the order by priority and time, the back-off, the attempts; `internal/archtest`
-  (milliseconds): only `internal/signing` opens `signing_identities.sealed_key` and reads `signing.identity.key_file`, and the wiring of
-  `api` and `packages` builds no signer.
+- Unit (`internal/signing/job`, under a second): the order by priority and time, the back-off, the attempts, a key that opens only on the
+  retry; `internal/archtest` (milliseconds): only `internal/signing` opens `signing_identities.sealed_key` and reads
+  `signing.identity.key_file`, and the wiring of `api` and `packages` builds no signer.
 - Integration (area `signing`, `TestR_SIG_049_…`, about 2 s): a publish to `npm-local` carries `dist.signatures` within 2 s of its answer;
   a version stored before the identity existed is signed by discovery.
 
@@ -8635,6 +8637,27 @@ checks, lost the second's attestation so (CI run 50522742629; with the gap widen
 | (c) The next time counts the due rows too, and a due one wakes the job at once | One statement | A run that cannot sign (no identity current, a key that does not open) leaves due rows and would wake itself every second |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-053.
+
+### Q-SIG-522 · A key that does not open fails the run, and the job's back-off tries it again
+
+Status: **Decided by the development agent on 2026-12-19** in building package SIG-FOLLOW; it stands until the owner objects. Built:
+`current` of [job/job.go](../../internal/signing/job/job.go), `Holder.For` of [job/holder.go](../../internal/signing/job/holder.go).
+Tests: `TestR_SIG_049_AKeyThatFailsToOpenIsTriedAgainAfterTheJobsBackOff`.
+
+Context: a run whose current identity's key did not open (its sealed key could not be read, the ring did not open it) logged a warning
+and signed nothing, as if no identity were current. Since Q-SIG-521 such a run wakes the job for no waiting row, so the next try came with
+the next commit or the task, up to 10 minutes later, and the due rows waited as long.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The key's error is the run's error (chosen) | The job's back-off ([architecture.md](architecture.md) R-ARCH-016) tries again after about 2 s and 4 s, on whichever worker claims it; the cause stands on the job | After the job's 3 attempts it is `failed` until the next wake or the task |
+| (b) The run skips and wakes itself a minute later | Nothing fails on the job page | A timer beside the framework's; a key that never opens wakes the job every minute, seen only in the log |
+| (c) The skip as it was | Nothing to build | A key that failed once leaves the due rows up to 10 minutes |
+
+**Choice:** (a). A store without the identity's key, or with another key, is still "not held" and skipped: a retry does not change it. A run
+that fails so enqueues no next run, since a waiting job would take the retry's place (a coalesced job that returns to the queue beside one
+ends `superseded`); an announce period that ends while the key fails is switched by the next run, at the latest the task's.
+**Applied in the spec:** R-SIG-049.
 
 ## What this does not cover
 

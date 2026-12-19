@@ -557,7 +557,7 @@ Q-SIG-191, those of the second half of the screens Q-SIG-233 to Q-SIG-239.
    event `signing.identity.installed`, the change area, the wake-up of the job.
 4. **The job** switches an announced identity once its period passed (`SwitchDue`, `signing.identity.switched`) and enqueues itself for
    the end of a period it saw; then, with signing on, a registered kind and the current key in this worker's holder, it runs discovery
-   and the due work.
+   and the due work. A key that does not open fails the run, which the job's back-off retries within seconds (Q-SIG-522).
 5. **Remove** makes the current uploaded identity previous; **retire** withdraws a previous one and drops its sealed key; both carry the
    journal flag, and the replay re-applies them after a restore.
 

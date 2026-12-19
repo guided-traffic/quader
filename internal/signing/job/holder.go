@@ -18,8 +18,8 @@ const maxFileKeys = 2
 // keys of uploaded identities it opened from the database with the key ring. It is the only holder of a private key in the process; no
 // other role builds one.
 type Holder struct {
-	db   meta.Runner
-	ring *secrets.KeyRing
+	// load opens an uploaded identity's key from the database with the ring; nil when the holder has neither to open one with.
+	load func(ctx context.Context, id int64) (key.Private, bool, error)
 
 	mu sync.Mutex
 	// files are the keys of the files, newest last, by the SHA-256 of their public key.
@@ -35,7 +35,11 @@ type fileKey struct {
 
 // NewHolder returns an empty holder that opens uploaded keys with the ring.
 func NewHolder(db meta.Runner, ring *secrets.KeyRing) *Holder {
-	return &Holder{db: db, ring: ring, opened: map[int64]key.Private{}}
+	h := &Holder{opened: map[int64]key.Private{}}
+	if db != nil && ring != nil {
+		h.load = func(ctx context.Context, id int64) (key.Private, bool, error) { return key.Load(ctx, db, ring, id) }
+	}
+	return h
 }
 
 // AddFileKey keeps a key of the files: the newest, and the one before it.
@@ -61,7 +65,8 @@ func (h *Holder) AddFileKey(k key.Private) error {
 
 // For answers the key of an identity this worker holds: a key of the files with the identity's public key for an identity of the
 // configuration, the opened key of an uploaded one (opened on the first ask). ok is false when the worker does not hold it: an identity
-// of the files a worker that started later never loaded, an upload whose key does not open with this replica's ring.
+// of the files a worker that started later never loaded, an upload whose stored key is missing or not the identity's. An upload whose
+// key cannot be read or does not open with this replica's ring is an error, which fails the job's run (Q-SIG-522).
 func (h *Holder) For(ctx context.Context, id signing.Identity) (key.Private, bool, error) {
 	h.mu.Lock()
 	if id.Source == signing.SourceConfiguration {
@@ -78,10 +83,10 @@ func (h *Holder) For(ctx context.Context, id signing.Identity) (key.Private, boo
 		return k, true, nil
 	}
 	h.mu.Unlock()
-	if h.db == nil || h.ring == nil {
+	if h.load == nil {
 		return key.Private{}, false, nil
 	}
-	k, ok, err := key.Load(ctx, h.db, h.ring, id.ID)
+	k, ok, err := h.load(ctx, id.ID)
 	if err != nil || !ok {
 		return key.Private{}, false, err
 	}

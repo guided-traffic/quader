@@ -3,6 +3,7 @@ package job
 import (
 	"context"
 	"crypto/x509"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/signing"
 	"github.com/guided-traffic/quader/internal/signing/key"
@@ -295,6 +297,55 @@ func TestR_SIG_048_AKindFollowsTheIdentitiesStatesInEveryRun(t *testing.T) {
 	}
 	if err := j.RunSigning(context.Background(), &runResult{}); err == nil {
 		t.Error("a run whose Served failed passed")
+	}
+}
+
+// TestR_SIG_049_AKeyThatFailsToOpenIsTriedAgainAfterTheJobsBackOff: the current uploaded identity's key fails to open once. The run
+// is an error the job's back-off retries within seconds, not a skip that leaves the due row to the next wake or the task ten minutes
+// later; it signs nothing and enqueues no run that would take the retry's place. The retry opens the key and signs the row (Q-SIG-522).
+// Unit, milliseconds, one row.
+func TestR_SIG_049_AKeyThatFailsToOpenIsTriedAgainAfterTheJobsBackOff(t *testing.T) {
+	k := key.Wrap(signingtest.Key(t))
+	sha, err := k.KeySHA256()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &fakeStore{deferred: map[string]deferral{}, reports: map[string]int{}}
+	st.ids = []signing.Identity{{ID: 7, Source: signing.SourceUpload, State: signing.StateCurrent, KeySHA256: sha, NotAfter: time.Now().Add(48 * time.Hour)}}
+	st.due = []store.Work{{Kind: signing.WorkNPM, ItemID: 1}}
+	h := NewHolder(nil, nil)
+	opens := 0
+	h.load = func(context.Context, int64) (key.Private, bool, error) {
+		opens++
+		if opens == 1 {
+			return key.Private{}, false, errors.New("the sealed key cannot be read")
+		}
+		return k, true, nil
+	}
+	var woke []time.Duration
+	var signed []int64
+	j, err := New(Options{
+		DB: fakeRunner{}, Store: st, Keys: h, Enabled: true, Concurrency: 1, MaxAttempts: 3, Audit: &recorder{},
+		Kinds: []Kind{{Name: signing.WorkNPM, Sign: func(_ context.Context, _ meta.Tx, _ Session, w store.Work) error {
+			signed = append(signed, w.ItemID)
+			return nil
+		}}},
+		Wake: func(_ context.Context, d time.Duration) error { woke = append(woke, d); return nil },
+		hold: held, lock: func(context.Context, meta.Tx, store.Work) (bool, error) { return true, nil },
+		done: func(context.Context, meta.Tx, store.Work) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = j.RunSigning(context.Background(), &runResult{})
+	if err == nil || jobs.IsPermanent(err) || len(signed) != 0 || len(woke) != 0 {
+		t.Fatalf("the run whose key failed: error %v (permanent %v), signed %v, woke %v", err, jobs.IsPermanent(err), signed, woke)
+	}
+	if err := j.RunSigning(context.Background(), &runResult{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(signed) != 1 || signed[0] != 1 || opens != 2 {
+		t.Errorf("the retry signed %v after %d opens", signed, opens)
 	}
 }
 

@@ -12,6 +12,7 @@ package job
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -254,8 +255,9 @@ func (j *Job) current(ctx context.Context) (Session, bool, error) {
 		}
 		k, ok, err := j.o.Keys.For(ctx, i)
 		if err != nil {
-			j.o.Log.Warn("the current signing identity's key cannot be opened; this worker signs nothing", "identity", i.ID, "error", err)
-			return Session{}, false, nil
+			// An error of the run: the job's back-off tries the key again within seconds, where a skip would wait for the next wake
+			// or the task (Q-SIG-522).
+			return Session{}, false, fmt.Errorf("the key of the current signing identity %d cannot be opened: %w", i.ID, err)
 		}
 		return Session{Identity: i, Key: k}, ok, nil
 	}
