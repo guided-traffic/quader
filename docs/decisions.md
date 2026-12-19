@@ -16137,10 +16137,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-66 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+67 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 66 questions</summary>
+<summary>Q-APK: 67 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16210,15 +16210,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-75](spec/formats/alpine.md#q-apk-75--a-remote-is-exposed-whole-or-not-at-all) | A remote is exposed whole or not at all | Decided by the development agent on 2026-12-18 (package APK-EP) | (b), as RPM's (rpm.md Q-RPM-92). | — |
 | [Q-APK-76](spec/formats/alpine.md#q-apk-76--rules-narrow-versions-and-ranges-in-apks-order) | Rules narrow versions and ranges in apk's order | Decided by the development agent on 2026-12-18 (package APK-EP) | (a) Versions and ranges of apk's order on every class the cut serves | — |
 | [Q-APK-77](spec/formats/alpine.md#q-apk-77--the-catalogue-lists-directories-as-its-levels) | The catalogue lists directories as its levels | Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS) | (a) The directories the remote names (`apk.mirror.directories`, else the preset's: Alpine `latest-stable/{main,community}/x86_64`; OpenWrt 25.12.6's feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `x86_64` and the target's `x86/64/packages`), then those it stored an index of | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
+| [Q-APK-78](spec/formats/alpine.md#q-apk-78--a-remote-holds-every-package-to-its-index-whatever-the-checksum-policy) | A remote holds every package to its index whatever the checksum policy | Decided by the development agent on 2026-12-19 (package ANNOUNCE-DIGESTS) | (a) `ChecksumAlwaysVerified` and `ChecksumRequireUnsupported`: only `verify-if-available` is accepted, as Hugging Face's [Q-HF-34](spec/formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format) | — |
 
 </details>
 
 ### Q-ARCH
 
-377 questions on [spec/architecture.md](spec/architecture.md).
+378 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 377 questions</summary>
+<summary>Q-ARCH: 378 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16599,6 +16600,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1380](spec/architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart) | A setup template can write a package's head and its leaf apart | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-3 of [sbt-plan.md](projektplan/plans/sbt-plan.md)) | (a) A placeholder of the core, `<package-head>`, the package before its last `/` or `:`; `<package-leaf>` becomes the part after it; an install template places the package by `<package>` or by the two together | [ADR-745](#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart) |
 | [Q-ARCH-1381](spec/architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) | The commit of a fill carries the digests the engine held it to | Decided by the development agent on 2026-12-19 in building package GEMS-RACE | (a) `CommitEvent.Verified`: the digests the content was held to, set by the committer that compared them, the engine for a fill, the upload's spool for an upload | [ADR-783](#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) |
 | [Q-ARCH-1388](spec/architecture.md#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does) | Check 28 holds each planned file to the digests its gate announced, as the engine does | Decided by the development agent on 2026-12-19 in building package HELD-FOLLOW | (a) The engine's rule: the gate's SHA-256, SHA-512 and SHA-1 where they bind (`ChecksumAlwaysVerified`, a digest-addressed path, or the remote's policy, `verify-if-available` where the fixture's section names none, as a remote is created), committed with `Host.FillHeld`; the fixtures announce the digests of the bytes they serve | — |
+| [Q-ARCH-1389](spec/architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file) | Check 28 holds a format that admits `require` to a SHA-256 for each planned file | Decided by the development agent on 2026-12-19 in building package ANNOUNCE-DIGESTS | (a) Check 28 fails a planned file without a SHA-256 or stronger from its gate where the format declares neither fact | — |
 
 </details>
 

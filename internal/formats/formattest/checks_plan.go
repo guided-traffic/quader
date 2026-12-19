@@ -445,6 +445,11 @@ func (r *run) fillPlanned(ctx context.Context, w *planWorld, what, p string) {
 		fail("the format's gate refuses it: %v", err)
 		return
 	}
+	if r.admitsRequire() && len(announced.SHA256) == 0 && len(announced.SHA512) == 0 {
+		fail("the gate announces no SHA-256 or stronger digest for it, so a remote with integrity.checksumPolicy require refuses it before " +
+			"a byte is fetched (R-REPO-041): a format whose upstream announces none declares ChecksumRequireUnsupported, one whose fill " +
+			"check binds the file to digests it records itself ChecksumFormatChecked")
+	}
 	held := r.heldTo(w.h, path, announced)
 	if alg, want := differs(held, data); alg != "" {
 		fail("the gate announces the %s %x and the upstream's file has another: the engine holds the fill to it and stores nothing "+
@@ -485,6 +490,14 @@ func (r *run) heldTo(h *Host, p formats.Path, announced formats.Digests) formats
 		return formats.Digests{}
 	}
 	return formats.Digests{SHA256: announced.SHA256, SHA512: announced.SHA512, SHA1: announced.SHA1}
+}
+
+// admitsRequire says that a remote of the format may be written with integrity.checksumPolicy require and that the engine enforces it:
+// before it fetches a file, the engine refuses one whose gate announces no SHA-256 or stronger digest (R-REPO-041), unless the format's
+// own fill check is require's judge (ChecksumFormatChecked, Q-GO-32) or the policy is refused when the remote is written
+// (ChecksumRequireUnsupported, Q-ARCH-269).
+func (r *run) admitsRequire() bool {
+	return !r.d.ChecksumRequireUnsupported && !r.d.ChecksumFormatChecked
 }
 
 // differs names the first digest held that data does not have, "" when data has every one.

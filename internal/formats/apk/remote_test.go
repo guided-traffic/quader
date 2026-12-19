@@ -122,6 +122,17 @@ func TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists(t *testing.T) {
 	}
 }
 
+// TestR_APK_015_NoChecksumPolicyButTheDefaultApplies: every package is held to its index's identity whatever the policy says, so ignore
+// and pass-through are not applicable, and require is not either: an index names no digest of a package's file, and the engine would
+// refuse every package before its fetch (Q-APK-78). The repository validation's 422 for each is its own test's; that the gate announces
+// no SHA-256 is the kit's check 28. Unit tier, microseconds.
+func TestR_APK_015_NoChecksumPolicyButTheDefaultApplies(t *testing.T) {
+	if d := New().Descriptor(); !d.ChecksumAlwaysVerified || !d.VerifyAnnouncedDigests || !d.ChecksumRequireUnsupported {
+		t.Errorf("ChecksumAlwaysVerified %t, VerifyAnnouncedDigests %t, ChecksumRequireUnsupported %t, want all three",
+			d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests, d.ChecksumRequireUnsupported)
+	}
+}
+
 // TestR_APK_016_AKeyChangeReverifiesTheStoredIndex: a stored index whose record names other keys than the remote's is verified again
 // when it is served (Q-APK-37): with keys that verify it the record takes their sum and the index is served; with keys that do not,
 // the answer is 502 apk_upstream_signature_invalid.

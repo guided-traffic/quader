@@ -285,6 +285,9 @@ const (
 	// GateAnnouncesOtherBytes lets BeforeArtifact announce for a remote's tarball the SHA-256 of other bytes than its upstream serves:
 	// the engine holds every fill of it to that digest and stores nothing. Check 28 (repositories-and-proxy.md R-REPO-041).
 	GateAnnouncesOtherBytes Defect = "gate-announces-other-bytes"
+	// AdmitsRequireUnannounced drops ChecksumRequireUnsupported though the gate announces no digest: a remote with integrity.checksumPolicy
+	// require refuses every tarball before a byte of it is fetched. Check 28 (R-REPO-041).
+	AdmitsRequireUnannounced Defect = "admits-require-unannounced"
 	// FileProbeTakesTheVersion lets the HEAD of a remote's tarball, declared a probe of one file (it implies ProbesAFile), hand the host
 	// the version's signature file beside the tarball: a request of one file downloads the whole version. Check 28 (R-REPO-065, ADR-552).
 	FileProbeTakesTheVersion Defect = "file-probe-takes-the-version"
@@ -687,6 +690,8 @@ func (f Format) Descriptor() formats.Descriptor {
 			DefaultMetadataTTLSeconds: &ttl, OwnershipDefault: catalog.OwnershipEnforce, Wiki: f.has(string(WithWiki)),
 			Bastion: bastion, NoPackageDocument: noDocument, PinsAndClaims: f.checksShadowing(),
 			PassThrough: f.has(string(PassesThrough)) || f.has(string(ReadsStoredCopy)),
+			// The test format's documents announce no digest of a tarball, so require would refuse every one.
+			ChecksumRequireUnsupported: !f.has(string(AdmitsRequireUnannounced)),
 		},
 		ContractVersion: formats.ContractVersion,
 		NoProbe:         noProbe,

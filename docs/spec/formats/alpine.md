@@ -557,6 +557,10 @@ flowchart LR
   architecture is not held to its directory, whose name the upstream chooses (OpenWrt's `base`, Q-APK-51). A fetched package gets a row
   in `apk_packages` and its version, as an upload does, without a claim and without a mark of its directory, whose indexes are the
   upstream's (Q-APK-36). A v2 package's identity is a SHA-1, as apk's own check is (H-4025).
+- **No checksum policy but the default** (Q-APK-78): an index names a package's identity, never a digest of its file, so the gate announces
+  none, and the identity is compared whatever `integrity.checksumPolicy` says. `ignore` and `pass-through` would change nothing, and
+  `require` would refuse every package before its fetch: all three answer `422 not_applicable` (`ChecksumAlwaysVerified`,
+  `ChecksumRequireUnsupported`).
 - What the remote parses of an index is kept as rows (name, version, identity per directory) for the check, the screens and the advisories;
   the cache cleanup takes them with the index's last stored copy (R-STOR-045), and a purge of the remote's caches with the rest
   (`upstream_repository_purge`, the backup's purger `apk-remote`).
@@ -571,7 +575,8 @@ Acceptance criteria:
   `TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor` with its OpenWrt case
   ([openwrt_test.go](../../../test/integration/apkremote/openwrt_test.go): a feed signed with an ECDSA P-256 key, OpenWrt's v3 package and
   a version with `~` asked before their index, the `.asc` byte for byte, about 1 s); the adapter's refusals in
-  `TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists` and `TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt`, OpenWrt's feed
+  `TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists` and `TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt`, the policy's facts in
+  `TestR_APK_015_NoChecksumPolicyButTheDefaultApplies`, OpenWrt's feed
   in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
   23, 24, 28, 32 and 34.
 
@@ -2052,6 +2057,32 @@ the other ([Q-CUR-301](../remote-curation.md#q-cur-301--a-lookup-reads-the-remot
 
 **Choice:** (a). A directory opened lists its packages from the stored rows. **Applied in the spec:** R-APK-017;
 [remote-curation.md](../remote-curation.md) Q-CUR-298.
+
+### Q-APK-78 · A remote holds every package to its index whatever the checksum policy
+
+Status: **Decided by the development agent** on 2026-12-19 (package ANNOUNCE-DIGESTS) — selected from the options below; it stands until
+the owner objects. Built: the facts of `remoteFacts` in [remote.go](../../../internal/formats/apk/remote.go). Tests:
+`TestR_APK_015_NoChecksumPolicyButTheDefaultApplies` (unit), the kit's check 28
+([architecture.md](../architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file)
+Q-ARCH-1389).
+
+Context: what an upstream publishes of a package is its identity in the directory's signed index: `C:Q1…` of `APKINDEX.tar.gz`, the SHA-1
+of a v2 package's compressed control member, and `hashes` of `Packages.adb`, that SHA-1 for a v2 package and the SHA-256 of a v3
+package's ADB block [V-doc] `apk-v2(5)`, `apk-v3(5)`; [V-live] Alpine's `libjpeg-9f-r0.apk`, OpenWrt's `464xlat-13.apk`. Neither is a digest
+of the file's bytes, and no request of the protocol names one, so the gate announces nothing and the engine holds no download to a
+digest. The fill inspection holds every package to its identity (R-APK-015) whatever `integrity.checksumPolicy` says; `require`, whose
+engine refuses a file without an announced SHA-256 or stronger before the fetch, refused every package.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ChecksumAlwaysVerified` and `ChecksumRequireUnsupported`: only `verify-if-available` is accepted, as Hugging Face's [Q-HF-34](huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format) (chosen) | The setting says what happens: the identity is checked always, and a policy that would refuse every package or switch off nothing is refused with the reason when the remote is written | `require` cannot be chosen, also for a remote of v3 packages, whose identity is a SHA-256 |
+| (b) `ChecksumRequireUnsupported` alone | `ignore` stays writable | `ignore` and `pass-through` read as "checks off" and change nothing |
+| (c) `ChecksumFormatChecked`, as Go's [Q-GO-32](go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database) | `require` writable | `require` would accept a v2 package's SHA-1 identity, below the policy's SHA-256, and add nothing the identity check does not already do |
+
+**Choice:** (a). When the index is missing the gate reads the directory's indexes and answers `404` for a package none lists (Q-APK-38);
+when it is older than the package (another identity) the fill is refused with `502 apk_identity_mismatch` and nothing is stored until a
+read of the index after its period stores the new one. **Applied in the spec:** R-APK-015;
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041.
 
 ## What this does not cover
 

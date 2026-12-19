@@ -68,6 +68,9 @@ func remoteFacts(d *formats.Descriptor) {
 	d.DownloadUnit = formats.DownloadUnitVersion
 	// A remote's fill records the packages of an index; the cache cleanup takes them with the index (storage.md R-STOR-045).
 	d.DocumentRows = true
+	// A package is held to the identity its directory's signed index names whatever integrity.checksumPolicy says (InspectFill); an
+	// index names no digest of a package's file, so require would refuse every package before its fetch (Q-APK-78).
+	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests, d.ChecksumRequireUnsupported = true, true, true
 }
 
 // Remote returns the format's remote adapter.

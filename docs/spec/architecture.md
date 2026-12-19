@@ -4411,15 +4411,18 @@ Check 28 is specified with the download ahead, the mirror pass and the probes ([
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-051, R-REPO-065, built in `checks_plan.go`,
 [Q-ARCH-1092](#q-arch-1092--check-28-stores-a-versions-plan-on-the-in-memory-host-as-the-engine-stores-it),
 [Q-ARCH-1093](#q-arch-1093--a-later-download-is-the-delivery-fixtures-file-and-the-requests-the-fixture-names),
-[Q-ARCH-1388](#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does)):
+[Q-ARCH-1388](#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does),
+[Q-ARCH-1389](#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file)):
 
 28. Version plan, for a format with the class remote, over check 23's fixture and its version `Refused`, on a remote repository of the
     in-memory host whose upstream is the fixture's: what a download ahead plans for the version (`VersionProbe`, then `ProbeContent`)
     and, where the format mirrors, what a mirror pass plans for it (`MirrorPlan`) names files of that version only, each a `Content`
     path of the package and version `Classify` gives it, at most `MaxProbeFiles`, none twice. Storing the plan as the engine stores it
     (the documents the plan read filled with `PrepareFill` and `OnFill` and their aliases, each file through `BeforeArtifact` and held
-    to the digests it announces where they bind, as the engine holds a fill (R-REPO-041): a file without them fails; the fill inspection
-    where the format declares one, and a commit of the origin `fill` whose hook reads those digests as `CommitEvent.Verified`) stores
+    to the digests it announces where they bind, as the engine holds a fill (R-REPO-041): a file without them fails, and so does a file
+    whose gate announces no SHA-256 or stronger of a format that admits `require` (neither `ChecksumRequireUnsupported` nor
+    `ChecksumFormatChecked`), which the engine would refuse under that policy; the fill inspection where the format declares one, and a
+    commit of the origin `fill` whose hook reads those digests as `CommitEvent.Verified`) stores
     those files and nothing of another version, and raises no version but this one; with `VersionFetch` `FetchLeadFile` or
     `FetchAnyFile` the version is listed after it. A later download of the version (the fixture's `Artifact` and `Fixture.Download`, a
     GET each) answers `200` from what was stored, the upstream's files out of reach. The download ahead and the mirror pass store the
@@ -17700,6 +17703,26 @@ index rows listed no SHA-256, so its gate announced a digest of zeros.
 | (a) The engine's rule: the gate's SHA-256, SHA-512 and SHA-1 where they bind (`ChecksumAlwaysVerified`, a digest-addressed path, or the remote's policy, `verify-if-available` where the fixture's section names none, as a remote is created), committed with `Host.FillHeld`; the fixtures announce the digests of the bytes they serve (chosen) | Every format whose gate announces a digest is held, 14 of the 18 that run check 28; a hook gets `Verified` as in production | npm's and Debian's fixtures change |
 | (b) `ChecksumAlwaysVerified` formats only | No policy to read | Composer, Debian and RPM, whose digests bind under the default policy, stay unheld |
 | (c) The kit host's remote takes the creation defaults | One remote for every check | Debian's gate reads the policy and would wait for an index parse wherever its kit fetches a file |
+
+**Choice:** (a). **Applied in the spec:** check 28 of R-ARCH-010.
+
+### Q-ARCH-1389 · Check 28 holds a format that admits `require` to a SHA-256 for each planned file
+
+Status: **Decided by the development agent** on 2026-12-19 in building package ANNOUNCE-DIGESTS — selected from the options below; it
+stands until the owner objects. Built: `admitsRequire` in `fillPlanned` of [checks_plan.go](../../internal/formats/formattest/checks_plan.go);
+the test format's defect `AdmitsRequireUnannounced` in `TestR_CUR_011_KitCheck28`.
+
+Context: under `require` the engine refuses before the fetch every file whose gate announces no SHA-256 or stronger (R-REPO-041). A
+format whose upstream announces none declares `ChecksumRequireUnsupported`, so the policy is refused when a remote is written, or
+`ChecksumFormatChecked` where its fill check is the policy's judge (Go, [Q-GO-32](formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database)).
+Nothing held a format to declaring one: Alpine's remote admitted `require` and refused every package under it
+([Q-APK-78](formats/alpine.md#q-apk-78--a-remote-holds-every-package-to-its-index-whatever-the-checksum-policy)), the one format of the 18
+with check 28 that failed the rule when it was added.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Check 28 fails a planned file without a SHA-256 or stronger from its gate where the format declares neither fact (chosen) | The gate's answer and the format's facts are held together where the kit already calls the gate; a new format is caught before a remote is written | The kit's test format declares `ChecksumRequireUnsupported`, as its documents announce no digest |
+| (b) A unit test of the facts per format | No kit change | Repeated per format; a new format forgets it as Alpine did |
 
 **Choice:** (a). **Applied in the spec:** check 28 of R-ARCH-010.
 

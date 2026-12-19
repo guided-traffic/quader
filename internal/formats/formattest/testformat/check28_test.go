@@ -12,8 +12,9 @@ import (
 
 // TestR_CUR_011_KitCheck28: what a download ahead plans for a version names that version's files alone, storing it stores them and
 // lists the version, a later download of it asks the upstream for no file, and only a declared probe hands the host a probe
-// (remote-curation.md R-CUR-011, repositories-and-proxy.md R-REPO-065). The test format passes check 28, each of the four defects fails
-// it and no other check, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
+// (remote-curation.md R-CUR-011, repositories-and-proxy.md R-REPO-065), and each file is held to what the gate announces for it, a
+// SHA-256 or stronger where the format admits checksumPolicy require (R-REPO-041). The test format passes check 28, each of the six
+// defects fails it and no other check, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
 // fails it. A HEAD of a tarball declared a probe of one file and one declared a probe of the version pass it over a version of two files,
 // and each fails it when its hand-off is the other's (ADR-552). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each
 // format's TestR_ARCH_010_Conformance.
@@ -65,6 +66,10 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 		{
 			"R-REPO-041 a gate that announces the digest of other bytes", testformat.GateAnnouncesOtherBytes, fresh,
 			`the download ahead: storing left-pad/-/left-pad-2.0.0.tgz: the gate announces the SHA-256`,
+		},
+		{
+			"R-REPO-041 a format that admits require and announces no digest", testformat.AdmitsRequireUnannounced, fresh,
+			`the download ahead: storing left-pad/-/left-pad-2.0.0.tgz: the gate announces no SHA-256 or stronger digest for it`,
 		},
 	} {
 		t.Run(c.name+" fails check 28 and no other check", func(t *testing.T) {
