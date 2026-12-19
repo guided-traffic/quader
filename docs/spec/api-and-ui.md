@@ -3147,6 +3147,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | Maven | graded from advisories by `groupId:artifactId`, the end of life of the Java its main JAR's classes need ([formats/maven.md](formats/maven.md) R-MVN-023) | yes | yes |
 | Cargo | graded from advisories by the crate's canonical name ([formats/cargo.md](formats/cargo.md) R-CARGO-024); a crate declares no runtime (Q-CARGO-23) | yes | yes |
 | RPM | graded from Rocky Linux's or AlmaLinux's advisories by `<major>/<name>` in a remote of either ([formats/rpm.md](formats/rpm.md) R-RPM-027); any other repository **N/A · Not scanned** (H-4003) | yes | yes |
+| Composer | graded from Packagist's advisories, Drupal's among them, by the name in lower case ([formats/composer.md](formats/composer.md) R-COMPOSER-026); the runtime PHP a version declares comes with package COMPOSER-7 | yes | yes |
 | apk | graded from Alpine's advisories by `<branch>/<origin>` ([formats/alpine.md](formats/alpine.md) R-APK-023); a version in no branch's directory **N/A · Not checked**, a remote of OpenWrt **N/A · Not scanned** (H-4022) | yes | yes |
 | Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | yes |
 

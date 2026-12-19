@@ -5551,6 +5551,8 @@ export const screens: readonly Screen[] = [
   // A Composer remote of Packagist (formats/composer.md R-COMPOSER-018, Q-COMPOSER-38, Q-COMPOSER-40): Packagist's search and its hits,
   // a pasted composer require found with its versions as Packagist shows them and a package Packagist does not have.
   { id: 'repository-composer-upstream', path: `${O}/repositories/${composerRepos.remote}/upstream`, kinds: ['power'], walk: upstreamComposerWalk, answers: answerComposer, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
+  // A Composer remote's settings (formats/composer.md R-COMPOSER-021): the format's section with its security advisories.
+  { id: 'repository-settings-composer-remote', path: `${O}/repositories/${composerRepos.remote}/settings`, kinds: ['admin'], walk: allSections, de: true },
   { id: 'repository-ollama-upstream-lookup', path: `${O}/repositories/${ollamaRepos.remote}/upstream`, kinds: ['power'], walk: upstreamOllamaLookupWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // An upstream without a search (R-CUR-029): the links to the provider's own search, the guide under the field, a name the upstream
   // does not have and one of no shape (a Terraform remote), and the guides of a Go and a Maven remote.

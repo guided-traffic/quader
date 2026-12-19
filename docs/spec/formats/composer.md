@@ -75,7 +75,9 @@ the requirement names.
 | `secure-http` is `true` by default: an `http` repository URL stops Composer with "Your configuration does not allow connections to http://…" | [V-doc] `Config.php`, `doc/06-config.md`; [V-run] | R-COMPOSER-007 |
 | An error answer is shown as "The "<url>" file could not be downloaded (HTTP/1.1 <status>)", followed by the first 200 bytes of a body of `Content-Type: application/json`, or by its `warning` member when it has one; a `problem+json` body is not shown | [V-doc] `CurlDownloader::failResponse`, `isJsonResponse`, `ResponseWarnings.php` | R-COMPOSER-008, Q-COMPOSER-9 |
 | `preferred-install` is `dist` by default; with `source` or `--prefer-source` and no `source` in the metadata Composer installs the `dist`; the fallback from a failed `dist` to `source` is off by default (`source-fallback: false`) | [V-doc] `Config.php`, `doc/06-config.md`; [V-run] | R-COMPOSER-015, Q-COMPOSER-18 |
-| `security-advisories` of the root document: with an `api-url` Composer posts `packages[]=<name>` form fields, at most 500 names a request, and reads `{"advisories": {"<name>": [ … ]}}`; an entry with `title`, `sources` and `reportedAt` is a full advisory (`advisoryId`, `packageName`, `remoteId`, `affectedVersions` as a Composer constraint, `cve`, `link`, `severity`) | [V-doc] `getSecurityAdvisories`, `PartialSecurityAdvisory::create`; [V-run] | R-COMPOSER-021 |
+| `security-advisories` of the root document: with an `api-url` Composer posts the names as form fields numbered by PHP's `http_build_query`, `packages[0]=<name>&packages[1]=…` (Composer 2.10.2, logged 2026-12-19 [V-run]), at most 500 names a request, and reads `{"advisories": {"<name>": [ … ]}}`; an entry with `title`, `sources` and `reportedAt` is a full advisory (`advisoryId`, `packageName`, `remoteId`, `affectedVersions` as a Composer constraint, `cve`, `link`, `severity`) | [V-doc] `getSecurityAdvisories`, `PartialSecurityAdvisory::create`; [V-run] | R-COMPOSER-021 |
+| packagist.org's `POST api/security-advisories/` (one request, 2026-12-19): `200`, `application/json`, `cache-control: no-cache, private`; the keys of an entry in the order `advisoryId` (`PKSA-…`), `packageName`, `remoteId`, `title`, `link`, `cve`, `affectedVersions` (alternatives joined with `\|`), `source`, `reportedAt`, `composerRepository`, `severity`, `sources`; a name without advisories is absent. Trimmed copy: [packagist-security-advisories.json](../../../internal/formats/composer/testdata/packagist-security-advisories.json) | [V-live] | R-COMPOSER-021 |
+| Composer 2.10.2's `composer audit --locked` read Quader's rendering of four kinds of record (a `GHSA-` with four ranges, a `DRUPAL-`, a `MAL-` with `*`, explicit versions as `==V`) from a local server and listed each affected locked version (2026-12-19) | [V-run] | R-COMPOSER-021, Q-COMPOSER-44 |
 | `policy.advisories.block` is `true` by default: an update leaves out every version an advisory affects ("these were not loaded, because they are affected by security advisories"); `composer audit` lists the advisories of the installed versions, and runs after every `update` and `install` | [V-doc] `doc/06-config.md`; [V-run] | R-COMPOSER-021 |
 | `filter` of the root document with `metadata: true` makes Composer read each package document's `filter` member; `policy.malware.block` is `true` by default and blocks the versions a list names, also on `install` | [V-doc] `ComposerRepositoryFilterInformation.php`, `getFilter`, `doc/06-config.md` | R-COMPOSER-022 |
 | A `policy.cooldown` refuses a version of a Composer repository without `published-time` with an error, unless the repository sets `require-published-time: false` | [V-doc] `CooldownPolicyConfig.php` | R-COMPOSER-005, R-COMPOSER-015 |
@@ -127,8 +129,8 @@ Priority: **P2** · Covers: PKG-COMPOSER-002
 Status: **Partly built** (COMPOSER-2: every route declared, [routes.go](../../../internal/formats/composer/routes.go), `packages.json`
 of a local, [root.go](../../../internal/formats/composer/root.go), and the archive's routes; integration `composerlocal`; COMPOSER-4: a
 remote's `packages.json` with the upstream's filter lists, its documents and archives,
-[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), integration `composerremote`. The advisories answer `404`
-until COMPOSER-6, and the root document names no `api-url` until then; COMPOSER-8 fills the virtual's).
+[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), integration `composerremote`; COMPOSER-6: the advisories'
+route and the root document's `security-advisories` (R-COMPOSER-021); COMPOSER-8 fills the virtual's).
 
 | Route below `<repo>/` | Method | Answer |
 |---|---|---|
@@ -136,7 +138,7 @@ until COMPOSER-6, and the root document names no `api-url` until then; COMPOSER-
 | `p2/<name>.json`, `p2/<name>~dev.json` | `GET`, `HEAD` | A package's metadata document of its tagged or its dev versions (R-COMPOSER-005) |
 | `<name>/<version>.zip` | `GET`, `HEAD`; `PUT` | A local version's archive (R-COMPOSER-006); its upload (R-COMPOSER-009) |
 | `dist/<name>/<token>.<type>`, `dist/<name>~dev/<token>.<type>` | `GET`, `HEAD` | A remote version's archive, of a tagged or a dev version (R-COMPOSER-006, R-COMPOSER-016, Q-COMPOSER-36) |
-| `api/security-advisories` | `POST`; `GET` with `packages[]=` in the query | The advisories of the names asked (R-COMPOSER-021, Q-COMPOSER-34) |
+| `api/security-advisories` | `POST`; `GET` with the same fields in the query | The advisories of the names asked (R-COMPOSER-021, Q-COMPOSER-34) |
 
 - **The root document** (Q-COMPOSER-5) is JSON:
 
@@ -797,7 +799,11 @@ Acceptance criteria:
 ### R-COMPOSER-021 · Security advisories answered by Quader
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package COMPOSER-6; COMPOSER-2 declares the route, which answers `404`, and the Bastion's body route).
+Status: **Partly built** (COMPOSER-6: the setting, the root document's member and the route on a local and a remote,
+[advisories.go](../../../internal/formats/composer/advisories.go), [settings.go](../../../internal/formats/composer/settings.go); unit
+`TestR_COMPOSER_021_TheModeFollowsTheSettingAndTheInstallation`, `TestR_COMPOSER_021_FourKindsOfRecordAreRenderedAsComposerReadsThem`,
+`TestR_COMPOSER_021_TheRoutesAnswerFromQuadersData`, integration `TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData`; the
+virtual's with COMPOSER-8).
 
 Composer asks the repository for the advisories of every package it resolves and, by default, leaves out every version an advisory
 affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V-run]. Quader answers from its own advisory data
@@ -809,8 +815,9 @@ affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V
 - **The root document** carries `"security-advisories": {"metadata": false, "api-url": "<repo>/api/security-advisories"}` while the mode
   is `local` and the `Packagist` data is `complete`; otherwise it carries none, and a direct request answers `404` for `off` and `503
   vulnerability_data_unavailable` while the data is not complete (as NuGet's R-VULN-018).
-- **The request**: `POST` with form fields `packages[]=<name>` (Composer's, at most 500 names [V-doc]) or `GET` with the same query; at most
-  1,000 names and 256 KiB, else `413`; `read` on the addressed repository. A name outside R-COMPOSER-003 is ignored.
+- **The request**: `POST` with form fields `packages[<n>]=<name>` (Composer's, at most 500 names [V-doc, V-run]) or `packages[]=<name>`,
+  or `GET` with the same query; at most 1,000 names and 256 KiB, else `413 payload_too_large`; a compressed body `415`; `read` on the
+  addressed repository. A name outside R-COMPOSER-003 is ignored.
 - **The answer** `{"advisories": {"<name>": [ … ]}}`: the names internal for an audit through the addressed repository (R-VULN-010) are
   withheld; for every other name the non-withdrawn advisories of the ecosystem `Packagist` (one query for the whole request), each:
 
@@ -818,28 +825,33 @@ affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V
 |---|---|
 | `advisoryId`, `remoteId` | The canonical identifier (`GHSA-…`, `DRUPAL-…`, `MAL-…`) |
 | `packageName` | The name |
-| `title` | The summary; for a malicious record without one, `Malicious code in <name>` |
+| `title` | The summary; for a malicious record without one, `Malicious code in <name>`; else the identifier (Drupal's records have no summary [V-live]) |
 | `link` | R-VULN-017's `url` rule: `https://github.com/advisories/<GHSA id>` when the identifier or an alias is a GHSA identifier, else `https://osv.dev/vulnerability/<id>` |
 | `cve` | The first `CVE-` alias in sorted order, else `null` |
-| `affectedVersions` | The affected ranges as Composer constraints joined with ` \|\| `: `>=A,<F`, `>=A,<=L`, `>=A`, `<F` for `introduced: "0"`, `*` for every version, `==V` for each explicit version (R-COMPOSER-004) |
+| `affectedVersions` | The affected ranges as Composer constraints joined with ` \|\| `: `>=A,<F`, `>=A,<=L`, `>=A`, `<F` for `introduced: "0"`, `*` for every version, `==V` for each explicit version no range of its entry holds; versions as the record writes them, ordered by R-COMPOSER-004 (Q-COMPOSER-44) |
 | `source` | The attribution's name (R-VULN-003): `GitHub Advisory Database`, `Drupal security advisories`, `OpenSSF malicious-packages` |
 | `sources` | `[{"name": <source>, "remoteId": <id>}]` |
-| `reportedAt` | `published` as `YYYY-MM-DD HH:MM:SS` UTC, Packagist's form [V-live] |
+| `reportedAt` | `published`, else `modified`, as `YYYY-MM-DD HH:MM:SS` UTC, Packagist's form [V-live] |
 | `severity` | `critical`, `high`, `medium`, `low`; `malicious` as `critical`; `none` and unknown as `null` |
 | `composerRepository` | `<repo>` |
 
-  Composer matches `affectedVersions` against the installed versions itself; no version is sent.
+  Composer matches `affectedVersions` against the installed versions itself; no version is sent. A name's advisories are listed newest
+  first; one record with several entries of the name is one advisory. Composer parses every constraint and fails the whole request on one
+  it cannot read [V-doc], so a part R-COMPOSER-004 cannot parse is left out, and a record left with none is not listed (Q-COMPOSER-44).
 - **A virtual repository** in mode `local` answers itself and consults no member; its internal names are those of R-VULN-010's table.
-- **The answer is cached** per replica, `Packagist` data epoch and set of claim holders the repository reaches, as NuGet's page is
-  (R-VULN-018), and carries `Cache-Control: private, max-age=600`.
+- **The answer is rendered per request**, as npm's audit in mode `local` is (Q-COMPOSER-43), and carries
+  `Cache-Control: private, max-age=600`; the request counts in `quader_vuln_audit_requests_total{format="composer"}` (R-VULN-024).
 
 Acceptance criteria:
 
 - Unit (`composer`): the rendering of a GHSA record with a CVE alias, a DRUPAL record, a MAL record and a record with explicit versions;
   the constraint text matched by R-COMPOSER-004 against the record's ranges for the versions on both sides of each bound.
-- Integration (`composerlocal`, the advisory store seeded with three records of a few hundred bytes): the root document's member while the
-  data is complete and none while it is not; `POST` of two names answers one with its advisory; a name a local claims withheld through the
-  local and answered through a remote; `off` `404`; 1,001 names `413`.
+- Unit (`composer`, the routes over a fake of the advisory data): the member and `503` while the data is not complete; withholding; the
+  same bytes for the same names in another order; `GET`; `413` for 1,001 names and for 256 KiB.
+- Integration (`composerlocal`, the advisory store seeded with three records of a few hundred bytes): the root document's member; `POST`
+  of four names answers two, a `GHSA-` and a `DRUPAL-` record; a name a local claims withheld through the local and answered through a
+  remote; a repository without the setting on an installation whose OSV source is `off` names no member and answers `404`; 1,001 names
+  `413`.
 
 ### R-COMPOSER-022 · The upstream's filter lists are passed through
 Priority: **P2** · Covers: PKG-COMPOSER-002
@@ -948,7 +960,11 @@ Acceptance criteria:
 ### R-COMPOSER-026 · Advisory matching, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages COMPOSER-6 and COMPOSER-7).
+Status: **Partly built** (COMPOSER-6: the advisories and their attribution,
+[vulnerability.go](../../../internal/formats/composer/vulnerability.go), `SourceOf` of
+[source.go](../../../internal/vuln/advisory/source.go), the ecosystem and the default of `public_upstreams` in
+[vulnerabilities.go](../../../internal/config/vulnerabilities.go); unit `TestR_COMPOSER_026_AnAdvisoryMeetsAPackageByItsNameInLowerCase`
+over two of Drupal's records trimmed from OSV, `TestR_VULN_003_SourceOf`; the rest with COMPOSER-7).
 
 - **Advisories** (R-VULN-009, Q-COMPOSER-26): `VulnerabilityAdapter` with the OSV ecosystem `Packagist` [V-live]; a record's package is
   matched by its name in lower case, its ranges by R-COMPOSER-004's order (`ECOSYSTEM` and `SEMVER` alike). Drupal's records under
@@ -1029,7 +1045,9 @@ Status: **Partly built** (each package lands its own cases; COMPOSER-2: the kit,
 measured, archives of 300 to 400 bytes; COMPOSER-4: the remote's unit tests and kit cases, under 0.1 s, and `composerremote` over the
 counting stub [composerstub](../../../test/composerstub/stub.go), 6.5 and 8.9 s measured in two local runs, of which 2.4 and 4.6 s are
 its eleven cases and the rest the stack's start, archives of a few hundred bytes; COMPOSER-5: the catalogue's, the hint's and the
-display's unit tests, under 0.1 s, and three cases in `composerremote`, 0.8 s measured, search pages of two hits).
+display's unit tests, under 0.1 s, and three cases in `composerremote`, 0.8 s measured, search pages of two hits; COMPOSER-6: the advisories' unit tests, 0.3 s measured
+for the package's four, two OSV records and Packagist's trimmed answer of 2 to 3 KB, and R-COMPOSER-021 in `composerlocal`, 2.5 s
+measured, of which 0.03 s its five cases and the rest the stack's and a second replica's start, three records).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1724,6 +1742,39 @@ answer and nothing else (ADR-329); the remote's hosts are not in it.
 | (b) The remote's hosts in `ProbeAnswer` | The test fails where the documents would | A contract change for one format's case; Packagist's and Drupal's own documents are on the upstream's host [V-live] |
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-018.
+
+### Q-COMPOSER-43 · The advisories' answer is rendered per request
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-6) — selected from the options below; it stands until the
+owner objects.
+
+Context: the plan cached the answer as NuGet's page is (R-VULN-018). NuGet's page holds a whole ecosystem and is costly to render; a
+Composer request names the packages of one tree, up to 500 [V-doc], and is answered by one indexed query, as npm's audit in mode `local`
+is (R-VULN-017). The page cache is NuGet's (`vuln_nuget_page`, 32 MiB).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Render per request, `Cache-Control: private, max-age=600` (chosen) | Nothing to flush; a change of the data, a claim or a repository is in the next answer; NuGet's pages keep the cache | One query per request |
+| (b) Cache per replica, data epoch, claim holders and name set | A repeated request costs no query | Each tree is its own entry and evicts NuGet's pages; the cache renamed and shared across formats |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-021.
+
+### Q-COMPOSER-44 · `affectedVersions` names the versions as the record writes them and only constraints Composer reads
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-6) — selected from the options below; it stands until the
+owner objects.
+
+Context: Composer parses each advisory's `affectedVersions` with composer/semver and fails the whole request on one it cannot read [V-doc].
+Drupal's records list every affected version in `versions[]` beside the range that holds them (58 for `DRUPAL-CORE-2018-001`
+[V-live]). Packagist joins alternatives with `|`, Drupal's database and this page with ` || ` [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Versions as written, ordered by R-COMPOSER-004; an explicit version only when no range of its entry holds it; a part composer/semver cannot parse left out, and a record without parts not listed; ` \|\| ` (chosen) | Every answer is one Composer reads; the constraint stays short; it reads as the record | A record whose every version is unreadable is not shown to the client (the screens show it) |
+| (b) Normalized versions (`1.0.0.0`) | One form | Reads unlike any record or Packagist's answer |
+| (c) Every explicit version as `==V` | Literal | Drupal's answers grow by every listed version |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-021.
 
 ## What this does not cover
 

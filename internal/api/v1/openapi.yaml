@@ -43113,6 +43113,8 @@ components:
           $ref: "#/components/schemas/RpmSettings"
         apk:
           $ref: "#/components/schemas/ApkSettings"
+        composer:
+          $ref: "#/components/schemas/ComposerSettings"
         vulnerabilities:
           $ref: "#/components/schemas/VulnerabilitySettings"
         malware:
@@ -54668,6 +54670,23 @@ components:
                 type: string
                 maxLength: 455
                 pattern: "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._+-]{0,63}){0,6}$"
+    ComposerSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        The settings of the Composer format, the `composer` member of a repository document (R-REPO-004, formats/composer.md
+        R-COMPOSER-021). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+        `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+      properties:
+        securityAdvisories:
+          type: string
+          enum: [local, "off"]
+          description: |
+            Every class (R-COMPOSER-021, Q-COMPOSER-25). `local` names the advisories' `api-url` in `packages.json` while Quader's
+            Packagist data is complete and answers it from that data, the names internal for an audit through the repository withheld
+            (answers like `off` while `vulnerabilities.enabled` is false); `off` names none, and the `api-url` answers `404`. Left out,
+            the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not off, else `off`. No package name is
+            sent out in either mode.
     AnsibleImportTask:
       type: object
       required: [id, state, namespace, name, version, createdAt, finishedAt, error, messages]

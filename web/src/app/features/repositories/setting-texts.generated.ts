@@ -40,6 +40,14 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.apk.upstreamKeys.title:Upstream keys`,
       description: $localize`:@@format-setting.apk.upstreamKeys.description:The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32\u00a0RSA keys of 2048\u00a0bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages' signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution's keys.`,
     },
+    '/composer/securityAdvisories': {
+      title: $localize`:@@format-setting.composer.securityAdvisories.title:Security advisories`,
+      description: $localize`:@@format-setting.composer.securityAdvisories.description:Whether Composer learns of known vulnerabilities of packages from this repository, so that an update leaves out the affected versions and composer audit lists them. Automatic answers from Quader's advisory data while vulnerability scanning is on and answers none otherwise; no package name is sent anywhere.`,
+      values: {
+        local: $localize`:@@format-setting.composer.securityAdvisories.value.local:From Quader's advisory data`,
+        off: $localize`:@@format-setting.composer.securityAdvisories.value.off:Off`,
+      },
+    },
     '/deb/architectures': {
       title: $localize`:@@format-setting.deb.architectures.title:Architectures`,
       description: $localize`:@@format-setting.deb.architectures.description:The architectures apt clients can install from, such as amd64 and arm64; in a local repository an upload of another architecture adds it. Architecture-independent packages appear under each one, so the architecture all is not listed here.`,

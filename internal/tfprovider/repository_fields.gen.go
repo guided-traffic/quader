@@ -105,6 +105,22 @@ func repositoryFields() []field {
 			},
 		},
 		{
+			name:        "composer",
+			json:        "composer",
+			kind:        kindObject,
+			block:       blockFormat,
+			description: "The settings of the Composer format, the `composer` member of a repository document (R-REPO-004, formats/composer.md R-COMPOSER-021). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.",
+			fields: []field{
+				{
+					name:        "security_advisories",
+					json:        "securityAdvisories",
+					kind:        kindString,
+					description: "Every class (R-COMPOSER-021, Q-COMPOSER-25). `local` names the advisories' `api-url` in `packages.json` while Quader's Packagist data is complete and answers it from that data, the names internal for an audit through the repository withheld (answers like `off` while `vulnerabilities.enabled` is false); `off` names none, and the `api-url` answers `404`. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not off, else `off`. No package name is sent out in either mode.",
+					enum:        []string{"local", "off"},
+				},
+			},
+		},
+		{
 			name:        "deb",
 			json:        "deb",
 			kind:        kindObject,

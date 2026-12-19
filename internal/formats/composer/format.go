@@ -9,8 +9,9 @@
 //
 // The leaves names, semver, minify, archive and entry hold the rules of a name, a version, the minified list, an archive's composer.json
 // and a version's entry. This package holds the routes, the upload, the storage hook (hooks.go) over the data port (store.go) that
-// internal/formatdata/composer implements, the documents of a local repository, their dates and the caller's filter (filter.go). The
-// classes remote and virtual and the advisories' answer are packages COMPOSER-4, COMPOSER-8 and COMPOSER-6 of composer-plan.md.
+// internal/formatdata/composer implements, the documents of a local repository, their dates and the caller's filter (filter.go), the
+// remote's reads (remote.go and its neighbours), and the advisories' answer from Quader's advisory data (vulnerability.go, advisories.go).
+// The class virtual is package COMPOSER-8 of composer-plan.md.
 package composer
 
 import (
@@ -55,8 +56,8 @@ func New() *Format {
 }
 
 // Descriptor returns the catalog entry of R-COMPOSER-001 for the classes local and remote (remoteFacts: the presets, the probe path, the
-// periods, the checksum policy, the probe, the catalogue, the download unit): the class virtual, the advisories' ecosystem and setting come
-// with their packages (COMPOSER-8, COMPOSER-6). A copy into a local repository writes the version's row (copy.go, R-COMPOSER-013).
+// periods, the checksum policy, the probe, the catalogue, the download unit) with the advisories' setting; the class virtual comes with
+// package COMPOSER-8. A copy into a local repository writes the version's row (copy.go, R-COMPOSER-013).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -74,6 +75,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// A local package keeps remotes away from its name: an upload passes the ownership check with the name as the package
 			// (R-COMPOSER-009, R-REPO-048).
 			OwnershipDefault: catalog.OwnershipEnforce,
+			// composer.securityAdvisories, the mode of the advisories' answer (R-COMPOSER-021).
+			SettingsSchema: settingsSchema,
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           packageNames{},

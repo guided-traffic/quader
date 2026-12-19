@@ -13,18 +13,18 @@ import (
 )
 
 // R-VULN-003 acceptance: with the default configuration the sync requests exactly npm/all.zip, NuGet/all.zip, Debian/all.zip,
-// PyPI/all.zip, Go/all.zip, Maven/all.zip, crates.io/all.zip, Rocky%20Linux/all.zip, AlmaLinux/all.zip and Alpine/all.zip, and later the
-// change files, and nothing else under the archive root; Debian's entries of a release are stored under the release's key
+// PyPI/all.zip, Go/all.zip, Maven/all.zip, crates.io/all.zip, Rocky%20Linux/all.zip, AlmaLinux/all.zip, Alpine/all.zip and
+// Packagist/all.zip, and later the change files, and nothing else under the archive root; Debian's entries of a release are stored under the release's key
 // (formats/debian.md Q-DEB-149), and so are those of Rocky Linux and AlmaLinux (formats/rpm.md R-RPM-027) and Alpine's (formats/alpine.md
-// R-APK-023).
+// R-APK-023); Drupal's entries in Packagist's archive are stored by the package's name alone (formats/composer.md R-COMPOSER-026).
 func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T) {
 	e := newEnv(t, options{DefaultEcosystems: true})
 	e.mustSucceed(taskOSV, nil)
 	c := e.stub.Counts()
-	if c.Total != 10 || c.Path("/npm/all.zip").Requests != 1 || c.Path("/NuGet/all.zip").Requests != 1 || c.Path("/Debian/all.zip").Requests != 1 ||
+	if c.Total != 11 || c.Path("/npm/all.zip").Requests != 1 || c.Path("/NuGet/all.zip").Requests != 1 || c.Path("/Debian/all.zip").Requests != 1 ||
 		c.Path("/PyPI/all.zip").Requests != 1 || c.Path("/Go/all.zip").Requests != 1 ||
 		c.Path("/Maven/all.zip").Requests != 1 || c.Path("/crates.io/all.zip").Requests != 1 ||
-		c.Path("/Rocky Linux/all.zip").Requests != 1 || c.Path("/AlmaLinux/all.zip").Requests != 1 || c.Path("/Alpine/all.zip").Requests != 1 {
+		c.Path("/Rocky Linux/all.zip").Requests != 1 || c.Path("/AlmaLinux/all.zip").Requests != 1 || c.Path("/Alpine/all.zip").Requests != 1 || c.Path("/Packagist/all.zip").Requests != 1 {
 		t.Fatalf("the first run asked for %v\n%s", c.Paths, e.requestLog())
 	}
 	if got := e.text("SELECT COALESCE(string_agg(name, ','), '') FROM vuln_affected WHERE ecosystem = 'Debian'"); got != "bookworm/"+osvstub.DebianSource {
@@ -38,6 +38,9 @@ func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T)
 	if got := e.text("SELECT COALESCE(string_agg(name, ','), '') FROM vuln_affected WHERE ecosystem = 'Alpine'"); got != "v3.25/"+osvstub.ApkVuln {
 		t.Errorf("the Alpine entries are stored as %q, want the key v3.25/%s", got, osvstub.ApkVuln)
 	}
+	if got := e.text("SELECT COALESCE(string_agg(name, ',' ORDER BY name), '') FROM vuln_affected WHERE ecosystem = 'Packagist'"); got != "drupal/quader_test,quader-test/composer-vuln" {
+		t.Errorf("the Packagist entries are stored as %q, want drupal/quader_test and quader-test/composer-vuln", got)
+	}
 	e.mustSucceed(taskOSV, nil)
 	c = e.stub.Counts()
 	for p := range c.Paths {
@@ -46,7 +49,7 @@ func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T)
 			"/npm/modified_id.csv", "/NuGet/modified_id.csv", "/Debian/modified_id.csv", "/PyPI/modified_id.csv", "/Go/modified_id.csv",
 			"/Maven/modified_id.csv", "/crates.io/all.zip", "/crates.io/modified_id.csv",
 			"/Rocky Linux/all.zip", "/Rocky Linux/modified_id.csv", "/AlmaLinux/all.zip", "/AlmaLinux/modified_id.csv",
-			"/Alpine/all.zip", "/Alpine/modified_id.csv":
+			"/Alpine/all.zip", "/Alpine/modified_id.csv", "/Packagist/all.zip", "/Packagist/modified_id.csv":
 		default:
 			t.Errorf("the sync requested %s", p)
 		}

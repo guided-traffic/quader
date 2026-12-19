@@ -50,6 +50,14 @@ const (
 	// The apk test source package: an entry of Alpine v3.25, the branch its record names (formats/alpine.md R-APK-023).
 	ApkVuln = "quader-test-apk" // 1.0-r0 affected, 1.0-r1 fixed
 
+	// The Composer test package, as an advisory names it: Packagist's spelling, which Quader matches as quader-test/composer-vuln
+	// (formats/composer.md R-COMPOSER-026).
+	ComposerVuln = "Quader-Test/Composer-Vuln" // 1.0.0 affected, 1.0.1 fixed
+
+	// The Drupal test module, as Drupal's records name it under the ecosystem Packagist:https://packages.drupal.org/8
+	// (formats/composer.md R-COMPOSER-026).
+	DrupalVuln = "drupal/quader_test" // 1.0.0 affected, 1.0.1 fixed
+
 	// Record identifiers.
 	IDVuln        = "GHSA-aaaa-aaaa-0001"
 	IDMal         = "MAL-2026-1234"
@@ -79,6 +87,8 @@ const (
 	IDRocky       = "RLSA-2026:9001"
 	IDAlma        = "ALSA-2026:9001"
 	IDAlpine      = "ALPINE-CVE-2026-9001"
+	IDComposer    = "GHSA-aaaa-aaaa-0601"
+	IDDrupal      = "DRUPAL-CONTRIB-2026-9001"
 
 	// Toggles: groups of records that are off at start.
 	ToggleLate        = "late"         // IDLate (npm), IDNuGetLate (NuGet): an advisory that appears after a first sync
@@ -152,6 +162,13 @@ func cratePkg(name string) Package { return Package{Ecosystem: "crates.io", Name
 // rpmPkg is a binary package in release 9 of a distribution, as Rocky Linux's and AlmaLinux's records name it.
 func rpmPkg(eco, name string) Package { return Package{Ecosystem: eco + ":9", Name: name} }
 
+func packagistPkg(name string) Package { return Package{Ecosystem: "Packagist", Name: name} }
+
+// drupalPkg is a module of Drupal's own Composer repository, as Drupal's records name it.
+func drupalPkg(name string) Package {
+	return Package{Ecosystem: "Packagist:https://packages.drupal.org/8", Name: name}
+}
+
 // alpinePkg is a source package in Alpine's branch v3.25, as Alpine's records name it.
 func alpinePkg(name string) Package { return Package{Ecosystem: "Alpine:v3.25", Name: name} }
 
@@ -177,7 +194,7 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux and one apk source package of Alpine. Every call builds the
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package and one Drupal module. Every call builds the
 // same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -232,6 +249,11 @@ func DefaultFixture() *Fixture {
 	alpine := ghsa(IDAlpine, "quader-test-apk before 1.0-r1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: alpinePkg(ApkVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-r1"))})
 	alpine.DatabaseSpecific = nil
+	composer := ghsa(IDComposer, "quader-test/composer-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
+		Affected{Package: packagistPkg(ComposerVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0.1"))})
+	drupal := ghsa(IDDrupal, "drupal/quader_test before 1.0.1", nil,
+		Affected{Package: drupalPkg(DrupalVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0.1"))})
+	drupal.DatabaseSpecific = nil
 
 	late := ghsa(IDLate, "quader-test-late 2.0.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMLate), Ranges: semver(Introduced("2.0.0"), Fixed("2.0.1"))})
@@ -266,6 +288,7 @@ func DefaultFixture() *Fixture {
 			"Rocky Linux": {rec(rocky)},
 			"AlmaLinux":   {rec(alma)},
 			"Alpine":      {rec(alpine)},
+			"Packagist":   {rec(composer), rec(drupal)},
 		},
 		Toggles: map[string]map[string][]Record{
 			ToggleLate:        {"npm": {rec(late)}, "NuGet": {rec(nugetLate)}},

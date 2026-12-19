@@ -1,0 +1,70 @@
+{
+  "id": "DRUPAL-CONTRIB-2021-004",
+  "details": "The [Webform module for Drupal 8/9](https://www.drupal.org/project/webform) includes a default Contact webform, which sends a notification email to the site owner and a confirmation email to the email",
+  "modified": "2026-09-10T03:46:18.067068411Z",
+  "published": "2021-03-03T16:49:33Z",
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://www.drupal.org/sa-contrib-2021-004"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "name": "drupal/webform",
+        "ecosystem": "Packagist:https://packages.drupal.org/8",
+        "purl": "pkg:composer/drupal/webform?repository_url=https:%2F%2Fpackages.drupal.org%2F8"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "5.25.0"
+            }
+          ],
+          "database_specific": {
+            "constraint": "<5.25.0"
+          }
+        },
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "6.0.0"
+            },
+            {
+              "last_affected": "6.0.0"
+            }
+          ],
+          "database_specific": {
+            "constraint": "6.0.0"
+          }
+        },
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "6.0.1"
+            },
+            {
+              "last_affected": "6.0.1"
+            }
+          ],
+          "database_specific": {
+            "constraint": "6.0.1"
+          }
+        }
+      ],
+      "database_specific": {
+        "affected_versions": "<5.25.0 || 6.0.0 || 6.0.1",
+        "source": "https://github.com/DrupalSecurityTeam/drupal-advisory-database/blob/main/advisories/webform/DRUPAL-CONTRIB-2021-004.json"
+      }
+    }
+  ],
+  "schema_version": "1.9.0"
+}

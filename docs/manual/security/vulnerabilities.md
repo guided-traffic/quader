@@ -6,7 +6,7 @@ See which stored versions a known advisory or a malicious-package report affects
 
 | What | Checked how | Against |
 |---|---|---|
-| npm, NuGet, PyPI, Go, Maven and Cargo versions | By name and version, the files unopened, when a version is stored and whenever the advisory data changes | The GitHub Advisory Database and OpenSSF malicious-packages through osv.dev, the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
+| npm, NuGet, PyPI, Go, Maven, Cargo and Composer versions | By name and version, the files unopened, when a version is stored and whenever the advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, Drupal), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
 | Debian packages | By source package and version in the suite's release, at the same times ([Debian](../formats/apt-packages.md#vulnerabilities)) | Debian's advisories through osv.dev, the CISA list |
 | Container images | Its content, analysed by `vuln-scanner-grype` or `vuln-scanner-trivy`, again after each new database, about every six hours | Grype's or Trivy's database |
 | Ansible collections, generic files | Not checked: no public source lists collections by version, a file has no name and version | — |

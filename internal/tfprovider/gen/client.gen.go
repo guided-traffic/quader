@@ -240,6 +240,24 @@ func (e CiWarningCode) Valid() bool {
 	}
 }
 
+// Defines values for ComposerSettingsSecurityAdvisories.
+const (
+	ComposerSettingsSecurityAdvisoriesLocal ComposerSettingsSecurityAdvisories = "local"
+	ComposerSettingsSecurityAdvisoriesOff   ComposerSettingsSecurityAdvisories = "off"
+)
+
+// Valid indicates whether the value is a known member of the ComposerSettingsSecurityAdvisories enum.
+func (e ComposerSettingsSecurityAdvisories) Valid() bool {
+	switch e {
+	case ComposerSettingsSecurityAdvisoriesLocal:
+		return true
+	case ComposerSettingsSecurityAdvisoriesOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DebSettingsCompression.
 const (
 	Xz DebSettingsCompression = "xz"
@@ -1688,6 +1706,25 @@ type CiWarning struct {
 // CiWarningCode defines model for CiWarning.Code.
 type CiWarningCode string
 
+// ComposerSettings The settings of the Composer format, the `composer` member of a repository document (R-REPO-004, formats/composer.md
+// R-COMPOSER-021). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+type ComposerSettings struct {
+	// SecurityAdvisories Every class (R-COMPOSER-021, Q-COMPOSER-25). `local` names the advisories' `api-url` in `packages.json` while Quader's
+	// Packagist data is complete and answers it from that data, the names internal for an audit through the repository withheld
+	// (answers like `off` while `vulnerabilities.enabled` is false); `off` names none, and the `api-url` answers `404`. Left out,
+	// the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not off, else `off`. No package name is
+	// sent out in either mode.
+	SecurityAdvisories *ComposerSettingsSecurityAdvisories `json:"securityAdvisories,omitempty"`
+}
+
+// ComposerSettingsSecurityAdvisories Every class (R-COMPOSER-021, Q-COMPOSER-25). `local` names the advisories' `api-url` in `packages.json` while Quader's
+// Packagist data is complete and answers it from that data, the names internal for an audit through the repository withheld
+// (answers like `off` while `vulnerabilities.enabled` is false); `off` names none, and the `api-url` answers `404`. Left out,
+// the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not off, else `off`. No package name is
+// sent out in either mode.
+type ComposerSettingsSecurityAdvisories string
+
 // DebSettings The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The
 // document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember`
 // fails on any difference between the two. A setting that does not apply to the class of the repository answers 422
@@ -3026,8 +3063,13 @@ type Repository struct {
 	BoundHost *string `json:"boundHost,omitempty"`
 
 	// Class Fixed at creation.
-	Class     RepositoryClass `json:"class"`
-	CreatedAt *time.Time      `json:"createdAt,omitempty"`
+	Class RepositoryClass `json:"class"`
+
+	// Composer The settings of the Composer format, the `composer` member of a repository document (R-REPO-004, formats/composer.md
+	// R-COMPOSER-021). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
+	Composer  *ComposerSettings `json:"composer,omitempty"`
+	CreatedAt *time.Time        `json:"createdAt,omitempty"`
 
 	// CredentialCheck What the background check of the replica that answered found for a remote repository's credential that is read from a file: a `secretRef` of the password or the files of an account the configuration declares (R-REPO-033, R-REPO-077, Q-REPO-497). Each replica reads the files as often as its clients do (every 10 s), so the state follows a file that appears, changes or goes within that time. Present on the read of one repository by a caller who reads its configuration, once the replica has checked the configuration version read; absent for a sealed password, no credential, a disabled repository and the consumer view. The value itself is never part of it.
 	CredentialCheck *RepositoryCredentialCheck `json:"credentialCheck,omitempty"`

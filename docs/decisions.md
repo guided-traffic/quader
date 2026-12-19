@@ -17621,10 +17621,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-42 questions on [spec/formats/composer.md](spec/formats/composer.md).
+44 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 42 questions</summary>
+<summary>Q-COMPOSER: 44 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17670,6 +17670,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-40](spec/formats/composer.md#q-composer-40--the-search-is-the-one-packagesjson-names-a-packages-full-name-first) | The search is the one packages.json names, a package's full name first | Decided by the development agent on 2026-12-19 (package COMPOSER-5) | (a) The template `packages.json` names, as `composer search` asks it, `next` followed on the same address up to 100 hits; a text that is a package's name read from the package's documents first and named as the first hit; the hint `composerSearch` | [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
 | [Q-COMPOSER-41](spec/formats/composer.md#q-composer-41--a-version-is-named-as-packagist-shows-it) | A version is named as Packagist shows it | Decided by the development agent on 2026-12-19 (package COMPOSER-5) | (a) The canon is the display form of the normalized version: a fourth part `0` dropped, a dev branch's nines as `x`, kept where the short form would read back as another version (a date's `2026.12.18.0`) | — |
 | [Q-COMPOSER-42](spec/formats/composer.md#q-composer-42--the-hint-reads-the-answer-alone-a-metadata-url-on-another-host-is-the-first-documents-502) | The hint reads the answer alone; a metadata-url on another host is the first document's 502 | Decided by the development agent on 2026-12-19 (package COMPOSER-5) | (a) No such hint: the stage Format names the documents' address (`metadataUrl`, ADR-761), and the first document answers `502 foreign_host_denied` with the host | [ADR-329](#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
+| [Q-COMPOSER-43](spec/formats/composer.md#q-composer-43--the-advisories-answer-is-rendered-per-request) | The advisories' answer is rendered per request | Decided by the development agent on 2026-12-19 (package COMPOSER-6) | (a) Render per request, `Cache-Control: private, max-age=600` | — |
+| [Q-COMPOSER-44](spec/formats/composer.md#q-composer-44--affectedversions-names-the-versions-as-the-record-writes-them-and-only-constraints-composer-reads) | `affectedVersions` names the versions as the record writes them and only constraints Composer reads | Decided by the development agent on 2026-12-19 (package COMPOSER-6) | (a) Versions as written, ordered by R-COMPOSER-004; an explicit version only when no range of its entry holds it; a part composer/semver cannot parse left out, and a record without parts not listed; ` \|\| ` | — |
 
 </details>
 

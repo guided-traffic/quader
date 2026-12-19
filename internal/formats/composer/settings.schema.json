@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/composer/settings.schema.json",
+  "title": "Composer repository settings",
+  "description": "The composer member of a repository document. A member lists the classes it applies to in x-quader-classes; a member of another class is refused as not applicable.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "securityAdvisories": {
+      "title": "Security advisories",
+      "description": "Whether Composer learns of known vulnerabilities of packages from this repository, so that an update leaves out the affected versions and composer audit lists them. Automatic answers from Quader's advisory data while vulnerability scanning is on and answers none otherwise; no package name is sent anywhere.",
+      "type": "string",
+      "enum": ["local", "off"],
+      "x-quader-enum-titles": { "local": "From Quader's advisory data", "off": "Off" }
+    }
+  }
+}

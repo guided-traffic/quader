@@ -1719,7 +1719,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_vuln_evaluation_duration_seconds` (M4b) | histogram | `trigger` | Duration of an evaluation (R-VULN-011) |
 | `quader_vuln_findings` (M4b) | gauge | `severity`, `status`, `kind` | Findings; read from PostgreSQL (R-VULN-012) |
 | `quader_vuln_downloads_blocked_total` (M4b) | counter | `format`, `reason` (`malicious`, `triage`, `missing_data`), `mode` (`enforce`, `report`) | Downloads refused, or counted only in report mode (R-VULN-015) |
-| `quader_vuln_audit_requests_total` (M4b) | counter | `format`, `mode`, `outcome` | Client audits answered (R-VULN-017, R-VULN-018) |
+| `quader_vuln_audit_requests_total` (M4b) | counter | `format`, `mode`, `outcome` | Client audits answered (R-VULN-017, R-VULN-018, formats/composer.md R-COMPOSER-021) |
 | `quader_vuln_claimed_name_matches` (M4b) | gauge | `ecosystem`, `kind` | Public advisories for claimed names; read from PostgreSQL (R-VULN-010) |
 | `quader_mirror_passes_total` (6b) | counter | `repo`, `kind` (`full`, `incremental`), `outcome` (`complete`, `partial`, `bound_reached`, `offline`, `stopped`, `failed`, `deferred`) | Pass attempts of mirrored remotes by how they ended ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-057); exported by the process that runs the pass |
 | `quader_mirror_items_total` (6b) | counter | `repo`, `result` (`stored`, `present`, `bounded`, `failed`, `preempted`, `refused`) | Artifacts of the passes' plans (R-REPO-057) |

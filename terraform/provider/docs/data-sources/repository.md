@@ -38,6 +38,7 @@ output "npm_members" {
 - `apk` (Attributes) The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016, R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a remote repository's; a setting that does not apply to the class of the repository answers 422 `not_applicable`. The repository document reads back the read-only `upstreamKeyList` beside the keys. (see [below for nested schema](#nestedatt--apk))
 - `bastions` (List of String) The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only while it is named here, whatever its level. Its project's Owner, or a holder of `repositories:write-config`, chooses among the Bastions that allow the project (`GET /api/v1/projects/{projectKey}/bastions`); another name answers `422 validation_failed` with `bastion_not_allowed` at `/bastions/<i>`. A Bastion added records `repository.bastion.added`, one taken off `repository.bastion.removed`, journaled (Q-BAS-521). A move to another project, and an administrator taking the project off the Bastion's list, delete the choices.
 - `class` (String) local, remote or virtual.
+- `composer` (Attributes) The settings of the Composer format, the `composer` member of a repository document (R-REPO-004, formats/composer.md R-COMPOSER-021). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. (see [below for nested schema](#nestedatt--composer))
 - `deb` (Attributes) The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyList` of a remote's keys beside it. (see [below for nested schema](#nestedatt--deb))
 - `description` (String)
 - `disabled` (Boolean)
@@ -90,6 +91,14 @@ Read-Only:
 
 - `directories` (List of String) The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name exactly.
 
+
+
+<a id="nestedatt--composer"></a>
+### Nested Schema for `composer`
+
+Read-Only:
+
+- `security_advisories` (String) Every class (R-COMPOSER-021, Q-COMPOSER-25). `local` names the advisories' `api-url` in `packages.json` while Quader's Packagist data is complete and answers it from that data, the names internal for an audit through the repository withheld (answers like `off` while `vulnerabilities.enabled` is false); `off` names none, and the `api-url` answers `404`. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not off, else `off`. No package name is sent out in either mode.
 
 
 <a id="nestedatt--deb"></a>

@@ -64,6 +64,9 @@ func TestR_VULN_003_SourceOf(t *testing.T) {
 		{"CVE-2026-0001", "osv.dev", "", "https://osv.dev/vulnerability/CVE-2026-0001"},
 		{"PYSEC-2026-1", "osv.dev", "", "https://osv.dev/vulnerability/PYSEC-2026-1"},
 		{"RUSTSEC-2023-0001", "RustSec Advisory Database", "CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0", "https://rustsec.org/advisories/RUSTSEC-2023-0001.html"},
+		// Drupal's records of OSV's Packagist, linked at drupal.org (formats/composer.md R-COMPOSER-026).
+		{"DRUPAL-CORE-2018-001", "Drupal security advisories", "MIT", "https://www.drupal.org/sa-core-2018-001"},
+		{"DRUPAL-CONTRIB-2025-071", "Drupal security advisories", "MIT", "https://www.drupal.org/sa-contrib-2025-071"},
 	}
 	for _, c := range cases {
 		got := SourceOf(c.id)

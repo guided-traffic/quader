@@ -5,8 +5,8 @@ Status: the leaves (package COMPOSER-1 of [composer-plan.md](../projektplan/plan
 COMPOSER-3 added `abandoned`, the delete with the trash can and the tombstone, the restore, copy and move, and the receipt attestation;
 COMPOSER-4 the class `remote`: the upstream's documents, the rewrite, the archives with their `shasum`, the held versions, the filter
 lists, the presets, the probe and the catalogue's lookup; COMPOSER-5 the search, the versions in display form, the connection test's
-hint and facts, the shadowing check and the mirror. The advisories (COMPOSER-6), the view data (COMPOSER-7), the virtual (COMPOSER-8), the
-setup and the screens (COMPOSER-9) and the e2e set (COMPOSER-10) are not. The requirements are in [spec/formats/composer.md](../spec/formats/composer.md).
+hint and facts, the shadowing check and the mirror; COMPOSER-6 [the advisories](#the-advisories). The view data (COMPOSER-7), the virtual
+(COMPOSER-8), the setup and the screens (COMPOSER-9) and the e2e set (COMPOSER-10) are not. The requirements are in [spec/formats/composer.md](../spec/formats/composer.md).
 
 ## The local class
 
@@ -45,7 +45,7 @@ flowchart LR
 |---|---|
 | [format.go](../../internal/formats/composer/format.go) | The descriptor (R-COMPOSER-001), the remote's rows from `remoteFacts` of [remote.go](../../internal/formats/composer/remote.go): `protocolBasePath`, the subject `name` of patterns and claims, the ownership check, `FetchLeadFile`, the data port; `Inspect` of an archive, the name rule of patterns (`packageNames`) |
 | [routes.go](../../internal/formats/composer/routes.go) | The seven routes of R-COMPOSER-002, each told apart by its path's shape: `packages.json`, `p2/<name>.json` and `~dev.json` (`Computed`), the archive (`Download`) and its `PUT` (`Upload`, local only), a remote's `dist/<name>/<token>.<type>` and `dist/<name>~dev/<token>.<type>`, the advisories' `POST` and `GET` (`Volatile`); `Classify` |
-| [root.go](../../internal/formats/composer/root.go) | `packages.json`: `packages: []`, the absolute `metadata-url`, the member `filter` with the lists of a remote's upstream (none on a local); the advisories' routes answer `404` until COMPOSER-6 |
+| [root.go](../../internal/formats/composer/root.go) | `packages.json`: `packages: []`, the absolute `metadata-url`, the member `security-advisories` ([the advisories](#the-advisories)), the member `filter` with the lists of a remote's upstream (none on a local) |
 | [documents.go](../../internal/formats/composer/documents.go) | A package's documents (R-COMPOSER-005): the core's live versions, filtered, split by stability, rendered from the rows one at a time into the minified list through the rendition cache, once per revision, base URL, endpoint and exposure; `writeDoc`, the answer every document shares |
 | [dates.go](../../internal/formats/composer/dates.go) | `Last-Modified` per replica, a second after the previous different bytes of a document (Q-COMPOSER-4); `If-None-Match` before `If-Modified-Since`; whether a request takes gzip |
 | [dist.go](../../internal/formats/composer/dist.go) | A local's `dist`: the archive's address, `zip`, the SHA-1 as `reference` and `shasum` (R-COMPOSER-006); a remote's token (`tokenOf`). The local archive's route declares `ClientDigest` in [routes.go](../../internal/formats/composer/routes.go), so a signed link may serve it (R-STOR-071); a remote's does not |
@@ -137,6 +137,26 @@ upstream's entry as it came (`source` included), so a promotion into a local (`p
 needs from it. A remote's delete is permanent (R-STOR-018): the archive's row becomes the tombstone, and the next request fetches and
 stores the archive again, the row live (`ComposerPutRemoteVersion`).
 
+## The advisories
+
+Composer posts the names of a tree to the `api-url` of `packages.json`; Quader answers from its OSV data of `Packagist` and sends nothing out
+([R-COMPOSER-021](../spec/formats/composer.md#r-composer-021--security-advisories-answered-by-quader)).
+
+```mermaid
+flowchart LR
+  c["composer update / audit"] -->|"POST packages[0]=…"| h["handleAdvisories<br/>mode, data complete, bounds"]
+  h --> w["InternalNames<br/>claims withheld (R-VULN-010)"]
+  w --> q["ForNames(Packagist)<br/>one query"]
+  q --> r["renderAdvisories<br/>constraints, newest first"]
+  r -->|"advisories: {name: […]}"| c
+```
+
+| File | Responsibility |
+|---|---|
+| [vulnerability.go](../../internal/formats/composer/vulnerability.go) | The adapter (R-COMPOSER-026): `Packagist`, the name in lower case, Drupal's qualifier `https://packages.drupal.org/8` and no other, versions in R-COMPOSER-004's order |
+| [settings.go](../../internal/formats/composer/settings.go), [settings.schema.json](../../internal/formats/composer/settings.schema.json) | `composer.securityAdvisories`: `local` or `off` |
+| [advisories.go](../../internal/formats/composer/advisories.go) | The mode (`advisoriesModeOf`), the root document's member, the route: 1,000 names in 256 KiB, `503` before the data is complete, `404` for `off`; the rendering in Packagist's key order, `affectedVersions` from the ranges (Q-COMPOSER-44), no cache (Q-COMPOSER-43) |
+
 ## Tests
 
 | Tier | Where | What | Time, data |
@@ -144,7 +164,8 @@ stores the archive again, the row live (`ComposerPutRemoteVersion`).
 | Kit | [conformance_test.go](../../internal/formats/composer/conformance_test.go), [remote_conformance_test.go](../../internal/formats/composer/remote_conformance_test.go) | `TestR_COMPOSER_001_Conformance` for the classes `local` and `remote`: with the revision's delete, trash and restore cases, the copy and the attestation; the remote's discovery, delivery, held versions, catalogue, probes and documents over the kit's upstream; a remote's archive answered by the integration tier (the kit's upstream bypasses `Host.Serve`); the merge, the wiki and the setup skipped with their package | about 0.15 s, archives under 1 KB |
 | Unit | [documents_test.go](../../internal/formats/composer/documents_test.go), [errors_test.go](../../internal/formats/composer/errors_test.go), [upload_test.go](../../internal/formats/composer/upload_test.go), [deprecate_test.go](../../internal/formats/composer/deprecate_test.go), [delete_test.go](../../internal/formats/composer/delete_test.go) | the renderer's order and split, minified output expanded back, the date rule, gzip, every status's body, the kept `time` in UTC, `abandoned` in every entry and what it cannot carry, a trashed and a deleted version uploaded again | under 1 s |
 | Unit, the remote | [remote_test.go](../../internal/formats/composer/remote_test.go), [probe_test.go](../../internal/formats/composer/probe_test.go), [metrics_test.go](../../internal/formats/composer/metrics_test.go), [catalogue_test.go](../../internal/formats/composer/catalogue_test.go), [probe_hint_test.go](../../internal/formats/composer/probe_hint_test.go) | the rewrite over a stub document and its left-out counts and their series leaving with the repository, the tokens and the `~dev` address, a name outside the rule asked of no upstream, the upstream addresses, `shasum` announced and the stored one stated, the fill's row and a moved dev branch, the permanent delete and the next fill, an absent document, the filter lists, the upstream's `abandoned`, a promotion, the probe; the search's pinned name, pages and forged cursor, the lookup's display versions, the hint and the facts | under 0.1 s, archives of a few hundred bytes |
-| Integration | [composerlocal](../../test/integration/composerlocal/) | the routes, the documents with gzip and `304`, the `dist` and the archive, both credentials, the public repository, uploads and their refusals, a version once; `abandoned` set and cleared, delete and restore, the tombstone, a copy and a move ([delete_test.go](../../test/integration/composerlocal/delete_test.go)) | about 7 s, archives of 300 to 400 bytes |
+| Unit, the advisories | [advisories_test.go](../../internal/formats/composer/advisories_test.go) | the mode, the adapter over two of Drupal's OSV records, four kinds of record rendered and their constraints against the matcher, the key order of Packagist's recorded answer ([testdata](../../internal/formats/composer/testdata/)), the routes over a fake of the data | 0.3 s, records of 2 KB |
+| Integration | [composerlocal](../../test/integration/composerlocal/) | the routes, the documents with gzip and `304`, the `dist` and the archive, both credentials, the public repository, uploads and their refusals, a version once; `abandoned` set and cleared, delete and restore, the tombstone, a copy and a move ([delete_test.go](../../test/integration/composerlocal/delete_test.go)); the advisories over three seeded records ([advisories_test.go](../../test/integration/composerlocal/advisories_test.go), 2.5 s with a second replica) | about 10 s, archives of 300 to 400 bytes |
 | Integration | [composerremote](../../test/integration/composerremote/) over the counting stub [composerstub](../../test/composerstub/stub.go) | each document asked once per period, the rendered document, an archive once through the API host's `302` to the files host without the credential, a `shasum` mismatch, a delivery rule, a `dist` and a `metadata-url` outside `extraHosts`, a `404` remembered, `500` and `429`, a dropped package, `abandoned`, the filter lists, `require` refused, the permanent delete, a promotion, the purge; the search over two pages and a full name first, a mirror pass, the shadowing check ([catalogue_test.go](../../test/integration/composerremote/catalogue_test.go)) | 6.5 to 8.9 s measured, archives of a few hundred bytes, search pages of two hits |
 
 The in-memory port `twin` of [mem_test.go](../../internal/formats/composer/mem_test.go) stands in for PostgreSQL in the kit and the unit
