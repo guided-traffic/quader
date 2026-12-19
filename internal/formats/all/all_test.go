@@ -126,8 +126,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		// A HEAD of a remote's .gem names that file of its version; a document and a .rz are no probe (formats/rubygems.md
 		// R-GEMS-015).
 		"rubygems": {"HEAD rubygems.gem.get file"},
-		// No class remote yet; the HEAD of an archive comes with it (formats/pub.md R-PUB-017, package PUB-7).
-		"pub": nil,
+		// A HEAD of a remote's archive names its version; a listing is no probe (formats/pub.md R-PUB-017).
+		"pub": {"HEAD pub.archive.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -228,9 +228,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"composer": formats.DownloadUnitVersion,
 		// A version is one .gem of each platform it is built for (formats/rubygems.md R-GEMS-015).
 		"rubygems": formats.DownloadUnitVersion,
-		// No class remote yet: a version is one archive, the row of R-OPS-049 comes with the remote (formats/pub.md R-PUB-001, package
-		// PUB-6).
-		"pub": formats.DownloadUnitUndeclared,
+		// A version is one archive (formats/pub.md R-PUB-001).
+		"pub": formats.DownloadUnitVersion,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

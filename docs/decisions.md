@@ -15761,6 +15761,28 @@ missed.
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-016, Q-ARCH-1392; [spec/malware-scanning.md](spec/malware-scanning.md)
 R-MAL-004; [spec/signatures.md](spec/signatures.md) R-SIG-011, R-SIG-012, R-SIG-017.
 
+### ADR-793 · The name guides gain `pub`
+
+**Status:** Decided by the development agent on 2026-12-19, building package PUB-6
+([Q-PUB-42](spec/formats/pub.md#q-pub-42--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-pub)); it stands until
+the owner objects. An addition: `ContractVersion` stays where it stands.
+
+**Context.** A format with the class `remote` registers only with a catalogue, the lookup by exact name at least. A remote whose
+catalogue answers no search names a guide from the closed list `discover.NameGuides`, so the lookup field says where the upstream shows a
+package's name (R-CUR-029, kit check 22). A pub remote searches nothing before PUB-7, and no guide of the list points at pub.dev.
+
+**Decision.** `discover.NameGuidePub` (`pub`) joins the list and the API's enum of `guide`; pub's `CatalogueCaps` names it, and the
+screen words its steps in English and German: open the package on pub.dev, copy the name from the page's heading or from its
+`dart pub add` command; the shape "A package", `http`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. PUB-7's search through `api/search` keeps the guide for
+an upstream that answers no search.
+
+**Alternatives considered.** Cargo's or npm's guide (they send the reader to another registry's site); the whole catalogue with the
+search in PUB-6 (the search's hint and an upstream without `api/search` belong with the connection test of PUB-7).
+
+**Spec:** [formats/pub.md](spec/formats/pub.md) R-PUB-017, Q-PUB-42; [remote-curation.md](spec/remote-curation.md) R-CUR-029.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20286,10 +20308,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-41 questions on [spec/formats/pub.md](spec/formats/pub.md).
+44 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 41 questions</summary>
+<summary>Q-PUB: 44 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20333,6 +20355,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-38](spec/formats/pub.md#q-pub-38--a-name-or-a-version-the-pubspec-names-is-refused-as-in-a-path-an-archive-that-does-not-read-is-422) | A name or a version the pubspec names is refused as in a path; an archive that does not read is 422 | Decided by the development agent on 2026-12-19 | (a) The leaves' `400` and code wherever a name, a version or a constraint is met, the pubspec of an upload included; `422` only for an archive the reader cannot read | — |
 | [Q-PUB-39](spec/formats/pub.md#q-pub-39--the-listing-is-one-route-of-the-kind-metadata-for-every-class) | The listing is one route of the kind `Metadata` for every class | Decided by the development agent on 2026-12-19 | (a) One route `pub.listing.get` of the kind `Metadata`; a local's handler renders the rows | — |
 | [Q-PUB-40](spec/formats/pub.md#q-pub-40--the-listings-etag-is-the-sha-256-of-the-bytes-served) | The listing's `ETag` is the SHA-256 of the bytes served | Decided by the development agent on 2026-12-19 | (a) The SHA-256 of the rendered bytes | — |
+| [Q-PUB-41](spec/formats/pub.md#q-pub-41--a-remotes-archive-quader-does-not-read-is-stored-as-it-came-without-a-versions-row) | A remote's archive Quader does not read is stored as it came, without a version's row | Decided by the development agent on 2026-12-19 | (a) Stored as it came, without a version's row; a pubspec that names another package or version than the path stays `502` | — |
+| [Q-PUB-42](spec/formats/pub.md#q-pub-42--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-pub) | A remote's catalogue looks a package up by its name now and names the guide `pub` | Decided by the development agent on 2026-12-19 | (a) The lookup by exact name and `VersionProbe` over the listing now, search `none` with a new guide `pub`; the search with PUB-7 | [ADR-793](#adr-793--the-name-guides-gain-pub) |
+| [Q-PUB-43](spec/formats/pub.md#q-pub-43--a-listings-fill-mirrors-the-upstreams-retraction-and-discontinuation-into-the-remotes-rows) | A listing's fill mirrors the upstream's retraction and discontinuation into the remote's rows | Decided by the development agent on 2026-12-19 | (a) Each fill of a listing, and each archive's fill from the stored listing, writes the retraction of every version the listing names and the package's discontinuation into the rows the remote holds | — |
 | [Q-PUB-50](spec/formats/pub.md#q-pub-50--an-archives-files-are-bounded-by-pubdevs-256-mib) | An archive's files are bounded by pub.dev's 256 MiB | Decided by the development agent on 2026-12-19 in building package PUB-4-FIX | (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers | — |
 
 </details>

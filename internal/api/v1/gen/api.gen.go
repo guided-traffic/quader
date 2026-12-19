@@ -6960,6 +6960,7 @@ const (
 	RemoteFormatNameNuget       RemoteFormatName = "nuget"
 	RemoteFormatNameOci         RemoteFormatName = "oci"
 	RemoteFormatNameOllama      RemoteFormatName = "ollama"
+	RemoteFormatNamePub         RemoteFormatName = "pub"
 	RemoteFormatNamePypi        RemoteFormatName = "pypi"
 	RemoteFormatNameRpm         RemoteFormatName = "rpm"
 	RemoteFormatNameRubygems    RemoteFormatName = "rubygems"
@@ -6998,6 +6999,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameOci:
 		return true
 	case RemoteFormatNameOllama:
+		return true
+	case RemoteFormatNamePub:
 		return true
 	case RemoteFormatNamePypi:
 		return true
@@ -9929,6 +9932,7 @@ const (
 	UpstreamCatalogueGuideNuget        UpstreamCatalogueGuide = "nuget"
 	UpstreamCatalogueGuideOciImage     UpstreamCatalogueGuide = "ociImage"
 	UpstreamCatalogueGuideOllama       UpstreamCatalogueGuide = "ollama"
+	UpstreamCatalogueGuidePub          UpstreamCatalogueGuide = "pub"
 	UpstreamCatalogueGuidePypi         UpstreamCatalogueGuide = "pypi"
 	UpstreamCatalogueGuideRubygems     UpstreamCatalogueGuide = "rubygems"
 	UpstreamCatalogueGuideTerraform    UpstreamCatalogueGuide = "terraform"
@@ -9964,6 +9968,8 @@ func (e UpstreamCatalogueGuide) Valid() bool {
 	case UpstreamCatalogueGuideOciImage:
 		return true
 	case UpstreamCatalogueGuideOllama:
+		return true
+	case UpstreamCatalogueGuidePub:
 		return true
 	case UpstreamCatalogueGuidePypi:
 		return true

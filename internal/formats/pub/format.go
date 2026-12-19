@@ -12,7 +12,9 @@
 // The leaves names, pubver, pubspec and archive hold the rules of a name, a version and a constraint and the reader of an archive and
 // its pubspec. This package holds the routes (routes.go), the errors in the forms the client prints (errors.go), the listing's renderer
 // (listing.go, version.go), the handlers of a local repository (handlers_local.go, archive_route.go), the publish (publish.go), the commit
-// hook (hooks.go), every list's filter (filter.go) and the data port (store.go) that internal/formatdata/pub implements.
+// hook (hooks.go), every list's filter (filter.go) and the data port (store.go) that internal/formatdata/pub implements. A remote's adapter
+// is remote.go, its listing rewrite.go, its handlers held.go, the record of its fills fill.go and its upstream catalogue catalogue.go
+// (R-PUB-014 to R-PUB-016).
 package pub
 
 import (
@@ -53,12 +55,11 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-PUB-001 for the class local. The facts of the classes remote and virtual (the preset, the
-// probe path and the probe, the periods, the bound of a document, the download unit, the checksum the remote always verifies) join with
-// their adapters: Register refuses a class whose adapter the format does not return. The read routes name no class, so they serve every
-// class the descriptor lists.
+// Descriptor returns the catalog entry of R-PUB-001 for the classes local and remote (remoteFacts). The facts of the class virtual and
+// the remote's preset and probe path join with their packages: Register refuses a class whose adapter the format does not return. The
+// read routes name no class, so they serve every class the descriptor lists.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
@@ -84,6 +85,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		NoCopy: "a copy of a pub version writes its row and runs the publish's checks in the target, which comes with package PUB-5 " +
 			"(formats/pub.md R-PUB-013)",
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-PUB-002.

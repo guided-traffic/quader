@@ -52302,9 +52302,33 @@
         <source>A gem</source>
       </segment>
     </unit>
+    <unit id="upstream.guide.pub.open">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:265</note>
+      </notes>
+      <segment>
+        <source>Open the package on pub.dev.</source>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.pub.copy">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:266</note>
+      </notes>
+      <segment>
+        <source>Copy the name from the page&apos;s heading or from its dart pub add command.</source>
+      </segment>
+    </unit>
+    <unit id="upstream.guide.pub.package">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:268</note>
+      </notes>
+      <segment>
+        <source>A package</source>
+      </segment>
+    </unit>
     <unit id="upstream.site.providers">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:289</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:297</note>
       </notes>
       <segment>
         <source>Search providers on <ph id="0" equiv="host" disp="host"/></source>
@@ -52312,7 +52336,7 @@
     </unit>
     <unit id="upstream.site.modules">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:291</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:299</note>
       </notes>
       <segment>
         <source>Search modules on <ph id="0" equiv="host" disp="host"/></source>
@@ -52320,7 +52344,7 @@
     </unit>
     <unit id="upstream.site.packages">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:293</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:301</note>
       </notes>
       <segment>
         <source>Search on <ph id="0" equiv="host" disp="host"/></source>
@@ -52328,7 +52352,7 @@
     </unit>
     <unit id="pkg.meta.external">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:309,311</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:317,319</note>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:41,43</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:387,389</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:402,404</note>
@@ -52343,7 +52367,7 @@
     </unit>
     <unit id="upstream.guide.shapes">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/name-guide.ts:372,373</note>
+        <note category="location">src/app/features/repositories/upstream/name-guide.ts:380,381</note>
       </notes>
       <segment>
         <source>The lookup takes:</source>
@@ -53572,7 +53596,7 @@
     </unit>
     <unit id="upstream.docs.readme-switch">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:194</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:196</note>
       </notes>
       <segment>
         <source>README of version <ph id="0" equiv="version" disp="this.readmeVersion() ?? &apos;&apos;"/>, switch the version</source>
@@ -53580,7 +53604,7 @@
     </unit>
     <unit id="upstream.docs.dependencies-of">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:201</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:203</note>
       </notes>
       <segment>
         <source>Dependencies of <ph id="0" equiv="version" disp="v"/></source>
@@ -53588,7 +53612,7 @@
     </unit>
     <unit id="pkg.meta.dependencies">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:201</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:203</note>
         <note category="location">src/app/views/packages/package-version-view.html:1007,1008</note>
       </notes>
       <segment>
@@ -53597,7 +53621,7 @@
     </unit>
     <unit id="upstream.docs.readme">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:208</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:210</note>
       </notes>
       <segment>
         <source>README</source>
@@ -53605,7 +53629,7 @@
     </unit>
     <unit id="pkg.dataset-card">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:210</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:212</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:182</note>
       </notes>
       <segment>
@@ -53614,7 +53638,7 @@
     </unit>
     <unit id="pkg.model-card">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:211</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:213</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:182</note>
       </notes>
       <segment>
@@ -53623,7 +53647,7 @@
     </unit>
     <unit id="pkg.readme.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:220</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:222</note>
         <note category="location">src/app/views/packages/package-version-view.ts:685</note>
       </notes>
       <segment>
@@ -53632,7 +53656,7 @@
     </unit>
     <unit id="upstream.docs.no-dataset-card">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:222</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:224</note>
       </notes>
       <segment>
         <source>This dataset has no dataset card to show.</source>
@@ -53640,7 +53664,7 @@
     </unit>
     <unit id="upstream.docs.no-model-card">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:223</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:225</note>
       </notes>
       <segment>
         <source>This model has no model card to show.</source>
@@ -53648,7 +53672,7 @@
     </unit>
     <unit id="upstream.docs.unreachable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:227</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:229</note>
       </notes>
       <segment>
         <source>The upstream keeps this README on <ph id="0" equiv="host" disp="host"/>, a host this repository does not reach; Quader did not ask there.</source>
@@ -53656,7 +53680,7 @@
     </unit>
     <unit id="upstream.docs.limited">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:238</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:240</note>
       </notes>
       <segment>
         <source>The upstream rate-limits this repository until <ph id="0" equiv="time" disp="clockAfter(seconds)"/>; the README is read after that.</source>
@@ -54889,7 +54913,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:384</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:385</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are not analysed for vulnerabilities.</source>
@@ -54897,7 +54921,7 @@
     </unit>
     <unit id="upstream.token.huggingface">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:453</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:456</note>
       </notes>
       <segment>
         <source>Hub access token (optional)</source>
@@ -54905,7 +54929,7 @@
     </unit>
     <unit id="upstream.token.huggingface.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:454</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:457</note>
       </notes>
       <segment>
         <source>For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see.</source>
@@ -54913,7 +54937,7 @@
     </unit>
     <unit id="upstream.state.offline-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:473</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:476</note>
       </notes>
       <segment>
         <source>The upstream is assumed offline until <ph id="0" equiv="time" disp="clockAfter(wait)"/>; Quader retries then.</source>
@@ -54921,7 +54945,7 @@
     </unit>
     <unit id="upstream.state.offline-retry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:474</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:477</note>
       </notes>
       <segment>
         <source>The upstream is busy with a client&apos;s fetch or assumed offline; try again in a moment.</source>
@@ -54929,7 +54953,7 @@
     </unit>
     <unit id="upstream.state.offline-mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:476</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:479</note>
       </notes>
       <segment>
         <source>This repository is in offline mode: it asks its upstream nothing.</source>
@@ -54937,7 +54961,7 @@
     </unit>
     <unit id="upstream.state.budget-wait">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:479</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:482</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in <ph id="0" equiv="seconds" disp="wait"/> s.</source>
@@ -54945,7 +54969,7 @@
     </unit>
     <unit id="upstream.state.budget">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:480</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:483</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in a minute.</source>
@@ -54953,7 +54977,7 @@
     </unit>
     <unit id="upstream.state.too-large-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:483</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:486</note>
       </notes>
       <segment>
         <source>This package&apos;s document is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -54961,7 +54985,7 @@
     </unit>
     <unit id="upstream.state.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:484</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:487</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -54969,7 +54993,7 @@
     </unit>
     <unit id="upstream.state.not-offered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:486</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:489</note>
       </notes>
       <segment>
         <source>The upstream of this repository does not answer this.</source>

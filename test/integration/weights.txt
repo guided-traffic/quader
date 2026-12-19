@@ -78,6 +78,7 @@ postgres 177
 projects 34
 proxy 174
 publocal 5 # not from that run, which predates the package: 4.6 and 5.1 s of two local runs, until weights.sh next reads CI
+pubremote 6 # not from that run, which predates the package: 6.9, 5.9 and 3.9 s of three local runs, until weights.sh next reads CI
 pypilocal 22
 pypiremote 12
 pypivirtual 7

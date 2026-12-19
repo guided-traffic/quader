@@ -38,6 +38,8 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Blobs reads the upstream listing a remote stores (StoredListing); nil reads none.
+	Blobs BlobReader
 }
 
 // Store implements the data port of the format.

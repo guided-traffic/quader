@@ -42818,7 +42818,7 @@ components:
     RemoteFormatName:
       type: string
       description: The formats whose classes contain `remote`. The create form offers these for a remote repository.
-      enum: [ansible, apk, cargo, composer, conda, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pypi, rpm, rubygems, terraform]
+      enum: [ansible, apk, cargo, composer, conda, deb, generic, go, helm, huggingface, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform]
 
     VirtualFormatName:
       type: string
@@ -57475,7 +57475,7 @@ components:
 
         guide:
           type: [string, "null"]
-          enum: [terraform, goModule, maven, gradlePlugin, pypi, ollama, dockerHub, ghcr, gitlab, ociImage, npm, nuget, galaxy, cargo, composer, rubygems, null]
+          enum: [terraform, goModule, maven, gradlePlugin, pypi, ollama, dockerHub, ghcr, gitlab, ociImage, npm, nuget, galaxy, cargo, composer, rubygems, pub, null]
           description: |
             The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
             Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every

@@ -84,8 +84,11 @@ Status: **Partly built** (PUB-4: the format registered with the class `local`, `
 `patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
 facts and the data port, [format.go](../../../internal/formats/pub/format.go), the kit `TestR_PUB_001_Conformance`; the classes `remote`
 and `virtual` with the preset, the probe path, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`
-and `Probes` join with the remote's and the virtual's adapters, as `Register` refuses a class whose adapter the format does not return
-(PUB-6, PUB-7, PUB-9); the clients with their snippets (PUB-10); the capabilities of the list below with their packages).
+and `Probes` join with the remote's and the virtual's adapters, as `Register` refuses a class whose adapter the format does not return;
+PUB-6: the class `remote` with the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified` and `Probes`
+of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class `remote`; the preset and the probe path (PUB-7) and the
+class `virtual` (PUB-9) join with their packages; the clients with their snippets (PUB-10); the capabilities of the list below with their
+packages).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -114,8 +117,8 @@ The format `pub` is registered in `internal/formats/all` ([all.go](../../../inte
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `Yanker`, `Deprecator` (subject `package`),
   `RawDeployer`, `ScreenPublisher`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter
-  `DocumentNamedArtifacts` (the archive's address comes from the listing), `FillInspector`, `Catalogue`, `VersionProber`, `MirrorLister`
-  and `ProbeHinter`.
+  `DocumentNamedArtifacts` (the archive's address comes from the listing), `FillInspector`, `VersionLister` (R-REPO-079), `Catalogue`,
+  `VersionProber`, `MirrorLister` and `ProbeHinter`.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/pub`, `internal/formatdata/pub` and
   the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's one change of the platform is the
   Bastion's sixth error shape (R-PUB-023, PUB-1); the format contract's version does not change.
@@ -491,7 +494,9 @@ Acceptance criteria:
 ### R-PUB-014 · A remote reads its upstream's listings and archives
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Not built** (package PUB-6).
+Status: **Built** (PUB-6: the adapter of [remote.go](../../../internal/formats/pub/remote.go), the answers of
+[held.go](../../../internal/formats/pub/held.go), the reading of a listing in [rewrite.go](../../../internal/formats/pub/rewrite.go);
+unit `TestR_PUB_014_*`, the kit with the class `remote`, integration `pubremote` against [test/pubstub](../../../test/pubstub/stub.go)).
 
 A remote repository's upstream URL is a hosted URL, `https://pub.dev/` by default (R-PUB-017). It reads:
 
@@ -507,6 +512,10 @@ A remote repository's upstream URL is a hosted URL, `https://pub.dev/` by defaul
   entry (checked when the archive is fetched,
   [Q-REPO-99](../repositories-and-proxy.md#q-repo-99--the-gone-package-gate-and-the-url-map)): pub.dev's archives are on its own origin [V-live]; an upstream that keeps them
   elsewhere needs the host in **Extra hosts** (H-4326).
+- **The listing is read before it is stored** (`PrepareFill`): JSON of the package asked with a list `versions`, at most 16 MiB
+  (`MaxDocumentBytes`), else `502 upstream_error` and the listing stored before stays. A version's object Quader cannot read is left out,
+  and its archive with it: a version pub does not read, an `archive_url` that is not an absolute `http` or `https` address, an
+  `archive_sha256` that is not 64 hexadecimal digits, a pubspec that is not an object or is larger than 1 MiB, a version named twice.
 - **The deprecated per-version document** is answered from the stored listing, never asked of the upstream.
 - **Absence.** An unknown package's listing is `404` (pub.dev's is `application/xml` from its store [V-live]); the negative period
   applies.
@@ -521,7 +530,11 @@ Acceptance criteria:
 ### R-PUB-015 · Remote: the served listing, periods, absences and held versions
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Not built** (package PUB-6).
+Status: **Built** (PUB-6: `rewriteListing` of [rewrite.go](../../../internal/formats/pub/rewrite.go), the held versions of
+[held.go](../../../internal/formats/pub/held.go), the mirrored rows of [fill.go](../../../internal/formats/pub/fill.go) and
+[formatdata/pub/remote.go](../../../internal/formatdata/pub/remote.go), the periods of [remote.go](../../../internal/formats/pub/remote.go);
+unit `TestR_PUB_015_*`, integration `pubremote`). Quader's own `advisoriesUpdated` comes with the advisories (R-PUB-020, PUB-8); until
+then the served listing has none.
 
 The stored listing is served rewritten (Q-PUB-20):
 
@@ -530,12 +543,18 @@ The stored listing is served rewritten (Q-PUB-20):
 - **Rewritten**: `archive_url` to the remote's own address (R-PUB-002); `latest` computed by R-PUB-003 over what is served;
   `advisoriesUpdated` replaced by Quader's own (R-PUB-020), the upstream's dropped. Every other member is left out.
 - **Held versions** (Q-REPO-494): a version the remote holds that the stored listing no longer names is appended from the remote's own
-  row, its `archive_sha256` the stored archive's; R-REPO-079's mark says the upstream no longer offers it.
+  row, its `archive_sha256` the stored archive's; R-REPO-079's mark says the upstream no longer offers it. A remote's archive fill writes
+  the version's row as a publish does, with the `published` its listing names; each fill of a listing mirrors the upstream's retraction
+  of every version the remote holds and the package's discontinuation into the rows (Q-PUB-43), so a held version keeps what its
+  upstream last said of it, and a package the upstream deleted keeps its discontinuation.
+- **What the caller reads**: every version, the upstream's and the held, passes the repository's delivery rules and the caller's read
+  (`readable`, as a local's listing); a package of which the caller reads no version is `404`.
 - **A version without `archive_sha256`** in the upstream's listing (the field is optional in the repository specification [V-doc]) is served
   without it until its archive is stored, then with the stored archive's SHA-256.
 - **Periods** (Q-PUB-18): a listing 120 s, pub.dev's own `max-age` [V-live], refreshed with `If-None-Match` against the upstream's `ETag`
   [V-live]; absences 600 s; an archive is immutable.
-- The served listing has its own `ETag` (the stored listing's and the held rows'), so the client's revalidation is a `304`.
+- The served listing has its own `ETag`, the SHA-256 of the bytes served as a local's (Q-PUB-40), so the client's revalidation is a
+  `304`.
 
 Acceptance criteria:
 
@@ -546,12 +565,18 @@ Acceptance criteria:
 ### R-PUB-016 · Remote: every archive is checked against its `archive_sha256`
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Not built** (package PUB-6).
+Status: **Built** (PUB-6: `BeforeArtifact` of [remote.go](../../../internal/formats/pub/remote.go), `InspectFill` and `commitFill` of
+[fill.go](../../../internal/formats/pub/fill.go); unit `TestR_PUB_016_*`, integration `pubremote`).
 
 The remote announces the listing's `archive_sha256` in `BeforeArtifact` and the engine checks every archive it fills against it,
-`ChecksumAlwaysVerified` (Q-PUB-19): a mismatch answers `502` and stores nothing, as the client itself would refuse it [V-run]. An
-archive whose listing names no SHA-256 is filled unchecked and marked so in its details. Quader's own listing always names the SHA-256
-of what it stored.
+`ChecksumAlwaysVerified` (Q-PUB-19): a mismatch answers `502 upstream_integrity_mismatch` and stores nothing, as the client itself would
+refuse it [V-run]; the policies `ignore` and `pass-through` are refused. An archive whose listing names no SHA-256 is filled unchecked and
+carries the property `pub.unchecked`; one the engine held to the listing carries none. Quader's own listing always names the SHA-256 of
+what it stored.
+
+- **The archive is read as a publish reads it** (R-PUB-004) after the check: an archive whose pubspec names another package or version
+  than its path is `502 upstream_package_mismatch` and is not stored; one Quader does not read, past a bound or a rule of R-PUB-004, is
+  stored as it came without a version's row (Q-PUB-41, H-4327).
 
 Acceptance criteria:
 
@@ -560,7 +585,10 @@ Acceptance criteria:
 ### R-PUB-017 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Not built** (package PUB-7).
+Status: **Partly built** (PUB-6: the probe, a `HEAD` of a remote's archive, unit `TestR_REPO_065_WhatAProbeOfPubIs`; the catalogue's
+lookup by exact name and `VersionProbe` over the listing, with no search and the guide `pub` until the search lands (Q-PUB-42),
+[catalogue.go](../../../internal/formats/pub/catalogue.go); the preset, the connection test, the search, the shadowing check and the
+mirror with PUB-7).
 
 - **The preset** `pub-dev`: "pub.dev", `https://pub.dev/`, no `extraHosts`, no terms (Q-PUB-21; R-REPO-062's row). The repository
   of the project `upstream` keyed `pub-dev` (R-REPO-066).
@@ -834,7 +862,8 @@ Made in this change: the preset's row in R-REPO-062's table ([repositories-and-p
 ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that
 build the format (the plan's checklist): R-BAS-095's shape table and the interface version, the error shapes of R-BAS-058 (PUB-1, with
 its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-REPO-016's formats, R-STOR-071's row (PUB-4); R-MAL-016's row,
-R-SIG-044's row (PUB-5); R-REPO-079's row (PUB-6); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (PUB-7);
+R-SIG-044's row (PUB-5); R-REPO-079's row, R-REPO-065's probe row, R-OPS-049's row, the guide `pub` and the lookup's row of R-CUR-029
+([remote-curation.md](../remote-curation.md)) (PUB-6, made); R-REPO-066's preset repository (PUB-7);
 R-VULN-003's ecosystems as built and its acceptance list, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010,
 R-EP-018's formats and the runtimes table of api-and-ui.md (PUB-8).
 
@@ -855,7 +884,9 @@ R-EP-018's formats and the runtimes table of api-and-ui.md (PUB-8).
   out (R-PUB-018, R-REPO-023), and the first publish of a name a remote serves is a `manage` holder's decision (R-REPO-048). `publish_to`
   in the guide keeps an internal package from being published to pub.dev; internal names get no public advisories (R-PUB-020).
 - **What a remote stores is what its listing names.** Every archive is held to the listing's `archive_sha256`, whatever the policy
-  (R-PUB-016), and served through Quader, never by the upstream's own URL (R-PUB-002).
+  (R-PUB-016), and served through Quader, never by the upstream's own URL (R-PUB-002). An archive whose listing names no SHA-256 is
+  stored as its upstream served it and carries `pub.unchecked`; it is fetched only from the address the listing names, on the upstream's
+  origin or an `extraHosts` entry.
 - **A version never changes** once published (R-PUB-010): every `pubspec.lock` `sha256` stays true, and a deleted version cannot come back
   with other bytes for 90 days.
 - **Credentials.** `401` is answered only to a missing or refused credential, since the client deletes a token on `401` (R-PUB-005). The
@@ -1459,6 +1490,55 @@ the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
 
 **Choice:** (a). **Applied in the spec:** R-PUB-004.
 
+### Q-PUB-41 · A remote's archive Quader does not read is stored as it came, without a version's row
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-6.
+
+Context: a remote reads every archive it fills as a publish reads it (R-PUB-004), within bounds and rules made for uploads Quader has not
+seen before. An archive the upstream serves, every client installs and the listing's `archive_sha256` held may still break one of them: a
+pubspec past a bound, an entry the reader refuses. RubyGems stores such a `.gem` as it came (formats/rubygems.md Q-GEMS-42).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Stored as it came, without a version's row; a pubspec that names another package or version than the path stays `502` (chosen) | A version the upstream serves and every client installs is installable through Quader; the checksum held it | No row: the version is not held when the upstream drops it, and an unchecked one carries no mark (H-4327) |
+| (b) `502`, nothing stored | Everything a remote stores has a row | A version of a public package fails through Quader for a rule of Quader's publish |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-016.
+
+### Q-PUB-42 · A remote's catalogue looks a package up by its name now and names the guide `pub`
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-6.
+
+Context: `Register` takes the class `remote` only with a catalogue, the lookup by exact name at least, and kit check 22 holds a catalogue
+without a search to a guide of the closed list `discover.NameGuides` ([catalogue.go](../../../internal/mirror/discover/catalogue.go) [V]).
+The search through `api/search` is PUB-7's, with the connection test and the mirror (Q-PUB-23); Cargo and Composer took the same step
+(formats/cargo.md Q-CARGO-48, formats/composer.md Q-COMPOSER-37).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The lookup by exact name and `VersionProbe` over the listing now, search `none` with a new guide `pub`; the search with PUB-7 (chosen) | A remote can be curated from its first package; the guide says where pub.dev shows a package's name | A value added to the frozen contract ([ADR-793](../../decisions.md#adr-793--the-name-guides-gain-pub)) and the screen's words for it |
+| (b) The search now | The whole catalogue at once | The search's hint and an upstream without `api/search` belong with the connection test of PUB-7 |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-017; [remote-curation.md](../remote-curation.md) R-CUR-029.
+
+### Q-PUB-43 · A listing's fill mirrors the upstream's retraction and discontinuation into the remote's rows
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-6.
+
+Context: a held version is served from the remote's row (R-PUB-015, Q-REPO-494), with the retraction the row holds. An upstream retracts
+a version after the remote stored it, and may drop it later; a retracted version is one new resolutions avoid and lockfiles keep
+[V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each fill of a listing, and each archive's fill from the stored listing, writes the retraction of every version the listing names and the package's discontinuation into the rows the remote holds (chosen) | A held version keeps what its upstream last said: a retracted one stays avoided; the rows say what the served listing says | A write in the fill's transaction when the listing changed a version's or the package's state |
+| (b) The rows keep what the archive's fill saw | No write on a refresh | A version retracted after the fill and then dropped is served as not retracted, and new resolutions pick it |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-015.
+
 ## What this does not cover
 
 ### H-4320 · An upstream without the package `meta` fails the connection test
@@ -1505,6 +1585,14 @@ developers can reach Quader and nothing else. A generic remote of Flutter's stor
 ### H-4326 · An upstream whose archives live on another host needs that host added
 
 Component: the remote (R-PUB-014). Subject: a remote of an upstream that names archive URLs outside its own origin (object storage, a
-CDN). Dormant until PUB-6 lands. Such an archive is not fetched until the host is an `extraHosts` entry; the connection test's stage Format
+CDN). Live since PUB-6. Such an archive is not fetched until the host is an `extraHosts` entry; the connection test's stage Format
 names the host (R-PUB-017). What makes it real: a private pub server that redirects archives to its bucket. pub.dev keeps its archives on
 its own origin [V-live].
+
+### H-4327 · A remote's archive Quader does not read has no row
+
+Component: the remote (R-PUB-016, Q-PUB-41). Subject: an archive the upstream serves that breaks a bound or a rule of R-PUB-004, on any
+remote. Live since PUB-6. Such an archive is stored as it came, without a version's row and without the format's properties: when the
+upstream's listing stops naming the version, the served listing leaves it out and R-REPO-079 marks nothing; one whose listing named no
+SHA-256 carries no `pub.unchecked`; the screens list no version of it. What makes it real: a package on pub.dev whose pubspec is larger
+than the reader's bound or uses YAML the reader refuses. While the upstream lists the version it is served as every other.

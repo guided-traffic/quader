@@ -5328,6 +5328,7 @@ Information gelangt."
 | Cargo | a crate's index file, every version of its spelling it lists (a line Quader cannot read lists none) | an index file the remote had stored: the crate; one it never stored: the crate only for a name without `-` and `_`, since Cargo asks the other spellings ([formats/cargo.md](formats/cargo.md) Q-CARGO-46) |
 | Composer | a package's document of its tagged or of its dev versions, every version of that stability it serves (an entry Quader cannot read or leaves out lists none) | a tagged versions' document the remote had stored: the package; any other none, since a remote that never stored the document holds no version it named ([formats/composer.md](formats/composer.md) R-COMPOSER-017) |
 | RubyGems | a gem's info file, every version it lists (a line Quader cannot read lists none) | a gem's info file: the gem ([formats/rubygems.md](formats/rubygems.md) R-GEMS-016) |
+| pub | a package's listing, every version it names (an object Quader cannot read names none) | the listing: the package ([formats/pub.md](formats/pub.md) R-PUB-015) |
 
 A 404 or 410 of a document the cache held, which the upstream answered for before, is asked of the format's `StoredDeletion` where it
 has one ([Q-REPO-661](#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart)): Cargo's names a crate in every spelling there,
@@ -5455,6 +5456,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Cargo | `HEAD` of a `.crate` | the `.crate` ([formats/cargo.md](formats/cargo.md) R-CARGO-018) | `cargo build` reads the index files, which name every version, and fetches the `.crate` itself: an index file is no probe |
 | Composer | `HEAD` of an archive | the archive ([formats/composer.md](formats/composer.md) R-COMPOSER-018) | `composer install` reads a package's two documents, which name every version, and fetches the archive itself: a document is no probe |
 | RPM | `HEAD` of a package file | the package file ([formats/rpm.md](formats/rpm.md) R-RPM-015) | dnf, yum and zypper read the metadata of whole roots and fetch the files themselves; a `HEAD` of `repomd.xml` is none |
+| pub | `HEAD` of an archive | the archive ([formats/pub.md](formats/pub.md) R-PUB-017) | `dart pub get` reads a package's listing, which names every version, and fetches the archive itself: a listing is no probe |
 | RubyGems | `HEAD` of a `.gem` (*file*) | the `.gem` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-018) | `gem` and Bundler read `info/<name>`, which names every version, and fetch the `.gem` themselves: a document and a `.rz` are no probe |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the

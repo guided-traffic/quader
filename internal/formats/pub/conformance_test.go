@@ -16,8 +16,8 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-PUB-001, R-PUB-002): a publish goes through the upload into the in-memory
-// twin of the data port and is read back through the listing, the version's document, the finalize and the download. The checks of the
-// remote and the virtual class are skipped until their packages join.
+// twin of the data port and is read back through the listing, the version's document, the finalize and the download; the remote class's
+// fixtures are remoteConformance's (R-PUB-014 to R-PUB-016). The checks of the virtual class are skipped until its package joins.
 func conformance() formattest.Fixture {
 	core := pubtest.Spec{Name: "acme_core", Version: "1.2.3+4"}
 	coreDev := pubtest.Spec{Name: "acme_core", Version: "2.0.0-dev.1"}
@@ -37,7 +37,7 @@ func conformance() formattest.Fixture {
 	}
 	held := seed(published(core), published(coreDev))
 	versions := []string{"0.1.0", "1.0.0-dev.1", "1.0.0", "1.0.0+1", "1.0.1", "2.0.0-beta", "2.0.0"}
-	return formattest.Fixture{
+	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
 			"api", "api/packages", "api/packages/Bad-Name", "api/packages/new", "api/packages/1abc", "api/packages/http/score",
@@ -108,16 +108,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-PUB-015 (package PUB-6)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-PUB-018 (package PUB-9)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a package's README is a text of its archive (formats/pub.md R-PUB-001)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of pub are R-PUB-025's (package PUB-10)",
+			formattest.CheckMerge: "no virtual class yet: the virtual class joins with R-PUB-018 (package PUB-9)",
+			formattest.CheckWiki:  "no wiki content: a package's README is a text of its archive (formats/pub.md R-PUB-001)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of pub are R-PUB-025's (package PUB-10)",
 		},
 	}
+	remoteConformance(&fx)
+	return fx
 }
 
 // inspectArchive are the crafted archives of check 6 (R-PUB-004): each is refused with a client error within the deadline.

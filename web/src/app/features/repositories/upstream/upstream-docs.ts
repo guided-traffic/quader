@@ -94,6 +94,7 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
       case 'composer':
       case 'rpm':
       case 'rubygems':
+      case 'pub':
         return null;
       default:
         unnamedFormat(f);
@@ -128,6 +129,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   composer: 'none',
   rpm: 'none',
   rubygems: 'none',
+  pub: 'none',
 };
 
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */

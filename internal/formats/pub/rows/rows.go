@@ -82,3 +82,12 @@ type Published struct {
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
 }
+
+// Listed is what an upstream's listing says of a package a remote stores (formats/pub.md R-PUB-015): the package's discontinuation and
+// the versions it names, with those it marks retracted, which the remote mirrors into the rows of the versions it holds.
+type Listed struct {
+	Discontinued bool
+	ReplacedBy   string
+	Versions     []string
+	Retracted    []string
+}

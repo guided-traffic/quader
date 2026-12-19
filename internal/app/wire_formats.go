@@ -611,8 +611,9 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 	if err != nil {
 		return nil, fmt.Errorf("formats: rubygems data port: %w", err)
 	}
-	// A publish is recorded as package.published in its transaction (formats/pub.md R-PUB-009).
-	pub, err := pubdata.New(pubdata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	// A publish is recorded as package.published in its transaction (formats/pub.md R-PUB-009); a remote's archive fill reads the
+	// listing it stores (R-PUB-015).
+	pub, err := pubdata.New(pubdata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor, Blobs: pubBlobs(blobs)})
 	if err != nil {
 		return nil, fmt.Errorf("formats: pub data port: %w", err)
 	}

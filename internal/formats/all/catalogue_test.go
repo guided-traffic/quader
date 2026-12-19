@@ -57,7 +57,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name over the gem's info file and the search through the source's search API; a gem name has no levels
 		// (formats/rubygems.md R-GEMS-018).
 		"rubygems": {search: "search", built: true},
-		"pub":      nil, // no class remote yet (formats/pub.md R-PUB-017, package PUB-7)
+		// A lookup by exact name over the package's listing; the search through the upstream's api comes with the remote's presets, and a
+		// package name has no levels (formats/pub.md R-PUB-017).
+		"pub": {built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -137,6 +139,7 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 		"rubygems": {
 			"1.0.0": "1.0.0", " 2.0 ": "2.0", "7.1.0.beta1": "7.1.0.beta1", "1.0.0-rc1": "1.0.0.pre.rc1", "v1.0": "", "~> 1.0": "", "1..0": "", "": "",
 		},
+		"pub": {"1.2.0": "1.2.0", " 2.0.0-dev.1 ": "2.0.0-dev.1", "1.0.0+1": "1.0.0+1", "v1.0.0": "", "1.0": "", "^1.0.0": "", "any": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

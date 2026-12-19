@@ -1,9 +1,10 @@
 # The pub format
 
-Status: the Bastion's error shape `pub` (package PUB-1 of [pub-plan.md](../projektplan/plans/pub-plan.md)), the leaves (PUB-2, PUB-3) and
-the format with its class `local` (PUB-4) are built: the listing, the archives, the errors, the credentials and the three requests of
-`dart pub publish`. The deploy by path, retraction, discontinuation, delete, restore and copy, the remote, the virtual, the advisories and
-view data, the screens and the e2e set come with PUB-5 to PUB-11. The requirements are in
+Status: the Bastion's error shape `pub` (package PUB-1 of [pub-plan.md](../projektplan/plans/pub-plan.md)), the leaves (PUB-2, PUB-3),
+the format with its class `local` (PUB-4) and the class `remote` (PUB-6) are built: the listing, the archives, the errors, the
+credentials and the three requests of `dart pub publish`; a remote's listings and archives, the probe and the catalogue's lookup. The
+deploy by path, retraction, discontinuation, delete, restore and copy, the remote's preset, connection test, search and mirror, the
+virtual, the advisories and view data, the screens and the e2e set come with PUB-5 and PUB-7 to PUB-11. The requirements are in
 [spec/formats/pub.md](../spec/formats/pub.md).
 
 ## The local class
@@ -61,13 +62,47 @@ A listing joins two sources: the platform's live versions of the name, which `re
 while the platform no longer holds its archive (removed by a path, before PUB-5's delete writes the tombstone) is left out of the listing
 and counts as a tombstone of unknown age at the next publish.
 
+## The remote class
+
+```mermaid
+flowchart LR
+  l["GET api/packages/&lt;n&gt;"] --> hl["held.go handleRemoteListing<br/>read, rules, exposure"]
+  hl -- "Metadata, 120 s, absence 600 s" --> eng["remote engine"]
+  eng -- "GET, Accept vnd.pub.v2+json" --> up[("upstream")]
+  eng --> pf["remote.go PrepareFill<br/>rewrite.go readUpstreamListing,<br/>the URL map from archive_url"]
+  pf --> of["OnFill: retraction and<br/>discontinuation into the rows"]
+  hl --> rw["rewrite.go rewriteListing<br/>+ held rows, readable"] --> render["listing.go renderListing, writeDoc"]
+  a["GET packages/&lt;n&gt;/versions/&lt;v&gt;.tar.gz"] --> ha["held.go handleRemoteArchive"]
+  ha -- "Artifact" --> eng
+  eng -- "BeforeArtifact: archive_sha256" --> ba["remote.go"]
+  eng -- "the archive_url of the URL map" --> up
+  eng --> fi["fill.go InspectFill: archive.Read,<br/>the path its pubspec's"] --> cf["fill.go commitFill (OnCommit)<br/>version, properties, row"]
+  cf --> rows[("pub_packages<br/>pub_versions")]
+  rows --> rw
+```
+
+| File | Responsibility |
+|---|---|
+| [remote.go](../../internal/formats/pub/remote.go) | The remote's facts of the descriptor (120 s and 600 s, 16 MiB, `ChecksumAlwaysVerified`, the probe, the catalogue's declaration, `VersionCanon`, `DownloadUnitVersion`); the adapter: `UpstreamRequest` with the API's `Accept`, `PrepareFill` (the listing read, the URL map of each `archive_url`), `OnFill` (the upstream's retraction and discontinuation mirrored, Q-PUB-43), `Rewrite`, `BeforeArtifact` (the stored SHA-256 or the listing's), `NamingDocument`, `ListedVersions` and `DeletedVersions` (R-REPO-079) |
+| [rewrite.go](../../internal/formats/pub/rewrite.go) | `readUpstreamListing`: the listing of the package asked, each version's object Quader cannot read left out; `rewriteListing`: the kept members, `archive_url` on Quader, the stored archives' SHA-256, the held versions appended, the upstream's `advisoriesUpdated` dropped |
+| [held.go](../../internal/formats/pub/held.go) | `byClass` routes the listing, a version's document and the archive to a remote's handlers; the remote's listing for the caller (the stored listing through the engine, the held rows, `readable`), a version's document cut from it, the archive through the engine with a `HEAD` a probe |
+| [fill.go](../../internal/formats/pub/fill.go) | `InspectFill`: the archive read as a publish reads it, a pubspec of another path `502`, one Quader does not read stored without a row (Q-PUB-41); `commitFill`: the version, the properties (`pub.unchecked` where nothing held the archive to a SHA-256), the row with the time and retraction of the stored listing |
+| [catalogue.go](../../internal/formats/pub/catalogue.go) | The lookup by exact name and `VersionProbe` over the listing, no search, the guide `pub` (Q-PUB-42) |
+| [formatdata/pub/remote.go](../../internal/formatdata/pub/remote.go) | `StoredListing` (the stored listing read through the blob store), `MirrorListing` over [pub_remote.sql](../../internal/meta/postgres/queries/pub_remote.sql), `PurgeRemoteCaches` for the restore's purger `pub-remote` ([fixup/pub.go](../../internal/backup/fixup/pub.go)) |
+
+A remote writes its rows into the local's tables: `pub_versions` holds a remote's version once its archive is stored, so the held
+versions, the screens and the cleanup rules read a remote's archives as a local's; no migration was needed.
+
 ## Tests
 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
 | Unit, the leaves | `TestR_PUB_003_*`, `TestR_PUB_004_*` in `names`, `pubver`, `pubspec`, `archive` | under 2 | archives of about a kilobyte in `testdata` |
 | Unit and kit, the format | [internal/formats/pub](../../internal/formats/pub): the kit (`TestR_PUB_001_Conformance`) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/pub/mem_test.go)); the errors and the `406` ([errors_test.go](../../internal/formats/pub/errors_test.go)); the listing byte for byte, `latest`, `304`, a hidden version, a version's document ([listing_test.go](../../internal/formats/pub/listing_test.go)); a version once and the name's spelling ([publish_test.go](../../internal/formats/pub/publish_test.go)) | under 1, most of it the kit | `pubtest` archives of about a kilobyte |
+| Unit and kit, the remote | the kit with the class `remote` over [remote_conformance_test.go](../../internal/formats/pub/remote_conformance_test.go); the upstream request, the listing read before it is stored, the rewrite with held versions, the gate's SHA-256 and the unchecked mark ([remote_test.go](../../internal/formats/pub/remote_test.go)); the probe ([probe_test.go](../../internal/formats/pub/probe_test.go)) | under 0.1: the kit's remote checks about 0.04, each unit test a few milliseconds | `pubtest` archives of about a kilobyte |
+| Integration, the remote | [test/integration/pubremote](../../test/integration/pubremote) against the counting stub [test/pubstub](../../test/pubstub/stub.go): a listing asked once with the API's `Accept`, an archive once from the stub's second host, a version the listing does not name, a mismatch and a foreign host storing nothing, an unchecked archive marked, an absence remembered, a `304` refresh, a version retracted and dropped held, the purge | about 4 to 7 for the area | archives of about a kilobyte, listings below 2 KB |
 | Integration | [test/integration/publocal](../../test/integration/publocal): the routes and the paths that are none, `dart pub publish`'s three requests, the listing byte for byte with a retraction and a discontinuation and `304`, a version's document, the archive with a range, its digest and a signed link, the errors with the challenge and the `406`, a personal, a service-account and a CI token, an anonymous read of a public repository | about 5 for the area, of which about 4 the cases | archives of about a kilobyte |
 
-Run the integration area with `make integration-run ARGS="./test/integration/publocal/"`. The format has no e2e leg yet (R-PUB-027,
+Run the integration areas with `make integration-run ARGS="./test/integration/publocal/"` and `make integration-run
+ARGS="./test/integration/pubremote/"`. The format has no e2e leg yet (R-PUB-027,
 PUB-11): a change of its files runs npm's reference leg as shared code and renders its screens, of which it has none yet.

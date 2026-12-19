@@ -377,6 +377,7 @@ export function notCoveredText(format: string): string {
     case 'composer':
     case 'rpm':
     case 'rubygems':
+    case 'pub':
       break;
     default:
       unnamedFormat(f);
@@ -405,6 +406,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   composer: 'symfony/*',
   rpm: 'python3-*',
   rubygems: 'rails*',
+  pub: 'flutter_*',
 };
 
 export function sectionExample(format: string): string {
@@ -442,6 +444,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   composer: false,
   rpm: false,
   rubygems: false,
+  pub: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

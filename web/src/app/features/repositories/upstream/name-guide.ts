@@ -259,6 +259,14 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
         ],
         shapes: [{ shape: $localize`:@@upstream.guide.rubygems.gem:A gem`, example: 'rails' }],
       };
+    case 'pub':
+      return {
+        steps: [
+          $localize`:@@upstream.guide.pub.open:Open the package on pub.dev.`,
+          $localize`:@@upstream.guide.pub.copy:Copy the name from the page's heading or from its dart pub add command.`,
+        ],
+        shapes: [{ shape: $localize`:@@upstream.guide.pub.package:A package`, example: 'http' }],
+      };
   }
 }
 

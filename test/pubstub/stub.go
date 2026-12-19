@@ -1,0 +1,293 @@
+// Package pubstub is a counting test upstream of a hosted pub repository (formats/pub.md R-PUB-014 to R-PUB-016): a repository host
+// that answers each package's listing of version 2 of the repository specification as pub.dev does, with an ETag, max-age=120 and a 304
+// to a conditional request, and a second host that serves the archives the listings name, as a pub server that keeps its archives in
+// object storage does. Every request is counted by host, path and authorization scheme (test/stubkit), and the Accept of every listing's
+// request is kept, so a test asserts what the remote asked. It runs on TLS in the test process of the integration area pubremote, where
+// a client reaches its hosts through DialOverride.
+//
+//	GET https://repo.pub.localhost/<reg>/api/packages/<name>          ─▶ the listing, an ETag, max-age=120, 304 on If-None-Match;
+//	                                                                     404 application/xml for an unknown package, as pub.dev's store
+//	GET https://archives.pub.localhost/<reg>/archives/<name>-<v>.tar.gz ─▶ the archive; Tampered: its last byte flipped
+//
+// A version's archive_sha256 is the SHA-256 of its archive, unless NoSHA leaves it out (the member is optional in the specification).
+// ForeignHost is a host a remote names in no extraHosts.
+package pubstub
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+// The stub's host names: the repository's, the archives' and a host no remote reaches.
+const (
+	RepoHost    = "repo.pub.localhost"
+	ArchiveHost = "archives.pub.localhost"
+	ForeignHost = "foreign.pub.localhost"
+)
+
+// LoopbackHosts are the names a certificate of the stub needs, and the loopback address.
+func LoopbackHosts() []string { return []string{RepoHost, ArchiveHost, ForeignHost, "127.0.0.1"} }
+
+// Kinds of the counted requests.
+const (
+	KindListing = "listing"
+	KindArchive = "archive"
+)
+
+// MediaAPI is the media type of version 2 of the repository specification, the listing's Content-Type and the Accept a client sends.
+const MediaAPI = "application/vnd.pub.v2+json"
+
+// AdvisoriesUpdated is the time every listing of the stub names as its advisories' time; a remote serves its own in its place.
+const AdvisoriesUpdated = "2026-12-01T10:00:00.000Z"
+
+// Version is one version of a package with its archive.
+type Version struct {
+	Version string
+	Body    []byte
+	// Pubspec is the pubspec as JSON; empty is one of the package's name, the version and a Dart SDK constraint.
+	Pubspec json.RawMessage
+	// Retracted marks the version retracted; NoSHA leaves archive_sha256 out; Tampered serves bytes that differ from Body in their last
+	// byte.
+	Retracted, NoSHA, Tampered bool
+	// Host, when set, is the host of the version's archive_url in place of ArchiveHost.
+	Host string
+}
+
+// Package is a package of a registry: its versions, the oldest first as pub.dev lists them, and its discontinuation.
+type Package struct {
+	Name         string
+	Versions     []Version
+	Discontinued bool
+	ReplacedBy   string
+}
+
+// Server is the stub. Its zero value is not usable; call [New].
+type Server struct {
+	mu      sync.Mutex
+	regs    map[string]map[string]Package
+	port    string
+	counts  stubkit.Counter
+	accepts []string
+}
+
+// New creates a stub without registries.
+func New() *Server { return &Server{regs: map[string]map[string]Package{}} }
+
+// SetPackage sets a package of a registry; DropPackage removes it, whose listing then answers 404.
+func (s *Server) SetPackage(reg string, p Package) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.regs[reg] == nil {
+		s.regs[reg] = map[string]Package{}
+	}
+	p.Versions = slices.Clone(p.Versions)
+	s.regs[reg][p.Name] = p
+}
+
+// DropPackage removes a package of a registry.
+func (s *Server) DropPackage(reg, name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.regs[reg], name)
+}
+
+// Counts is a snapshot of the counted requests.
+func (s *Server) Counts() stubkit.Counts { return s.counts.Snapshot() }
+
+// Reset zeroes the counted requests and the kept Accept headers.
+func (s *Server) Reset() {
+	s.counts.Reset()
+	s.mu.Lock()
+	s.accepts = nil
+	s.mu.Unlock()
+}
+
+// Accepts are the Accept headers of the listings' requests, in their order.
+func (s *Server) Accepts() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.accepts)
+}
+
+// Running is a stub listening on a TLS socket.
+type Running struct {
+	// Addr is the listener's address.
+	Addr string
+	srv  *http.Server
+	port string
+}
+
+// Start listens on addr with the TLS configuration.
+func (s *Server) Start(addr string, cfg *tls.Config) (*Running, error) {
+	if cfg == nil || len(cfg.Certificates) == 0 {
+		return nil, errors.New("pubstub: a TLS certificate is required")
+	}
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	s.mu.Lock()
+	s.port = port
+	s.mu.Unlock()
+	srv := &http.Server{Handler: s, TLSConfig: cfg.Clone(), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = srv.ServeTLS(ln, "", "") }()
+	return &Running{Addr: ln.Addr().String(), srv: srv, port: port}, nil
+}
+
+// URL is a registry's hosted URL: "https://repo.pub.localhost:<port>/<reg>/".
+func (r *Running) URL(reg string) string { return "https://" + r.HostPort(RepoHost) + "/" + reg + "/" }
+
+// DialOverride maps each of the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
+func (r *Running) DialOverride() map[string]string {
+	out := map[string]string{}
+	for _, h := range []string{RepoHost, ArchiveHost, ForeignHost} {
+		out[r.HostPort(h)] = r.Addr
+	}
+	return out
+}
+
+// HostPort is a host of the stub with the listener's port, as a remote's extraHosts names it.
+func (r *Running) HostPort(host string) string { return net.JoinHostPort(host, r.port) }
+
+// Close stops the listener.
+func (r *Running) Close() error { return r.srv.Close() }
+
+// ArchivePath is the path of a version's archive on the archive host, below the registry.
+func ArchivePath(reg, name, version string) string {
+	return "/" + reg + "/archives/" + name + "-" + version + ".tar.gz"
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	host := stubkit.HostName(r.Host)
+	reg, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	kind := "other"
+	switch {
+	case strings.HasPrefix(rest, "api/packages/") && host == RepoHost:
+		kind = KindListing
+	case strings.HasPrefix(rest, "archives/") && strings.HasSuffix(rest, ".tar.gz"):
+		kind = KindArchive
+	}
+	w, done := s.counts.Record(w, r, kind)
+	defer done()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	pkgs, ok := s.regs[reg]
+	switch {
+	case kind == KindListing:
+		s.accepts = append(s.accepts, r.Header.Get("Accept"))
+		s.listing(w, r, reg, pkgs, strings.TrimPrefix(rest, "api/packages/"))
+	case kind == KindArchive && ok:
+		s.archive(w, r, pkgs, strings.TrimSuffix(strings.TrimPrefix(rest, "archives/"), ".tar.gz"))
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// listing answers a package's listing as pub.dev does: the versions with their archives' addresses and SHA-256, latest, the advisories'
+// time; an unknown package is the store's XML 404.
+func (s *Server) listing(w http.ResponseWriter, r *http.Request, reg string, pkgs map[string]Package, name string) {
+	p, ok := pkgs[name]
+	if !ok {
+		w.Header().Set("Content-Type", "application/xml")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`<?xml version='1.0' encoding='UTF-8'?><Error><Code>NoSuchKey</Code></Error>`))
+		return
+	}
+	var versions []map[string]any
+	var latest map[string]any
+	for _, v := range p.Versions {
+		e := s.entry(reg, p.Name, v)
+		versions = append(versions, e)
+		if !v.Retracted {
+			latest = e
+		}
+	}
+	doc := map[string]any{"name": p.Name, "advisoriesUpdated": AdvisoriesUpdated, "versions": versions}
+	if latest != nil {
+		doc["latest"] = latest
+	}
+	if p.Discontinued {
+		doc["isDiscontinued"] = true
+		if p.ReplacedBy != "" {
+			doc["replacedBy"] = p.ReplacedBy
+		}
+	}
+	b, _ := json.Marshal(doc)
+	sum := sha256.Sum256(b)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "public, max-age=120")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	write(w, MediaAPI, b)
+}
+
+// entry is a version's object of a listing.
+func (s *Server) entry(reg, name string, v Version) map[string]any {
+	host := ArchiveHost
+	if v.Host != "" {
+		host = v.Host
+	}
+	pubspec := v.Pubspec
+	if len(pubspec) == 0 {
+		pubspec, _ = json.Marshal(map[string]any{"name": name, "version": v.Version, "environment": map[string]string{"sdk": "^3.5.0"}})
+	}
+	e := map[string]any{
+		"version":     v.Version,
+		"archive_url": "https://" + net.JoinHostPort(host, s.port) + ArchivePath(reg, name, v.Version),
+		"pubspec":     pubspec,
+		"published":   "2026-12-01T10:00:00.000Z",
+	}
+	if !v.NoSHA {
+		sum := sha256.Sum256(v.Body)
+		e["archive_sha256"] = hex.EncodeToString(sum[:])
+	}
+	if v.Retracted {
+		e["retracted"] = true
+	}
+	return e
+}
+
+// archive answers "<name>-<version>" of the registry, on whichever host the request reached.
+func (s *Server) archive(w http.ResponseWriter, r *http.Request, pkgs map[string]Package, nameVersion string) {
+	for _, p := range pkgs {
+		version, ok := strings.CutPrefix(nameVersion, p.Name+"-")
+		if !ok {
+			continue
+		}
+		for _, v := range p.Versions {
+			if v.Version != version {
+				continue
+			}
+			body := slices.Clone(v.Body)
+			if v.Tampered && len(body) > 0 {
+				body[len(body)-1] ^= 0xff
+			}
+			write(w, "application/octet-stream", body)
+			return
+		}
+	}
+	http.NotFound(w, r)
+}
+
+func write(w http.ResponseWriter, ctype string, b []byte) {
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
+	_, _ = w.Write(b)
+}

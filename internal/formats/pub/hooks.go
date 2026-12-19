@@ -23,9 +23,12 @@ type upload struct {
 // fold's row, so that the checks after them run alone among the commits that could break them: the name's spelling and the version once
 // (another publish may have taken either meanwhile). It creates the version with the archive as its lead (claiming the package for its
 // first version), sets the archive's properties, records the version's row with its pubspec and the texts kept of the archive, and records
-// package.published. Anything else is refused: an archive enters a pub repository through its publish; a file that reached it any other
-// way would be one no listing names.
+// package.published. A remote's fill records the archive it stored (fill.go). Anything else is refused: an archive enters a pub repository
+// through its publish or a remote's fill; a file that reached it any other way would be one no listing names.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
+	}
 	if p, ok := c.Payload.(*upload); ok {
 		return f.commitArchive(ctx, tx, c, p)
 	}

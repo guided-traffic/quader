@@ -14,13 +14,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 )
 
-// twin is the in-memory twin of the data port: the packages by their fold, the versions in the order of their publishes and the published
-// events.
+// twin is the in-memory twin of the data port: the packages by their fold, the versions in the order of their publishes, the published
+// events and the listings a remote stores (remote_conformance_test.go).
 type twin struct {
 	mu        sync.Mutex
 	packages  []rows.Package
 	versions  []rows.Version
 	published []rows.Published
+	listings  map[string][]byte
 }
 
 var _ Store = (*twin)(nil)

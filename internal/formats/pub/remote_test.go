@@ -1,0 +1,333 @@
+package pub
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
+	"github.com/guided-traffic/quader/internal/formats/pub/rows"
+)
+
+// remoteHost is a remote repository over the fake upstream, with the twin as its data port.
+func remoteHost(up *formattest.MemRemote) *formattest.Host {
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
+	return formattest.NewHost(New(), o)
+}
+
+// served is a listing as the client reads it.
+type served struct {
+	Name              string          `json:"name"`
+	IsDiscontinued    bool            `json:"isDiscontinued"`
+	ReplacedBy        string          `json:"replacedBy"`
+	AdvisoriesUpdated *string         `json:"advisoriesUpdated"`
+	Latest            servedVersion   `json:"latest"`
+	Versions          []servedVersion `json:"versions"`
+}
+
+type servedVersion struct {
+	Version       string          `json:"version"`
+	Retracted     bool            `json:"retracted"`
+	ArchiveURL    string          `json:"archive_url"`
+	ArchiveSHA256 *string         `json:"archive_sha256"`
+	Pubspec       json.RawMessage `json:"pubspec"`
+	Published     string          `json:"published"`
+}
+
+// isNotFound reports a 404.
+func isNotFound(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Kind == errs.NotFound
+}
+
+func readServed(t *testing.T, b []byte) served {
+	t.Helper()
+	var s served
+	if err := json.Unmarshal(b, &s); err != nil {
+		t.Fatalf("the listing does not read: %v: %s", err, b)
+	}
+	return s
+}
+
+// TestR_PUB_014_AListingIsAskedWithTheAPIsAccept: a listing is asked below the upstream's URL with version 2's Accept; an archive's own
+// address below the URL is the one the engine never asks (the listing names it); any other path has no upstream address.
+func TestR_PUB_014_AListingIsAskedWithTheAPIsAccept(t *testing.T) {
+	a := remoteAdapter{f: New()}
+	u, _ := url.Parse("https://pub.example.org/hosted/")
+	req, err := a.UpstreamRequest(context.Background(), formats.RemoteContext{Upstream: u}, formats.Path{Path: "api/packages/http"}, "")
+	if err != nil || req.URL.String() != "https://pub.example.org/hosted/api/packages/http" || req.Header.Get("Accept") != mediaAPI {
+		t.Fatalf("the listing's request: %v %v", req, err)
+	}
+	req, err = a.UpstreamRequest(context.Background(), formats.RemoteContext{Upstream: u}, formats.Path{Path: "packages/http/versions/1.7.0.tar.gz"}, "")
+	if err != nil || req.URL.String() != "https://pub.example.org/hosted/packages/http/versions/1.7.0.tar.gz" || req.Header.Get("Accept") != "" {
+		t.Fatalf("an archive's request: %v %v", req, err)
+	}
+	for _, p := range []string{"api/packages/http/versions/1.7.0", "api/packages/http/advisories", "notes.txt"} {
+		if _, err := a.UpstreamRequest(context.Background(), formats.RemoteContext{Upstream: u}, formats.Path{Path: p}, ""); err == nil {
+			t.Errorf("%s has an upstream address", p)
+		}
+	}
+	if doc, ok := a.NamingDocument(formats.Path{Path: "packages/http/versions/1.7.0.tar.gz"}); !ok || doc.Path != "api/packages/http" {
+		t.Errorf("the naming document %v %t", doc, ok)
+	}
+}
+
+// TestR_PUB_014_AnUpstreamListingIsReadBeforeItIsStored: each version's archive_url becomes the URL map's row of its archive, and a version
+// the remote cannot serve is left out; a document that is no listing of the package is 502 upstream_error and nothing is stored.
+func TestR_PUB_014_AnUpstreamListingIsReadBeforeItIsStored(t *testing.T) {
+	a := remoteAdapter{f: New()}
+	p := formats.Path{Path: listingPath(kitPackage)}
+	entry := func(v, url, sha, pubspec string) string {
+		return `{"version":"` + v + `","archive_url":"` + url + `","archive_sha256":"` + sha + `","pubspec":` + pubspec + `}`
+	}
+	spec := pubtest.JSON(kitSpec(kitKept))
+	sha := pubtest.SHA256(kitArchive(kitKept))
+	doc := `{"name":"kit_core","isDiscontinued":true,"replacedBy":"kit_next","latest":{},"versions":[` + strings.Join([]string{
+		entry("1.0.0", "https://files.kit.test/kit_core-1.0.0.tar.gz", sha, spec),
+		entry("1.1.0", "https://pub.kit.test/api/archives/kit_core-1.1.0.tar.gz", "", spec),
+		entry("1.x", "https://pub.kit.test/a.tar.gz", sha, spec),         // no version pub reads
+		entry("1.2.0", "/api/archives/kit_core-1.2.0.tar.gz", sha, spec), // no absolute address
+		entry("1.3.0", "ftp://pub.kit.test/a.tar.gz", sha, spec),         // no http address
+		entry("1.4.0", "https://pub.kit.test/a.tar.gz", "abc", spec),     // no SHA-256
+		entry("1.5.0", "https://pub.kit.test/a.tar.gz", sha, `"x"`),      // no pubspec object
+		entry("1.0.0", "https://pub.kit.test/again.tar.gz", sha, spec),   // named twice
+	}, ",") + `]}`
+	prep, err := a.PrepareFill(context.Background(), formats.RemoteContext{}, p, "", strings.NewReader(doc), int64(len(doc)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []formats.URLMapping{
+		{Path: formats.Path{Path: "packages/kit_core/versions/1.0.0.tar.gz"}, Upstream: "https://files.kit.test/kit_core-1.0.0.tar.gz"},
+		{Path: formats.Path{Path: "packages/kit_core/versions/1.1.0.tar.gz"}, Upstream: "https://pub.kit.test/api/archives/kit_core-1.1.0.tar.gz"},
+	}
+	if len(prep.Mappings) != len(want) || prep.Mappings[0] != want[0] || prep.Mappings[1] != want[1] {
+		t.Errorf("the URL map %v, want %v", prep.Mappings, want)
+	}
+	l, ok := a.ListedVersions(p, "", prep.Data)
+	if !ok || len(l.Packages) != 1 || strings.Join(l.Packages[0].Versions, ",") != "1.0.0,1.1.0" || l.Partial {
+		t.Errorf("the listed versions %+v", l)
+	}
+	if fill := prep.Data.(*listingFill); !fill.listed.Discontinued || fill.listed.ReplacedBy != "kit_next" {
+		t.Errorf("the discontinuation %+v", fill.listed)
+	}
+	for name, bad := range map[string]string{
+		"no JSON":             "<html>",
+		"an array":            `[{"name":"kit_core"}]`,
+		"another package":     `{"name":"kit_other","versions":[]}`,
+		"no versions":         `{"name":"kit_core"}`,
+		"versions of no list": `{"name":"kit_core","versions":{}}`,
+	} {
+		_, err := a.PrepareFill(context.Background(), formats.RemoteContext{}, p, "", strings.NewReader(bad), int64(len(bad)))
+		if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamError {
+			t.Errorf("%s: %v, want 502 upstream_error", name, err)
+		}
+	}
+	if pkg, v, ok := a.DeletedVersions(p, ""); !ok || pkg != kitPackage || v != "" {
+		t.Errorf("the 404 of a listing deletes %q %q %t, want the package", pkg, v, ok)
+	}
+}
+
+// TestR_PUB_015_TheRewriteAppendsHeldVersionsAndStatesTheStoredSHA256 (R-PUB-015's unit): the served listing of a stored upstream listing
+// with held rows and a version without archive_sha256. Every archive_url is Quader's; a version the remote stored states the stored
+// archive's SHA-256, one it did not the listing's, one the listing names none for no member; the versions the upstream no longer names
+// follow from their rows; latest is computed over what is served; the upstream's advisoriesUpdated and its other members are left out;
+// a version the caller does not read is left out.
+func TestR_PUB_015_TheRewriteAppendsHeldVersionsAndStatesTheStoredSHA256(t *testing.T) {
+	stored := sha256.Sum256([]byte("the stored archive of 1.2.0"))
+	upstreamSHA := sha256.Sum256([]byte("the upstream's archive of 1.0.0"))
+	spec := func(v string) json.RawMessage { return json.RawMessage(pubtest.JSON(kitSpec(v))) }
+	up := &upstreamListing{name: kitPackage, entries: []upstreamEntry{
+		{
+			version: "1.0.0", url: "https://pub.kit.test/a", sha256: upstreamSHA, hasSHA: true, pubspec: spec("1.0.0"),
+			published: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		},
+		{version: "1.1.0", url: "https://pub.kit.test/b", pubspec: spec("1.1.0"), retracted: true},
+		{version: "1.2.0", url: "https://pub.kit.test/c", pubspec: spec("1.2.0")},
+		{version: "3.0.0-dev.1", url: "https://pub.kit.test/d", pubspec: spec("3.0.0-dev.1")},
+	}}
+	held := heldRow(1, "0.9.0")
+	held.Retracted = true
+	rowsOf := []rows.Version{held, {Version: "1.2.0", SHA256: stored, Pubspec: spec("1.2.0"), State: rows.StateLive}, heldRow(1, "2.0.0")}
+	kept := map[string]bool{"0.9.0": true, "1.0.0": true, "1.1.0": true, "1.2.0": true, "3.0.0-dev.1": true}
+	l := rewriteListing(kitPackage, up, rows.Package{Discontinued: true}, rowsOf, kept, func(v string) string {
+		return "https://quader.test/api/pub/p/r/" + archivePath(kitPackage, v)
+	})
+	if l.Discontinued {
+		t.Error("the rows' discontinuation, not the upstream's, where the upstream has a listing")
+	}
+	body, err := renderListing(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := readServed(t, body)
+	var got []string
+	for _, v := range s.Versions {
+		got = append(got, v.Version)
+		if !strings.HasPrefix(v.ArchiveURL, "https://quader.test/api/pub/p/r/packages/kit_core/versions/") {
+			t.Errorf("%s: archive_url %s", v.Version, v.ArchiveURL)
+		}
+	}
+	if strings.Join(got, ",") != "0.9.0,1.0.0,1.1.0,1.2.0,3.0.0-dev.1" {
+		t.Errorf("the versions %v: the held 0.9.0 in pub's order, 2.0.0 the caller does not read left out", got)
+	}
+	shaOf := func(i int) string {
+		if s.Versions[i].ArchiveSHA256 == nil {
+			return ""
+		}
+		return *s.Versions[i].ArchiveSHA256
+	}
+	switch {
+	case shaOf(0) != hex.EncodeToString(held.SHA256[:]) || !s.Versions[0].Retracted:
+		t.Errorf("the held version %+v, want its row's SHA-256 and retraction", s.Versions[0])
+	case shaOf(1) != hex.EncodeToString(upstreamSHA[:]) || s.Versions[1].Published != "2026-12-01T10:00:00Z":
+		t.Errorf("1.0.0 %+v, want the listing's SHA-256 and time", s.Versions[1])
+	case shaOf(2) != "" || !s.Versions[2].Retracted:
+		t.Errorf("1.1.0 %+v, want no archive_sha256 and the upstream's retraction", s.Versions[2])
+	case shaOf(3) != hex.EncodeToString(stored[:]):
+		t.Errorf("1.2.0 %+v, want the stored archive's SHA-256", s.Versions[3])
+	case s.Latest.Version != "1.2.0":
+		t.Errorf("latest %s, want 1.2.0: the newest release not retracted", s.Latest.Version)
+	case s.AdvisoriesUpdated != nil || bytes.Contains(body, []byte("advisoriesUpdated")):
+		t.Error("the upstream's advisoriesUpdated reaches the client")
+	}
+	// Without the upstream's listing (its 404): the held versions alone, with the rows' discontinuation.
+	l = rewriteListing(kitPackage, nil, rows.Package{Discontinued: true, ReplacedBy: "kit_next"}, rowsOf, kept, func(string) string { return "x" })
+	if len(l.Versions) != 2 || !l.Discontinued || l.ReplacedBy != "kit_next" {
+		t.Errorf("the held listing %+v", l)
+	}
+}
+
+// TestR_PUB_015_ARemotesListingKeepsTheVersionsItHolds: a remote's listing is the upstream's rewritten, a version the upstream dropped
+// that the remote holds stays in it, and a package the upstream does not have is 404; the deprecated version document is cut from the
+// listing and never asked of the upstream.
+func TestR_PUB_015_ARemotesListingKeepsTheVersionsItHolds(t *testing.T) {
+	up := kitRemote(kitKept)
+	h := remoteHost(up)
+	if err := holdRefused(h); err != nil {
+		t.Fatal(err)
+	}
+	r, err := send(h, http.MethodGet, listingPath(kitPackage), nil)
+	if err != nil || r.Code != http.StatusOK {
+		t.Fatalf("the listing: %v %v", r, err)
+	}
+	s := readServed(t, r.Body.Bytes())
+	if len(s.Versions) != 2 || s.Versions[0].Version != kitKept || s.Versions[1].Version != kitRefused || s.Latest.Version != kitRefused {
+		t.Errorf("the listing %+v, want the upstream's version and the held one", s)
+	}
+	if !strings.Contains(s.Versions[0].ArchiveURL, "/"+archivePath(kitPackage, kitKept)) || strings.Contains(r.Body.String(), "api/archives") {
+		t.Errorf("the archive_url %s names the upstream", s.Versions[0].ArchiveURL)
+	}
+	r, err = send(h, http.MethodGet, listingPath(kitPackage)+"/versions/"+kitRefused, nil)
+	if err != nil || r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"version":"`+kitRefused+`"`) {
+		t.Errorf("the held version's document: %v %v", r, err)
+	}
+	for _, asked := range up.Asked() {
+		if strings.Contains(asked, "/versions/") {
+			t.Errorf("the upstream was asked %s", asked)
+		}
+	}
+	up.NegativeMisses = true
+	if r, err := send(h, http.MethodGet, listingPath("kit_absent"), nil); err != nil || r.Code != http.StatusNotFound {
+		t.Errorf("an absent package: %v %v", r, err)
+	}
+}
+
+// TestR_PUB_016_TheGateAnnouncesTheListingsSHA256: an archive the remote did not store is held to its version's archive_sha256; a version
+// whose listing names none is announced nothing; a version the listing does not name, and a package the upstream does not have, are 404
+// before any request for the archive.
+func TestR_PUB_016_TheGateAnnouncesTheListingsSHA256(t *testing.T) {
+	ctx := context.Background()
+	up := kitRemote(kitKept, kitRefused)
+	up.Docs[listingPath(kitPackage)] = bytes.ReplaceAll(kitListing(kitKept, kitRefused), []byte(`"archive_sha256":"`+pubtest.SHA256(kitArchive(kitRefused))+`",`), nil)
+	h := remoteHost(up)
+	gate := func(v string) (formats.Digests, error) {
+		p := archivePath(kitPackage, v)
+		rq, err := h.NewRequest(ctx, http.MethodGet, p, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h.Format().Remote().BeforeArtifact(ctx, h, rq, formats.Path{Path: p})
+	}
+	want := sha256.Sum256(kitArchive(kitKept))
+	if d, err := gate(kitKept); err != nil || !bytes.Equal(d.SHA256, want[:]) {
+		t.Errorf("%s: %x %v, want the listing's SHA-256", kitKept, d.SHA256, err)
+	}
+	if d, err := gate(kitRefused); err != nil || d.SHA256 != nil {
+		t.Errorf("%s: %x %v, want nothing announced", kitRefused, d.SHA256, err)
+	}
+	if _, err := gate("9.9.9"); !isNotFound(err) {
+		t.Errorf("a version the listing does not name: %v, want 404", err)
+	}
+	delete(up.Docs, listingPath(kitPackage))
+	up.NegativeMisses = true
+	if _, err := gate(kitKept); !isNotFound(err) {
+		t.Errorf("a package the upstream does not have: %v, want 404", err)
+	}
+}
+
+// TestR_PUB_016_AnArchiveIsRecordedUncheckedExactlyWhenNothingHeldIt: an archive's fill is read and recorded with the time and retraction
+// its stored listing names, and pub.unchecked exactly when the engine held it to no SHA-256; an archive of another version at the path is
+// 502 and not stored; one Quader does not read is stored without a row (Q-PUB-41).
+func TestR_PUB_016_AnArchiveIsRecordedUncheckedExactlyWhenNothingHeldIt(t *testing.T) {
+	ctx := context.Background()
+	up := kitRemote(kitKept, kitRefused)
+	up.Docs[listingPath(kitPackage)] = bytes.ReplaceAll(kitListing(kitKept, kitRefused), []byte(`"version":"`+kitRefused+`","retracted":false`),
+		[]byte(`"version":"`+kitRefused+`","retracted":true`))
+	h := remoteHost(up)
+	if err := storedKitListing(up)(h); err != nil {
+		t.Fatal(err)
+	}
+	a := remoteAdapter{f: New()}
+	tw := h.FormatData(ID).(*twin)
+	for _, c := range []struct {
+		v                    string
+		unchecked, retracted bool
+	}{{kitKept, false, false}, {kitRefused, true, true}} {
+		archive := kitArchive(c.v)
+		p := formats.Path{Path: archivePath(kitPackage, c.v)}
+		ins, err := a.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(archive))
+		if err != nil || ins == nil {
+			t.Fatalf("inspect %s: %v %v", c.v, ins, err)
+		}
+		var held formats.Digests
+		if !c.unchecked {
+			sum := sha256.Sum256(archive)
+			held.SHA256 = sum[:]
+		}
+		res, err := h.FillHeld(ctx, p, mediaArchive, archive, ins, held)
+		if err != nil {
+			t.Fatalf("commit %s: %v", c.v, err)
+		}
+		if got := h.ItemProperties(res.Item.ID)[propUnchecked] == "true"; got != c.unchecked {
+			t.Errorf("%s: pub.unchecked %t, want %t", c.v, got, c.unchecked)
+		}
+		rs, _ := tw.Versions(ctx, nil, h.Ref().ID, kitPackage)
+		var row rows.Version
+		for _, r := range rs {
+			if r.Version == c.v {
+				row = r
+			}
+		}
+		if row.SHA256 != sha256.Sum256(archive) || row.Retracted != c.retracted || !row.PublishedAt.Equal(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)) {
+			t.Errorf("%s: the row %+v", c.v, row)
+		}
+	}
+	other := kitArchive("2.0.0")
+	if _, err := a.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: archivePath(kitPackage, kitKept)}, formattest.Spool(other)); err == nil {
+		t.Error("an archive of another version at the path was accepted")
+	}
+	if ins, err := a.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: archivePath(kitPackage, kitKept)}, formattest.Spool([]byte("no archive"))); err != nil || ins != nil {
+		t.Errorf("an archive Quader does not read: %v %v, want it stored without a row", ins, err)
+	}
+}

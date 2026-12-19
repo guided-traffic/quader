@@ -25,7 +25,9 @@ type Entry struct {
 	Retracted bool
 	// ArchiveURL is the absolute address of the archive (R-PUB-002).
 	ArchiveURL string
-	SHA256     [32]byte
+	// SHA256 is the archive's; zero leaves the member out, as a remote serves a version whose upstream listing names none until it
+	// stored the archive (R-PUB-015).
+	SHA256 [32]byte
 	// Pubspec is the pubspec as JSON (Q-PUB-7).
 	Pubspec json.RawMessage
 	// Published is when the version was committed; zero leaves the member out.
@@ -111,13 +113,15 @@ func latestOf(es []Entry) (int, error) {
 	return i, err
 }
 
-// appendEntry appends a version's object: version, retracted, archive_url, archive_sha256, pubspec and published.
+// appendEntry appends a version's object: version, retracted, archive_url, archive_sha256 where there is one, pubspec and published.
 func appendEntry(b []byte, e Entry) []byte {
 	b = append(append(b, `{"version":`...), jsonString(e.Version)...)
 	b = append(append(b, `,"retracted":`...), strconv.FormatBool(e.Retracted)...)
 	b = append(append(b, `,"archive_url":`...), jsonString(e.ArchiveURL)...)
-	b = append(append(b, `,"archive_sha256":"`...), hex.EncodeToString(e.SHA256[:])...)
-	b = append(append(b, `","pubspec":`...), e.Pubspec...)
+	if e.SHA256 != ([32]byte{}) {
+		b = append(append(append(b, `,"archive_sha256":"`...), hex.EncodeToString(e.SHA256[:])...), '"')
+	}
+	b = append(append(b, `,"pubspec":`...), e.Pubspec...)
 	if !e.Published.IsZero() {
 		b = append(append(b, `,"published":`...), jsonString(timeText(e.Published))...)
 	}

@@ -361,6 +361,21 @@ func (q *Queries) BackupNuGetReplayRepository(ctx context.Context, repoID int64)
 	return items, nil
 }
 
+const backupPubDeleteRemotePackages = `-- name: BackupPubDeleteRemotePackages :execrows
+DELETE FROM pub_packages WHERE repo_id = $1::bigint
+`
+
+// The rows of one pub remote repository's cached archives, the tombstones its erase left among them, and their packages (formats/pub.md
+// R-PUB-015): a remote keeps no tombstone, so a version the upstream still lists is fetched again. The versions' rows go with their
+// package's.
+func (q *Queries) BackupPubDeleteRemotePackages(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupPubDeleteRemotePackages, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const backupPyPIDeleteRemoteFiles = `-- name: BackupPyPIDeleteRemoteFiles :execrows
 DELETE FROM pypi_files WHERE repo_id = $1::bigint
 `

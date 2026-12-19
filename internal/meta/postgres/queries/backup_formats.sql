@@ -77,6 +77,12 @@ DELETE FROM pypi_files WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- R-CARGO-015): a remote keeps no tombstone, so a version the upstream still lists is fetched again.
 DELETE FROM cargo_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: BackupPubDeleteRemotePackages :execrows
+-- The rows of one pub remote repository's cached archives, the tombstones its erase left among them, and their packages (formats/pub.md
+-- R-PUB-015): a remote keeps no tombstone, so a version the upstream still lists is fetched again. The versions' rows go with their
+-- package's.
+DELETE FROM pub_packages WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: BackupComposerDeleteRemoteVersions :execrows
 -- The version rows of one Composer remote repository's cached archives, the tombstones its erase left among them (formats/composer.md
 -- R-COMPOSER-014): a remote keeps no tombstone, so a version the upstream still lists is fetched again.
