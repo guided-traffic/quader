@@ -67,12 +67,11 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Alpine Linux and OpenWrt (apk) | `apk` | ✅ local · remote · virtual |
 | Conda | `conda`, `mamba`, `micromamba`, `pixi` | ✅ local · remote · virtual |
 | Cargo | `cargo` | ✅ local · remote · virtual |
-| PHP Composer | `composer` | ✅ local (remote and virtual 🗓️ later) |
+| PHP Composer | `composer` | ✅ local · remote (virtual 🗓️ later) |
 | RubyGems | `gem`, Bundler | ✅ local (remote and virtual 🗓️ later) |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |
-| PHP Composer | `composer` | 🗓️ later |
 | Conan | `conan` | 🗓️ later |
 | Dart and Flutter pub | `dart pub`, `flutter pub` | 🗓️ later |
 | Hex | `mix` | 🗓️ later |
