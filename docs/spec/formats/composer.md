@@ -2,9 +2,8 @@
 
 Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); the leaves of
 COMPOSER-1, the class `local` of COMPOSER-2 and its deprecation, delete, copy and attestation of COMPOSER-3, the class `remote` of
-COMPOSER-4 and its catalogue, checks and mirror of COMPOSER-5 are built (R-COMPOSER-003, R-COMPOSER-004, R-COMPOSER-007 to
-R-COMPOSER-018, R-COMPOSER-028, and R-COMPOSER-001, R-COMPOSER-002, R-COMPOSER-005, R-COMPOSER-006 and R-COMPOSER-022 in part), the rest
-is not. Every requirement
+COMPOSER-4 and its catalogue, checks and mirror of COMPOSER-5, the advisories of COMPOSER-6 and the class `virtual` of COMPOSER-8 are built
+(R-COMPOSER-002 to R-COMPOSER-022, R-COMPOSER-028, and R-COMPOSER-001 in part), the rest is not. Every requirement
 names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it (`COMPOSER-<n>`); no package changes the
 platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at
 `40bb012f8` (2026-12-18).
@@ -102,8 +101,9 @@ Status: **Partly built** (COMPOSER-2: the format registered with the class `loca
 `FetchLeadFile`, [format.go](../../../internal/formats/composer/format.go), kit `TestR_COMPOSER_001_Conformance` for the class `local`;
 COMPOSER-4: the class `remote` with the presets, the probe path, the periods, `ChecksumRequireUnsupported`, the probe, the catalogue's
 lookup and the download unit, `remoteFacts` of [remote.go](../../../internal/formats/composer/remote.go), the kit for both classes;
-COMPOSER-6: the ecosystem; COMPOSER-7: the runtime PHP and the README as wiki content (`Wiki`); the class `virtual` comes with COMPOSER-8,
-whose adapter its registration requires).
+COMPOSER-6: the ecosystem; COMPOSER-7: the runtime PHP and the README as wiki content (`Wiki`); COMPOSER-8: the class `virtual` with its
+adapter, `virtualFacts` of [virtual.go](../../../internal/formats/composer/virtual.go), `composer` among `VirtualFormatName` of the API, the
+kit's merge, unit `TestR_REPO_065_WhatAProbeOfComposerIsThroughAVirtualRepository`).
 
 - **The format** `composer` (Q-COMPOSER-1): repositories of the classes `local`, `remote` and `virtual`, served at
   `/api/composer/<p>/<r>/`, for Composer 2 (Q-COMPOSER-2). Composer 1's provider files are neither served nor read; a Composer 1 client
@@ -126,11 +126,12 @@ Acceptance criteria:
 ### R-COMPOSER-002 · The repository URL, `packages.json` and the routes below it
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Partly built** (COMPOSER-2: every route declared, [routes.go](../../../internal/formats/composer/routes.go), `packages.json`
+Status: **Built** (COMPOSER-2: every route declared, [routes.go](../../../internal/formats/composer/routes.go), `packages.json`
 of a local, [root.go](../../../internal/formats/composer/root.go), and the archive's routes; integration `composerlocal`; COMPOSER-4: a
 remote's `packages.json` with the upstream's filter lists, its documents and archives,
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), integration `composerremote`; COMPOSER-6: the advisories'
-route and the root document's `security-advisories` (R-COMPOSER-021); COMPOSER-8 fills the virtual's).
+route and the root document's `security-advisories` (R-COMPOSER-021); COMPOSER-8: a virtual's `packages.json`, documents, archives and
+upload, [virtual.go](../../../internal/formats/composer/virtual.go), integration `composervirtual`).
 
 | Route below `<repo>/` | Method | Answer |
 |---|---|---|
@@ -227,14 +228,15 @@ Acceptance criteria:
 ### R-COMPOSER-005 · A package's metadata documents
 Priority: **P2** · Covers: PKG-COMPOSER-002, PKG-COMPOSER-006
 
-Status: **Partly built** (COMPOSER-1: the minifier and the expander, one entry at a time and bounded,
+Status: **Built** (COMPOSER-1: the minifier and the expander, one entry at a time and bounded,
 [minify.go](../../../internal/formats/composer/minify/minify.go), unit `TestR_COMPOSER_005_*`; COMPOSER-2: a local's two documents
 rendered from the rows through the rendition cache, gzip, `Last-Modified` and `304`, the bound of 20,000 versions at an upload,
 [documents.go](../../../internal/formats/composer/documents.go), [dates.go](../../../internal/formats/composer/dates.go), unit
 `TestR_COMPOSER_005_*` of the format, integration `composerlocal`; COMPOSER-3: a local's `abandoned`; COMPOSER-4: a remote's two
 documents rendered from the stored upstream document with the held entries last,
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), unit `TestR_COMPOSER_015_*`, integration `composerremote`;
-COMPOSER-8 renders the virtual's).
+COMPOSER-8: a virtual's two documents rendered from the merge, [virtual.go](../../../internal/formats/composer/virtual.go), unit
+`TestR_COMPOSER_019_*`, integration `composervirtual`).
 
 - **Two documents per package**: `p2/<name>.json` lists the versions whose stability is not `dev`, `p2/<name>~dev.json` the `dev`
   ones (`dev-<branch>`, `<n>.x-dev`), each `{"minified": "composer/2.0", "packages": {"<name>": [ … ]}}`, the newest version first, as
@@ -271,11 +273,12 @@ Acceptance criteria:
 ### R-COMPOSER-006 · The `dist` entry and Quader's archive addresses
 Priority: **P2** · Covers: PKG-COMPOSER-006, PKG-COMPOSER-007
 
-Status: **Partly built** (COMPOSER-2: a local's `dist` and its archive, [dist.go](../../../internal/formats/composer/dist.go),
+Status: **Built** (COMPOSER-2: a local's `dist` and its archive, [dist.go](../../../internal/formats/composer/dist.go),
 [handlers_local.go](../../../internal/formats/composer/handlers_local.go), integration `composerlocal`; COMPOSER-3: the archive's route fact
 for a signed link, `ClientDigest` of [routes.go](../../../internal/formats/composer/routes.go), R-STOR-071's row; COMPOSER-4: a remote's
 `dist`, its token (`tokenOf` of [dist.go](../../../internal/formats/composer/dist.go)) and the address of a dev version (Q-COMPOSER-36),
-unit `TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference`, integration `composerremote`; COMPOSER-8 the virtual's).
+unit `TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference`, integration `composerremote`; COMPOSER-8: a virtual's `dist`, the
+member's address on the virtual's, [virtual.go](../../../internal/formats/composer/virtual.go), integration `composervirtual`).
 
 - **Every `dist` a client reads names Quader** (Q-COMPOSER-6; the owner's rule that no answer sends a client outside Quader for an
   artifact's bytes, [decisions.md](../../projektplan/decisions.md)):
@@ -355,11 +358,11 @@ Acceptance criteria:
 ### R-COMPOSER-009 · Uploading a version
 Priority: **P2** · Covers: PKG-COMPOSER-005
 
-Status: **Built** for the class `local` (COMPOSER-2): [upload.go](../../../internal/formats/composer/upload.go),
+Status: **Built** (COMPOSER-2: [upload.go](../../../internal/formats/composer/upload.go),
 [hooks.go](../../../internal/formats/composer/hooks.go), the table `composer_versions` (migration 00312) and its data port
-[store.go](../../../internal/formatdata/composer/store.go); integration `composerlocal`. The screen's dialog with its version field is
-COMPOSER-9's (R-COMPOSER-025); the `405` of an upload to a remote is proven with the class `remote` (COMPOSER-4), and the upload through
-a virtual repository with COMPOSER-8.
+[store.go](../../../internal/formatdata/composer/store.go); integration `composerlocal`; COMPOSER-4: the `405` of an upload to a remote;
+COMPOSER-8: the upload through a virtual repository, R-COMPOSER-020, integration `composervirtual`). The screen's dialog with its version
+field is COMPOSER-9's (R-COMPOSER-025).
 
 Composer has no publish command (the catalogue). A version gets into a local repository by its archive (Q-COMPOSER-11):
 
@@ -754,7 +757,9 @@ Acceptance criteria:
 ### R-COMPOSER-019 · Virtual: merged documents, the first member wins a version, claims
 Priority: **P2** · Covers: PKG-COMPOSER-010
 
-Status: **Not built** (package COMPOSER-8).
+Status: **Built** (COMPOSER-8: the adapter and the virtual's routes, [virtual.go](../../../internal/formats/composer/virtual.go); unit
+`TestR_COMPOSER_019_EachVersionComesFromTheFirstMemberThatHasIt`, `TestR_COMPOSER_019_R_COMPOSER_022_TheDocumentIsServedOnTheVirtualsAddress`,
+the kit's merge; integration `TestR_COMPOSER_019_R_COMPOSER_020_AVirtualRepositoryMergesItsMembers`).
 
 - **A document** (`<name>.json` and `<name>~dev.json` alike) is the union of the members' entries for the name (strategy `Merge`,
   R-REPO-019), after claims, in the members' resolution order (tier, position) (Q-COMPOSER-24). Composer itself stops at the first
@@ -766,9 +771,12 @@ Status: **Not built** (package COMPOSER-8).
 - **The same normalized version in two members**: the entry of the first member in the resolution order is served; a remote member's stored
   version ranks as a cached version (tier `remote cached`), so the entry comes from the member the archive will come from.
 - **An archive** comes from the member whose entry was served: the virtual's address is the member's with the virtual's `<repo>`
-  (R-COMPOSER-006), resolved through the members by path.
+  (R-COMPOSER-006), resolved through the members by path. A remote member's archive is served only where the virtual's document names it
+  for the caller, else `404` (Q-COMPOSER-48).
+- **A document of which the caller reads no entry** answers `404`, a `~dev` document of a package with tagged versions only included
+  (Q-COMPOSER-50).
 - **The root document** names the virtual (R-COMPOSER-002): its `security-advisories` by its own mode (R-COMPOSER-021), its `filter` the
-  union of its remote members' lists (R-COMPOSER-022).
+  union of its remote members' lists (R-COMPOSER-022, Q-COMPOSER-49).
 - A member that cannot answer is left out and the merge goes on, the answer marked partial (R-REPO-020); a caller who may not fill a remote
   member sees its stored versions only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009).
 
@@ -783,7 +791,9 @@ Acceptance criteria:
 ### R-COMPOSER-020 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-COMPOSER-010
 
-Status: **Not built** (package COMPOSER-8).
+Status: **Built** (COMPOSER-8: `writeTarget` of [virtual.go](../../../internal/formats/composer/virtual.go), the upload's route on both
+classes, [routes.go](../../../internal/formats/composer/routes.go); integration
+`TestR_COMPOSER_019_R_COMPOSER_020_AVirtualRepositoryMergesItsMembers`).
 
 - `PUT <virtual>/<name>/<version>.zip` goes to the virtual's deploy target as an upload to that local repository, with its checks, the
   shadowing check included (R-REPO-048); without a target it answers `405` (R-REPO-021).
@@ -799,11 +809,11 @@ Acceptance criteria:
 ### R-COMPOSER-021 · Security advisories answered by Quader
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (COMPOSER-6: the setting, the root document's member and the route on a local and a remote,
+Status: **Built** (COMPOSER-6: the setting, the root document's member and the route on a local and a remote,
 [advisories.go](../../../internal/formats/composer/advisories.go), [settings.go](../../../internal/formats/composer/settings.go); unit
 `TestR_COMPOSER_021_TheModeFollowsTheSettingAndTheInstallation`, `TestR_COMPOSER_021_FourKindsOfRecordAreRenderedAsComposerReadsThem`,
-`TestR_COMPOSER_021_TheRoutesAnswerFromQuadersData`, integration `TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData`; the
-virtual's with COMPOSER-8).
+`TestR_COMPOSER_021_TheRoutesAnswerFromQuadersData`, integration `TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData`;
+COMPOSER-8: the virtual's, integration `composervirtual`).
 
 Composer asks the repository for the advisories of every package it resolves and, by default, leaves out every version an advisory
 affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V-run]. Quader answers from its own advisory data
@@ -856,17 +866,20 @@ Acceptance criteria:
 ### R-COMPOSER-022 · The upstream's filter lists are passed through
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Partly built** (COMPOSER-4: the remote's, `filterLists` of [discovery.go](../../../internal/formats/composer/discovery.go),
+Status: **Built** (COMPOSER-4: the remote's, `filterLists` of [discovery.go](../../../internal/formats/composer/discovery.go),
 the root document's `filter` of [root.go](../../../internal/formats/composer/root.go), the document's `filter` kept by
 [rewrite.go](../../../internal/formats/composer/rewrite.go); unit `TestR_COMPOSER_022_ARemoteAnnouncesItsUpstreamsFilterLists`,
-integration `composerremote`. The virtual's union is package COMPOSER-8's).
+integration `composerremote`; COMPOSER-8: the virtual's union, `memberLists` of
+[discovery.go](../../../internal/formats/composer/discovery.go) and `unionFilters` of [virtual.go](../../../internal/formats/composer/virtual.go),
+unit `TestR_COMPOSER_022_TheFilterListsOfTheServedMembersAreJoined`, integration `composervirtual`).
 
 - **A remote whose upstream announces filter lists** (`filter.metadata: true` and lists `enabled`, Packagist's `malware` [V-live]) announces
   the same lists in its root document with `metadata: true` and no `summary-url` or `api-url`, and keeps each document's `filter` member as
   the upstream wrote it (Q-COMPOSER-27); Composer then reads the marks from the documents it fetches anyway and blocks what
   `policy.malware.block` blocks [V-doc]. A list name Composer reserves is dropped by Composer itself [V-doc].
-- **A virtual repository** announces the union of its remote members' lists; a document keeps the `filter` entries of the members whose
-  entries it serves.
+- **A virtual repository** announces the union of its remote members' lists, each list as the first member in the resolution order names
+  it, a member whose root document cannot be read left out (Q-COMPOSER-49); a document joins the `filter` entries of the members whose
+  entries it serves, each list's entries in the members' order and an entry once.
 - **Quader acts on no list itself**: a marked version is stored, scanned and served as any other (H-4219); Quader's own protection is the
   malware gate (R-MAL-013), the advisories of `MAL-` records (R-COMPOSER-021) and the delivery rules (R-CUR-001).
 
@@ -874,6 +887,8 @@ Acceptance criteria:
 
 - Integration (`composerremote`): the stub's root document with a `malware` list and a document with a `filter` entry: the remote's root
   document announces `malware`, the rendered document keeps the entry; a stub without `filter` gives none.
+- Integration (`composervirtual`): the virtual's root document announces the remote member's `malware` list, its merged document keeps the
+  entry of the version it serves from that member.
 
 ## Clients and screens
 
@@ -1066,7 +1081,9 @@ for the package's four, two OSV records and Packagist's trimmed answer of 2 to 3
 measured, of which 0.03 s its five cases and the rest the stack's and a second replica's start, three records; COMPOSER-7: the view's, the range's, the README's, the
 extractor's and the runtime's unit tests, under 0.5 s each package measured, zips of a few hundred bytes and 64 KiB for the cut, the
 runtime over a 7 KB endoflife.date file; R-COMPOSER-025 to R-COMPOSER-027 in `composerlocal`, 4.5 s measured of which the three cases
-take under a second, three archives of 400 to 600 bytes).
+take under a second, three archives of 400 to 600 bytes; COMPOSER-8: the virtual's
+three unit tests and the kit's merge, under 0.1 s, and `composervirtual` over the counting stub and two locals, 4.1 s measured, of which
+2.9 s its six cases, archives of a few hundred bytes and two advisory records).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1075,7 +1092,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | names, versions and constraints (composer/semver's tables), the minifier, the archive reader, the entry, the renderer and its dates, the rewrite, the tokens, the advisories' rendering, the hint, the snippets, the range; the kit's checks | strings, documents and zips of a few hundred bytes built in the test | about 6 |
 | Integration `composerlocal` | R-COMPOSER-002 to R-COMPOSER-013, R-COMPOSER-021, R-COMPOSER-027 | archives of 300 to 900 bytes built in the test; three advisory records | about 6 |
 | Integration `composerremote` | R-COMPOSER-014 to R-COMPOSER-018, R-COMPOSER-022 | the counting stub `test/composerstub` with packages of one file, its archives on a second host, a search of two hits a page | 6.5 measured, R-COMPOSER-018's search, mirror and shadowing 0.8 of it |
-| Integration `composervirtual` | R-COMPOSER-019, R-COMPOSER-020 | the same | about 4 |
+| Integration `composervirtual` | R-COMPOSER-019 to R-COMPOSER-022 for the virtual | the same; two advisory records | 4.1 measured |
 | e2e `e2e (composer)` | two cases, one per thing Composer does differently (R-COMPOSER-023) | the image `composer:2.11.4`; two packages of one file; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
 
 - **The e2e cases** (Q-COMPOSER-32), in the client image with `COMPOSER_HOME` in the test's directory, `COMPOSER_CAFILE` naming the stack's
@@ -1828,6 +1845,52 @@ line is a group of versions, not their major and minor. R-COMPOSER-026 had named
 | (b) A line per `<major>.<minor>` | As first written | Each line holds one minor: neither condition ever selects a version |
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-026.
+
+### Q-COMPOSER-48 · A remote member's archive through a virtual is served only where the virtual's document names it
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-8) — selected from the options below; it stands until the
+owner objects.
+
+Context: a remote's own archive request reads the version's row and its entry first (`handleRemoteDist`), so the delivery rules and the
+caller's reads decide before the upstream is asked. Through a virtual the engine walks the members by path; a `dist/` path names a token,
+not a version, and the engine's fetch asks the remote member without a version's check.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the virtual's document for the caller first; an archive it does not name is `404` (chosen) | The document and the archive agree: what a client cannot see it cannot fetch, a claimed name's archive included; the merged document is cached, so the check is one cache read | One document read per archive request on a miss of the merged-metadata cache |
+| (b) The engine's walk alone | No read | A version the document leaves out (a claim, a delivery rule, a member the caller may not read) is fetched by its address |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-019.
+
+### Q-COMPOSER-49 · A virtual's filter lists are the union of its remote members' lists; a member that cannot answer is left out
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-8) — selected from the options below; it stands until the
+owner objects.
+
+Context: the virtual's `packages.json` is the first document Composer reads; its `filter` only says which lists the documents may mark
+(Q-COMPOSER-27).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The union of the lists each remote member stored from its upstream, each list as the first member names it; a member whose root document cannot be read left out (chosen) | As a merge leaves out a member that cannot answer (R-REPO-020); one unreachable upstream does not stop every install | While that member is out, its lists are not announced and Composer does not read its marks |
+| (b) `502` while any member cannot answer | Every list announced or none | One upstream's outage stops every install through the virtual |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-022.
+
+### Q-COMPOSER-50 · A virtual's document of which the caller reads no entry answers `404`
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-8) — selected from the options below; it stands until the
+owner objects.
+
+Context: a local answers `p2/<name>~dev.json` with an empty list when it holds tagged versions of the name only. Composer reads a `404` of
+a package's document as a repository that does not have the package [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `404` when no entry is left for the caller (chosen) | One rule for a name no member holds, for a name every entry of which the caller may not read and for an empty stability; nothing tells the caller the name exists | The virtual answers an empty `~dev` unlike a local |
+| (b) An empty list when any member holds the name | As a local | A caller who may read none of its entries learns that the name exists |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-019.
 
 ## What this does not cover
 

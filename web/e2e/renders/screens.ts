@@ -3211,6 +3211,8 @@ const terraformCreate: Screen[] = [
   { id: 'new-rubygems-remote', path: `/ui/projects/${mainProject}/repositories/new/rubygems`, kinds: ['power'], walk: rubygemsRemoteForm, de: true },
   // The remote's settings: its connection test in stages (R-UI-288).
   { id: 'repository-settings-rubygems-remote', path: `/ui/projects/${otherProject}/repositories/${rubygemsRepos.remote}/settings`, kinds: ['admin'], walk: rubygemsRemoteSettings, de: true },
+  // A Composer virtual (formats/composer.md R-COMPOSER-019): its members and its deploy target, in the project of the seeded packages.
+  { id: 'new-composer-virtual', path: `/ui/projects/${otherProject}/repositories/new/composer`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   { id: 'new-cargo-virtual', path: `/ui/projects/${otherProject}/repositories/new/cargo`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A Conda repository (formats/conda.md R-CONDA-022): a local one asks nothing else and refuses a subdir as its key under the field; a
   // remote offers conda-forge in the field, its channels as one-click choices and the connection test's hint for anaconda.org's web page; a
@@ -5805,6 +5807,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-cargo-local', path: `${O}/repositories/${cargoRepos.local}`, kinds: ['plain', 'power'], de: true },
   // The virtual repository's, whose publish goes to its deploy target.
   { id: 'repository-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}`, kinds: ['power'], de: true },
+  // A Composer virtual's packages (formats/composer.md R-COMPOSER-019): those of its local member, whose uploads it takes.
+  { id: 'repository-composer-virtual', path: `${O}/repositories/${composerRepos.virtual}`, kinds: ['power'], de: true },
   // Debian's Upload package (R-DEB-006, Q-DEB-152): the real upload with the upload token, of a version the seed holds there already.
   { id: 'repository-deb-upload', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: debUpload, de: true },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's

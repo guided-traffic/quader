@@ -44,9 +44,15 @@ type uploaded struct {
 }
 
 // handlePut is PUT <repo>/<name>/<version>.zip (R-COMPOSER-009): the archive as the body. 201 with the version and its dist for a stored
-// version, 200 with the stored version's for the same bytes again (R-COMPOSER-011).
+// version, 200 with the stored version's for the same bytes again (R-COMPOSER-011). An upload to a virtual repository is an upload to its
+// deploy target, and its dist names the virtual's address of the version (R-COMPOSER-020).
 func (f *Format) handlePut(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	o, err := f.upload(ctx, rq, rq.Params.Get(paramName), rq.Params.Get(paramVersion), rq.Body, rq.ContentLength, formats.Digests{})
+	trq, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
+	o, err := f.upload(ctx, trq, rq.Params.Get(paramName), rq.Params.Get(paramVersion), rq.Body, rq.ContentLength, formats.Digests{},
+		rq.Host.Links(rq).Repository())
 	if err != nil {
 		return err
 	}
@@ -76,7 +82,7 @@ func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared fo
 	if rq.Path.Folder || !ok {
 		return formats.Deployed{}, f.misplaced(ctx, rq, declared)
 	}
-	o, err := f.upload(ctx, rq, name, v, rq.Body, rq.ContentLength, declared)
+	o, err := f.upload(ctx, rq, name, v, rq.Body, rq.ContentLength, declared, rq.Host.Links(rq).Repository())
 	if err != nil {
 		return formats.Deployed{}, err
 	}
@@ -215,8 +221,10 @@ func keptMembers(ms minify.Entry) ([]byte, error) {
 // upload checks and stores a version (R-COMPOSER-009, R-COMPOSER-011): the name and the version of the path, deploy on the archive and the
 // ownership of the package before the body is read; then the archive and its composer.json (R-COMPOSER-010), the version once, the bound
 // of a package's versions, the shadowing check of the package's first version, and the commit of the archive. What makes the commit safe
-// runs again in OnCommit.
-func (f *Format) upload(ctx context.Context, rq *formats.Request, name, v string, body io.Reader, length int64, declared formats.Digests) (outcome, error) {
+// runs again in OnCommit. base is the address the answer's dist names: the repository the client addressed.
+func (f *Format) upload(ctx context.Context, rq *formats.Request, name, v string, body io.Reader, length int64, declared formats.Digests,
+	base string,
+) (outcome, error) {
 	if _, err := checkPath(name, v); err != nil {
 		return outcome{}, err
 	}
@@ -245,7 +253,6 @@ func (f *Format) upload(ctx context.Context, rq *formats.Request, name, v string
 	if err != nil {
 		return outcome{}, err
 	}
-	base := rq.Host.Links(rq).Repository()
 	o := outcome{name: name, version: v, dist: localDist(base, name, v, a.sha1)}
 	if repeat, row, err := a.admit(ctx, st, nil, repo.ID); err != nil || repeat {
 		return repeated(o, row, base), err

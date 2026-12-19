@@ -63,9 +63,9 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-cargo',
     'package-version-cargo-details',
   ],
-  // The remote's form, its tab Upstream and a version's page; the creation flows and the setup come with their package (formats/composer.md
-  // R-COMPOSER-025, package COMPOSER-9).
-  composer: ['new-composer-remote', 'repository-composer-upstream', 'package-version-composer', 'package-version-composer-details', 'package-composer-versions'],
+  // The remote's form and its tab Upstream, a version's page, the virtual's form and its packages; the creation flows and the setup come
+  // with their package (formats/composer.md R-COMPOSER-025, package COMPOSER-9).
+  composer: ['new-composer-remote', 'repository-composer-upstream', 'package-version-composer', 'package-version-composer-details', 'package-composer-versions', 'new-composer-virtual', 'repository-composer-virtual'],
   clamav: ['clamav-setup', 'clamav-databases', 'clamav-database', 'clamav-version-details'],
   deb: ['new-deb-local', 'setup-deb', 'repository-settings-deb', 'repository-settings-deb-keys', 'package-deb', 'package-version-deb-details'],
   generic: ['setup-generic', 'repository-generic', 'repository-settings-generic', 'repository-settings-generic-advanced'],

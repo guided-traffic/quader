@@ -183,20 +183,69 @@ func rootOf(rc formats.RemoteContext) (*upstreamRoot, error) {
 
 // filterMember is the member filter of packages.json (R-COMPOSER-022, Q-COMPOSER-27): a remote announces the lists its upstream
 // announces, metadata true and without a summary-url or an api-url, so that Composer reads the marks from the documents it fetches
-// anyway; a remote whose upstream announces none, and a local, announce none. A virtual repository's union comes with package COMPOSER-8.
-// The upstream's packages.json is read through the engine under its period: a remote that cannot read it answers 502.
+// anyway; a virtual repository announces the union of its remote members' lists (memberLists); a remote whose upstream announces none, and
+// a local, announce none. The upstream's packages.json is read through the engine under its period: a remote that cannot read it answers
+// 502.
 func filterMember(ctx context.Context, rq *formats.Request) (json.RawMessage, error) {
-	if rq.Repo.Class != formats.Remote {
-		return nil, nil
+	var lists json.RawMessage
+	switch rq.Repo.Class {
+	case formats.Remote:
+		root, err := storedRoot(ctx, rq)
+		if err != nil {
+			return nil, err
+		}
+		lists = root.lists
+	case formats.Virtual:
+		var err error
+		if lists, err = memberLists(ctx, rq); err != nil {
+			return nil, err
+		}
 	}
-	root, err := storedRoot(ctx, rq)
-	if err != nil || root.lists == nil {
-		return nil, err
+	if lists == nil {
+		return nil, nil
 	}
 	return json.Marshal(struct {
 		Metadata bool            `json:"metadata"`
 		Lists    json.RawMessage `json:"lists"`
-	}{true, root.lists})
+	}{true, lists})
+}
+
+// memberLists is the union of the lists a virtual repository's remote members announce (R-COMPOSER-022): each list once, as the first
+// member in the members' order wrote it; nil for none. A member whose upstream's packages.json cannot be read for the caller is left out,
+// as a merge leaves out a member that cannot answer (R-REPO-020): the root document of the virtual is the one Composer reads first, and the
+// lists only name what its documents may mark.
+func memberLists(ctx context.Context, rq *formats.Request) (json.RawMessage, error) {
+	union := map[string]json.RawMessage{}
+	for _, m := range rq.Repo.Members() {
+		if m.Class != formats.Remote {
+			continue
+		}
+		mrq, err := rq.Member(&m)
+		if err != nil {
+			return nil, err
+		}
+		root, err := storedRoot(ctx, mrq)
+		switch {
+		case err == nil:
+		case ctx.Err() != nil || errs.KindOf(err) == errs.Internal:
+			return nil, err
+		default:
+			continue
+		}
+		var lists map[string]json.RawMessage
+		if json.Unmarshal(root.lists, &lists) != nil {
+			continue
+		}
+		for name, l := range lists {
+			if _, ok := union[name]; !ok {
+				union[name] = l
+			}
+		}
+	}
+	if len(union) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(union)
 }
 
 // storedRoot reads the upstream's packages.json through the engine (fresh, revalidated or fetched) and parses it.

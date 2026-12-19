@@ -17681,10 +17681,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-46 questions on [spec/formats/composer.md](spec/formats/composer.md).
+49 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 46 questions</summary>
+<summary>Q-COMPOSER: 49 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17734,6 +17734,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-44](spec/formats/composer.md#q-composer-44--affectedversions-names-the-versions-as-the-record-writes-them-and-only-constraints-composer-reads) | `affectedVersions` names the versions as the record writes them and only constraints Composer reads | Decided by the development agent on 2026-12-19 (package COMPOSER-6) | (a) Versions as written, ordered by R-COMPOSER-004; an explicit version only when no range of its entry holds it; a part composer/semver cannot parse left out, and a record without parts not listed; ` \|\| ` | — |
 | [Q-COMPOSER-45](spec/formats/composer.md#q-composer-45--a-versions-readme-is-read-from-its-stored-archive-when-its-page-asks) | A version's README is read from its stored archive when its page asks | Decided by the development agent on 2026-12-19 (package COMPOSER-7) | (a) Read at the request from the stored archive, at most 16 MiB of it, the README cut at 64 KiB | — |
 | [Q-COMPOSER-46](spec/formats/composer.md#q-composer-46--every-numbered-version-is-in-one-version-line) | Every numbered version is in one version line | Decided by the development agent on 2026-12-19 (package COMPOSER-7) | (a) One line for every numbered version, the first three of the normalized version's numbers; a dev branch a line of its own, `dev-<branch>` | — |
+| [Q-COMPOSER-48](spec/formats/composer.md#q-composer-48--a-remote-members-archive-through-a-virtual-is-served-only-where-the-virtuals-document-names-it) | A remote member's archive through a virtual is served only where the virtual's document names it | Decided by the development agent on 2026-12-19 (package COMPOSER-8) | (a) Read the virtual's document for the caller first; an archive it does not name is `404` | — |
+| [Q-COMPOSER-49](spec/formats/composer.md#q-composer-49--a-virtuals-filter-lists-are-the-union-of-its-remote-members-lists-a-member-that-cannot-answer-is-left-out) | A virtual's filter lists are the union of its remote members' lists; a member that cannot answer is left out | Decided by the development agent on 2026-12-19 (package COMPOSER-8) | (a) The union of the lists each remote member stored from its upstream, each list as the first member names it; a member whose root document cannot be read left out | — |
+| [Q-COMPOSER-50](spec/formats/composer.md#q-composer-50--a-virtuals-document-of-which-the-caller-reads-no-entry-answers-404) | A virtual's document of which the caller reads no entry answers `404` | Decided by the development agent on 2026-12-19 (package COMPOSER-8) | (a) `404` when no entry is left for the caller | — |
 
 </details>
 

@@ -232,8 +232,10 @@ func (f *Format) buildRoutes() []formats.Route {
 			Examples: archives, Match: matchArchive, PackageParam: paramName, ClientDigest: archiveClientDigest, Handler: f.handleArchive,
 		},
 		{
+			// An upload to a virtual repository goes to its deploy target (writeTarget, R-COMPOSER-020).
 			Name: routeUpload, Method: http.MethodPut, Template: "/{vendor}/{package}/{version}.zip", Action: deploy, Kind: formats.Upload,
-			Classes: []formats.Class{formats.Local}, Examples: archives, Match: matchArchive, PackageParam: paramName, Handler: f.handlePut,
+			Classes: []formats.Class{formats.Local, formats.Virtual}, Examples: archives, Match: matchArchive, PackageParam: paramName,
+			Handler: f.handlePut,
 		},
 		{
 			Name: routeDist, Method: http.MethodGet, Template: "/" + segDist + "/{vendor}/{package}/{token}.{type}", Action: read,

@@ -14,8 +14,8 @@ import (
 // conformance is the fixture of the kit over the classes local and remote (R-COMPOSER-001, R-COMPOSER-002): an upload goes through its
 // route into the in-memory twin of the data port and is read back through the package's documents and the archive; a removal, a restore
 // and a copy keep the rows in step (R-COMPOSER-013); a remote's documents and archives are read over a fake upstream
-// (remoteConformance); the README in the archive is wiki content (R-COMPOSER-025, R-AUTHZ-034). The class virtual joins with package
-// COMPOSER-8.
+// (remoteConformance); the README in the archive is wiki content (R-COMPOSER-025, R-AUTHZ-034); a virtual's document is merged from
+// a local's part and a remote's document (mergeFixture).
 func conformance() formattest.Fixture {
 	hello := composertest.Spec{Name: "acme/hello", Description: "Says hello.", Readme: readmeSample}
 	other := composertest.Spec{Name: "acme/other"}
@@ -153,8 +153,8 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		Merge: mergeFixture(),
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "the class virtual joins with package COMPOSER-8 (formats/composer.md R-COMPOSER-019)",
 			formattest.CheckSetup: "the setup snippets are package COMPOSER-9's (formats/composer.md R-COMPOSER-024)",
 		},
 	}

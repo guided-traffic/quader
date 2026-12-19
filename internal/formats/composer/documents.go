@@ -54,10 +54,13 @@ const minified = "composer/2.0"
 // handleMetadata is GET and HEAD of `p2/<name>.json` and `p2/<name>~dev.json`, a package's documents (R-COMPOSER-005): the versions the
 // caller may read of the stability asked, the newest first, minified. A name the repository holds answers both, an empty list where it
 // holds no version of that stability; a name it does not hold, or of which the caller reads no version, answers 404 without a body
-// (WriteError). A remote's are handleRemoteMetadata's.
+// (WriteError). A remote's are handleRemoteMetadata's, a virtual's handleVirtualMetadata's.
 func (f *Format) handleMetadata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.Repo.Class == formats.Remote {
+	switch rq.Repo.Class {
+	case formats.Remote:
 		return f.handleRemoteMetadata(ctx, rq, w)
+	case formats.Virtual:
+		return f.handleVirtualMetadata(ctx, rq, w)
 	}
 	name, dev := rq.Params.Get(paramName), rq.Params.Get(paramDev) == "1"
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {

@@ -15,7 +15,7 @@ const fileCacheControl = "private, max-age=31536000, immutable"
 // handleArchive is GET and HEAD of `<name>/<version>.zip` (R-COMPOSER-006): the stored item, with the ETag of its SHA-256 and the
 // conditional answers of every download. The path names the package in lower case and the version as it was uploaded. A version the
 // endpoint's rules or the delivery rules hide answers 404 as an archive the repository does not hold, as its documents do not list it
-// (R-COMPOSER-027).
+// (R-COMPOSER-027). A virtual's is the engine's walk of its members (handleVirtualArchive).
 func (f *Format) handleArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, v := rq.Params.Get(paramName), rq.Params.Get(paramVersion)
 	target := formats.Target{Package: lowerASCII(name), Version: v, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
@@ -24,6 +24,9 @@ func (f *Format) handleArchive(ctx context.Context, rq *formats.Request, w http.
 	}
 	if !visibleVersion(formats.DocumentView(rq), target.Package, v) {
 		return notFound("archive " + name + " " + v)
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.handleVirtualArchive(ctx, rq, w)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {

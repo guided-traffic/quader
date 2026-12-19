@@ -3,21 +3,22 @@ import { zipArchive } from './advisories';
 import { expectStatus, patient } from './seed';
 
 /*
- * The Composer repositories and packages of the renders (formats/composer.md R-COMPOSER-018, R-COMPOSER-025): a remote of Packagist in
- * the platform project, whose tab Upstream the walk of upstream.ts answers in the browser, and a local repository the seed uploads two
- * versions to with one PUT each, as a pipeline's curl --upload-file sends them. Each archive is a zip of a forge's tag (one top-level
- * directory) with composer.json, a source file and, for symfony/console, its README, a few kilobytes, so its bytes and its SHA-1 are the
- * same on every machine. A version stored already answers 200, which is kept.
+ * The Composer repositories and packages of the renders (formats/composer.md R-COMPOSER-018, R-COMPOSER-019, R-COMPOSER-025), in the
+ * platform project: a remote of Packagist, whose tab Upstream the walk of upstream.ts answers in the browser; a local repository the seed
+ * uploads to with one PUT each, as a pipeline's curl --upload-file sends them (R-COMPOSER-009); and the virtual over both, the local one
+ * its deploy target (R-COMPOSER-020). Each archive is a zip of a few kilobytes, so its bytes and its SHA-1 are the same on every machine.
+ * A version stored already answers 200, which is kept.
  *
  *   symfony/console v7.2.1  a README, the block Package, five require and eleven require-dev packages, three platform packages (one of
  *                           require-dev), what it provides, five conflicts and what it suggests (R-COMPOSER-025)
  *   symfony/string v7.2.0   the dependency symfony/console names in this repository, so its name links
+ *   acme/billing 1.2.0 and 1.3.0, acme/http-client 2.0.1   the platform team's own packages, a composer.json and one class each
  *
- * The screens of the virtual class and the creation flows come with their package (COMPOSER-9).
+ * The other screens of the local and virtual classes and the creation flows come with their package (COMPOSER-9).
  */
 
-/** The repositories, in the other project: a remote of Packagist and the local one the seed uploads to. */
-export const composerRepos = { remote: 'packagist', local: 'php-local' } as const;
+/** The repositories, in the other project: a remote of Packagist, the local one the seed uploads to and the virtual over both. */
+export const composerRepos = { remote: 'packagist', local: 'php-local', virtual: 'php' } as const;
 
 /** The package the screens open: the package's key is its name in lower case (R-COMPOSER-003). */
 export const composerPackage = { format: 'composer', name: 'symfony/console', repo: composerRepos.local, version: 'v7.2.1' } as const;
@@ -118,12 +119,39 @@ function archive(p: PackageSpec): Buffer {
   return zipArchive(entries);
 }
 
+const ACME = [
+  { name: 'acme/billing', version: '1.2.0', description: 'Invoices and payment runs of the platform team.' },
+  { name: 'acme/billing', version: '1.3.0', description: 'Invoices and payment runs of the platform team.' },
+  { name: 'acme/http-client', version: '2.0.1', description: 'The HTTP client the platform services share.' },
+] as const;
+
+/** The archive of a version as `composer archive` writes it: its composer.json and one class. */
+function acmeArchive(p: (typeof ACME)[number]): Buffer {
+  const composerJson = {
+    name: p.name,
+    description: p.description,
+    type: 'library',
+    license: 'MIT',
+    require: { php: '>=8.2' },
+    autoload: { 'psr-4': { 'Acme\\': 'src/' } },
+  };
+  return zipArchive([
+    { name: 'composer.json', data: Buffer.from(JSON.stringify(composerJson, null, 4) + '\n') },
+    { name: 'src/Client.php', data: Buffer.from(`<?php\n\nnamespace Acme;\n\nfinal class Client\n{\n}\n`) },
+  ]);
+}
+
 /** Uploads the versions; a second run's upload is a repeat of the same bytes. */
 export async function seedComposer(ctx: APIRequestContext, project: string, token: string): Promise<void> {
   const auth = { Authorization: `Bearer ${token}` };
   for (const p of PACKAGES) {
     const path = `/api/composer/${project}/${composerRepos.local}/${p.name}/${p.version}.zip`;
     const res = await patient(() => ctx.put(path, { data: archive(p), headers: { ...auth, 'Content-Type': 'application/zip' } }));
+    await expectStatus(res, [200, 201], `upload ${p.name} ${p.version}`);
+  }
+  for (const p of ACME) {
+    const path = `/api/composer/${project}/${composerRepos.local}/${p.name}/${p.version}.zip`;
+    const res = await patient(() => ctx.put(path, { data: acmeArchive(p), headers: { ...auth, 'Content-Type': 'application/zip' } }));
     await expectStatus(res, [200, 201], `upload ${p.name} ${p.version}`);
   }
 }

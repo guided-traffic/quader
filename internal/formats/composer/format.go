@@ -10,8 +10,8 @@
 // The leaves names, semver, minify, archive and entry hold the rules of a name, a version, the minified list, an archive's composer.json
 // and a version's entry. This package holds the routes, the upload, the storage hook (hooks.go) over the data port (store.go) that
 // internal/formatdata/composer implements, the documents of a local repository, their dates and the caller's filter (filter.go), the
-// remote's reads (remote.go and its neighbours), and the advisories' answer from Quader's advisory data (vulnerability.go, advisories.go).
-// The class virtual is package COMPOSER-8 of composer-plan.md.
+// remote's reads (remote.go and its neighbours), the virtual's merge and its writes to the deploy target (virtual.go), and the advisories'
+// answer from Quader's advisory data (vulnerability.go, advisories.go).
 package composer
 
 import (
@@ -55,9 +55,9 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-COMPOSER-001 for the classes local and remote (remoteFacts: the presets, the probe path, the
-// periods, the checksum policy, the probe, the catalogue, the download unit) with the advisories' setting; the class virtual comes with
-// package COMPOSER-8. A copy into a local repository writes the version's row (copy.go, R-COMPOSER-013).
+// Descriptor returns the catalog entry of R-COMPOSER-001 for the classes local, remote (remoteFacts: the presets, the probe path, the
+// periods, the checksum policy, the probe, the catalogue, the download unit) and virtual (virtualFacts) with the advisories' setting. A
+// copy into a local repository writes the version's row (copy.go, R-COMPOSER-013).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -89,6 +89,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

@@ -71,10 +71,13 @@ func tokenOf(reference, distURL string) string {
 }
 
 // handleDist is GET and HEAD of `dist/<name>/<token>.<type>`, a remote version's archive (R-COMPOSER-006, R-COMPOSER-016): a remote's is
-// handleRemoteDist; a local or a virtual repository stores none at the path and answers 404.
+// handleRemoteDist, a virtual's handleVirtualDist; a local repository stores none at the path and answers 404.
 func (f *Format) handleDist(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.Repo.Class == formats.Remote {
+	switch rq.Repo.Class {
+	case formats.Remote:
 		return f.handleRemoteDist(ctx, rq, w)
+	case formats.Virtual:
+		return f.handleVirtualDist(ctx, rq, w)
 	}
 	return notFound("archive of a remote repository")
 }

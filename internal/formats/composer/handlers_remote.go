@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -146,25 +145,7 @@ func (f *Format) renderAbsent(ctx context.Context, rq *formats.Request, st Store
 func (f *Format) renderWithHeld(ctx context.Context, rq *formats.Request, st Store, name string, dev bool, up *upstreamDocument,
 	base string, all bool,
 ) ([]byte, []string, error) {
-	listed := make(map[string]bool, len(up.entries))
-	for _, e := range up.entries {
-		listed[e.normalized] = true
-	}
-	stored := map[string]string{}
-	entries := up.entries
-	lim := f.limits()
-	err := st.Entries(ctx, rq.RepoRef().ID, name, func(v *rows.Version) error {
-		r, ok := heldEntry(v, dev, lim)
-		if !ok {
-			return nil
-		}
-		stored[r.token] = hex.EncodeToString(v.SHA1[:])
-		if !listed[r.normalized] {
-			listed[r.normalized] = true
-			entries = append(entries[:len(entries):len(entries)], r)
-		}
-		return nil
-	})
+	entries, _, stored, err := withHeld(ctx, st, rq.RepoRef().ID, name, dev, up.entries, f.limits())
 	if err != nil {
 		return nil, nil, err
 	}

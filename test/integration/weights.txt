@@ -28,6 +28,7 @@ cleanup 16
 cmd/seed 1
 composerlocal 4 # not from that run, which predates the package: 4.0 s of one local run, until weights.sh next reads CI
 composerremote 10 # not from that run, which predates the package: 10.0 s of one local run, until weights.sh next reads CI
+composervirtual 4 # not from that run, which predates the package: 4.1 s of one local run, until weights.sh next reads CI
 condalocal 11 # not from that run, which predates the package: 10.8 s of one local run, until weights.sh next reads CI
 condavirtual 5 # not from that run, which predates the package: 4.6 s of one local run, until weights.sh next reads CI
 conventions 2
