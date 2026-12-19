@@ -359,7 +359,7 @@ describe('The copy and move dialog (R-UI-013)', () => {
     const d = await open(
       {
         source: {
-          kind: 'version', repositories: ['ops/base-images'], format: 'oci', name: 'signing/cosign', version: commit, versionName: 'Commit tag of 19.12.2026 10:00',
+          kind: 'version', repositories: ['ops/base-images'], format: 'oci', name: 'signing/cosign', version: commit, versionName: 'Commit tag from 19.12.2026 10:00',
         },
       },
       (f) => {
@@ -379,12 +379,12 @@ describe('The copy and move dialog (R-UI-013)', () => {
         });
       },
     );
-    expect(text(d.root.querySelector('h2')!)).toBe('Copy signing/cosign Commit tag of 19.12.2026 10:00');
+    expect(text(d.root.querySelector('h2')!)).toBe('Copy signing/cosign Commit tag from 19.12.2026 10:00');
     await d.press('copy-dry-run');
     // The request names the tag as the API needs it; the screen names it as a person reads it (R-UI-283).
     expect(d.copy.calls.map((c) => [c.name, c.version])).toEqual([['signing/cosign', commit]]);
     const line = d.root.querySelector('[data-testid="copy-report"] li')!;
-    expect(text(line)).toBe('signing/cosign Commit tag of 19.12.2026 10:00fingerprintwill be copied');
+    expect(text(line)).toBe('signing/cosign Commit tag from 19.12.2026 10:00fingerprintwill be copied');
     expect(text(d.root.querySelector('.dialog-body')!)).not.toContain(commit);
     const button = line.querySelector<HTMLButtonElement>('quader-hash-details button')!;
     expect(button.getAttribute('aria-label')).toBe('Commit tags of signing/cosign');

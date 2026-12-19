@@ -5585,7 +5585,7 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   (`<project>/<repo>/<path>`); the source's own place, or a place below a folder that is moved into itself, is refused before the
   server is asked.
 - In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3"), a version
-  as its page's heading does, an image's commit tag "Copy portal/web Commit tag of 19.12.2026 10:00", never by its hash (R-UI-283): the
+  as its page's heading does, an image's commit tag "Copy portal/web Commit tag from 19.12.2026 10:00", never by its hash (R-UI-283): the
   target path is the source's, so no folder is chosen; a version's page offers **Copy to…** (R-STOR-119) and no move, with **From**
   where more than one repository of the page holds the version
   ([Q-UI-2084](#q-ui-2084--copy-to-stands-in-the-version-menu-of-the-main-installation-not-in-the-shared-view)).
@@ -13543,7 +13543,8 @@ a slip for 2026: his example is that minute.)
   2026-12-02: "ohne Wochentag, ohne Sekunde"). A `stamp` of the reader's today (the calendar day in the browser's zone) is "Today" and
   the time (the owner, the same day: "Wenn das Datum der heutige Tag ist, dann soll dort besser: Heute 8:49Uhr stehen"): German
   `Heute 8:49 Uhr` (the hour without its leading zero, a no-break space before "Uhr"), English `Today 08:49`, or `Today 8:49 AM` in a
-  form of 12 hours; any other day, yesterday too, keeps the date. A view passes the time of its live tick as `now`, so "Today" turns
+  form of 12 hours; any other day, yesterday too, keeps the date. Inside a sentence, after other words, today's word is lower case
+  (`inSentence`, [Q-UI-2418](#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case)). A view passes the time of its live tick as `now`, so "Today" turns
   into the date at the first tick after midnight, also when that tick's read fails, without a reload (R-UI-213).
 - **The zone** ([Q-UI-1564](#q-ui-1564--the-zone-stands-where-it-stood-and-a-copied-report-keeps-iso-8601-with-its-zone)) is written
   where it was: the audit log's event (its **Time** and the title of a row's time, `zoned`, in UTC when the log is switched to UTC). The
@@ -44390,10 +44391,10 @@ pullable; what changes is how a screen writes it.
 |---|---|
 | The tab Upstream | the image's versions by name in the table; its commit tags under the disclosure **Commit tags** with their count, each row "Commit tag" with its switch and cache, whose names for a screen reader say "Commit tag" too, the hash behind the button after its size; the disclosure, opened, reads the next pages until its first commit tag (they are the list's last). An image of commit tags alone lists them in the table |
 | An image's row (a package's versions, a repository's opened image, the Bastion's image) | the first tag that is a name leads; the commit tags stand beside the digest in the card of the row's checksums button (Q-UI-1959), which the row's name labels, each whole with its copy action; an image of commit tags alone leads with "Commit tag", its time in the row |
-| A tag's page opened by a commit tag | heading and trail "Commit tag of 19.12.2026 10:00" (pushed or fetched), the trail "Commit tag" where the version cannot be read; the commit tags behind the button after the other tags |
+| A tag's page opened by a commit tag | heading and trail "Commit tag from 19.12.2026 10:00", "Commit tag from today 10:00" (pushed or fetched; the words of [Q-UI-2418](#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case)), the trail "Commit tag" where the version cannot be read; the commit tags behind the button after the other tags |
 | Latest of a package's lists and head | the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357); "Commit tag", its time under it, of an image only commit tags name |
 | A cleanup run's unit | as a model's commit: "Commit stored …" (`itemVersion` of [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)) |
-| The copy dialog (R-UI-013) | the title and the line of the version it copies by the tag's page's name, "Commit tag of 19.12.2026 10:00"; another line's commit tag "Commit tag"; the line's commit tags behind its checksums button (`versionLine` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts)) |
+| The copy dialog (R-UI-013) | the title and the line of the version it copies by the tag's page's name, "Commit tag from 19.12.2026 10:00"; another line's commit tag "Commit tag"; the line's commit tags behind its checksums button (`versionLine` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts)) |
 
 | Option | For | Against |
 |---|---|---|
@@ -44402,6 +44403,25 @@ pullable; what changes is how a screen writes it.
 | (c) The hash in monospace under a row named "Commit tag" | Each row tells itself apart at a glance | A hash on the list's face, which R-UI-283 forbids |
 
 **Choice:** (a).
+
+### Q-UI-2418 · A commit tag's name reads as a sentence, with today's word in lower case
+
+Status: **Decided by the development agent on 2026-12-19** (package COMMIT-TAG-WORDS) — selected from the options below; it stands until
+the owner objects. Built: `commitTagName` of [commit-tag.ts](../../web/src/app/shared/commit-tag.ts), the option `inSentence` and
+`isToday` of [time-format.ts](../../web/src/app/shared/time-format.ts). Tests: `commit-tag.spec.ts` (every form of a time, English and
+German, today and another day), `time-format.spec.ts`; the renders `package-version-oci-commit-tag` and `copy-oci-commit-tag`.
+
+Context: the name of Q-UI-2395 put the `stamp` (R-UI-250) after "Commit tag of", German "Commit-Tag vom". A time of today is the stamp's
+"Today 20:14", "Heute 20:14 Uhr", so the page read "Commit-Tag vom Heute 20:14 Uhr": a capital inside the sentence and the article of a
+date before a word that takes none.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) "from" and the stamp, today's word in lower case; German "vom" before a date and "von" before "heute", two units chosen by `isToday` (chosen)** | Reads as each language says it in every form of a time: "Commit tag from today 20:14", "Commit tag from Dec 2, 2026, 8:49 AM", "Commit-Tag von heute 20:14 Uhr", "Commit-Tag vom 19.12.2026 10:00"; the stamp stays the formatter's (R-UI-250) | Two German units for one English text |
+| (b) A comma, the stamp after it: "Commit tag, today 20:14", "Commit-Tag, 19.12.2026 10:00" | One unit; no article to fit | Reads as a caption, not a name; three commas with the language's own form ("Commit tag, Dec 2, 2026, 8:49 AM") |
+| (c) The time of day alone after a word of the unit ("Commit tag from today, 20:14") | Today's word written by the translator | A second way to write a time beside `formatTime`, which R-UI-250 forbids, and German's "8:49 Uhr" rule twice |
+
+**Choice:** (a). A stamp that opens its line or cell keeps the capital ("Heute 8:49 Uhr" of the Bastion's footer, a list's column).
 
 ### Q-UI-2396 · A registry that is off is not shown in the main area
 

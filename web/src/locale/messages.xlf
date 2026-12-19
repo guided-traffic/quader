@@ -81964,25 +81964,33 @@
         <source>Copy commit tag</source>
       </segment>
     </unit>
-    <unit id="pkg.commit-tag.of">
-      <notes>
-        <note category="location">src/app/shared/commit-tag.ts:35</note>
-      </notes>
-      <segment>
-        <source>Commit tag of <ph id="0" equiv="date" disp="time"/></source>
-      </segment>
-    </unit>
     <unit id="pkg.commit-tag.plain">
       <notes>
-        <note category="location">src/app/shared/commit-tag.ts:35</note>
+        <note category="location">src/app/shared/commit-tag.ts:38</note>
       </notes>
       <segment>
         <source>Commit tag</source>
       </segment>
     </unit>
-    <unit id="hash.commit-tags.of">
+    <unit id="pkg.commit-tag.today">
       <notes>
         <note category="location">src/app/shared/commit-tag.ts:40</note>
+      </notes>
+      <segment>
+        <source>Commit tag from <ph id="0" equiv="today" disp="time"/></source>
+      </segment>
+    </unit>
+    <unit id="pkg.commit-tag.of">
+      <notes>
+        <note category="location">src/app/shared/commit-tag.ts:41</note>
+      </notes>
+      <segment>
+        <source>Commit tag from <ph id="0" equiv="date" disp="time"/></source>
+      </segment>
+    </unit>
+    <unit id="hash.commit-tags.of">
+      <notes>
+        <note category="location">src/app/shared/commit-tag.ts:46</note>
       </notes>
       <segment>
         <source>Commit tags of <ph id="0" equiv="name" disp="name"/></source>

@@ -19,7 +19,7 @@ export type CopySource =
       readonly format: string;
       readonly name: string;
       readonly version: string;
-      /** The version as its page's heading names it (R-UI-283): an image's commit tag "Commit tag of 19.12.2026 10:00", never its hash. */
+      /** The version as its page's heading names it (R-UI-283): an image's commit tag "Commit tag from 19.12.2026 10:00", never its hash. */
       readonly versionName: string;
     };
 

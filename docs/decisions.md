@@ -21654,10 +21654,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1182 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1183 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1182 questions</summary>
+<summary>Q-UI: 1183 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22843,6 +22843,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2414](spec/api-and-ui.md#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again) | A copy refused for a moment is offered again | Decided by the development agent on 2026-12-19 | (a) A list of codes the same run passes in a moment, `not_described_yet` alone: **Copy** stays after the dry run, and the run offers **Copy again** with its choices kept | — |
 | [Q-UI-2415](spec/api-and-ui.md#q-ui-2415--a-version-refused-for-a-moment-is-not-yet-not-refused) | A version refused for a moment is "not yet", not "refused" | Decided by the development agent on 2026-12-19 | (a) The word **not yet** in the text's colour, as the outcomes that are no error | — |
 | [Q-UI-2417](spec/api-and-ui.md#q-ui-2417--a-panel-hung-below-its-button-is-as-tall-as-the-shown-tab) | A panel hung below its button is as tall as the shown tab | Decided by the development agent on 2026-12-19 | (a) Hung below its button, only the shown tab takes room; standing above, the tallest; the side chosen by the tallest | — |
+| [Q-UI-2418](spec/api-and-ui.md#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case) | A commit tag's name reads as a sentence, with today's word in lower case | Decided by the development agent on 2026-12-19 | (a). | — |
 
 </details>
 

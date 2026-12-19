@@ -1121,8 +1121,8 @@ describe('The page of a version (R-UI-111)', () => {
         fake.versionList.push({ ...v, version: c1, publishedAt: at, aliases: ['main', c2] });
       });
       const stamp = formatTime(at, { part: 'stamp' });
-      expect(text(r.root.querySelector('quader-page-header h1')!)).toBe(`team/app Commit tag of ${stamp}`);
-      expect(name).toHaveBeenCalledWith(c1, `Commit tag of ${stamp}`);
+      expect(text(r.root.querySelector('quader-page-header h1')!)).toBe(`team/app Commit tag from ${stamp}`);
+      expect(name).toHaveBeenCalledWith(c1, `Commit tag from ${stamp}`);
       expect([...r.root.querySelectorAll('.other-tags a')].map((a) => text(a))).toEqual(['main']);
       const button = r.root.querySelector<HTMLButtonElement>('.pkg-meta quader-hash-details button')!;
       expect(button.getAttribute('aria-label')).toBe('Commit tags of team/app');
@@ -1156,7 +1156,7 @@ describe('The page of a version (R-UI-111)', () => {
       await settle(r.fixture);
       document.querySelector<HTMLButtonElement>('[data-testid="version-copy"]')!.click();
       await settle(r.fixture);
-      expect(text(document.querySelector('.quader-dialog h2')!)).toBe(`Copy team/app Commit tag of ${formatTime(at, { part: 'stamp' })}`);
+      expect(text(document.querySelector('.quader-dialog h2')!)).toBe(`Copy team/app Commit tag from ${formatTime(at, { part: 'stamp' })}`);
     });
 
     it('R-UI-283 a tag that is a hash names the trail "Commit tag" also where its version cannot be read', async () => {

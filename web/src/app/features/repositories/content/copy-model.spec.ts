@@ -105,15 +105,15 @@ describe('A version of the copy dialog by its name (R-UI-283)', () => {
     package: 'signing/cosign', version: commit, targetPackage: 'signing/cosign', targetVersion: commit, outcome: 'done', files: 3, ...v,
   });
   const image: CopySource = {
-    kind: 'version', repositories: ['ops/base-images'], format: 'oci', name: 'signing/cosign', version: commit, versionName: 'Commit tag of 19.12.2026 10:00',
+    kind: 'version', repositories: ['ops/base-images'], format: 'oci', name: 'signing/cosign', version: commit, versionName: 'Commit tag from 19.12.2026 10:00',
   };
 
   it('R-UI-283 the version copied is named as its page names it, another commit tag "Commit tag", every hash behind the button', () => {
     const same = versionLine(image, line({}));
-    expect([same.name, same.target]).toEqual(['signing/cosign Commit tag of 19.12.2026 10:00', null]);
+    expect([same.name, same.target]).toEqual(['signing/cosign Commit tag from 19.12.2026 10:00', null]);
     expect(same.hashes).toEqual([{ label: 'Commit tag', value: commit, copyLabel: 'Copy commit tag' }]);
     // A rename to another package keeps the tag's name; a rename to another hash names that one "Commit tag", both hashes behind the button.
-    expect(versionLine(image, line({ targetPackage: 'release/cosign' })).target).toBe('release/cosign Commit tag of 19.12.2026 10:00');
+    expect(versionLine(image, line({ targetPackage: 'release/cosign' })).target).toBe('release/cosign Commit tag from 19.12.2026 10:00');
     const renamed = versionLine(image, line({ targetVersion: other }));
     expect(renamed.target).toBe('signing/cosign Commit tag');
     expect(renamed.hashes.map((h) => h.value)).toEqual([commit, other]);

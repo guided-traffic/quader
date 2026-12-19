@@ -138,12 +138,32 @@ export interface TimeOptions {
    * change passes the `now` its live reads set (R-UI-213), so that "Today" turns into the date after midnight without a reload.
    */
   readonly now?: number;
+  /**
+   * Whether the `stamp` stands inside a sentence, after other words ("Commit tag from today 08:49"): today's word in lower case. A stamp
+   * that opens its line or cell keeps the capital (Q-UI-2418).
+   */
+  readonly inSentence?: boolean;
 }
 
 /** The calendar day of a time in the zone, `2026-11-26`: what "today" compares. */
 function dayOf(at: Date, zone: string | undefined): string {
   const f = fields(at, zone);
   return `${f.year}-${f.month}-${f.day}`;
+}
+
+/**
+ * Whether a time lies on the reader's today (the calendar day in the zone, the browser's by default): the day whose `stamp` is today's
+ * word and the time. A sentence that holds a stamp chooses its words by it, as German writes "vom 19.12.2026" but "von heute"
+ * (Q-UI-2418). An empty or unreadable value is not today.
+ */
+export function isToday(
+  value: string | number | Date | null | undefined,
+  options: Pick<TimeOptions, 'zone' | 'now'> = {},
+): boolean {
+  if (value === null || value === undefined || value === '') return false;
+  const at = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(at.getTime())) return false;
+  return dayOf(at, options.zone) === dayOf(new Date(options.now ?? Date.now()), options.zone);
 }
 
 /** Whether a form writes the time of day in 12 hours: the American one, and the language's own where its language does. */
@@ -154,17 +174,26 @@ function twelveHours(format: TimeFormat, locale: string, zone: string | undefine
 
 /**
  * The `stamp` of a time: on the reader's today (the calendar day in the zone, the browser's by default) the language's word for today
- * with a capital and the time of day, in German with "Uhr" after a no-break space and the hour without its leading zero ("Heute
- * 8:49 Uhr", as German writes a time of day in running text), in 12 hours where the form writes them ("Today 8:49 AM"), else as the form
- * writes it ("Today 08:49"); any other day the date and the time to the minute.
+ * with a capital, in lower case inside a sentence, and the time of day, in German with "Uhr" after a no-break space and the hour without
+ * its leading zero ("Heute 8:49 Uhr", as German writes a time of day in running text), in 12 hours where the form writes them ("Today
+ * 8:49 AM"), else as the form writes it ("Today 08:49"); any other day the date and the time to the minute.
  */
-function stampOf(at: Date, f: Fields, format: TimeFormat, locale: string, zone: string | undefined, now: number): string {
-  if (dayOf(at, zone) !== dayOf(new Date(now), zone)) {
+function stampOf(
+  at: Date,
+  f: Fields,
+  format: TimeFormat,
+  locale: string,
+  zone: string | undefined,
+  now: number,
+  inSentence: boolean,
+): string {
+  if (!isToday(at, { zone, now })) {
     if (format === 'locale') return intl(locale, zone, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
     return `${dateOf(format, f, at, zone, locale)} ${timeOf(format, f, at, zone, locale, false)}`;
   }
   const word = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day');
-  const today = word.charAt(0).toLocaleUpperCase(locale) + word.slice(1);
+  const first = word.charAt(0);
+  const today = (inSentence ? first.toLocaleLowerCase(locale) : first.toLocaleUpperCase(locale)) + word.slice(1);
   if (twelveHours(format, locale, zone)) return `${today} ${americanTime(f, false)}`;
   if (locale.toLowerCase().startsWith('de')) return `${today} ${Number(f.hour)}:${f.minute}\u00a0Uhr`;
   return `${today} ${f.hour}:${f.minute}`;
@@ -212,7 +241,7 @@ export function formatTime(value: string | number | Date | null | undefined, opt
   const zone = options.zone;
   const f = fields(at, zone);
   if (part === 'time' || part === 'minutes') return timeOf(format, f, at, zone, locale, part === 'time');
-  if (part === 'stamp') return stampOf(at, f, format, locale, zone, options.now ?? Date.now());
+  if (part === 'stamp') return stampOf(at, f, format, locale, zone, options.now ?? Date.now(), options.inSentence === true);
   if (format === 'locale' && part !== 'date') {
     const text = intl(locale, zone, { dateStyle: 'medium', timeStyle: 'medium' }).format(at);
     return part === 'zoned' ? `${text} ${zoneName(at, zone, locale)}` : text;

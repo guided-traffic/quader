@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FACTORY_TIME_FORMAT, TIME_FORMATS, TimeFormat, TimePart, formatTime, isStamp, isTimeFormat, stampWords, timeFormat } from './time-format';
+import { FACTORY_TIME_FORMAT, TIME_FORMATS, TimeFormat, TimePart, formatTime, isStamp, isTimeFormat, isToday, stampWords, timeFormat } from './time-format';
 import { timeFormatOptions } from './time-format-options';
 import { TimePipe } from './time-pipe';
 
@@ -84,6 +84,13 @@ describe('R-UI-250 one formatter writes every time in the form the reader chose'
     expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T22:59:30Z')).toBe('03.12.2026 00:01');
     expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T23:02:00Z')).toBe('Heute 0:01 Uhr');
     expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T23:02:00Z', 'en-US')).toBe('Today 00:01');
+    // isToday answers the same day, and a stamp inside a sentence writes today's word in lower case (Q-UI-2418).
+    expect(isToday('2026-12-02T22:59:00Z', { zone: BERLIN, now: Date.parse('2026-12-02T22:59:30Z') })).toBe(true);
+    expect(isToday('2026-12-02T22:59:00Z', { zone: BERLIN, now: Date.parse('2026-12-02T23:00:30Z') })).toBe(false);
+    expect(isToday('', { zone: BERLIN })).toBe(false);
+    const inSentence = (locale: string): string =>
+      formatTime('2026-12-02T23:01:00Z', { part: 'stamp', format: 'dmy-weekday', locale, zone: BERLIN, now: Date.parse('2026-12-02T23:02:00Z'), inSentence: true });
+    expect([inSentence('de'), inSentence('en-US')]).toEqual(['heute 0:01\u00a0Uhr', 'today 00:01']);
   });
 
   it("R-UI-174 the widest stamps of a form are today's and a day's, which a column of stamps holds, and a stamp of either form is known", () => {

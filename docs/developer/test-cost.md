@@ -3058,3 +3058,15 @@ beside other sessions' runs) [V] unless marked [I].
 
 Before the change the render found the hash in the title and the line at both widths (`hash-primary`, six findings) [V]. With 25 formats
 the cost stays the same: the name is the copy dialog's, shared by every format, and only OCI has commit tags.
+
+## 71. What a commit tag's name in every form of a time adds (COMMIT-TAG-WORDS, 2026-12-19)
+
+A commit tag's name reads as a sentence on the reader's today and on another day, in English and German (api-and-ui.md Q-UI-2418).
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `R-UI-283 a commit tag's name reads as a sentence in every form of a time, …` (`commit-tag.spec.ts`): the six forms of a time, today and three days later, English and German; four assertions of `isToday` and `inSentence` added to a case of `time-format.spec.ts` | 1.9 ms and under 1 ms [V, `.out/test-web.xml`] | one time, two clocks; the German units marked by `loadTranslations` | the job `web`: nothing measurable [I] |
+
+No render is added: `package-version-oci-commit-tag` and `copy-oci-commit-tag` show the name already. With 25 formats the cost stays the
+same: only OCI has commit tags.
