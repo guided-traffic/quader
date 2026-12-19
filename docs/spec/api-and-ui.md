@@ -5246,7 +5246,8 @@ repository's list and in the head of the version's page; no box of a command sta
   version's `kind` (a .NET tool, a template, an MSBuild SDK) decides which clients are tabs and which forms each answers.
 - Every client's command is in the panel, the ones not chosen hidden; the panel is 48 rem wide, never wider than the window less 16 px
   each side, whatever its commands, so it opens at its final size while they are read (R-UI-217's exception, the owner, 2026-12-02), and
-  switching tabs moves nothing; a longer command scrolls inside its field (Q-UI-455, revisits Q-UI-320). Where the row has no room for the tabs and **Set up client** (npm's four at 390 px), the
+  switching tabs moves nothing above the panel's lower edge: hung below its button the panel is as tall as the shown tab, standing above
+  it as tall as its tallest ([Q-UI-2417](#q-ui-2417--a-panel-hung-below-its-button-is-as-tall-as-the-shown-tab)); a longer command scrolls inside its field (Q-UI-455, revisits Q-UI-320). Where the row has no room for the tabs and **Set up client** (npm's four at 390 px), the
   button goes to a line of its own under the tabs, at its end.
 - npm and NuGet install commands carry no credentials; **Set up client** opens the page of the chosen repository with the chosen
   client for configuring the client once.
@@ -33825,7 +33826,8 @@ commands at once; **Set up client** was in the box of the version's page only.
 | (c) The button below the command | — | One line of tabs | The owner placed it on the tabs' row |
 
 **Every command at once or the chosen one.** (a) Every client's command is asked when the panel opens and kept in the panel, the
-ones not chosen hidden and inert, so the panel is as wide as the longest and switching tabs moves nothing (chosen; the request count of
+ones not chosen hidden and inert, so the panel is as wide as the longest and switching tabs moves nothing (chosen; its height since
+[Q-UI-2417](#q-ui-2417--a-panel-hung-below-its-button-is-as-tall-as-the-shown-tab); the request count of
 Q-UI-1066 stays: two for OCI, three for NuGet, four for npm); (b) only the chosen tab's: one request at a time, a panel that changes
 its width at every tab. The product's tabs (`<quader-tab-group>`, `@angular/aria`'s tabs pattern, the arrow keys) carry it: they got
 `keepAll`, `compact` and a slot `tabsEnd` for the action, no second tabs component.
@@ -44732,6 +44734,37 @@ said to try again in a moment and the dialog offered **Copy again**. Red says so
 
 **Choice:** (a). The same holds in the dry run and after the copy, of a copy and of a move; a refusal that waits for an upstream or a
 person (`pypi_page_stale`) stays **refused**. **Applied in the spec:** R-UI-013.
+
+### Q-UI-2417 · A panel hung below its button is as tall as the shown tab
+
+Status: **Decided by the development agent on 2026-12-19** (package HFDS-FOLLOW) — selected from the options below; it stands until the
+owner objects. Revisits the height of Q-UI-1240's "every command at once". Built: `POSITIONS` of
+[client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts) (also the status badge's panel), the rule
+`hung-below` of [tabs.ts](../../web/src/app/shared/ui/tabs.ts). Tests: `tabs.spec.ts`, `client-command-menu.spec.ts` (web unit); the
+renders `package-version-huggingface-dataset-card`, `package-npm`, `packages-row-menu`.
+
+Context: `keepAll` stacked every tab's content in one cell, hidden, so the panel was as tall as its tallest tab. A dataset's **Download**
+at 390 px showed `hf`'s two lines over the empty room of the `datasets` tab's script of eleven. The panel has one width (48 rem, at most
+the window less 32 px), so only its height is at stake; the CDK places it below its button, or above where the room below is short.
+
+```mermaid
+flowchart LR
+  M["CDK measures the panel: every tab, the tallest"] --> S{"room below?"}
+  S -->|yes| B["below, class hung-below: as tall as the shown tab"]
+  S -->|no| A["above: as tall as the tallest"]
+  B --> T["a switch moves the lower edge alone"]
+  A --> U["a switch moves nothing"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Hung below its button, only the shown tab takes room; standing above, the tallest; the side chosen by the tallest (chosen) | No empty room where the panel hangs down, the common case; the strip under the pointer never moves; a switch never flips the panel to the other side | A switch below moves the panel's lower edge |
+| (b) Always the shown tab's height | One rule | Above its button the panel's top, the strip under the pointer, moves at every switch; a taller tab can reach past the window |
+| (c) Always the tallest (as before) | Nothing moves | The empty room the owner's picture showed |
+
+**Choice:** (a). The position below carries the CDK's `panelClass` `hung-below`; the CDK clears it while it measures, so the side is
+chosen by the tallest tab, and adds it once placed, so the tab group (`:host-context(.hung-below)`) takes the hidden tabs out of the
+layout. Every other `<quader-tab-group>` has no `keepAll` and shows only the chosen tab already. **Applied in the spec:** R-UI-009.
 
 ## What this does not cover
 

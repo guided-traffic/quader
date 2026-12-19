@@ -41,9 +41,11 @@ export class TabPage {
  *
  * An action of the whole group (the panel of a version's commands: **Set up client**, Q-UI-1240) is projected with `tabsEnd` and stands
  * at the end of the strip's row, the free room between; where the row is narrower than the tabs and the action, the action goes to a
- * line of its own under the strip, at its end. `keepAll` keeps every tab's content in the page, in one cell, the tabs that are not
- * selected hidden and inert: the group is as wide and as tall as its largest tab, so switching tabs moves nothing (a panel hung from a
- * button, sized by its longest command). `compact` takes the tabs' padding above and below from 16 to 8 px, for a strip in a panel.
+ * line of its own under the strip, at its end. `keepAll` keeps every tab's content in the page, the tabs that are not selected hidden
+ * and inert, for a panel hung from a button (Q-UI-1240, Q-UI-2417): in one cell, the group as tall as its tallest tab, so switching tabs
+ * moves nothing; inside an overlay hung below its control (`hung-below`, the class its position sets) only the shown tab takes room,
+ * so the group is as tall as the shown tab and a switch moves the overlay's lower edge alone. `compact` takes the tabs' padding above
+ * and below from 16 to 8 px, for a strip in a panel.
  *
  *   <quader-tab-group [(selectedIndex)]="index"><quader-tab label="General">…</quader-tab></quader-tab-group>
  */
@@ -119,7 +121,8 @@ export class TabPage {
       max-inline-size: 100%;
     }
     /* Every tab's content in one cell: the cell is as large as the largest, and the ones not selected are hidden (inert by the
-       tabs pattern), so switching moves nothing. */
+       tabs pattern), so switching moves nothing. Hung below its control, the overlay grows downwards: the tabs not selected take no
+       room, and the group is as tall as the shown tab (Q-UI-2417). */
     .tab-panels {
       display: grid;
     }
@@ -130,11 +133,17 @@ export class TabPage {
     .tab-panels > [inert] {
       visibility: hidden;
     }
+    :host-context(.hung-below) .tab-panels > [inert] {
+      display: none;
+    }
   `,
 })
 export class TabGroup {
   readonly selectedIndex = model(0);
-  /** Every tab's content stays in the page, stacked in one cell; the selected one is shown (Q-UI-1240). */
+  /**
+   * Every tab's content stays in the page, the selected one shown: stacked in one cell, as tall as the tallest, except inside an overlay
+   * hung below its control, where the group takes the shown tab's height (Q-UI-1240, Q-UI-2417).
+   */
   readonly keepAll = input(false);
   /** The tabs stand closer above and below: a strip in a panel (Q-UI-1240). */
   readonly compact = input(false);

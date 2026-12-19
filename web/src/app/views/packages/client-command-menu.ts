@@ -26,11 +26,14 @@ let nextId = 0;
 /**
  * Below the button, its end on the button's end, as GitLab's **Code** menu opens; above it where the window has no room below; and
  * from the button's start where its end leaves no room on the left. The window's margin keeps it 16 px from every edge (`placePanel`).
+ * A panel hung below its button carries `hung-below` (the CDK sets a position's class once it has chosen it): its tabs take the shown
+ * tab's height there (`<quader-tab-group keepAll>`, Q-UI-2417), and the CDK measures the panel without the class, as tall as its tallest
+ * tab, so it chooses the side by that and a tab switch never moves the panel to the other side.
  */
 export const POSITIONS: ConnectedPosition[] = [
-  { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
+  { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4, panelClass: 'hung-below' },
   { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
-  { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
+  { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4, panelClass: 'hung-below' },
   { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
 ];
 
@@ -62,8 +65,9 @@ export const POSITIONS: ConnectedPosition[] = [
  * (`versionName`, R-UI-283): it takes the focus when it opens and keeps Tab
  * inside; Escape, a click outside it and the button close it, and the focus goes back to the button (a click outside on another control
  * keeps that control's focus). Every client's command is in the panel, the ones not chosen hidden; the panel is 48 rem wide and never
- * wider than the window less 16 px each side; switching tabs moves nothing. Where the row has no room for the tabs and **Set up client**
- * (npm's four at 390 px), the button goes to a line of its own under them.
+ * wider than the window less 16 px each side. Hung below its button it is as tall as the shown tab, so a switch moves its lower edge
+ * alone; standing above its button it is as tall as its tallest tab, so a switch moves nothing under the pointer (Q-UI-2417). Where the
+ * row has no room for the tabs and **Set up client** (npm's four at 390 px), the button goes to a line of its own under them.
  *
  * The panel opens at its final size (R-UI-217's exception, the owner, 2026-12-02): the repository's destinations are read with the page,
  * once per repository; the commands, one request per client and line (`credentials=none`, R-API-030), are read ahead when the pointer is

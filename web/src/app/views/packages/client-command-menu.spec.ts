@@ -9,7 +9,7 @@ import { UpstreamApi } from '../../api/upstream-api';
 import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { spokenText } from '../../testing/axe';
 import { drawUntil, expectAccessible, renderScreen, settle, text, waitUntil } from '../../testing/screen';
-import { ClientCommandMenu } from './client-command-menu';
+import { ClientCommandMenu, POSITIONS } from './client-command-menu';
 import { versionCommandReads } from './version-command';
 
 @Component({
@@ -84,6 +84,8 @@ describe('The commands menu of a version', () => {
     expect(setup.calls.map((c) => c.query.client)).toEqual(['npm', 'pnpm', 'yarn', 'yarn-classic']);
     expect(setup.calls.every((c) => c.query.credentials === 'none' && c.query.version === '1.4.0' && c.repository === 'web/npm-local')).toBe(true);
     expect(panel.querySelectorAll('[role="tabpanel"]:not([inert])')).toHaveLength(1);
+    // Hung below its button, the panel's pane carries the position's class, so it is as tall as the shown tab (Q-UI-2417).
+    expect(panel.closest('.cdk-overlay-pane')?.classList.contains('hung-below')).toBe(true);
     const setupLink = panel.querySelector<HTMLAnchorElement>('a.setup-link')!;
     expect(spokenText(setupLink)).toBe('Set up client npm');
     expect(setupLink.getAttribute('href')).toBe('/projects/web/repositories/npm-local/setup?client=npm');
@@ -99,6 +101,15 @@ describe('The commands menu of a version', () => {
     copy.click();
     await settle(r.fixture);
     expect(writeText).toHaveBeenCalledWith('npm install @team-a/ui@1.4.0');
+  });
+
+  it('R-UI-009 a position below the button marks the pane hung below, one above it does not', () => {
+    expect(POSITIONS.map((p) => [p.originY, p.overlayY, p.panelClass ?? null])).toEqual([
+      ['bottom', 'top', 'hung-below'],
+      ['top', 'bottom', null],
+      ['bottom', 'top', 'hung-below'],
+      ['top', 'bottom', null],
+    ]);
   });
 
   it('R-UI-269 a list row\'s button is the terminal sign, named by its version and the verb, the verb its tooltip, and opens the same panel', async () => {

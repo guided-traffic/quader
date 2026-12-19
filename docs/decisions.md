@@ -21652,10 +21652,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1181 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1182 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1181 questions</summary>
+<summary>Q-UI: 1182 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22840,6 +22840,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2413](spec/api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content) | An incomplete copy is described by a complete copy of the same content | Decided by the development agent on 2026-12-19 | (a) The format says that a copy is incomplete (`ViewData.Incomplete`); the page looks for another copy of the same content where the described copy is incomplete or holds a README the reader may not read, and takes the oldest complete one | [ADR-805](#adr-805--a-copy-says-that-it-is-incomplete) |
 | [Q-UI-2414](spec/api-and-ui.md#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again) | A copy refused for a moment is offered again | Decided by the development agent on 2026-12-19 | (a) A list of codes the same run passes in a moment, `not_described_yet` alone: **Copy** stays after the dry run, and the run offers **Copy again** with its choices kept | — |
 | [Q-UI-2415](spec/api-and-ui.md#q-ui-2415--a-version-refused-for-a-moment-is-not-yet-not-refused) | A version refused for a moment is "not yet", not "refused" | Decided by the development agent on 2026-12-19 | (a) The word **not yet** in the text's colour, as the outcomes that are no error | — |
+| [Q-UI-2417](spec/api-and-ui.md#q-ui-2417--a-panel-hung-below-its-button-is-as-tall-as-the-shown-tab) | A panel hung below its button is as tall as the shown tab | Decided by the development agent on 2026-12-19 | (a) Hung below its button, only the shown tab takes room; standing above, the tallest; the side chosen by the tallest | — |
 
 </details>
 
