@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -105,11 +106,23 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // notFoundCode is the X-Error-Code of a 404 that names none: RepoNotFound when the request is one of a model's or a dataset's routes.
+// The route is the one the dispatcher matched ([formats.RouteOf], Q-ARCH-1260); a refusal made before a route's handler runs names none,
+// and the request's path is matched again.
 func notFoundCode(f Format, r *http.Request) string {
-	if r == nil || r.URL == nil {
+	if r == nil {
 		return codeEntryNotFound
 	}
-	if _, params, err := f.Match(r.Method, repoRelative(r.URL.EscapedPath())); err == nil && params.Get(paramModel) != "" {
+	rt, ok := formats.RouteOf(r)
+	if !ok && r.URL != nil {
+		rt, _, _ = f.Match(r.Method, repoRelative(r.URL.EscapedPath()))
+	}
+	return routeNotFoundCode(rt)
+}
+
+// routeNotFoundCode is the X-Error-Code of a 404 on a route: RepoNotFound on a route that names a model or a dataset, EntryNotFound on
+// any other and on none.
+func routeNotFoundCode(rt *formats.Route) string {
+	if rt != nil && rt.PackageParam == paramModel {
 		return codeRepoNotFound
 	}
 	return codeEntryNotFound
