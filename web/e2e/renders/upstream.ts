@@ -1524,6 +1524,7 @@ function levelPackage(f: IndexLevels): Schema<'UpstreamPackage'> {
   return {
     askedVersion: null,
     partial: false,
+    commitTags: 0,
     name: f.name,
     displayName: null,
     note: null,
