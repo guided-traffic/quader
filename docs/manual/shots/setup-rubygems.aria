@@ -1,0 +1,67 @@
+- heading "Set up client" [level=1]
+- img "Internal": shield
+- link "platform/gems":
+  - /url: /ui/projects/platform/repositories/gems
+- text: RubyGems Virtual
+- textbox "Client address": https://localhost:<port>/api/rubygems/platform/gems/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "Bundler" [selected]
+  - option "RubyGems (gem)"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: The source of your
+    - code: Gemfile
+    - text: ": Bundler takes every gem through this repository."
+  - figure "File Gemfile":
+    - text: Gemfile
+    - button "Download Gemfile": Download
+    - button "Copy snippet"
+    - text: source "https://localhost:<port>/api/rubygems/platform/gems/"
+  - button "As the mirror of rubygems.org"
+  - paragraph:
+    - text: Keeps the token in
+    - code: ~/.bundle/config
+    - text: for this host; Bundler never writes it into
+    - code: Gemfile.lock
+    - text: .
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ bundle config set --global localhost \"token:${QUADER_TOKEN}\""
+  - button "With an environment variable"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ bundle add <package>
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Point Bundler and gem at the repository" [level=3]:
+    - button "Point Bundler and gem at the repository"
+  - heading "Where Bundler and gem keep the token" [level=3]:
+    - button "Where Bundler and gem keep the token"
+  - heading "Install gems" [level=3]:
+    - button "Install gems"
+  - heading "Push a gem" [level=3]:
+    - button "Push a gem"
+  - heading "Yank and delete" [level=3]:
+    - button "Yank and delete"
+  - heading "Gemfile.lock and checksums" [level=3]:
+    - button "Gemfile.lock and checksums"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

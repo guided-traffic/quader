@@ -1,0 +1,74 @@
+# RubyGems
+
+Install and push Ruby gems with Bundler and RubyGems, and cache rubygems.org.
+
+| Class | What it serves | How a client reaches it |
+|---|---|---|
+| Local | the gems you push | a `source` block in the `Gemfile` beside rubygems.org; `gem push --host` names it |
+| Remote | the gems of an upstream such as rubygems.org, fetched when a build first asks | the `Gemfile`'s `source`, or Bundler's mirror of rubygems.org |
+| Virtual | its members' gems behind one index; a gem name comes whole from the first member that holds it | the `Gemfile`'s `source` or the mirror; a push goes to its deployment target |
+
+A gem's name is its package, kept as written. A version holds one `.gem` per platform (`ruby` for the pure gem, `x86_64-linux-gnu`,
+`arm64-darwin` for native builds); each file is published once and never changes, so every `CHECKSUMS` line of a `Gemfile.lock` stays true.
+
+## Configure the client
+
+**Set up client** has two tabs, **Bundler** first, then **RubyGems (gem)**. Bundler keeps the token by host, in `~/.bundle/config` or in
+the variable `BUNDLE_<HOST>` (`.` written `__`, `-` written `___`); it never writes it into the `Gemfile` or `Gemfile.lock`. `gem` reads a
+token only from the source's address, which it keeps in plain text in `~/.gemrc`: use Bundler where you can. A public repository asks no
+token to read; its push still does.
+
+![Set up client of a virtual RubyGems repository: the Gemfile's source, Bundler's mirror of rubygems.org and the token by host](../shots/setup-rubygems.light.png)
+
+```ruby
+# example: the repository platform/gems, Gemfile
+source "https://quader.example.com/api/rubygems/platform/gems/"
+```
+
+```sh
+bundle config set --global quader.example.com "token:${QUADER_TOKEN}"
+# or, to keep source "https://rubygems.org" in every Gemfile:
+bundle config set --global mirror.https://rubygems.org https://quader.example.com/api/rubygems/platform/gems/
+bundle add acme-billing
+```
+
+A local repository stays beside rubygems.org: its gems stand in a `source "…" do … end` block of the `Gemfile`. To push, add
+`spec.metadata["allowed_push_host"]` with the repository's address to the `.gemspec`, which keeps the gem from going to rubygems.org, then:
+
+```sh
+export GEM_HOST_API_KEY="${QUADER_TOKEN}"
+gem push acme-billing-2.4.0.gem --host https://quader.example.com/api/rubygems/platform/gems-local
+```
+
+The guide below the snippets has the lines for GitLab CI and GitHub Actions, which set `BUNDLE_<HOST>` and `GEM_HOST_API_KEY` from the
+CI's secret, and `gem`'s credentials file as the other place of the push key.
+
+## Create a repository
+
+**New RubyGems repository** asks the class and the key. A remote offers **rubygems.org** with one click, `https://rubygems.org/` in the
+field; **Test connection** shows its stages and says when the address is a gem's web page or a server without a compact index. A virtual
+asks its **Members** and its **Deployment target**, the local repository that takes its pushes.
+
+A local repository's page, and a virtual one's, shows **Upload gem** and the `gem push` line with a copy button to whoever may push there.
+**Upload gem** takes the `.gem` that `gem build` made and runs every check of a push.
+
+## A gem's and a version's page
+
+A gem's page lists its versions newest first, each with the platforms of its files. A version's page shows the summary, the licenses and
+the links of the gemspec's `metadata` above its tabs, and **Install** gives the command to install it.
+
+| Tab | What it shows |
+|---|---|
+| **Files** | one `.gem` per platform with **Download**; its SHA-256 stands in its details with a copy button |
+| **Details** | the description, the dependencies grouped as `runtime` and `development`, each with its requirement and the platforms that declare it; **Requires Ruby**, **Requires RubyGems**, the RubyGems that built it and the platforms |
+
+A yanked version carries **Yanked**; it leaves the index, and a `Gemfile.lock` that pinned it fails as it would against rubygems.org.
+Quader answers a refusal with one line, `<code>: <sentence>`, which `gem` and Bundler print; the guide's **Troubleshooting** lists every
+code.
+
+| Code | Means |
+|---|---|
+| `credentials_required`, `invalid_token` | no token, or one that is unknown, expired or revoked: set a new one |
+| `rubygems_version_exists` | this version's file of this platform is published: build a new version |
+| `rubygems_name_taken` | the gem is held in another spelling of case: push under the one the detail names |
+| `no_deploy_target` | the virtual repository takes no push: push to a local repository |

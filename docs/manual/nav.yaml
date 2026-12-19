@@ -53,6 +53,7 @@ sections:
       - { id: apk-packages, kind: format }
       - { id: rpm, kind: format }
       - { id: conda, kind: format }
+      - { id: rubygems, kind: format }
       - { id: files, kind: format }
       - { id: files-remote-and-virtual, kind: task }
 
