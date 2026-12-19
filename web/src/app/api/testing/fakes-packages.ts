@@ -164,8 +164,10 @@ function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestS
   };
 }
 
+// A fixture adds a copy of its package: the unit tests' files share a worker's modules (`isolate: false`), so a test that changes the
+// package it was given (as Composer's tests rename the Ansible collection) would otherwise change it for the next file of its worker.
 export function ollamaFixture(fake: FakePackagesApi): void {
-  fake.packages.push(OLLAMA_PACKAGE);
+  fake.packages.push(structuredClone(OLLAMA_PACKAGE));
   const blobPath = (d: string) => `team/llama3.2/_blobs/${d}`;
   const template = ollamaDigest(0x7e3);
   const license = ollamaDigest(0x11c);
@@ -436,7 +438,7 @@ const MANIFEST = 'application/vnd.oci.image.manifest.v1+json';
  * names without a platform (`""` on the wire, the COALESCE of the rows).
  */
 export function ociFixture(fake: FakePackagesApi): void {
-  fake.packages.push(OCI_PACKAGE);
+  fake.packages.push(structuredClone(OCI_PACKAGE));
   const children = [
     { platform: 'linux/amd64', digest: digestOf(0xa4d64), mediaType: MANIFEST, size: 31_457_280 },
     { platform: 'linux/arm64', digest: digestOf(0xa4c64), mediaType: MANIFEST, size: 31_457_000 },
@@ -634,7 +636,7 @@ function modelVersion(
  * the one stored last.
  */
 export function modelFixture(fake: FakePackagesApi): void {
-  fake.packages.push(MODEL_PACKAGE);
+  fake.packages.push(structuredClone(MODEL_PACKAGE));
   const main = modelVersion(
     'a'.repeat(40),
     [
@@ -671,7 +673,7 @@ export function modelFixture(fake: FakePackagesApi): void {
 
 /** Adds the Debian package `hello` with `2.10-3` (full control data, two architectures, one coordinate) and `2.9-1` (a bare version). */
 export function debFixture(fake: FakePackagesApi): void {
-  fake.packages.push(DEB_PACKAGE);
+  fake.packages.push(structuredClone(DEB_PACKAGE));
   fake.versionList.push(
     debVersion('2.9-1', { architectures: ['amd64'], coordinates: ['stable/main'] }, { publishedAt: '2026-10-01T00:00:00.000Z', files: [] }),
     debVersion('2.10-3', {
@@ -779,7 +781,7 @@ function ansibleVersion(v: string, metadata: Record<string, unknown>, over: Part
 
 /** Adds the collection `acme.tools` with `1.2.0` (full manifest data) and `1.0.0` (a bare version). */
 export function ansibleFixture(fake: FakePackagesApi): void {
-  fake.packages.push(ANSIBLE_PACKAGE);
+  fake.packages.push(structuredClone(ANSIBLE_PACKAGE));
   fake.versionList.push(
     ansibleVersion('1.0.0', {}, { publishedAt: '2026-10-01T00:00:00.000Z' }),
     ansibleVersion('1.2.0', {
@@ -814,7 +816,7 @@ export const TERRAFORM_PROVIDER: PackageSummary = {
  * plugin protocols, the key ID of the repository's signature and two platforms, each with its zip and the hashes a lock file records.
  */
 export function terraformProviderFixture(fake: FakePackagesApi): void {
-  fake.packages.push(TERRAFORM_PROVIDER);
+  fake.packages.push(structuredClone(TERRAFORM_PROVIDER));
   const platform = (os: string, arch: string, n: number) => ({
     os,
     arch,
@@ -874,7 +876,7 @@ export const TERRAFORM_MODULE: PackageSummary = {
  * with its README.
  */
 export function terraformModuleFixture(fake: FakePackagesApi, extra = 0): void {
-  fake.packages.push(TERRAFORM_MODULE);
+  fake.packages.push(structuredClone(TERRAFORM_MODULE));
   const names = ['subnets', 'vpc', ...Array.from({ length: extra }, (_, i) => `zone-${String(i).padStart(2, '0')}`)];
   const views = [
     { path: 'examples/basic', kind: 'example' as const, name: 'basic', readme: true },
@@ -962,7 +964,7 @@ export const PYPI_PACKAGE: PackageSummary = {
  * Requires-Dist and project links, and three wheels and an sdist.
  */
 export function pypiFixture(fake: FakePackagesApi): void {
-  fake.packages.push(PYPI_PACKAGE);
+  fake.packages.push(structuredClone(PYPI_PACKAGE));
   const names = [
     'acme_client-2.1.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl',
     'acme_client-2.1.0-cp312-cp312-macosx_11_0_arm64.whl',
@@ -1072,7 +1074,7 @@ export const ROLE_PACKAGE: PackageSummary = {
  * the upstream's HTML (`readme` the state of the server's README; `available` gives it one). `over` changes the version.
  */
 export function roleFixture(fake: FakePackagesApi, readme: 'available' | 'queued' | 'absent' | 'unavailable' | 'none' = 'available', over: Partial<FakeVersion> = {}): void {
-  fake.packages.push(ROLE_PACKAGE);
+  fake.packages.push(structuredClone(ROLE_PACKAGE));
   const path = 'roles/16/2.0.0.tar.gz';
   fake.versionList.push({
     packageId: ROLE_PACKAGE.id,
