@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -72,8 +73,10 @@ type searchHit struct {
 
 // Search implements [discover.Catalogue]: one page of the Hub's searches of models and of datasets, GET api/models?search=<text> and
 // api/datasets?search=<text> (R-HF-048, Q-HF-147). While both go on each asks for half the page, the models the larger half, and the
-// page lists the models, then the datasets by their package names; once one has ended the other asks for the whole page. The Hub pages
-// each by a cursor its Link header names and tells no total; the page's cursor carries both.
+// page lists the models, then the datasets by their package names; once one has ended the other asks for the whole page. A kind whose
+// search the upstream answers 404 has ended: a Hub-compatible upstream without datasets searches its models alone, and where the models'
+// search answers 404 the datasets fill the page; an upstream that answers 404 to both has no search. The Hub pages each by a cursor its
+// Link header names and tells no total; the page's cursor carries both.
 func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
 	limit := q.Limit
 	if limit <= 0 || limit > discover.MaxSearchHits {
@@ -90,12 +93,23 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 		shares = map[repoType]int{typeDataset: limit}
 	}
 	out := discover.SearchPage{Total: -1}
+	missing := 0
 	for _, t := range repoTypes {
 		kc := c.of(t)
 		if kc.Done || shares[t] == 0 {
 			continue
 		}
 		hits, next, err := searchKind(ctx, u, t, strings.TrimSpace(q.Text), shares[t], kc.Cursor)
+		if errors.Is(err, errNoSearch) {
+			// The upstream has no search of the kind: it has ended, and where the models' ended the datasets take the whole page.
+			if missing++; missing == len(repoTypes) {
+				return discover.SearchPage{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream answered 404 for its searches of models and of datasets.")
+			}
+			err, next = nil, ""
+			if t == typeModel {
+				shares[typeDataset] = limit
+			}
+		}
 		if err != nil {
 			return discover.SearchPage{}, err
 		}
@@ -109,6 +123,9 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	out.Cursor, _ = json.Marshal(c) //nolint:errchkjson // a struct of strings and booleans always encodes
 	return out, nil
 }
+
+// errNoSearch is searchKind's answer to a 404: the upstream has no search of the kind (Search).
+var errNoSearch = errors.New("the upstream has no search of the kind")
 
 // searchKind is one page of the Hub's search of a kind, of at most limit entries from the Hub's cursor ("" for the first page): the
 // public entries that are not disabled, a dataset by its package name, and the cursor of the next page, "" where the search ends.
@@ -125,6 +142,9 @@ func searchKind(ctx context.Context, u discover.Upstream, t repoType, text strin
 	resp, err := u.Get(ctx, target, "application/json", maxSearchBytes)
 	if err != nil {
 		return nil, "", err
+	}
+	if resp.Status == http.StatusNotFound {
+		return nil, "", errNoSearch
 	}
 	if resp.Status != 200 {
 		return nil, "", errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,

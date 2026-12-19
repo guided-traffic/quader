@@ -2040,7 +2040,10 @@ The catalogue of a remote ([R-CUR-007](../remote-curation.md), R-CUR-028, R-CUR-
 - **Search** asks the Hub's search of models and of datasets for each page (`api/models?search=`, `api/datasets?search=` [V-live]) and
   lists the models, then the datasets by their package names; while both go on each asks for half the page, the models the larger half,
   and once one has ended the other asks for the whole page
-  ([Q-HF-151](#q-hf-151--a-search-page-asks-each-kind-for-half-of-it)); the page's cursor carries both of the Hub's cursors; private and
+  ([Q-HF-151](#q-hf-151--a-search-page-asks-each-kind-for-half-of-it)); a kind whose search the upstream answers `404` has ended, so a
+  Hub-compatible upstream without datasets searches its models alone and one without models' search fills the page with datasets, while
+  a `404` of both and any other failure fail the search (unit `TestR_HF_048_ASearchOfAKindTheUpstreamLacksHasEnded`); the page's cursor
+  carries both of the Hub's cursors; private and
   disabled entries are left out as today ([catalogue.go](../../../internal/formats/huggingface/catalogue.go) `Search` [V]).
 - A dataset's versions, its version probe and the card of a dataset the remote does not hold read `api/datasets/…` and
   `datasets/{id}/resolve/{commit}/README.md` as a model's do.

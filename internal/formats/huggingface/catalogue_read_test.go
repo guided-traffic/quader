@@ -183,3 +183,51 @@ func TestR_HF_048_ASearchPageListsModelsThenDatasets(t *testing.T) {
 		t.Errorf("a page of one: %v done %v, %v, asked %v; want the models alone", names(p), p.Done, err, u.asked)
 	}
 }
+
+// TestR_HF_048_ASearchOfAKindTheUpstreamLacksHasEnded: an upstream that answers 404 to one kind's search, a Hub-compatible one without
+// datasets, has ended that kind: the models fill the page and the next one, and where the models' search is the one missing the datasets
+// take the whole first page. A 404 of both kinds, and any other failure of one, fail the search (R-HF-048, Q-HF-151). Unit tier,
+// microseconds; the recorded answers of 3.5 KB.
+func TestR_HF_048_ASearchOfAKindTheUpstreamLacksHasEnded(t *testing.T) {
+	ctx := context.Background()
+	whole := func(kind repoType, cursor string) string {
+		v := url.Values{"search": {catalogueSearch}, "limit": {"2"}}
+		if cursor != "" {
+			v.Set("cursor", cursor)
+		}
+		return hubURL + kind.apiDir() + "?" + v.Encode()
+	}
+	q := discover.SearchQuery{Text: catalogueSearch, Limit: 2}
+
+	recordedAnswers := map[string]formattest.CannedAnswer{}
+	cursors := recordedSearch(recordedAnswers)
+	models := &cannedUpstream{answers: map[string]formattest.CannedAnswer{
+		searchURL(typeModel, ""): recordedAnswers[searchURL(typeModel, "")], whole(typeModel, cursors[typeModel]): recordedAnswers[searchURL(typeModel, cursors[typeModel])],
+	}}
+	p, err := (remoteAdapter{}).Search(ctx, models, q)
+	if err != nil || p.Done || len(p.Hits) != 1 || !slices.Equal(models.asked, []string{searchURL(typeModel, ""), searchURL(typeDataset, "")}) {
+		t.Fatalf("no datasets, the first page: %v done %v, %v, asked %v", p.Hits, p.Done, err, models.asked)
+	}
+	q.Cursor, models.asked = p.Cursor, nil
+	if p, err := (remoteAdapter{}).Search(ctx, models, q); err != nil || !p.Done || len(p.Hits) != 1 ||
+		!slices.Equal(models.asked, []string{whole(typeModel, cursors[typeModel])}) {
+		t.Errorf("no datasets, the second page: %v done %v, %v, asked %v; want the models' whole page", p.Hits, p.Done, err, models.asked)
+	}
+
+	q.Cursor = nil
+	datasets := &cannedUpstream{answers: map[string]formattest.CannedAnswer{whole(typeDataset, ""): recordedAnswers[searchURL(typeDataset, "")]}}
+	if p, err := (remoteAdapter{}).Search(ctx, datasets, q); err != nil || p.Done || len(p.Hits) != 1 || p.Hits[0].Name != "datasets/saitejabandaru/imdb-top-700-movies-2026-edition" ||
+		!slices.Equal(datasets.asked, []string{searchURL(typeModel, ""), whole(typeDataset, "")}) {
+		t.Errorf("no models: %v done %v, %v, asked %v; want the datasets' whole page", p.Hits, p.Done, err, datasets.asked)
+	}
+
+	if _, err := (remoteAdapter{}).Search(ctx, &cannedUpstream{answers: map[string]formattest.CannedAnswer{}}, q); errs.KindOf(err) != errs.UpstreamFailed {
+		t.Errorf("no search at all: %v, want the upstream's failure", err)
+	}
+	failing := &cannedUpstream{answers: map[string]formattest.CannedAnswer{
+		searchURL(typeModel, ""): recordedAnswers[searchURL(typeModel, "")], searchURL(typeDataset, ""): {Status: http.StatusInternalServerError, Header: http.Header{}},
+	}}
+	if _, err := (remoteAdapter{}).Search(ctx, failing, q); errs.KindOf(err) != errs.UpstreamFailed {
+		t.Errorf("the datasets' search failing: %v, want the upstream's failure", err)
+	}
+}
