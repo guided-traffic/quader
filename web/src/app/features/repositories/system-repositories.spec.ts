@@ -18,15 +18,17 @@ const internal = { artifacts: 'internal', wiki: 'internal' } as const;
 const fixed = { artifacts: 'private', wiki: 'private' } as const;
 
 /**
- * The project upstream as an installation holds it, cut to what the assertions need: remotes of three formats, one of them on, and
- * both system repositories; and a team's repository, which the project's page never lists.
+ * The project upstream as an installation holds it, cut to what the assertions need: remotes of three formats that are on and one
+ * that is off (`quay`, which no list of the main area names, Q-UI-2396), and both system repositories; and a team's repository, which
+ * the project's page never lists.
  */
 function seed(fake: FakeRepositoriesApi, system = true): void {
   fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT, CLAMAV_DEFINITIONS_FORMAT];
   fake.repositories = [
-    { key: 'debian', project: 'upstream', class: 'remote', format: 'generic', description: 'Debian', disabled: true, visibility: internal },
-    { key: 'docker-hub', project: 'upstream', class: 'remote', format: 'oci', description: 'Docker Hub', disabled: true, visibility: internal },
+    { key: 'debian', project: 'upstream', class: 'remote', format: 'generic', description: 'Debian', disabled: false, visibility: internal },
+    { key: 'docker-hub', project: 'upstream', class: 'remote', format: 'oci', description: 'Docker Hub', disabled: false, visibility: internal },
     { key: 'npmjs', project: 'upstream', class: 'remote', format: 'npm', description: 'npm public registry', disabled: false, visibility: internal },
+    { key: 'quay', project: 'upstream', class: 'remote', format: 'oci', description: 'Quay', disabled: true, visibility: internal },
     ...(system
       ? [
           { key: 'clamav', project: 'upstream', class: 'local' as const, format: 'clamav', description: 'ClamAV definitions', visibility: fixed },
@@ -222,7 +224,7 @@ describe('The system repositories of the project upstream (R-UI-192)', () => {
     expect(text(sectionTable(localSection.root)!)).toContain('No system repository matches.');
   });
 
-  it('R-UI-190 a retired registry says No longer offered where one switched off says Off, for who reads the configuration; a reader learns only Off', async () => {
+  it('R-UI-190 a registry that is off or retired has no row and no badge, for who reads the configuration neither', async () => {
     const badges = (root: HTMLElement) =>
       Object.fromEntries(
         [...mainTable(root)!.querySelectorAll('tbody tr')].map((tr) => [
@@ -230,11 +232,12 @@ describe('The system repositories of the project upstream (R-UI-192)', () => {
           [...tr.querySelectorAll('th[scope="row"] .badge')].map((b) => text(b)),
         ]),
       );
-    const admin = await open('/projects/upstream/repositories', { capabilities: ['repositories:read-config'], retired: 'debian' });
-    expect(badges(admin.root)).toEqual({ debian: ['No longer offered'], 'docker-hub': ['Off'], npmjs: [] });
+    const admin = await open('/projects/upstream/repositories', { capabilities: ['repositories:read-config'], retired: 'quay' });
+    expect(badges(admin.root)).toEqual({ debian: [], 'docker-hub': [], npmjs: [] });
+    expect(text(admin.root)).not.toContain('Quay');
     await expectAccessible(admin.root);
-    const reader = await open('/projects/upstream/repositories', { capabilities: [], retired: 'debian' });
-    expect(badges(reader.root)).toEqual({ debian: ['Off'], 'docker-hub': ['Off'], npmjs: [] });
+    const reader = await open('/projects/upstream/repositories', { capabilities: [] });
+    expect(badges(reader.root)).toEqual({ debian: [], 'docker-hub': [], npmjs: [] });
   });
 
   it('R-UI-192 a caller who reads no system repository sees no section', async () => {

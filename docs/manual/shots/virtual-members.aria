@@ -4,9 +4,6 @@
   - option "npm-docs-cache Remote"
   - option "npm-vendor Local"
   - option "release-candidates-for-the-customer-portal-frontend Local"
-- heading "Upstream registries" [level=3]
-- listbox "Upstream registries":
-  - option "npm public registry upstream/npmjs Not switched on"
 - group "Change the members":
   - heading "Change the members" [level=3]
   - button "Add" [disabled]

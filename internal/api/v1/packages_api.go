@@ -112,7 +112,7 @@ func (s *Server) packageScopes(r *http.Request, ps PackageServices) (context.Con
 	if err != nil {
 		return ctx, nil, err
 	}
-	topo := view.NewTopology(repos)
+	topo := view.NewTopology(mainAreaRepositories(repos))
 	ctx, acc, err := requestHolder(ctx, ps.Decider, topo.Names(append(topo.Physical(), topo.Virtual()...))...)
 	if err != nil {
 		return ctx, nil, err

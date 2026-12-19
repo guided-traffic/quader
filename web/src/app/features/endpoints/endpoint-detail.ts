@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { EndpointsApi, ExposureRule, ruleEtag } from '../../api/endpoints-api';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi, refOf } from '../../api/repositories-api';
+import { AdminRepositories } from '../upstream/admin-repositories';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
@@ -56,6 +57,7 @@ export class EndpointDetail {
   protected readonly repositoryLink = repositoryCommands;
   private readonly api = inject(EndpointsApi);
   private readonly repositories = inject(RepositoriesApi);
+  private readonly adminRepositories = inject(AdminRepositories);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
   private readonly confirm = inject(Confirm);
@@ -72,7 +74,8 @@ export class EndpointDetail {
     loader: ({ params }) => this.api.rules(params),
   });
   protected readonly formats = resource({ loader: () => this.repositories.formats() });
-  protected readonly repos = resource({ loader: () => this.repositories.listAll() });
+  /** The repositories a rule may name, with the registries of `upstream` that are off, which the admin area keeps (Q-UI-2396). */
+  protected readonly repos = resource({ loader: () => this.adminRepositories.listAll() });
 
   protected readonly busy = signal<string | null>(null);
   protected readonly actionFailure = signal<ApiError | null>(null);

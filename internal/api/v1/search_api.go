@@ -263,7 +263,7 @@ func (s *Server) suggestRepositories(ctx context.Context, acc *edge.Access, sr s
 	}
 	visible := func(names []qname.Repo) ([]qname.Repo, error) {
 		if own.global {
-			return acc.Exposed(names), nil
+			return s.listedUpstream(ctx, acc.Exposed(names), true)
 		}
 		out, err := acc.Readable(ctx, names)
 		if err != nil {
@@ -275,30 +275,32 @@ func (s *Server) suggestRepositories(ctx context.Context, acc *edge.Access, sr s
 				owned = append(owned, n)
 			}
 		}
-		return s.servingUpstream(ctx, append(out, acc.Exposed(owned)...))
+		return s.listedUpstream(ctx, append(out, acc.Exposed(owned)...), false)
 	}
 	return repositorySuggestions(sr, acc.Index().Repositories(), visible)
 }
 
-// servingUpstream drops the repositories of the project upstream that do not serve from names (Q-AUTHZ-306), as the list of
-// repositories does: the replica's snapshot says which serve. Without a snapshot reader nothing of upstream is kept.
-func (s *Server) servingUpstream(ctx context.Context, names []qname.Repo) ([]qname.Repo, error) {
+// listedUpstream drops from names the repositories of the project upstream the main area does not name to the caller (listedInMainArea:
+// a registry that is not switched on to nobody, Q-UI-2396; one that does not serve to a caller without repositories:read-config,
+// Q-AUTHZ-306), as the list of repositories does: the replica's snapshot says which. Without a snapshot reader nothing of upstream is
+// kept.
+func (s *Server) listedUpstream(ctx context.Context, names []qname.Repo, readsConfig bool) ([]qname.Repo, error) {
 	if !slices.ContainsFunc(names, func(n qname.Repo) bool { return wellknown.IsProject(n.Project) }) {
 		return names, nil
 	}
-	serves := map[string]bool{}
+	listed := map[string]bool{}
 	if reader := s.o.Repositories.Reader; reader != nil {
 		repos, err := reader.ListProject(ctx, wellknown.ProjectKey)
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range repos {
-			serves[r.Name.Key] = upstreamServes(r)
+			listed[r.Name.Key] = listedInMainArea(r, readsConfig)
 		}
 	}
 	out := names[:0:0]
 	for _, n := range names {
-		if !wellknown.IsProject(n.Project) || serves[n.Key] {
+		if !wellknown.IsProject(n.Project) || listed[n.Key] {
 			out = append(out, n)
 		}
 	}
@@ -350,7 +352,7 @@ func (s *Server) suggestPackages(ctx context.Context, acc *edge.Access, sr sugge
 	if err != nil {
 		return nil, err
 	}
-	topo := view.NewTopology(repos)
+	topo := view.NewTopology(mainAreaRepositories(repos))
 	rs, err := ps.Scoper.ReadScopeOn(ctx, acc.Index(), acc.Subject, qname.Repo{}, topo.Names(topo.Physical()))
 	if err != nil {
 		return nil, err

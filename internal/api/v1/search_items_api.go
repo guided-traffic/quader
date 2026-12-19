@@ -317,7 +317,7 @@ func (s *Server) fileSearchScope(ctx context.Context, fs fileSearch) (context.Co
 	if err != nil {
 		return ctx, nil, searchScope{}, err
 	}
-	topo := view.NewTopology(repos)
+	topo := view.NewTopology(mainAreaRepositories(repos))
 	ctx, acc, err := requestHolder(ctx, ps.Decider, topo.Names(append(topo.Physical(), topo.Virtual()...))...)
 	if err != nil {
 		return ctx, nil, searchScope{}, err

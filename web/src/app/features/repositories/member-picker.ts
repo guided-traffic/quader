@@ -72,8 +72,8 @@ export function memberCandidates(
  * that contains this one); what is not a member yet is offered. A refusal of the server at `/virtual/members/<i>` is shown on that member (`errorAt`).
  *
  * `wellKnown` is the format's well-known repositories of the project `upstream` (R-UI-189, Q-UI-832): a listbox of its own under
- * the project's repositories, **Upstream registries**, each by its display name and `upstream/<key>`, with its state where it is
- * not active; a retired one is not offered. A member that is not active keeps its place in the member list with its state's
+ * the project's repositories, **Upstream registries**, each by its display name and `upstream/<key>`; only those that are switched on
+ * are offered (the owner's Q-UI-2396). A member that is not active keeps its place in the member list with its state's
  * badge and one sentence (Q-UI-833); an active private one says that the virtual repository's readers do not read through it.
  *
  * `formats` is the catalog where the virtual repository takes members of every format (a format whose protocol is the files path, the
@@ -152,9 +152,6 @@ export function memberCandidates(
                 </span>
                 @if (formats() && c.format; as f) {
                   <span class="class-tag"><quader-format-icon [format]="f" /><span translate="no">{{ formatName(f) }}</span></span>
-                }
-                @if (c.state; as state) {
-                  <span class="badge warn"><span class="material-icons" aria-hidden="true">warning</span>{{ badge(state) }}</span>
                 }
               </div>
             }
@@ -409,13 +406,13 @@ export class MemberPicker {
       .sort((a, b) => a.key.localeCompare(b.key));
   });
 
-  /** The well-known repositories that are not members yet and still offered, in catalog order (Q-UI-832). */
+  /** The well-known repositories that are switched on and not members yet, in catalog order (Q-UI-832, Q-UI-2396). */
   protected readonly availableWellKnown = computed<readonly WellKnownCandidate[]>(() => {
     const taken = new Set(this.members());
     const q = this.query().trim().toLowerCase();
     return (this.wellKnown() ?? []).filter(
       (c) =>
-        c.state !== 'retired' &&
+        c.offered &&
         !taken.has(c.name) &&
         (q === '' || [c.name, c.displayName, this.formatName(c.format ?? '')].some((t) => t.toLowerCase().includes(q))),
     );

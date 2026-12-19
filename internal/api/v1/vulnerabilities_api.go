@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
@@ -64,6 +65,7 @@ func (s *Server) vulnRequest(r *http.Request, rep *report.Service) (context.Cont
 	if err != nil {
 		return ctx, nil, report.Caller{}, err
 	}
+	sn = sn.Without(repository.Repository.Placeholder) // the main area's findings (Q-UI-2396)
 	ctx, acc, err := requestHolder(ctx, s.o.Vuln.Decider, sn.Topo.Names(sn.IDs())...)
 	if err != nil {
 		return ctx, nil, report.Caller{}, err

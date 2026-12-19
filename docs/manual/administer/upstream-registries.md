@@ -48,15 +48,15 @@ Every registry starts **switched off** and **Internal**: nothing reaches a regis
 > One switch opens a registry to everyone signed in who is not external, their pipelines and service accounts included, in every
 > project. If fewer should read it, lower its level first.
 
-- The row's switch saves at once. Switching off a registry that virtual repositories list says how many, in how many projects; they keep
-  it as a member and skip it while off.
+- The row's switch saves at once. Switching off a registry that virtual repositories list says how many, in how many projects; they
+  skip it while off.
 - Switching on a registry that virtual repositories list beside local ones first lists every name it would answer for beside their
   packages; **Switch on** confirms, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
   the same way, once for all of them.
 - `anaconda-*` and `chocolatey` carry provider terms, a red **!** shows them on hover; confirmed when switched on, skipped by
   **Switch all on**.
-- A switched-off registry answers `404 repository_disabled`.
+- A switched-off registry answers `404 repository_disabled` and is listed only here.
 
 **Size** is the gross size of the registry's cache, also while it is off.
 

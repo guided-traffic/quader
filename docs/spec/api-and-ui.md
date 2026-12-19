@@ -11354,10 +11354,10 @@ Acceptance criteria (Vitest, `upstream-registry.spec.ts`, about 2 s; rendered un
 Priority: **MVP** · Covers: quader-only
 
 - **The picker** (R-UI-022, R-UI-081's group **Members**): under the project's repositories, the group **Upstream registries** lists the
-  well-known repositories of the virtual repository's format that are not retired: the display name, `upstream/<key>` as a name, and a
-  `warn` badge **Not switched on** or **Switched off** where the repository is not active
-  ([Q-UI-832](#q-ui-832--the-picker-offers-the-upstream-registries-of-the-format-as-a-group-of-their-own)). A team may pick one that is
-  off; the save then shows the warning `member_inactive` in words.
+  well-known repositories of the virtual repository's format that are switched on: the display name and `upstream/<key>` as a name
+  ([Q-UI-832](#q-ui-832--the-picker-offers-the-upstream-registries-of-the-format-as-a-group-of-their-own), the owner's
+  [Q-UI-2396](#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area)); without one the group is not shown. A member list
+  written through the API may still name one that is off; the save then shows the warning `member_inactive` in words.
 - **A placeholder** in the selected list keeps its place and shows its state: the badge (**Not switched on**, **Switched off**, **No
   longer offered**) and one muted sentence under it ([Q-UI-833](#q-ui-833--a-placeholder-keeps-its-place-with-a-badge-and-one-sentence)):
   "Skipped until an administrator of Quader switches it on." / "Skipped: an administrator of Quader switched it off." / "Skipped: Quader
@@ -11369,23 +11369,24 @@ Priority: **MVP** · Covers: quader-only
   Whoever may write the member list, the creation form and the editor of a caller who may change the repository (an Owner of its
   project or a holder of `repositories:write-config`), reads the state and the level of each preset of the format that is not
   retired from `listFormatUpstreamRepositories` ([Q-API-364](#q-api-364--a-writer-of-a-virtual-repository-reads-the-state-and-the-level-of-a-formats-well-known-repositories-through-an-operation-of-its-own)); a member that names none of them is **No longer offered**.
-  A caller who reads the member list but may not change it, and one that read refuses, is offered the format's upstream presets and
-  learns of each only what the repository list answers: one it reads that is disabled is **Off** ("Skipped until an administrator of
-  Quader switches it on."), one it does not read shows no state ([Q-UI-840](#q-ui-840--a-reader-who-may-not-change-a-virtual-repository-learns-a-registrys-state-from-what-it-reads)).
+  A caller who reads the member list but may not change it, and one that read refuses, is offered the format's upstream presets the
+  repository list holds, which are the ones switched on, and a member the list does not hold shows no state
+  ([Q-UI-840](#q-ui-840--a-reader-who-may-not-change-a-virtual-repository-learns-a-registrys-state-from-what-it-reads), Q-UI-2396).
 - **Explain a path** names a placeholder by its state, from `upstreamState` of the resolution explanation, in the words of its badge:
   "Not switched on, so not asked", "Switched off, so not asked", "No longer offered, so not asked".
 - The repository's header and the members list show nothing else of it; the client setup of the virtual repository is unchanged.
 
 Acceptance criteria (Vitest, the member editor's spec, about 1 s; journey `R-UI-022` unchanged): the picker of an npm virtual repository
-lists `npm-local` and, in **Upstream registries**, `npm public registry` with `upstream/npmjs` and **Not switched on**; adding it and
-saving sends `members: ["npm-local", "upstream/npmjs"]`; the selected list shows the badge and the sentence.
+lists `npm-local` and, in **Upstream registries**, `npm public registry` with `upstream/npmjs` while it is on, without a badge; adding it
+and saving sends `members: ["npm-local", "upstream/npmjs"]`; while it is not switched on the group is not shown, and a member that names
+it shows the badge and the sentence.
 
 ### R-UI-190 · The project `upstream` in the main area
 Priority: **MVP** · Covers: quader-only
 
 - **Lists.** The project is listed where R-AUTHZ-041 admits the caller, by its mark and display name **Upstream** with the badge
   **Built-in** after the name, its key, its description (the UI's localized sentence, not the stored English one,
-  [Q-UI-895](#q-ui-895--the-built-in-projects-description-is-a-localized-text-of-the-ui)), the number of repositories the caller reads and no role or members
+  [Q-UI-895](#q-ui-895--the-built-in-projects-description-is-a-localized-text-of-the-ui)), the number of repositories its list shows the caller and no role or members
   ([Q-UI-835](#q-ui-835--the-project-upstream-is-a-project-with-the-badge-built-in-and-no-administration)); with the columns of
   an administrator (R-UI-041) it has no Owners. It stands first in every list of projects it is in, above the other
   projects whatever the list is sorted by (a filter that does not match it takes it out; the project switcher lists it under a
@@ -11396,12 +11397,26 @@ Priority: **MVP** · Covers: quader-only
   level of its own: its Visibility cell is the en dash, heard as "Each registry has its own visibility.", and no level icon stands
   beside its name in the lists, the switcher or a header ([Q-UI-844](#q-ui-844--the-project-upstream-shows-no-level-of-its-own-each-registry-has-one)).
 - **Its side bar**: the switcher, **Repositories**, **Packages**, **Vulnerabilities**; no **Access** group (it has no members,
-  policies, service accounts or CI mappings) and no **Settings** entry. Its repository list is the project list of R-UI-020 with the
-  state of each repository as a badge (**Off**, **No longer offered**) for a caller with `repositories:read-config`; a caller without
-  it sees only what it reads. Its system repositories stand below the list in a closed section of their own (R-UI-192).
-- **A repository's content page** (R-UI-052) of a retired registry says **No longer offered** in place of **Disabled**, and under its
-  header the sentence of R-UI-188's retired page, for a caller with `repositories:read-config` (read with `getUpstreamRepository` while the
-  repository is disabled); any other caller sees **Disabled**, as for every disabled repository (Q-UI-840).
+  policies, service accounts or CI mappings) and no **Settings** entry. Its repository list is the project list of R-UI-020 of the
+  registries that are switched on, for every caller, an administrator included, and no badge of a state: a registry that is not switched
+  on, switched off or retired is not shown in the main area at all, the admin area (R-UI-187) is where it is seen and switched (the
+  owner's [Q-UI-2396](#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area)). Its system repositories stand below the list in
+  a closed section of their own (R-UI-192).
+- **Nowhere else in the main area** (Q-UI-2396): the server leaves such a registry out of what the main area reads, for every caller:
+  `listRepositories` and `listProjectRepositories` (the lists, the count and the size of the project in the projects list, Recently
+  opened, the search's results, the guides, the pickers of a copy's target and the like), the search's
+  suggestions, and the packages, files and findings of the package views, the file search and the vulnerability report (their scope is
+  built without it); the member picker offers none (R-UI-189). The admin area's reads keep every registry (`listUpstreamRepositories`;
+  the exposure rules and the audit log add those to the list, `AdminRepositories` of
+  [admin-repositories.ts](../../web/src/app/features/upstream/admin-repositories.ts)). What a team holds itself still names it: a
+  virtual repository's member keeps its placeholder (R-UI-189) and Explain a path its state. A page reached by its address answers with
+  its notice ([Q-UI-2397](#q-ui-2397--the-page-of-a-registry-that-is-off-reached-by-its-address-answers-with-its-notice)). A project's own
+  repository its Owner disabled is no registry of `upstream` and stays in its project's list with **Disabled**.
+- **A repository's content page** (R-UI-052) of a registry that is off, reached by its address (a bookmark, **Open repository** of
+  R-UI-188), says **Disabled** and holds no package (Q-UI-2397); a retired registry's says **No longer offered** in place of
+  **Disabled**, and under its header the sentence of R-UI-188's retired page, for a caller with `repositories:read-config` (read with
+  `getUpstreamRepository` while the repository is disabled); any other caller sees **Disabled**, as for every disabled repository
+  (Q-UI-840).
 - **A repository's settings page** (R-UI-087): Key and Description read-only; **Visibility** and **Upstream** read-only, each with the
   line "Managed in Admin area › Upstream registries." linked to R-UI-188 for an administrator; **Visibility** has no fold **Wiki
   visibility**, because the repository's one level covers its packages and its documentation and the repository document refuses a
@@ -11425,7 +11440,7 @@ Priority: **MVP** · Covers: quader-only
   [formats/clamav.md](formats/clamav.md) R-CLAMAV-006, the one exception to the rule of no client action for a system repository
   ([Q-UI-896](#q-ui-896--no-screen-offers-a-client-action-for-a-system-repository-one-function-decides-the-link): the one function now
   answers yes for a system repository whose clients are on) (Q-UI-883).
-- **Search, Recently opened and the guides** list well-known repositories like any repository the caller reads, with the project's
+- **Search, Recently opened and the guides** list well-known repositories that are switched on like any repository the caller reads, with the project's
   mark (R-UI-095, R-UI-167, R-UI-124); a system repository without **Set up client** while it answers no client (Q-UI-896), with the
   badge **System** in the search, and then not at all in the guides (R-UI-193); `upstream/clamav` while ClamAV definition updates is on
   with **Set up client** in both
@@ -11434,7 +11449,13 @@ Priority: **MVP** · Covers: quader-only
   and no **Move** for them; a system repository with the badge **System**, and without **Set up client** while it answers no client
   (R-UI-193, Q-UI-896).
 
-Acceptance criteria (Vitest, about 1 s; rendered under rule 11): the project list shows **Upstream** with **Built-in**, first, above a
+Acceptance criteria (Vitest, about 1 s; rendered under rule 11): the list of the project's page holds the registries that are on and no
+badge of a state, for an administrator too (`R-UI-190 a registry that is off or retired has no row …`, system-repositories.spec.ts); the
+server leaves a registry that is off out of the list, the count and the suggestions of the administrator and of a plain user, and the
+admin area's list keeps it (integration area `upstream`, `TestR_REPO_069_TheProductKeepsTheProjectUpstream`, the subtest of R-AUTHZ-041);
+the predicate and the scopes of the views, `TestR_UI_190_*` of [upstream_listed_test.go](../../internal/api/v1/upstream_listed_test.go),
+[topology_test.go](../../internal/packages/view/topology_test.go) and [without_test.go](../../internal/vuln/report/without_test.go).
+The project list shows **Upstream** with **Built-in**, first, above a
 project whose name and key sort before it, also when the list is sorted the other way, and its mark holds an arrow and no letter; its side bar
 has no **Access** and no **Settings**; the settings page of `upstream/npmjs` for an administrator shows **Upstream** read-only with the
 link, no **Access details**, **Administrator notes** editable, and no **Delete repository**.
@@ -28250,7 +28271,9 @@ The development agent would revisit this if administrators set accounts on most 
 
 ### Q-UI-832 · The picker offers the upstream registries of the format as a group of their own
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in
+part by the owner's [Q-UI-2396](#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area)** (2026-12-19): only the registries that
+are switched on are offered, without a badge; a member that names one that is off keeps its placeholder.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -28407,7 +28430,9 @@ if the owner wants each option's icon in the choice, which needs a listbox of it
 
 ### Q-UI-840 · A reader who may not change a virtual repository learns a registry's state from what it reads
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in
+part by the owner's [Q-UI-2396](#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area)** (2026-12-19): the list holds no
+registry that is off, so a reader is offered the ones that are on and learns no state; **Off** is gone from the member editor.
 
 Context: the member editor of R-UI-189 shows the state of each registry of the format, in the picker and on a placeholder. A holder
 of `repositories:read-config` reads the states from `listUpstreamRepositories`, and whoever may write the member list reads them with
@@ -44250,6 +44275,59 @@ pullable; what changes is how a screen writes it.
 | (c) The hash in monospace under a row named "Commit tag" | Each row tells itself apart at a glance | A hash on the list's face, which R-UI-283 forbids |
 
 **Choice:** (a).
+
+### Q-UI-2396 · A registry that is off is not shown in the main area
+
+Status: **Decided by the owner on 2026-12-19**, at a picture of the project `upstream`'s page **Repositories** whose rows almalinux,
+alpine, anaconda-main, anaconda-msys2, anaconda-r and bioconda each carried the badge **Off**: "Quader soll im Admin-Space ausgeschaltete
+Repositories im UserSpace nicht anzeigen, da stören sie wirklich nur." Built as he wrote it, with no setting for it (the working rules,
+§5). How it is applied, below, was decided by the development agent the same day (package REPO-OFF) and stands until the owner objects.
+**Supersedes in part** [Q-AUTHZ-306](authorization.md#q-authz-306--a-repository-of-upstream-that-does-not-serve-is-listed-and-suggested-only-to-the-holders-of-repositoriesread-config)
+(a registry that is off is listed to nobody, a holder of `repositories:read-config` included),
+[Q-UI-832](#q-ui-832--the-picker-offers-the-upstream-registries-of-the-format-as-a-group-of-their-own) (the picker offers only the
+registries that are on, without a badge) and
+[Q-UI-840](#q-ui-840--a-reader-who-may-not-change-a-virtual-repository-learns-a-registrys-state-from-what-it-reads) (a reader's list
+holds no registry that is off, so no member is **Off** to it).
+
+| Where | What it does now |
+|---|---|
+| `listRepositories`, `listProjectRepositories` | Leave out a preset repository that is not active (`Repository.Placeholder`), for every caller (`listedInMainArea`) |
+| The projects list's count and size of `upstream` | Count what that list shows, for a holder of `projects:read` too (`forCaller`) |
+| The search's suggestions | As the lists (`listedUpstream`) |
+| Packages, files, findings, package suggestions | Their scope is built without such a registry (`mainAreaRepositories`, `Snapshot.Without`): nothing of its cache is listed, counted or suggested |
+| The member picker | Offers only the registries that are on (`WellKnownCandidate.offered`) |
+| The admin area | Unchanged: `listUpstreamRepositories`; the exposure rules and the audit log add the registries that are off to the list (`AdminRepositories`) |
+| A virtual repository's member, Explain a path | Unchanged: the placeholder keeps its state and sentence (Q-UI-833) |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Filter on the server, in the operations the main area reads, with one predicate; the views' scopes without the registry (chosen) | Every client, list, count and suggestion holds the rule at once; no page of the web can forget it | The exposure rules and the audit log read the admin area's list beside the main one |
+| (b) Filter in the web only | No change of the API | An API client, a count and a suggestion still name them; each screen filters again |
+| (c) A query parameter that hides them | The admin area's screens keep one read | A switch the owner did not ask for, and every main-area caller must send it |
+
+**Choice:** (a). **Rationale:** the rule is the owner's for every caller of the main area, so it is the server's; the admin area keeps
+its own reads. What a team wrote itself, a member that names the registry, is a fact of its own data and keeps its words, so that the
+team learns why its virtual repository skips it. A project's own repository its Owner disabled shares the flag `disabled` but is no
+preset of `upstream` (`Repository.Upstream` is nil), so it stays in its project's list with **Disabled**. **Applied in the spec:**
+R-UI-189, R-UI-190; [authorization.md](authorization.md) R-AUTHZ-041; [ADR-770](../decisions.md#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area).
+
+### Q-UI-2397 · The page of a registry that is off, reached by its address, answers with its notice
+
+Status: **Decided by the development agent on 2026-12-19** (package REPO-OFF) — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-UI-2396 takes a registry that is off out of every list of the main area. Its pages still have addresses: a bookmark, a link in
+a team's notes, **Open repository** of R-UI-188 and the settings link of its page in the admin area.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The page answers as for any disabled repository: the header with **Disabled** (a retired registry's **No longer offered** and its sentence), its settings page as R-UI-190 says, no package (chosen) | The admin area's links keep their target; a team that follows a bookmark learns that the registry is off, not that it is gone; nothing to build | The page names a registry no list names |
+| (b) Not found, for every caller | The registry is nowhere in the main area | **Open repository** and the settings link of the admin area lead to "does not exist"; a bookmark reads as deleted |
+| (c) Not found for a caller without `repositories:read-config`, the page for an administrator | Each sees the least | Two answers of one address; a team still reads a deletion |
+
+**Choice:** (a). **Rationale:** an address the caller already holds is not a listing; the owner's rule is about what the main area shows
+unasked. The page's package list is empty, as the package views leave the registry out (Q-UI-2396), and every client request answers
+`404 repository_disabled` as before. **Applied in the spec:** R-UI-190.
 
 ## What this does not cover
 

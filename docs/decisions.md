@@ -15463,6 +15463,38 @@ probe already read. Cargo's `cargoSearch`: its sentence names a crate.
 **Spec:** [spec/formats/composer.md](spec/formats/composer.md) R-COMPOSER-018, Q-COMPOSER-40, Q-COMPOSER-42;
 [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/remote-curation.md](spec/remote-curation.md) Q-CUR-166.
 
+### ADR-770 · A registry that is off is not shown in the main area
+
+**Status:** Decided by the owner on 2026-12-19 ("Quader soll im Admin-Space ausgeschaltete Repositories im UserSpace nicht anzeigen, da
+stören sie wirklich nur."), built by the development agent the same day (package REPO-OFF):
+[Q-UI-2396](spec/api-and-ui.md#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area) and
+[Q-UI-2397](spec/api-and-ui.md#q-ui-2397--the-page-of-a-registry-that-is-off-reached-by-its-address-answers-with-its-notice).
+
+**Context.** The project `upstream` lists every registry of the catalog, most of them off. An administrator saw them all with the badge
+**Off** in the main area's list (Q-AUTHZ-306 hid them only from the other callers), and their cached packages and findings stayed in the
+views of every caller who read their level.
+
+**Decision.**
+
+- One predicate, `listedInMainArea`: a preset repository of `upstream` that is not active (`Repository.Placeholder`) is named by no
+  operation the main area reads, for any caller; `listRepositories`, `listProjectRepositories`, the projects' figures of `upstream` and
+  the search's suggestions apply it.
+- The package views, the file search and the vulnerability report build their scope without such a registry (`mainAreaRepositories`,
+  `report.Snapshot.Without`); `view.NewTopology` drops a virtual repository's member it does not hold.
+- The member picker offers only the registries that are on; a member that names one that is off keeps its placeholder. The page reached
+  by its address answers as for any disabled repository.
+- The admin area keeps every registry: its own list, and the exposure rules and the audit log add the registries that are off to the
+  list they read (`AdminRepositories`).
+
+**Consequences.** The API answers an administrator what it answers a team for these registries; the attestation's report reads every
+repository as before. A project's own disabled repository is unaffected: it is no preset of `upstream`.
+
+**Alternatives considered.** A filter in the web only: an API client, a count and a suggestion would still name them. A query parameter
+that hides them: a switch nobody asked for, which every caller of the main area would have to send.
+
+**Spec:** [spec/api-and-ui.md](spec/api-and-ui.md) R-UI-189, R-UI-190, Q-UI-2396, Q-UI-2397; [spec/authorization.md](spec/authorization.md)
+R-AUTHZ-041, Q-AUTHZ-306.
+
 ### ADR-764 · The format contract gains the count of an image's commit tags
 
 **Status:** Decided by the development agent on 2026-12-19, building package HASH-TAGS
@@ -15522,7 +15554,6 @@ replica's cache would be skipped.
 
 **Spec:** [spec/formats/rubygems.md](spec/formats/rubygems.md) R-GEMS-016, Q-GEMS-44; [spec/architecture.md](spec/architecture.md)
 R-ARCH-008.
-
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16798,7 +16829,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-303](spec/authorization.md#q-authz-303--repositorieswrite-config-administers-the-well-known-repositories) | `repositories:write-config` administers the well-known repositories | Decided by the development agent | (a) `repositories:read-config` reads, `repositories:write-config` writes; a restricted level needs `security-settings:write`; recent authentication to raise a level and to set an address or an account | [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them) |
 | [Q-AUTHZ-304](spec/authorization.md#q-authz-304--a-finding-of-a-well-known-repository-is-read-through-a-teams-virtual-repository-and-triaged-by-the-triage-capability) | A finding of a well-known repository is read through a team's virtual repository and triaged by the triage capability | Decided by the development agent | (a) Read by whoever reads the repository, by its level or a grant, also on the version and package views of a virtual repository, in `npm audit` and in the report filtered by the virtual repository; triaged by `vulnerabilities:triage` only | — |
 | [Q-AUTHZ-305](spec/authorization.md#q-authz-305--a-caller-sees-the-project-upstream-through-a-repository-of-it-that-serves) | A caller sees the project `upstream` through a repository of it that serves | Decided by the development agent | (a) Only a repository that serves counts: switched on, not being deleted, not a system repository; read by its level or a grant | — |
-| [Q-AUTHZ-306](spec/authorization.md#q-authz-306--a-repository-of-upstream-that-does-not-serve-is-listed-and-suggested-only-to-the-holders-of-repositoriesread-config) | A repository of `upstream` that does not serve is listed and suggested only to the holders of `repositories:read-config` | Decided by the development agent | (a) The rule of Q-AUTHZ-305 for the repositories too: to a caller without `repositories:read-config`, a repository of the project `upstream` is listed and suggested only while it serves (switched on, not being deleted, no system repository) | — |
+| [Q-AUTHZ-306](spec/authorization.md#q-authz-306--a-repository-of-upstream-that-does-not-serve-is-listed-and-suggested-only-to-the-holders-of-repositoriesread-config) | A repository of `upstream` that does not serve is listed and suggested only to the holders of `repositories:read-config` | Decided by the development agent | (a) The rule of Q-AUTHZ-305 for the repositories too: to a caller without `repositories:read-config`, a repository of the project `upstream` is listed and suggested only while it serves (switched on, not being deleted, no system repository) | [ADR-770](#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area) |
 | [Q-AUTHZ-320](spec/authorization.md#q-authz-320--a-bastion-registration-is-not-internal-a-bastion-reads-for-the-caller-it-forwards-for) | A Bastion registration is not internal; a Bastion reads for the caller it forwards for | Decided by the development agent | (a) Not internal; the decision point gives the kind `bastion` an empty principal set and no level but `public` | — |
 | [Q-AUTHZ-321](spec/authorization.md#q-authz-321--the-subject-carries-no-mark-of-a-bastion) | The subject carries no mark of a Bastion | Superseded by [Q-AUTHZ-342](spec/authorization.md#q-authz-342--a-bastions-distribution-is-a-ceiling-in-the-decision-point-carried-by-the-subject) on 2026-11-27 | (a) Remove the mark, the context value the check set and the code that read them | — |
 | [Q-AUTHZ-340](spec/authorization.md#q-authz-340--the-malware-scanner-reads-one-blob-of-one-repository-that-holds-it) | The malware scanner reads one blob of one repository that holds it | Decided by the development agent | (a) The route decides: the token's repository exists, is local or remote, is not disabled, and holds an item over the token's digest; no level, grant or block counts | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
@@ -21295,10 +21326,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1168 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1170 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1168 questions</summary>
+<summary>Q-UI: 1170 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22470,6 +22501,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2392](spec/api-and-ui.md#q-ui-2392--a-list-read-in-part-says-what-is-read-so-far-and-is-read-on-in-place) | A list read in part says what is read so far and is read on in place | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-UI-2394](spec/api-and-ui.md#q-ui-2394--the-roots-and-directories-of-an-rpm-or-apk-remote-are-its-levels-each-with-whether-its-index-is-read) | The roots and directories of an RPM or apk remote are its levels, each with whether its index is read | Decided by the development agent on 2026-12-19 | (a) The tab's levels as Debian's: the kind **Root** or **Directory**, the levels the remote names in their order and those it holds, each unread one marked **not read yet** with **Read the index** beside it for whoever may populate; a level opened lists its packages; RPM's `.` reads "The top of the tree" | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag) | An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag" | Decided by the development agent on 2026-12-19 | (a). | [ADR-764](#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags) |
+| [Q-UI-2396](spec/api-and-ui.md#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area) | A registry that is off is not shown in the main area | Decided by the owner on 2026-12-19 | (a) Filter on the server, in the operations the main area reads, with one predicate; the views' scopes without the registry | [ADR-770](#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area) |
+| [Q-UI-2397](spec/api-and-ui.md#q-ui-2397--the-page-of-a-registry-that-is-off-reached-by-its-address-answers-with-its-notice) | The page of a registry that is off, reached by its address, answers with its notice | Decided by the development agent on 2026-12-19 | (a) The page answers as for any disabled repository: the header with **Disabled** (a retired registry's **No longer offered** and its sentence), its settings page as R-UI-190 says, no package | [ADR-770](#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area) |
 
 </details>
 

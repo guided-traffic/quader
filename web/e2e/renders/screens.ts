@@ -5554,10 +5554,15 @@ export const screens: readonly Screen[] = [
   // tokens, the exposure rules of an endpoint and the registries of upstream.
   { id: 'repositories-menu', path: `${P}/repositories`, kinds: ['power'], walk: rowMenuOpen },
   { id: 'repositories-empty-project', path: `/ui/projects/${emptyProject}/repositories`, kinds: admins },
-  // The built-in project with the registries the seed switched on: the administrator sees its two system repositories in their
-  // section (R-UI-192); the plain user reads the registries that are on and no system repository, so no section.
-  { id: 'repositories-upstream', path: '/ui/projects/upstream/repositories', kinds: ['admin'], walk: systemRepositories },
+  // The built-in project with the registries the seed switched on: the administrator sees its system repositories in their
+  // section (R-UI-192); the plain user reads the registries that are on and no system repository, so no section. A registry that is off
+  // is in no list, the administrator's neither (the owner's Q-UI-2396): its packages and findings neither, and the search does not find
+  // `docker-hub`, which the seed leaves off.
+  { id: 'repositories-upstream', path: '/ui/projects/upstream/repositories', kinds: ['admin'], walk: systemRepositories, de: true },
   { id: 'repositories-upstream-plain', path: '/ui/projects/upstream/repositories', kinds: ['plain'], de: true },
+  { id: 'packages-upstream', path: '/ui/projects/upstream/packages', kinds: ['admin'], de: true },
+  { id: 'vulnerabilities-upstream', path: '/ui/projects/upstream/vulnerabilities', kinds: ['admin'] },
+  { id: 'search-results-upstream-off', path: '/ui/search?q=docker-hub&kind=repository', kinds: ['admin'] },
   { id: 'repository-npm-local', path: `${P}/repositories/npm-internal`, kinds: all, de: true, tables: repositoryItems },
   // The tab Details, the last of the strip (Q-UI-1067): a local repository's address for downloads by path, a remote's upstream and
   // address, a virtual one's members.

@@ -55,6 +55,7 @@ import (
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/visibility"
+	"github.com/guided-traffic/quader/internal/wellknown"
 	"github.com/guided-traffic/quader/test/integration/idapi"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -363,8 +364,12 @@ func (s repositories) list(ctx context.Context, where string, args ...any) ([]re
 	s.e.mu.Lock()
 	defer s.e.mu.Unlock()
 	// disabled as the snapshot reader reads it from the stored document: a switched-off repository of the project upstream is then
-	// seen as off by the callers of the reader (the project's sight, Q-AUTHZ-305).
-	rows, err := s.e.admin.Query(ctx, "SELECT r.id, p.key, r.key, r.class, r.format, r.config, r.project_id::text, coalesce((r.config->>'disabled')::boolean, false) FROM repositories r JOIN project p ON p.id = r.project_id "+where+" ORDER BY p.key, r.key", args...)
+	// seen as off by the callers of the reader (the project's sight, Q-AUTHZ-305). The facts of a repository of upstream are its row of
+	// upstream_repository, from which its kind and state are derived as the snapshot reader derives them (withUpstream): the main
+	// area's lists and suggestions read the state (R-UI-190).
+	rows, err := s.e.admin.Query(ctx, "SELECT r.id, p.key, r.key, r.class, r.format, r.config, r.project_id::text, coalesce((r.config->>'disabled')::boolean, false), "+
+		"u.kind, u.first_switched_on_at IS NOT NULL, u.retired_at IS NOT NULL, coalesce(u.clients_enabled, false) "+
+		"FROM repositories r JOIN project p ON p.id = r.project_id LEFT JOIN upstream_repository u ON u.repository_id = r.id "+where+" ORDER BY p.key, r.key", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -374,10 +379,19 @@ func (s repositories) list(ctx context.Context, where string, args ...any) ([]re
 		var r repository.Repository
 		var id int64
 		var class string
-		if err := rows.Scan(&id, &r.Name.Project, &r.Name.Key, &class, &r.Format, &r.Config, &r.ProjectID, &r.Disabled); err != nil {
+		var kind *string
+		var switchedOn, retired, clients bool
+		if err := rows.Scan(&id, &r.Name.Project, &r.Name.Key, &class, &r.Format, &r.Config, &r.ProjectID, &r.Disabled,
+			&kind, &switchedOn, &retired, &clients); err != nil {
 			return nil, err
 		}
 		r.ID, r.Class = strconv.FormatInt(id, 10), repository.Class(class)
+		if kind != nil && wellknown.IsProject(r.Name.Project) {
+			k := wellknown.Kind(*kind)
+			r.Upstream = &repository.UpstreamFacts{
+				Kind: k, State: wellknown.StateOf(k, r.Disabled, switchedOn, retired), ClientsEnabled: k == wellknown.KindSystem && clients,
+			}
+		}
 		out = append(out, r)
 	}
 	return out, rows.Err()

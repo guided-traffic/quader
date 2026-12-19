@@ -174,6 +174,19 @@ func newSnapshot(repos []repository.Repository) *Snapshot {
 	return &Snapshot{Repos: repos, Topo: view.NewTopology(repos)}
 }
 
+// Without is the snapshot without the repositories drop names, with the same revision: what a view that shows nothing of them
+// builds its scope on (the registries of the project upstream that are not switched on, api-and-ui.md Q-UI-2396). The snapshot
+// itself is unchanged.
+func (sn *Snapshot) Without(drop func(repository.Repository) bool) *Snapshot {
+	kept := slices.DeleteFunc(slices.Clone(sn.Repos), drop)
+	if len(kept) == len(sn.Repos) {
+		return sn
+	}
+	out := newSnapshot(kept)
+	out.revision = sn.revision
+	return out
+}
+
 // Repository returns a repository of the snapshot by its database ID.
 func (sn *Snapshot) Repository(id int64) (repository.Repository, bool) { return sn.Topo.Repository(id) }
 

@@ -128,9 +128,10 @@ private CI tokens of every project read it ([H-1052](#h-1052--a-technical-token-
 An administrator who wants fewer readers lowers the level before switching on. An installation that restricts `internal` to its
 security administrators (R-AUTHZ-037) gets its registries `private` instead (Q-REPO-393, `levelChoice.productLevel` in
 [visibility.go](../../internal/repository/visibility.go)), so the switch of a repository-admin never opens a level they may not
-choose. While a registry is off it serves nothing, and a caller without `repositories:read-config` neither lists nor is suggested it,
-nor sees the project because of it (Q-AUTHZ-305, Q-AUTHZ-306, `upstreamServes` in
-[upstream_repositories_api.go](../../internal/api/v1/upstream_repositories_api.go)).
+choose. While a registry is off it serves nothing, no caller of the main area lists or is suggested it or reads its cached packages
+there, an administrator neither (the owner's [Q-UI-2396](../spec/api-and-ui.md#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area),
+`listedInMainArea` in [upstream_repositories_api.go](../../internal/api/v1/upstream_repositories_api.go)), and a caller without
+`projects:read` does not see the project because of it (Q-AUTHZ-305).
 
 **Switch all on** sets `internal`, never `public`; choosing `public` asks first with the sentence the owner asked for, because a public well-known repository
 lets anyone on the internet pull through the installation ([H-881](#h-881--anyone-can-make-a-public-remote-repository-fetch-from-its-upstream)
@@ -152,7 +153,7 @@ resolution explanation, and the explanation names the member as `no-read` to a c
 level admits them (R-REPO-072). A reader, an external user who owns no project, a service account or a CI token without an Owner's role gets
 403, and an anonymous caller 401: they learn the state of a well-known repository only by reading it once it serves or through a
 virtual repository that lists it. That the presets are `internal` from their create tells them nothing more: the lists and the
-suggestions leave out what does not serve (Q-AUTHZ-306), and a direct request answers `404 repository_disabled`.
+suggestions leave out what does not serve (Q-AUTHZ-306, Q-UI-2396), and a direct request answers `404 repository_disabled`.
 
 ## Who may open
 

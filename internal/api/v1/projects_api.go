@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -286,17 +287,18 @@ func (s *Server) memberProjects(ctx context.Context, capability string) (roles m
 
 // forCaller narrows the repository count and the gross size of the projects to the repositories the caller's list of each
 // project shows (listRepositories, R-STOR-049, Q-STOR-545), so that a project's figures tell nobody of a repository it may not
-// read. A holder of projects:read (all) keeps the stored figures over every repository. A project without a repository has
+// read. A holder of projects:read (all) keeps the stored figures over every repository but those of the project upstream, whose
+// list leaves out the registries that are not switched on for every caller (Q-UI-2396). A project without a repository has
 // nothing to narrow; for the others the page costs one read of the repository snapshot, one batch of decisions and one read of
 // the counters by primary key, never a sum over items.
 func (s *Server) forCaller(ctx context.Context, all bool, ps []project.Project) error {
 	var keys []string
 	for _, p := range ps {
-		if p.Repositories > 0 {
+		if p.Repositories > 0 && (!all || wellknown.IsProject(p.Key)) {
 			keys = append(keys, p.Key)
 		}
 	}
-	if all || len(keys) == 0 {
+	if len(keys) == 0 {
 		return nil
 	}
 	shares, err := s.readableShares(ctx, keys)
@@ -304,6 +306,9 @@ func (s *Server) forCaller(ctx context.Context, all bool, ps []project.Project) 
 		return err
 	}
 	for i := range ps {
+		if !slices.Contains(keys, ps[i].Key) {
+			continue
+		}
 		sh := shares[ps[i].Key]
 		ps[i].Repositories, ps[i].LogicalBytes = sh.repositories, sh.bytes
 	}

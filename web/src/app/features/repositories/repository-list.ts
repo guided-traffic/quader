@@ -25,8 +25,6 @@ import {
   wordedByProduct,
 } from '../../core/upstream-project';
 import { systemRowsClosed } from '../../core/system-clients';
-import { UpstreamApi } from '../../api/upstream-api';
-import { stateBadge } from '../upstream/upstream-words';
 import { Confirm } from '../../shared/confirm-dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -103,7 +101,8 @@ export function listAdmits(
  *
  * The page of the built-in project `upstream` keeps its system repositories out of the list: they stand below it in the closed
  * section **System repositories**, with their number, one sentence and a table of the same columns, without **Set up client**
- * (R-UI-192, the owner's Q-UI-891). The filter of the head covers both tables (Q-UI-894).
+ * (R-UI-192, the owner's Q-UI-891). The filter of the head covers both tables (Q-UI-894). A registry an administrator has not switched
+ * on is in no list of the main area: the server leaves it out for every caller (R-UI-190, the owner's Q-UI-2396).
  */
 @Component({
   selector: 'quader-repository-list',
@@ -196,29 +195,6 @@ export class RepositoryList {
     return !isUpstreamProject(row.project) && this.session.canWriteRepositories(row.project);
   }
 
-  private readonly upstreamApi = inject(UpstreamApi);
-  /**
-   * The retired well-known repositories, by key, for a caller who reads every repository's configuration (R-UI-190): their rows say
-   * **No longer offered**, every other one that is off **Off**. Read only once the list shows one of them that is off.
-   */
-  private readonly retired = resource({
-    params: () =>
-      this.session.has('repositories:read-config') && this.list.items().some((r) => isUpstreamProject(r.project) && r.disabled)
-        ? true
-        : undefined,
-    loader: async (): Promise<ReadonlySet<string>> => {
-      try {
-        return new Set((await this.upstreamApi.list()).filter((r) => r.state === 'retired').map((r) => r.key));
-      } catch {
-        return new Set();
-      }
-    },
-  });
-  /** The state's badge of a row of the project `upstream` that is off (R-UI-190); null for any other row. */
-  protected wellKnownBadge(row: RepositorySummary): string | null {
-    if (!isUpstreamProject(row.project) || !row.disabled) return null;
-    return (valueOf(this.retired)?.has(row.key) ?? false) ? stateBadge('retired') : stateBadge('off');
-  }
   /** The settings are offered to who may read or change the configuration (UI-A-06). */
   protected canConfigureRow(row: RepositorySummary): boolean {
     return this.session.has('repositories:read-config') || this.session.canWriteRepositories(row.project);

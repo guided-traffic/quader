@@ -18,7 +18,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AUDIT_CATEGORIES, AuditApi, AuditEvent, AuditFilters, AuditGroup, AuditRow, AuditTimeline, ExportFormat } from '../../api/audit-api';
 import { PageFetcher } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
-import { RepositoriesApi } from '../../api/repositories-api';
+import { AdminRepositories } from '../upstream/admin-repositories';
 import { SuggestionKind } from '../../api/search-api';
 import { TokensApi } from '../../api/tokens-api';
 import { filesCommands } from '../../core/project-links';
@@ -136,7 +136,7 @@ export class AuditLog {
   protected readonly valueOf = valueOf;
   private readonly api = inject(AuditApi);
   private readonly router = inject(Router);
-  private readonly repositories = inject(RepositoriesApi);
+  private readonly repositories = inject(AdminRepositories);
   private readonly tokens = inject(TokensApi);
   private readonly namespaces = inject(NamespaceRules);
   private readonly session = inject(SessionStore);
@@ -590,7 +590,8 @@ export class AuditLog {
   private formatsReadAt = 0;
 
   /**
-   * The formats of the repositories the reader may see, read in one list (`RepositoriesApi.listAll`) when a row names a repository the
+   * The formats of the repositories the reader may see, read in one list (`AdminRepositories.listAll`: a registry of `upstream` that is
+   * off as well, which the main area's list leaves out, Q-UI-2396) when a row names a repository the
    * screen does not know yet, at most once a minute: a repository that is gone has none, and its name stays text.
    */
   private wantFormat(ref: string): void {

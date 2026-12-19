@@ -110,7 +110,7 @@
     <unit id="pkg.meta.new-tab">
       <notes>
         <note category="location">src/app/app.html:58,61</note>
-        <note category="location">src/app/features/audit/audit-log.ts:613</note>
+        <note category="location">src/app/features/audit/audit-log.ts:614</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:380,382</note>
         <note category="location">src/app/features/search/search-field.ts:136</note>
         <note category="location">src/app/shared/legal-bar.ts:40,42</note>
@@ -6938,7 +6938,7 @@
     </unit>
     <unit id="audit.details.label">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:617</note>
+        <note category="location">src/app/features/audit/audit-log.ts:618</note>
       </notes>
       <segment>
         <source>Details of the event of <ph id="0" equiv="time" disp="r.event.occurredAt"/></source>
@@ -6946,7 +6946,7 @@
     </unit>
     <unit id="audit.copy-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:747</note>
+        <note category="location">src/app/features/audit/audit-log.ts:748</note>
       </notes>
       <segment>
         <source>Copy the event ID</source>
@@ -6954,7 +6954,7 @@
     </unit>
     <unit id="audit.copy-trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:748</note>
+        <note category="location">src/app/features/audit/audit-log.ts:749</note>
       </notes>
       <segment>
         <source>Copy the trace ID</source>
@@ -6962,7 +6962,7 @@
     </unit>
     <unit id="audit.copy-details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:754</note>
+        <note category="location">src/app/features/audit/audit-log.ts:755</note>
       </notes>
       <segment>
         <source>Copy the details</source>
@@ -6970,7 +6970,7 @@
     </unit>
     <unit id="audit.copy-resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:755</note>
+        <note category="location">src/app/features/audit/audit-log.ts:756</note>
       </notes>
       <segment>
         <source>Copy the resource ID</source>
@@ -20468,7 +20468,7 @@
     <unit id="repo.action.delete">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:158,159</note>
-        <note category="location">src/app/features/repositories/repository-list.html:276,277</note>
+        <note category="location">src/app/features/repositories/repository-list.html:275,276</note>
       </notes>
       <segment>
         <source> Delete </source>
@@ -20484,7 +20484,7 @@
     </unit>
     <unit id="ep.rules.caption">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:102</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:105</note>
       </notes>
       <segment>
         <source>Exposure rules</source>
@@ -20492,7 +20492,7 @@
     </unit>
     <unit id="ep.col.rule">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:109</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:112</note>
       </notes>
       <segment>
         <source>Rule</source>
@@ -20500,7 +20500,7 @@
     </unit>
     <unit id="ep.rule.col.repository">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:110</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:113</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -20508,7 +20508,7 @@
     </unit>
     <unit id="ep.rule.col.patterns">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:111</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:114</note>
       </notes>
       <segment>
         <source>Packages and paths</source>
@@ -20516,7 +20516,7 @@
     </unit>
     <unit id="ep.rule.col.versions">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:112</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:115</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -20524,7 +20524,7 @@
     </unit>
     <unit id="ep.rule.col.prereleases">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:113</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:116</note>
       </notes>
       <segment>
         <source>Pre-releases</source>
@@ -20532,7 +20532,7 @@
     </unit>
     <unit id="ep.rule.col.enabled">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:114</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:117</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -20540,7 +20540,7 @@
     </unit>
     <unit id="repo.col.actions">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:115</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:118</note>
         <note category="location">src/app/features/repositories/repository-class.ts:46</note>
         <note category="location">src/app/features/search/search-files.ts:338</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:122</note>
@@ -20561,7 +20561,7 @@
     </unit>
     <unit id="ep.address.not-served">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:117</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:120</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:137,140</note>
       </notes>
       <segment>
@@ -20570,7 +20570,7 @@
     </unit>
     <unit id="repo.copy-address-value">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:126</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:129</note>
       </notes>
       <segment>
         <source>Copy client address <ph id="0" equiv="address" disp="address"/></source>
@@ -20578,7 +20578,7 @@
     </unit>
     <unit id="ep.rule.actions-of">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:130</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:133</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="name"/></source>
@@ -20586,7 +20586,7 @@
     </unit>
     <unit id="copy.done">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:137</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:140</note>
         <note category="location">src/app/features/login/key-failure.ts:160</note>
         <note category="location">src/app/features/permissions/explanation.ts:365</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
@@ -20599,7 +20599,7 @@
     </unit>
     <unit id="copy.failed">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:139</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:142</note>
         <note category="location">src/app/features/login/key-failure.ts:162</note>
         <note category="location">src/app/features/permissions/explanation.ts:367</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
@@ -20612,7 +20612,7 @@
     </unit>
     <unit id="ep.ui-base-url.none">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:149</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:152</note>
       </notes>
       <segment>
         <source>None: its answers name no page</source>
@@ -20620,7 +20620,7 @@
     </unit>
     <unit id="ep.rule.enabled">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:173</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:176</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> enabled.</source>
@@ -20628,7 +20628,7 @@
     </unit>
     <unit id="ep.rule.disabled">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:174</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:177</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> disabled.</source>
@@ -20636,8 +20636,8 @@
     </unit>
     <unit id="ep.rule.changed">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:181</note>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:211</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:184</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:214</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> was changed by someone else. The table shows the current state.</source>
@@ -20645,8 +20645,8 @@
     </unit>
     <unit id="ep.rule.delete.title">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:196</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:519</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:199</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:522</note>
       </notes>
       <segment>
         <source>Delete rule <ph id="0" equiv="name" disp="rule.name"/>?</source>
@@ -20654,8 +20654,8 @@
     </unit>
     <unit id="ep.rule.delete.text">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:198</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:521</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:201</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:524</note>
       </notes>
       <segment>
         <source>Content that only this rule exposes stops being retrievable on this endpoint.</source>
@@ -20663,8 +20663,8 @@
     </unit>
     <unit id="ep.rule.delete.confirm">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:200</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:523</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:203</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:526</note>
       </notes>
       <segment>
         <source>Delete rule</source>
@@ -20672,8 +20672,8 @@
     </unit>
     <unit id="ep.rule.deleted">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:206</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:529</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:209</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:532</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> deleted.</source>
@@ -20681,7 +20681,7 @@
     </unit>
     <unit id="ep.rule.toggle">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:223</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:226</note>
       </notes>
       <segment>
         <source>Enabled: <ph id="0" equiv="name" disp="name"/></source>
@@ -20839,7 +20839,7 @@
         <note category="location">src/app/features/endpoints/endpoint-model.ts:113</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:342,343</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:349</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:120</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:121</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -20849,7 +20849,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-model.ts:115</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:145,147</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:95</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:96</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -20868,7 +20868,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-model.ts:123</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:242,244</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:98</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:99</note>
       </notes>
       <segment>
         <source>Version range</source>
@@ -20950,7 +20950,7 @@
     <unit id="ep.field.name">
       <notes>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:49,50</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:93</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:94</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -20975,7 +20975,7 @@
     <unit id="ep.field.repository">
       <notes>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:83,85</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:94</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:95</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -21358,7 +21358,7 @@
     </unit>
     <unit id="ep.reason.exposed">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:51</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:52</note>
       </notes>
       <segment>
         <source>exposed</source>
@@ -21366,7 +21366,7 @@
     </unit>
     <unit id="ep.reason.no_rule">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:53</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:54</note>
       </notes>
       <segment>
         <source>no rule admits it</source>
@@ -21374,7 +21374,7 @@
     </unit>
     <unit id="ep.reason.rule_disabled">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:55</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:56</note>
       </notes>
       <segment>
         <source>the rule is disabled</source>
@@ -21382,7 +21382,7 @@
     </unit>
     <unit id="ep.reason.package_excluded">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:57</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:58</note>
       </notes>
       <segment>
         <source>the package is excluded</source>
@@ -21390,7 +21390,7 @@
     </unit>
     <unit id="ep.reason.path_excluded">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:59</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:60</note>
       </notes>
       <segment>
         <source>the path is excluded or not included</source>
@@ -21398,7 +21398,7 @@
     </unit>
     <unit id="ep.reason.version_excluded">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:61</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:62</note>
       </notes>
       <segment>
         <source>the version is excluded or not included</source>
@@ -21406,7 +21406,7 @@
     </unit>
     <unit id="ep.reason.out_of_range">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:63</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:64</note>
       </notes>
       <segment>
         <source>the version is outside the range</source>
@@ -21414,7 +21414,7 @@
     </unit>
     <unit id="ep.reason.prerelease">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:65</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:66</note>
       </notes>
       <segment>
         <source>pre-releases are not exposed</source>
@@ -21422,7 +21422,7 @@
     </unit>
     <unit id="ep.reason.tag_excluded">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:67</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:68</note>
       </notes>
       <segment>
         <source>the tag is excluded or not included</source>
@@ -21430,7 +21430,7 @@
     </unit>
     <unit id="ep.warning.path-patterns">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:79</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:80</note>
       </notes>
       <segment>
         <source>Path patterns on a package format can admit a tarball but not its metadata. Prefer package-name patterns.</source>
@@ -21438,7 +21438,7 @@
     </unit>
     <unit id="ep.warning.not-rules-mode">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:81</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:82</note>
       </notes>
       <segment>
         <source>This endpoint is in mode &quot;all&quot;, so this rule has no effect.</source>
@@ -21446,7 +21446,7 @@
     </unit>
     <unit id="ep.warning.stored-not-listed">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:83</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:84</note>
       </notes>
       <segment>
         <source>This repository cannot list what it stores of the package, because a virtual repository stores nothing of its own. Name the versions to test, or check one of its member repositories.</source>
@@ -21454,7 +21454,7 @@
     </unit>
     <unit id="ep.warning.stored-truncated">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:85</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:86</note>
       </notes>
       <segment>
         <source>The package has more stored versions than one check judges; the first 1000 are shown. Name the versions to test.</source>
@@ -21462,7 +21462,7 @@
     </unit>
     <unit id="ep.field.packages">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:96</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:97</note>
       </notes>
       <segment>
         <source>Package patterns</source>
@@ -21470,7 +21470,7 @@
     </unit>
     <unit id="ep.field.paths">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:97</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:98</note>
       </notes>
       <segment>
         <source>Path patterns</source>
@@ -21478,7 +21478,7 @@
     </unit>
     <unit id="ep.field.versions">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:99</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:100</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -21486,7 +21486,7 @@
     </unit>
     <unit id="ep.field.tags">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:100</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:101</note>
       </notes>
       <segment>
         <source>Tags</source>
@@ -21494,7 +21494,7 @@
     </unit>
     <unit id="ep.paths-help">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:119</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:120</note>
       </notes>
       <segment>
         <source>A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused.</source>
@@ -21502,7 +21502,7 @@
     </unit>
     <unit id="ep.paths.refused">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:383</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:386</note>
       </notes>
       <segment>
         <source>A path pattern cannot narrow <ph id="0" equiv="repository" disp="repository"/>: its packages have no path of their own. A rule exposes it whole, so leave the paths empty.</source>
@@ -21510,7 +21510,7 @@
     </unit>
     <unit id="ep.save.diff.title">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:433</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:436</note>
       </notes>
       <segment>
         <source>Save changes to rule <ph id="0" equiv="name" disp="form.name"/>?</source>
@@ -21518,7 +21518,7 @@
     </unit>
     <unit id="ep.save.confirm">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:437</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:440</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -21526,7 +21526,7 @@
     </unit>
     <unit id="ep.save.created">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:447</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:450</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="created.value.name"/> created.</source>
@@ -21534,8 +21534,8 @@
     </unit>
     <unit id="ep.save.saved">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:469</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:490</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:472</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:493</note>
       </notes>
       <segment>
         <source>Rule saved.</source>
@@ -21543,7 +21543,7 @@
     </unit>
     <unit id="ep.copy-address">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:536</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:539</note>
       </notes>
       <segment>
         <source>Copy client address</source>
@@ -21551,7 +21551,7 @@
     </unit>
     <unit id="ep.editor.address">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:537</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:540</note>
       </notes>
       <segment>
         <source>Client address on this endpoint</source>
@@ -37775,7 +37775,7 @@
     <unit id="repo.badge.disabled">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:33,36</note>
-        <note category="location">src/app/features/repositories/repository-list.html:172,174</note>
+        <note category="location">src/app/features/repositories/repository-list.html:171,173</note>
         <note category="location">src/app/features/search/search-files.ts:244,246</note>
       </notes>
       <segment>
@@ -37793,7 +37793,7 @@
     <unit id="repo.content.files-menu">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:53,55</note>
-        <note category="location">src/app/features/repositories/repository-list.html:260,261</note>
+        <note category="location">src/app/features/repositories/repository-list.html:259,260</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -37803,7 +37803,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:56,58</note>
         <note category="location">src/app/features/repositories/repository-detail.html:15,18</note>
-        <note category="location">src/app/features/repositories/repository-list.html:270,273</note>
+        <note category="location">src/app/features/repositories/repository-list.html:269,272</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -37913,7 +37913,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:283,284</note>
         <note category="location">src/app/features/repositories/repository-detail.html:836,837</note>
-        <note category="location">src/app/features/repositories/repository-list.html:188,189</note>
+        <note category="location">src/app/features/repositories/repository-list.html:187,188</note>
       </notes>
       <segment>
         <source>Deleting</source>
@@ -41129,7 +41129,7 @@
     </unit>
     <unit id="virtual.actions">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:166,167</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:163,164</note>
       </notes>
       <segment>
         <source>Change the members</source>
@@ -41137,7 +41137,7 @@
     </unit>
     <unit id="virtual.add">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:167,168</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:164,165</note>
       </notes>
       <segment>
         <source>Add</source>
@@ -41145,7 +41145,7 @@
     </unit>
     <unit id="virtual.remove">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:168,169</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:165,166</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -41153,7 +41153,7 @@
     </unit>
     <unit id="virtual.move-up">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:169,170</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:166,167</note>
       </notes>
       <segment>
         <source>Move up</source>
@@ -41161,7 +41161,7 @@
     </unit>
     <unit id="virtual.move-down">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:170,171</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:167,168</note>
       </notes>
       <segment>
         <source>Move down</source>
@@ -41169,7 +41169,7 @@
     </unit>
     <unit id="virtual.move-top">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:171,174</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:168,171</note>
       </notes>
       <segment>
         <source>Move to top</source>
@@ -41177,7 +41177,7 @@
     </unit>
     <unit id="virtual.selected">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:175,177</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:172,174</note>
       </notes>
       <segment>
         <source>Members in resolution order</source>
@@ -41185,7 +41185,7 @@
     </unit>
     <unit id="virtual.keys-hint">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:210,212</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:207,209</note>
       </notes>
       <segment>
         <source> Alt with the arrow up or down key moves the selected member, Alt with Home moves it to the top. </source>
@@ -41193,7 +41193,7 @@
     </unit>
     <unit id="virtual.selected-empty">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:369</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:366</note>
       </notes>
       <segment>
         <source>The repository has no member. Every request for a package answers not found.</source>
@@ -41201,7 +41201,7 @@
     </unit>
     <unit id="virtual.announce.added">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:494</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:491</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="last"/> added at position <ph id="1" equiv="position" disp="total"/> of <ph id="2" equiv="total" disp="total"/></source>
@@ -41209,7 +41209,7 @@
     </unit>
     <unit id="virtual.announce.added-many">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:495</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:492</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="keys.length"/> repositories added, <ph id="1" equiv="total" disp="total"/> members in all</source>
@@ -41217,7 +41217,7 @@
     </unit>
     <unit id="virtual.announce.removed-one">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:510</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:507</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="key"/> removed, 1 member left</source>
@@ -41225,7 +41225,7 @@
     </unit>
     <unit id="virtual.announce.removed">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:511</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:508</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="key"/> removed, <ph id="1" equiv="total" disp="left"/> members left</source>
@@ -41233,7 +41233,7 @@
     </unit>
     <unit id="virtual.announce.moved">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:537</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:534</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="key!"/> moved to position <ph id="1" equiv="position" disp="position"/> of <ph id="2" equiv="total" disp="total"/></source>
@@ -41241,7 +41241,7 @@
     </unit>
     <unit id="virtual.class.local">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:559</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:556</note>
       </notes>
       <segment>
         <source>Local</source>
@@ -41249,7 +41249,7 @@
     </unit>
     <unit id="virtual.class.remote">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:561</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:558</note>
       </notes>
       <segment>
         <source>Remote</source>
@@ -41257,7 +41257,7 @@
     </unit>
     <unit id="virtual.class.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:563</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:560</note>
       </notes>
       <segment>
         <source>Virtual</source>
@@ -43169,7 +43169,7 @@
         <note category="location">src/app/features/repositories/repository-class.ts:18</note>
         <note category="location">src/app/features/repositories/repository-list.html:42,44</note>
         <note category="location">src/app/features/repositories/repository-list.html:47</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:373</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:349</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -43190,7 +43190,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:723,724</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
         <note category="location">src/app/features/repositories/repository-list.html:74</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:377</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:353</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -43863,7 +43863,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:725,726</note>
         <note category="location">src/app/features/repositories/repository-list.html:57,58</note>
         <note category="location">src/app/features/repositories/repository-list.html:61</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:375</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:351</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -44077,7 +44077,7 @@
     <unit id="repo.col.activity">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:742,743</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:463</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:439</note>
       </notes>
       <segment>
         <source>Last activity</source>
@@ -44655,7 +44655,7 @@
     <unit id="repo.delete.title">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1805</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:565</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:541</note>
       </notes>
       <segment>
         <source>Delete repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -44664,7 +44664,7 @@
     <unit id="repo.delete.text">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1807</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:567</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:543</note>
       </notes>
       <segment>
         <source>The repository and everything in it are deleted for good. Deletion runs as a background job; the key stays taken until it has finished.</source>
@@ -44673,7 +44673,7 @@
     <unit id="repo.delete.confirm">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1809</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:569</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:545</note>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,103</note>
       </notes>
       <segment>
@@ -44723,7 +44723,7 @@
     <unit id="repo.delete.failed">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1916</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:618</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:594</note>
       </notes>
       <segment>
         <source>Deleting repository <ph id="0" equiv="key" disp="this.ref()"/> failed. Its row is kept; try again.</source>
@@ -44732,7 +44732,7 @@
     <unit id="repo.delete.done">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1921</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:608</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:584</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> deleted.</source>
@@ -44741,7 +44741,7 @@
     <unit id="repo.delete.progress">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1926</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:505</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:481</note>
       </notes>
       <segment>
         <source>Repository deletion</source>
@@ -45479,7 +45479,7 @@
     <unit id="repo.filter.state">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.html:83</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:379</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:355</note>
       </notes>
       <segment>
         <source>State</source>
@@ -45488,7 +45488,7 @@
     <unit id="repo.filter.inactive">
       <notes>
         <note category="location">src/app/features/repositories/repository-list.html:89,91</note>
-        <note category="location">src/app/features/repositories/repository-list.ts:379</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:355</note>
       </notes>
       <segment>
         <source>Disabled only</source>
@@ -45504,7 +45504,7 @@
     </unit>
     <unit id="repo.badge.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:175,177</note>
+        <note category="location">src/app/features/repositories/repository-list.html:174,176</note>
       </notes>
       <segment>
         <source>Being deleted</source>
@@ -45512,7 +45512,7 @@
     </unit>
     <unit id="repo.system.clamav-offer">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:183,185</note>
+        <note category="location">src/app/features/repositories/repository-list.html:182,184</note>
       </notes>
       <segment>
         <source>An administrator can offer it to your ClamAV installations.</source>
@@ -45520,7 +45520,7 @@
     </unit>
     <unit id="repo.action.settings">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:254,257</note>
+        <note category="location">src/app/features/repositories/repository-list.html:253,256</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -45528,7 +45528,7 @@
     </unit>
     <unit id="clamav.versions">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.html:265,267</note>
+        <note category="location">src/app/features/repositories/repository-list.html:264,266</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:158,160</note>
       </notes>
       <segment>
@@ -45537,7 +45537,7 @@
     </unit>
     <unit id="repo.list.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:255</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:231</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -45545,7 +45545,7 @@
     </unit>
     <unit id="repo.list.ask">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:271</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:247</note>
       </notes>
       <segment>
         <source>Ask <ph id="0" equiv="owners" disp="owners.join(&apos;, &apos;)"/> for access or a new repository.</source>
@@ -45553,7 +45553,7 @@
     </unit>
     <unit id="repo.list.across">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:274</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:250</note>
       </notes>
       <segment>
         <source>The repositories you can see, in every project. A new repository is created in its project.</source>
@@ -45561,7 +45561,7 @@
     </unit>
     <unit id="repo.system.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:366</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:342</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:413</note>
       </notes>
       <segment>
@@ -45570,7 +45570,7 @@
     </unit>
     <unit id="repo.system.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:367</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:343</note>
       </notes>
       <segment>
         <source>Quader writes these repositories itself, and its scanners read them.</source>
@@ -45578,7 +45578,7 @@
     </unit>
     <unit id="repo.system.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:368</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:344</note>
       </notes>
       <segment>
         <source>No system repository matches.</source>
@@ -45586,7 +45586,7 @@
     </unit>
     <unit id="repo.list.search">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:383</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:359</note>
       </notes>
       <segment>
         <source>Filter repositories</source>
@@ -45594,7 +45594,7 @@
     </unit>
     <unit id="repo.list.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:415</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:391</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -45602,7 +45602,7 @@
     </unit>
     <unit id="repo.list.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:416</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:392</note>
       </notes>
       <segment>
         <source>There is no repository yet.</source>
@@ -45610,7 +45610,7 @@
     </unit>
     <unit id="repo.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:417</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:393</note>
       </notes>
       <segment>
         <source>No repository matches.</source>
@@ -45618,7 +45618,7 @@
     </unit>
     <unit id="repo.col.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:456</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:432</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -45626,7 +45626,7 @@
     </unit>
     <unit id="repo.help.size">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:459</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:435</note>
       </notes>
       <segment>
         <source>The gross size of the files the repository holds: every file in full, also where the store keeps one copy for several. A virtual repository holds only what it generates.</source>
@@ -45634,7 +45634,7 @@
     </unit>
     <unit id="repo.help.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:464</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:440</note>
       </notes>
       <segment>
         <source>The last time a client read from or wrote to the repository. A dash means nothing has been recorded yet.</source>
@@ -45642,7 +45642,7 @@
     </unit>
     <unit id="repo.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:520</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:496</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="key" disp="row.key"/></source>
@@ -45650,7 +45650,7 @@
     </unit>
     <unit id="repo.delete.detach">
       <notes>
-        <note category="location">src/app/features/repositories/repository-list.ts:572</note>
+        <note category="location">src/app/features/repositories/repository-list.ts:548</note>
       </notes>
       <segment>
         <source>Also remove it from the virtual repositories that include it</source>
@@ -54608,7 +54608,7 @@
     </unit>
     <unit id="wellknown.inactive.named">
       <notes>
-        <note category="location">src/app/features/repositories/well-known-members.ts:137</note>
+        <note category="location">src/app/features/repositories/well-known-members.ts:149</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> takes no part until an administrator of Quader switches it on.</source>
@@ -54616,7 +54616,7 @@
     </unit>
     <unit id="wellknown.inactive">
       <notes>
-        <note category="location">src/app/features/repositories/well-known-members.ts:138</note>
+        <note category="location">src/app/features/repositories/well-known-members.ts:150</note>
       </notes>
       <segment>
         <source>A member takes no part until an administrator of Quader switches it on.</source>

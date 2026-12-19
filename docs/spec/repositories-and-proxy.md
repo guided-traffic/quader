@@ -11551,8 +11551,9 @@ create? The reconcile never writes a level afterwards.
   where an administrator changed one.
 - An installation that restricts `internal` (R-AUTHZ-037) gets `private`
   ([Q-REPO-393](#q-repo-393--where-the-installation-restricts-internal-a-preset-repository-is-created-private)).
-- While off, nobody but the holders of `repositories:read-config` sees the project or its repositories in a list or a suggestion
-  (Q-AUTHZ-305, [authorization.md](authorization.md) Q-AUTHZ-306): `internal` and off shows a team nothing.
+- While off, a registry is in no list or suggestion of the main area, an administrator's neither, and the project is seen by a caller
+  without `projects:read` only through one that is on (Q-AUTHZ-305, [authorization.md](authorization.md) Q-AUTHZ-306, the owner's
+  [api-and-ui.md](api-and-ui.md) Q-UI-2396): `internal` and off shows a team nothing.
 
 **Applied in the spec:** R-REPO-066, R-REPO-068; [authorization.md](authorization.md) R-AUTHZ-041;
 [security/visibility.md](../security/visibility.md).

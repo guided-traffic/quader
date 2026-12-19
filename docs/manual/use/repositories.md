@@ -32,7 +32,7 @@ internal one. [Managing repositories](../administer/repositories.md) has the set
 
 The built-in project **Upstream**, first in the list of projects, holds the public registries Quader offers to every project, such as
 `upstream/npmjs` and `upstream/docker-hub`. You see those an administrator switched on whose level admits you, and use them like any
-remote repository; a virtual repository skips one until it is switched on.
+remote repository. One that is off is listed nowhere, for administrators neither; a virtual repository skips it.
 
 **System repositories**, closed below the registries, holds `scanner-grype`, `scanner-trivy` and `clamav`, the databases of Quader's scanners. They
 are always Private, offer no **Set up client**, and answer `404` to every client.

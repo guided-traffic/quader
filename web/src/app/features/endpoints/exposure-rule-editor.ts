@@ -10,6 +10,7 @@ import {
 } from '../../api/endpoints-api';
 import { ApiError, FieldProblem } from '../../api/problem';
 import { RepositoriesApi, refOf } from '../../api/repositories-api';
+import { AdminRepositories } from '../upstream/admin-repositories';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { isSystemRepository } from '../../core/upstream-project';
@@ -120,6 +121,7 @@ export class ExposureRuleEditor implements HasUnsavedChanges, OnInit {
   protected readonly pathsName = $localize`:@@ep.dim.paths:Paths`;
   private readonly api = inject(EndpointsApi);
   private readonly repositories = inject(RepositoriesApi);
+  private readonly adminRepositories = inject(AdminRepositories);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
@@ -147,7 +149,8 @@ export class ExposureRuleEditor implements HasUnsavedChanges, OnInit {
   protected formatLabel(key: string): string {
     return (valueOf(this.formats) ?? []).find((f) => f.name === key)?.displayName ?? key;
   }
-  protected readonly repos = resource({ loader: () => this.repositories.listAll() });
+  /** The repositories a rule may name, with the registries of `upstream` that are off, which the admin area keeps (Q-UI-2396). */
+  protected readonly repos = resource({ loader: () => this.adminRepositories.listAll() });
   /**
    * The repositories the select offers: every one the caller reads but a system repository of the project `upstream`, whose client
    * requests answer 404 through every endpoint (R-UI-193, Q-UI-901), unless a stored rule names it. The list is the whole one read,

@@ -33,7 +33,9 @@ type Topology struct {
 	containers map[int64][]int64
 }
 
-// NewTopology builds the topology from the repositories of a snapshot.
+// NewTopology builds the topology from the repositories of a snapshot. A member of a virtual repository that repos leaves out
+// stands for nothing: a view built on a part of the snapshot (the main area's, without the registries of the project upstream that
+// are not switched on, api-and-ui.md Q-UI-2396) shows none of its rows through the virtual repository either.
 func NewTopology(repos []repository.Repository) Topology {
 	t := Topology{
 		repos:      make(map[int64]repository.Repository, len(repos)),
@@ -56,7 +58,7 @@ func NewTopology(repos []repository.Repository) Topology {
 		}
 	}
 	for _, id := range t.virtual {
-		phys := physicalMembers(t.repos[id], 0)
+		phys := slices.DeleteFunc(physicalMembers(t.repos[id], 0), func(m int64) bool { _, known := t.repos[m]; return !known })
 		t.members[id] = phys
 		for _, m := range phys {
 			t.containers[m] = append(t.containers[m], id)

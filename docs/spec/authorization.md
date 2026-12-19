@@ -3860,7 +3860,9 @@ administered by the installation's administrators, not by a team.
   repositories that serve (switched on, not being deleted, no system repository,
   [Q-AUTHZ-305](#q-authz-305--a-caller-sees-the-project-upstream-through-a-repository-of-it-that-serves)), and its members list is empty.
   Its preset repositories are created `internal` and switched off ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-388,
-  the owner's), so one switch-on opens a registry to every signed-in subject that is not external; while off, a repository of it is
+  the owner's), so one switch-on opens a registry to every signed-in subject that is not external; while off, a registry is listed
+  and suggested to nobody, the holders of `repositories:read-config` included, and its packages and findings are in no view of the main
+  area ([api-and-ui.md](api-and-ui.md) Q-UI-2396, the owner's); another repository of it that does not serve, a system repository, is
   listed and suggested only to the holders of `repositories:read-config`
   ([Q-AUTHZ-306](#q-authz-306--a-repository-of-upstream-that-does-not-serve-is-listed-and-suggested-only-to-the-holders-of-repositoriesread-config)). `GET /api/v1/projects` returns it first, before the other projects in the order of
   their keys ([api-and-ui.md](api-and-ui.md) Q-UI-837, the owner's). It is not one of the `publicObjects` of `GET /api/v1/settings/visibility`
@@ -8065,7 +8067,10 @@ The development agent would revisit this if administrators want teams to see the
 
 ### Q-AUTHZ-306 · A repository of `upstream` that does not serve is listed and suggested only to the holders of `repositories:read-config`
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in
+part by the owner's [Q-UI-2396](api-and-ui.md#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area)** (2026-12-19): a
+registry that is off is listed and suggested to nobody, a holder of `repositories:read-config` included; the rule below holds for the
+system repositories, which have no state.
 
 Context: since the owner's Q-REPO-388 every preset repository is `internal` from its create, switched off. The list of repositories
 (`GET /api/v1/repositories`) and the search's suggestions show what the caller reads by level and grant, and neither the grant index

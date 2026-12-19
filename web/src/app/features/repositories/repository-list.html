@@ -166,9 +166,8 @@
             @if (!inProject() && system(row) && kind(row) !== 'system') {
               <span class="badge">{{ systemBadge }}</span>
             }
-            @if (wellKnownBadge(row); as b) {
-              <span class="badge">{{ b }}</span>
-            } @else if (row.disabled) {
+            <!-- A registry of upstream that is off is not listed (R-UI-190, Q-UI-2396): Disabled is a project's own repository. -->
+            @if (row.disabled) {
               <span class="badge" i18n="@@repo.badge.disabled">Disabled</span>
             }
             @if (row.lifecycle === 'deleting') {

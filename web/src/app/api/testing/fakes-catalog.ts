@@ -930,6 +930,8 @@ export class FakeRepositoriesApi extends RepositoriesApi {
       .filter((r) => !filters.class || r.class === filters.class)
       .filter((r) => !filters.format || filters.format.split(',').includes(r.format))
       .filter((r) => filters.state !== 'inactive' || r.disabled === true)
+      // A registry of the project upstream that is off is in no list of the main area, for any caller (R-UI-190, Q-UI-2396).
+      .filter((r) => r.project !== 'upstream' || r.disabled !== true)
       .filter((r) => !filters.project || r.project === filters.project)
       .filter((r) => !filters.name?.length || filters.name.includes(refOf(r)))
       .filter(

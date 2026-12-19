@@ -133,9 +133,9 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 			}
 			return strings.Join(out, ",")
 		}
-		// The repositories of upstream bob reads in the list of repositories and in the search's suggestions for "npm".
-		upstreamRepos := func() string {
-			r := f.cl.Do(f.bob.Name, "GET", "/api/v1/repositories?limit=200", nil)
+		// The repositories of upstream a person reads in the list of repositories and in the search's suggestions for "npm".
+		upstreamReposOf := func(person string) string {
+			r := f.cl.Do(person, "GET", "/api/v1/repositories?limit=200", nil)
 			wantStatus(t, r, 200, "")
 			var out []string
 			for _, it := range r.Items(t) {
@@ -143,7 +143,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 					out = append(out, it["key"].(string))
 				}
 			}
-			s := f.cl.Do(f.bob.Name, "GET", "/api/v1/search/suggestions?q=npm&kind=repository", nil)
+			s := f.cl.Do(person, "GET", "/api/v1/search/suggestions?q=npm&kind=repository", nil)
 			wantStatus(t, s, 200, "")
 			repos, _ := s.JSON(t)["repositories"].(map[string]any)
 			items, _ := repos["items"].([]any)
@@ -153,6 +153,32 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 				}
 			}
 			return strings.Join(out, ",")
+		}
+		upstreamRepos := func() string { return upstreamReposOf(f.bob.Name) }
+		// The number of repositories the list of projects shows for upstream to the administrator.
+		upstreamCount := func() int {
+			r := f.cl.Do(f.admin.Name, "GET", "/api/v1/projects", nil)
+			wantStatus(t, r, 200, "")
+			for _, it := range r.Items(t) {
+				if it["key"] == "upstream" {
+					return int(it["repositories"].(float64))
+				}
+			}
+			return -1
+		}
+		// The registries that are off are named to nobody in the main area, the administrator included (R-UI-190, Q-UI-2396): his list
+		// holds the system repositories alone, of which no key holds "npm"; the admin area's list keeps every registry.
+		system := "clamav,scanner-grype,scanner-trivy"
+		if got := upstreamReposOf(f.admin.Name); got != system {
+			t.Errorf("R-UI-190 the administrator lists %q of upstream, want the system repositories only", got)
+		}
+		if got := upstreamCount(); got != 3 {
+			t.Errorf("R-UI-190 the administrator's count of upstream %d, want the 3 listed", got)
+		}
+		all := f.do(f.admin, "GET", items, nil)
+		wantStatus(t, all, 200, "")
+		if n := len(all.Items(t)); n < 20 {
+			t.Errorf("R-UI-190 the admin area's list holds %d registries, want every one", n)
 		}
 		f.e.Project("alpha")
 		if got := keys(f.admin.Name); !strings.HasPrefix(got, "upstream,alpha,") {
@@ -172,6 +198,12 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		wantStatus(t, f.do(f.bob, "GET", "/api/v1/projects/upstream", nil), 200, "")
 		if got := upstreamRepos(); got != "npmjs,suggested npmjs" {
 			t.Errorf("Q-AUTHZ-306 bob lists %q of upstream, want the one that serves, listed and suggested", got)
+		}
+		if got, want := upstreamReposOf(f.admin.Name), "clamav,npmjs,scanner-grype,scanner-trivy,suggested npmjs"; got != want {
+			t.Errorf("R-UI-190 the administrator lists %q of upstream, want %q", got, want)
+		}
+		if got := upstreamCount(); got != 4 {
+			t.Errorf("R-UI-190 the administrator's count of upstream %d, want the 4 listed", got)
 		}
 		vis := f.do(f.admin, "GET", "/api/v1/settings/visibility", nil)
 		if objects := fmt.Sprint(vis.JSON(t)["publicObjects"]); strings.Contains(objects, "upstream") {

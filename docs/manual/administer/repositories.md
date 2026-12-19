@@ -65,8 +65,8 @@ A virtual repository asks its members, repositories of its project and format, i
 member's members stand in its place, under its rules.
 **Default deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer to a path.
 
-A member may also be a registry of the project Upstream, written `upstream/<key>`.
-One an administrator has not switched on stays in the list as a placeholder and is skipped:
+A member may also be a registry of the project Upstream that is switched on, written `upstream/<key>`.
+One switched off later stays in the list as a placeholder and is skipped:
 
 | Badge | What to do |
 |---|---|

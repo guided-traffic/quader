@@ -358,29 +358,39 @@ describe('A well-known repository as a member (R-UI-189)', () => {
     return { ...r, saves };
   }
 
-  it('R-UI-189 the picker of an npm virtual repository offers npm-local and, under Upstream registries, upstream/npmjs with its state; adding it saves both', async () => {
-    const { fixture, root, saves } = await renderNpm([]);
+  it('R-UI-189 the picker of an npm virtual repository offers npm-local and, under Upstream registries, upstream/npmjs while it is on; adding it saves both', async () => {
+    const { fixture, root, saves } = await renderNpm([], { upstream: (a) => a.set('npmjs', { state: 'active' }) });
     expect(keys(root, 'vm-available')).toEqual(['npm-local']);
     const group = root.querySelector('[data-testid="vm-upstream"]')!;
     expect(text(root.querySelector(`#${group.getAttribute('aria-labelledby')}`)!)).toBe('Upstream registries');
     const npmjs = group.querySelector<HTMLElement>('[role="option"]')!;
     expect(text(npmjs)).toContain('npm public registry');
     expect(text(npmjs)).toContain('upstream/npmjs');
-    expect(text(npmjs)).toContain('Not switched on');
+    expect(npmjs.querySelector('.badge')).toBeNull();
 
     await click(fixture, option(root, 'vm-available', 'npm-local'));
     await click(fixture, npmjs);
     await click(fixture, button(root, 'Add'));
     expect(keys(root, 'vm-members')).toEqual(['npm-local', 'upstream/npmjs']);
+    expect(root.querySelector('[data-testid="vm-upstream"]')).toBeNull();
+    button(root, /Save changes/).click();
+    await settle(fixture);
+    expect(saves()).toEqual([{ members: ['npm-local', 'upstream/npmjs'], deployTarget: null }]);
+    await expectAccessible(root);
+  });
+
+  it('R-UI-189 a registry that is off is not offered; a member that names it keeps its place with its badge and sentence', async () => {
+    const offered = await renderNpm([]);
+    expect(offered.root.querySelector('[data-testid="vm-upstream"]')).toBeNull();
+    expect(text(offered.root)).not.toContain('Upstream registries');
+
+    const { root } = await renderNpm(['npm-local', 'upstream/npmjs']);
+    expect(root.querySelector('[data-testid="vm-upstream"]')).toBeNull();
     // The member keeps its place and says why it takes no part (Q-UI-833); the section's head counts it.
     const placeholder = option(root, 'vm-members', 'upstream/npmjs');
     expect(text(placeholder)).toContain('Not switched on');
     expect(text(placeholder)).toContain('Skipped until an administrator of Quader switches it on.');
     expect(text(root.querySelector('[data-testid="vm-skipped"] span:last-child')!)).toBe('1 member takes no part: upstream/npmjs.');
-    button(root, /Save changes/).click();
-    await settle(fixture);
-    expect(saves()).toEqual([{ members: ['npm-local', 'upstream/npmjs'], deployTarget: null }]);
-    await expectAccessible(root);
   });
 
   it('R-UI-189 a switched-off and a retired member keep their places with their words; an active private one says who reads through it', async () => {
@@ -410,19 +420,19 @@ describe('A well-known repository as a member (R-UI-189)', () => {
     expect(text(option(root, 'vm-members', 'upstream/npmjs'))).toContain('Skipped: an administrator of Quader switched it off.');
   });
 
-  it('R-UI-189 a reader who may not change the members, or whom the format\'s read refuses, learns a registry it reads that is off as Off', async () => {
-    const readable = [repo('npm-all', 'virtual'), repo('npmjs', 'remote', { disabled: true }, 'upstream')];
+  it('R-UI-189 a reader who may not change the members, or whom the format\'s read refuses, is offered only a registry the list holds', async () => {
+    // The list holds a registry only while it is on (Q-UI-2396): npmjs is on, ghcr is not listed.
+    const readable = [repo('npm-all', 'virtual'), repo('npmjs', 'remote', {}, 'upstream')];
     const reader = await renderNpm(['upstream/npmjs'], { capabilities: [], canWrite: false, repositories: readable });
     expect((reader.get(UpstreamApi) as FakeUpstreamApi).calls.some((c) => c.op === 'format')).toBe(false);
-    expect(text(option(reader.root, 'vm-members', 'upstream/npmjs'))).toContain('Off');
-    expect(text(option(reader.root, 'vm-members', 'upstream/npmjs'))).toContain('Skipped until an administrator of Quader switches it on.');
+    expect(option(reader.root, 'vm-members', 'upstream/npmjs').querySelector('[data-testid="vm-placeholder"]')).toBeNull();
 
-    const refused = await renderNpm(['upstream/npmjs'], {
+    const refused = await renderNpm([], {
       capabilities: [],
-      repositories: readable,
+      repositories: [repo('npm-all', 'virtual'), repo('npm-local', 'local')],
       upstream: (a) => (a.formatFailure = new ApiError(403, { code: 'forbidden', detail: 'The operation is not permitted.' }, 'rid')),
     });
-    expect(text(option(refused.root, 'vm-members', 'upstream/npmjs'))).toContain('Off');
+    expect(refused.root.querySelector('[data-testid="vm-upstream"]')).toBeNull();
   });
 
   it('R-UI-189 Explain a path names a placeholder by its state, in the words of its badge', async () => {

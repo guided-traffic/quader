@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -59,6 +60,22 @@ func (u UpstreamServices) inUse(key string) bool {
 // through such a one, so a preset that is internal and off (Q-REPO-388) shows nobody anything until it is switched on.
 func upstreamServes(r repository.Repository) bool {
 	return !wellknown.IsProject(r.Name.Project) || (!r.Disabled && r.Lifecycle != repository.Deleting && !r.Upstream.Closed())
+}
+
+// listedInMainArea reports whether the lists and the suggestions of the main area name a repository (R-UI-190, Q-UI-2396): a
+// registry of the project upstream that an administrator has not switched on, or switched off, or that the product retired, is named
+// to nobody, an administrator included, who sees and switches it in the admin area (listUpstreamRepositories); to a caller without
+// repositories:read-config only a repository that serves (Q-AUTHZ-306). A project's own repository its Owner disabled is no registry
+// of upstream and passes.
+func listedInMainArea(r repository.Repository, readsConfig bool) bool {
+	return !r.Placeholder() && (readsConfig || upstreamServes(r))
+}
+
+// mainAreaRepositories is a snapshot's repositories without the registries of the project upstream that are not switched on: the
+// package, file and finding views of the main area build their scope on it, so that nothing they list, count or suggest comes from
+// such a registry, for any caller (Q-UI-2396). The snapshot's slice is not changed.
+func mainAreaRepositories(repos []repository.Repository) []repository.Repository {
+	return slices.DeleteFunc(slices.Clone(repos), repository.Repository.Placeholder)
 }
 
 // upstreamCaller is the caller of a write: the actor, the administrator's choice of a restricted level (R-AUTHZ-037), and the

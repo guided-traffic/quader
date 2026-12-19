@@ -18,6 +18,11 @@ export interface WellKnownCandidate {
   readonly level: VisibilityLevel | null;
   /** Its format, which a member picker of every format shows (Q-UI-2010). */
   readonly format?: string;
+  /**
+   * The picker offers it: it is switched on, as far as the caller learns (R-UI-189, the owner's Q-UI-2396). One that is off is
+   * offered nowhere in the main area; a member that names it keeps its placeholder.
+   */
+  readonly offered: boolean;
 }
 
 /**
@@ -26,7 +31,8 @@ export interface WellKnownCandidate {
  * form, and the editor of a caller who may change the repository: an Owner or a holder of `repositories:write-config`) reads the
  * format's presets that are not retired with their states and levels (`listFormatUpstreamRepositories`, Q-API-364). A caller who
  * only reads the member list, or one that read refuses, learns them from the format's upstream presets and of each only what the
- * repository list answers: one it reads is active or **Off**, one it does not read has no state it could show.
+ * repository list answers, which holds a registry only while it is on (Q-UI-2396): one it lists is offered, one it does not list has
+ * no state it could show. The states name the placeholders; only the registries that are on are offered (`offered`).
  */
 @Injectable({ providedIn: 'root' })
 export class WellKnownMembers {
@@ -46,20 +52,14 @@ export class WellKnownMembers {
       try {
         return (await this.upstream.list())
           .filter((r) => r.kind === 'preset' && r.format === format.name)
-          .map((r) => ({ name: r.name, displayName: r.displayName, state: shown(r.state), level: r.visibility, format: format.name }));
+          .map((r) => ({ ...summary(r), format: format.name }));
       } catch {
         // The other reads below.
       }
     }
     if (writes) {
       try {
-        return (await this.upstream.listForFormat(format.name)).map((r) => ({
-          name: r.name,
-          displayName: r.displayName,
-          state: shown(r.state),
-          level: r.visibility,
-          format: format.name,
-        }));
+        return (await this.upstream.listForFormat(format.name)).map((r) => ({ ...summary(r), format: format.name }));
       } catch {
         // The presets below are what is offered; the state stays unknown.
       }
@@ -72,9 +72,10 @@ export class WellKnownMembers {
       return {
         name: upstreamName(p.id),
         displayName: p.displayName,
-        state: s?.disabled ? 'off' : null,
+        state: null,
         level: s?.visibility.artifacts ?? null,
         format: format.name,
+        offered: s !== undefined,
       };
     });
   }
@@ -95,7 +96,7 @@ export class WellKnownMembers {
         const names = new Set(offered.map((f) => f.name));
         return (await this.upstream.list())
           .filter((r) => r.kind === 'preset' && names.has(r.format))
-          .map((r) => ({ name: r.name, displayName: r.displayName, state: shown(r.state), level: r.visibility, format: r.format }));
+          .map(summary);
       } catch {
         // Each format's reads below.
       }
@@ -113,6 +114,17 @@ export class WellKnownMembers {
 /** A state as the editor shows it: none for an active repository (and for a system one, which has no state). */
 function shown(state: UpstreamRepositoryState | null): MemberState | null {
   return state === 'active' || state === null ? null : state;
+}
+
+/** A well-known repository the caller reads with its state, as a candidate: offered only while it is on (Q-UI-2396). */
+function summary(r: {
+  readonly name: string;
+  readonly displayName: string;
+  readonly state: UpstreamRepositoryState | null;
+  readonly visibility: VisibilityLevel;
+  readonly format?: string;
+}): WellKnownCandidate {
+  return { name: r.name, displayName: r.displayName, state: shown(r.state), level: r.visibility, format: r.format, offered: r.state === 'active' };
 }
 
 /**
