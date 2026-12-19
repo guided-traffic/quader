@@ -142,6 +142,11 @@ func conformance(t *testing.T) formattest.Fixture {
 		Content: []formattest.ContentCase{
 			{Name: "the registry URL", Path: "", Status: 200},
 			{Name: "a package document", Path: "lodash", Status: 200, Seed: publish("lodash", "4.17.21")},
+			// npm publishes and asks for a scoped package's document with the "/" of its name encoded in one segment.
+			{Name: "a scoped package document", Path: "@acme%2fui", Status: 200, Seed: func(h *formattest.Host) error {
+				bind(h)
+				return serveOK(h, http.MethodPut, "@acme%2fui", publishDoc(t, "@acme/ui", "1.0.0", "latest"), 201)
+			}},
 			// Two versions in one document, its tags and a version named by its tag.
 			{Name: "a package document of two versions", Path: "lodash", Status: 200, Seed: publishAll("lodash", "4.17.20", "4.17.21")},
 			{Name: "the dist-tags of two versions", Path: "-/package/lodash/dist-tags", Status: 200, Seed: publishAll("lodash", "4.17.20", "4.17.21")},

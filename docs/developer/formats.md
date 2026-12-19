@@ -780,7 +780,8 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
   ([fill.go](../../internal/formats/formattest/fill.go));
 - `Serve` runs the format's `ServeCheck`, answers `If-None-Match` that names the item's content address `304` without the body before the
   admission (as `edge.ServeItem` does), and `Host.Serve(ctx, method, path, body, sameOrigin)` runs a request the way the dispatcher does
-  (`Match`, the request, `ServeRoute`).
+  (`Match`, the request, `ServeRoute`); the request's URL is the one a server parses from the client's request line, so an encoded `/`
+  stays encoded in `URL.EscapedPath()`.
 
 A seed that stores state without a hook: `h.PutItem(path, mediaType, data)`. A seed that goes through the hooks: `h.Ingest().Commit` or the format's own upload route.
 Reads see the effects of a transaction as it runs (there is no isolation between a running transaction and a reader); production reads the committed state.

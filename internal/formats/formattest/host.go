@@ -1353,6 +1353,9 @@ func (unsupportedResolver) ShadowCheck(context.Context, *formats.Request, string
 // escaped repository-relative path: the format's Match, the clean path, the
 // params and the Host. A query after the first "?" is the request's, as the
 // dispatcher matches the path alone (OCI's upload finish names its digest there).
+// The request's URL is the one a server parses from the request line of a client
+// that sent the path: its escaped path keeps an encoded "/" (refs%2Fpr%2F1), so a
+// format that matches the URL again (an error writer) reads what the client sent.
 // The body may be nil.
 func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body io.Reader) (*formats.Request, error) {
 	escapedPath, query, _ := strings.Cut(escapedPath, "?")
@@ -1364,10 +1367,11 @@ func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body 
 	if err != nil {
 		return nil, err
 	}
-	u := &url.URL{
-		Scheme: "https", Host: strings.TrimPrefix(h.opts.BaseURL, "https://"),
-		Path: qname.ProtocolBase(h.f.Descriptor().ProtocolBasePath, h.repo.Name) + clean.Path, RawPath: "", RawQuery: query,
+	u, err := url.ParseRequestURI(qname.ProtocolBase(h.f.Descriptor().ProtocolBasePath, h.repo.Name) + strings.TrimPrefix(escapedPath, "/"))
+	if err != nil {
+		return nil, err
 	}
+	u.Scheme, u.Host, u.RawQuery = "https", strings.TrimPrefix(h.opts.BaseURL, "https://"), query
 	hr, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
 		return nil, err

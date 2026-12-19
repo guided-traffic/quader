@@ -4464,8 +4464,9 @@ Check 30 is specified with the hiding answer ([authorization.md](authorization.m
 30. Hidden answers, for every `GET` and `HEAD` content case that answers below `400` or `404`: the request on an empty repository of its
     class and the same request on the seeded one whose host refuses the read (`authz.NotFound`, the answer of a hidden item) answer the
     same `404`, byte for byte in body and headers. A remote asks both kinds of miss: the upstream's `404` and a negative entry
-    (`MemRemote.NegativeMisses`). A format none of whose reads answers `404` for a missing item fails it. In process, bytes,
-    milliseconds.
+    (`MemRemote.NegativeMisses`). A format none of whose reads answers `404` for a missing item fails it. Each request's URL is the one a
+    server parses from the client's request line, so an encoded `/` (`refs%2Fpr%2F1`, `@scope%2Fname`) stays in the escaped path that a
+    `WriteError` matching the URL again reads. In process, bytes, milliseconds.
 
 Check 32 is specified with the pass-through mode ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044, built in
 `checks_passthrough.go`):
@@ -4605,7 +4606,8 @@ Acceptance criteria:
   hidden version, a hidden version that is no version of the `View` fixture or of the merge case's parts or is part of another, and
   documents or a merge case's hidden version given for a format whose adapter narrows no versions (`TestR_EP_018_KitCheck35`).
 - A test format whose missing tarball says why it is missing (`SaysWhyMissing`) fails kit check 30 and no other check, and so does a
-  fixture none of whose reads answers `404` (`TestR_AUTHZ_016_KitCheck30`).
+  fixture none of whose reads answers `404`; one whose `WriteError` names the requested path from the request's URL (`NamesRequestedPath`)
+  passes it on the scoped package document `@scope%2Fname` (`TestR_AUTHZ_016_KitCheck30`).
 - A test format that declares pass-through and reads the stored copy after the engine answered (`ReadsStoredCopy`) fails kit check 32
   and no other check; one that streams the engine's answer (`PassesThrough`) passes it (`TestR_REPO_044_KitCheck32`).
 - A test format that declares a file property outside its namespace (`FileKeyOutsideNamespace`) fails kit check 33 and check 1, whose

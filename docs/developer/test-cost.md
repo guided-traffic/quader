@@ -2924,3 +2924,17 @@ dataset. Measured on the development machine (`darwin/arm64`, beside other sessi
 `huggingfacelocal` (33.6 s) and `huggingfaceremote` (37.6 s) ran with the renamed restore code and green [V]. The plan estimated 0.2 unit
 and 1.5 integration seconds; the integration cases cost a third of that because they share the area's installation [I]. With 25 formats
 the cost stays the format's own.
+
+## 62. What check 30's cases of an encoded "/" add (KIT-ENCODED, 2026-12-19)
+
+The kit's request keeps an encoded "/" as a client sends it, so check 30 judges a Hugging Face revision and an npm scoped name as they
+are asked. Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit, `TestR_ARCH_010_R_HF_003_Conformance` | two content cases answered 404: a local model's `revision/refs%2Fpr%2F1`, a local dataset's `revision/refs%2Fconvert%2Fparquet` | 0.22 s, 0.20 s before (the least of five runs each) [V] | the fixture's seed | nothing measurable |
+| Kit, npm's `TestR_ARCH_010_Conformance` | a local scoped package document asked as `@acme%2fui` | 0.42 s before and after (the least of five) [V] | one publish of the fixture's size | nothing measurable |
+| Unit, `internal/formats/formattest/testformat` | a subtest of `TestR_AUTHZ_016_KitCheck30`: check 30 alone on `NamesRequestedPath` over the shared fixture's `@scope%2Fname` | under 5 ms [V] | the shared fixture | nothing measurable |
+
+Every format's kit run summed 15.1 s before and 15.8 s after (per test the least of three runs), inside the noise of the loaded machine
+[V]. With 25 formats the cost stays each format's own.

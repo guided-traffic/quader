@@ -438,8 +438,10 @@ func TestR_BAS_024_KitCheck25(t *testing.T) {
 }
 
 // TestR_AUTHZ_016_KitCheck30: a tarball the repository does not hold, answered with a sentence of its own while a hidden one answers the
-// one not found, fails check 30 and no other check; a fixture whose read routes answer no 404 fails it as well. That every format
-// passes it is each format's TestR_ARCH_010_Conformance. Unit, the test format in memory; milliseconds.
+// one not found, fails check 30 and no other check; a fixture whose read routes answer no 404 fails it as well. A format whose error
+// writer names the requested path from the request's URL passes it on the scoped package document, whose path encodes the "/" of its
+// name: the kit's request keeps the path as the client sent it. That every format passes it is each format's
+// TestR_ARCH_010_Conformance. Unit, the test format in memory; milliseconds.
 func TestR_AUTHZ_016_KitCheck30(t *testing.T) {
 	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
 	t.Run("R-AUTHZ-016 a missing tarball's own sentence fails check 30 and no other check", func(t *testing.T) {
@@ -459,6 +461,16 @@ func TestR_AUTHZ_016_KitCheck30(t *testing.T) {
 		res := formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckHidden).Result(formattest.CheckHidden)
 		if got := strings.Join(res.Failures, "\n"); !strings.Contains(got, "compared no hidden answer") {
 			t.Fatalf("check 30 does not say so:\n%s", got)
+		}
+	})
+	t.Run("R-AUTHZ-016 a 404 that names the requested path from the URL passes check 30 on an encoded scoped name", func(t *testing.T) {
+		fx := sharedFixture()
+		if !slices.ContainsFunc(fx.Content, func(c formattest.ContentCase) bool { return c.Path == "@scope%2Fname" }) {
+			t.Fatal("the fixture has no content case of an encoded scoped name")
+		}
+		res := formattest.EvaluateChecks(testformat.With(testformat.NamesRequestedPath), fx, formattest.CheckHidden).Result(formattest.CheckHidden)
+		if len(res.Failures) != 0 {
+			t.Fatalf("check 30 fails:\n%s", strings.Join(res.Failures, "\n"))
 		}
 	})
 }

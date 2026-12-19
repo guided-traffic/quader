@@ -445,6 +445,15 @@ const ProbesAFile Option = "probes-a-file"
 // version's tarball and its signature file, the version's plan, so the variant passes check 28 over a fixture whose upstream holds both.
 const ProbesTheVersion Option = "probes-the-version"
 
+// NamesRequestedPath names the requested path in the header RequestedHeader of a 404: the package document's own 404 from the escaped
+// path the dispatcher holds (formats.Request.Escaped), WriteError's for a 404 that names none (a hidden name) from the request's URL, as
+// Hugging Face's error writer types such a 404 by matching the URL again. On a scoped name whose "/" the client encoded (@scope%2Fname)
+// the two agree only while the request's URL keeps the path as sent, so the variant passes check 30 (authorization.md R-AUTHZ-016).
+const NamesRequestedPath Option = "names-requested-path"
+
+// RequestedHeader is the header of a 404 that names the requested path under NamesRequestedPath.
+const RequestedHeader = "Tf-Requested"
+
 // SigPath is the signature file of a version's tarball, which a version's plan names beside the tarball under ProbesAFile and
 // ProbesTheVersion.
 func SigPath(tarball string) string { return tarball + ".sig" }
@@ -486,6 +495,11 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		f.Base.WriteError(w, r.WithContext(context.Background()), err)
 		return
 	}
+	if f.has(string(NamesRequestedPath)) {
+		if e, ok := errs.As(err); ok && e.Kind == errs.NotFound && e.Headers[RequestedHeader] == "" {
+			w.Header().Set(RequestedHeader, requestedPath(r.URL.EscapedPath()))
+		}
+	}
 	if !f.has(string(RendersBareErrors)) {
 		f.Base.WriteError(w, r, err)
 		return
@@ -496,6 +510,15 @@ func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	http.Error(w, e.Detail, e.Status())
+}
+
+// requestedPath is an escaped request path below /api/testfmt/<project>/<key>/; a path of another shape is returned as it is.
+func requestedPath(escaped string) string {
+	seg := strings.SplitN(strings.TrimPrefix(escaped, "/"), "/", 5)
+	if len(seg) == 5 && seg[0] == "api" && seg[1] == "testfmt" {
+		return seg[4]
+	}
+	return escaped
 }
 
 // New returns the test format with the given defects and options.
@@ -1471,7 +1494,11 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 		found, fetched = true, true
 	}
 	if !found {
-		return errs.NotFoundBecause("the repository holds no package of the name")
+		var named []errs.Option
+		if f.has(string(NamesRequestedPath)) {
+			named = append(named, errs.WithHeader(RequestedHeader, rq.Escaped))
+		}
+		return errs.NotFoundBecause("the repository holds no package of the name", named...)
 	}
 	if f.has(string(VariesByCaller)) {
 		doc = append(append([]byte(nil), doc...), []byte("\n// served to "+rq.Subject.Name)...)
