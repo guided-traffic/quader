@@ -134,27 +134,33 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Indexes stands where the server answers with a state or a rebuild, `<quader-index-rebuild>`, the catalogue's field `reindex`,
   Q-REPO-682, Q-UI-2407; GEMS-RACE: a gem a RubyGems remote checked is recorded as checked and one it did not check as unchecked, by
   the digests the fill was held to (`CommitEvent.Verified`, Q-GEMS-55, Q-ARCH-1381, ADR-783); the plans of Hugging Face datasets,
-  Conan and pub; v0.362.0). The RPM, apk, conda and Cargo plans are built whole; with chain 35 NuGet v2's plan too, with chain 36 sbt's and
-  Composer's, with chain 37 RubyGems', and item 10 with it.
+  Conan and pub; v0.362.0) and chain 39 (INDEX-FOLLOW: the Indexes section's hint says what it shows, one read of `GET …/reindex`
+  per page, the path explainer's example fits the format, Q-UI-2408; EXPLAIN-PATH: the explanation of a path reads the file the format
+  stores, `formats.StoredPather`, H-4296 closed, Q-REPO-689, ADR-797; HELD-FOLLOW: a Composer remote records an archive only with an
+  entry that names the checksum it was checked against, the kit's check 28 holds every planned fill to the announced digests,
+  Q-COMPOSER-54, Q-ARCH-1388; HFDS-1: Hugging Face datasets' kind, names, paths and route twins; the internal level says that external
+  users read it as members or through a policy, not that they are barred (the owner, 2026-12-19: "Alle internen haben Zugriff, externe
+  müssen separat hinzugefügt werden. Sie sind nicht per se verboten, nur nicht automatisch includiert"); v0.363.0). The RPM, apk, conda and
+  Cargo plans are built whole; with chain 35 NuGet v2's plan too, with chain 36 sbt's and Composer's, with chain 37 RubyGems', and item
+  10 with it.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** COMPOSER-SAMEADDR (a Composer remote records the version whose archive it delivered, also where two
-  entries share an address); ANNOUNCE-DIGESTS (a remote of apk, Go, Hugging Face and NuGet holds a download to the digest its upstream
-  publishes); STORED-PATH-2 (npm and Hugging Face say which file they store for a client's path, the kit's `storedPlans` holds every
-  virtual format, a refusal shows no Retry). **Built, land with chain 39:** INDEX-FOLLOW (the Indexes section's hint says what it
-  shows, one read of `GET …/reindex` per page, the path explainer's example fits the format, Q-UI-2408); HELD-FOLLOW (a Composer remote
-  records an archive only with an entry that names the checksum it was checked against, the kit's check 28 holds every planned fill
-  to the announced digests, Q-COMPOSER-54, Q-ARCH-1388); HFDS-1 (Hugging Face datasets: the kind, the names, the paths and the route
-  twins); EXPLAIN-PATH (the explanation of a path reads the file the format stores, `formats.StoredPather`, H-4296 closed, Q-REPO-689,
-  ADR-797).
-- **Next:** item 10 is built whole with chain 37 (its follow-ups land with chains 38 and 39); item 9 next
+- **In work (builders):** HFDS-2 (Hugging Face datasets: the remote's datasets, the info probe's card alone, the clients' recorded
+  sequences); KIT-TAMPER (the format kit shows per format which check refuses other bytes under a planned file's name, a documented
+  gap declared); EXPLAIN-FOLLOW (the explanation names the stored file it read, npm's external path in the kit, the file page's
+  refusal says why). **Built, land with chain 40:** COMPOSER-SAMEADDR (a Composer remote serves, decides and records each version of
+  an upstream archive at an address of its own, Q-COMPOSER-55); ANNOUNCE-DIGESTS (an Alpine remote no longer accepts a checksum policy
+  that refuses every package, the kit fails a format that admits `require` but announces no digest, NuGet v3's choice written,
+  Q-APK-78, Q-NUGET-258, Q-ARCH-1389); STORED-PATH-2 (npm and Hugging Face say which file they store for a client's path, the kit's
+  `storedPlans` holds every virtual format, a refusal offers no Retry on any screen, Q-REPO-690, Q-NPM-129, Q-HF-182, Q-UI-2409).
+- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 and 39, more land with chain 40); item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   after every other task, at low priority, the formats Hugging Face datasets, Dart/Flutter pub and Conan, in this order (the owner,
   2026-12-19: "Ich folge deiner Empfehlung für die nächsten Pakete. Diese haben aber niedrige Priorität und kommen erst nach allen
   anderen Aufgaben."), each planned first like the formats of item 10 (the three plans landed with chain 38;
-  HFDS-1 is built, HFDS-2 is next; pub follows Hugging Face datasets, Conan follows pub);
+  HFDS-1 landed with chain 39, HFDS-2 is in work; pub follows Hugging Face datasets, Conan follows pub);
   what the packages of item 8 left is in §2.
 - **Next free identifiers:** ADR-729, Q-UI-2384, H-4193, migration 00317 (given to COMPOSER-5, if it needs one), Q-REPO-680, Q-ARCH-1362, Q-API-615, Q-RPM-101, Q-EP-119,
   Q-APK-77, Q-CONDA-76, Q-CARGO-71, Q-VULN-393, Q-SIG-521, Q-HELM-46, Q-AUTHZ-462, R-AUTHZ-046. Reserved and unused: Q-RPM-77, Q-UI-2361 to Q-UI-2363,
@@ -192,8 +198,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Q-RPM-102, Q-UI-2405; SPEC-FOLLOW (built) Q-UI-2406; INDEX-PANEL (built) Q-REPO-682, Q-UI-2407; NV2-FOLLOW
   (built) Q-NUGET-256, Q-NUGET-257; GEMS-RACE (built) Q-GEMS-55, Q-ARCH-1381, ADR-783; INDEX-FOLLOW (built) Q-UI-2408 (and
   H-4296, the gap it found, closed by EXPLAIN-PATH); HELD-FOLLOW (built) Q-COMPOSER-54, Q-ARCH-1388; EXPLAIN-PATH (built) Q-REPO-689,
-  ADR-797; HFDS-1 (built) none; COMPOSER-SAMEADDR Q-COMPOSER-55, H-4362, ADR-798; ANNOUNCE-DIGESTS Q-APK-78, Q-GO-47, Q-HF-181,
-  Q-NUGET-258, Q-ARCH-1389, H-4363–4366, ADR-799; STORED-PATH-2 Q-REPO-690, Q-NPM-129, Q-HF-182, Q-UI-2409, H-4367, ADR-800.
+  ADR-797; HFDS-1 (built) none; COMPOSER-SAMEADDR (built) Q-COMPOSER-55; ANNOUNCE-DIGESTS (built) Q-APK-78,
+  Q-NUGET-258, Q-ARCH-1389; STORED-PATH-2 (built) Q-REPO-690, Q-NPM-129, Q-HF-182, Q-UI-2409; KIT-TAMPER Q-ARCH-1390, H-4368, ADR-801;
+  EXPLAIN-FOLLOW Q-REPO-691, Q-UI-2410, Q-NPM-130, H-4369, ADR-802; HFDS-2 Q-HF-151–153, H-4306, ADR-790 of the plan's block.
   **The low-priority formats' identifiers:** Hugging Face datasets' plan used R-HF-040–051, Q-HF-137–150, H-4300–4305, and the rest of
   its block stays with its packages (R-HF-052–069, Q-HF-151–180, H-4306–4319, ADR-790, ADR-791, Q-ARCH-1382, Q-ARCH-1383, Q-REPO-683,
   Q-REPO-684); pub's plan used R-PUB-001–027, Q-PUB-1–33, H-4320–4326 and names ADR-792 for PUB-1, and the rest of its block stays
@@ -201,8 +208,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   plan used R-CONAN-001–030, Q-CONAN-1–38, H-4340–4353, and
   the rest of its block stays with its packages (R-CONAN-031–040, Q-CONAN-39–50, H-4354–4359, ADR-794, ADR-795, Q-ARCH-1386,
   Q-ARCH-1387, Q-REPO-687, Q-REPO-688). Every other number of the planners' and the builders' blocks
-  is free again; a new block starts above ADR-800, Q-ARCH-1389, H-4367, Q-REPO-690, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
-  Q-UI-2409, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-47, Q-NPM-129, Q-HF-182 and the shared numbers
+  is free again; a new block starts above ADR-802, Q-ARCH-1390, H-4369, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
+  Q-UI-2410, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-46, Q-NPM-130, Q-HF-182 and the shared numbers
   named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
   RENOVATE's recommendation (chain 30): Renovate merges its own pull requests only inside its schedule, Monday, so a group
@@ -1290,11 +1297,22 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - GEMS-RACE (chain 38): a gem whose info line names no checksum is now recorded `gem.unchecked`, as Q-GEMS-42 and H-4239 said; no
     backfill of gems stored before. Its two points (Composer's same window, the kit's check 28) went to HELD-FOLLOW.
   - HELD-FOLLOW (chain 39): the kit's check 28 now holds 14 formats to the digests their gates announce; apk, Go, Hugging Face and
-    NuGet announce none, so a remote of theirs stores what the upstream sends (ANNOUNCE-DIGESTS, in work); two entries of a Composer
-    document at one archive address may record the version whose rules were not checked (COMPOSER-SAMEADDR, in work).
+    NuGet announce none (ANNOUNCE-DIGESTS, chain 40: Alpine, Go and Hugging Face hold their fills by checks of their own; only NuGet v3
+    stores what the upstream sends, H-35); two entries of a Composer document at one archive address recorded the version by their
+    order (COMPOSER-SAMEADDR, chain 40: measured, a blocked version was served; each version has an address of its own now).
   - EXPLAIN-PATH (chain 39): npm's `-/package/<name>/dist-tags` and Hugging Face's revision paths still explain as no package or as
     the client's path, measured with an all-format kit run; a refusal of the explanation offers a Retry that cannot help
-    (STORED-PATH-2, in work).
+    (STORED-PATH-2, chain 40).
+  - COMPOSER-SAMEADDR (chain 40): a remote's archive address now carries the version (`dist/<name>/<version>/<reference>.<type>`), so a
+    lock written against the old address gets `404` (pre-alpha); the e2e set `composer` runs it on the push.
+  - ANNOUNCE-DIGESTS (chain 40): an Alpine remote set to `require` refused every package before the fetch (fixed: the three policies
+    that cannot apply answer `422`, Q-APK-78). A NuGet v3 remote checks a package by its name and version alone (H-35, Q-NUGET-258,
+    option (c)): R-NUGET-029's read of the catalog leaf (`packageHash`, two requests a miss) closes it, item 9. Alpine's own signature
+    inside the `.apk` is not checked: the builder judged it no gap, the signed index binding the control checksum (told the owner).
+    Its points: a kit case of tampered bytes (KIT-TAMPER, in work); the CDN lag after a NuGet package is re-signed, measured when
+    R-NUGET-029 is built.
+  - STORED-PATH-2 (chain 40): `refusedAsAsked()` of the shared error notice takes Retry from every refusal (`400`, `405`, `406`, `413`,
+    `414`, `415`, `422`) on every screen; only "Explain a path" was rendered. Its three points are in work as EXPLAIN-FOLLOW.
   - HFDS-1 (chain 39): a dataset's info probe hands over no file (HFDS-2's brief); a virtual repository still says "the model" and the
     catalogue refuses dataset packages (HFDS-4's brief). The format now builds its routes once (`New`): a match took 26 µs with the
     twins, 1.5 µs now.
@@ -1403,7 +1421,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     the gate runs the web tests with the pipeline's `WEB_TEST_MEMORY=10Gi`); gate 40's `ui-layout-test` failed once on Firefox's
     resize check under the host's load, green five times alone; gate 41's `test` stopped on the RPM manual page, 1505 words against
     R-UI-276's 1500, after RPM-REINDEX and SPEC-FOLLOW had each added a sentence (shortened by the lander); gate 42
-    green at its first run; gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
+    green at its first run; gate 43's English renders stopped on the manual's assistant panel shot, stale after the lander's wording
+    of the internal level (renewed); gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
     check above the complexity bound once LOOKUP-ROOTS and COMPOSER-5 met (mended by the lander): a package that adds a required field
     or a counted interface meets the packages that landed after its base only at landing.
 - **Chain 25's CI** (run 50418944804): `web (Angular)` lost its runner in `make web-test` at 00:42Z, so Semantic Release was skipped
