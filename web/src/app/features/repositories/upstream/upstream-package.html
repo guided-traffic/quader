@@ -298,7 +298,7 @@
         <span [class]="vb.look"><span class="material-icons" aria-hidden="true">{{ vb.icon }}</span>{{ vb.text }}</span>
         @if (mayRequest(v)) {
           <button class="btn btn-tertiary on-line" type="button" [disabled]="busyVersion(v)" (click)="request(v)">
-            <ng-container i18n="@@upstream.act.request">Request</ng-container><span class="visually-hidden" translate="no">&ngsp;{{ name() }} {{ v.version }}</span>
+            <ng-container i18n="@@upstream.act.request">Request</ng-container><span class="visually-hidden" translate="no">&ngsp;{{ name() }} {{ versionWords(v) }}</span>
           </button>
         }
       </span>
@@ -327,7 +327,7 @@
         }
         @if (cacheAct(v); as act) {
           <button class="btn btn-tertiary on-line" type="button" [disabled]="busyVersion(v)" (click)="runCache(act, v)">
-            {{ cacheActText(act) }}<span class="visually-hidden" translate="no">&ngsp;{{ name() }} {{ v.version }}</span>
+            {{ cacheActText(act) }}<span class="visually-hidden" translate="no">&ngsp;{{ name() }} {{ versionWords(v) }}</span>
           </button>
         }
       </span>

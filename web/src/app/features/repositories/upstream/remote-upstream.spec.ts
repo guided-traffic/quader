@@ -1487,6 +1487,27 @@ describe("An image's tags that are a hash are a detail of the list (R-UI-283, R-
     expect(tableRows(root)).toEqual(['Commit tag', 'Commit tag']);
     expect(commitsBox(root)).toBeNull();
   });
+
+  it('R-UI-283 a commit tag\'s acts are named "Commit tag" for a screen reader, never by its hash, for a manager and for a reader', async () => {
+    for (const manage of [true, false]) {
+      const { root } = await open({
+        manage,
+        url: '/projects/web/repositories/npmjs/upstream?name=acme%2Fnightly',
+        fake: (c) => {
+          c.packages['acme/nightly'] = upstreamPackage({ name: 'acme/nightly', tags: {}, versions: [commit(c1)], total: 1, commitTags: 1 });
+        },
+      });
+      const row = root.querySelector<HTMLElement>('quader-upstream-package tbody tr')!;
+      const names = [
+        ...[...row.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label') ?? ''),
+        ...[...row.querySelectorAll('.visually-hidden')].map(text),
+      ].filter((n) => n.includes('acme/nightly'));
+      expect(names.length, `names of the row's acts, manage ${manage}`).toBeGreaterThan(0);
+      expect(names.filter((n) => n.includes(c1.slice(0, 7))), `names of the row's acts, manage ${manage}`).toEqual([]);
+      expect(names.every((n) => n.includes('Commit tag')), names.join(' | ')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
 });
 
 describe('Read the index of a Debian remote (R-DEB-036)', () => {

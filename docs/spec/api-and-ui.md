@@ -44382,7 +44382,7 @@ pullable; what changes is how a screen writes it.
 
 | Where | Shown |
 |---|---|
-| The tab Upstream | the image's versions by name in the table; its commit tags under the disclosure **Commit tags** with their count, each row "Commit tag" with its switch and cache, the hash behind the button after its size; the disclosure, opened, reads the next pages until its first commit tag (they are the list's last). An image of commit tags alone lists them in the table |
+| The tab Upstream | the image's versions by name in the table; its commit tags under the disclosure **Commit tags** with their count, each row "Commit tag" with its switch and cache, whose names for a screen reader say "Commit tag" too, the hash behind the button after its size; the disclosure, opened, reads the next pages until its first commit tag (they are the list's last). An image of commit tags alone lists them in the table |
 | An image's row (a package's versions, a repository's opened image, the Bastion's image) | the first tag that is a name leads; the commit tags stand beside the digest in the card of the row's checksums button (Q-UI-1959), which the row's name labels, each whole with its copy action; an image of commit tags alone leads with "Commit tag", its time in the row |
 | A tag's page opened by a commit tag | heading and trail "Commit tag of 19.12.2026 10:00" (pushed or fetched), the trail "Commit tag" where the version cannot be read; the commit tags behind the button after the other tags |
 | Latest of a package's lists and head | the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357); "Commit tag", its time under it, of an image only commit tags name |

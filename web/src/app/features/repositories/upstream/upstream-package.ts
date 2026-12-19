@@ -647,7 +647,12 @@ export class UpstreamPackageView {
 
   /** The switch's name for assistive technology: what it delivers ("Deliver lodash 4.17.21"). */
   protected switchLabel(v: UpstreamVersion): string {
-    return switchLabel(this.name(), v.version);
+    return switchLabel(this.name(), this.versionWords(v));
+  }
+
+  /** The version as its row names it, in its acts' names for a screen reader: a commit tag "Commit tag", never its hash (R-UI-283). */
+  protected versionWords(v: UpstreamVersion): string {
+    return v.flags.includes('commit') ? this.commitTag : v.version;
   }
 
   protected busyVersion(v: UpstreamVersion): boolean {
