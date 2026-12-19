@@ -8,8 +8,8 @@ what R-NUGET-049 stores are built (NV2-3), the v2 feed of a local repository is 
 R-NUGET-044 and R-NUGET-050 for a local repository, R-NUGET-041 but `LastEdited`), a remote of a v2 upstream is built (NV2-4), and the
 v2 feed of every remote and every virtual repository is built (NV2-5: R-NUGET-040 to R-NUGET-045 for every class, R-NUGET-047), the
 presets, advisories and mirror discovery of the PowerShell Gallery and Chocolatey are built (NV2-6: R-NUGET-046, R-NUGET-051, R-NUGET-045's
-mirror), so are their clients' setup and screens (NV2-7: R-NUGET-048) and the v2 cases of the end-to-end set (NV2-8: R-NUGET-052);
-not built is `LastEdited` of R-NUGET-041: every requirement names the package of
+mirror), so are their clients' setup and screens (NV2-7: R-NUGET-048), the v2 cases of the end-to-end set (NV2-8: R-NUGET-052) and the
+screens, the `.nuspec` and the fills of a v2 remote as a v3 remote's (NV2-FOLLOW: R-NUGET-045); not built is `LastEdited` of R-NUGET-041: every requirement names the package of
 [nuget2-plan.md](../../projektplan/plans/nuget2-plan.md) that builds it (`NV2-<n>`); facts marked [V] were read in the code at
 `8433f3b44`, the clients' requests were logged on 2026-12-18 against a stand-in feed (marked [V-run])
 
@@ -1437,7 +1437,7 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
 | (discovery) | metadata | `.nuget/index.json` | upstream service index |
 | `flatcontainer/{lower_id}/index.json` | metadata; the ID's package document (R-REPO-003) | `{lower_id}/index.json` | upstream package content `{lower_id}/index.json` |
 | `.nupkg` | artifact | `{lower_id}/{lower_version}/{lower_id}.{lower_version}.nupkg` | upstream package content URL; where a registration of the ID that Quader has read names another `packageContent` for the version, that address (recorded in `remote_url_map`, Q-NUGET-54) |
-| `.nuspec` | artifact | `{lower_id}/{lower_version}/{lower_id}.nuspec` | upstream package content `.nuspec`, cached as an item of its own (Q-NUGET-54) |
+| `.nuspec` | artifact | `{lower_id}/{lower_version}/{lower_id}.nuspec` | upstream package content `.nuspec`, cached as an item of its own (Q-NUGET-54); a v2 upstream serves none: the entry of the cached `.nupkg` (Q-NUGET-256) |
 | any registration document | metadata | `{lower_id}/.registration/index.json` and `{lower_id}/.registration/page/{lower}/{upper}.json` (the bounds of the page in URL form, Q-NUGET-51) | upstream registration index of the discovered hive, plus every non-inlined page |
 | search, autocomplete | search | — | R-NUGET-016 |
 | symbol file | artifact; routing name = first segment of the key (the file name the debugger looks for) without its last extension, lowercased | `.symbols/<key>` without checksums, `.symbols/<file>/<index>/<checksums>/<file>` with them ([Q-NUGET-176](#q-nuget-176--a-remote-caches-a-symbol-file-per-set-of-checksums-and-a-refusal-without-checksums-is-a-miss)) | R-NUGET-022 |
@@ -3032,6 +3032,7 @@ web site; no client command does. The general rule is [api-and-ui.md](../api-and
 |---|---|---|
 | A client reads a registration index or page | the client's request fills it | the deprecation of every cached version the document inlines |
 | A restore caches a `.nupkg` | the job `nuget-remote-describe`, queued in the fill's transaction | the deprecation of every cached version of the ID |
+| A remote of a v2 upstream caches a `.nupkg` | nothing: a v2 feed states no deprecation, and no job is queued (R-NUGET-045) | nothing |
 | A version is fetched again after an eviction | the same job | the same |
 | A person's package or version screen reads the ID while the stored index is past its period ([Q-NUGET-215](#q-nuget-215--a-remotes-screen-renews-the-registration-and-the-version-list-of-the-id)) | a background refresh, as the job reads it, of the pages the remote stores | the same, and the screen shows it in place |
 
@@ -3458,6 +3459,10 @@ and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). Built (NV2-
 [search_v2.go](../../../internal/formats/nuget/search_v2.go) with `v2SearchRequest` of
 [remote_v2.go](../../../internal/formats/nuget/remote_v2.go), and the listing of a feed of more pages, `recordV2Listing` there. Built (NV2-6): the mirror discovery, `MirrorMethods` of
 [mirror.go](../../../internal/formats/nuget/mirror.go) and `v2MirrorPlan` of [mirror_plan.go](../../../internal/formats/nuget/mirror_plan.go).
+Built (NV2-FOLLOW): what a v2 remote holds seen as a v3 remote's, `refreshV2Feed` of
+[view_refresh.go](../../../internal/formats/nuget/view_refresh.go), `v2Nuspec` of
+[handlers_embedded.go](../../../internal/formats/nuget/handlers_embedded.go) and `commitFill` of
+[remote_fill.go](../../../internal/formats/nuget/remote_fill.go).
 
 ```mermaid
 flowchart LR
@@ -3543,6 +3548,17 @@ flowchart LR
   rows --> e
 ```
 
+**What a remote of a v2 upstream holds** is seen as a v3 remote's (NV2-FOLLOW): every path that reads a remote's cached versions reads
+them whatever the upstream speaks, from what the remote stores.
+
+| Path | A remote of a v3 upstream | A remote of a v2 upstream |
+|---|---|---|
+| The rows the screens read (R-NUGET-005) | the `.nuspec` of the cached `.nupkg`, written by its fill | the same |
+| The job `nuget-remote-describe` (R-NUGET-036) | queued by each fill, writes the deprecation the registration states | not queued: a v2 feed states no deprecation |
+| The tab Upstream (R-NUGET-035) | the version list, the registration, the search resource | the ID's feed and `Search()` (Q-NUGET-252 to Q-NUGET-255), an answer read within 8 MiB (H-4283) |
+| A screen's renewal (R-UI-213) | the registration index and the version list (Q-NUGET-215) | the feed's first page and each next page the remote stores; a feed of more pages read whole records every version the upstream offers ([Q-NUGET-257](#q-nuget-257--a-v2-remotes-screen-renews-every-page-of-the-feed-the-remote-stores)) |
+| The `.nuspec` (R-NUGET-008) | the upstream's, cached as an item of its own (Q-NUGET-54) | the entry of the cached `.nupkg`, read out of it and never stored; a version not cached is a 404 ([Q-NUGET-256](#q-nuget-256--a-v2-remote-answers-the-nuspec-of-a-cached-version-out-of-its-nupkg)) |
+
 **Mirror discovery** of a v2 upstream offers the method `names` alone
 ([Q-NUGET-227](#q-nuget-227--a-mirror-of-a-v2-upstream-discovers-by-names-only)): it has no catalog, and a listing of the PowerShell
 Gallery or Chocolatey would page through every package against their limits. The plan of an ID reads the pages of its feed as the
@@ -3586,6 +3602,17 @@ Acceptance criteria:
   unavailable without a request (`TestR_NUGET_045_AMirrorOfAV2UpstreamDiscoversByNamesAlone`); the plan from two pages of the feed,
   newest first with the unlisted and the pre-release versions and the announced sizes, an empty plan for an ID without an entry, a
   next page the upstream does not have refused (`TestR_NUGET_045_TheMirrorPlanOfAV2UpstreamIsReadFromTheFeed`). Built.
+- Unit (`nuget`, milliseconds, fakes and the twin, documents and a package of a few KiB): a screen names the feed's first page and its
+  renewal reads the pages the remote stores, records a feed of two pages read whole and nothing for one it does not store whole
+  (`TestR_NUGET_045_AScreenOfAV2RemoteRenewsTheFeedsStoredPages`); the `.nuspec` of a cached version is its package's, with a validator,
+  a HEAD and the probe, and a version not cached is a 404 that asks the upstream nothing
+  (`TestR_NUGET_045_TheNuspecOfAV2RemoteIsItsCachedPackages`); a fill from a v2 upstream queues no description
+  (`TestR_NUGET_036_AFillFromAV2UpstreamQueuesNoDescription`). Built.
+- Integration (`nuget`, the stub's v2 face, two replicas, five pages of 40 tiny entries and a package of a few hundred bytes, about 12 s):
+  a fill queues no `nuget-remote-describe`; the `.nuspec` of the cached version is the one inside its `.nupkg` and answers HEAD and 304,
+  one not cached is a 404 that fetches no package; a person's screen of the version renews the five stored pages past their period, one
+  request each, and shows the version the upstream withdrew as no longer offered (`TestR_NUGET_045_AV2RemoteIsSeenAsHoldingWhatItHolds`).
+  Built.
 
 ### R-NUGET-046 · The PowerShell Gallery and Chocolatey's community repository as presets
 Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
@@ -7757,7 +7784,8 @@ page the remote holds no version of. A page the index does not inline is read th
 (`formats.PageRefresh.StoredUpstream`): one cleanup removed is skipped, not fetched, so a screen's read, which another site can make a
 browser send (Q-REPO-626), never fills a page anew; the job `nuget-remote-describe` and a client's read still fetch it. Whether a page past its period starts it is the index's state; the version list starts its own.
 A remote does not record its upstream's unlisting (only the unlist and relist of R-NUGET-007 write a version's `listed`), so there is
-nothing of it to renew. **Applied in the spec:** R-NUGET-036.
+nothing of it to renew. **Applied in the spec:** R-NUGET-036. A v2 upstream's feed is renewed by
+[Q-NUGET-257](#q-nuget-257--a-v2-remotes-screen-renews-every-page-of-the-feed-the-remote-stores).
 
 ### Q-NUGET-216 · NuGet v2 is a second protocol of the format nuget, not a format of its own
 
@@ -8361,6 +8389,54 @@ the integration test before the change: 4 more requests of the upstream per look
 The mirror's plan and a version probe read a v2 feed through the worker's upstream, which fills each page and writes the next one's row
 before it is read; they never run under the lent upstream. **Applied in the spec:** R-NUGET-035, Q-NUGET-252; the rest of the gap is
 [H-4266](#h-4266--a-guarded-lookup-of-a-v2-id-whose-feed-the-remote-holds-in-part-answers-nothing-held).
+
+### Q-NUGET-256 · A v2 remote answers the .nuspec of a cached version out of its .nupkg
+
+Status: **Decided by the development agent** on 2026-12-19 (NV2-FOLLOW); it stands until the owner objects. **Built:** `remoteFetch` of
+[handlers_remote.go](../../../internal/formats/nuget/handlers_remote.go), `v2Nuspec` and `servedPackage` of
+[handlers_embedded.go](../../../internal/formats/nuget/handlers_embedded.go), `StoredNuspec` of the data port
+([embedded.go](../../../internal/formatdata/nuget/embedded.go)). Tests: `TestR_NUGET_045_TheNuspecOfAV2RemoteIsItsCachedPackages` (unit),
+`TestR_NUGET_045_AV2RemoteIsSeenAsHoldingWhatItHolds` (integration).
+
+Context: a v3 remote fetches a version's `.nuspec` from the upstream's flat container as an item of its own (Q-NUGET-54). A v2 upstream
+has no `.nuspec` resource: the remote answered `404` "A NuGet v2 upstream has no such resource" for every version, a cached one included
+(measured in the integration test before the change). The `.nuspec` is inside the `.nupkg`; the `.nuspec` request is a probe of the version
+(Q-NUGET-124), which fetches none of its content.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A cached version's `.nuspec` read out of its `.nupkg` on each request, as an embedded file is (Q-NUGET-135), never stored; a version not cached is a 404 (chosen) | The bytes a v3 remote and a local repository answer, from what the remote holds; no item to keep in step with the package; the probe stays a probe | A `.nuspec` of a version not cached is missing, where a v3 remote fetches it |
+| (b) A version not cached fetches its `.nupkg` first | Every listed version answers | A probe would download the whole package (a Chocolatey package can carry its installer), past the repository's switch and the limits of R-REPO-065 |
+| (c) Store the `.nuspec` as an item at the fill | A read of an item | A second item per fill, which the fill contract does not offer (Q-NUGET-54, option b) |
+
+**Choice:** (a). The read decides what a download of the `.nupkg` decides (the serve check, the malware gate, the vulnerability block, the
+signature gate) and the remote's delivery rules; its validator is the `.nupkg`'s SHA-256 with the suffix `.nuspec`, its type
+`application/xml`, and a successful answer is the probe it is on a v3 remote. NuGet's clients read the `.nupkg`, not the `.nuspec`, to
+restore, so a version not cached costs them nothing. A virtual repository's `.nuspec` resolves through its members as before: a v2
+remote member answers it 404. **Applied in the spec:** R-NUGET-015, R-NUGET-045.
+
+### Q-NUGET-257 · A v2 remote's screen renews every page of the feed the remote stores
+
+Status: **Decided by the development agent** on 2026-12-19 (NV2-FOLLOW), building Q-NUGET-215 for a v2 upstream; it stands until the
+owner objects. **Built:** `ViewPages`, `RefreshPage` and `refreshV2Feed` of [view_refresh.go](../../../internal/formats/nuget/view_refresh.go).
+Tests: `TestR_NUGET_045_AScreenOfAV2RemoteRenewsTheFeedsStoredPages` (unit), the NuGet row of
+`TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`),
+`TestR_NUGET_045_AV2RemoteIsSeenAsHoldingWhatItHolds` (integration).
+
+Context: a remote of a v2 upstream stores an ID's feed as pages `{lower_id}/.v2/<n>.xml` and none of the registration and version list a
+screen renewed (Q-NUGET-215), so no screen of a v2 remote was ever renewed (measured in the integration test before the change: no
+renewal, no mark of a withdrawn version). The fill of a feed of one page records every version the upstream offers; a feed of more pages
+is recorded only when it is read whole (R-NUGET-045, H-4206).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first page names the renewal; it reads that page and each next page the remote stores, within the feed's bounds (Q-NUGET-237), and records a feed of more pages read whole (chosen) | The mark of R-REPO-079 follows the upstream on every v2 ID, as a client's read of the version list makes it; a screen fills no page the remote does not store | One request per stored page and pause, because a person looks (the PowerShell Gallery 100 versions a page, Chocolatey 40) |
+| (b) The first page alone | One request | A version withdrawn from an ID of more pages is never marked by a screen |
+| (c) Every page, stored or not | The whole feed | A screen's read, which another site can make a browser send (Q-REPO-626), would fill pages the remote never stored |
+
+**Choice:** (a). The screen names the v3 documents and the first page alike; a remote stores those of its upstream's protocol alone, so the
+core renews the one kind it stores and reads the other from nobody. A next page the remote does not store ends the read, and nothing is
+recorded of a feed not read whole. **Applied in the spec:** R-NUGET-045, Q-NUGET-215.
 
 ## What this does not cover
 

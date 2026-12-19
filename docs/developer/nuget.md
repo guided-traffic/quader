@@ -185,7 +185,8 @@ keep the verdict in the metadata (`embeddedWithinLimits`, Q-NUGET-194), so the d
 | The version's page: `hasIcon` and `licenseFile` by the same verdict, `licenseFileNotServed` for a licence file outside it, none of them without a verdict (Q-NUGET-195) | [view.go](../../internal/formats/nuget/view.go) `offeredFiles` |
 | The licence's address: `licenseUrl` never NuGet's deprecation notice and never beside a licence file (Q-NUGET-196), one rule for the version's page and the tab Upstream's facts (Q-NUGET-197); the documents link a licence file they do not serve at the version's page, built by `LinkBuilder.Page` on the web interface's origin (Q-NUGET-199) | [rows/license.go](../../internal/formats/nuget/rows/license.go) `LicenseLink`, `LicenseURL`; [index.go](../../internal/formats/nuget/index.go) `versionPages`; [catalogue_about.go](../../internal/formats/nuget/catalogue_about.go) `newestLeaf.about` |
 
-The twin (`nugettest`) answers `EmbeddedNames` from the metadata it recorded and `EmbeddedFile` from the packages a test put with `PutPackage`;
+A remote of a v2 upstream answers a cached version's `.nuspec` the same way, out of the `.nupkg` (`v2Nuspec`, `StoredNuspec`, Q-NUGET-256).
+The twin (`nugettest`) answers `EmbeddedNames` from the metadata it recorded and `EmbeddedFile` and `StoredNuspec` from the packages a test put with `PutPackage`;
 `PackageReads` counts the reads, so a test shows that a 404 or a `304` read nothing. The routes are `Metadata` routes: an embedded file is no download
 of the package (no admission of the download limits, no download count). A remote answers from its cache only and starts no fetch.
 
@@ -602,7 +603,7 @@ the negative cache and the circuit ([proxy.md](proxy.md)); the format adds the a
 | File | Responsibility |
 |---|---|
 | [remote.go](../../internal/formats/nuget/remote.go) | The adapter (`Remote()` returns the stable value `remoteAdapter`, which embeds `formats.RemoteBase`): `parseTarget` (the canonical paths of a remote: discovery `.nuget/index.json`, `{id}/index.json`, `{id}/.registration/index.json`, `{id}/.registration/page/{lower}/{upper}.json`, the `.nupkg` and `.nuspec`, a v2 feed's page `{id}/.v2/<n>.xml`), `DiscoveryDocument`/`ParseDiscovery`, `UpstreamRequest`, `PrepareFill` with the URL-map rows, `OnFill` (the `metadata_changed` signal), `Rewrite`, `UpstreamQuery` |
-| [remote_fill.go](../../internal/formats/nuget/remote_fill.go) | `InspectsFill` (the `.nupkg` only) and `InspectFill` (the identity check by `id.SameID`, 502 `upstream_package_mismatch`; `notAPackage` lets only content no reader takes for a package pass without an inspection, every other refusal of the reader is the 502 as well, Q-NUGET-84; the rows take the path's ID), `commitFill` (version, package row and the NuGet row of origin `cache`, and `QueueDescribe` of the ID), `onCacheRemoved`, the counter `quader_nuget_remote_unparseable_packages_total{repo}` |
+| [remote_fill.go](../../internal/formats/nuget/remote_fill.go) | `InspectsFill` (the `.nupkg` only) and `InspectFill` (the identity check by `id.SameID`, 502 `upstream_package_mismatch`; `notAPackage` lets only content no reader takes for a package pass without an inspection, every other refusal of the reader is the 502 as well, Q-NUGET-84; the rows take the path's ID), `commitFill` (version, package row and the NuGet row of origin `cache`, and `QueueDescribe` of the ID unless a v2 upstream filled it), `onCacheRemoved`, the counter `quader_nuget_remote_unparseable_packages_total{repo}` |
 | [remote_describe.go](../../internal/formats/nuget/remote_describe.go), [formatdata/nuget/describe.go](../../internal/formatdata/nuget/describe.go) | The job `nuget-remote-describe` (R-NUGET-036, Q-NUGET-170): `DescribeCached` reads the registration through the remote's background upstream (the index, and of its pages only those that hold a cached version) and writes the deprecation of every cached version with `SetRemoteDeprecations`; the data port holds the kind, the key, `QueueDescribe` and the handler, which the composition root builds over `DescribeCached` (`wire_remote_describe.go`) |
 | [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go) | The documents of a remote: `serveRemote` (permission, exposure, the stored documents, the validator, the rendition cache, the rendering), `serveRemoteFiltered` (on an endpoint with rules the validator from the filtered rendering, Q-NUGET-87), `remoteFlatIndex`, `remoteRegistration`, `remoteFile`, `renderRegistration` |
 | [search_remote.go](../../internal/formats/nuget/search_remote.go) | The forwarded search (R-NUGET-016): `runRemoteSearch` (a remote addressed directly), `searchRemoteMember` (a remote member of a virtual repository, on the request `rq.Member` derives), `remoteSearch` (the cache-only search scans with the patterns and on the scan budget the caller hands it: the remote's own, or for a member the virtual repository's as well and the request's one budget), `mayForward` (`forwardSearch`, the cache view, an endpoint without cache fill, the withheld-query rule over `withheldNames`), `forwardSearch` (`Host.Remote().Query` on `v3/search`, the fallback to the cache-only search), `forwardParams` (`q` is `forwardedQ`: the parsed terms written back, never the client's text; a query with a `version:` term that is no version is not forwarded), `keepForCaller`/`forwardedHit` (patterns, `KeepsAway`, the read scope), `hit` (an upstream result to a `rows.SearchHit` with `rows.Forwarded`), `readableOnly` |
@@ -631,10 +632,18 @@ flowchart LR
 ```
 
 A resource of the v3 layout without a v2 counterpart (the registration documents, the `.nuspec`, the vulnerability index) answers
-NotFound from `UpstreamRequest` under the remote's own variant. A virtual repository asks a v2 member's version list and registration
+NotFound from `UpstreamRequest` under the remote's own variant; the remote's `.nuspec` route never asks it (below). A virtual repository asks a v2 member's version list and registration
 under its variants `flat` and `registration`, which `v2MergedPage` maps to the first page of the ID's feed in `UpstreamRequest` and
-`PrepareFill`; the merge reads the later pages through the member (`remoteV2MemberEntries`). The rest of the code that reads those
-stored documents (`DescribeCached`, `view_refresh`) sees a v2 remote as holding none. The tab Upstream's catalogue reads the feed itself:
+`PrepareFill`; the merge reads the later pages through the member (`remoteV2MemberEntries`). What a v2 remote holds is seen as a v3
+remote's (NV2-FOLLOW):
+
+| Path | A v2 remote | Where |
+|---|---|---|
+| A fill | the `.nuspec`'s rows as every fill; no `nuget-remote-describe`, a v2 feed states no deprecation (`incoming.fromV2`) | `InspectFill`, `commitFill` of [remote_fill.go](../../internal/formats/nuget/remote_fill.go) |
+| A screen's renewal | `ViewPages` names `{id}/.v2/0.xml` beside the v3 documents, the core renews the kind the remote stores; `refreshV2Feed` reads each next page the remote stores and records a feed of more pages read whole (Q-NUGET-257) | [view_refresh.go](../../internal/formats/nuget/view_refresh.go) |
+| The `.nuspec` | read out of the cached `.nupkg` (`StoredNuspec` of the data port) after the `.nupkg`'s checks (`servedPackage`), never stored; a version not cached is a 404 (Q-NUGET-256) | `remoteFetch` of [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go), `v2Nuspec` of [handlers_embedded.go](../../internal/formats/nuget/handlers_embedded.go) |
+
+The tab Upstream's catalogue reads the feed itself:
 page 0 held (`discover.Held`, the lent upstream's stored copy) or as a document, each later page held while the page before was, else by
 `Get` at its next link (`v2CataloguePages`, Q-NUGET-252, Q-NUGET-255), and searches `Search()` (`v2Search`, Q-NUGET-253). A Chocolatey
 version's README is its entry's description, from the held pages or `Packages(Id='…',Version='…')` (`v2Readme`, `ReadV2EntryDocument`

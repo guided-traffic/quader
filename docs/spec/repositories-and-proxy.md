@@ -13975,7 +13975,8 @@ What a request of another site that a person's browser sends with the session co
 - per page a format names for the package or the version, and only for a page the remote already stores past its period: one
   revalidation of it, conditional where the upstream gave the stored copy an `ETag` or `Last-Modified`, at most once per replica in each
   pause of 30 s, and joined with a fetch of it already running (R-REPO-026); for NuGet's registration index also of the registration
-  pages it does not inline that hold a version the remote holds and that the remote stores (Q-NUGET-215);
+  pages it does not inline that hold a version the remote holds and that the remote stores (Q-NUGET-215), and for the first page of a
+  NuGet v2 upstream's feed also of each next page the remote stores (Q-NUGET-257);
 - never a page the remote does not store (also none the renewed page links to, nor a discovery document), an artifact or a package the
   remote does not hold: no new fill; nothing for a reader the remote's populate check refuses (its `cacheFillAction`, the endpoint's
   `cache_fill`, an anonymous caller through a Bastion), nor for an offline remote;
@@ -14010,7 +14011,7 @@ their own. Each comes from stored documents that only the format can name; some 
 |---|---|---|---|
 | PyPI | `simple/<project>` (the yank, the files offered) | — | — |
 | npm | the package document, variant `full` (the deprecation, the versions offered) | — | — |
-| NuGet | the registration index as `nuget-remote-describe` reads it, of its pages only those the remote stores, and `<id>/index.json` | — | the unlisting: a remote does not record it |
+| NuGet | the registration index as `nuget-remote-describe` reads it, of its pages only those the remote stores, and `<id>/index.json`; of a v2 upstream the feed's pages the remote stores (Q-NUGET-257) | — | the unlisting: a remote does not record it |
 | Ansible | a collection's `collection.json` (the deprecation) and the first page of `versions.json` | the version's document | a role: none of its pages states a deprecation or an offered version |
 | Go | `@v/list` | the version's `.info` | retractions and the deprecation: the newest stored version's go.mod |
 | Helm | `index.yaml`, one for the remote | — | the deprecation: the Chart.yaml in the archive |

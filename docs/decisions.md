@@ -19409,10 +19409,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-192 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+194 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 192 questions</summary>
+<summary>Q-NUGET: 194 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19608,6 +19608,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-253](spec/formats/nuget.md#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package) | A v2 upstream is searched through its Search() for the newest version of each package | Decided by the development agent on 2026-12-19 (NUGET-READ) | (a) `Search()` with `$filter=IsAbsoluteLatestVersion`, `includePrerelease=true`, `targetFramework=''`, `$skip` and `$top`; the total only where `m:count` counts past the page, a page shorter than asked ends the search; no window | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
 | [Q-NUGET-254](spec/formats/nuget.md#q-nuget-254--a-chocolatey-packages-description-is-markdown-and-shows-as-its-readme) | A Chocolatey package's description is Markdown and shows as its README | Decided by the development agent on 2026-12-19 (NUGET-FOLLOW) | (a) A Chocolatey package's description, recognized by the marks of R-NUGET-049, is its README where it embeds none; its line is the `summary`, else the description's first paragraph; every other description stays plain | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
 | [Q-NUGET-255](spec/formats/nuget.md#q-nuget-255--a-lookup-on-a-v2-upstream-reads-the-later-pages-the-remote-holds-from-its-store) | A lookup on a v2 upstream reads the later pages the remote holds from its store | Decided by the development agent on 2026-12-19 (NUGET-FOLLOW) | (a) A lent upstream's `Held` answers the stored copy of a path and never a request; the lookup reads page n ≥ 1 from it while the page before was held, else asks the next link | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
+| [Q-NUGET-256](spec/formats/nuget.md#q-nuget-256--a-v2-remote-answers-the-nuspec-of-a-cached-version-out-of-its-nupkg) | A v2 remote answers the .nuspec of a cached version out of its .nupkg | Decided by the development agent on 2026-12-19 (NV2-FOLLOW) | (a) A cached version's `.nuspec` read out of its `.nupkg` on each request, as an embedded file is (Q-NUGET-135), never stored; a version not cached is a 404 | — |
+| [Q-NUGET-257](spec/formats/nuget.md#q-nuget-257--a-v2-remotes-screen-renews-every-page-of-the-feed-the-remote-stores) | A v2 remote's screen renews every page of the feed the remote stores | Decided by the development agent on 2026-12-19 (NV2-FOLLOW), building Q-NUGET-215 for a v2 upstream | (a) The first page names the renewal; it reads that page and each next page the remote stores, within the feed's bounds (Q-NUGET-237), and records a feed of more pages read whole | — |
 
 </details>
 
