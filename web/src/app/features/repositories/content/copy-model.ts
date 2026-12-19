@@ -132,12 +132,39 @@ export function reportOf(result: CopyResult): CopyReport {
  */
 const PASSES_IN_A_MOMENT: ReadonlySet<string> = new Set<CopyCode>(['not_described_yet']);
 
+/** A refusal of this code passes in a moment (`PASSES_IN_A_MOMENT`). */
+export function waitsAMoment(code: string | undefined): boolean {
+  return PASSES_IN_A_MOMENT.has(code ?? '');
+}
+
 /** The report refused something that the same run passes in a moment (`PASSES_IN_A_MOMENT`). */
 export function passesInAMoment(r: CopyReport): boolean {
-  return (
-    r.refused.some((m) => PASSES_IN_A_MOMENT.has(m.code)) ||
-    r.versions.some((v) => v.outcome === 'refused' && PASSES_IN_A_MOMENT.has(v.code ?? ''))
-  );
+  return r.refused.some((m) => waitsAMoment(m.code)) || r.versions.some((v) => v.outcome === 'refused' && waitsAMoment(v.code));
+}
+
+/**
+ * What became of a version in the report's line (Q-UI-2415): a refusal that passes in a moment is `not-yet`, said in the text's colour,
+ * since nothing is wrong and the same copy passes; any other refusal is `refused`, in the error's colour.
+ */
+export type VersionOutcome = 'done' | 'unchanged' | 'refused' | 'not-yet';
+
+export function outcomeOf(v: CopyVersionResult): VersionOutcome {
+  return v.outcome === 'refused' && waitsAMoment(v.code) ? 'not-yet' : v.outcome;
+}
+
+/** The word of a version's line: what the dry run would do (`dry`) or what the run did, of a copy or a move. */
+export function outcomeText(v: CopyVersionResult, dry: boolean, move: boolean): string {
+  switch (outcomeOf(v)) {
+    case 'refused':
+      return $localize`:@@copy.outcome.refused:refused`;
+    case 'not-yet':
+      return $localize`:@@copy.outcome.not-yet:not yet`;
+    case 'unchanged':
+      return dry ? $localize`:@@copy.outcome.unchanged-dry:is there already` : $localize`:@@copy.outcome.unchanged:was there already`;
+    default:
+      if (move) return dry ? $localize`:@@copy.outcome.move-dry:will be moved` : $localize`:@@copy.outcome.moved:moved`;
+      return dry ? $localize`:@@copy.outcome.copy-dry:will be copied` : $localize`:@@copy.outcome.copied:copied`;
+  }
 }
 
 /**

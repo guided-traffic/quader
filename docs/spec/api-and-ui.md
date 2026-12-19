@@ -5598,7 +5598,8 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   or **Move** off and says below its report that nothing can be copied (moved) with these choices: the run would only refuse again; a
   change of a choice drops the report and offers it again. A refusal the same run passes in a moment (`not_described_yet`) leaves it on,
   and a real run that met one offers **Copy again** (**Move again**) beside a quiet **Close**
-  ([Q-UI-2414](#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again)). A real run without a refusal closes the dialog and names
+  ([Q-UI-2414](#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again)); its line says **not yet** in the text's colour, where any
+  other refusal says **refused** in the error's ([Q-UI-2415](#q-ui-2415--a-version-refused-for-a-moment-is-not-yet-not-refused)). A real run without a refusal closes the dialog and names
   where the content went; one with refusals shows what was done. Above `storage.delete.max_sync_items` items the operation runs as a job,
   whose progress the dialog follows by itself (R-UI-042, R-UI-213) and whose report it shows when it ends.
 
@@ -5610,7 +5611,7 @@ Tests: web unit `copy-dialog.spec.ts` (the targets, the folder's preview and its
 browse's folders read alone, the dry run by file, a dry run that refused all of it leaving **Copy** off, a path's whole versions, a version's rename only where its format renames and its
 targets without one writing into the source, the job, a refusal of the whole request, a version the remote has not described yet offered
 again), `copy-model.spec.ts` (every `CopyCode` its own sentence; a key missing from the map fails the build's type check; when a report
-takes nothing and refused something; a refusal that passes in a moment), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
+takes nothing and refused something; a refusal that passes in a moment; the word of each outcome, **not yet** for a refusal that passes in a moment), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
 (`internal/api/v1`: every code a format's copier or `internal/items/copy.go` refuses with is in `CopyCode`), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
 (**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report` and `copy-dialog-refused`
 of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (`internal/items`) and
@@ -44697,6 +44698,33 @@ now "EPSS mindestens", the name under which the list's rows show the value.
 | (c) A shorter filter name | Nothing to build | "Outcome" is one word: no shorter name fits a chip of 96 px |
 
 **Choice:** (a). **Applied in the spec:** R-UI-100, R-UI-171.
+
+### Q-UI-2415 · A version refused for a moment is "not yet", not "refused"
+
+Status: **Decided by the development agent on 2026-12-19** (package COPY-NOTYET) — selected from the options below; it stands until the
+owner objects. Built: `outcomeOf` and `outcomeText` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts),
+the line's class `not-yet` in [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts). Tests: `copy-model.spec.ts`,
+`copy-dialog.spec.ts` (web unit); the render `copy-npm-not-described`.
+
+Context: after Q-UI-2414 a version refused with `not_described_yet` kept the red word **refused** in its line, while the sentence under it
+said to try again in a moment and the dialog offered **Copy again**. Red says something is wrong; this wait ends by itself.
+
+| Line | Word | Colour |
+|---|---|---|
+| taken | **will be copied** / **copied** (**moved**) | the text's |
+| there already | **is there already** / **was there already** | the text's |
+| refused for a moment | **not yet** (**noch nicht**) | the text's |
+| refused | **refused** (**abgewiesen**) | `--quader-status-bad` |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The word **not yet** in the text's colour, as the outcomes that are no error (chosen) | Says what holds, in the dialog's own register of lower-case outcome words; nothing alarms; the reason and **Copy again** say the rest | Only the word sets it apart from a version taken |
+| (b) **not yet** in the muted tone | Reads as "nothing happened" | The muted tone is the reason's under it, so the line's verdict and its explanation look alike; a muted word reads as off |
+| (c) **not yet** in the warning's tone with `warning` | The user has an act to do | The warning means "needs attention" (Q-UI-1628); the act is offered by the button and passes by itself |
+| (d) A badge with `autorenew` | Q-UI-1628's sign of work that ends by itself | A pill in one line where the other outcomes are words; the work is not followed in the dialog, the user copies again |
+
+**Choice:** (a). The same holds in the dry run and after the copy, of a copy and of a move; a refusal that waits for an upstream or a
+person (`pypi_page_stale`) stays **refused**. **Applied in the spec:** R-UI-013.
 
 ## What this does not cover
 

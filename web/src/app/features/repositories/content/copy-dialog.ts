@@ -29,6 +29,8 @@ import {
   cleanFolder,
   groupTargets,
   joinPath,
+  outcomeOf,
+  outcomeText,
   passesInAMoment,
   refusalText,
   refusedAll,
@@ -222,14 +224,14 @@ export const BROWSE_FOLDERS = 8;
           @if (r.report.versions.length > 0) {
             <ul class="report-list">
               @for (v of shownVersions(); track $index) {
-                <li [class.refused]="v.outcome === 'refused'">
+                <li [class.refused]="outcomeOf(v) === 'refused'" [class.not-yet]="outcomeOf(v) === 'not-yet'">
                   <span class="report-name" translate="no">{{ v.package }} {{ v.version }}</span>
                   @if (v.targetPackage !== v.package || v.targetVersion !== v.version) {
                     <span class="report-as"
                       ><ng-container i18n="@@copy.report.as">as</ng-container>&ngsp;<span translate="no">{{ v.targetPackage }} {{ v.targetVersion }}</span></span
                     >
                   }
-                  <span class="report-outcome">{{ outcomeText(v, r.dry) }}</span>
+                  <span class="report-outcome">{{ outcomeText(v, r.dry, move) }}</span>
                   @if (v.outcome === 'refused') {
                     <span class="report-why">{{ refusalText(v.code) }}</span>
                     <quader-technical-details class="report-details" [text]="v.text ?? null" [code]="v.code ?? null" />
@@ -421,6 +423,7 @@ export const BROWSE_FOLDERS = 8;
       color: var(--quader-text-muted);
       overflow-wrap: anywhere;
     }
+    /* A refusal that passes in a moment (.not-yet) keeps the text's colour: nothing is wrong (Q-UI-2415). */
     .refused .report-outcome {
       color: var(--quader-status-bad);
     }
@@ -444,6 +447,8 @@ export class CopyDialog {
   protected readonly joinPath = joinPath;
   protected readonly cleanFolder = cleanFolder;
   protected readonly refusalText = refusalText;
+  protected readonly outcomeOf = outcomeOf;
+  protected readonly outcomeText = outcomeText;
 
   /** The repository a version is copied from: the first that holds it, a local one before a remote's cache. */
   protected readonly from = signal(this.source.kind === 'version' ? (this.source.repositories[0] ?? '') : this.source.repository);
@@ -778,18 +783,6 @@ export class CopyDialog {
         ? $localize`:@@copy.job.failed-detail:The operation did not end: ${job.error.detail}:detail:`
         : $localize`:@@copy.job.failed:The operation did not end.`,
     );
-  }
-
-  protected outcomeText(v: CopyVersionResult, dry: boolean): string {
-    switch (v.outcome) {
-      case 'refused':
-        return $localize`:@@copy.outcome.refused:refused`;
-      case 'unchanged':
-        return dry ? $localize`:@@copy.outcome.unchanged-dry:is there already` : $localize`:@@copy.outcome.unchanged:was there already`;
-      default:
-        if (this.move) return dry ? $localize`:@@copy.outcome.move-dry:will be moved` : $localize`:@@copy.outcome.moved:moved`;
-        return dry ? $localize`:@@copy.outcome.copy-dry:will be copied` : $localize`:@@copy.outcome.copied:copied`;
-    }
   }
 
   protected filesText(n: number): string {

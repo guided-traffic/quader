@@ -1,4 +1,4 @@
-import { CopyReport, copyRefusals, passesInAMoment, refusalText, refusedAll } from './copy-model';
+import { CopyReport, copyRefusals, outcomeOf, outcomeText, passesInAMoment, refusalText, refusedAll } from './copy-model';
 
 // The copy dialog's sentences of a refused item (storage.md R-STOR-019, Q-UI-2090): the record is typed over the API's list CopyCode
 // (generated from api/openapi.yaml), so a missing or an unknown code fails the build; here, that each code says something of its own.
@@ -69,5 +69,30 @@ describe('A report that takes nothing (R-UI-013)', () => {
     expect(refusedAll(report({}), false)).toBe(false);
     // A move takes what the target holds already: it removes the source.
     expect(refusedAll(report({ unchanged: 1, refused: [refused] }), true)).toBe(false);
+  });
+});
+
+describe('The word of a version\'s line (R-UI-013)', () => {
+  const version = (outcome: 'done' | 'unchanged' | 'refused', code?: CopyReport['versions'][number]['code']) =>
+    ({ package: 'p', version: '1', targetPackage: 'p', targetVersion: '1', outcome, code, files: 1 }) as CopyReport['versions'][number];
+
+  it('R-UI-013 a refusal that passes in a moment is "not yet", any other refusal "refused", in the dry run and after it, of a copy and a move', () => {
+    const waiting = version('refused', 'not_described_yet');
+    for (const [dry, move] of [[true, false], [false, false], [true, true], [false, true]] as const) {
+      expect(outcomeText(waiting, dry, move)).toBe('not yet');
+      for (const code of ['exists', 'npm_version_exists', 'pypi_page_stale', 'go_not_cached', 'conflict', undefined] as const) {
+        expect(outcomeText(version('refused', code), dry, move), String(code)).toBe('refused');
+      }
+    }
+    expect(outcomeOf(waiting)).toBe('not-yet');
+    expect(outcomeOf(version('refused', 'pypi_page_stale'))).toBe('refused');
+    // A code is read only on a refusal.
+    expect(outcomeOf(version('done', 'not_described_yet'))).toBe('done');
+  });
+
+  it('R-UI-013 what was taken says whether the dry run would or the run did, by copy or move', () => {
+    expect([true, false].map((dry) => outcomeText(version('done'), dry, false))).toEqual(['will be copied', 'copied']);
+    expect([true, false].map((dry) => outcomeText(version('done'), dry, true))).toEqual(['will be moved', 'moved']);
+    expect([true, false].map((dry) => outcomeText(version('unchanged'), dry, false))).toEqual(['is there already', 'was there already']);
   });
 });

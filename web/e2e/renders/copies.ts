@@ -155,8 +155,9 @@ export async function* pypiStaleCopy(page: Page): AsyncGenerator<string> {
 
 /**
  * A version copied out of the npm remote before the remote has read it (formats/npm.md R-NPM-050, Q-NPM-133; Q-UI-2414), as a power user
- * meets it: the version's Copy to… into the web team's local repository. The dry run refuses it with `not_described_yet`, said in the
- * reader's words, and leaves Copy on; the copy refuses it again and offers Copy again beside a quiet Close. The seed's remote described its
+ * meets it: the version's Copy to… into the web team's local repository. The dry run refuses it with `not_described_yet`, its line
+ * "not yet" in the text's colour (Q-UI-2415) with the reason in the reader's words, and leaves Copy on; the copy refuses it again and
+ * offers Copy again beside a quiet Close. The seed's remote described its
  * version while the seed ran, so both answers are given in the browser and no copy runs: the seed stays as the other screens expect it.
  */
 export async function* notDescribedCopy(page: Page): AsyncGenerator<string> {
@@ -186,12 +187,12 @@ export async function* notDescribedCopy(page: Page): AsyncGenerator<string> {
   await dialogReady(page);
   await dialog(page).locator('#copy-target').selectOption(`${mainProject}/npm-internal`);
   await dryRun(page);
-  await expect(dialog(page).locator('[data-testid="copy-report"] li.refused')).toHaveCount(1);
+  await expect(dialog(page).locator('[data-testid="copy-report"] li.not-yet')).toHaveCount(1);
   await expect(dialog(page).locator('[data-testid="copy-run"]')).toBeEnabled();
   yield 'dry-run';
   await dialog(page).locator('[data-testid="copy-run"]').click();
   await expect(dialog(page).locator('[data-testid="copy-again"]')).toBeEnabled();
-  yield 'refused';
+  yield 'not-yet';
   await page.keyboard.press('Escape');
   await page.unroute(copy);
 }

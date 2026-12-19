@@ -21614,10 +21614,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1180 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1181 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1180 questions</summary>
+<summary>Q-UI: 1181 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22801,6 +22801,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2412](spec/api-and-ui.md#q-ui-2412--a-filter-chips-name-is-never-cut-and-the-renders-find-a-controls-words-cut-by-an-ellipsis) | A filter chip's name is never cut, and the renders find a control's words cut by an ellipsis | Decided by the development agent on 2026-12-19 (package AUDIT-FILTER) | (a) The filters' basis is the button with its first chip whole (and **+N more** where more are set), measured by the list head: the row wraps before it squeezes the chip, and where a line of their own has no room, the chips take the line below the button; a chip squeezed alone on its line cuts its value and keeps its filter's name; the check `label-cut` finds a chip's or a button's words cut by an ellipsis without their whole text in a title or a tooltip, and a filter chip's name cut | — |
 | [Q-UI-2413](spec/api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content) | An incomplete copy is described by a complete copy of the same content | Decided by the development agent on 2026-12-19 | (a) The format says that a copy is incomplete (`ViewData.Incomplete`); the page looks for another copy of the same content where the described copy is incomplete or holds a README the reader may not read, and takes the oldest complete one | [ADR-805](#adr-805--a-copy-says-that-it-is-incomplete) |
 | [Q-UI-2414](spec/api-and-ui.md#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again) | A copy refused for a moment is offered again | Decided by the development agent on 2026-12-19 | (a) A list of codes the same run passes in a moment, `not_described_yet` alone: **Copy** stays after the dry run, and the run offers **Copy again** with its choices kept | — |
+| [Q-UI-2415](spec/api-and-ui.md#q-ui-2415--a-version-refused-for-a-moment-is-not-yet-not-refused) | A version refused for a moment is "not yet", not "refused" | Decided by the development agent on 2026-12-19 | (a) The word **not yet** in the text's colour, as the outcomes that are no error | — |
 
 </details>
 

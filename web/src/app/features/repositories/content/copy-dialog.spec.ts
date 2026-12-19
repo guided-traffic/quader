@@ -244,14 +244,19 @@ describe('The copy and move dialog (R-UI-013)', () => {
     });
     await d.choose('#copy-target', 'web/npm-release');
     await d.press('copy-dry-run');
-    expect([...d.root.querySelectorAll('[data-testid="copy-report"] li')].map(text)[0]).toMatch(
-      /^lib 1\.0\.0refusedQuader is still reading this version in the source; try again in a moment\.chevron_rightTechnical details.* not_described_yet$/,
+    // Its line says "not yet" in the text's colour, not the error's "refused" (Q-UI-2415).
+    const line = d.root.querySelector('[data-testid="copy-report"] li')!;
+    expect(line.classList).toContain('not-yet');
+    expect(line.classList).not.toContain('refused');
+    expect(text(line)).toMatch(
+      /^lib 1\.0\.0not yetQuader is still reading this version in the source; try again in a moment\.chevron_rightTechnical details.* not_described_yet$/,
     );
     // The dry run's refusal passes in a moment: Copy stays on, and nothing says the copy would only refuse again.
     expect(d.root.querySelector('[data-testid="copy-nothing"]')).toBeNull();
     expect(d.button('copy-run').disabled).toBe(false);
     await d.press('copy-run');
     expect(text(d.button('copy-report'))).toContain('What was done');
+    expect(text(d.root.querySelector('[data-testid="copy-report"] li.not-yet')!)).toMatch(/^lib 1\.0\.0not yetQuader is still reading/);
     const actions = [...d.root.querySelectorAll<HTMLButtonElement>('.dialog-actions button')];
     expect(actions.map(text)).toEqual(['Close', 'Copy again']);
     expect(actions[0]!.classList).toContain('btn-tertiary');
@@ -301,6 +306,7 @@ describe('The copy and move dialog (R-UI-013)', () => {
     await d.press('copy-dry-run');
     const lines = [...d.root.querySelectorAll('[data-testid="copy-report"] li')].map(text);
     expect(lines[0]).toBe('@team-a/ui 1.4.0will be copied');
+    expect(d.root.querySelectorAll('[data-testid="copy-report"] li')[1]!.classList).toContain('refused');
     expect(lines[1]).toMatch(/^@team-a\/ui 1\.5\.0refusedThe target holds other content here\.chevron_rightTechnical detailsThe target holds 1\.5\.0 with other bytes\. exists$/);
     await d.press('copy-run');
     expect(text(d.button('copy-report'))).toContain('What was done');
