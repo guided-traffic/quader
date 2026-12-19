@@ -14919,6 +14919,30 @@ for a v2 member (an undetermined probe): safe, but every first push into a local
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [spec/formats/nuget.md](spec/formats/nuget.md)
 R-NUGET-006, R-NUGET-045, Q-NUGET-239; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-735 · The name guides gain `composer`
+
+**Status:** Decided by the development agent on 2026-12-19, building package COMPOSER-4
+([Q-COMPOSER-37](spec/formats/composer.md#q-composer-37--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-composer)).
+An addition: `ContractVersion` stays where it stands.
+
+**Context.** A format with the class `remote` registers only with a catalogue, the lookup by exact name at least. A remote whose
+catalogue answers no search names a guide from the closed list `discover.NameGuides`, so the lookup field says where the upstream shows a
+package's name (R-CUR-029, kit check 22). A Composer remote searches nothing before COMPOSER-5, and no guide of the list points at
+Packagist or Drupal.org.
+
+**Decision.** `discover.NameGuideComposer` (`composer`) joins the list and the API's enum of `guide`; Composer's `CatalogueCaps` names it,
+and the screen words its steps in English and German: open the package on packagist.org or a Drupal project on drupal.org, copy the
+name from its `composer require` command; the shape "A package", `monolog/monolog`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. COMPOSER-5's search through the upstream's `search`
+keeps the guide for an upstream without one.
+
+**Alternatives considered.** npm's guide (it sends the reader to npm's site); the whole catalogue with the search in COMPOSER-4 (the
+search's hosts belong with the mirror and the connection test of COMPOSER-5).
+
+**Spec:** [formats/composer.md](spec/formats/composer.md) R-COMPOSER-018, Q-COMPOSER-37; [remote-curation.md](spec/remote-curation.md)
+R-CUR-029.
+
 ### ADR-745 · The setup contract writes a package's head and its leaf apart
 
 **Status:** Decided by the development agent on 2026-12-18 in planning sbt, built by package SBT-3
@@ -17352,10 +17376,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-35 questions on [spec/formats/composer.md](spec/formats/composer.md).
+37 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 35 questions</summary>
+<summary>Q-COMPOSER: 37 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17394,6 +17418,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-33](spec/formats/composer.md#q-composer-33--composerjson-is-checked-by-composers-loader-and-more-strictly-where-composer-would-misread-it) | `composer.json` is checked by Composer's loader, and more strictly where Composer would misread it | Decided by the development agent on 2026-12-18 | (a) The loader's errors and warnings on the kept members, stricter where Composer misreads: a link's characters always checked, `version` a string or an integer, `time` a date of the forms packages write, `autoload-dev` and `archive` of their types, a key named twice refused | — |
 | [Q-COMPOSER-34](spec/formats/composer.md#q-composer-34--the-advisories-address-has-no-trailing-slash) | The advisories' address has no trailing slash | Decided by the development agent on 2026-12-18 | (a) The route is `api/security-advisories` and the root document names it so | — |
 | [Q-COMPOSER-35](spec/formats/composer.md#q-composer-35--a-copy-keeps-the-versions-dates) | A copy keeps the version's dates | Decided by the development agent on 2026-12-18 | (a) The target's row keeps the source's entry and dates, the audit event names `copiedFrom` | — |
+| [Q-COMPOSER-36](spec/formats/composer.md#q-composer-36--a-dev-versions-archive-on-a-remote-is-addressed-below-dev) | A dev version's archive on a remote is addressed below `<name>~dev` | Decided by the development agent on 2026-12-19 | (a) A dev version's archive is at `dist/<name>~dev/<token>.<type>`; `NamingDocument` names the dev versions' document for it and the tagged versions' for any other; an entry in the document of the other stability is left out and counted (`stability`) | — |
+| [Q-COMPOSER-37](spec/formats/composer.md#q-composer-37--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-composer) | A remote's catalogue looks a package up by its name now and names the guide `composer` | Decided by the development agent on 2026-12-19 | (a) The lookup by exact name over both documents and `VersionProbe` now, search `none` with a new guide `composer`; the search through the discovery document's `search` with COMPOSER-5 | [ADR-735](#adr-735--the-name-guides-gain-composer) |
 
 </details>
 

@@ -1,9 +1,9 @@
 # Composer repositories
 
 Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); the leaves of
-COMPOSER-1, the class `local` of COMPOSER-2 and its deprecation, delete, copy and attestation of COMPOSER-3 are built (R-COMPOSER-004,
-R-COMPOSER-007 to R-COMPOSER-011, R-COMPOSER-028, and R-COMPOSER-001 to R-COMPOSER-003, R-COMPOSER-005, R-COMPOSER-006, R-COMPOSER-012
-and R-COMPOSER-013 in part), the rest is not. Every requirement
+COMPOSER-1, the class `local` of COMPOSER-2 and its deprecation, delete, copy and attestation of COMPOSER-3, and the class `remote` of
+COMPOSER-4 are built (R-COMPOSER-003, R-COMPOSER-004, R-COMPOSER-007 to R-COMPOSER-017, R-COMPOSER-028, and R-COMPOSER-001,
+R-COMPOSER-002, R-COMPOSER-005, R-COMPOSER-006, R-COMPOSER-018 and R-COMPOSER-022 in part), the rest is not. Every requirement
 names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it (`COMPOSER-<n>`); no package changes the
 platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at
 `40bb012f8` (2026-12-18).
@@ -97,8 +97,10 @@ Priority: **P2** · Covers: PKG-COMPOSER-001
 Status: **Partly built** (COMPOSER-2: the format registered with the class `local`, the display name, `protocolBasePath`, the subject
 `name`, claims and the ownership check, the raw deploy and the screen's upload (`RawDeployer`, `ScreenPublisher`), the store port and
 `FetchLeadFile`, [format.go](../../../internal/formats/composer/format.go), kit `TestR_COMPOSER_001_Conformance` for the class `local`;
-the classes `remote` and `virtual`, the presets, the probe path, the ecosystem, the checksum algorithm, the deprecation subject and the
-runtime come with COMPOSER-3 to COMPOSER-8).
+COMPOSER-4: the class `remote` with the presets, the probe path, the periods, `ChecksumRequireUnsupported`, the probe, the catalogue's
+lookup and the download unit, `remoteFacts` of [remote.go](../../../internal/formats/composer/remote.go), the kit for both classes; the
+class `virtual` comes with COMPOSER-8, whose adapter its registration requires, the ecosystem and the runtime with COMPOSER-6 and
+COMPOSER-7).
 
 - **The format** `composer` (Q-COMPOSER-1): repositories of the classes `local`, `remote` and `virtual`, served at
   `/api/composer/<p>/<r>/`, for Composer 2 (Q-COMPOSER-2). Composer 1's provider files are neither served nor read; a Composer 1 client
@@ -122,16 +124,17 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
 Status: **Partly built** (COMPOSER-2: every route declared, [routes.go](../../../internal/formats/composer/routes.go), `packages.json`
-of a local, [root.go](../../../internal/formats/composer/root.go), and the archive's routes; the remote's archives and the advisories
-answer `404` until COMPOSER-4 and COMPOSER-6, and the root document names no `api-url` until then; integration `composerlocal`.
-COMPOSER-4 and COMPOSER-8 fill the remote's and the virtual's).
+of a local, [root.go](../../../internal/formats/composer/root.go), and the archive's routes; integration `composerlocal`; COMPOSER-4: a
+remote's `packages.json` with the upstream's filter lists, its documents and archives,
+[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), integration `composerremote`. The advisories answer `404`
+until COMPOSER-6, and the root document names no `api-url` until then; COMPOSER-8 fills the virtual's).
 
 | Route below `<repo>/` | Method | Answer |
 |---|---|---|
 | `packages.json` | `GET`, `HEAD` | The root document (below) |
 | `p2/<name>.json`, `p2/<name>~dev.json` | `GET`, `HEAD` | A package's metadata document of its tagged or its dev versions (R-COMPOSER-005) |
 | `<name>/<version>.zip` | `GET`, `HEAD`; `PUT` | A local version's archive (R-COMPOSER-006); its upload (R-COMPOSER-009) |
-| `dist/<name>/<token>.<type>` | `GET`, `HEAD` | A remote version's archive (R-COMPOSER-006, R-COMPOSER-016) |
+| `dist/<name>/<token>.<type>`, `dist/<name>~dev/<token>.<type>` | `GET`, `HEAD` | A remote version's archive, of a tagged or a dev version (R-COMPOSER-006, R-COMPOSER-016, Q-COMPOSER-36) |
 | `api/security-advisories` | `POST`; `GET` with `packages[]=` in the query | The advisories of the names asked (R-COMPOSER-021, Q-COMPOSER-34) |
 
 - **The root document** (Q-COMPOSER-5) is JSON:
@@ -165,10 +168,12 @@ Acceptance criteria:
 ### R-COMPOSER-003 · Package names
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Partly built** (COMPOSER-1: the rule, the platform packages and the bound,
+Status: **Built** (COMPOSER-1: the rule, the platform packages and the bound,
 [names.go](../../../internal/formats/composer/names/names.go), `422 composer_invalid_name`, unit `TestR_COMPOSER_003_*`; COMPOSER-2: the
 refusal at an upload, the lower-case path of the documents and the archives, kit `TestR_COMPOSER_001_Conformance`; COMPOSER-4: a
-remote's names).
+remote's names, a document of a name outside the rule `404` before any upstream request, an entry of another name left out and
+counted, [rewrite.go](../../../internal/formats/composer/rewrite.go), unit `TestR_COMPOSER_003_ARemoteAsksNoDocumentOfANameOutsideTheRule`,
+`TestR_COMPOSER_015_ARemotesDocumentServesEveryArchiveOnQuader`).
 
 - **Composer's rule** (Q-COMPOSER-7): `<vendor>/<package>` matching
   `^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$`, at most 214 bytes [I: the bound of an npm name, which Packagist does
@@ -182,6 +187,8 @@ Acceptance criteria:
 
 - Unit (`composer/names`): Composer's valid and invalid names of `ValidatingArrayLoaderTest` as a table, the reserved names, `.json`, the
   suggestion for `Acme/HelloWorld`.
+- Unit (`composer`): a remote answers `404` for a document or an archive of an upper-case, a `~DEV` or a malformed name and asks its
+  upstream nothing.
 
 ### R-COMPOSER-004 · Versions, constraints and their order
 Priority: **P2** · Covers: PKG-COMPOSER-002
@@ -221,8 +228,10 @@ Status: **Partly built** (COMPOSER-1: the minifier and the expander, one entry a
 [minify.go](../../../internal/formats/composer/minify/minify.go), unit `TestR_COMPOSER_005_*`; COMPOSER-2: a local's two documents
 rendered from the rows through the rendition cache, gzip, `Last-Modified` and `304`, the bound of 20,000 versions at an upload,
 [documents.go](../../../internal/formats/composer/documents.go), [dates.go](../../../internal/formats/composer/dates.go), unit
-`TestR_COMPOSER_005_*` of the format, integration `composerlocal`; COMPOSER-3: a local's `abandoned`; COMPOSER-4 and COMPOSER-8 render the
-remote's and the virtual's).
+`TestR_COMPOSER_005_*` of the format, integration `composerlocal`; COMPOSER-3: a local's `abandoned`; COMPOSER-4: a remote's two
+documents rendered from the stored upstream document with the held entries last,
+[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), unit `TestR_COMPOSER_015_*`, integration `composerremote`;
+COMPOSER-8 renders the virtual's).
 
 - **Two documents per package**: `p2/<name>.json` lists the versions whose stability is not `dev`, `p2/<name>~dev.json` the `dev`
   ones (`dev-<branch>`, `<n>.x-dev`), each `{"minified": "composer/2.0", "packages": {"<name>": [ … ]}}`, the newest version first, as
@@ -261,8 +270,9 @@ Priority: **P2** · Covers: PKG-COMPOSER-006, PKG-COMPOSER-007
 
 Status: **Partly built** (COMPOSER-2: a local's `dist` and its archive, [dist.go](../../../internal/formats/composer/dist.go),
 [handlers_local.go](../../../internal/formats/composer/handlers_local.go), integration `composerlocal`; COMPOSER-3: the archive's route fact
-for a signed link, `ClientDigest` of [routes.go](../../../internal/formats/composer/routes.go), R-STOR-071's row; COMPOSER-4 the remote's,
-with the unit test of its tokens).
+for a signed link, `ClientDigest` of [routes.go](../../../internal/formats/composer/routes.go), R-STOR-071's row; COMPOSER-4: a remote's
+`dist`, its token (`tokenOf` of [dist.go](../../../internal/formats/composer/dist.go)) and the address of a dev version (Q-COMPOSER-36),
+unit `TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference`, integration `composerremote`; COMPOSER-8 the virtual's).
 
 - **Every `dist` a client reads names Quader** (Q-COMPOSER-6; the owner's rule that no answer sends a client outside Quader for an
   artifact's bytes, [decisions.md](../../projektplan/decisions.md)):
@@ -270,7 +280,7 @@ with the unit test of its tokens).
 | Class | `url` | `type` | `reference` | `shasum` |
 |---|---|---|---|---|
 | Local | `<repo>/<name>/<version>.zip` | `zip` | the SHA-1 of the archive, in hexadecimal | the SHA-1 of the archive |
-| Remote | `<repo>/dist/<name>/<token>.<type>`: `<token>` is the upstream's `reference` where it is 1 to 128 characters of `[A-Za-z0-9._-]` starting with a letter or digit, else `h-` and the first 40 hexadecimal digits of the SHA-256 of the upstream's `dist.url` | the upstream's, `zip` or `tar` (H-4220) | the upstream's | the upstream's when it gave one; once Quader stores the archive, the SHA-1 of the stored archive (Q-COMPOSER-21) |
+| Remote | `<repo>/dist/<name>/<token>.<type>`, of a dev version `<repo>/dist/<name>~dev/<token>.<type>` (Q-COMPOSER-36): `<token>` is the upstream's `reference` where it is 1 to 128 characters of `[A-Za-z0-9._-]` starting with a letter or digit, else `h-` and the first 40 hexadecimal digits of the SHA-256 of the upstream's `dist.url` | the upstream's, `zip` or `tar` (H-4220) | the upstream's | the upstream's when it gave one; once Quader stores the archive, the SHA-1 of the stored archive (Q-COMPOSER-21) |
 | Virtual | the member's address with the virtual's `<repo>` | as the member's | as the member's | as the member's |
 
 - **One URL, one content**: Composer keys its cache by the URL [V-doc]; a local version's archive never changes (R-COMPOSER-011), and a
@@ -283,7 +293,9 @@ with the unit test of its tokens).
   format does not (R-ARCH-007, [storage.md](../storage.md) R-STOR-012).
 - **A signed link** (R-STOR-071) may answer a local's archive at another origin: Composer checks the bytes against the `dist`'s `shasum`
   and follows a redirect itself, dropping `Authorization` at another origin [V: `FileDownloader` and
-  `AuthHelper::stripCredentialHeadersOnRedirect` of Composer 2.11.4]. The `dist` route of a remote declares nothing until COMPOSER-4.
+  `AuthHelper::stripCredentialHeadersOnRedirect` of Composer 2.11.4]. The `dist` route of a remote declares no client digest: its entry
+  states the stored archive's SHA-1 only once the remote stored the archive, and a `composer.lock` written before keeps the upstream's
+  `shasum`, empty for every archive of a version-control host.
 
 Acceptance criteria:
 
@@ -430,9 +442,11 @@ Acceptance criteria:
 ### R-COMPOSER-012 · Abandoned packages
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (COMPOSER-3: a local's, [deprecate.go](../../../internal/formats/composer/deprecate.go), the table
+Status: **Built** (COMPOSER-3: a local's, [deprecate.go](../../../internal/formats/composer/deprecate.go), the table
 `composer_abandoned` (migration 00314), rendered by [documents.go](../../../internal/formats/composer/documents.go); unit
-`TestR_COMPOSER_012_*`, integration `composerlocal`; COMPOSER-4 the remote's).
+`TestR_COMPOSER_012_*`, integration `composerlocal`; COMPOSER-4: a remote's, the mark of the upstream's tagged versions' document
+recorded at its fill (`OnFill` of [remote.go](../../../internal/formats/composer/remote.go)), unit
+`TestR_COMPOSER_012_AnUpstreamsAbandonedIsTheRemotesMark`, integration `composerremote`).
 
 - **Composer's `abandoned`** (`true`, or the name of the package to use instead) is the platform's deprecation of a package (R-API-085,
   Q-COMPOSER-16): the `Deprecator` of [deprecation.go](../../../internal/formats/deprecation.go) [V] with the subject `package`, no reasons,
@@ -444,7 +458,9 @@ Status: **Partly built** (COMPOSER-3: a local's, [deprecate.go](../../../interna
 - **Rendered** into every version's entry of both documents while it stands; Composer's `composer audit` fails on abandoned packages by
   default (`audit.abandoned: fail` [V-doc]) and `policy.abandoned` can block them.
 - **A remote** shows the upstream's `abandoned` as the version's deprecation (`DeprecationFinder`, R-API-085) and passes it in its entries
-  (R-COMPOSER-015).
+  (R-COMPOSER-015): each fill of a package's tagged versions' document records the mark its first entry, the newest, states in
+  `composer_abandoned`, sets, changes or clears it, with no audit event, since no one in Quader changed it. A remote's mark is not set
+  through the management operation (`409 not_applicable`, as every remote's).
 
 Acceptance criteria:
 
@@ -454,10 +470,11 @@ Acceptance criteria:
 ### R-COMPOSER-013 · Deleting, restoring, copying and moving a version
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (COMPOSER-3: a local's, [delete.go](../../../internal/formats/composer/delete.go),
+Status: **Built** (COMPOSER-3: a local's, [delete.go](../../../internal/formats/composer/delete.go),
 [copy.go](../../../internal/formats/composer/copy.go): the version row follows its archive in the transaction that removes, restores or
-copies it; kit `TestR_COMPOSER_001_Conformance` (revision and copy checks), integration `composerlocal`; COMPOSER-4 a remote's stored
-version as a copy's source).
+copies it; kit `TestR_COMPOSER_001_Conformance` (revision and copy checks), integration `composerlocal`; COMPOSER-4: a remote's archive
+deleted and its version promoted into a local, unit `TestR_COMPOSER_016_AFilledArchiveIsAVersionOfTheRemote`,
+`TestR_COMPOSER_013_ARemotesVersionIsPromotedIntoALocal`, integration `composerremote`).
 
 - **Delete** moves the archive and the version row to the trash can (R-STOR-019); the documents leave the version out from the next
   revision. **Restore** brings both back unchanged (the same `dist`, `reference` and `shasum`).
@@ -465,20 +482,31 @@ version as a copy's source).
   becomes `<name>/<version>.zip` of the target with the same SHA-1 `reference`. A move leaves a tombstone in the source, so the version
   cannot be moved back there. The target's checks are an upload's: its claim, the bound of 20,000 versions
   (`composer_too_many_versions`) and R-COMPOSER-011's once (`composer_version_exists`); the audit event names `copiedFrom`. A remote's stored version copied into a local keeps its entry but
-  for `dist`, which the local writes (a promotion of what a remote fetched).
+  for `dist`, which the local writes, and `source` and `notification-url`, which no entry of Quader carries (a promotion of what a remote
+  fetched).
+- **A remote's archive** deleted is gone for good (R-STOR-018, no trash can): the row that names it, found by the archive's SHA-256,
+  becomes the version's tombstone, and the next request fetches and stores the archive again with the row live; the upstream decides
+  its bytes, as at the first fetch. An earlier archive of a dev version, which the row no longer names, takes no row with it.
 - A delete of the last version leaves the name answered `404`.
 
 Acceptance criteria:
 
 - Integration (`composerlocal`): delete, the documents without the version, restore with the same `shasum`; a copy to a second local
   serves the same bytes at its address.
+- Integration (`composerremote`): a remote's archive deleted leaves the tombstone and is fetched again once; a remote's version copied
+  into a local serves its entry without `source` and the same bytes at the local's address.
 
 ## The remote class
 
 ### R-COMPOSER-014 · A remote reads the upstream's `packages.json` and per-package documents
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
 
-Status: **Not built** (package COMPOSER-4).
+Status: **Built** (COMPOSER-4: [discovery.go](../../../internal/formats/composer/discovery.go), `UpstreamRequest` and `PrepareFill` of
+[remote.go](../../../internal/formats/composer/remote.go), the store's remote side
+[formatdata/composer/remote.go](../../../internal/formatdata/composer/remote.go), the purger of
+[fixup/composer.go](../../../internal/backup/fixup/composer.go) and migration 00316 for R-REPO-067's purge; unit
+`TestR_COMPOSER_014_ARemoteAsksTheAddressesItsUpstreamNames`, the kit's discovery cases, integration `composerremote` with the counting
+stub [composerstub](../../../test/composerstub/stub.go)).
 
 ```mermaid
 sequenceDiagram
@@ -512,9 +540,11 @@ sequenceDiagram
 - **Addresses**: a package's documents are the `metadata-url` with `%package%` replaced by `<name>` and by `<name>~dev`; archives are the
   entries' `dist.url` (R-COMPOSER-016).
 - **What a remote stores**: the upstream's documents as fetched (they are the input of every answer, R-COMPOSER-015); each archive as an
-  item at `dist/<name>/<token>.<type>`; a version row with the upstream's entry as it came when its first archive is stored, so the screens
-  and the cleanup see a remote's versions as a local's and a version the upstream drops stays served (R-COMPOSER-017). The purge of a
-  restore that left the remote caches out removes the items, the stored documents and the version rows (R-BAK-008).
+  item at `dist/<name>/<token>.<type>` or `dist/<name>~dev/<token>.<type>` (Q-COMPOSER-36); a version row with the upstream's entry as
+  it came when its first archive is stored, so the screens and the cleanup see a remote's versions as a local's and a version the
+  upstream drops stays served (R-COMPOSER-017). The purge of a
+  restore that left the remote caches out removes the items, the stored documents, the version rows and the abandoned marks (R-BAK-008);
+  the removal of a retired well-known upstream's repository removes the rows as well (R-REPO-067, migration 00316).
 - **Credentials to the upstream** are the remote's (R-REPO-024): Basic or Bearer to the upstream's origin and to the hosts that receive
   them; another Quader takes the remote's `bearer`.
 - **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, a version is
@@ -531,7 +561,11 @@ Acceptance criteria:
 ### R-COMPOSER-015 · Remote: the document a client reads
 Priority: **P2** · Covers: PKG-COMPOSER-004, PKG-COMPOSER-007, PKG-COMPOSER-011
 
-Status: **Not built** (package COMPOSER-4).
+Status: **Built** (COMPOSER-4: [rewrite.go](../../../internal/formats/composer/rewrite.go),
+[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), the counter
+`quader_composer_remote_entries_left_out_total` of [metrics.go](../../../internal/formats/composer/metrics.go); unit
+`TestR_COMPOSER_015_ARemotesDocumentServesEveryArchiveOnQuader`, `TestR_COMPOSER_015_ADocumentWithoutAnEntryQuaderReadsIsNone`, the
+kit's delivery and held cases, integration `composerremote` with the requests Composer sends).
 
 The remote renders each document from the stored upstream document per request (the `Rewrite` of the remote adapter [V], R-REPO-043),
 streamed version by version, and caches the rendition (R-COMPOSER-005):
@@ -551,8 +585,11 @@ streamed version by version, and caches the rendition (R-COMPOSER-005):
     `support`, `funding`, `homepage` and the other links the author wrote.
 - **The document level**: `packages` of the one name; the upstream's `security-advisories` member is dropped (Quader answers advisories
   itself, R-COMPOSER-021); the upstream's per-package `filter` is kept (R-COMPOSER-022).
-- **An entry Quader cannot read costs only its version**: an entry whose `name` is not the document's name or whose `version` does not
-  normalize is left out and counted; a document of which no entry is read is no document (`502`), and a stored one stays.
+- **An entry Quader cannot read costs only its version**: an entry whose `name` is not the document's name, whose `version` does not
+  normalize or whose stability is not its document's (a `dev` version in the tagged versions' document, Q-COMPOSER-36) is left out and
+  counted; a document of which no entry is read is no document (`502`), and a stored one stays. The counter
+  `quader_composer_remote_entries_left_out_total{repo, reason}` counts each fill's left-out entries by reason: `name`, `version`,
+  `stability`, `no_dist`, `dist_type`, `dist_url`.
 - **Held versions** (R-REPO-079): the entries of the versions the remote stored that the upstream's document no longer lists are appended
   from their version rows, with R-REPO-079's mark on the screens; a client's `composer.lock` keeps installing them.
 - **Delivery rules** (R-CUR-001) act on the name and the normalized version: a held-back version is left out and its archive answers
@@ -563,17 +600,20 @@ Acceptance criteria:
 - Unit (`composer`): over a stub document: `source` and `notification-url` gone, `dist` rewritten, a version without `dist`, a `phar` dist and
   a relative URL left out and counted, the document-level `security-advisories` gone and `filter` kept, a held version appended once, the
   output expanded equal to the input's other keys.
-- Integration (`composerremote`): `composer`'s requests replayed (the log of 2026-12-18 [V-run]): the rendered document has no `source`;
+- Integration (`composerremote`): the requests Composer sends (the log of 2026-12-18 [V-run]): the rendered document has no `source`;
   a rule that holds back `1.1.0` leaves it out and answers its archive `403`.
 
 ### R-COMPOSER-016 · Remote: archives, their hosts and their checksums
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-008
 
-Status: **Not built** (package COMPOSER-4).
+Status: **Built** (COMPOSER-4: `BeforeArtifact` and `NamingDocument` of [remote.go](../../../internal/formats/composer/remote.go),
+[hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); unit `TestR_COMPOSER_016_*`, integration `composerremote` with
+the stub's archives behind a `302` to a second host).
 
 - **The address is the entry's** (Q-COMPOSER-20): the remote fetches the upstream `dist.url` the URL map row holds, following redirects by
   R-REPO-039 (the credential to no other origin, `https` never to `http`, at most 5). An archive asked before its document (a lock after a
-  purge) makes the engine fill both documents of its name first and read the map again; still none answers `404`.
+  purge) makes the engine fill the document its address names first, the tagged or with `~dev` the dev versions' (Q-COMPOSER-36), and
+  read the map again; still none answers `404`.
 - **Hosts**: a URL on a host that is neither the upstream's nor in `extraHosts` answers `502 foreign_host_denied` (R-REPO-043, H-4212); the
   presets carry the hosts their archives are on (R-COMPOSER-018). No download provider or URL template is configured (PKG-COMPOSER-008):
   the metadata names the archive.
@@ -597,14 +637,18 @@ Acceptance criteria:
 ### R-COMPOSER-017 · Remote: periods, absences and the upstream's failures
 Priority: **P2** · Covers: PKG-COMPOSER-007
 
-Status: **Not built** (package COMPOSER-4).
+Status: **Built** (COMPOSER-4: the periods of `remoteFacts` and `DeletedStoredVersions` of
+[remote.go](../../../internal/formats/composer/remote.go), the absence of
+[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go); unit `TestR_COMPOSER_017_AnAbsentDocument`, the kit's check
+24, integration `composerremote`).
 
 - **Periods**: the root document and each package document are fresh for `cache.metadataTtlSeconds` (`600`; Packagist states
   `max-age=900` [V-live]) and revalidated after it with the stored `Last-Modified` and `ETag`; an upstream `404` is remembered
   `cache.notFoundTtlSeconds` (`600`), so that Composer's lookup of every name of a tree in every repository stays cheap.
-- **Absences**: the upstream's `404` of `p2/<name>.json` is the package's absence, answered `404`, and marks the versions the remote holds
-  as gone from the upstream (R-REPO-079) when the remote had stored that document; a `404` of the `~dev` document is an empty list where
-  the tagged document exists. Packagist answers a removed package `404` [V-live].
+- **Absences**: the upstream's `404` of a `p2/<name>.json` the remote never stored is the package's absence, answered `404`, unless the
+  remote holds a version of the package, which is then listed alone; a `404` of a document the remote had stored keeps its stored copy
+  served, as every remote's (R-REPO-029, Q-REPO-494), and marks the versions the remote holds as gone from the upstream (R-REPO-079). A
+  `404` of the `~dev` document is an empty list where the tagged document exists. Packagist answers a removed package `404` [V-live].
 - **Failures**: any other failure of the upstream answers `502` with R-COMPOSER-008's body naming the upstream, never `404`; a stored
   document past its period is served while the upstream fails, as every remote's (R-REPO-026); a `429` of the upstream answers `503` with
   its `Retry-After`.
@@ -612,13 +656,17 @@ Status: **Not built** (package COMPOSER-4).
 Acceptance criteria:
 
 - Integration (`composerremote`): an unknown package `404`, then no upstream request within the period; the stub's `500` with nothing
-  stored `502`; a package the stub drops after the remote stored a version stays served with that version; a stub that answers `429`
-  `503` with `Retry-After`.
+  stored `502`; a package the stub drops after the remote stored a version stays served with that version, which carries R-REPO-079's
+  mark; a stub that answers `429` `503` with `Retry-After`.
 
 ### R-COMPOSER-018 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-009
 
-Status: **Not built** (package COMPOSER-5; the presets' facts COMPOSER-4).
+Status: **Partly built** (COMPOSER-4: the presets' facts, [presets.go](../../../internal/formats/composer/presets.go), and so their
+switched-off repositories of the project `upstream` (R-REPO-066); the probe path; the probe, unit `TestR_REPO_065_WhatAProbeOfComposerIs`;
+the catalogue's `Lookup` and `VersionProbe` with the guide `composer` and no search (Q-COMPOSER-37),
+[catalogue.go](../../../internal/formats/composer/catalogue.go), the kit's catalogue case. The connection test's hint, the search, the
+shadowing check and the mirror are package COMPOSER-5's).
 
 - **The presets** (R-REPO-062, Q-COMPOSER-22), each a switched-off repository of the project `upstream` from the release that brings the
   format (R-REPO-066):
@@ -648,7 +696,9 @@ Status: **Not built** (package COMPOSER-5; the presets' facts COMPOSER-4).
   validation_failed` before any request; `Search` through the discovery document's `search` template (`%query%`, `%type%` empty; Packagist's
   on `packagist.org`, a catalogue host of the preset without a credential, Drupal's on its own host), the first 100 hits named by name and
   description, `results[]`, `total` and `next` [V-live]; an upstream without `search` searches `none` with the guide `composer` ("A package",
-  `monolog/monolog`). `VersionProbe` names a version's archive.
+  `monolog/monolog`). `VersionProbe` names a version's archive. The lookup takes the name in any case and asks it in lower case, the
+  only spelling Composer asks (R-COMPOSER-003), so that a first lookup finds the package Packagist names; its versions are the
+  normalized ones of the version canon (R-CUR-006, H-4224).
 - **The shadowing check** (R-REPO-048) reads a name's tagged document as its package document.
 - **The mirror** (R-REPO-051): `names` only, the names the include patterns name literally; a pass's plan is every version of both
   documents, newest first, each its archive, within the version bounds (R-REPO-052).
@@ -758,7 +808,10 @@ Acceptance criteria:
 ### R-COMPOSER-022 · The upstream's filter lists are passed through
 Priority: **P2** · Covers: PKG-COMPOSER-002
 
-Status: **Not built** (package COMPOSER-4; the virtual's union COMPOSER-8).
+Status: **Partly built** (COMPOSER-4: the remote's, `filterLists` of [discovery.go](../../../internal/formats/composer/discovery.go),
+the root document's `filter` of [root.go](../../../internal/formats/composer/root.go), the document's `filter` kept by
+[rewrite.go](../../../internal/formats/composer/rewrite.go); unit `TestR_COMPOSER_022_ARemoteAnnouncesItsUpstreamsFilterLists`,
+integration `composerremote`. The virtual's union is package COMPOSER-8's).
 
 - **A remote whose upstream announces filter lists** (`filter.metadata: true` and lists `enabled`, Packagist's `malware` [V-live]) announces
   the same lists in its root document with `metadata: true` and no `summary-url` or `api-url`, and keeps each document's `filter` member as
@@ -937,7 +990,9 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Partly built** (each package lands its own cases; COMPOSER-2: the kit, the unit tests of the format and integration
 `composerlocal` for R-COMPOSER-002 to R-COMPOSER-011, about 4 s; COMPOSER-3: R-COMPOSER-011 to R-COMPOSER-013 in `composerlocal`, 2.8 s
-measured, archives of 300 to 400 bytes).
+measured, archives of 300 to 400 bytes; COMPOSER-4: the remote's unit tests and kit cases, under 0.1 s, and `composerremote` over the
+counting stub [composerstub](../../../test/composerstub/stub.go), 6.5 and 8.9 s measured in two local runs, of which 2.4 and 4.6 s are
+its eleven cases and the rest the stack's start, archives of a few hundred bytes).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -945,7 +1000,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 |---|---|---|---|
 | Unit and kit | names, versions and constraints (composer/semver's tables), the minifier, the archive reader, the entry, the renderer and its dates, the rewrite, the tokens, the advisories' rendering, the hint, the snippets, the range; the kit's checks | strings, documents and zips of a few hundred bytes built in the test | about 6 |
 | Integration `composerlocal` | R-COMPOSER-002 to R-COMPOSER-013, R-COMPOSER-021, R-COMPOSER-027 | archives of 300 to 900 bytes built in the test; three advisory records | about 6 |
-| Integration `composerremote` | R-COMPOSER-014 to R-COMPOSER-018, R-COMPOSER-022 | the counting stub `test/composerstub` with packages of one file, its archives on a second host | about 5 |
+| Integration `composerremote` | R-COMPOSER-014 to R-COMPOSER-018, R-COMPOSER-022 | the counting stub `test/composerstub` with packages of one file, its archives on a second host | 6.5 to 8.9 measured with R-COMPOSER-014 to R-COMPOSER-017 and R-COMPOSER-022; R-COMPOSER-018's mirror and shadowing add about 1 |
 | Integration `composervirtual` | R-COMPOSER-019, R-COMPOSER-020 | the same | about 4 |
 | e2e `e2e (composer)` | two cases, one per thing Composer does differently (R-COMPOSER-023) | the image `composer:2.11.4`; two packages of one file; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
 
@@ -971,10 +1026,11 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
 plan's checklist): R-ARCH-003's leaves (COMPOSER-1), its tree, R-ARCH-005's route row and R-API-079's row (COMPOSER-2); R-MAL-016's row,
-R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (COMPOSER-3); R-REPO-065's probe row, R-REPO-066's preset repositories and R-OPS-049's
-row (COMPOSER-5); the ecosystems and the attribution of R-VULN-003, the default of `vulnerabilities.matching.public_upstreams` of
-R-VULN-010, R-VULN-056's products and readers, R-VULN-038's list of declared runtimes (COMPOSER-6, COMPOSER-7) and the formats R-EP-018
-names (COMPOSER-7).
+R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (COMPOSER-3); R-REPO-065's probe row, R-REPO-066's preset repositories,
+R-REPO-079's rows, R-OPS-049's row, the remote's row of R-STOR-071, R-CUR-029's guide and names, the metric's row of R-OPS-008 and the
+manual's list of upstream registries (COMPOSER-4); the ecosystems and the attribution of R-VULN-003, the default of
+`vulnerabilities.matching.public_upstreams` of R-VULN-010, R-VULN-056's products and readers, R-VULN-038's list of declared runtimes
+(COMPOSER-6, COMPOSER-7) and the formats R-EP-018 names (COMPOSER-7).
 
 ## Deferred
 
@@ -992,7 +1048,8 @@ of PKG-COMPOSER-008 (Q-COMPOSER-20: the metadata names every archive), `search`,
 - **What a remote stores is what its entry names.** An upstream `shasum` is held (R-COMPOSER-016); archives of version-control hosts
   announce none, and Quader stores what it fetched first and serves those bytes for ever (H-4210).
 - **A version never changes** once uploaded (R-COMPOSER-011): every `composer.lock` that recorded its `shasum` stays true, and a deleted
-  version cannot come back with other bytes.
+  version cannot come back with other bytes. A remote's archive an administrator deleted comes back with what its upstream serves at
+  the next request, held to the entry's `shasum` where the upstream gives one (R-COMPOSER-013).
 - **Credentials stay out of URLs, arguments and files the setup writes**: Composer's prompt or `COMPOSER_AUTH` (R-COMPOSER-024); every
   archive is on the repository's origin, so the credential goes nowhere else (R-COMPOSER-007).
 - **Archives are untrusted input**: read with the untrusted zip reader, never extracted; `composer.json` within R-ARCH-028's bounds
@@ -1504,6 +1561,43 @@ repository. Composer orders nothing by these dates; `composer outdated` and the 
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-013.
 
+### Q-COMPOSER-36 · A dev version's archive on a remote is addressed below `<name>~dev`
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: a remote fetches an archive from the address its document's entry names, a row of the remote's URL map (R-COMPOSER-016). An
+archive asked before any document of its package was stored (a lock installed after a purge) makes the engine fill the document the
+format names for the archive's path first: `NamingDocument` of `DocumentNamedArtifacts` names one document per path
+([remote.go](../../../internal/formats/remote.go) [V]). A package has two documents, and `dist/<name>/<token>.<type>` does not say which
+of them names the archive. Packagist lists a version only in the document of its stability: monolog's tagged versions' document lists 93
+versions and no `dev` one [V-live, 2026-12-19].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A dev version's archive is at `dist/<name>~dev/<token>.<type>`; `NamingDocument` names the dev versions' document for it and the tagged versions' for any other; an entry in the document of the other stability is left out and counted (`stability`) (chosen) | One document per archive, as the engine's contract has it; the address says the stability as the documents' names do | A second shape of a remote's archive address |
+| (b) One address; `NamingDocument` names the tagged versions' document | One shape | A dev archive asked first after a purge answers `404` until a client reads the dev versions' document, or the contract names two documents per path |
+| (c) The archive's address in a column of the version row | No second shape | The row exists only after the first fill, and the case is the archive asked before any fill |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-002, R-COMPOSER-006, R-COMPOSER-014, R-COMPOSER-015, R-COMPOSER-016.
+
+### Q-COMPOSER-37 · A remote's catalogue looks a package up by its name now and names the guide `composer`
+
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+
+Context: the plan put the catalogue with COMPOSER-5. A format with the class `remote` registers only with a catalogue, the lookup by
+exact name and `VersionProbe` at least, and a probe route ([catalogue.go](../../../internal/formats/catalogue.go),
+[formats.go](../../../internal/formats/formats.go) [V]); kit check 22 refuses `search: none` without a guide of the closed list
+`discover.NameGuides`, and no guide of the list points at Packagist. The owner's complaint of 2026-12-18 that a first lookup on a remote
+found nothing asks the lookup to find a package by the name its upstream shows.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The lookup by exact name over both documents and `VersionProbe` now, search `none` with a new guide `composer`; the search through the discovery document's `search` with COMPOSER-5 (chosen) | A remote can be curated from its first package; the guide says where Packagist and Drupal.org show a package's name | A value added to the frozen contract ([ADR-735](../../decisions.md#adr-735--the-name-guides-gain-composer)) and the screen's words for it |
+| (b) The whole catalogue, the search included, now | The tab Upstream complete at once | The search's template, its hosts and the presets' catalogue hosts belong with the mirror and the connection test of COMPOSER-5 |
+| (c) A guide of another format (`npm`) | No contract change | The screen sends the reader to npm's site |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-018; [remote-curation.md](../remote-curation.md) R-CUR-029.
+
 ## What this does not cover
 
 ### H-4210 · A remote's archive from a version-control host is checked against nothing its publisher stated
@@ -1586,3 +1680,11 @@ match; Quader's search on the screens and the API finds every package.
 
 Component: the presets (Q-COMPOSER-22). Subject: `https://packages.drupal.org/7/`, which answers [V-live]. **Dormant** until a team
 still builds Drupal 7: it types the URL and adds `ftp.drupal.org` to the remote's hosts itself.
+
+### H-4224 · The lookup lists a version in its normalized form
+
+Component: the catalogue (R-COMPOSER-018, Q-COMPOSER-37). Subject: every version the tab Upstream's lookup lists for a Composer remote.
+**Live**: the lookup names `1.2.0` as `1.2.0.0` and `2.x-dev` as `2.9999999.9999999.9999999-dev`, Composer's normalized forms, because the
+catalogue's versions are the version canon the delivery rules match (R-CUR-006); the documents and Composer show the version as its
+author wrote it. A rule taken from the list matches all the same, as the canon folds `1.2.0` and `v1.2.0` to `1.2.0.0`. What makes it real:
+every lookup of a Composer remote; a reader matches `1.2.0.0` to `1.2.0` easily, `2.9999999.9999999.9999999-dev` to `2.x-dev` hardly.

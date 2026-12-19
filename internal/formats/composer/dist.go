@@ -2,6 +2,7 @@ package composer
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -59,8 +60,21 @@ func (d dist) json() json.RawMessage {
 	return b
 }
 
-// handleDist is GET and HEAD of `dist/<name>/<token>.<type>`, a remote version's archive (R-COMPOSER-006, R-COMPOSER-016): a local
-// repository stores none and answers 404; the remote's comes with package COMPOSER-4.
-func (f *Format) handleDist(context.Context, *formats.Request, http.ResponseWriter) error {
+// tokenOf is the token of a remote archive's address (R-COMPOSER-006): the upstream's reference where it is a token, else h- and the
+// first 40 hexadecimal digits of the SHA-256 of the upstream's dist URL.
+func tokenOf(reference, distURL string) string {
+	if validToken(reference) {
+		return reference
+	}
+	sum := sha256.Sum256([]byte(distURL))
+	return "h-" + hex.EncodeToString(sum[:])[:40]
+}
+
+// handleDist is GET and HEAD of `dist/<name>/<token>.<type>`, a remote version's archive (R-COMPOSER-006, R-COMPOSER-016): a remote's is
+// handleRemoteDist; a local or a virtual repository stores none at the path and answers 404.
+func (f *Format) handleDist(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Remote {
+		return f.handleRemoteDist(ctx, rq, w)
+	}
 	return notFound("archive of a remote repository")
 }

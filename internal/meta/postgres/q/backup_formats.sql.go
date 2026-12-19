@@ -23,6 +23,33 @@ func (q *Queries) BackupCargoDeleteRemoteVersions(ctx context.Context, repoID in
 	return result.RowsAffected(), nil
 }
 
+const backupComposerDeleteRemoteAbandoned = `-- name: BackupComposerDeleteRemoteAbandoned :execrows
+DELETE FROM composer_abandoned WHERE repo_id = $1::bigint
+`
+
+// The abandoned marks one Composer remote repository's documents mirrored (R-COMPOSER-012): the next fill of a document marks again.
+func (q *Queries) BackupComposerDeleteRemoteAbandoned(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupComposerDeleteRemoteAbandoned, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const backupComposerDeleteRemoteVersions = `-- name: BackupComposerDeleteRemoteVersions :execrows
+DELETE FROM composer_versions WHERE repo_id = $1::bigint
+`
+
+// The version rows of one Composer remote repository's cached archives, the tombstones its erase left among them (formats/composer.md
+// R-COMPOSER-014): a remote keeps no tombstone, so a version the upstream still lists is fetched again.
+func (q *Queries) BackupComposerDeleteRemoteVersions(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupComposerDeleteRemoteVersions, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const backupDeleteCacheEntries = `-- name: BackupDeleteCacheEntries :execrows
 DELETE FROM remote_cache_entries WHERE repo_id = $1::bigint
 `

@@ -24,10 +24,11 @@ in it, and it has no members, policies or service accounts.
 | PyPI | `pypi` |
 | Helm | `prometheus-community` |
 | Hugging Face | `huggingface` |
-| Ollama | `ollama`, `huggingface-gguf` (GGUF models of Hugging Face) |
+| Ollama | `ollama`, `huggingface-gguf` (Hugging Face's GGUF models) |
 | Terraform | `terraform-registry`, `opentofu-registry` |
 | Conda | `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` |
 | Cargo | `crates-io` |
+| Composer | `packagist`, `drupal` |
 | RPM | `rocky`, `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` |
 | Generic | `github` (GitHub releases) |
 
@@ -92,7 +93,7 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
 - The page names the virtual repositories listing it.
 
 The registry's settings page keeps only **Offline** and the administrator's notes editable; the rest reads "Managed in Admin area ›
-Upstream registries." Download limits apply as to every repository ([Download limits](download-limits.md)).
+Upstream registries." [Download limits](download-limits.md) apply as to every repository.
 
 ## An account from the Helm values
 

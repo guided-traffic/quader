@@ -354,6 +354,7 @@ export function notCoveredText(format: string): string {
     case 'maven':
     case 'conda':
     case 'cargo':
+    case 'composer':
     case 'rpm':
       break;
     default:
@@ -380,6 +381,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   maven: 'org.apache.maven:*',
   conda: 'r-*',
   cargo: 'serde_*',
+  composer: 'symfony/*',
   rpm: 'python3-*',
 };
 
@@ -415,6 +417,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   maven: false,
   conda: false,
   cargo: false,
+  composer: false,
   rpm: false,
 };
 

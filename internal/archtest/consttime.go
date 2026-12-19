@@ -32,6 +32,7 @@ var (
 var ConstantTimeAllowed = map[string]string{
 	"internal/blob/sweep.go listAll":                 "the object store's continuation token of a listing, which the store itself handed out",
 	"internal/cleanup/select.go order":               "the stored sort keys of two versions of a package, ordered for a cleanup rule",
+	"internal/formats/composer/remote.go archive":    "the token of a remote Composer archive's address, the upstream's reference or its digest, no credential",
 	"internal/formats/nuget/rows/reparse.go Reparse": "the stored sort key of a NuGet version and the one its package gives when it is read again",
 	"internal/malware/store/store.go verdictEvents":  "the name of a malware signature in a verdict, no credential",
 	"internal/packages/view/images.go earlier":       "the sort keys of two rows of a list",

@@ -90,6 +90,7 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
       case 'maven':
       case 'conda':
       case 'cargo':
+      case 'composer':
       case 'rpm':
         return null;
       default:
@@ -122,6 +123,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   maven: 'none',
   conda: 'none',
   cargo: 'none',
+  composer: 'none',
   rpm: 'none',
 };
 

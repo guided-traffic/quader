@@ -10,10 +10,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// conformance is the fixture of the kit over the local class (R-COMPOSER-001, R-COMPOSER-002): an upload goes through its route into the
-// in-memory twin of the data port and is read back through the package's documents and the archive; a removal, a restore and a copy
-// keep the rows in step (R-COMPOSER-013). The class remote joins with package COMPOSER-4, the class virtual with COMPOSER-8, the view's
-// facts with COMPOSER-7.
+// conformance is the fixture of the kit over the classes local and remote (R-COMPOSER-001, R-COMPOSER-002): an upload goes through its
+// route into the in-memory twin of the data port and is read back through the package's documents and the archive; a removal, a restore
+// and a copy keep the rows in step (R-COMPOSER-013); a remote's documents and archives are read over a fake upstream
+// (remoteConformance). The class virtual joins with package COMPOSER-8, the view's facts with COMPOSER-7.
 func conformance() formattest.Fixture {
 	hello := composertest.Spec{Name: "acme/hello", Description: "Says hello."}
 	other := composertest.Spec{Name: "acme/other"}
@@ -43,7 +43,7 @@ func conformance() formattest.Fixture {
 	}
 	archive := "acme/hello/1.0.0.zip"
 	versions := []string{"0.1.0", "1.0.0-alpha1", "1.0.0-beta.2", "1.0.0-RC1", "1.0.0", "v1.0.1", "2.0.0.0"}
-	return formattest.Fixture{
+	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
 			"packages.json/x", "p2/acme.json", "p2/acme/hello.txt", "p2/Acme/Hello.json", "p2/acme/hello/x.json", "acme/hello/1.0.0.tar",
@@ -59,6 +59,7 @@ func conformance() formattest.Fixture {
 			{Path: pathAdvisories, Want: formats.PathInfo{Kind: formats.PathVolatile}},
 			{Path: "dist/acme/hello/" + "0a1b.zip", Want: formats.PathInfo{Kind: formats.Content, Package: "acme/hello"}},
 			{Path: "notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata}},
+			{Path: UpstreamDiscoveryPath, Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},
 		Names: []formattest.NameCase{
 			{Spellings: []string{"acme/hello", "Acme/Hello", "ACME/HELLO"}},
@@ -83,7 +84,8 @@ func conformance() formattest.Fixture {
 			{Name: "the advisories, GET", Path: pathAdvisories + "?packages[]=acme/hello", Status: http.StatusNotFound},
 		},
 		NoContent: map[string]string{
-			routeDist:           "a remote's archive: a local repository holds none, and the class remote joins with package COMPOSER-4 (formats/composer.md R-COMPOSER-006)",
+			routeDist: "a remote's archive: the kit's fake upstream answers it without the admission of Host.Serve, so the answers are " +
+				"covered against a remote engine and the counting stub in test/integration/composerremote (formats/composer.md R-COMPOSER-016)",
 			routeAdvisoriesPost: "the advisories answer 404 until package COMPOSER-6 (formats/composer.md R-COMPOSER-021)",
 			routeAdvisoriesGet:  "the advisories answer 404 until package COMPOSER-6 (formats/composer.md R-COMPOSER-021)",
 		},
@@ -115,16 +117,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "the class remote joins with package COMPOSER-4 (formats/composer.md R-COMPOSER-015)",
-			formattest.CheckMerge:           "the class virtual joins with package COMPOSER-8 (formats/composer.md R-COMPOSER-019)",
-			formattest.CheckDelivery:        "the class remote joins with package COMPOSER-4 (formats/composer.md R-COMPOSER-015)",
-			formattest.CheckUpstreamDeleted: "the class remote joins with package COMPOSER-4 (formats/composer.md R-COMPOSER-017)",
-			formattest.CheckCatalogue:       "the upstream catalogue is package COMPOSER-5's (formats/composer.md R-COMPOSER-018)",
-			formattest.CheckVersionPlan:     "the mirror is package COMPOSER-5's (formats/composer.md R-COMPOSER-018)",
-			formattest.CheckWiki:            "no wiki content until the readme of package COMPOSER-7 (formats/composer.md R-COMPOSER-025)",
-			formattest.CheckSetup:           "the setup snippets are package COMPOSER-9's (formats/composer.md R-COMPOSER-024)",
+			formattest.CheckMerge: "the class virtual joins with package COMPOSER-8 (formats/composer.md R-COMPOSER-019)",
+			formattest.CheckWiki:  "no wiki content until the readme of package COMPOSER-7 (formats/composer.md R-COMPOSER-025)",
+			formattest.CheckSetup: "the setup snippets are package COMPOSER-9's (formats/composer.md R-COMPOSER-024)",
 		},
 	}
+	remoteConformance(&fx)
+	return fx
 }
 
 // TestR_COMPOSER_001_Conformance runs the conformance kit over the format (R-COMPOSER-001, R-COMPOSER-002, R-ARCH-010): the routes and

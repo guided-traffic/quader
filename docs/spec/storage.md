@@ -1929,7 +1929,8 @@ object was altered, so `npm.tarball.get` declares nothing
 Changed on 2026-12-17 by CARGO-4: `cargo.crate.get` declares ([formats/cargo.md](formats/cargo.md) Q-CARGO-42); CARGO-10's case showed the
 client on 2026-12-18. Changed on 2026-12-18 by COMPOSER-3: `composer.archive.get` declares, from Composer's source; COMPOSER-10's case is to
 show the client. Changed on 2026-12-19 by GEMS-5: `rubygems.gem.get` declares nothing, as `gem install` compares nothing
-([formats/rubygems.md](formats/rubygems.md#q-gems-40--the-gem-is-served-through-quader-not-by-a-signed-link) Q-GEMS-40).*
+([formats/rubygems.md](formats/rubygems.md#q-gems-40--the-gem-is-served-through-quader-not-by-a-signed-link) Q-GEMS-40).
+Changed on 2026-12-19 by COMPOSER-4: `composer.dist.get`, a remote's archive, stays undeclared.*
 
 - **The contract's addition** ([ADR-243](../decisions.md#adr-243--a-route-declares-whether-its-clients-check-a-digest-and-kit-check-20-holds-it);
   [Q-STOR-286](#q-stor-286--the-declaration-is-a-field-of-the-route)). `formats.Route` gains `ClientDigest`; the Go block of
@@ -1980,7 +1981,7 @@ What each format declares (the clients' behaviour read on 2026-11-22 in their so
 | Terraform | `terraform.module.archive`, `terraform.provider.file` | does not check | | a module: Terraform and OpenTofu record no hash of a module, so nothing compares it; `SHA256SUMS` and its signatures: no digest the clients know before covers them | |
 | Cargo | `cargo.crate.get` | checks | the `cksum` of the version's line in the index file | Cargo compares every downloaded `.crate` with the `cksum` ("failed to verify the checksum", `src/cargo/sources/registry/download.rs` of Cargo 0.101.0) and follows a redirect to another host without `Authorization` ([formats/cargo.md](formats/cargo.md) Q-CARGO-42) | none: Cargo 1.100.1 fetched a `.crate` through a link and refused an altered one in the case of 2026-12-18 (`TestR_CARGO_021_R_STOR_071_CargoChecksALink`, the set `cargo`) |
 | Composer | `composer.archive.get` | checks | the `shasum` of the version's `dist` entry, the archive's SHA-1, which a local's `dist` always names | Composer compares every downloaded archive with a non-empty `shasum` ("The checksum verification of the file failed", `src/Composer/Downloader/FileDownloader.php` of Composer 2.11.4), follows a redirect itself and drops `Authorization` and `Cookie` at another origin (`AuthHelper::stripCredentialHeadersOnRedirect`, in `CurlDownloader` and `RemoteFilesystem`) ([formats/composer.md](formats/composer.md) R-COMPOSER-006) | Composer 2.11.4 refusing an altered archive behind a link: the case of COMPOSER-10's set `composer` |
-| Composer | `composer.dist.get` | does not check | | a remote's archive, whose `shasum` an upstream often leaves empty ([formats/composer.md](formats/composer.md) R-COMPOSER-016); declared by COMPOSER-4 if at all | |
+| Composer | `composer.dist.get` | does not check | | a remote's archive: the entry states the stored archive's SHA-1 only once the remote stored it, and a `composer.lock` written before keeps the upstream's `shasum`, empty for every archive of a version-control host, against which Composer checks nothing ([formats/composer.md](formats/composer.md) R-COMPOSER-006, R-COMPOSER-016) | |
 | RubyGems | `rubygems.gem.get` | does not check | | Bundler compares a `.gem` with the SHA-256 of its info line; `gem install` compares nothing ([formats/rubygems.md](formats/rubygems.md) Q-GEMS-20, Q-GEMS-40) | |
 | ClamAV definitions | `clamav.container.get`, `clamav.signature.get` | cannot declare: the routes are `Metadata` | | `freshclam` was not researched | |
 

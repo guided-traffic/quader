@@ -233,6 +233,14 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
         ],
         shapes: [{ shape: $localize`:@@upstream.guide.cargo.crate:A crate`, example: 'serde' }],
       };
+    case 'composer':
+      return {
+        steps: [
+          $localize`:@@upstream.guide.composer.open:Open the package on packagist.org, or a Drupal project on drupal.org.`,
+          $localize`:@@upstream.guide.composer.copy:Copy the name from its composer require command: vendor and package with a slash between them.`,
+        ],
+        shapes: [{ shape: $localize`:@@upstream.guide.composer.package:A package`, example: 'monolog/monolog' }],
+      };
   }
 }
 

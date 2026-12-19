@@ -158,6 +158,8 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   'anaconda-r': 'Anaconda R',
   'anaconda-msys2': 'Anaconda MSYS2',
   'crates-io': 'crates.io',
+  packagist: 'Packagist',
+  drupal: 'Drupal',
   rocky: 'Rocky Linux',
   almalinux: 'AlmaLinux',
   'centos-stream': 'CentOS Stream',

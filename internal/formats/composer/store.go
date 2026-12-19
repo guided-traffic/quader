@@ -8,10 +8,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the tables composer_versions and composer_abandoned, implemented by
-// internal/formatdata/composer and bound by the composition root. The storage, removal, restore and copy hooks write through it in the
-// items' transaction; the upload, the documents and the package view read through it. Where a method takes a transaction, a nil one
-// reads in a transaction of its own.
+// Store is the format's data port (Q-ARCH-193): the tables composer_versions and composer_abandoned and a remote's stored documents,
+// implemented by internal/formatdata/composer and bound by the composition root. The storage, removal, restore and copy hooks write
+// through it in the items' transaction; the upload, the documents and the package view read through it. Where a method takes a
+// transaction, a nil one reads in a transaction of its own.
 type Store interface {
 	// Version reads the row of a version by the package's name and the normalized version, in any state; found is false for a version
 	// the repository never took.
@@ -31,10 +31,22 @@ type Store interface {
 	RemoveVersion(ctx context.Context, tx formats.Tx, repoID int64, name, normalized, state string) (found bool, err error)
 	// RestoreVersion brings a trashed version's row back unchanged in tx (R-COMPOSER-013); found is false for none in the trash.
 	RestoreVersion(ctx context.Context, tx formats.Tx, repoID int64, name, normalized string) (found bool, err error)
-	// CopyVersion writes the live row of a version of fromRepo as a live row of toRepo in tx, with its entry, digests and dates
-	// (R-COMPOSER-013). The copier checked under the package's lock that toRepo never took the version; found is false when fromRepo
-	// holds no live row of it.
-	CopyVersion(ctx context.Context, tx formats.Tx, fromRepo, toRepo int64, name, normalized string) (found bool, err error)
+	// CopyVersion writes the live row of a version of fromRepo as a live row of toRepo in tx, with its digests and dates and its entry,
+	// or with entry in its place where entry is not nil (a remote's version promoted into a local, R-COMPOSER-013). The copier checked
+	// under the package's lock that toRepo never took the version; found is false when fromRepo holds no live row of it.
+	CopyVersion(ctx context.Context, tx formats.Tx, fromRepo, toRepo int64, name, normalized string, entry []byte) (found bool, err error)
+	// PutRemoteVersion records a version a remote stored as live in tx (R-COMPOSER-016): a new row, a tombstone the upstream lists again
+	// revived, or the row of a dev version whose later archive it stored updated, each with the upstream's entry as it came.
+	PutRemoteVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
+	// VersionBySHA256 finds the version of a package whose row names the archive of the SHA-256, live or in the trash; found is false for
+	// none (an earlier archive of a dev version, which no row names any more).
+	VersionBySHA256(ctx context.Context, tx formats.Tx, repoID int64, name string, sha256 [32]byte) (normalized string, found bool, err error)
+	// StoredDocument reads the upstream's document a remote stores at path, in tx and whole from the blob store, verified against its
+	// digest; none when it is not stored or larger than limit.
+	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// MirrorAbandoned sets, changes or, for a nil a, clears a remote package's abandoned mark as its upstream's document states it, in tx
+	// and without an event (R-COMPOSER-012); changed is false when the package held that mark already.
+	MirrorAbandoned(ctx context.Context, tx formats.Tx, repoID int64, name string, a *rows.Abandoned) (changed bool, err error)
 	// Abandoned reads a package's abandoned mark (R-COMPOSER-012); found is false for a package that is not abandoned.
 	Abandoned(ctx context.Context, tx formats.Tx, repoID int64, name string) (a rows.Abandoned, found bool, err error)
 	// SetAbandoned sets, changes or, for a nil a, clears a package's abandoned mark in tx and records package.metadata_changed by actor

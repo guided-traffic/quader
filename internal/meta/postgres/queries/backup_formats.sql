@@ -77,6 +77,15 @@ DELETE FROM pypi_files WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- R-CARGO-015): a remote keeps no tombstone, so a version the upstream still lists is fetched again.
 DELETE FROM cargo_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: BackupComposerDeleteRemoteVersions :execrows
+-- The version rows of one Composer remote repository's cached archives, the tombstones its erase left among them (formats/composer.md
+-- R-COMPOSER-014): a remote keeps no tombstone, so a version the upstream still lists is fetched again.
+DELETE FROM composer_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: BackupComposerDeleteRemoteAbandoned :execrows
+-- The abandoned marks one Composer remote repository's documents mirrored (R-COMPOSER-012): the next fill of a document marks again.
+DELETE FROM composer_abandoned WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: BackupNuGetReplayRepository :many
 -- The NuGet local repository a journal entry names (R-NUGET-033).
 SELECT r.id, (p.key || '/' || r.key)::text AS ref

@@ -110,7 +110,8 @@ func properNames() map[string]string {
 		"conda-forge": "conda-forge", "bioconda": "bioconda", "anaconda-main": "Anaconda main", "anaconda-r": "Anaconda R",
 		"anaconda-msys2": "Anaconda MSYS2",
 		"crates-io":      "crates.io",
-		"rocky":          "Rocky Linux", "almalinux": "AlmaLinux", "centos-stream": "CentOS Stream", "fedora": "Fedora", "epel": "EPEL",
+		"packagist":      "Packagist", "drupal": "Drupal",
+		"rocky": "Rocky Linux", "almalinux": "AlmaLinux", "centos-stream": "CentOS Stream", "fedora": "Fedora", "epel": "EPEL",
 		"opensuse": "openSUSE",
 		"openwrt":  "OpenWrt",
 	}

@@ -146,8 +146,9 @@ func documentPath(name string, dev bool) string {
 	return segDocuments + "/" + name + ".json"
 }
 
-// matchDist matches `dist/<name>/<token>.<type>`, a remote version's archive (R-COMPOSER-006): the name in lower case, a token of 1 to
-// 128 characters of [A-Za-z0-9._-] starting with a letter or a digit, and the type zip or tar.
+// matchDist matches `dist/<name>/<token>.<type>` and `dist/<name>~dev/<token>.<type>`, a remote version's archive (R-COMPOSER-006,
+// Q-COMPOSER-36): the name in lower case, ~dev after it for the archive of a dev version, a token of 1 to 128 characters of
+// [A-Za-z0-9._-] starting with a letter or a digit, and the type zip or tar.
 func matchDist(escaped string) (formats.Params, bool) {
 	p, ok := segments(escaped)
 	if !ok {
@@ -156,12 +157,16 @@ func matchDist(escaped string) (formats.Params, bool) {
 	return distParts(p)
 }
 
-// distParts reads the name, the token and the type of a remote archive's decoded segments.
+// distParts reads the name, the stability, the token and the type of a remote archive's decoded segments.
 func distParts(p []string) (formats.Params, bool) {
 	if len(p) != 4 || p[0] != segDist {
 		return nil, false
 	}
-	name := p[1] + "/" + p[2]
+	pkg, dev := p[2], "0"
+	if b, cut := strings.CutSuffix(pkg, devSuffix); cut {
+		pkg, dev = b, "1"
+	}
+	name := p[1] + "/" + pkg
 	i := strings.LastIndexByte(p[3], '.')
 	if i < 0 || names.Valid(name) != nil {
 		return nil, false
@@ -170,7 +175,25 @@ func distParts(p []string) (formats.Params, bool) {
 	if (typ != distZip && typ != distTar) || !validToken(token) {
 		return nil, false
 	}
-	return formats.Params{paramName: name, paramToken: token, paramType: typ}, true
+	return formats.Params{paramName: name, paramDev: dev, paramToken: token, paramType: typ}, true
+}
+
+// distPath is the repository path of a remote version's archive (R-COMPOSER-006, Q-COMPOSER-36): below dist/, the name, ~dev for a dev
+// version, whose archive the document of the dev versions names, and the token with the type.
+func distPath(name string, dev bool, token, typ string) string {
+	if dev {
+		name += devSuffix
+	}
+	return segDist + "/" + name + "/" + token + "." + typ
+}
+
+// parseDistPath reads the name, the stability, the token and the type of a remote archive's repository path.
+func parseDistPath(p string) (name string, dev bool, token, typ string, ok bool) {
+	ps, ok := distParts(strings.Split(p, "/"))
+	if !ok {
+		return "", false, "", "", false
+	}
+	return ps.Get(paramName), ps.Get(paramDev) == "1", ps.Get(paramToken), ps.Get(paramType), true
 }
 
 // matchAdvisories matches the advisories' api-url (R-COMPOSER-021).
@@ -214,9 +237,12 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeDist, Method: http.MethodGet, Template: "/" + segDist + "/{vendor}/{package}/{token}.{type}", Action: read,
-			Kind:     formats.Download,
-			Examples: []string{"dist/acme/dist/1.0.0.zip", "dist/drupal/token/8.x-1.18.zip", "dist/acme/hello/h-" + strings.Repeat("0a", 20) + ".tar"},
-			Match:    matchDist, PackageParam: paramName, Handler: f.handleDist,
+			Kind: formats.Download,
+			Examples: []string{
+				"dist/acme/dist/1.0.0.zip", "dist/drupal/token/8.x-1.18.zip", "dist/acme/hello/h-" + strings.Repeat("0a", 20) + ".tar",
+				"dist/acme/hello~dev/" + strings.Repeat("0a", 20) + ".zip",
+			},
+			Match: matchDist, PackageParam: paramName, Handler: f.handleDist,
 		},
 		{
 			Name: routeAdvisoriesPost, Method: http.MethodPost, Template: "/" + pathAdvisories, Action: read, Kind: formats.Volatile,

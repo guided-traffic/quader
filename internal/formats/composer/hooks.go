@@ -20,9 +20,13 @@ type upload struct {
 // OnCommit runs in the transaction that wrote an item (R-COMPOSER-009, R-COMPOSER-011). The archive of an upload takes the package's row
 // lock, so that the checks after it run alone among the commits that could break them: the version once and the bound of a package's
 // versions (another upload may have taken either meanwhile). It creates the version (claiming the package for its first one), sets the
-// archive's properties and records the version's row with its entry and package.published. Anything else is refused: a version enters a
-// Composer repository through its upload; a file that reached it any other way would be one no document lists.
+// archive's properties and records the version's row with its entry and package.published. A remote's archive is commitFill's
+// (hooks_remote.go). Anything else is refused: a version enters a local Composer repository through its upload; a file that reached it any
+// other way would be one no document lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
+	}
 	p, ok := c.Payload.(*upload)
 	if !ok {
 		return errs.E(errs.Conflict, errs.CodeConflict,

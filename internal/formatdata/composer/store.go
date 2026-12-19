@@ -1,7 +1,7 @@
 // Package composer is the data port of the Composer format (Q-ARCH-193, formats/composer.md R-COMPOSER-005, R-COMPOSER-009,
-// R-COMPOSER-011 to R-COMPOSER-013): the statements on composer_versions and composer_abandoned (internal/meta/postgres/queries/composer.sql,
-// migrations 00312 and 00314) behind the Store interface that internal/formats/composer declares, the event package.published of an
-// upload or a copy and package.metadata_changed of an abandoned mark. The format runs no SQL; this package
+// R-COMPOSER-011 to R-COMPOSER-016): the statements on composer_versions and composer_abandoned (internal/meta/postgres/queries/composer.sql,
+// migrations 00312 and 00314) and a remote's stored documents behind the Store interface that internal/formats/composer declares, the
+// event package.published of an upload or a copy and package.metadata_changed of an abandoned mark. The format runs no SQL; this package
 // holds it, and the composition root binds one value per replica. The values that cross it are those of internal/formats/composer/rows,
 // a leaf.
 package composer
@@ -39,6 +39,8 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Blobs reads a remote's stored upstream document whole, verified against its digest (remote.go); nil reads none.
+	Blobs BlobReader
 }
 
 // Store implements the data port of the format.
@@ -203,10 +205,12 @@ func (s *Store) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, na
 }
 
 // CopyVersion implements the port.
-func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, fromRepo, toRepo int64, name, normalized string) (bool, error) {
+func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, fromRepo, toRepo int64, name, normalized string, entry []byte) (bool, error) {
 	var n int64
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
-		n, err = qs.ComposerCopyVersion(ctx, q.ComposerCopyVersionParams{ToRepoID: toRepo, FromRepoID: fromRepo, Name: name, VersionNormalized: normalized})
+		n, err = qs.ComposerCopyVersion(ctx, q.ComposerCopyVersionParams{
+			ToRepoID: toRepo, FromRepoID: fromRepo, Name: name, VersionNormalized: normalized, Entry: entry,
+		})
 		return err
 	})
 	return n > 0, err

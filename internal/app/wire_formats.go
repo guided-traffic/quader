@@ -587,8 +587,11 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 	if err != nil {
 		return nil, fmt.Errorf("formats: cargo data port: %w", err)
 	}
-	// An upload is recorded as package.published in its transaction (formats/composer.md R-COMPOSER-009).
-	composer, err := composerdata.New(composerdata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	// An upload is recorded as package.published in its transaction (formats/composer.md R-COMPOSER-009); a remote reads the documents
+	// it stored from the blob store (R-COMPOSER-014).
+	composer, err := composerdata.New(composerdata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor, Blobs: composerBlobs(blobs),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("formats: composer data port: %w", err)
 	}

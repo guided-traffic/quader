@@ -1,4 +1,4 @@
-- heading "Upstream registries 40" [level=1]
+- heading "Upstream registries 42" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -50,6 +50,30 @@
     - switch "Switch on crates.io"
     - img "Internal": shield
     - combobox "Visibility of crates.io":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Composer 0 of 2 on" [level=2]
+- list "Composer 0 of 2 on":
+  - listitem:
+    - link "Packagist":
+      - /url: /ui/admin/upstream/packagist
+    - text: upstream/packagist
+    - switch "Switch on Packagist"
+    - img "Internal": shield
+    - combobox "Visibility of Packagist":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+  - listitem:
+    - link "Drupal":
+      - /url: /ui/admin/upstream/drupal
+    - text: upstream/drupal
+    - switch "Switch on Drupal"
+    - img "Internal": shield
+    - combobox "Visibility of Drupal":
       - option "Private"
       - option "Internal" [selected]
       - option "Public"

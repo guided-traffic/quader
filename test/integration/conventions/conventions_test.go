@@ -75,17 +75,15 @@ var (
 		"rpm_remote_absent_roots",
 		// The gems of a RubyGems repository; their files cascade from them (formats/rubygems.md R-GEMS-014, migration 00313).
 		"rubygems_gems",
+		// The versions a Composer remote stored and the abandoned marks its upstream's documents state (formats/composer.md R-COMPOSER-012,
+		// R-COMPOSER-016, migration 00316).
+		"composer_abandoned", "composer_versions",
 	}
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).
 		"apk_index_dirs",
 		"authz_policy_selector", "cleanup_rules",
-		// The abandoned packages of a local Composer repository, which no retired well-known upstream (a remote) has
-		// (formats/composer.md R-COMPOSER-012, migration 00314).
-		"composer_abandoned",
-		// The versions of a local Composer repository, which no retired well-known upstream (a remote) has until COMPOSER-4 stores a
-		// remote's versions (formats/composer.md R-COMPOSER-009, migration 00312).
-		"composer_versions", "endpoint_exposure_rule", "limit_assignment", "limit_ceiling",
+		"endpoint_exposure_rule", "limit_assignment", "limit_ceiling",
 		"lock_names", "managed_marker", "namespace_claims", "ollama_remote_keys", "property_set_repositories",
 		"remote_delivery_requests", "remote_delivery_rules", "remote_download_syncs", "repo_signing_keys", "repository_bastion", "repository_secrets", "service_account",
 		// The roots of a local or virtual RPM repository and their attached documents, which no retired well-known upstream (a remote)

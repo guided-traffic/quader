@@ -113,8 +113,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"rpm": {"HEAD rpm.package.get", "HEAD rpm.member.get"},
 		// A HEAD of a .crate names its version; an index file is no probe (formats/cargo.md R-CARGO-018).
 		"cargo": {"HEAD cargo.crate.get"},
-		// No class remote until package COMPOSER-4; its probe is package COMPOSER-5's (formats/composer.md R-COMPOSER-018).
-		"composer": nil,
+		// A HEAD of a remote's archive names its version; a document is no probe (formats/composer.md R-COMPOSER-018).
+		"composer": {"HEAD composer.dist.get"},
 		// No class remote yet; its probes come with it (formats/rubygems.md R-GEMS-018, package GEMS-6).
 		"rubygems": nil,
 	}
@@ -213,9 +213,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"rpm": formats.DownloadUnitVersion, // the package files of one version one caller fetches (formats/rpm.md R-RPM-001)
 		// A version is one .crate (formats/cargo.md R-CARGO-001).
 		"cargo": formats.DownloadUnitVersion,
-		// No class remote until package COMPOSER-4: no download from an upstream, and the row of R-OPS-049 is package COMPOSER-5's
-		// (formats/composer.md, "Changes to other pages").
-		"composer": formats.DownloadUnitUndeclared,
+		// A version is one archive (formats/composer.md R-COMPOSER-016).
+		"composer": formats.DownloadUnitVersion,
 		// No class remote yet; its row of R-OPS-049 comes with it (formats/rubygems.md R-GEMS-001, package GEMS-6).
 		"rubygems": formats.DownloadUnitUndeclared,
 	}

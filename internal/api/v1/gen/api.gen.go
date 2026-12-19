@@ -6918,6 +6918,7 @@ const (
 	RemoteFormatNameAnsible     RemoteFormatName = "ansible"
 	RemoteFormatNameApk         RemoteFormatName = "apk"
 	RemoteFormatNameCargo       RemoteFormatName = "cargo"
+	RemoteFormatNameComposer    RemoteFormatName = "composer"
 	RemoteFormatNameConda       RemoteFormatName = "conda"
 	RemoteFormatNameDeb         RemoteFormatName = "deb"
 	RemoteFormatNameGeneric     RemoteFormatName = "generic"
@@ -6942,6 +6943,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameApk:
 		return true
 	case RemoteFormatNameCargo:
+		return true
+	case RemoteFormatNameComposer:
 		return true
 	case RemoteFormatNameConda:
 		return true
@@ -9880,6 +9883,7 @@ func (e UpstreamApkKeyAlgorithm) Valid() bool {
 // Defines values for UpstreamCatalogueGuide.
 const (
 	UpstreamCatalogueGuideCargo        UpstreamCatalogueGuide = "cargo"
+	UpstreamCatalogueGuideComposer     UpstreamCatalogueGuide = "composer"
 	UpstreamCatalogueGuideDockerHub    UpstreamCatalogueGuide = "dockerHub"
 	UpstreamCatalogueGuideGalaxy       UpstreamCatalogueGuide = "galaxy"
 	UpstreamCatalogueGuideGhcr         UpstreamCatalogueGuide = "ghcr"
@@ -9900,6 +9904,8 @@ const (
 func (e UpstreamCatalogueGuide) Valid() bool {
 	switch e {
 	case UpstreamCatalogueGuideCargo:
+		return true
+	case UpstreamCatalogueGuideComposer:
 		return true
 	case UpstreamCatalogueGuideDockerHub:
 		return true

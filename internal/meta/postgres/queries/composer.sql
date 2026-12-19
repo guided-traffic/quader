@@ -49,14 +49,45 @@ UPDATE composer_versions
    AND version_normalized = sqlc.arg(version_normalized)::text AND state = 'trashed';
 
 -- name: ComposerCopyVersion :execrows
--- Records a version a copy stored in the target repository (R-COMPOSER-013, Q-COMPOSER-35): the source's live row with its entry, its
--- digests and its dates, under the target. The format checked under the package's lock that the target never took the version, so no
--- row of it is there; no row is written when the source holds no live row of the version.
+-- Records a version a copy stored in the target repository (R-COMPOSER-013, Q-COMPOSER-35): the source's live row with its digests and
+-- its dates, and its entry or the one the format gives in its place (a remote's version promoted into a local), under the target. The
+-- format checked under the package's lock that the target never took the version, so no row of it is there; no row is written when the
+-- source holds no live row of the version.
 INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, published_at)
-SELECT sqlc.arg(to_repo_id)::bigint, s.name, s.version_normalized, s.version, s.sort_key, s.sha1, s.sha256, s.entry, s.published_at
+SELECT sqlc.arg(to_repo_id)::bigint, s.name, s.version_normalized, s.version, s.sort_key, s.sha1, s.sha256,
+       COALESCE(sqlc.narg(entry)::bytea, s.entry), s.published_at
 FROM composer_versions s
 WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name = sqlc.arg(name)::text
   AND s.version_normalized = sqlc.arg(version_normalized)::text AND s.state = 'live';
+
+-- name: ComposerPutRemoteVersion :exec
+-- Records a version a remote stored as live (R-COMPOSER-016): a new row, a tombstone or a trashed row the upstream lists again revived,
+-- or the row of a dev version whose later archive the remote stored updated, with the upstream's entry as it came. published_at is the
+-- upstream's time of the version where it names one (published_unix, whole seconds since the epoch, as Composer's times are), else the
+-- time it was stored (published_unix 0); the data port carries no driver type (R-ARCH-002).
+INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, published_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version_normalized)::text, sqlc.arg(version)::text,
+        sqlc.arg(sort_key)::bytea, sqlc.arg(sha1)::bytea, sqlc.arg(sha256)::bytea, sqlc.arg(entry)::bytea,
+        COALESCE(to_timestamp(NULLIF(sqlc.arg(published_unix)::bigint, 0)), now()))
+ON CONFLICT (repo_id, name, version_normalized) DO UPDATE
+   SET version = EXCLUDED.version, sort_key = EXCLUDED.sort_key, sha1 = EXCLUDED.sha1, sha256 = EXCLUDED.sha256, entry = EXCLUDED.entry,
+       published_at = EXCLUDED.published_at, state = 'live', removed_at = NULL, changed_at = now();
+
+-- name: ComposerVersionBySHA256 :many
+-- The version of a package whose row names the archive of the SHA-256 and is no tombstone: the row a remote's removed archive takes
+-- with it (R-COMPOSER-013).
+SELECT version_normalized
+  FROM composer_versions
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND sha256 = sqlc.arg(sha256)::bytea AND state <> 'deleted'
+ LIMIT 1;
+
+-- name: ComposerStoredDocument :one
+-- The upstream's document a remote stores at path (R-COMPOSER-014): the blob of the stored metadata entry and its size, which an
+-- archive's version and its fill read the entry from. No row: none is stored.
+SELECT e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
 
 -- name: ComposerAbandoned :many
 -- The abandoned mark of a package of a repository (R-COMPOSER-012); no row when it is not abandoned.

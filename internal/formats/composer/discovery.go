@@ -1,12 +1,184 @@
 package composer
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"net/url"
+	"strings"
+	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// filterMember is the member filter of packages.json (R-COMPOSER-022): the filter lists a remote's upstream announces, passed through,
-// and on a virtual repository those of its remote members. A local repository announces none; the remote's discovery document, which
-// says what its upstream announces, comes with package COMPOSER-4.
-func filterMember(*formats.Request) json.RawMessage { return nil }
+// The upstream's packages.json is a remote's discovery document (R-COMPOSER-014, Q-COMPOSER-17): the engine stores it at
+// upstream/packages.json, revalidates it under the metadata period and hands what ParseDiscovery read of it to every other request of a
+// fetch. Its metadata-url is the address of every package's documents, its filter the lists the remote announces (R-COMPOSER-022).
+//
+//	{"metadata-url":"https://repo.packagist.org/p2/%package%.json","filter":{"metadata":true,"lists":{"malware":{"enabled":true}}}}
+//	   p2/monolog/monolog.json     ─▶ https://repo.packagist.org/p2/monolog/monolog.json
+//	   p2/monolog/monolog~dev.json ─▶ https://repo.packagist.org/p2/monolog/monolog~dev.json
+//	   a host-relative "/p2/%package%.json" is resolved against the upstream URL's scheme and host, as Composer resolves it
+
+// UpstreamDiscoveryPath is where a remote stores its upstream's packages.json. The path is no path of the layout: no route answers it, so
+// a client never reads the upstream's document in place of the remote's own (R-COMPOSER-002).
+const UpstreamDiscoveryPath = "upstream/" + FileRoot
+
+// maxDiscoveryBytes bounds an upstream's packages.json: Packagist's is under 1 KiB [V-live].
+const maxDiscoveryBytes = 1 << 20
+
+// markerPackage is the placeholder of the package's name in a metadata-url.
+const markerPackage = "%package%"
+
+// upstreamRoot is what a remote reads of its upstream's packages.json.
+type upstreamRoot struct {
+	// metadataURL is the template of a package's documents as the upstream wrote it: absolute, or host-relative (a path from "/").
+	metadataURL string
+	// lists are the filter lists the upstream announces with metadata true, as it wrote them; nil for none (R-COMPOSER-022).
+	lists json.RawMessage
+}
+
+// parseRoot reads an upstream's packages.json (R-COMPOSER-014): a JSON object whose metadata-url holds %package% and is an absolute http
+// or https URL or a path from "/". A document without one is a Composer 1 repository's or none at all: 502, as Quader reads Composer 2
+// repositories only (Q-COMPOSER-2). The filter lists are read leniently: a filter Quader does not understand announces none.
+func parseRoot(doc []byte) (*upstreamRoot, error) {
+	if !utf8.Valid(doc) {
+		return nil, notARoot("it is not UTF-8")
+	}
+	var in struct {
+		MetadataURL *string         `json:"metadata-url"`
+		Filter      json.RawMessage `json:"filter"`
+	}
+	if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{DocumentBytes: maxDiscoveryBytes}, &in); err != nil {
+		return nil, notARoot(strings.TrimSuffix(err.Error(), "."))
+	}
+	if in.MetadataURL == nil || !strings.Contains(*in.MetadataURL, markerPackage) {
+		return nil, notARoot("it names no metadata-url, as a Composer 1 repository's does not; Quader reads Composer 2 repositories")
+	}
+	if !validTemplate(*in.MetadataURL) {
+		return nil, notARoot("its metadata-url is neither an absolute http or https URL nor a path from /")
+	}
+	return &upstreamRoot{metadataURL: *in.MetadataURL, lists: filterLists(in.Filter)}, nil
+}
+
+// validTemplate reports whether a metadata-url is one Composer resolves: absolute http or https with a host, or a path from "/".
+func validTemplate(t string) bool {
+	probe := strings.ReplaceAll(t, markerPackage, "a/b")
+	if strings.HasPrefix(probe, "/") && !strings.HasPrefix(probe, "//") {
+		u, err := url.Parse(probe)
+		return err == nil && u.Host == "" && u.Scheme == ""
+	}
+	_, err := webURL(probe)
+	return err == nil
+}
+
+// errNotWebURL is webURL's refusal: the caller says what it means (an entry left out, a document's address the upstream failed at).
+var errNotWebURL = errors.New("no absolute http or https URL")
+
+// webURL parses an absolute http or https URL with a host and without a user or a fragment.
+func webURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.Fragment != "" {
+		return nil, errNotWebURL
+	}
+	return u, nil
+}
+
+// filterLists are the lists of an upstream's filter (R-COMPOSER-022): its lists member, a JSON object of at least one list, when the
+// filter says metadata true; nil otherwise. The summary-url and the api-url are not read: the remote names neither (Q-COMPOSER-27).
+func filterLists(raw json.RawMessage) json.RawMessage {
+	var f struct {
+		Metadata bool            `json:"metadata"`
+		Lists    json.RawMessage `json:"lists"`
+	}
+	var lists map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &f) != nil || !f.Metadata || json.Unmarshal(f.Lists, &lists) != nil || len(lists) == 0 {
+		return nil
+	}
+	var out bytes.Buffer
+	if json.Compact(&out, f.Lists) != nil {
+		return nil
+	}
+	return out.Bytes()
+}
+
+// notARoot is the 502 of an upstream's packages.json that Composer 2 could not read either.
+func notARoot(why string) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's packages.json is no Composer 2 repository's: "+why+".")
+}
+
+// documentURL is the upstream address of a package's document (R-COMPOSER-014): the metadata-url with %package% replaced by the name, or
+// by the name and ~dev for the dev versions' document; a host-relative one resolved against the upstream URL's scheme and host.
+func (r *upstreamRoot) documentURL(upstream *url.URL, name string, dev bool) (*url.URL, error) {
+	if dev {
+		name += devSuffix
+	}
+	raw := strings.ReplaceAll(r.metadataURL, markerPackage, name)
+	if strings.HasPrefix(raw, "/") {
+		if upstream == nil {
+			return nil, errs.E(errs.Internal, errs.CodeInternal, "composer: the remote has no upstream URL")
+		}
+		raw = upstream.Scheme + "://" + upstream.Host + raw
+	}
+	u, err := webURL(raw)
+	if err != nil {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The address "+raw+" is no absolute http or https URL.")
+	}
+	return u, nil
+}
+
+// DiscoveryDocument names the upstream's packages.json (R-COMPOSER-014).
+func (remoteAdapter) DiscoveryDocument() (formats.Path, string, bool) {
+	return formats.Path{Path: UpstreamDiscoveryPath}, "", true
+}
+
+// ParseDiscovery reads the stored packages.json.
+func (remoteAdapter) ParseDiscovery(_ context.Context, _ formats.RemoteContext, doc []byte) (any, error) {
+	return parseRoot(doc)
+}
+
+// rootOf is what ParseDiscovery read of the upstream's packages.json, handed to a request of the fetch.
+func rootOf(rc formats.RemoteContext) (*upstreamRoot, error) {
+	if r, ok := rc.Discovery.(*upstreamRoot); ok && r != nil {
+		return r, nil
+	}
+	return nil, errs.E(errs.Internal, errs.CodeInternal, "composer: the upstream's packages.json was not read before the request")
+}
+
+// filterMember is the member filter of packages.json (R-COMPOSER-022, Q-COMPOSER-27): a remote announces the lists its upstream
+// announces, metadata true and without a summary-url or an api-url, so that Composer reads the marks from the documents it fetches
+// anyway; a remote whose upstream announces none, and a local, announce none. A virtual repository's union comes with package COMPOSER-8.
+// The upstream's packages.json is read through the engine under its period: a remote that cannot read it answers 502.
+func filterMember(ctx context.Context, rq *formats.Request) (json.RawMessage, error) {
+	if rq.Repo.Class != formats.Remote {
+		return nil, nil
+	}
+	root, err := storedRoot(ctx, rq)
+	if err != nil || root.lists == nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Metadata bool            `json:"metadata"`
+		Lists    json.RawMessage `json:"lists"`
+	}{true, root.lists})
+}
+
+// storedRoot reads the upstream's packages.json through the engine (fresh, revalidated or fetched) and parses it.
+func storedRoot(ctx context.Context, rq *formats.Request) (*upstreamRoot, error) {
+	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: UpstreamDiscoveryPath}, "")
+	if err != nil {
+		return nil, err
+	}
+	if doc.Status.Negative {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+			"The upstream has no packages.json at its URL: a Composer repository's URL is the one before packages.json.")
+	}
+	b, err := doc.Bytes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return parseRoot(b)
+}

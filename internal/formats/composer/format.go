@@ -17,6 +17,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -40,6 +41,8 @@ type Format struct {
 	routes []formats.Route
 	// stamps dates the documents this replica renders (Q-COMPOSER-4).
 	stamps stampBook
+	// ports maps each bound data port to the metrics of its replica (Bind).
+	ports sync.Map
 }
 
 var _ formats.Format = (*Format)(nil)
@@ -51,11 +54,11 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-COMPOSER-001 for the class local: the classes remote and virtual, their presets, the probe
-// path, the advisories' ecosystem and setting, the checksum algorithm and the download unit come with their packages (COMPOSER-4,
-// COMPOSER-6, COMPOSER-8). A copy into a local repository writes the version's row (copy.go, R-COMPOSER-013).
+// Descriptor returns the catalog entry of R-COMPOSER-001 for the classes local and remote (remoteFacts: the presets, the probe path, the
+// periods, the checksum policy, the probe, the catalogue, the download unit): the class virtual, the advisories' ecosystem and setting come
+// with their packages (COMPOSER-8, COMPOSER-6). A copy into a local repository writes the version's row (copy.go, R-COMPOSER-013).
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
@@ -79,6 +82,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-COMPOSER-002.

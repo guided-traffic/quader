@@ -36,9 +36,9 @@ func (viewAdapter) Prerelease(v string) bool {
 	return semver.ParseStability(v) != semver.Stable
 }
 
-// Stored lists the versions a local repository serves of a package: its live versions, the newest upload first.
+// Stored lists the versions a local or a remote repository holds of a package: its live versions, the newest upload or fill first.
 func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q formats.StoredQuery) (formats.Stored, error) {
-	if q.Repo.Class != formats.Local || q.Limit <= 0 {
+	if q.Repo.Class == formats.Virtual || q.Limit <= 0 {
 		return formats.Stored{}, nil
 	}
 	st, err := hostPort(ports)
@@ -59,8 +59,8 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 	return nil, nil
 }
 
-// Describe marks the versions of an abandoned package deprecated, with the package to use instead (R-COMPOSER-012, R-API-085); the rest of
-// the view data is package COMPOSER-7's.
+// Describe marks the versions of an abandoned package deprecated, with the package to use instead (R-COMPOSER-012, R-API-085): a local's
+// mark as set, a remote's as its upstream's last fetched document records it. The rest of the view data is package COMPOSER-7's.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, fields formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	for _, v := range vs {
@@ -76,7 +76,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	seen := map[rows.PackageKey]bool{}
 	var keys []rows.PackageKey
 	for _, v := range vs {
-		if k := (rows.PackageKey{RepoID: v.Repo.ID, Name: v.Package}); v.Repo.Class == formats.Local && !seen[k] {
+		if k := (rows.PackageKey{RepoID: v.Repo.ID, Name: v.Package}); v.Repo.Class != formats.Virtual && !seen[k] {
 			seen[k] = true
 			keys = append(keys, k)
 		}

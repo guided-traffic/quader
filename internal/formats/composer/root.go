@@ -21,7 +21,11 @@ type rootDocument struct {
 // Bastion's answer names the Bastion. A caller who may not read the repository was answered 401 or 404 by the coarse check before.
 func (f *Format) handleRoot(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	repo := rq.Host.Links(rq).Repository()
-	doc := rootDocument{Packages: []string{}, MetadataURL: repo + segDocuments + "/%package%.json", Filter: filterMember(rq)}
+	filter, err := filterMember(ctx, rq)
+	if err != nil {
+		return err
+	}
+	doc := rootDocument{Packages: []string{}, MetadataURL: repo + segDocuments + "/" + markerPackage + ".json", Filter: filter}
 	body, err := json.Marshal(doc)
 	if err != nil {
 		return err

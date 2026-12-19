@@ -15,14 +15,21 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// twin is the in-memory twin of the data port: the version rows in the order of their uploads, the published events and the abandoned
-// marks with their metadata_changed events.
+// twin is the in-memory twin of the data port: the version rows in the order of their uploads, the published events, the abandoned
+// marks with their metadata_changed events, and a remote's stored documents by repository and path.
 type twin struct {
 	mu        sync.Mutex
 	versions  []rows.Version
 	published []rows.Published
 	abandoned map[rows.PackageKey]rows.Abandoned
 	changes   []string
+	docs      map[docKey][]byte
+}
+
+// docKey names a remote's stored document.
+type docKey struct {
+	repo int64
+	path string
 }
 
 var _ Store = (*twin)(nil)
@@ -117,7 +124,7 @@ func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, repoID int64, nam
 	return true, nil
 }
 
-func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepo, toRepo int64, name, normalized string) (bool, error) {
+func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepo, toRepo int64, name, normalized string, entry []byte) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	i := t.find(fromRepo, name, normalized)
@@ -129,7 +136,75 @@ func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepo, toRepo int
 	}
 	v := t.versions[i]
 	v.RepoID = toRepo
+	if entry != nil {
+		v.Entry = entry
+	}
 	t.versions = append(t.versions, v)
+	return true, nil
+}
+
+func (t *twin) PutRemoteVersion(_ context.Context, _ formats.Tx, v rows.Version) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	v.State = rows.StateLive
+	if v.PublishedAt.IsZero() {
+		v.PublishedAt = time.Now().UTC().Truncate(time.Microsecond)
+	}
+	if i := t.find(v.RepoID, v.Name, v.Normalized); i >= 0 {
+		t.versions[i] = v
+		return nil
+	}
+	t.versions = append(t.versions, v)
+	return nil
+}
+
+func (t *twin) VersionBySHA256(_ context.Context, _ formats.Tx, repoID int64, name string, sum [32]byte) (string, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, v := range t.versions {
+		if v.RepoID == repoID && v.Name == name && v.SHA256 == sum && v.State != rows.StateDeleted {
+			return v.Normalized, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// storeDocument stores a remote's document as the engine stores what it fetched: the kit's fake upstream runs no fill of a document.
+func (t *twin) storeDocument(repoID int64, path string, doc []byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.docs == nil {
+		t.docs = map[docKey][]byte{}
+	}
+	t.docs[docKey{repo: repoID, path: path}] = doc
+}
+
+func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	doc, ok := t.docs[docKey{repo: repoID, path: path}]
+	if !ok || int64(len(doc)) > limit {
+		return nil, false, nil
+	}
+	return bytes.Clone(doc), true, nil
+}
+
+func (t *twin) MirrorAbandoned(_ context.Context, _ formats.Tx, repoID int64, name string, a *rows.Abandoned) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := rows.PackageKey{RepoID: repoID, Name: name}
+	held, ok := t.abandoned[k]
+	switch {
+	case a == nil && !ok, a != nil && ok && held.Replacement == a.Replacement:
+		return false, nil
+	case a == nil:
+		delete(t.abandoned, k)
+	default:
+		if t.abandoned == nil {
+			t.abandoned = map[rows.PackageKey]rows.Abandoned{}
+		}
+		t.abandoned[k] = *a
+	}
 	return true, nil
 }
 
