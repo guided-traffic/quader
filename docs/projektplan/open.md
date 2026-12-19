@@ -78,16 +78,20 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   lists the tags ollama.com shows and marks a cloud model, which runs at the provider; a model's parameter count is written with its
   word; Q-OLL-65 to Q-OLL-68, Q-UI-2387, Q-UI-2388, ADR-750, H-4258, H-3114 narrowed to the other upstreams; NV2-7: PowerShell and
   Chocolatey get their setup and install commands, a Chocolatey package's page its addresses and scripts, Q-NUGET-249, Q-NUGET-250,
-  ADR-749). The RPM, apk, conda and Cargo plans are built whole.
+  ADR-749; v0.352.0) and chain 25 (SBT-1: a Maven remote serves an sbt plugin's legacy file names, a local refuses them; COMPOSER-3:
+  abandoned, delete, restore, copy and move of Composer versions, Q-COMPOSER-35, migration 00314; SBT-4: sbt's own setup tab and
+  guide; LOOKUP-AUDIT: a first lookup on a remote finds what its upstream offers, a pasted install command or package page included,
+  156 lookups over 32 presets measured, Q-CUR-286 to Q-CUR-295, Q-UI-2389, Q-UI-2390, ADR-751, ADR-752, H-4259 to H-4262). The RPM,
+  apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** LOOKUP-AUDIT (the owner, 2026-12-18 evening, after an Ollama remote's lookup of `glm-5.4` said it had no
-  such model: "Jedes mal wenn ich auf irgendeinen remote gehe und ihn das erste mal ausprobieren möchte, sagt er mir, er kann nicht
-  finden wonach ich suche."; §2), OLL-LOOKUP's follow-up (a cloud model's row offers no "Download" into the cache), GEMS-5 and
-  COMPOSER-4 (item 10). **Built, lands with chain 25:** SBT-1, COMPOSER-3 (as `2bdf8151c`, picked onto chain 23 with the migration
-  checksums of 00313 and 00314), SBT-4 (its own commit, on chain 24).
+- **In work (builders):** what LOOKUP-AUDIT left of the owner's complaint (2026-12-18 evening, after an Ollama remote's lookup of
+  `glm-5.4` said it had no such model: "Jedes mal wenn ich auf irgendeinen remote gehe und ihn das erste mal ausprobieren möchte, sagt
+  er mir, er kann nicht finden wonach ich suche."; §2): HELM-INDEX (a Helm remote's lookup and search read the index once) and
+  INDEX-ON-DEMAND (a first lookup on a Debian, RPM or apk remote reads the index it needs); COMPOSER-4 (item 10). **Built, lands with
+  chain 26:** OLL-LOOKUP's third commit (a cloud model's row offers no "Download" into the cache), GEMS-5, GITLAB-TLS.
 - **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: planned, builders from the plans; item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   what the packages of item 8 left is in §2.
@@ -108,10 +112,12 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   plan's Q-ARCH-1380 and ADR-745; COMPOSER-2 Q-COMPOSER-34, migration 00312; NV2-5 Q-NUGET-240, H-4205 (H-4206 closed); NV2-6
   Q-NUGET-245, ADR-748; GEMS-4 Q-GEMS-37, Q-GEMS-38, migration 00313; NV2-7 Q-NUGET-249, Q-NUGET-250, ADR-749; OLL-LOOKUP
   Q-OLL-65–68, Q-UI-2387, Q-UI-2388, ADR-750, H-4258; NV2-2 and NV2-3 none. Reserved for builders: LOOKUP-AUDIT Q-CUR-286–295,
-  Q-UI-2389–2392, ADR-751, ADR-752, H-4259–4262; COMPOSER-3 (built) Q-COMPOSER-35, migration 00314; SBT-1 and SBT-4 (built) only the
-  plan's R-MVN-029, R-MVN-030, Q-MVN-58–60, H-4253; GEMS-5 Q-GEMS-39–42, H-4239, H-4241, ADR-747, migration 00315; COMPOSER-4
-  Q-COMPOSER-36–40, H-4224, H-4225, ADR-735, migration 00316. Every other number of the planners' and the builders' blocks is free
-  again; a new block starts above ADR-752, Q-ARCH-1380, H-4262 and the shared numbers named here.
+  Q-UI-2389–2392, ADR-751, ADR-752, H-4259–4262 (Q-UI-2391 and Q-UI-2392 unused, given on to INDEX-ON-DEMAND); COMPOSER-3 (built)
+  Q-COMPOSER-35, migration 00314; SBT-1 and SBT-4 (built) only the plan's R-MVN-029, R-MVN-030, Q-MVN-58–60, H-4253; GEMS-5 (built)
+  Q-GEMS-39, Q-GEMS-40, migration 00315; GITLAB-TLS (built) Q-REPO-680, ADR-753, H-4263; COMPOSER-4 Q-COMPOSER-36–40, H-4224, H-4225,
+  ADR-735, migration 00316; HELM-INDEX Q-HELM-46–48, Q-CUR-296, ADR-754, H-4264; INDEX-ON-DEMAND Q-CUR-297–300, Q-UI-2391, Q-UI-2392,
+  ADR-755, H-4265. Every other number of the planners' and the builders' blocks is free again; a new block starts above ADR-755,
+  Q-ARCH-1380, H-4265, Q-REPO-680 and the shared numbers named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
@@ -1094,8 +1100,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    [composer-plan.md](plans/composer-plan.md) (COMPOSER-1 to COMPOSER-10, 24 days), [rubygems-plan.md](plans/rubygems-plan.md) (GEMS-1
    to GEMS-11, 28 days) and [sbt-plan.md](plans/sbt-plan.md) (SBT-1 to SBT-5, 9 days). Landed with chain 20 (v0.348.0): GEMS-1, GEMS-2,
    COMPOSER-1, NV2-1; with chain 21 (v0.349.0): GEMS-3, NV2-3, NV2-4, SBT-2, SBT-3; with chain 22 (v0.350.0): NV2-2, COMPOSER-2;
-   with chain 23 (v0.351.0): GEMS-4, NV2-5, NV2-6; with chain 24: NV2-7. Built, lands with chain 25: SBT-1, COMPOSER-3, SBT-4. In
-   work: GEMS-5, COMPOSER-4. The queue: each plan's schedule (NV2-8, COMPOSER-5 after -4, -6 and -7, GEMS-6 and -8, SBT-5). Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
+   with chain 23 (v0.351.0): GEMS-4, NV2-5, NV2-6; with chain 24 (v0.352.0): NV2-7; with chain 25: SBT-1, COMPOSER-3, SBT-4. Built,
+   lands with chain 26: GEMS-5. In work: COMPOSER-4. The queue: each plan's schedule (NV2-8, COMPOSER-5 after -4, -6 and -7, GEMS-6
+   and -8, SBT-5). Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
    nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (SBT-3 raises it; GEMS-2's
    interface is optional and left it at 27), the migration numbers.
 
@@ -1158,7 +1165,18 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   cloud model (chain 24; it also writes a parameter count with its word, "744B parameters", which before read like a size, on every
   model's page; the shadowing check of Q-OLL-51 and H-3226 could read the same tag list, a follow-up package once the list has
   proved itself, a failed page read then being undetermined, never a refusal); LOOKUP-AUDIT tries every other format's presets with the names a person copies from the upstream's site or install
-  command, one request each, and fixes what fails (NuGet measured only, its builders are in the files).
+  command, one request each, and fixes what fails (NuGet measured only, its builders are in the files; chain 25). What it left, in the
+  order it is worked: GITLAB-TLS (built: the GitLab registry preset failed only on macOS, where Go 1.27 lets `SSL_CERT_FILE` replace
+  the platform's trust store and the agents' environment names `/etc/ssl/cert.pem`; `go.mod` sets `x509sslcertoverrideplatform=0`;
+  the Linux image trusts the chain), HELM-INDEX and INDEX-ON-DEMAND (in work), then NUGET-READ (NuGet reads a pasted
+  `dotnet add package`, `Install-Package`, `<PackageReference>` or nuget.org address, H-4262), OCI-TAG-ORDER (Docker Hub's
+  `sha256-….sig` and attestation tags listed first), a pass that writes `422` where texts still say `400 validation_failed` for a name
+  a lookup cannot read, and OLL-SHADOW (the shadowing check reads ollama.com's tag list). LOOKUP-AUDIT's builder printed its own
+  throwaway UI instance's local break-glass password once from that instance's log while measuring; the instance and its data are
+  purged, no other secret was read.
+- **Renovate never moved the runtime base image** (GITLAB-TLS's finding, 2026-12-19): `.github/workflows/renovate.yml` runs green every
+  day, `RUNTIME_BASE_IMAGE` keeps its digest of 2026-10-29 and no Renovate pull request exists; its log lists lookup failures of the
+  test fixtures' invented npm packages. A package of its own finds why (H-4263: the image's roots are only as fresh as that digest).
 - **Chain 20's CI** (run 50376736090): `e2e (bastion)`, `e2e (vuln)` and `e2e (nuget)` failed at the checkout (the runners could not
   reach github.com:443 at 20:07); run again: bastion and vuln green, nuget covered by chain 21's green run. `UI layout checks (screens, part 6 of 6)`: the walk of `files-signatures` clicked the
   section Signatures after a reload that had kept it open, and closed it; `e2e (access-long)`: the revocation case's nine requests
