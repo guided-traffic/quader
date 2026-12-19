@@ -246,6 +246,9 @@ func formatAllowed() []string {
 		// The rules every format that builds its index shares, a leaf: a format's index renderer dates and retains its generations
 		// with them (repositories-and-proxy.md R-REPO-081).
 		"internal/formats/indexbuild",
+		// The scan that bounds a YAML document's node tree before it is built, a leaf: a format's reader of YAML refuses and charges by
+		// its count (formats/rubygems.md Q-GEMS-34).
+		"internal/formats/yamlscan",
 	}
 }
 

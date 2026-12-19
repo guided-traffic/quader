@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
+	"github.com/guided-traffic/quader/internal/formats/yamlscan"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -19,10 +20,10 @@ import (
 // the YAML module builds its node tree, a walk checks the tree against the bounds and the closed list of tags, and a second walk reads
 // the fields Quader keeps from the nodes it expects where it expects them.
 //
-//	metadata.gz ─▶ gunzip (4 MiB) ─▶ scan (indicators ≤ MaxNodes) ─▶ charge ─▶ yaml.Node ─▶ bounds and tags ─▶ Spec
+//	metadata.gz ─▶ gunzip (4 MiB) ─▶ yamlscan (indicators ≤ MaxNodes) ─▶ charge ─▶ yaml.Node ─▶ bounds and tags ─▶ Spec
 //
-// The YAML module builds about 200 bytes of nodes per node and may build three nodes per indicator ("-", ":", ",", "[", "{", "?") the
-// scan counts, so the scan bounds the tree before it is built, and its cost is charged to the request's memory guard (Q-ARCH-1080).
+// The scan of internal/formats/yamlscan bounds the tree before it is built, and its cost is charged to the request's memory guard
+// (Q-GEMS-34, Q-ARCH-1080).
 
 // The bounds of a specification's YAML (R-GEMS-004).
 const (
@@ -36,9 +37,6 @@ const (
 	MaxScalarBytes = 64 << 10
 	// MaxMetadataPairs bounds the specification's metadata.
 	MaxMetadataPairs = 64
-	// nodeBytes is what the YAML module's tree costs per node [measured 2026-12-18: 205 bytes a node for a list of 1,048,576
-	// entries].
-	nodeBytes = 256
 )
 
 // The tags of Ruby's classes a specification may name (Gem::SafeYAML::PERMITTED_CLASSES), and YAML's own.
@@ -61,44 +59,13 @@ func allowedTag(tag string) bool {
 	return false
 }
 
-// indicators counts the bytes that may begin a node (Q-GEMS-5): "-", "?" and ":" before white space or the end, ":" before a flow
-// indicator, and every ",", "[" and "{". Strings and comments are not skipped, so the count errs high. Every node of the tree but the root
-// begins at one of them, and one of them begins at most three nodes (["a":b] is a sequence, a mapping, a key and a value), so the tree has
-// at most three nodes per indicator and one.
-func indicators(doc []byte) int {
-	n := 0
-	for i, c := range doc {
-		switch c {
-		case ',', '[', '{':
-			n++
-		case '-', '?', ':':
-			if i+1 == len(doc) {
-				n++
-				continue
-			}
-			switch doc[i+1] {
-			case ' ', '\t', '\n', '\r':
-				n++
-			case ',', '[', ']', '{', '}':
-				if c == ':' {
-					n++
-				}
-			}
-		}
-	}
-	return n
-}
-
-// ParseCost is the work memory parseSpec holds for a document of n bytes with the given count of indicators.
-func ParseCost(n, indicators int) int64 { return int64(3*indicators+1)*nodeBytes + 2*int64(n) }
-
 // parseSpec reads a specification's YAML within the bounds above, charging its tree to the request's memory guard.
 func parseSpec(ctx context.Context, doc []byte) (Spec, error) {
-	ind := indicators(doc)
+	ind := yamlscan.Indicators(doc)
 	if ind > MaxNodes {
 		return Spec{}, invalidGem("metadata.gz holds more than %d YAML nodes", MaxNodes)
 	}
-	release, err := workmem.Charge(ctx, ParseCost(len(doc), ind))
+	release, err := workmem.Charge(ctx, yamlscan.TreeCost(len(doc), ind))
 	if err != nil {
 		return Spec{}, err
 	}

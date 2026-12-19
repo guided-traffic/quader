@@ -181,7 +181,7 @@ The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migration
 |---|---|
 | [names](../../internal/formats/rubygems/names) | RubyGems' names, the fold of a name, the paths of a `.gem`, an info file and a `.rz` (R-GEMS-003) |
 | [gemver](../../internal/formats/rubygems/gemver) | `Gem::Version`, `Gem::Requirement` and `Gem::Platform` with Quader's bounds (R-GEMS-003, Q-GEMS-35) |
-| [gemfile](../../internal/formats/rubygems/gemfile) | The bounded `.gem` reader and its specification read as a YAML node tree (R-GEMS-004, Q-GEMS-5, Q-GEMS-34) |
+| [gemfile](../../internal/formats/rubygems/gemfile) | The bounded `.gem` reader and its specification read as a YAML node tree (R-GEMS-004, Q-GEMS-5), the tree bounded first by the scan of [yamlscan](../../internal/formats/yamlscan), which pub shares (Q-GEMS-34) |
 | [marshal](../../internal/formats/rubygems/marshal) | The Ruby Marshal 4.8 writer of the `.rz` and the specs files (R-GEMS-006, Q-GEMS-4) |
 | [index](../../internal/formats/rubygems/index) | The lines of the compact index, written and read (R-GEMS-005) |
 
@@ -189,7 +189,7 @@ The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migration
 
 | Tier | Where | Seconds | Data |
 |---|---|---|---|
-| Unit, the leaves | `TestR_GEMS_003_*` to `TestR_GEMS_006_*` in the five leaves | under 1 | gems of a few KB in `testdata` |
+| Unit, the leaves | `TestR_GEMS_003_*` to `TestR_GEMS_006_*` in the five leaves and in [yamlscan](../../internal/formats/yamlscan) | under 1 | gems of a few KB in `testdata` |
 | Unit and kit, the format | [internal/formats/rubygems](../../internal/formats/rubygems): the kit (`TestR_GEMS_001_Conformance`, with the ranges, the lines and the exposure fixture) over an in-memory twin of the data port ([mem_test.go](../../internal/formats/rubygems/mem_test.go)); the extractor ([facts_test.go](../../internal/formatdata/rubygems/facts_test.go)); a file once, the tombstone, an equal version and another spelling, the attestations' frame and bounds, a yank of every platform ([push_test.go](../../internal/formats/rubygems/push_test.go)); the attestations along with their `.gem` ([delete_test.go](../../internal/formats/rubygems/delete_test.go)) | under 3, most of it the kit | `gemtest` gems of 4 KB |
 | Unit, the scheme | [scheme/gemx509](../../internal/signatures/scheme/gemx509/gemx509_test.go): a gem of `gem build` 4.0.20 in `gemfile/testdata`, gems signed by the test with RSA 3072 and P-384, each refusal, a chain cut | under 1, most of it the RSA key | gems of 4 KB |
 | Unit, the remote | [remote_test.go](../../internal/formats/rubygems/remote_test.go): the host map, the store's refusal, a document read before it is stored, held lines, `versions` with ranges, a filled `.gem`'s row, a rule; [probe_test.go](../../internal/formats/rubygems/probe_test.go); the hint and the facts ([probe_hint_test.go](../../internal/formats/rubygems/probe_hint_test.go)), the search and the mirror's names ([catalogue_test.go](../../internal/formats/rubygems/catalogue_test.go)); the kit's remote fixtures and catalogue cases ([remote_conformance_test.go](../../internal/formats/rubygems/remote_conformance_test.go)); a stored document's range ([proxy/range_test.go](../../internal/proxy/range_test.go)) | under 1 | `gemtest` gems of 4 KB, documents of a few hundred bytes |

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/yamlscan"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -229,7 +230,7 @@ func TestR_PUB_004_TheTreeIsCharged(t *testing.T) {
 	if _, err := Parse(workmem.With(context.Background(), c), doc); err != nil {
 		t.Fatal(err)
 	}
-	if c.n != ParseCost(len(doc), indicators(doc)) || !c.released {
+	if c.n != ParseCost(len(doc), yamlscan.Indicators(doc)) || !c.released {
 		t.Errorf("charged %d, released %v", c.n, c.released)
 	}
 	refusal := errs.E(errs.Unavailable, "memory", "no room")

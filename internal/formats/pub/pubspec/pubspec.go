@@ -3,9 +3,9 @@
 // by tag: the YAML module builds its node tree within bounds, and one walk checks the tree and writes the JSON by yaml 3.1.3's rules for
 // tags and plain scalars and by the rules of Dart's jsonEncode for strings and numbers.
 //
-//	pubspec.yaml ─▶ 256 KiB ─▶ scan (indicators ≤ MaxNodes) ─▶ charge ─▶ yaml.Node ─▶ walk: bounds, tags, scalars ─▶ JSON
+//	pubspec.yaml ─▶ 256 KiB ─▶ yamlscan (indicators ≤ MaxNodes) ─▶ charge ─▶ yaml.Node ─▶ walk: bounds, tags, scalars ─▶ JSON
 //
-// It is a leaf: it imports errs, workmem, go.yaml.in/yaml/v3 and the standard library only.
+// It is a leaf: it imports errs, workmem, internal/formats/yamlscan, go.yaml.in/yaml/v3 and the standard library only.
 package pubspec
 
 import (
@@ -19,6 +19,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/yamlscan"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -36,8 +37,6 @@ const (
 	MaxScalarBytes = 64 << 10
 	// MaxJSONBytes bounds the JSON written: aliases repeat what they stand for, so the JSON may outgrow the YAML.
 	MaxJSONBytes = 1 << 20
-	// nodeBytes is what the YAML module's tree costs per node (rubygems/gemfile measured 205 bytes a node on 2026-12-18).
-	nodeBytes = 256
 )
 
 // Pubspec is what the read learned of a pubspec.yaml.
@@ -52,10 +51,8 @@ type Pubspec struct {
 	JSON []byte
 }
 
-// ParseCost is the work memory Parse holds for a document of n bytes with the given count of indicators.
-func ParseCost(n, indicators int) int64 {
-	return int64(3*indicators+1)*nodeBytes + 2*int64(n) + MaxJSONBytes
-}
+// ParseCost is the work memory Parse holds for a document of n bytes with the given count of indicators: the tree and the JSON.
+func ParseCost(n, indicators int) int64 { return yamlscan.TreeCost(n, indicators) + MaxJSONBytes }
 
 // Parse reads pubspec.yaml within the bounds above, charging its tree to the request's memory guard. A pubspec it does not read is
 // 422 pub_invalid_archive naming the rule; the end of ctx and the memory guard's refusal pass through.
@@ -64,7 +61,7 @@ func Parse(ctx context.Context, doc []byte) (Pubspec, error) {
 		return Pubspec{}, invalid("is larger than %d bytes", MaxBytes)
 	}
 	doc = bytes.TrimPrefix(doc, []byte("\uFEFF"))
-	ind := indicators(doc)
+	ind := yamlscan.Indicators(doc)
 	if ind > MaxNodes {
 		return Pubspec{}, invalid("holds more than %d YAML nodes", MaxNodes)
 	}
@@ -163,34 +160,6 @@ func (w *writer) lookup(m *yaml.Node, key string) *yaml.Node {
 func resolve(n *yaml.Node) *yaml.Node {
 	if n != nil && n.Kind == yaml.AliasNode && n.Alias != nil {
 		return n.Alias
-	}
-	return n
-}
-
-// indicators counts the bytes that may begin a node: "-", "?" and ":" before white space or the end, ":" before a flow indicator, and
-// every ",", "[" and "{" (the scan of rubygems/gemfile, Q-GEMS-5). Strings and comments are not skipped, so the count errs high. Every
-// node of the tree but the root begins at one of them, and one of them begins at most three nodes, so the tree has at most three nodes
-// per indicator and one.
-func indicators(doc []byte) int {
-	n := 0
-	for i, c := range doc {
-		switch c {
-		case ',', '[', '{':
-			n++
-		case '-', '?', ':':
-			if i+1 == len(doc) {
-				n++
-				continue
-			}
-			switch doc[i+1] {
-			case ' ', '\t', '\n', '\r':
-				n++
-			case ',', '[', ']', '{', '}':
-				if c == ':' {
-					n++
-				}
-			}
-		}
 	}
 	return n
 }

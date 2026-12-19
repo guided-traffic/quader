@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -420,42 +418,6 @@ func manyPairs(n int) string {
 		b.WriteString(": v, ")
 	}
 	return strings.TrimSuffix(b.String(), ", ")
-}
-
-func TestR_GEMS_004_TheSpecificationIsBoundedBeforeItIsParsed(t *testing.T) {
-	doc := []byte(minimal + "a: [" + strings.Repeat("x,", 9) + "x]\n")
-	if n := indicators(doc); n < 10 {
-		t.Fatalf("indicators = %d, want at least the ten of the list", n)
-	}
-	if ParseCost(len(doc), indicators(doc)) <= int64(len(doc)) {
-		t.Fatal("the cost of a parse is below the document's size")
-	}
-	for _, doc := range []string{"-", "a:", "[a: b]", "{a: b}", "? a\n: b", "- - - x"} {
-		var nodes int
-		var count func(n *yamlNode)
-		count = func(n *yamlNode) {
-			nodes++
-			for _, c := range n.Content {
-				count(c)
-			}
-		}
-		root := parseNode(t, doc)
-		count(root)
-		if limit := 3*indicators([]byte(doc)) + 1; nodes-1 > limit {
-			t.Errorf("%q: %d nodes, the scan allows %d", doc, nodes-1, limit)
-		}
-	}
-}
-
-type yamlNode = yaml.Node
-
-func parseNode(t *testing.T, doc string) *yaml.Node {
-	t.Helper()
-	var n yaml.Node
-	if err := yaml.Unmarshal([]byte(doc), &n); err != nil {
-		t.Fatal(err)
-	}
-	return &n
 }
 
 func FuzzR_GEMS_004_Read(f *testing.F) {

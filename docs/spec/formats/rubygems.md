@@ -242,7 +242,8 @@ Priority: **P2** · Covers: PKG-GEMS-006
 
 Status: **Built** (GEMS-3: the reader, its bounds and the specification,
 [gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go), [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go),
-[spec.go](../../../internal/formats/rubygems/gemfile/spec.go), unit `TestR_GEMS_004_*`; GEMS-4: the push, the deploy and the screen's
+[spec.go](../../../internal/formats/rubygems/gemfile/spec.go), the scan of [yamlscan.go](../../../internal/formats/yamlscan/yamlscan.go), unit
+`TestR_GEMS_004_*`; GEMS-4: the push, the deploy and the screen's
 upload read it, [push.go](../../../internal/formats/rubygems/push.go), [deploy.go](../../../internal/formats/rubygems/deploy.go), the kit's
 crafted gems; GEMS-6: the remote's fill, `InspectFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go)).
 
@@ -280,7 +281,7 @@ A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fi
 
 Acceptance criteria:
 
-- Unit (`rubygems/gemfile`, milliseconds; gems made by `gem build` 4.0.20 and committed as `testdata` of a few KB [V-run], and gems built
+- Unit (`rubygems/gemfile` and `yamlscan`, milliseconds; gems made by `gem build` 4.0.20 and committed as `testdata` of a few KB [V-run], and gems built
   in the test): a pure gem and a platform gem read; a gem with a foreign tag (`!ruby/object:ERB`, `!ruby/hash-with-ivars`), an alias bomb,
   a depth of 40, a 5 MiB `metadata.gz`, a link entry, a duplicate `metadata.gz`, a missing `data.tar.gz`, a wrong SHA256 in
   `checksums.yaml.gz` are refused with their reasons.
@@ -1580,7 +1581,8 @@ are charged 51 to 90 KB [V-run]; a specification grows by about one node per fil
 | (b) The 4 MiB bound on the document only | Nothing to write | About 500 MB per request in the worst case, uncharged |
 | (c) A streaming YAML reader of Quader's own | Exact bounds | A parser to write and keep for one format |
 
-**Choice:** (a), in `internal/formats/rubygems/gemfile` (`indicators`, `ParseCost`). **Applied in the spec:** R-GEMS-004.
+**Choice:** (a), in `internal/formats/yamlscan` (`Indicators`, `TreeCost`), which pub's pubspec shares. **Applied in the spec:** R-GEMS-004,
+[formats/pub.md](pub.md) R-PUB-004.
 
 ### Q-GEMS-35 · RubyGems' grammar with Quader's bounds; what `gem build` never writes is refused
 

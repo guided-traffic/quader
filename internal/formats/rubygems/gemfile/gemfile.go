@@ -8,8 +8,8 @@
 //	            ├─ checksums.yaml.gz ──▶ gunzip ─▶ digests ─▶ compared with the entries'
 //	            └─ <entry>.sig ────────▶ kept for a later check of the signatures
 //
-// It is a leaf: it imports errs, workmem, internal/formats/untrusted, the RubyGems leaves names and gemver, go.yaml.in/yaml/v3 and the
-// standard library only.
+// It is a leaf: it imports errs, workmem, internal/formats/untrusted, internal/formats/yamlscan, the RubyGems leaves names and gemver,
+// go.yaml.in/yaml/v3 and the standard library only.
 package gemfile
 
 import (
@@ -31,6 +31,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/formats/yamlscan"
 )
 
 // The bounds of a .gem (R-GEMS-004).
@@ -271,7 +272,7 @@ func verify(gz []byte, entries []Entry) error {
 	if err != nil {
 		return err
 	}
-	if indicators(doc) > maxChecksumIndicators {
+	if yamlscan.Indicators(doc) > maxChecksumIndicators {
 		return invalidGem("%s names more than its three entries", Checksums)
 	}
 	var root yaml.Node

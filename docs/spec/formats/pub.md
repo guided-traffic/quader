@@ -195,7 +195,8 @@ Priority: **P2** · Covers: PKG-PUB-006
 
 Status: **Built** (PUB-3: the readers, their bounds and the pubspec's JSON, [archive.go](../../../internal/formats/pub/archive/archive.go),
 [pubspec.go](../../../internal/formats/pub/pubspec/pubspec.go), [yaml.go](../../../internal/formats/pub/pubspec/yaml.go),
-[tags.go](../../../internal/formats/pub/pubspec/tags.go), [dart.go](../../../internal/formats/pub/pubspec/dart.go), `422
+[tags.go](../../../internal/formats/pub/pubspec/tags.go), [dart.go](../../../internal/formats/pub/pubspec/dart.go), the scan of
+[yamlscan.go](../../../internal/formats/yamlscan/yamlscan.go), `422
 pub_invalid_archive`, unit `TestR_PUB_004_*`; the publish, the deploy, the upload and the remote's fill call `archive.Read` and check the
 identity by R-PUB-003 from PUB-4, PUB-5 and PUB-6).
 
@@ -219,7 +220,8 @@ flowchart LR
 - **`pubspec.yaml`** at the root is a file, required, at most 256 KiB, and parsed as a YAML node tree with `go.yaml.in/yaml/v3`'s node API
   ([go.mod](../../../go.mod) [V]), never decoded into Go values by tag (Q-PUB-7): at most 100,000 nodes (an alias counted as the nodes it
   stands for), a nesting of 32, an anchor used 64 times, a scalar of 64 KiB and 1 MiB of JSON, as RubyGems' reader bounds a specification
-  ([yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go) [V]). It must be one mapping with `name` and `version` as strings. Every
+  ([yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go) [V]), the tree bounded and charged before it is built by the scan RubyGems
+  shares ([formats/rubygems.md](rubygems.md) Q-GEMS-34). It must be one mapping with `name` and `version` as strings. Every
   scalar is read as yaml 3.1.3's `Loader` reads it and written as Dart's `jsonEncode` writes it, both checked in `dart:3.14.4` [V-run]:
 
   | Scalar | JSON |

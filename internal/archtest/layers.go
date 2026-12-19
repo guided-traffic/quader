@@ -128,6 +128,9 @@ func layerTable() []layerRule {
 		// generations, the outcomes of a build and the wait list of the index state read. The standard library alone, a leaf so that each
 		// format's builder (domain) and the management API (edge) decide by one rule.
 		{"internal/formats/indexbuild", layerLeaf},
+		// The scan that bounds a YAML document's node tree before the YAML module builds it, and the tree's cost (formats/rubygems.md
+		// Q-GEMS-34): the standard library alone, a leaf so that RubyGems' specification and pub's pubspec are bounded by one count.
+		{"internal/formats/yamlscan", layerLeaf},
 		// The NuGet rule libraries import only errs, the standard library and each other. They are leaves so that
 		// the format (edge), its data port (domain) and the jobs that reindex can all use one parser (R-NUGET-003, R-NUGET-005).
 		{"internal/formats/nuget/id", layerLeaf},
@@ -304,11 +307,12 @@ func layerTable() []layerRule {
 		{"internal/formats/composer/minify", layerLeaf},
 		{"internal/formats/composer/archive", layerLeaf},
 		{"internal/formats/composer/entry", layerLeaf},
-		// The RubyGems rule libraries import only errs, workmem (gemfile, for the YAML tree's charge), internal/formats/untrusted,
-		// internal/formats/versionkey, go.yaml.in/yaml/v3 (gemfile alone, its node API), the standard library and each other: RubyGems'
-		// names and the paths of the index (names), versions, platforms and requirements (gemver), the .gem and its specification
-		// (gemfile), the Marshal writer of the .rz and the specs files (marshal) and the compact index's lines (index). Leaves so that the
-		// format (edge), its data port and its jobs read a gem one way (formats/rubygems.md R-GEMS-003 to R-GEMS-006, Q-GEMS-4, Q-GEMS-5).
+		// The RubyGems rule libraries import only errs, workmem and internal/formats/yamlscan (gemfile, for the YAML tree's bound and
+		// charge), internal/formats/untrusted, internal/formats/versionkey, go.yaml.in/yaml/v3 (gemfile alone, its node API), the standard
+		// library and each other: RubyGems' names and the paths of the index (names), versions, platforms and requirements (gemver), the
+		// .gem and its specification (gemfile), the Marshal writer of the .rz and the specs files (marshal) and the compact index's lines
+		// (index). Leaves so that the format (edge), its data port and its jobs read a gem one way (formats/rubygems.md R-GEMS-003 to
+		// R-GEMS-006, Q-GEMS-4, Q-GEMS-5).
 		{"internal/formats/rubygems/names", layerLeaf},
 		{"internal/formats/rubygems/gemver", layerLeaf},
 		{"internal/formats/rubygems/gemfile", layerLeaf},
