@@ -3682,7 +3682,8 @@ Status: **Built** (NV2-3: the kinds, `kindOf` of [view.go](../../../internal/for
 row, `rows.IsChocolatey`; NV2-7: the clients and their templates, `v2Templates` of
 [setup.go](../../../internal/formats/nuget/setup.go), the guide's v2 texts `configure-v2.md` and `install-v2.md` beside the client
 branches of [guide/](../../../internal/formats/nuget/guide/), the clients and their forms in
-[clients.ts](../../../web/src/app/features/setup/clients.ts); the clients' runs by R-NUGET-052, NV2-8).
+[clients.ts](../../../web/src/app/features/setup/clients.ts); the clients' runs by R-NUGET-052, NV2-8; UI-FOLLOW: the two clients in the
+Bastion's table [formats.ts](../../../web/src/bastion/data/formats.ts), web unit `R-BAS-129 R-NUGET-048 …` of `visitor.spec.ts`).
 
 **Kinds**, added to R-NUGET-037's, read after the declared package types, in this order
 ([Q-NUGET-229](#q-nuget-229--the-kind-of-a-package-is-read-from-its-tags-and-files-the-galleries-own-properties-are-not-carried)):
@@ -3704,8 +3705,9 @@ which names no package, shows the two clients' forms of no kind: `Install-PSReso
 offered) and `choco install`
 ([Q-NUGET-249](#q-nuget-249--set-up-client-shows-the-v2-clients-forms-of-no-kind-a-librarys-page-offers-neither-client)).
 
-**Set up client** gains two clients for every NuGet repository, `powershell` and `chocolatey`, whose snippets name `<v2feed>` and carry
-the token only from the environment, never in a URL ([Q-NUGET-228](#q-nuget-228--powershells-client-is-psresourceget-powershellget-only-where-no-credential-is-asked)):
+**Set up client** gains two clients for every NuGet repository, at the main installation and at a Bastion
+([bastion.md](../bastion.md) R-BAS-129, which passes the v2 feed on as the client sent it), `powershell` and `chocolatey`, whose
+snippets name `<v2feed>` and carry the token only from the environment, never in a URL ([Q-NUGET-228](#q-nuget-228--powershells-client-is-psresourceget-powershellget-only-where-no-credential-is-asked)):
 
 ```powershell
 Register-PSResourceRepository -Name quader -Uri https://quader.example.com/api/nuget/web/ps-all/v2 -Trusted

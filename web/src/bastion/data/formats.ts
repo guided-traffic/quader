@@ -77,6 +77,9 @@ const TABLE: Readonly<Record<FormatName, Entry>> = {
       { id: 'dotnet', displayName: '.NET CLI (dotnet)' },
       { id: 'nuget', displayName: 'nuget.exe' },
       { id: 'visual-studio', displayName: 'Visual Studio 2022' },
+      // PowerShell and Chocolatey read the v2 feed, which a Bastion passes on as the client sent it (formats/nuget.md R-NUGET-048).
+      { id: 'powershell', displayName: 'PowerShell (PSResourceGet)' },
+      { id: 'chocolatey', displayName: 'Chocolatey CLI (choco)' },
     ],
     vulnerabilityScanning: true,
     wiki: true,

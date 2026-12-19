@@ -278,7 +278,52 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
     });
     await settled(fixture);
     const options = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#setup-client option')];
-    expect(options.map((o) => o.textContent?.trim())).toEqual(['.NET CLI (dotnet)', 'NuGet CLI (nuget.exe)', 'Visual Studio']);
+    expect(options.map((o) => o.textContent?.trim())).toEqual([
+      '.NET CLI (dotnet)',
+      'NuGet CLI (nuget.exe)',
+      'Visual Studio',
+      'PowerShell (PSResourceGet)',
+      'Chocolatey CLI (choco)',
+    ]);
+  });
+
+  it("R-BAS-129 R-NUGET-048 Set up client of a NuGet repository offers PowerShell and Chocolatey, and a Chocolatey package's link opens Chocolatey's set-up", async () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(SetupPage);
+    fixture.componentRef.setInput('project', 'platform');
+    fixture.componentRef.setInput('key', 'choco');
+    // The panel of a Chocolatey package's commands names its one client in the link to this page (clientsOfKind).
+    fixture.componentRef.setInput('client', 'chocolatey');
+    fixture.detectChanges();
+    http.expectOne('/ui/data/v1/repositories/platform/choco').flush({ name: 'platform/choco', format: 'nuget', class: 'local', description: '' });
+    http.expectOne('/ui/data/v1/projects').flush(PROJECTS);
+    for (let i = 0; i < 3; i++) {
+      await turn();
+      fixture.detectChanges();
+    }
+    // The catalogue's set-up document of the client (R-BAS-104): the main installation renders one for every client of the format.
+    http.expectOne('/ui/data/v1/setup/platform/choco/chocolatey').flush({
+      repository: 'platform/choco',
+      format: 'nuget',
+      client: 'chocolatey',
+      credentials: 'none',
+      registryUrl: 'https://bastion.example.org/api/nuget/platform/choco/v2',
+      snippets: [
+        snippet('chocolatey.configure', 'configure', 'choco source add --name quader --source https://bastion.example.org/api/nuget/platform/choco/v2\n'),
+        snippet('chocolatey.install', 'install', 'choco install acme-tool --source quader -y\n'),
+      ],
+    });
+    await settled(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector<HTMLSelectElement>('#setup-client')?.value).toBe('chocolatey');
+    expect([...root.querySelectorAll<HTMLOptionElement>('#setup-client option')].map((o) => o.value)).toEqual([
+      'dotnet',
+      'nuget',
+      'visual-studio',
+      'powershell',
+      'chocolatey',
+    ]);
+    expect(root.textContent).toContain('choco install acme-tool --source quader -y');
   });
 
   it('R-BAS-129 Set up client of a repository the Bastion does not offer says so and asks for no set-up', async () => {

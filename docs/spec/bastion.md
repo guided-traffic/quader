@@ -8289,7 +8289,8 @@ Acceptance criteria:
   (the format's three clients, the chosen client's set-up from the catalogue with the function the command calls, Configure and Install,
   no token, nothing that names the main installation, the repository's link to its files), `R-BAS-129 Set up client of a repository the
   Bastion does not offer …`, `R-BAS-129 R-OCI-030 Set up client of a public image repository starts at Install …` (no step Configure, no
-  login, Install numbered 1); the main installation's page with the shared view: the specs of `features/setup/` unchanged.
+  login, Install numbered 1), `R-BAS-129 R-NUGET-048 Set up client of a NuGet repository offers PowerShell and Chocolatey …` (the five
+  clients of the main installation, the client a panel's link names chosen); the main installation's page with the shared view: the specs of `features/setup/` unchanged.
 - Unit ([bastion_setup_test.go](../../internal/api/v1/bastion_setup_test.go), milliseconds):
   `TestR_OCI_030_ABastionsSetUpOfAPublicRepositoryHasNoLogin` (Docker, Podman and Helm of a public OCI repository with `bastion=<name>`, with
   and without a credential: no configure snippet; a private one keeps the login with the token; the main installation's own set-up keeps the

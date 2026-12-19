@@ -117,6 +117,16 @@ async function* setupSteps(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
+/** Set up client of a NuGet repository at the Bastion with Chocolatey chosen, then PowerShell from the select. */
+async function* v2Clients(page: Page): AsyncGenerator<string> {
+  const steps = page.locator('main quader-setup-steps quader-code-window');
+  await expect(steps.first()).toContainText('choco');
+  yield '';
+  await page.locator('#setup-client').selectOption('powershell');
+  await expect(steps.first()).toContainText('PSResource');
+  yield 'powershell';
+}
+
 const notReadyAnswer = [{ match: /^GET \/ui\/data\/v1\/state answered 503$/, why: 'the walk answers the state as a replica without a catalogue does' }];
 
 /** A Bastion that shows no project yet (W-41: every Bastion serves nothing until its projects are allowed): the start says so. */
@@ -363,6 +373,8 @@ export const bastionScreens: readonly Screen[] = [
   // The owner's screen of 2026-11-28: an image's long description in the list of a public repository, closed and opened (R-UI-275).
   { id: 'bastion-repository-oci-description', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: descriptionOpened, de: true },
   { id: 'bastion-setup-generic', path: `${downloads}/setup?client=curl`, kinds: ['anonymous'], walk: setupSteps, de: true },
+  // NuGet's v2 clients at a Bastion (formats/nuget.md R-NUGET-048): Chocolatey as a Chocolatey package's link opens it, then PowerShell.
+  { id: 'bastion-setup-nuget', path: `${P}/repositories/${nugetPackage.repo}/setup?client=chocolatey`, kinds: ['anonymous'], walk: v2Clients, de: true },
   { id: 'bastion-time-iso', path: `${P}/packages`, kinds: ['anonymous'], walk: isoTime, de: true },
   { id: 'bastion-not-ready', path: `${B}/`, kinds: ['anonymous'], walk: notReady, expected: notReadyAnswer, de: true },
   { id: 'bastion-not-found', path: `${B}/projects/${otherProject}/nothing-here`, kinds: ['anonymous'], de: true },
