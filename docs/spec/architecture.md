@@ -4424,7 +4424,8 @@ Check 28 is specified with the download ahead, the mirror pass and the probes ([
 [Q-ARCH-1092](#q-arch-1092--check-28-stores-a-versions-plan-on-the-in-memory-host-as-the-engine-stores-it),
 [Q-ARCH-1093](#q-arch-1093--a-later-download-is-the-delivery-fixtures-file-and-the-requests-the-fixture-names),
 [Q-ARCH-1388](#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does),
-[Q-ARCH-1389](#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file)):
+[Q-ARCH-1389](#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file),
+[Q-ARCH-1390](#q-arch-1390--check-28-serves-each-planned-file-with-other-bytes-of-its-size-and-wants-them-refused)):
 
 28. Version plan, for a format with the class remote, over check 23's fixture and its version `Refused`, on a remote repository of the
     in-memory host whose upstream is the fixture's: what a download ahead plans for the version (`VersionProbe`, then `ProbeContent`)
@@ -4436,9 +4437,13 @@ Check 28 is specified with the download ahead, the mirror pass and the probes ([
     `ChecksumFormatChecked`), which the engine would refuse under that policy; the fill inspection where the format declares one, and a
     commit of the origin `fill` whose hook reads those digests as `CommitEvent.Verified`) stores
     those files and nothing of another version, and raises no version but this one; with `VersionFetch` `FetchLeadFile` or
-    `FetchAnyFile` the version is listed after it. A later download of the version (the fixture's `Artifact` and `Fixture.Download`, a
-    GET each) answers `200` from what was stored, the upstream's files out of reach. The download ahead and the mirror pass store the
-    same; `VersionProbe` of a version the upstream does not have answers not found and no error. The probe hand-off: a GET and a HEAD of
+    `FetchAnyFile` the version is listed after it. Other bytes: the download ahead stored once more, each planned file first served with
+    one byte of its own changed, at its start, its middle and its end, each alone (`checks_tamper.go`); each such fill is refused, by the
+    digests the engine holds it to, the format's fill inspection or the commit, and stores no item and no version. A file
+    `Fixture.Unchecked` names with the `H-<n>` of the documented gap that lets other bytes through is held to the opposite: one of them
+    is stored, so the entry fails once the gap is closed. A later download of the version (the fixture's `Artifact` and
+    `Fixture.Download`, a GET each) answers `200` from what was stored, the upstream's files out of reach. The download ahead and the
+    mirror pass store the same; `VersionProbe` of a version the upstream does not have answers not found and no error. The probe hand-off: a GET and a HEAD of
     the version's file and of each `Fixture.Probes` request and a GET of each of the package's documents hand the host one probe of the
     package if the format declares the request's method and route as a probe (`Descriptor.Probes`), and none otherwise; the probe's
     files are the version's plan, or a part of it for a probe of one file whose version the format cannot tell (an OCI manifest by
@@ -17735,6 +17740,31 @@ with check 28 that failed the rule when it was added.
 |---|---|---|
 | (a) Check 28 fails a planned file without a SHA-256 or stronger from its gate where the format declares neither fact (chosen) | The gate's answer and the format's facts are held together where the kit already calls the gate; a new format is caught before a remote is written | The kit's test format declares `ChecksumRequireUnsupported`, as its documents announce no digest |
 | (b) A unit test of the facts per format | No kit change | Repeated per format; a new format forgets it as Alpine did |
+
+**Choice:** (a). **Applied in the spec:** check 28 of R-ARCH-010.
+
+### Q-ARCH-1390 · Check 28 serves each planned file with other bytes of its size and wants them refused
+
+Status: **Decided by the development agent** on 2026-12-19 in building package KIT-TAMPER — selected from the options below; it stands
+until the owner objects. Built: [checks_tamper.go](../../internal/formats/formattest/checks_tamper.go), `Fixture.Unchecked` (NuGet's
+`.nupkg`, Go's `.mod`); the test format's fill check and its defect `FillTakesOtherBytes` in `TestR_CUR_011_KitCheck28`.
+
+Context: nothing showed, per format, which check refuses a file whose bytes an upstream changed under the same name (R-REPO-041). Measured
+on the kit's version of each of the 18 formats with check 28, each byte changed alone:
+
+| Refused by | Planned files |
+|---|---|
+| the digests the gate announces, SHA-256 | Ansible's collection, Cargo's crate, Conda's package and its repodata shard, Debian's `.deb`, Helm's chart, Hugging Face's LFS file, OCI's and Ollama's blobs, PyPI's wheel, metadata and sdist, RPM's package, RubyGems' gem, Terraform's provider zip |
+| the same, SHA-512 or SHA-1 | npm's tarball (SHA-512); Composer's dist zip, Maven's JAR and POM (SHA-1) |
+| the format's fill check | Alpine's package and Go's zip (no longer readable at any of the three bytes), Go's `.mod` (its first and middle byte), Hugging Face's files in git (their git blob SHA-1) |
+| nothing, the documented gap | NuGet's `.nupkg` ([H-35](formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest): its middle byte, the identity unchanged), Go's `.mod` without a checksum database ([H-3386](formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set): its last byte, the module line unchanged) |
+
+| Option | For | Against |
+|---|---|---|
+| (a) One byte changed at the start, the middle and the end, each alone; a refusal at any step that stores nothing; a gap declared in `Fixture.Unchecked` by its `H-<n>`, which fails once the bytes are refused (chosen) | Format-neutral, the size kept, three fills per file; both documented gaps show, and an entry cannot outlive its gap | A changed byte breaks a container's own checksum (a zip's or a gzip's CRC), so a fill check that parses may refuse the form, not the identity: Go's zip shows no gap without a database, which a well-formed zip of other content would pass (H-3386) |
+| (b) The middle byte alone | One fill per file | Go's middle byte is in the module path, which the module line refuses: H-3386 would not show |
+| (c) A well-formed variant of each file from the fixture | Shows a gap behind a parse | A builder per format and file kind for what the gap's own page already says |
+| (d) Every byte in turn | Every position | Cost grows with each fixture's size; a zip's local header, which Go's `h1:` leaves out by design, would read as a gap |
 
 **Choice:** (a). **Applied in the spec:** check 28 of R-ARCH-010.
 

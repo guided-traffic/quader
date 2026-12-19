@@ -25,7 +25,9 @@ import (
 // and a mirror pass (MirrorPlan, where the format mirrors) plan for the version names files of that version alone, each an artifact of
 // the package; storing the plan as the engine stores it (the gate, the fill inspection, the fill commit, and the aliases of the documents
 // the plan filled) stores those files and nothing else, lists the version where a file is the version (VersionFetch), and a later
-// download of the version (its file and the fixture's Download requests) asks the upstream for no file; the download ahead and the mirror pass store the same; a version the
+// download of the version (its file and the fixture's Download requests) asks the upstream for no file; other bytes of the same size
+// under a planned file's name are refused and nothing is stored, unless the fixture declares the gap that lets them through
+// (checks_tamper.go, R-REPO-041); the download ahead and the mirror pass store the same; a version the
 // upstream does not have is no plan; and the probe hand-off: every declared probe of the class remote, sent for the version, hands the
 // host one probe of the package whose content is the plan's, as its declaration says (ProbeRoute.File, ADR-552): a probe of the version
 // names a version and the plan's whole content, a probe of one file a part of the plan that is its first file's content and no more;
@@ -268,7 +270,7 @@ func (r *run) versionPlan() {
 		return
 	}
 	v := r.canonical(fx.Refused)
-	ahead, aheadStored, ok := r.storedPlan(fx, v, "the download ahead", func(ctx context.Context, u *planUpstream) ([]discover.Item, error) {
+	aheadPlan := func(ctx context.Context, u *planUpstream) ([]discover.Item, error) {
 		p, found, err := vp.VersionProbe(ctx, u, fx.Package, v)
 		switch {
 		case err != nil:
@@ -279,9 +281,14 @@ func (r *run) versionPlan() {
 			return nil, fmt.Errorf("VersionProbe of %s %s answers the probe %s %s with %d files, want the package, the version and its files", fx.Package, v, p.Name, p.Version, len(p.Files))
 		}
 		return ra.ProbeContent(ctx, u, p)
-	})
+	}
+	failed := len(r.res.Failures)
+	ahead, aheadStored, ok := r.storedPlan(fx, v, "the download ahead", aheadPlan)
 	if !ok {
 		return
+	}
+	if len(r.res.Failures) == failed {
+		r.tamperedPlan(fx, v, aheadPlan)
 	}
 	r.absentPlan(fx, vp)
 	if ml := formats.CapabilitiesOf(r.f).Remote.Mirror; ml != nil {
@@ -314,10 +321,13 @@ func (r *run) versionPlan() {
 	r.probeHandoff(fx, v, ahead)
 }
 
+// planFunc is a plan of a version on the upstream a plan reads through: the download ahead's or a mirror pass's.
+type planFunc = func(context.Context, *planUpstream) ([]discover.Item, error)
+
 // storedPlan plans the version with plan on a world of its own, holds the items to the version, stores them as the engine does and holds
 // what was stored to the plan, and serves the version's file once more with the upstream's files out of reach. It returns the paths the
 // plan's content named and the paths storing it stored.
-func (r *run) storedPlan(fx *DeliveryFixture, v, what string, plan func(context.Context, *planUpstream) ([]discover.Item, error)) (named, stored map[string]bool, ok bool) {
+func (r *run) storedPlan(fx *DeliveryFixture, v, what string, plan planFunc) (named, stored map[string]bool, ok bool) {
 	ctx := context.Background()
 	w, ok := r.planWorld(fx)
 	if !ok {
@@ -334,33 +344,7 @@ func (r *run) storedPlan(fx *DeliveryFixture, v, what string, plan func(context.
 	if named == nil {
 		return nil, nil, false
 	}
-	// What the engine stores, in its order: the aliases of the documents the plan filled, the files the plan read, the plan's items. A
-	// file stored already costs nothing (Present). What a plan of the package read for another of its versions (a mirror pass reads
-	// every tag's document, each for its tag) is that version's.
-	want := map[string]bool{}
-	for _, p := range sortedKeys(w.u.aliases) {
-		if of := w.u.of[p]; of != "" && r.canonical(of) != v {
-			continue
-		}
-		want[p] = true
-		if !w.h.stored(p) {
-			if _, err := w.h.Fill(ctx, formats.Path{Path: p}, "", w.u.aliases[p], nil); err != nil {
-				r.failf("%s of %s %s: storing the alias %s of a document it filled fails: %v", what, fx.Package, v, p, err)
-			}
-		}
-	}
-	files := slices.DeleteFunc(sortedKeys(w.u.read), func(p string) bool { of := w.u.of[p]; return of != "" && r.canonical(of) != v })
-	for _, it := range items {
-		if !slices.Contains(files, it.Path) {
-			files = append(files, it.Path)
-		}
-	}
-	for _, p := range files {
-		want[p] = true
-		if !w.h.stored(p) {
-			r.fillPlanned(ctx, w, what, p)
-		}
-	}
+	want := r.storePlan(ctx, w, fx, v, what, items, func(p string) { r.fillPlanned(ctx, w, what, p) })
 	// What the plan stores beside its items, the files it read and the aliases of its documents, is of the version too.
 	for _, p := range sortedKeys(want) {
 		if named[p] {
@@ -392,6 +376,38 @@ func (r *run) storedPlan(fx *DeliveryFixture, v, what string, plan func(context.
 	r.planVersions(fx, v, what, versionsBefore, w.h.versionSet())
 	r.laterDownload(fx, v, what, w)
 	return named, stored, true
+}
+
+// storePlan stores what a plan read on w as the engine does, in its order: the aliases of the documents the plan filled, then the files
+// the plan read and its items, each by fill. A path stored already costs nothing (Present). What a plan of the package read for another
+// of its versions (a mirror pass reads every tag's document, each for its tag) is that version's. It returns the paths storing the plan
+// is to store.
+func (r *run) storePlan(ctx context.Context, w *planWorld, fx *DeliveryFixture, v, what string, items []discover.Item, fill func(p string)) map[string]bool {
+	want := map[string]bool{}
+	for _, p := range sortedKeys(w.u.aliases) {
+		if of := w.u.of[p]; of != "" && r.canonical(of) != v {
+			continue
+		}
+		want[p] = true
+		if !w.h.stored(p) {
+			if _, err := w.h.Fill(ctx, formats.Path{Path: p}, "", w.u.aliases[p], nil); err != nil {
+				r.failf("%s of %s %s: storing the alias %s of a document it filled fails: %v", what, fx.Package, v, p, err)
+			}
+		}
+	}
+	files := slices.DeleteFunc(sortedKeys(w.u.read), func(p string) bool { of := w.u.of[p]; return of != "" && r.canonical(of) != v })
+	for _, it := range items {
+		if !slices.Contains(files, it.Path) {
+			files = append(files, it.Path)
+		}
+	}
+	for _, p := range files {
+		want[p] = true
+		if !w.h.stored(p) {
+			fill(p)
+		}
+	}
+	return want
 }
 
 // planItems holds the items of a plan to the version: at least one, at most formats.MaxProbeFiles, each once, of the version, and each
@@ -438,9 +454,7 @@ func (r *run) fillPlanned(ctx context.Context, w *planWorld, what, p string) {
 		fail("the fixture's upstream does not have the file (Delivery.Remote's Artifacts)")
 		return
 	}
-	path := formats.Path{Path: p}
-	rq := w.h.bareRequest(ctx, http.MethodGet, p)
-	announced, err := w.u.ra.BeforeArtifact(ctx, w.h, rq, path)
+	announced, err := w.u.ra.BeforeArtifact(ctx, w.h, w.h.bareRequest(ctx, http.MethodGet, p), formats.Path{Path: p})
 	if err != nil {
 		fail("the format's gate refuses it: %v", err)
 		return
@@ -450,22 +464,46 @@ func (r *run) fillPlanned(ctx context.Context, w *planWorld, what, p string) {
 			"a byte is fetched (R-REPO-041): a format whose upstream announces none declares ChecksumRequireUnsupported, one whose fill " +
 			"check binds the file to digests it records itself ChecksumFormatChecked")
 	}
-	held := r.heldTo(w.h, path, announced)
-	if alg, want := differs(held, data); alg != "" {
-		fail("the gate announces the %s %x and the upstream's file has another: the engine holds the fill to it and stores nothing "+
-			"(R-REPO-041); the fixture's documents announce the digests of the files its upstream serves", alg, want)
-		return
+	held := r.heldTo(w.h, formats.Path{Path: p}, announced)
+	switch step, err := r.fillAt(ctx, w, p, data, held); step {
+	case stepDigest:
+		fail("the gate announces the %s and the upstream's file has another: the engine holds the fill to it and stores nothing "+
+			"(R-REPO-041); the fixture's documents announce the digests of the files its upstream serves", err)
+	case stepFillCheck:
+		fail("the format's fill inspection refuses it: %v", err)
+	case stepCommit:
+		fail("the fill commit fails: %v", err)
 	}
+}
+
+// fillStep is the step of the engine's fill of a file that refused it, "" for a fill that stored the file.
+type fillStep string
+
+const (
+	stepDigest    fillStep = "the digests the engine holds the fill to"
+	stepFillCheck fillStep = "the format's fill check"
+	stepCommit    fillStep = "the fill commit"
+)
+
+// fillAt stores data at the planned path p as the engine's fill does after the format's gate: the body held to the digests held, the
+// format's fill inspection and the fill commit with the system as its actor. It returns the step that refused it and its error, "" and
+// nil for a fill that stored it.
+func (r *run) fillAt(ctx context.Context, w *planWorld, p string, data []byte, held formats.Digests) (fillStep, error) {
+	if alg, want := differs(held, data); alg != "" {
+		return stepDigest, fmt.Errorf("%s %x", alg, want)
+	}
+	path := formats.Path{Path: p}
 	var ins *formats.Inspection
 	if fi := formats.CapabilitiesOf(r.f).Remote.Fill; fi != nil && fi.InspectsFill(path) {
+		var err error
 		if ins, err = fi.InspectFill(ctx, w.u.rc, path, Spool(data)); err != nil {
-			fail("the format's fill inspection refuses it: %v", err)
-			return
+			return stepFillCheck, err
 		}
 	}
 	if _, err := w.h.FillHeld(ctx, path, "", data, ins, held); err != nil {
-		fail("the fill commit fails: %v", err)
+		return stepCommit, err
 	}
+	return "", nil
 }
 
 // heldTo is what the engine holds the fill at p to before its commit (proxy heldTo, R-REPO-041), which the format's hook reads as

@@ -231,6 +231,11 @@ type Fixture struct {
 	// version, for a format whose version is more than one file (an image's config and layers): check 28 sends a GET of each, with the
 	// upstream's files out of reach, after a download ahead and a mirror pass stored their plans.
 	Download []string
+	// Unchecked lists, by canonical path, the files the download ahead of the Delivery fixture's Refused version fetches whose bytes a
+	// remote of the format stores whatever the upstream serves under their names, each with the documented gap that lets other bytes
+	// through, by its H-<n> (NuGet v3's H-35). Check 28 serves every planned file with other bytes of its size and wants them refused
+	// (repositories-and-proxy.md R-REPO-041), and stored for a file named here: an entry whose gap is closed fails, so it cannot outlive it.
+	Unchecked map[string]string
 	// OtherPackage is the second package of check 21 (bastion.md R-BAS-086): a package beside the one a content case reads, stored
 	// after the case's own seed. Required for a format with package names; a format without them leaves it nil.
 	OtherPackage *OtherPackage

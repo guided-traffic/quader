@@ -13,8 +13,9 @@ import (
 // TestR_CUR_011_KitCheck28: what a download ahead plans for a version names that version's files alone, storing it stores them and
 // lists the version, a later download of it asks the upstream for no file, and only a declared probe hands the host a probe
 // (remote-curation.md R-CUR-011, repositories-and-proxy.md R-REPO-065), and each file is held to what the gate announces for it, a
-// SHA-256 or stronger where the format admits checksumPolicy require (R-REPO-041). The test format passes check 28, each of the six
-// defects fails it and no other check, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
+// SHA-256 or stronger where the format admits checksumPolicy require, and other bytes under its name are refused (R-REPO-041). The test
+// format passes check 28, each of the seven defects fails it and no other check, a gap Fixture.Unchecked declares passes only while it
+// lets other bytes through, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
 // fails it. A HEAD of a tarball declared a probe of one file and one declared a probe of the version pass it over a version of two files,
 // and each fails it when its hand-off is the other's (ADR-552). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each
 // format's TestR_ARCH_010_Conformance.
@@ -71,6 +72,10 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			"R-REPO-041 a format that admits require and announces no digest", testformat.AdmitsRequireUnannounced, fresh,
 			`the download ahead: storing left-pad/-/left-pad-2.0.0.tgz: the gate announces no SHA-256 or stronger digest for it`,
 		},
+		{
+			"R-REPO-041 a fill that stores other bytes under a planned file's name", testformat.FillTakesOtherBytes, fresh,
+			`the download ahead with other bytes stored left-pad/-/left-pad-2.0.0.tgz with its byte 0 of`,
+		},
 	} {
 		t.Run(c.name+" fails check 28 and no other check", func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
@@ -88,6 +93,37 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-REPO-041 a gap the fixture declares passes while other bytes get through and fails once they are refused", func(t *testing.T) {
+		const tarball = "left-pad/-/left-pad-2.0.0.tgz"
+		declared := fresh
+		declared.Unchecked = map[string]string{tarball: "the test format's remote takes any bytes (H-0)"}
+		if got := check28(formattest.EvaluateChecks(testformat.With(testformat.FillTakesOtherBytes), declared, formattest.CheckVersionPlan)); got != "" {
+			t.Fatalf("a gap the fixture declares fails check 28:\n%s", got)
+		}
+		for _, c := range []struct {
+			name      string
+			unchecked map[string]string
+			match     string
+		}{
+			{
+				"a gap that is closed", declared.Unchecked,
+				"Fixture.Unchecked says that a remote stores other bytes under " + tarball + " (the test format's remote takes any bytes (H-0)), " +
+					"and the kit's were refused (byte 0: the format's fill check: upstream_integrity_mismatch",
+			},
+			{"an entry without its gap", map[string]string{tarball: "any bytes"}, "Fixture.Unchecked names " + tarball + " without the H-<n>"},
+			{
+				"an entry of a file the plan does not fetch",
+				map[string]string{"left-pad/-/left-pad-1.0.0.tgz": "H-0"},
+				"Fixture.Unchecked names left-pad/-/left-pad-1.0.0.tgz, which the download ahead of left-pad 2.0.0 does not fetch",
+			},
+		} {
+			fx := fresh
+			fx.Unchecked = c.unchecked
+			if got := check28(formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckVersionPlan)); !strings.Contains(got, c.match) {
+				t.Errorf("%s: check 28 does not say %q:\n%s", c.name, c.match, got)
+			}
+		}
+	})
 	t.Run("R-REPO-065 a probe of one file and a probe of the version are told apart", func(t *testing.T) {
 		probing := probingFixture(base)
 		for _, o := range []testformat.Option{testformat.ProbesAFile, testformat.ProbesTheVersion} {

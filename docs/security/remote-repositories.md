@@ -132,6 +132,13 @@ Nothing of an answer is stored or completed to a client before these checks ([fe
 | An artifact the format inspects (`InspectFill`): NuGet's identity, Alpine's identity against its signed index, Go's `h1:` against the checksum database where one is set, a Hugging Face file in git against its git blob SHA-1 | `502` to every request of the fetch; nothing stored; no byte reached a client before the hook ran |
 | The cache entry already holds another digest for the path (a duplicate fetch on another replica committed first) | the committed artifact is served to everyone; the leader's own client is aborted; the event `proxy.upstream_digest_changed` |
 
+**Other bytes under a file's name.** Kit check 28 serves each format's planned files with one byte changed and wants every fill refused by
+one of these checks, with nothing stored ([Q-ARCH-1390](../spec/architecture.md#q-arch-1390--check-28-serves-each-planned-file-with-other-bytes-of-its-size-and-wants-them-refused),
+which names the check per format). Two documented gaps store them, and the kit fails once either is closed: a NuGet v3 package
+([H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest)) and a Go module without
+`checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set), shown on
+its `.mod`: a changed byte of its zip breaks the zip's own CRC).
+
 **The leader's own client.** The request that fetches may receive the body while it arrives, but only when the upstream announced its length,
 the body is longer than 64 KiB and the format inspects nothing; the last 64 KiB are withheld until the digest check has passed and the entry has
 committed, and a failure after the status line aborts the connection, so no client completes an unverified download

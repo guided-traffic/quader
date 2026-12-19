@@ -302,6 +302,11 @@ func conformance(f *Format) formattest.Fixture {
 			"v3/registration-semver2/acme.widgets/2.0.0.json", "v3/flatcontainer/acme.widgets/2.0.0/acme.widgets.nuspec",
 			"v2/package/acme.widgets/2.0.0",
 		},
+		// Check 28 (R-REPO-041): the fixture's upstream is a v3 feed, whose package a remote checks by its declared identity alone, so a
+		// package of other bytes with the same identity is stored.
+		Unchecked: map[string]string{
+			"acme.widgets/2.0.0/acme.widgets.2.0.0.nupkg": "a v3 feed announces no digest of a package; the remote checks its id and version alone (H-35)",
+		},
 		Catalogue: catalogueFixture(),
 		Merge:     mergeFixture(),
 		Discovery: discoveryFixture(),

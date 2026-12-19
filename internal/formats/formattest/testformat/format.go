@@ -288,6 +288,9 @@ const (
 	// AdmitsRequireUnannounced drops ChecksumRequireUnsupported though the gate announces no digest: a remote with integrity.checksumPolicy
 	// require refuses every tarball before a byte of it is fetched. Check 28 (R-REPO-041).
 	AdmitsRequireUnannounced Defect = "admits-require-unannounced"
+	// FillTakesOtherBytes drops the remote's fill check: a tarball or signature file the upstream changed under its name is stored.
+	// Check 28 (R-REPO-041).
+	FillTakesOtherBytes Defect = "fill-takes-other-bytes"
 	// FileProbeTakesTheVersion lets the HEAD of a remote's tarball, declared a probe of one file (it implies ProbesAFile), hand the host
 	// the version's signature file beside the tarball: a request of one file downloads the whole version. Check 28 (R-REPO-065, ADR-552).
 	FileProbeTakesTheVersion Defect = "file-probe-takes-the-version"
