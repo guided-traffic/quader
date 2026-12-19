@@ -361,8 +361,8 @@ Priority: **P2** · Covers: PKG-COMPOSER-005
 Status: **Built** (COMPOSER-2: [upload.go](../../../internal/formats/composer/upload.go),
 [hooks.go](../../../internal/formats/composer/hooks.go), the table `composer_versions` (migration 00312) and its data port
 [store.go](../../../internal/formatdata/composer/store.go); integration `composerlocal`; COMPOSER-4: the `405` of an upload to a remote;
-COMPOSER-8: the upload through a virtual repository, R-COMPOSER-020, integration `composervirtual`). The screen's dialog with its version
-field is COMPOSER-9's (R-COMPOSER-025).
+COMPOSER-8: the upload through a virtual repository, R-COMPOSER-020, integration `composervirtual`; COMPOSER-9: the screen's dialog with
+its version field, R-COMPOSER-025).
 
 Composer has no publish command (the catalogue). A version gets into a local repository by its archive (Q-COMPOSER-11):
 
@@ -914,45 +914,66 @@ Acceptance criteria: R-COMPOSER-029's e2e set.
 ### R-COMPOSER-024 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-COMPOSER-003
 
-Status: **Not built** (package COMPOSER-9).
+Status: **Built** (COMPOSER-9: the client `composer` and its templates, [setup.go](../../../internal/formats/composer/setup.go), the
+fact `keepsPackagist` (Q-COMPOSER-51), the guide [guide.go](../../../internal/formats/composer/guide.go) with
+[guide/](../../../internal/formats/composer/guide/), the captions of [clients.ts](../../../web/src/app/features/setup/clients.ts);
+unit `TestR_COMPOSER_024_*` of [setup_test.go](../../../internal/formats/composer/setup_test.go), the kit's check of the setup, renders
+`setup-composer-*` and `guides-class-composer`).
 
 The client setup (R-API-030) gives each class its snippets (Q-COMPOSER-29); the token is typed into Composer's own hidden prompt or
-read from the environment, never written into a command, a URL or a file the snippet writes:
+read from the environment or standard input, never written into a command, a URL or a file the snippet writes:
 
 | Class | Configure (in the project) | Credential | Install | Upload |
 |---|---|---|---|---|
-| Virtual or remote | `composer repo add quader composer <repo>` and `composer repo disable packagist.org` | the first `composer install` asks: any user name, the token as password, stored in the global `auth.json` when Composer offers it; in CI `COMPOSER_AUTH='{"bearer": {"<host>": "'"$QUADER_TOKEN"'"}}'` | `composer require <name>`, `composer install` | `curl --fail-with-body -H "Authorization: Bearer $QUADER_TOKEN" --upload-file <file>.zip <repo>/<name>/<version>.zip` (a virtual with a deploy target) |
-| Local | `composer repo add quader-local composer <repo>` (Packagist stays) | the same | `composer require <name>` | the same `curl` to the local |
+| Local | `composer repo add <name> composer <repo>` (Packagist stays) | the first `composer install` asks: any user name, the token as password, stored in the global `auth.json` when Composer offers it; in CI `COMPOSER_AUTH='{"bearer": {"<host>": "'"$QUADER_TOKEN"'"}}'` | `composer require <name>` | `composer archive --format=zip --file=<file>`, then `curl --fail-with-body --config - -T <file>.zip <repo><name>/<version>.zip` with `user = "quader:${QUADER_TOKEN}"` on standard input (Q-COMPOSER-53) |
+| Remote | the same and `composer repo disable packagist.org`; a remote of another upstream than Packagist keeps Packagist (Q-COMPOSER-51) | the same | `composer require <name>` | none: a remote takes no upload |
+| Virtual | the same and `composer repo disable packagist.org` | the same | `composer require <name>` | the same `curl`, to the deploy target (R-COMPOSER-020) |
 
-- **The repository's name** in `composer.json` is the key with every character but letters, digits, `-` and `_` written `-` *(example:
-  `quader` stands for it above)*.
-- **A public repository** gets the configure lines without the credential lines; an upload still needs the token.
+- **The repository's name** in `composer.json` is the key with every character but letters, digits, `-` and `_` written `-`, and
+  `quader-` before a key that starts with a digit (`registryname` of [setup.go](../../../internal/formats/setup.go), as Cargo's registry):
+  the key `composer.all` is `composer-all`.
+- **A public repository** gets the configure lines without the credential's caption; an upload still needs the token.
 - **Left out of the plain path**, each with its reason in the guide: `composer config http-basic.<host> <user> <token>` and `bearer.<host>`
   (the token in the shell's history and the process list), credentials in the repository URL (Composer would write them into
   `composer.lock`), `secure-http: false` (the credential in plain text), Packagist kept beside a virtual repository over it (Composer would
   ask both and take a name from the first that has it).
 - **CI**: the guide's GitLab CI and GitHub Actions lines set `COMPOSER_AUTH` from the CI's secret; the upload's line builds the archive
-  with `composer archive --format=zip` and names the version from the tag.
+  with `composer archive --format=zip` and names the version from the tag (`$CI_COMMIT_TAG`, `$GITHUB_REF_NAME`).
 - The guide (R-UI-049) explains the plain path once: one repository over the virtual repository, Packagist disabled, the organization's
   packages uploaded by CI from their tags.
+
+```mermaid
+flowchart LR
+  s["Set up client"] -->|"composer repo add"| j["composer.json"]
+  j -->|"composer install"| q["Quader<br/>401"]
+  q -->|"Composer's prompt<br/>or COMPOSER_AUTH"| a["auth.json"]
+  a --> q
+  t["tag v1.3.0"] -->|"composer archive<br/>curl --config -"| q
+```
 
 Acceptance criteria:
 
 - Unit (`composer`, `TestR_COMPOSER_024_…`): every snippet for the three classes and a public repository; no snippet holds the token in a
-  URL, an argument or a written file; the repository name of the key `composer.all`.
+  URL, an argument or a written file; the repository name of the key `composer.all`; a remote of Drupal keeps Packagist.
 - Web unit and the renders `setup-composer-*` (R-COMPOSER-025).
 
 ### R-COMPOSER-025 · The screens of a Composer repository
 Priority: **P2** · Covers: PKG-COMPOSER-001
 
-Status: **Partly built** (COMPOSER-7: the view data, [view.go](../../../internal/formats/composer/view.go), the README read from the stored
+Status: **Built** (COMPOSER-9: the creation flows of the three classes over the format's presets, the upload dialog
+[composer-upload-dialog.ts](../../../web/src/app/features/repositories/content/composer-upload-dialog.ts) with the archive's
+`composer.json` read in the browser, [composer-archive.ts](../../../web/src/app/api/composer-archive.ts) (Q-COMPOSER-52), the abandoned
+package's banner and its acts in Composer's word, [package-version.ts](../../../web/src/app/features/packages/package-version.ts) and
+[deprecation-dialog.ts](../../../web/src/app/features/packages/deprecation-dialog.ts); web unit `composer-archive.spec.ts`,
+`composer-upload-dialog.spec.ts`, the Composer cases of `package-version.spec.ts` and `deprecation-dialog.spec.ts`; renders
+`new-composer-local`, `repository-composer-upload`, `package-version-composer-abandoned`; no render shows a dev version, which a local
+never holds and the renders' remote never fetches. COMPOSER-7: the view data, [view.go](../../../internal/formats/composer/view.go), the README read from the stored
 archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go), `ViewReadme` of
 [facts.go](../../../internal/formatdata/composer/facts.go), Q-COMPOSER-45), the search by description and keyword from the version's
 attributes, and a version's page with **Package**, the dependencies, **Provides and replaces**, **Conflicts** and **Suggests**,
 [composer-facts.ts](../../../web/src/app/views/packages/composer-facts.ts); unit `TestR_COMPOSER_025_AVersionIsDescribedByItsEntryAndItsArchivesReadme`,
 `TestR_COMPOSER_025_TheReadmeIsReadBesideComposerJSON`, web unit `composer-facts.spec.ts`, integration `composerlocal`, renders
-`package-version-composer`, `package-version-composer-details`, `package-composer-versions`; the creation flows, the upload and the other
-renders with COMPOSER-9).
+`package-version-composer`, `package-version-composer-details`, `package-composer-versions`).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -960,8 +981,10 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   `https://repo.packagist.org/` in the field and **Packagist** and **Drupal** as the one-click choices, **Authentication** at None and
   **Test connection** beside the URL with its stages (R-UI-288) and the hint of R-COMPOSER-018. Virtual: the key, **Members** and **Deploy
   target**. Periods, mirror, delivery rules, advisories' mode and notes stay in the details.
-- **The upload** on a local's or a virtual's page: the archive, and a **Version** field only when its `composer.json` names none
-  (R-COMPOSER-009).
+- **The upload** on a local's or a virtual's page: the archive, the package its `composer.json` names, and a **Version** field only when
+  its `composer.json` names none (R-COMPOSER-009, Q-COMPOSER-52).
+- **Abandoned** is Composer's word on the page: the banner **Abandoned.** with the package to use instead, the acts **Mark as abandoned**,
+  **Change abandonment** and **Undo abandonment**, a dialog that asks the package to use instead and no message (R-COMPOSER-012).
 - **A version's page** shows **Package** (name, version, type, released, published, license, PHP it needs, homepage and support links),
   **Dependencies** grouped as `require` and `require-dev`, each with its constraint, platform packages (`php`, `ext-…`) apart, linked to its
   page where the repository holds it, **Provides and replaces** and **Conflicts** where there are any, **Suggests**, the README first where
@@ -1892,6 +1915,55 @@ a package's document as a repository that does not have the package [I].
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-019.
 
+### Q-COMPOSER-51 · A remote of another upstream than Packagist keeps Packagist in the setup
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: a Drupal site requires `drupal/*` from packages.drupal.org/8 and everything else (Symfony, Guzzle) from Packagist [V-doc]; a
+remote of Drupal serves Drupal's packages alone. The setup reads the remote's URL (`SetupFacter`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `composer repo disable packagist.org` for a remote of Packagist and a virtual; a remote of another upstream keeps Packagist (chosen) | The Drupal remote's setup works as pasted; the plain path for everything through Quader stays the virtual | Composer asks Packagist directly for what the remote lacks |
+| (b) Every remote disables Packagist | One rule | A Drupal project's `composer install` fails on its first Symfony package |
+| (c) No remote disables Packagist | One rule | A remote of Packagist is passed by every name Composer finds first at Packagist |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-024.
+
+### Q-COMPOSER-52 · The upload dialog reads `composer.json` in the browser
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: the dialog asks **Version** only when the archive's `composer.json` names none (R-COMPOSER-025), and the address of an upload
+names the package and the version (R-COMPOSER-009). `composer archive` writes a zip of deflated entries through PHP's
+`ZipArchive` [I]; browsers decompress deflate with `DecompressionStream` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The dialog reads the zip's central directory and `composer.json` (at most 1 MiB, at the root or in the one top folder) in the browser (chosen) | The package is named before the upload, the field appears only when needed, the address is the archive's own | A reader in the web client beside the server's |
+| (b) A first request that only reads the archive on the server | One reader | The archive sent twice, or a stored draft |
+| (c) Always ask the version | No reader | A field a plain user fills with what the archive already says |
+
+An archive the browser cannot read goes to `package.zip`; the server's `422 content_refused` names the archive's own path, which the
+dialog follows once (R-COMPOSER-009). **Choice:** (a). **Applied in the spec:** R-COMPOSER-025, H-4284.
+
+### Q-COMPOSER-53 · The upload's `curl` reads the token from standard input
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-9) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-COMPOSER-024 keeps the token out of every argument; `curl -H "Authorization: Bearer $QUADER_TOKEN"` puts it into curl's argument
+list, which the process list shows [V-doc]. `curl --config -` reads options from standard input [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `curl --config -` with `user = "quader:${QUADER_TOKEN}"` from a here-document (chosen) | The token in no argument; Basic with any user is R-COMPOSER-007's | Three lines instead of one |
+| (b) `-H "Authorization: Bearer $QUADER_TOKEN"` | One line | The token in the process list |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-024.
+
 ## What this does not cover
 
 ### H-4210 · A remote's archive from a version-control host is checked against nothing its publisher stated
@@ -1988,3 +2060,10 @@ Component: the version's page (R-COMPOSER-025, Q-COMPOSER-45). Subject: archives
 and every view of a version's page, which reads the archive from the object store once for its facts and once for its README. **Live** for
 such archives: the page shows no README while the archive holds one. What makes the cost real: a page viewed often, of a large archive;
 Packagist's archives are mostly well below 1 MiB [I].
+
+### H-4284 · An archive the screen cannot read and whose `composer.json` names no version cannot be uploaded on the screen
+
+Component: the upload dialog (R-COMPOSER-025, Q-COMPOSER-52). Subject: a zip the browser's reader does not read (ZIP64, an entry
+compressed otherwise than stored or deflate) whose `composer.json` names no version. **Dormant**: `composer archive` writes neither. The
+dialog asks no version for an archive it cannot read, and the server refuses an upload whose version it cannot tell; `curl` with the
+version in the address uploads it.

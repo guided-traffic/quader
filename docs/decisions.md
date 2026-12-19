@@ -17712,10 +17712,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-49 questions on [spec/formats/composer.md](spec/formats/composer.md).
+52 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 49 questions</summary>
+<summary>Q-COMPOSER: 52 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17768,6 +17768,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-48](spec/formats/composer.md#q-composer-48--a-remote-members-archive-through-a-virtual-is-served-only-where-the-virtuals-document-names-it) | A remote member's archive through a virtual is served only where the virtual's document names it | Decided by the development agent on 2026-12-19 (package COMPOSER-8) | (a) Read the virtual's document for the caller first; an archive it does not name is `404` | — |
 | [Q-COMPOSER-49](spec/formats/composer.md#q-composer-49--a-virtuals-filter-lists-are-the-union-of-its-remote-members-lists-a-member-that-cannot-answer-is-left-out) | A virtual's filter lists are the union of its remote members' lists; a member that cannot answer is left out | Decided by the development agent on 2026-12-19 (package COMPOSER-8) | (a) The union of the lists each remote member stored from its upstream, each list as the first member names it; a member whose root document cannot be read left out | — |
 | [Q-COMPOSER-50](spec/formats/composer.md#q-composer-50--a-virtuals-document-of-which-the-caller-reads-no-entry-answers-404) | A virtual's document of which the caller reads no entry answers `404` | Decided by the development agent on 2026-12-19 (package COMPOSER-8) | (a) `404` when no entry is left for the caller | — |
+| [Q-COMPOSER-51](spec/formats/composer.md#q-composer-51--a-remote-of-another-upstream-than-packagist-keeps-packagist-in-the-setup) | A remote of another upstream than Packagist keeps Packagist in the setup | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) `composer repo disable packagist.org` for a remote of Packagist and a virtual; a remote of another upstream keeps Packagist | — |
+| [Q-COMPOSER-52](spec/formats/composer.md#q-composer-52--the-upload-dialog-reads-composerjson-in-the-browser) | The upload dialog reads `composer.json` in the browser | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) The dialog reads the zip's central directory and `composer.json` (at most 1 MiB, at the root or in the one top folder) in the browser | — |
+| [Q-COMPOSER-53](spec/formats/composer.md#q-composer-53--the-uploads-curl-reads-the-token-from-standard-input) | The upload's `curl` reads the token from standard input | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) `curl --config -` with `user = "quader:${QUADER_TOKEN}"` from a here-document | — |
 
 </details>
 

@@ -1,0 +1,59 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/php":
+  - /url: /ui/projects/platform/repositories/php
+- text: Composer Virtual
+- textbox "Client address": https://localhost:<port>/api/composer/platform/php/
+- button "Copy client address"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: Adds this repository to your project's
+    - code: composer.json
+    - text: . If Composer asks for a password, type the token; any user name does.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ composer repo add php composer https://localhost:<port>/api/composer/platform/php/ $ composer repo disable packagist.org
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ composer require acme/billing
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Zips the project as Composer does and uploads it as the version, with the token from standard input.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ composer archive --format=zip --file=acme-billing-1.3.0 $ curl --fail-with-body --config - -T acme-billing-1.3.0.zip https://localhost:<port>/api/composer/platform/php/acme/billing/1.3.0.zip <<EOF user = \"quader:${QUADER_TOKEN}\" EOF"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Add the repository to composer.json" [level=3]:
+    - button "Add the repository to composer.json"
+  - heading "Where Composer keeps the token" [level=3]:
+    - button "Where Composer keeps the token"
+  - heading "Require packages" [level=3]:
+    - button "Require packages"
+  - heading "Upload a version" [level=3]:
+    - button "Upload a version"
+  - heading "Abandon and delete" [level=3]:
+    - button "Abandon and delete"
+  - heading "Security advisories" [level=3]:
+    - button "Security advisories"
+  - heading "composer.lock" [level=3]:
+    - button "composer.lock"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

@@ -187,6 +187,11 @@ export interface DocPages {
     | 'create-a-repository'
     | 'upload-from-the-page';
   'formats/cargo': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
+  'formats/composer':
+    | 'a-versions-page'
+    | 'configure-the-client'
+    | 'create-a-repository'
+    | 'upload-a-version';
   'formats/apk-packages':
     | 'a-versions-page'
     | 'configure-the-client'

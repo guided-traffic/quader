@@ -49,6 +49,7 @@ sections:
       - { id: go-modules, kind: format }
       - { id: maven, kind: format }
       - { id: cargo, kind: format }
+      - { id: composer, kind: format }
       - { id: apk-packages, kind: format }
       - { id: rpm, kind: format }
       - { id: conda, kind: format }
