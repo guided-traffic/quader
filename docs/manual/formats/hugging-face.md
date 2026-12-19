@@ -120,7 +120,7 @@ A model's page lists its commits newest first by their date (**Committed**), nam
 | main, v1.0 | the branch `main` and the tag `v1.0` resolve to it now |
 | formerly main | the repository stored it through `main`, which names another commit now |
 | Upload files, and the date | a commit of a local repository no branch or tag names any more: its summary and its date |
-| Commit from and the date, "Commit from today 10:15" on the day | a client fetched it by its hash; the date is the Hub's |
+| Commit from and the date, or "today 10:15" | a client fetched it by its hash; the date is the Hub's |
 
 The hash of a commit is a detail: the commit's **Details** tab shows it with a copy button.
 
