@@ -182,11 +182,17 @@ func counted(t *testing.T, m *observability.Metrics, name string, want map[strin
 }
 
 // TestR_COMPOSER_015_ADocumentWithoutAnEntryQuaderReadsIsNone: a document none of whose entries Quader reads is no document (502), and
-// one that lists nothing is an empty list. Unit, microseconds.
+// one that lists nothing is an empty list, as is one whose entries are read but offer no dist Quader serves (Q-COMPOSER-39, Drupal's
+// dev document). Unit, microseconds.
 func TestR_COMPOSER_015_ADocumentWithoutAnEntryQuaderReadsIsNone(t *testing.T) {
 	lim := New().limits()
 	if _, err := readDocument([]byte(`{"packages":{"kit/core":[{"name":"kit/core","version":"x y"}]}}`), kitPackage, false, lim); !isKind(err, errs.UpstreamFailed) {
 		t.Errorf("no entry read: %v, want 502", err)
+	}
+	sourceOnly := `{"packages":{"kit/core":[{"name":"kit/core","version":"dev-1.x","dist":null,` +
+		`"source":{"type":"git","url":"https://git.example.org/kit/core.git","reference":"5b9f9036"}}]}}`
+	if d, err := readDocument([]byte(sourceOnly), kitPackage, true, lim); err != nil || len(d.entries) != 0 || d.left[leftNoDist] != 1 {
+		t.Errorf("a source-only document: %v %v, want an empty list with one entry left out for no_dist", d, err)
 	}
 	for _, doc := range []string{`{"packages":{"kit/core":[]}}`, `{"packages":{}}`, `{"packages":[]}`} {
 		if d, err := readDocument([]byte(doc), kitPackage, false, lim); err != nil || len(d.entries) != 0 {

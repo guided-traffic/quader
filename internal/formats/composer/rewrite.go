@@ -140,8 +140,9 @@ type upstreamDocument struct {
 
 // readDocument reads an upstream's document of a package's tagged or dev versions (R-COMPOSER-015): a JSON object whose packages member
 // holds the list of the name, minified when its minified member says composer/2.0, as Composer reads it whatever the order of the two
-// members. A list of no entry the remote can read is no document (502); a document that names no list of the name lists none, as
-// Composer reads it. The document-level security-advisories is not read: Quader answers advisories itself (R-COMPOSER-021).
+// members. A list of which the remote reads no entry is no document (502); a document that names no list of the name lists none, as
+// Composer reads it, and so does one whose entries are read but none has a dist Quader can serve (Q-COMPOSER-39: Drupal's document
+// of the dev versions, whose branches are Git sources only). The document-level security-advisories is not read: Quader answers advisories itself (R-COMPOSER-021).
 func readDocument(doc []byte, name string, dev bool, lim untrusted.Limits) (*upstreamDocument, error) {
 	if err := untrusted.CheckJSON(doc, lim); err != nil {
 		return nil, notADocument(name, err)
@@ -180,9 +181,10 @@ func readDocument(doc []byte, name string, dev bool, lim untrusted.Limits) (*ups
 	if err != nil {
 		return nil, notADocument(name, err)
 	}
-	if n > 0 && len(out.entries) == 0 {
+	if n > 0 && len(out.entries) == 0 && out.left[leftNoDist]+out.left[leftDistType]+out.left[leftDistURL] < n {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-			"The upstream's document of "+name+" lists no version Quader can serve: none has a zip or tar dist at an http or https address.")
+			"The upstream's document of "+name+" lists no version Quader can read: no entry has the document's name, a version that "+
+				"normalizes and the document's stability.")
 	}
 	return out, nil
 }

@@ -587,7 +587,8 @@ streamed version by version, and caches the rendition (R-COMPOSER-005):
   itself, R-COMPOSER-021); the upstream's per-package `filter` is kept (R-COMPOSER-022).
 - **An entry Quader cannot read costs only its version**: an entry whose `name` is not the document's name, whose `version` does not
   normalize or whose stability is not its document's (a `dev` version in the tagged versions' document, Q-COMPOSER-36) is left out and
-  counted; a document of which no entry is read is no document (`502`), and a stored one stays. The counter
+  counted; a document of which no entry is read is no document (`502`), and a stored one stays. A document whose entries are read but
+  none has a `dist` Quader serves lists none (Q-COMPOSER-39). The counter
   `quader_composer_remote_entries_left_out_total{repo, reason}` counts each fill's left-out entries by reason: `name`, `version`,
   `stability`, `no_dist`, `dist_type`, `dist_url`.
 - **Held versions** (R-REPO-079): the entries of the versions the remote stored that the upstream's document no longer lists are appended
@@ -1597,6 +1598,23 @@ found nothing asks the lookup to find a package by the name its upstream shows.
 | (c) A guide of another format (`npm`) | No contract change | The screen sends the reader to npm's site |
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-018; [remote-curation.md](../remote-curation.md) R-CUR-029.
+
+### Q-COMPOSER-39 · A document whose entries offer no dist Quader serves lists none
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-READ) — selected from the options below; it stands until the
+owner objects.
+
+Context: Drupal's document of a project's dev versions lists its branches as Git sources with `"dist": null` (`drupal/token~dev.json`,
+one entry `dev-1.x` [V-live]); a document of which no version was served answered `502`, so every lookup on the preset Drupal answered
+`502 upstream_error` and a client whose `minimum-stability` is `dev` failed the install.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A document whose entries are read but none has a `dist` Quader serves lists none, its entries counted as left out; a document none of whose entries is read stays a `502` (chosen) | The same answer as for one such version (H-4211): Composer reports the version as not found; the lookup finds the tagged versions | A package with source-only versions looks empty rather than broken |
+| (b) The catalogue skips the dev document's `502` | The lookup works | A client's install still fails |
+| (c) Keep the `502` | — | Every Drupal project fails the lookup and a dev install |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-015.
 
 ## What this does not cover
 
