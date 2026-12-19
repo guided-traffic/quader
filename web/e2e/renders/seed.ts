@@ -288,15 +288,15 @@ export const repositories: readonly RepoSeed[] = [
   },
   // A remote of the Terraform Registry (formats/terraform.md R-TF-015): its setup writes the network mirror, not a host's address.
   { project: otherProject, key: 'terraform-registry', format: 'terraform', class: 'remote', description: 'Providers of the Terraform Registry, cached.' },
-  // A remote of a stub of the Hugging Face Hub on this machine (models.ts, formats/huggingface.md R-HF-014): its model's commits are what
-  // the seed fetched, and it starts no background download, since the stub answers only while the seed runs. Public, so the profile's
-  // Bastion lists the model's commits too (bastion-gui.ts).
+  // A remote of a stub of the Hugging Face Hub on this machine (models.ts, formats/huggingface.md R-HF-014): its model's and its dataset's
+  // commits are what the seed fetched, and it starts no background download, since the stub answers only while the seed runs. Public, so
+  // the profile's Bastion lists the model's commits too (bastion-gui.ts).
   {
     project: otherProject,
     key: model.key,
     format: 'huggingface',
     class: 'remote',
-    description: 'Models of the Hugging Face Hub, cached.',
+    description: 'Models and datasets of the Hugging Face Hub, cached.',
     url: hubUrl,
     downloadOnProbe: false,
     visibility: { artifacts: 'public', wiki: 'public' },
@@ -304,7 +304,7 @@ export const repositories: readonly RepoSeed[] = [
   // The models of the support team (models.ts seedLocalModel, formats/huggingface.md R-HF-020): one model of three commits written through
   // the format's routes, and the team's one address of it and the Hub's, the local one its deploy target (R-HF-035).
   { project: otherProject, key: localModel.key, format: 'huggingface', class: 'local', description: 'Models of the support team.' },
-  { project: otherProject, key: localModel.virtual, format: 'huggingface', class: 'virtual', members: [localModel.key, model.key], description: 'Models of the support team and the Hub in one place.' },
+  { project: otherProject, key: localModel.virtual, format: 'huggingface', class: 'virtual', members: [localModel.key, model.key], description: "The support team's models and the Hub's models and datasets in one place." },
   // The models of the platform team (formats/ollama.md R-OLL-018, ollama.ts): the profile binds no host to it, so its setup says how
   // one is bound (setup-ollama shows the snippets of a bound one too).
   { project: otherProject, key: ollamaRepos.local, format: 'ollama', class: 'local', description: 'Language models of the platform team.' },
