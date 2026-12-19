@@ -22,7 +22,8 @@ func DefaultDownloadFiles() []string {
 
 // settings are the members of the huggingface section of a repository document.
 type settings struct {
-	// DownloadFiles are the patterns of the files a probe of a model's information downloads ahead (R-HF-012).
+	// DownloadFiles are the patterns of the files a probe of a model's information downloads ahead (R-HF-012); a dataset's reads none
+	// (R-HF-044).
 	DownloadFiles []string
 }
 

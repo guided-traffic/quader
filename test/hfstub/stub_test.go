@@ -473,3 +473,124 @@ func TestR_HF_017_TheStubsBranchMovesAndItsControlAPI(t *testing.T) {
 		t.Errorf("after ResetAll the corpus is not back: %s", c.SHA)
 	}
 }
+
+// TestR_HF_051_TheStubsDatasets: each dataset's info names its ID and commit with the dataset's members, cardData beside a card and
+// none at the convert ref's commit; its tree, resolve and the redirects lead to bytes of the listing's digests; the Parquet files are the
+// bytes pyarrow made (PAR1 at both ends, their SHA-256 pinned); the refs name main and the convert ref, which every route reads as a
+// revision; a gated dataset answers its card to anyone and its data file as the Hub did on 2026-12-19; the model of the dataset's ID is
+// another repository; a moved branch keeps the convert ref.
+func TestR_HF_051_TheStubsDatasets(t *testing.T) {
+	h := start(t)
+	auth := []string{"Authorization", "Bearer " + DefaultToken}
+	for _, pkg := range datasetNames {
+		t.Run(pkg, func(t *testing.T) {
+			h := h.at(t)
+			id := strings.TrimPrefix(pkg, datasetPrefix)
+			info := h.get("/api/datasets/"+id, auth...)
+			var doc struct {
+				ID       string         `json:"id"`
+				SHA      string         `json:"sha"`
+				Pipeline *string        `json:"pipeline_tag"`
+				CardData map[string]any `json:"cardData"`
+				Siblings []sibling      `json:"siblings"`
+			}
+			if err := json.Unmarshal(info.body, &doc); info.status != http.StatusOK || err != nil || doc.ID != id || len(doc.SHA) != 40 ||
+				doc.Pipeline != nil || doc.CardData["license"] != "mit" {
+				t.Fatalf("dataset info: %d %s", info.status, info.body)
+			}
+			tree := h.get("/api/datasets/"+id+"/tree/"+doc.SHA+"?recursive=true&limit=1000", auth...)
+			var entries []treeEntry
+			if err := json.Unmarshal(tree.body, &entries); tree.status != http.StatusOK || err != nil {
+				t.Fatalf("tree: %d %s", tree.status, tree.body)
+			}
+			files := 0
+			for _, e := range entries {
+				if e.Type != "file" {
+					continue
+				}
+				files++
+				first, body := h.fetch(pkg, "main", e.Path, auth...)
+				if first.header.Get("X-Repo-Commit") != doc.SHA || body.status != http.StatusOK || int64(len(body.body)) != e.Size ||
+					e.LFS != nil && sha256Hex(body.body) != e.LFS.OID || e.LFS == nil && gitBlob(body.body) != e.OID {
+					t.Errorf("%s: %d %v, %d bytes not of the listing's digest", e.Path, first.status, first.header, len(body.body))
+				}
+				if loc := first.header.Get("Location"); e.LFS == nil && !strings.HasPrefix(loc, "/api/resolve-cache/datasets/"+id+"/"+doc.SHA+"/") ||
+					e.LFS != nil && first.header.Get("X-Xet-Refresh-Route") != h.run.URL+"/api/datasets/"+id+"/xet-read-token/"+doc.SHA {
+					t.Errorf("%s: the redirect of a dataset's file %v", e.Path, first.header)
+				}
+			}
+			if files != len(doc.Siblings) {
+				t.Errorf("%d files in the tree, %d siblings", files, len(doc.Siblings))
+			}
+		})
+	}
+
+	c, _ := h.stub.Commit(DatasetTickets, "main")
+	conv, err := h.stub.Commit(DatasetTickets, ConvertParquet)
+	if err != nil || conv.SHA == c.SHA || conv.file(cardFile) != nil {
+		t.Fatalf("the convert ref: %v, %s", err, conv.SHA)
+	}
+	for p, want := range map[string]string{
+		TicketsTrain: "4083f59a1bdb0c79fd0c2ba26c249c00b4865cbda26cf017d20f2b2e28835af1", TicketsTest: "5ae4b76af23f38efcc8b6b86a9e4d72ba44dd7ebbdda4d523a264e5c70c9bf05",
+	} {
+		f := c.file(p)
+		if f == nil || f.LFS == nil || f.LFS.SHA256 != want || !strings.HasPrefix(string(f.Body), "PAR1") || !strings.HasSuffix(string(f.Body), "PAR1") {
+			t.Errorf("%s is not the Parquet file pyarrow made: %+v", p, f)
+		}
+	}
+	if conv.file(ConvertTrain).LFS.SHA256 != c.file(TicketsTrain).LFS.SHA256 || conv.file(ConvertTest).Size != 777 || c.file(TicketsTrain).Size != 825 {
+		t.Error("the convert ref's files do not hold the rows of main")
+	}
+	var refs struct{ Branches, Tags, Converts []gitRef }
+	if a := h.get("/api/datasets/t/tickets/refs"); json.Unmarshal(a.body, &refs) != nil || len(refs.Branches) != 1 || refs.Branches[0].TargetCommit != c.SHA ||
+		len(refs.Converts) != 1 || refs.Converts[0] != (gitRef{Name: "parquet", Ref: ConvertParquet, TargetCommit: conv.SHA}) {
+		t.Errorf("refs: %s", a.body)
+	}
+	enc := url.PathEscape(ConvertParquet)
+	if a := h.get("/api/datasets/t/tickets/revision/" + enc); !strings.Contains(string(a.body), `"sha":"`+conv.SHA+`"`) ||
+		strings.Contains(string(a.body), "cardData") || strings.Contains(string(a.body), "description") {
+		t.Errorf("the convert ref's info: %d %s", a.status, a.body)
+	}
+	if a := h.get("/api/datasets/t/tickets/tree/" + enc + "/default?recursive=true"); !strings.Contains(string(a.body), `"path":"`+ConvertTrain+`"`) {
+		t.Errorf("the convert ref's tree: %d %s", a.status, a.body)
+	}
+	if _, body := h.fetch(DatasetTickets, enc, ConvertTrain); body.status != http.StatusOK || string(body.body) != string(c.file(TicketsTrain).Body) {
+		t.Errorf("the convert ref's file: %d", body.status)
+	}
+
+	gatedLogin := "Access to dataset t/gated-tickets is restricted. You must have access to it and be authenticated to access it. Please log in."
+	for _, tc := range []struct {
+		name, target string
+		hdr          []string
+		mode         Mode
+		status       int
+		message      string
+	}{
+		{"the gated card, anonymous", "/" + DatasetGated + "/resolve/main/README.md", nil, Mode{}, http.StatusTemporaryRedirect, ""},
+		{"the gated data file, anonymous", "/" + DatasetGated + "/resolve/main/" + TicketsTrain, nil, Mode{}, http.StatusUnauthorized, gatedLogin},
+		{"the gated data file, the account", "/" + DatasetGated + "/resolve/main/" + TicketsTrain, auth, Mode{}, http.StatusFound, ""},
+		{
+			"the gated data file, not accepted", "/" + DatasetGated + "/resolve/main/" + TicketsTrain, auth,
+			Mode{Unaccepted: []string{DatasetGated}},
+			http.StatusForbidden,
+			"Access to dataset t/gated-tickets is restricted and you are not in the authorized list. Visit https://huggingface.co/datasets/t/gated-tickets to ask for access.",
+		},
+		{"the model of the dataset's ID", "/" + ModelTickets + "/resolve/main/config.json", nil, Mode{}, http.StatusTemporaryRedirect, ""},
+		{"the dataset has no file of the model", "/" + DatasetTickets + "/resolve/main/config.json", nil, Mode{}, http.StatusNotFound, MsgEntryNotFound},
+	} {
+		h.stub.SetMode(tc.mode)
+		if a := h.do(http.MethodHead, tc.target, tc.hdr...); a.status != tc.status || a.header.Get("X-Error-Message") != tc.message {
+			t.Errorf("%s: %d %q", tc.name, a.status, a.header.Get("X-Error-Message"))
+		}
+	}
+	h.stub.SetMode(Mode{})
+	var model modelInfo
+	if a := h.get("/api/models/" + ModelTickets); json.Unmarshal(a.body, &model) != nil || model.ID != ModelTickets || model.SHA == c.SHA {
+		t.Errorf("the model of the dataset's ID: %s", a.body)
+	}
+
+	moved, err := h.stub.MoveBranch(DatasetTickets, "main")
+	if after, _ := h.stub.Commit(DatasetTickets, ConvertParquet); err != nil || moved == c.SHA || after.SHA != conv.SHA {
+		t.Errorf("a moved branch of the dataset: %s %v, the convert ref %s", moved, err, after.SHA)
+	}
+}

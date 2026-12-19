@@ -18,8 +18,9 @@ import (
 //	POST /-/stub/mode                replace them (a Mode as JSON; {} clears)
 //	GET  /-/stub/throttle            the rate-limit switch with the requests it counted and throttled
 //	POST /-/stub/throttle            replace it (a stubkit.Throttle as JSON; {} clears)
-//	POST /-/stub/branch              {"model":"t/tiny","branch":"main"}: the upstream pushes a commit; answers {"commit":"<sha>"}
-//	GET  /-/stub/models              the corpus: every model with its refs, commits and files (path, size, oid, lfs)
+//	POST /-/stub/branch              {"model":"t/tiny","branch":"main"}: the upstream pushes a commit; answers {"commit":"<sha>"}; a
+//	                                 dataset by its package name, datasets/t/tickets
+//	GET  /-/stub/models              the corpus: every model and dataset with its refs, commits and files (path, size, oid, lfs)
 const maxControlBody = 1 << 16
 
 func (s *Server) serveControl(w http.ResponseWriter, r *http.Request) {

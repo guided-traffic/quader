@@ -10,7 +10,8 @@ formats completion plan, built on 2026-12-14 by FC-11 to FC-20) adds the classes
 LFS batch or Xet, branches and tags, removal, and Xet downloads of files above 50 GB. Datasets (R-HF-040 to R-HF-051, Q-HF-137 to
 Q-HF-150, H-4300 to H-4305) were specified on 2026-12-19: the Hub's second repository type, served by the same repositories in every
 class, each requirement naming its package of [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md)
-(`HFDS-<n>`); HFDS-1 built a dataset's names, paths and routes the same day (R-HF-041, R-HF-042).
+(`HFDS-<n>`); HFDS-1 built a dataset's names, paths and routes the same day (R-HF-041, R-HF-042), HFDS-2 the remote's datasets
+without Xet and their probe (R-HF-043 in part, R-HF-044).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
 `huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
@@ -331,8 +332,8 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
   404 or 410 marks: for a model's info every held commit, for the info at a commit that commit. A person's screen of the model renews
   the model info and the refs (the refs a commit shows) and, on a commit's screen, the info at that commit, each stored past its period,
   in the background ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)).
-  A remote serves models and, from HFDS-2, datasets (R-HF-043, not built), whose pages a screen renews as a model's; `spaces/…` answers
-  404 (R-HF-008), so no Space is a package of it.
+  A remote serves models and datasets (R-HF-043), whose pages a screen renews as a model's; `spaces/…` answers 404 (R-HF-008), so no
+  Space is a package of it.
 - **Refs** pass through with the metadata period; their `targetCommit` values are not rewritten. llama.cpp resolves `main` by them; the
   commit it then names reads by the rule above.
 - **Delivery rules** (R-CUR-003) decide per model and per commit: a refused model answers 403 `not_allowed_in_repository` on every route,
@@ -1736,10 +1737,12 @@ With 25 formats nothing changes for another format: the cases stay in the format
 ### R-HF-040 · Datasets: the format's second repository type
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005, PKG-HF-012
 
-Status: **Partly built** (HFDS-1): the package `datasets/{id}` beside the model in every class, the twins of the probes and of the
-Bastion's reads with a body in the descriptor ([format.go](../../../internal/formats/huggingface/format.go)); unit
-`TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs`, `TestR_REPO_065_EveryFormatDeclaresItsProbes`, kit check 19. Not built yet: the
-client `datasets` (HFDS-6) and the classes' halves (HFDS-2 to HFDS-4). Specified on 2026-12-19 with
+Status: **Partly built** (HFDS-1, HFDS-2): the package `datasets/{id}` beside the model in every class, the twins of the probes and of
+the Bastion's reads with a body in the descriptor ([format.go](../../../internal/formats/huggingface/format.go)); unit
+`TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs`, `TestR_REPO_065_EveryFormatDeclaresItsProbes`, kit check 19; the remote's half
+(R-HF-043), a model and a dataset of one ID two packages through one remote (integration
+`TestR_HF_043_ARemoteServesTheHubsDatasets`). Not built yet: the client `datasets` (HFDS-6), the local's and the virtual's halves
+(HFDS-3, HFDS-4). Specified on 2026-12-19 with
 [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md); R-HF-040 to R-HF-051 say what is a dataset's own,
 and every requirement above holds for a dataset, with "dataset" for "model", where these do not say otherwise.
 
@@ -1854,7 +1857,16 @@ write twin on a remote answers 405, `create_pr=1` 400, `api/datasets` and `info`
 ### R-HF-043 · A remote of the Hub's datasets
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-012, PKG-HF-013
 
-Status: **Not built** (package HFDS-2).
+Status: **Partly built** (HFDS-2): the remote reads a dataset with the model's handlers and their kind (HFDS-1), and the test upstream's
+datasets of R-HF-051 show it; integration `TestR_HF_043_RecordedDatasetSequencesReplay` replays the recorded sequences of `hf download`,
+`load_dataset` and `HfFileSystem` (by `main`, again from the cache, streaming by ranges, by `refs/convert/parquet`) with each answer's
+status, `X-Repo-Commit`, error code and range, and `TestR_HF_043_ARemoteServesTheHubsDatasets` the refs' `converts` filtered by a delivery
+rule, the gated dataset read with the remote's account and refused with 403 `GatedRepo` naming the dataset without, a model and a dataset
+of one ID. Not built yet: the Xet reads of a dataset's file above the threshold (HFDS-3, with the Xet read twins,
+[Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); until then a remote names no Xet signal for a
+dataset's file and serves it over HTTP, which `huggingface_hub` refuses above 50,000,000,000 bytes, as
+[H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through) says of a
+remote that passes files through.
 
 A remote reads a dataset as it reads a model, from its upstream's `api/datasets/{id}/…` and `datasets/{id}/resolve/{commit}/{path}`
 [V-live], with R-HF-004's resolution, periods, held commits, R-REPO-079's mark and the cleanup protection; R-HF-005's one listing per commit;
@@ -1894,8 +1906,9 @@ refused with 403 `GatedRepo` without; the refs' `converts` without a convert who
 ### R-HF-044 · What a probe of a dataset downloads
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007
 
-Status: **Not built** (package HFDS-2). HFDS-1 declared the twins of the probes in the descriptor; until HFDS-2 a probe of a dataset's
-info downloads what `huggingface.downloadFiles` names, as a model's does.
+Status: **Built** (HFDS-2): `commitProbe` of [handlers.go](../../../internal/formats/huggingface/handlers.go) hands over a dataset
+commit's card alone, and nothing for a commit without one; unit `TestR_REPO_065_WhatAProbeOfHuggingFaceIs` with the twins, integration
+`TestR_HF_043_ARemoteServesTheHubsDatasets` (its subtest R-HF-044).
 
 The twins of R-HF-012's probes ([R-REPO-065](../repositories-and-proxy.md#r-repo-065--a-probe-starts-the-background-download-of-its-version),
 [Q-HF-141](#q-hf-141--a-probe-of-a-datasets-info-downloads-its-card-alone)):
@@ -2047,7 +2060,9 @@ Acceptance criteria: kit check 8 (templates and guide); `TestR_API_053_EveryForm
 ### R-HF-051 · The tests of datasets
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package HFDS-7; each package's tier with it).
+Status: **Partly built** (HFDS-2): the test upstream's datasets (unit `TestR_HF_051_TheStubsDatasets` of
+[test/hfstub](../../../test/hfstub/stub_test.go)) and the cases of `huggingfaceremote` (R-HF-043, R-HF-044). Not built yet: each later
+package's tier with it, the e2e case (HFDS-7).
 
 Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seconds estimated [I] until the packages measure them in
 [test-cost.md](../../developer/test-cost.md):
@@ -2056,8 +2071,8 @@ Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seco
 |---|---|---|---|
 | Unit (`internal/formats/huggingface`, `internal/formatdata/huggingface`) | names and paths, the twins, the upstream's URLs, the probes, the card's facts, the catalogue's texts and search, `create_repo` by type, the bindings | fixtures of bytes | under 0.5 more for the packages |
 | Kit | the twins' examples, the class local over a dataset | fixtures | under 0.1 |
-| Test upstream `test/hfstub` | the dataset `t/tickets` (a card with the three facts; two Parquet files of about 800 bytes on `main`; the convert ref `refs/convert/parquet` with `default/train/0000.parquet`), the gated dataset `t/gated-tickets` | generated in code; the Parquet bytes a constant of under 2 KB, made once with pyarrow 26.0.1 | — |
-| Integration `huggingfaceremote` | R-HF-040, R-HF-043, R-HF-044, R-HF-047; the recorded sequences of `hf download`, `load_dataset` and `HfFileSystem` replayed as transformers' are ([sequences_test.go](../../../test/integration/huggingfaceremote/sequences_test.go)) | the test upstream's datasets | about 3 more |
+| Test upstream `test/hfstub` | the dataset `t/tickets` (a card with the three facts; two Parquet files of 825 and 777 bytes on `main`; the convert ref `refs/convert/parquet` with `default/train/0000.parquet` and `default/test/0000.parquet`, as the recorded run's), the gated dataset `t/gated-tickets`, the model `t/tickets` of the dataset's ID | generated in code; the Parquet bytes a constant of under 2 KB, made once with pyarrow 26.0.1 | 0.04 |
+| Integration `huggingfaceremote` | R-HF-040, R-HF-043, R-HF-044, R-HF-047; the recorded sequences of `hf download`, `load_dataset` and `HfFileSystem` replayed as transformers' are ([sequences_test.go](../../../test/integration/huggingfaceremote/sequences_test.go)) | the test upstream's datasets | 5.4 to 7.5 more (HFDS-2, measured) |
 | Integration `huggingfacelocal` | R-HF-045 | a text file and a binary file of 1 KiB | about 3 more |
 | Integration `huggingfacevirtual` | R-HF-046 | the same | about 1.5 more |
 | e2e set `huggingface` | one case: `hf download --repo-type dataset t/tickets` through the private remote, again from the client's cache, and with `--revision refs/convert/parquet`; `HfFileSystem` reads a Parquet file's first four bytes (`PAR1`) by a range; `hf upload --repo-type dataset` of one file into the local repository and its `hf download` through the virtual | the test upstream's dataset; one file of 1 KiB | about 10 more for the set |
@@ -4033,7 +4048,7 @@ Stage: the setup (R-HF-050) and `datasets` 5.2.0 ([Q-HF-143](#q-hf-143--the-data
 job that calls `load_dataset` with no revision or with `main`, and no `data_dir` or `data_files`. `datasets` asks
 `https://datasets-server.<the host of HF_ENDPOINT>/<its path>/info?dataset=<id>` with the reader's token, the Quader token in the Hub's
 spelling, and waits up to 100 s for an answer; no variable turns the request off [V-doc, V-run]. Where the name resolves to nothing, the
-request fails at once and the load goes on from the repository's files. Live once HFDS-2 lands. What makes it real: a name
+request fails at once and the load goes on from the repository's files. Live since HFDS-2 (2026-12-19). What makes it real: a name
 `datasets-server.<host>` that resolves to a host other than Quader, a wildcard record of the domain among them: that host's operator
 receives the token, and a host that takes the connection and stays silent holds every load for 100 s. A revision other than `main` skips
 the request; the guide says both.
@@ -4050,14 +4065,14 @@ could use it against Quader. The guide says that both commands ask the Hub.
 
 Stage: R-HF-043. `load_dataset` reads a card's `data_files` entry that is an absolute URL through that URL's own file system [V-doc], so
 the bytes neither pass Quader nor are kept by a remote, as the catalog says of PKG-HF-012 ("only data stored on the Hub itself is"
-cached). Live once HFDS-2 lands. What makes it real: a dataset that points at a file on GitHub, in a bucket or on a university's server,
+cached). Live since HFDS-2 (2026-12-19). What makes it real: a dataset that points at a file on GitHub, in a bucket or on a university's server,
 read from a network that reaches only Quader.
 
 ### H-4303 · A dataset's legacy one-segment name is a package of its own
 
 Stage: R-HF-041, R-HF-043. The Hub answers `api/datasets/imdb` with a 307 to `/api/datasets/stanfordnlp/imdb` [V-live]; the remote
 follows the redirect (R-REPO-039) and stores the answer under the name the client asked [I], so `datasets/imdb` and
-`datasets/stanfordnlp/imdb` hold the same commits twice, and a rule or a claim of one does not see the other. Live once HFDS-2 lands. What
+`datasets/stanfordnlp/imdb` hold the same commits twice, and a rule or a claim of one does not see the other. Live since HFDS-2 (2026-12-19). What
 makes it real: scripts that load `imdb`, `squad` or `glue` by their old names. A model's one-segment name (`gpt2`) has the same shape, not
 verified (R-HF-002).
 
@@ -4073,5 +4088,5 @@ collections of many configurations.
 Stage: R-HF-041, R-HF-005, R-HF-016. A remote fetches a commit's listing whole before it serves the commit's first file
 ([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page)) and refuses a listing above 100,000 entries or
 1,000 upstream pages with 502. Datasets of many single files (images, audio clips) pass it, models seldom [I]; the Hub's own limits on the
-number of files were not read for this page [NV]. Live once HFDS-2 lands. What makes it real: an image dataset kept on the Hub as one file
+number of files were not read for this page [NV]. Live since HFDS-2 (2026-12-19). What makes it real: an image dataset kept on the Hub as one file
 per image rather than in Parquet files or archives.

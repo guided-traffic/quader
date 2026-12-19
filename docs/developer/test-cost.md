@@ -2876,3 +2876,20 @@ The twins doubled the routes a `Match` searches, and `Routes` built them on ever
 benchmark not committed]. `New` now builds the routes once, and `Match` takes 1.5 µs; the kit runs on `New`. No integration test was
 added: the three Hugging Face areas and `bastion` ran unchanged and green (37 s, 15 s, 4 s and 267 s [V]). With 25 formats the cost stays
 the format's own: the twins are routes of one format, and no other format's leg runs them.
+
+## 59. What a Hugging Face remote's datasets add (HFDS-2, 2026-12-19)
+
+The test upstream's two datasets and a model of the dataset's ID, the probe of a dataset's info, and the cases of `huggingfaceremote`.
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_REPO_065_WhatAProbeOfHuggingFaceIs` with the dataset's twins: the info, a revision and a `HEAD` of a commit hand over the card alone, whatever `downloadFiles` says; a `HEAD` of a data file the file and the card; a commit without a card nothing | 0.01 s [V] | the fixture's dataset of three files | the job `unit tests`: nothing measurable |
+| Unit, `test/hfstub` | `TestR_HF_051_TheStubsDatasets`: the info's members, the tree, every file with its commit, digest and redirect, the convert ref by its encoded revision, the refs' `converts`, the gated dataset's answers, a model of the same ID | 0.04 s; the package 0.42 to 0.45 s (three runs) [V] | two Parquet files of 825 and 777 bytes, the convert's two, cards of a few hundred bytes | the job `unit tests`: well under a second [I] |
+| Integration, `huggingfaceremote` | `TestR_HF_043_RecordedDatasetSequencesReplay` (six replays of `hf download`, `load_dataset` and `HfFileSystem`: by `main`, again from the cache, streaming by ranges, by `refs/convert/parquet`), `TestR_HF_043_ARemoteServesTheHubsDatasets` (a model and a dataset of one ID, the refs' filter, the gated dataset, the probe) | 2.1 and 3.3 s run alone, 2.6 and 4.9 s in the area's run of 47.1 s (28.3 s in the run before, without `-v`) [V]; of each, the stack's start about 0.8 s and, for the first test of a run, 1.5 s | the stub's datasets: files of 46 to 825 bytes | the shard of `huggingfaceremote`: 5.4 to 7.5 s |
+
+The Parquet bytes are a constant of the corpus, made once with pyarrow 26.0.1 in the e2e image's Python, so no test needs pyarrow. A
+change of `test/hfstub` starts the leg `e2e (huggingface)` on a push (`e2e-legs.sh`), as every change of the stub did before; its cases
+are unchanged, and the stub's two datasets add nothing it reads [I]. `huggingfacevirtual` (4.1 s) and the Bastion's model case (20.8 s)
+ran unchanged and green [V]. With 25 formats the cost stays the format's own: the cases are in the format's area, and no other format's
+leg runs them.

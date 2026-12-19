@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha1" //nolint:gosec // git's object names are SHA-1; the stub computes them as git does, not as a security function
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -13,7 +14,8 @@ import (
 	"time"
 )
 
-// The models of the corpus (formats/huggingface.md R-HF-017), each generated in code; MoveBranch adds a commit to any of them.
+// The models and datasets of the corpus (formats/huggingface.md R-HF-017, R-HF-051), each generated in code and named by its package
+// name: a model by its ID, a dataset by datasets/ and its ID, the path the Hub writes; MoveBranch adds a commit to any of them.
 const (
 	// ModelTiny is the safetensors model of four files a client downloads whole: config.json, model.safetensors (LFS),
 	// tokenizer.json and tokenizer_config.json, which transformers' AutoConfig and AutoTokenizer load; its tag TagTiny names its
@@ -32,6 +34,15 @@ const (
 	// ModelXet holds XetFile of XetSize bytes and XetSmallFile of XetSmallSize, both in LFS: above and below a Xet read threshold of
 	// 1 MiB (formats/huggingface.md R-HF-033, R-HF-034).
 	ModelXet = "t/xet"
+	// ModelTickets is a model of DatasetTickets' ID: a model and a dataset of one ID are two repositories of the Hub (R-HF-040).
+	ModelTickets = "t/tickets"
+
+	// DatasetTickets is the dataset of support tickets (R-HF-043): .gitattributes, README.md (a card with a licence, a task and a size)
+	// and TicketsTrain and TicketsTest, Parquet files in LFS; its convert ref ConvertParquet names a commit of the same rows below
+	// default/: .gitattributes, ConvertTrain and ConvertTest.
+	DatasetTickets = datasetPrefix + "t/tickets"
+	// DatasetGated is gated ("auto"): its info, tree, refs and card answer anyone, its data file TicketsTrain needs the account's token.
+	DatasetGated = datasetPrefix + "t/gated-tickets"
 
 	// TagTiny is the tag of ModelTiny's first commit; it stays when the branch moves.
 	TagTiny = "v1.0"
@@ -51,10 +62,27 @@ const (
 	XetSmallSize = 512 << 10
 	// DefaultBranch is the branch a request without a revision reads.
 	DefaultBranch = "main"
+	// ConvertParquet is the revision of a dataset's Parquet conversion, which the Hub's refs name among the converts (R-HF-043).
+	ConvertParquet = convertPrefix + "parquet"
+	// TicketsTrain and TicketsTest are the data files of DatasetTickets' main, of 825 and 777 bytes; ConvertTrain and ConvertTest hold
+	// the same bytes in its convert ref's commit.
+	TicketsTrain = "data/train-00000-of-00001.parquet"
+	TicketsTest  = "data/test-00000-of-00001.parquet"
+	ConvertTrain = "default/train/0000.parquet"
+	ConvertTest  = "default/test/0000.parquet"
 )
 
-// modelNames lists the corpus in the order /-/stub/models shows it.
-var modelNames = []string{ModelTiny, ModelGGUF, ModelLarge, ModelPaged, ModelGated, ModelPrivate, ModelXet}
+// datasetPrefix begins a dataset's package name and every path of it outside the API; convertPrefix a convert ref.
+const (
+	datasetPrefix = "datasets/"
+	convertPrefix = "refs/convert/"
+)
+
+// modelNames and datasetNames list the corpus in the order /-/stub/models shows it.
+var (
+	modelNames   = []string{ModelTiny, ModelGGUF, ModelLarge, ModelPaged, ModelGated, ModelPrivate, ModelXet, ModelTickets}
+	datasetNames = []string{DatasetTickets, DatasetGated}
+)
 
 // File is a file of a commit as the stub serves it. Body is shorter than Size only for LargeFile, whose answer is cut.
 type File struct {
@@ -117,19 +145,49 @@ func (c *Commit) dir(path string) *Dir {
 	return nil
 }
 
-// model is a repository of the corpus with its history. commits are oldest first; a branch or a tag names an index into them.
+// model is a repository of the corpus with its history, a model or a dataset. commits are oldest first; a branch, a tag or a convert
+// ref names an index into them.
 type model struct {
-	id       string
+	id       string // the Hub's ID, <org>/<name>
+	dataset  bool
 	objectID string // the Hub's _id: 24 hexadecimal characters
 	private  bool
 	gated    bool
 	library  string
 	tags     []string
-	created  time.Time
-	build    func(gen int) []fileSpec
-	commits  []*Commit
-	branches map[string]int
-	refTags  map[string]int
+	// cardData and description are what a dataset's info says of its card, at a commit that holds one.
+	cardData    map[string]any
+	description string
+	created     time.Time
+	build       func(gen int) []fileSpec
+	commits     []*Commit
+	branches    map[string]int
+	refTags     map[string]int
+	converts    map[string]int // a dataset's convert refs by name: parquet is ConvertParquet
+}
+
+// pkg is the repository's package name: a model's ID, datasets/ and a dataset's ID.
+func (m *model) pkg() string {
+	if m.dataset {
+		return datasetPrefix + m.id
+	}
+	return m.id
+}
+
+// kind is the folder of the repository's type below api/ and api/resolve-cache/: models, datasets.
+func (m *model) kind() string {
+	if m.dataset {
+		return "datasets"
+	}
+	return "models"
+}
+
+// word names the repository's type in the Hub's messages.
+func (m *model) word() string {
+	if m.dataset {
+		return "dataset"
+	}
+	return "model"
 }
 
 // fileSpec is a file before its digests are computed; size is set only where the listing declares more than body.
@@ -143,6 +201,7 @@ type fileSpec struct {
 var corpusEpoch = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
 func defaultCorpus() map[string]*model {
+	tickets := strings.TrimPrefix(DatasetTickets, datasetPrefix)
 	defs := []*model{
 		{id: ModelTiny, library: "transformers", tags: []string{"transformers", "safetensors", "gpt2", "text-generation"}, build: tinyFiles},
 		{id: ModelGGUF, library: "gguf", tags: []string{"gguf", "llama", "text-generation"}, build: ggufFiles},
@@ -151,39 +210,63 @@ func defaultCorpus() map[string]*model {
 		{id: ModelGated, gated: true, library: "transformers", tags: []string{"transformers", "safetensors"}, build: weightsFiles(ModelGated)},
 		{id: ModelPrivate, private: true, library: "transformers", tags: []string{"transformers", "safetensors"}, build: weightsFiles(ModelPrivate)},
 		{id: ModelXet, library: "transformers", tags: []string{"safetensors"}, build: xetFiles},
+		{id: ModelTickets, library: "transformers", tags: []string{"transformers", "safetensors"}, build: weightsFiles(ModelTickets)},
+		{
+			id: tickets, dataset: true, tags: ticketsTags, cardData: ticketsCardData(), description: "Support tickets: three tickets and their labels.",
+			build: ticketsFiles,
+		},
+		{
+			id: strings.TrimPrefix(DatasetGated, datasetPrefix), dataset: true, gated: true, tags: ticketsTags,
+			cardData: map[string]any{"license": "mit"}, description: "Gated tickets.", build: gatedTicketsFiles,
+		},
 	}
 	out := make(map[string]*model, len(defs))
 	for _, m := range defs {
-		sum := sha1.Sum([]byte("hfstub model " + m.id)) //nolint:gosec // a stable stand-in for the Hub's object id
+		sum := sha1.Sum([]byte("hfstub model " + m.pkg())) //nolint:gosec // a stable stand-in for the Hub's object id
 		m.objectID = hex.EncodeToString(sum[:12])
 		m.created = corpusEpoch
-		m.branches, m.refTags = map[string]int{}, map[string]int{}
+		m.branches, m.refTags, m.converts = map[string]int{}, map[string]int{}, map[string]int{}
 		m.branches[DefaultBranch] = m.commit("Initial commit")
-		out[m.id] = m
+		out[m.pkg()] = m
 	}
 	out[ModelTiny].refTags[TagTiny] = 0
+	// The Hub's converter writes a dataset's Parquet conversion as a commit of its own on the convert ref (formats/huggingface.md
+	// Q-HF-142); its parent here is the commit of main it converted.
+	ds := out[DatasetTickets]
+	ds.converts[strings.TrimPrefix(ConvertParquet, convertPrefix)] = ds.add(convertFiles(), "Update parquet files")
 	return out
 }
 
 // commit adds the next generation of the model's files as a commit whose parent is the newest one and returns its index.
 func (m *model) commit(title string) int {
+	return m.add(m.build(len(m.commits)+1), title)
+}
+
+// add adds a commit of the files whose parent is the newest one, an hour after it, and returns its index.
+func (m *model) add(specs []fileSpec, title string) int {
 	gen := len(m.commits) + 1
 	parent := ""
 	if gen > 1 {
 		parent = m.commits[gen-2].SHA
 	}
-	c := buildCommit(m.build(gen), parent, corpusEpoch.Add(time.Duration(gen-1)*time.Hour), title)
+	c := buildCommit(specs, parent, corpusEpoch.Add(time.Duration(gen-1)*time.Hour), title)
 	m.commits = append(m.commits, c)
 	return gen - 1
 }
 
-// resolve finds the commit a revision names: a branch, a tag or a commit SHA (40 hexadecimal characters, any case).
+// resolve finds the commit a revision names: a branch, a tag, a convert ref (refs/convert/<name>) or a commit SHA (40 hexadecimal
+// characters, any case).
 func (m *model) resolve(rev string) *Commit {
 	if i, ok := m.branches[rev]; ok {
 		return m.commits[i]
 	}
 	if i, ok := m.refTags[rev]; ok {
 		return m.commits[i]
+	}
+	if name, ok := strings.CutPrefix(rev, convertPrefix); ok {
+		if i, ok := m.converts[name]; ok {
+			return m.commits[i]
+		}
 	}
 	if len(rev) == 40 {
 		for _, c := range m.commits {
@@ -214,7 +297,7 @@ func (m *model) lastCommit(c *Commit, path, oid string) *Commit {
 
 // lfsFile reports whether the Hub keeps a file in LFS: by the patterns of the .gitattributes a Hub repository starts with.
 func lfsFile(path string) bool {
-	return slices.ContainsFunc([]string{".safetensors", ".gguf", ".bin"}, func(ext string) bool { return strings.HasSuffix(path, ext) })
+	return slices.ContainsFunc([]string{".safetensors", ".gguf", ".bin", ".parquet"}, func(ext string) bool { return strings.HasSuffix(path, ext) })
 }
 
 // gitObject is the SHA-1 git names an object by: SHA-1("<kind> <size>\0" ‖ content).
@@ -448,4 +531,109 @@ func xetFiles(gen int) []fileSpec {
 		return b
 	}
 	return []fileSpec{{path: XetFile, body: body(XetSize)}, {path: XetSmallFile, body: body(XetSmallSize)}}
+}
+
+// ticketsTags are the tags the Hub derives from a dataset's card and files, as it lists them for stanfordnlp/imdb.
+var ticketsTags = []string{
+	"task_categories:text-classification", "language:en", "license:mit", "size_categories:n<1K", "format:parquet", "modality:text",
+	"library:datasets", "region:us",
+}
+
+// ticketsCardData is the front matter of DatasetTickets' card as the Hub's info names it in cardData.
+func ticketsCardData() map[string]any {
+	return map[string]any{
+		"license": "mit", "task_categories": []string{"text-classification"}, "language": []string{"en"}, "size_categories": []string{"n<1K"},
+		"pretty_name": "Support tickets",
+		"configs": []any{map[string]any{"config_name": "default", "data_files": []any{
+			map[string]string{"split": "train", "path": "data/train-*"}, map[string]string{"split": "test", "path": "data/test-*"},
+		}}},
+	}
+}
+
+// ticketsCard is DatasetTickets' card (formats/huggingface.md R-HF-047): a front matter with the licence, the task and the size the
+// version shows and the configuration datasets reads, then the body; gen marks the commit a moved branch made.
+func ticketsCard(gen int) []byte {
+	return fmt.Appendf(nil, `---
+license: mit
+task_categories:
+- text-classification
+language:
+- en
+size_categories:
+- n<1K
+pretty_name: Support tickets
+configs:
+- config_name: default
+  data_files:
+  - split: train
+    path: data/train-*
+  - split: test
+    path: data/test-*
+---
+# Support tickets
+
+Three tickets and their labels, generation %d.
+`, gen)
+}
+
+// gitattributes keeps a dataset's Parquet files in LFS.
+const gitattributes = "*.parquet filter=lfs diff=lfs merge=lfs -text\n"
+
+func ticketsFiles(gen int) []fileSpec {
+	return []fileSpec{
+		{path: ".gitattributes", body: []byte(gitattributes)},
+		{path: "README.md", body: ticketsCard(gen)},
+		{path: TicketsTrain, body: unbase64(parquetTrain)},
+		{path: TicketsTest, body: unbase64(parquetTest)},
+	}
+}
+
+// convertFiles are the files of DatasetTickets' Parquet conversion: no card, the rows of each split below default/.
+func convertFiles() []fileSpec {
+	return []fileSpec{
+		{path: ".gitattributes", body: []byte(gitattributes)},
+		{path: ConvertTrain, body: unbase64(parquetTrain)},
+		{path: ConvertTest, body: unbase64(parquetTest)},
+	}
+}
+
+func gatedTicketsFiles(gen int) []fileSpec {
+	card := fmt.Appendf(nil, "---\nlicense: mit\nextra_gated_prompt: Accept the conditions to read the tickets.\n---\n# Gated tickets\n\nGeneration %d.\n", gen)
+	return []fileSpec{
+		{path: ".gitattributes", body: []byte(gitattributes)},
+		{path: "README.md", body: card},
+		{path: TicketsTrain, body: unbase64(parquetTrain)},
+	}
+}
+
+// parquetTrain and parquetTest are the tickets' Parquet files in base64, made once with pyarrow 26.0.1 (formats/huggingface.md
+// R-HF-051): pq.write_table of the table {"text": ["printer jams", "login fails", "screen flickers"], "label": [0, 1, 0]} and of its first
+// row, 825 and 777 bytes that begin and end with PAR1. They are bytes of the corpus, so that no test needs pyarrow.
+const (
+	parquetTrain = "UEFSMRUEFWQVaEwVBhUAEgAAMsQMAAAAcHJpbnRlciBqYW1zCwAAAGxvZ2luIGZhaWxzDwAAAHNjcmVlbiBmbGlja2VycxUAFRQVGCwVBhUQFQYVBhw2ACgPc2Ny" +
+		"ZWVuIGZsaWNrZXJzGAtsb2dpbiBmYWlscxERAAAACiQCAAAABgECAyQAFQQVIBUkTBUEFQASAAAQPAAAAAAAAAAAAQAAAAAAAAAVABUSFRYsFQYVEBUGFQYcGAgB" +
+		"AAAAAAAAABgIAAAAAAAAAAAWACgIAQAAAAAAAAAYCAAAAAAAAAAAEREAAAAJIAIAAAAGAQEDAhUEGTw1ABgGc2NoZW1hFQQAFQwlAhgEdGV4dCUATBwAAAAVBCUC" +
+		"GAVsYWJlbAAWBhkcGSwmABwVDBk1AAYQGRgEdGV4dBUCFgYW/gEWhgImjAEmCBw2ACgPc2NyZWVuIGZsaWNrZXJzGAtsb2dpbiBmYWlscxERABksFQQVABUCABUA" +
+		"FRAVAgA8FkwZBhkmAAYAAAAmABwVBBk1AAYQGRgFbGFiZWwVAhYGFswBFtQBJs4CJo4CHBgIAQAAAAAAAAAYCAAAAAAAAAAAFgAoCAEAAAAAAAAAGAgAAAAAAAAA" +
+		"ABERABksFQQVABUCABUAFRAVAgA8KQYZJgAGAAAAFsoDFgYmCBbaAwAZHBgMQVJST1c6c2NoZW1hGPgBLy8vLy83QUFBQUFRQUFBQUFBQUtBQXdBQmdBRkFBZ0FD" +
+		"Z0FBQUFBQkJBQU1BQUFBQ0FBSUFBQUFCQUFJQUFBQUJBQUFBQUlBQUFCUUFBQUFCQUFBQU1qLy8vOEFBQUVDRUFBQUFDQUFBQUFFQUFBQUFBQUFBQVVBQUFCc1lX" +
+		"SmxiQUFBQUFnQURBQUlBQWNBQ0FBQUFBQUFBQUZBQUFBQUVBQVVBQWdBQmdBSEFBd0FBQUFRQUJBQUFBQUFBQUVGRUFBQUFCd0FBQUFFQUFBQUFBQUFBQVFBQUFC" +
+		"MFpYaDBBQUFBQUFRQUJBQUVBQUFBQUFBQUFBPT0AGCBwYXJxdWV0LWNwcC1hcnJvdyB2ZXJzaW9uIDI2LjAuMRksHAAAHAAAAEACAABQQVIx"
+	parquetTest = "UEFSMRUEFSAVJEwVAhUAEgAAEDwMAAAAcHJpbnRlciBqYW1zFQAVEhUWLBUCFRAVBhUGHDYAKAxwcmludGVyIGphbXMYDHByaW50ZXIgamFtcxERAAAACSACAAAA" +
+		"AgEBAgAVBBUQFRRMFQIVABIAAAgcAAAAAAAAAAAVABUSFRYsFQIVEBUGFQYcGAgAAAAAAAAAABgIAAAAAAAAAAAWACgIAAAAAAAAAAAYCAAAAAAAAAAAEREAAAAJ" +
+		"IAIAAAACAQECABUEGTw1ABgGc2NoZW1hFQQAFQwlAhgEdGV4dCUATBwAAAAVBCUCGAVsYWJlbAAWAhkcGSwmABwVDBk1AAYQGRgEdGV4dBUCFgIWtAEWvAEmSCYI" +
+		"HDYAKAxwcmludGVyIGphbXMYDHByaW50ZXIgamFtcxERABksFQQVABUCABUAFRAVAgA8FhgZBhkmAAIAAAAmABwVBBk1AAYQGRgFbGFiZWwVAhYCFrwBFsQBJvQB" +
+		"JsQBHBgIAAAAAAAAAAAYCAAAAAAAAAAAFgAoCAAAAAAAAAAAGAgAAAAAAAAAABERABksFQQVABUCABUAFRAVAgA8KQYZJgACAAAAFvACFgImCBaAAwAZHBgMQVJS" +
+		"T1c6c2NoZW1hGPgBLy8vLy83QUFBQUFRQUFBQUFBQUtBQXdBQmdBRkFBZ0FDZ0FBQUFBQkJBQU1BQUFBQ0FBSUFBQUFCQUFJQUFBQUJBQUFBQUlBQUFCUUFBQUFC" +
+		"QUFBQU1qLy8vOEFBQUVDRUFBQUFDQUFBQUFFQUFBQUFBQUFBQVVBQUFCc1lXSmxiQUFBQUFnQURBQUlBQWNBQ0FBQUFBQUFBQUZBQUFBQUVBQVVBQWdBQmdBSEFB" +
+		"d0FBQUFRQUJBQUFBQUFBQUVGRUFBQUFCd0FBQUFFQUFBQUFBQUFBQVFBQUFCMFpYaDBBQUFBQUFRQUJBQUVBQUFBQUFBQUFBPT0AGCBwYXJxdWV0LWNwcC1hcnJv" +
+		"dyB2ZXJzaW9uIDI2LjAuMRksHAAAHAAAAD0CAABQQVIx"
+)
+
+func unbase64(s string) []byte {
+	b, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		panic(err)
+	}
+	return b
 }

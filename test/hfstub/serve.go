@@ -57,7 +57,7 @@ type route struct {
 	class  string // the throttle's class
 	bucket string // the rate limit's bucket; empty: the answer carries no RateLimit
 	api    bool   // errors as JSON ({"error"}); else as text, as resolve answers them
-	model  string
+	model  string // the package name: a model's ID, datasets/ and a dataset's ID
 	rev    string
 	path   string
 	seg    []string // the CDN's path segments
@@ -129,8 +129,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// route parses the request's path. Every segment is unescaped once, so a revision keeps an encoded "/" (refs%2Fpr%2F1) and a tree
-// path quoted as one segment (a%2Fb) is the path a/b.
+// route parses the request's path. Every segment is unescaped once, so a revision keeps an encoded "/" (refs%2Fpr%2F1,
+// refs%2Fconvert%2Fparquet) and a tree path quoted as one segment (a%2Fb) is the path a/b. A dataset's paths are a model's with the
+// type's folder: api/datasets/…, datasets/<id>/resolve/…, api/resolve-cache/datasets/….
 func (s *Server) route(r *http.Request) route {
 	if stubkit.HostName(r.Host) == s.cfg.CDNHost {
 		return route{kind: KindCDN, class: ClassCDN, seg: strings.Split(strings.Trim(r.URL.Path, "/"), "/")}
@@ -145,31 +146,50 @@ func (s *Server) route(r *http.Request) route {
 		seg[i] = u
 	}
 	rest := func(from int) string { return strings.Join(seg[from:], "/") }
-	api := route{class: ClassAPI, bucket: ClassAPI, api: true, kind: KindOther}
 	switch {
-	case len(seg) == 2 && seg[0] == "api" && seg[1] == "whoami-v2":
-		api.kind = KindWhoami
-	case len(seg) >= 4 && seg[0] == "api" && seg[1] == "models":
-		api.model = seg[2] + "/" + seg[3]
-		tail := seg[4:]
-		switch {
-		case len(tail) == 0:
-			api.kind, api.rev = KindModelInfo, DefaultBranch
-		case len(tail) == 2 && tail[0] == "revision":
-			api.kind, api.rev = KindModelInfo, tail[1]
-		case len(tail) >= 2 && tail[0] == "tree":
-			api.kind, api.rev, api.path = KindTree, tail[1], rest(6)
-		case len(tail) == 2 && tail[0] == "paths-info":
-			api.kind, api.rev = KindPathsInfo, tail[1]
-		case len(tail) == 1 && tail[0] == "refs":
-			api.kind = KindRefs
-		case len(tail) == 2 && tail[0] == "xet-read-token":
-			api.kind, api.rev = KindXetToken, tail[1]
-		}
-	case len(seg) >= 7 && seg[0] == "api" && seg[1] == "resolve-cache" && seg[2] == "models":
-		return route{kind: KindResolveCache, class: ClassResolvers, model: seg[3] + "/" + seg[4], rev: seg[5], path: rest(6)}
+	case len(seg) >= 4 && seg[0] == "api" && typeFolder(seg[1]):
+		return apiRoute(seg[1], seg[2]+"/"+seg[3], seg[4:])
+	case len(seg) >= 7 && seg[0] == "api" && seg[1] == "resolve-cache" && typeFolder(seg[2]):
+		return route{kind: KindResolveCache, class: ClassResolvers, model: packageOf(seg[2], seg[3]+"/"+seg[4]), rev: seg[5], path: rest(6)}
+	case len(seg) >= 6 && seg[0] == "datasets" && seg[3] == "resolve":
+		return route{kind: KindResolve, class: ClassResolvers, bucket: ClassResolvers, model: datasetPrefix + seg[1] + "/" + seg[2], rev: seg[4], path: rest(5)}
 	case len(seg) >= 5 && seg[0] != "api" && seg[2] == "resolve":
 		return route{kind: KindResolve, class: ClassResolvers, bucket: ClassResolvers, model: seg[0] + "/" + seg[1], rev: seg[3], path: rest(4)}
+	}
+	api := route{class: ClassAPI, bucket: ClassAPI, api: true, kind: KindOther}
+	if len(seg) == 2 && seg[0] == "api" && seg[1] == "whoami-v2" {
+		api.kind = KindWhoami
+	}
+	return api
+}
+
+// typeFolder reports whether seg is the folder of a repository type below api/: models or datasets.
+func typeFolder(seg string) bool { return seg == "models" || seg == "datasets" }
+
+// packageOf is the package name of an ID below the type's folder.
+func packageOf(folder, id string) string {
+	if folder == "datasets" {
+		return datasetPrefix + id
+	}
+	return id
+}
+
+// apiRoute parses the rest of api/<folder>/<id>/…: the info, a revision's info, the tree, paths-info, the refs or the Xet token.
+func apiRoute(folder, id string, tail []string) route {
+	api := route{class: ClassAPI, bucket: ClassAPI, api: true, kind: KindOther, model: packageOf(folder, id)}
+	switch {
+	case len(tail) == 0:
+		api.kind, api.rev = KindModelInfo, DefaultBranch
+	case len(tail) == 2 && tail[0] == "revision":
+		api.kind, api.rev = KindModelInfo, tail[1]
+	case len(tail) >= 2 && tail[0] == "tree":
+		api.kind, api.rev, api.path = KindTree, tail[1], strings.Join(tail[2:], "/")
+	case len(tail) == 2 && tail[0] == "paths-info":
+		api.kind, api.rev = KindPathsInfo, tail[1]
+	case len(tail) == 1 && tail[0] == "refs":
+		api.kind = KindRefs
+	case len(tail) == 2 && tail[0] == "xet-read-token":
+		api.kind, api.rev = KindXetToken, tail[1]
 	}
 	return api
 }
@@ -269,7 +289,7 @@ func (s *Server) open(w http.ResponseWriter, rt route, who caller, files bool) (
 	}
 	m, c := s.lookup(rt.model, rt.rev)
 	mode := s.Mode()
-	if m == nil || listed(mode.Gone, m.id) || m.private && who != account {
+	if m == nil || listed(mode.Gone, m.pkg()) || m.private && who != account {
 		if who == anonymous {
 			challenge(w)
 			writeError(w, rt.api, http.StatusUnauthorized, "", MsgLogin, "")
@@ -278,16 +298,17 @@ func (s *Server) open(w http.ResponseWriter, rt route, who caller, files bool) (
 		}
 		return nil, nil, false
 	}
-	if files && m.gated {
+	// The card of a gated repository answers anyone, as a gated dataset's README.md did on 2026-12-19; no gated model of the corpus has one.
+	if files && m.gated && rt.path != cardFile {
 		switch {
 		case who == anonymous:
 			challenge(w)
 			writeError(w, rt.api, http.StatusUnauthorized, "GatedRepo",
-				"Access to model "+m.id+" is restricted. You must have access to it and be authenticated to access it. Please log in.", "")
+				"Access to "+m.word()+" "+m.id+" is restricted. You must have access to it and be authenticated to access it. Please log in.", "")
 			return nil, nil, false
-		case listed(mode.Unaccepted, m.id):
+		case listed(mode.Unaccepted, m.pkg()):
 			writeError(w, rt.api, http.StatusForbidden, "GatedRepo",
-				"Access to model "+m.id+" is restricted and you are not in the authorized list. Visit https://huggingface.co/"+m.id+" to ask for access.", "")
+				"Access to "+m.word()+" "+m.id+" is restricted and you are not in the authorized list. Visit https://huggingface.co/"+m.pkg()+" to ask for access.", "")
 			return nil, nil, false
 		}
 	}
@@ -345,7 +366,31 @@ type modelInfo struct {
 	UsedStorage  int64     `json:"usedStorage"`
 }
 
+// datasetInfo is a dataset info in the members and the order of the Hub's answer (api/datasets/stanfordnlp/imdb, 2026-12-19): no
+// pipeline_tag, library_name or modelId; description and cardData at a commit that holds a card, which a convert ref's commit does not.
+type datasetInfo struct {
+	ObjectID     string         `json:"_id"`
+	ID           string         `json:"id"`
+	Author       string         `json:"author"`
+	SHA          string         `json:"sha"`
+	LastModified string         `json:"lastModified"`
+	Private      bool           `json:"private"`
+	Gated        any            `json:"gated"`
+	Disabled     bool           `json:"disabled"`
+	Tags         []string       `json:"tags"`
+	Description  string         `json:"description,omitempty"`
+	Downloads    int            `json:"downloads"`
+	Likes        int            `json:"likes"`
+	CardData     map[string]any `json:"cardData,omitempty"`
+	Siblings     []sibling      `json:"siblings"`
+	CreatedAt    string         `json:"createdAt"`
+	UsedStorage  int64          `json:"usedStorage"`
+}
+
 const hubTime = "2006-01-02T15:04:05.000Z"
+
+// cardFile is a repository's card, the README.md of its commit.
+const cardFile = "README.md"
 
 func (s *Server) serveInfo(w http.ResponseWriter, r *http.Request, rt route, who caller) {
 	m, c, ok := s.open(w, rt, who, false)
@@ -353,14 +398,7 @@ func (s *Server) serveInfo(w http.ResponseWriter, r *http.Request, rt route, who
 		return
 	}
 	blobs := strings.EqualFold(r.URL.Query().Get("blobs"), "true")
-	info := modelInfo{
-		ObjectID: m.objectID, ID: m.id, Private: m.private, PipelineTag: "text-generation", LibraryName: m.library, Tags: m.tags,
-		ModelID: m.id, Author: strings.SplitN(m.id, "/", 2)[0], SHA: c.SHA, LastModified: c.Date.Format(hubTime), Gated: false,
-		Spaces: []string{}, CreatedAt: m.created.Format(hubTime),
-	}
-	if m.gated {
-		info.Gated = "manual"
-	}
+	siblings, used := []sibling{}, int64(0)
 	for _, f := range c.Files {
 		sib := sibling{RFilename: f.Path}
 		if blobs {
@@ -370,8 +408,31 @@ func (s *Server) serveInfo(w http.ResponseWriter, r *http.Request, rt route, who
 				sib.XetHash = f.LFS.XetHash
 			}
 		}
-		info.Siblings = append(info.Siblings, sib)
-		info.UsedStorage += f.Size
+		siblings = append(siblings, sib)
+		used += f.Size
+	}
+	author := strings.SplitN(m.id, "/", 2)[0]
+	if m.dataset {
+		info := datasetInfo{
+			ObjectID: m.objectID, ID: m.id, Author: author, SHA: c.SHA, LastModified: c.Date.Format(hubTime), Private: m.private, Gated: false,
+			Tags: m.tags, Siblings: siblings, CreatedAt: m.created.Format(hubTime), UsedStorage: used,
+		}
+		if m.gated {
+			info.Gated = "auto"
+		}
+		if c.file(cardFile) != nil {
+			info.Description, info.CardData = m.description, m.cardData
+		}
+		writeJSON(w, info)
+		return
+	}
+	info := modelInfo{
+		ObjectID: m.objectID, ID: m.id, Private: m.private, PipelineTag: "text-generation", LibraryName: m.library, Tags: m.tags,
+		ModelID: m.id, Author: author, SHA: c.SHA, LastModified: c.Date.Format(hubTime), Gated: false,
+		Spaces: []string{}, CreatedAt: m.created.Format(hubTime), Siblings: siblings, UsedStorage: used,
+	}
+	if m.gated {
+		info.Gated = "manual"
 	}
 	writeJSON(w, info)
 }
@@ -580,7 +641,7 @@ func (s *Server) serveRefs(w http.ResponseWriter, r *http.Request, rt route, who
 		Branches     []gitRef  `json:"branches"`
 		Converts     []gitRef  `json:"converts"`
 		PullRequests *[]gitRef `json:"pullRequests,omitempty"`
-	}{Tags: refs(m.refTags, "tags"), Branches: refs(m.branches, "heads"), Converts: []gitRef{}}
+	}{Tags: refs(m.refTags, "tags"), Branches: refs(m.branches, "heads"), Converts: refs(m.converts, "convert")}
 	if r.URL.Query().Get("include_prs") != "" {
 		doc.PullRequests = &[]gitRef{}
 	}
@@ -618,7 +679,7 @@ func (s *Server) serveWhoami(w http.ResponseWriter, who caller) {
 
 // body is the bytes the stub serves of a file: Mode.Corrupt changes the last one.
 func (s *Server) body(m *model, f *File) []byte {
-	if !listed(s.Mode().Corrupt, m.id+"/"+f.Path) || len(f.Body) == 0 {
+	if !listed(s.Mode().Corrupt, m.pkg()+"/"+f.Path) || len(f.Body) == 0 {
 		return f.Body
 	}
 	b := slices.Clone(f.Body)
@@ -658,12 +719,12 @@ func (s *Server) serveResolve(w http.ResponseWriter, r *http.Request, rt route, 
 	var loc string
 	if f.LFS == nil {
 		status = http.StatusTemporaryRedirect
-		loc = "/api/resolve-cache/models/" + m.id + "/" + c.SHA + "/" + escapePath(f.Path) + "?" +
-			url.QueryEscape("/"+m.id+"/resolve/"+rt.rev+"/"+f.Path) + "=&etag=" + url.QueryEscape(strconv.Quote(f.OID))
+		loc = "/api/resolve-cache/" + m.kind() + "/" + m.id + "/" + c.SHA + "/" + escapePath(f.Path) + "?" +
+			url.QueryEscape("/"+m.pkg()+"/resolve/"+rt.rev+"/"+f.Path) + "=&etag=" + url.QueryEscape(strconv.Quote(f.OID))
 	} else {
 		status = http.StatusFound
 		loc = s.cdnURL(r.Host, m, f)
-		tokenRoute := "https://" + r.Host + "/api/models/" + m.id + "/xet-read-token/" + c.SHA
+		tokenRoute := "https://" + r.Host + "/api/" + m.kind() + "/" + m.id + "/xet-read-token/" + c.SHA
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Xet-Hash", f.LFS.XetHash)
 		h.Set("X-Xet-Refresh-Route", tokenRoute)

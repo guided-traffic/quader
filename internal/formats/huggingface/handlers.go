@@ -153,9 +153,9 @@ func authorize(ctx context.Context, rq *formats.Request, id, commit, path string
 	return formats.Undelivered(rq, id, commit, kind)
 }
 
-// modelInfo is GET and HEAD of api/models/{id} and api/models/{id}/revision/{rev} (R-HF-004): the model info as the upstream wrote it,
-// every xetHash member removed, its sha the commit the revision resolved to. It is a probe (R-HF-012): the files of the commit that
-// downloadFiles names may be downloaded ahead.
+// modelInfo is GET and HEAD of api/models/{id} and api/models/{id}/revision/{rev} (R-HF-004), and of a dataset's twins: the info as the
+// upstream wrote it, every xetHash member removed, its sha the commit the revision resolved to. It is a probe (R-HF-012, R-HF-044): of a
+// model's commit the files downloadFiles names may be downloaded ahead, of a dataset's the card alone.
 func (f Format) modelInfo(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id, rev := rq.Params.Get(paramModel), rq.Params.Get(paramRev)
 	docPath := InfoPath(id)
@@ -186,8 +186,8 @@ func (f Format) modelInfo(ctx context.Context, rq *formats.Request, w http.Respo
 	return nil
 }
 
-// probeModel hands the host the probe of a model info (R-HF-012): the files of the commit whose paths downloadFiles names, read from
-// the commit's listing; the host decides whether it starts a download. It fails nothing: the answer is out.
+// probeModel hands the host the probe of a model's or a dataset's info (R-HF-012, R-HF-044): commitProbe's files, read from the
+// commit's listing; the host decides whether it starts a download. It fails nothing: the answer is out.
 func (f Format) probeModel(ctx context.Context, rq *formats.Request, id, commit string) {
 	l, err := readListing(ctx, rq.Host, rq, id, commit)
 	if err != nil {
@@ -198,11 +198,16 @@ func (f Format) probeModel(ctx context.Context, rq *formats.Request, id, commit 
 	}
 }
 
-// commitProbe is the probe of a commit: the files of its listing that downloadFiles names, and the commit's model card (Q-HF-47), at most
-// MaxProbeFiles.
+// commitProbe is the probe of a commit: of a model, the files of its listing that downloadFiles names and the commit's model card
+// (Q-HF-47), at most MaxProbeFiles, none when downloadFiles names no file; of a dataset, the card alone, none without one (R-HF-044,
+// Q-HF-141): a dataset runs to terabytes, and its clients send a HEAD before each file they read, which probes that file.
 func commitProbe(l *Listing, id string, s settings) (formats.Probe, bool) {
-	m := newFileMatcher(s.DownloadFiles)
 	p := formats.Probe{Name: id, Version: l.Commit}
+	if nameOf(id).typ == typeDataset {
+		p = withCard(p, l, id)
+		return p, len(p.Files) > 0
+	}
+	m := newFileMatcher(s.DownloadFiles)
 	for _, e := range l.Entries {
 		if e.IsFile() && m.Match(e.Path) && len(p.Files) < formats.MaxProbeFiles {
 			p.Files = append(p.Files, formats.Path{Path: FilePath(id, l.Commit, e.Path)})

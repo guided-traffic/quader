@@ -27,8 +27,9 @@ func remoteHostOf(f Format, m *formattest.MemRemote, o formattest.HostOptions) *
 // TestR_REPO_065_WhatAProbeOfHuggingFaceIs: a GET or HEAD of a model info, of the default revision or of a named one, tells the host of
 // a probe whose files are the files of the resolved commit that downloadFiles names (config.json and tokenizer.json of the fixture); a HEAD of a file tells a probe of that one file; each
 // with the commit's model card last (Q-HF-47); the tree, the refs, paths-info and a GET of a file tell none, and neither does a model info
-// whose downloadFiles name nothing (R-HF-012). A repository whose downloadFiles names the weights probes those. Unit tier, milliseconds;
-// the fixture's files of a few dozen bytes.
+// whose downloadFiles name nothing (R-HF-012). A repository whose downloadFiles names the weights probes those. The twins of a dataset
+// (R-HF-044): its info tells a probe of the card alone, whatever downloadFiles names, and a HEAD of its file that file and the card. Unit
+// tier, milliseconds; the fixture's files of a few dozen bytes.
 func TestR_REPO_065_WhatAProbeOfHuggingFaceIs(t *testing.T) {
 	cfg := func(c string) *formats.Probe {
 		return &formats.Probe{Name: testModel, Version: c, Files: []formats.Path{
@@ -39,6 +40,13 @@ func TestR_REPO_065_WhatAProbeOfHuggingFaceIs(t *testing.T) {
 		{Path: FilePath(testModel, refusedCommit, "model.gguf")}, {Path: FilePath(testModel, refusedCommit, CardFile)},
 	}}
 	file := testModel + "/resolve/" + refusedCommit + "/"
+	card := func(c string) *formats.Probe {
+		return &formats.Probe{Name: testDataset, Version: c, Files: []formats.Path{{Path: FilePath(testDataset, c, CardFile)}}}
+	}
+	parquet := &formats.Probe{Name: testDataset, Version: refusedCommit, Files: []formats.Path{
+		{Path: FilePath(testDataset, refusedCommit, "data/train.parquet")}, {Path: FilePath(testDataset, refusedCommit, CardFile)},
+	}}
+	dataset, datasetFile := "api/datasets/"+testModel, testDataset+"/resolve/"+refusedCommit+"/"
 	for _, tc := range []struct {
 		method, path, settings string
 		want                   *formats.Probe
@@ -55,6 +63,16 @@ func TestR_REPO_065_WhatAProbeOfHuggingFaceIs(t *testing.T) {
 		{http.MethodPost, "api/models/" + testModel + "/paths-info/main", "", nil},
 		{http.MethodGet, file + "config.json", "", nil},
 		{http.MethodHead, file + "model.gguf", "", gguf},
+		{http.MethodGet, dataset, "", card(refusedCommit)},
+		{http.MethodHead, dataset, "", card(refusedCommit)},
+		{http.MethodGet, dataset + "/revision/v1.0", "", card(keptCommit)},
+		{http.MethodHead, dataset + "/revision/" + keptCommit, "", card(keptCommit)},
+		{http.MethodGet, dataset, `{"huggingface":{"downloadFiles":["**"]}}`, card(refusedCommit)},
+		{http.MethodGet, dataset, `{"huggingface":{"downloadFiles":[]}}`, card(refusedCommit)},
+		{http.MethodGet, dataset + "/tree/main", "", nil},
+		{http.MethodGet, dataset + "/refs", "", nil},
+		{http.MethodGet, datasetFile + "data/train.parquet", "", nil},
+		{http.MethodHead, datasetFile + "data/train.parquet", "", parquet},
 	} {
 		m := upstream()
 		h := remoteHost(m, formattest.HostOptions{})
@@ -73,6 +91,19 @@ func TestR_REPO_065_WhatAProbeOfHuggingFaceIs(t *testing.T) {
 		case tc.want != nil && (resp.Code != http.StatusOK || len(got) != 1 || !reflect.DeepEqual(got[0], *tc.want)):
 			t.Errorf("%s %s %s: %d %s, probes %+v, want %+v", tc.method, tc.path, tc.settings, resp.Code, resp.Body.String(), got, *tc.want)
 		}
+	}
+
+	// A dataset whose commit holds no card is no probe of its info: nothing of it is downloaded ahead.
+	m := upstream()
+	m.Docs[ListingPath(testDataset, refusedCommit)] = listingDoc(datasetFiles(refusedCommit)[1:])
+	h := remoteHost(m, formattest.HostOptions{})
+	bind(h)
+	resp, err := h.Serve(context.Background(), http.MethodGet, dataset, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.ProbesSeen(); resp.Code != http.StatusOK || len(got) != 0 {
+		t.Errorf("the info of a dataset without a card: %d, probes %+v", resp.Code, got)
 	}
 }
 

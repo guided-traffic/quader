@@ -1,9 +1,10 @@
-// Package hfstub is the counting test upstream of quader's remote Hugging Face repositories (formats/huggingface.md R-HF-017): a stub
-// of the Hub's read API and a second host for the CDN the Hub redirects an LFS file to. Its answers are those huggingface.co gave on
-// 2026-12-11 (Q-HF-33); where a defect of Quader would otherwise pass unseen it sends more than the Hub did: xetHash in the siblings of
-// a model info with blobs=true, X-Xet-Refresh-Route beside the Link of a redirect, and a CDN that refuses a request carrying a
-// credential. The models are generated in code (corpus.go), every digest computed as git and Git LFS compute it, so every byte is the
-// same on every run. It answers over TLS only, counts every request (test/stubkit) and fails on command (Mode, the throttle).
+// Package hfstub is the counting test upstream of quader's remote Hugging Face repositories (formats/huggingface.md R-HF-017, R-HF-051):
+// a stub of the Hub's read API for models and datasets and a second host for the CDN the Hub redirects an LFS file to. Its answers are
+// those huggingface.co gave on 2026-12-11, a dataset's those of 2026-12-19 (Q-HF-33); where a defect of Quader would otherwise pass unseen
+// it sends more than the Hub did: xetHash in the siblings of an info with blobs=true, X-Xet-Refresh-Route beside the Link of a redirect,
+// and a CDN that refuses a request carrying a credential. The models and datasets are generated in code (corpus.go), every digest
+// computed as git and Git LFS compute it, so every byte is the same on every run. It answers over TLS only, counts every request
+// (test/stubkit) and fails on command (Mode, the throttle).
 //
 // Hosts, told apart by the Host header on one listener:
 //
@@ -21,14 +22,19 @@
 //	                                                                   an LFS file: 302 to the CDN with X-Xet-Hash,
 //	                                                                   X-Xet-Refresh-Route and Link rel="xet-auth", "xet-reconstruction-info"
 //	  HEAD|GET /api/resolve-cache/models/<org>/<name>/<commit>/<path>  a file in git, ETag its git blob SHA-1, Range honoured
+//	  … /api/datasets/<org>/<name>/…, /datasets/<org>/<name>/resolve/…, /api/resolve-cache/datasets/…
+//	                                                                   a dataset's twins of the routes above: its info without
+//	                                                                   pipeline_tag, with cardData; its refs name its convert refs,
+//	                                                                   whose revision (refs%2Fconvert%2Fparquet) every route reads
 //	the CDN (Config.CDNHost)
 //	  HEAD|GET /xet-bridge-us/<repo id>/<xet hash>?…&Expires=&Signature= an LFS file, ETag its Xet hash, Range honoured; 400 to a
 //	                                                                   request with Authorization, 403 to a signature that does not match
 //
 // Access, as the Hub answers it: a request without Authorization is anonymous; "Bearer " + Config.Token is the account; any other
 // credential answers 401 "Invalid credentials in Authorization header". An anonymous request for an unknown or private model answers 401
-// "Invalid username or password." without X-Error-Code; the account's request for an unknown model 404 RepoNotFound. ModelGated's
-// files answer an anonymous request 401 GatedRepo and the account 403 GatedRepo while Mode.Unaccepted names it. Every answer of the
+// "Invalid username or password." without X-Error-Code; the account's request for an unknown model 404 RepoNotFound. The files of
+// ModelGated and DatasetGated but a card answer an anonymous request 401 GatedRepo and the account 403 GatedRepo while Mode.Unaccepted
+// names it. Every answer of the
 // Hub but resolve-cache carries RateLimit and RateLimit-Policy of its bucket ("api" or "resolvers"); the throttle's mode
 // ThrottleRateLimit answers 429 with RateLimit r=0 and the throttle's wait as t, as the Hub limits.
 //
@@ -79,7 +85,8 @@ type Config struct {
 	Now func() time.Time
 }
 
-// Mode holds the failure switches. A list names models ("<org>/<name>") or, for Corrupt, files ("<org>/<name>/<path>").
+// Mode holds the failure switches. A list names repositories by their package names ("<org>/<name>" of a model,
+// "datasets/<org>/<name>" of a dataset) or, for Corrupt, files ("<package>/<path>").
 type Mode struct {
 	// Gone answers every route of the models as a model the Hub does not have: 401 to an anonymous request, 404 RepoNotFound to the
 	// account's.
@@ -180,8 +187,9 @@ func (s *Server) Mode() Mode {
 	return s.mode.clone()
 }
 
-// MoveBranch makes the upstream push a commit to a branch of a model: the next generation of its files (config.json or README.md
-// changes, the weights stay), whose parent is the model's newest commit. It returns the new commit's SHA; tags and older commits stay.
+// MoveBranch makes the upstream push a commit to a branch of a model or a dataset, named by its package name: the next generation of its
+// files (config.json or README.md changes, the weights and the data stay), whose parent is the newest commit. It returns the new commit's
+// SHA; tags, convert refs and older commits stay.
 func (s *Server) MoveBranch(id, branch string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -197,7 +205,8 @@ func (s *Server) MoveBranch(id, branch string) (string, error) {
 	return m.commits[i].SHA, nil
 }
 
-// Commit returns the commit a revision of a model names (a branch, a tag or a SHA), with its files as the stub serves them.
+// Commit returns the commit a revision of a model or a dataset, named by its package name, names (a branch, a tag, a convert ref or a
+// SHA), with its files as the stub serves them.
 func (s *Server) Commit(id, rev string) (Commit, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -212,29 +221,34 @@ func (s *Server) Commit(id, rev string) (Commit, error) {
 	return *c, nil
 }
 
-// ModelState is what /-/stub/models says of a model.
+// ModelState is what /-/stub/models says of a model or a dataset; ID is its package name.
 type ModelState struct {
 	ID       string            `json:"id"`
 	Private  bool              `json:"private,omitempty"`
 	Gated    bool              `json:"gated,omitempty"`
 	Branches map[string]string `json:"branches"`
 	Tags     map[string]string `json:"tags,omitempty"`
+	// Converts are a dataset's convert refs by their revision (refs/convert/parquet).
+	Converts map[string]string `json:"converts,omitempty"`
 	Commits  []Commit          `json:"commits"`
 }
 
-// Models returns the corpus as it stands: every model with its refs and commits, oldest first.
+// Models returns the corpus as it stands: every model, then every dataset, with its refs and commits, oldest first.
 func (s *Server) Models() []ModelState {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]ModelState, 0, len(modelNames))
-	for _, id := range modelNames {
+	out := make([]ModelState, 0, len(modelNames)+len(datasetNames))
+	for _, id := range slices.Concat(modelNames, datasetNames) {
 		m := s.models[id]
-		st := ModelState{ID: id, Private: m.private, Gated: m.gated, Branches: map[string]string{}, Tags: map[string]string{}}
+		st := ModelState{ID: id, Private: m.private, Gated: m.gated, Branches: map[string]string{}, Tags: map[string]string{}, Converts: map[string]string{}}
 		for n, i := range m.branches {
 			st.Branches[n] = m.commits[i].SHA
 		}
 		for n, i := range m.refTags {
 			st.Tags[n] = m.commits[i].SHA
+		}
+		for n, i := range m.converts {
+			st.Converts[convertPrefix+n] = m.commits[i].SHA
 		}
 		for _, c := range m.commits {
 			st.Commits = append(st.Commits, *c)
