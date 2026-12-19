@@ -737,7 +737,9 @@ sequenceDiagram
   filtered while it is sent, as that member's indexes show the names (Q-CONDA-53). A caller who may not read a member, a request a member
   was left out of, and a read of Quader's own get the members' indexes merged at the request (H-4130).
 - **Reindex**: R-REPO-016's `POST …/reindex` of a virtual Conda repository builds every subdir it has a build of again; of a local one, it
-  writes every name's shard again from its records (R-CONDA-010).
+  writes every name's shard again from its records (R-CONDA-010). The repository's settings offer it to a holder of `manage` in the
+  section **Indexes** with the last build's state ([api-and-ui.md](../api-and-ui.md) R-UI-291, Q-UI-2407; rendered
+  `repository-settings-conda-index`).
 
 Acceptance criteria:
 

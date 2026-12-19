@@ -20067,7 +20067,8 @@ type FormatDescriptor struct {
 	DisplayName               *string `json:"displayName,omitempty"`
 
 	// IndexState Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state
-	// `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for such a repository.
+	// `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for a repository whose read
+	// answers.
 	IndexState bool   `json:"indexState"`
 	Layout     string `json:"layout"`
 
@@ -20112,6 +20113,11 @@ type FormatDescriptor struct {
 	// RefusedKeysReason Why the format refuses `refusedKeys`, in the format's words: the `detail` of the create's `422 reserved_name`. `null` for a
 	// format that refuses no key.
 	RefusedKeysReason *string `json:"refusedKeysReason"`
+
+	// Reindex Whether the format has a reindex (R-REPO-016). Which of its repositories it rebuilds is the answer of
+	// `getRepositoryReindex` per repository; the repository page asks it, for a holder of `manage`, only where this is true and
+	// offers the rebuild where it answers (api-and-ui.md Q-UI-2407).
+	Reindex bool `json:"reindex"`
 
 	// Renames Whether a version's copy may name another package or version in the target (the format states that its closure renames,
 	// R-STOR-119, Q-STOR-771): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a

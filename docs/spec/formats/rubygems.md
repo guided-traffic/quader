@@ -781,7 +781,9 @@ Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubyge
   [Q-REPO-681](../repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)) of a
   virtual repository or a remote with rules answers `202` with the job `rubygems-index` and writes the build anew, current or not: every
   name from its first member, each remote member read whole and its cursor set anew, `versions` with the run's `created_at`, as the
-  month's first run does. A waiting build is upgraded to it. A local repository answers `405`, a remote without rules `400`.
+  month's first run does. A waiting build is upgraded to it. A local repository answers `405`, a remote without rules `400`. The
+  repository's settings offer it to a holder of `manage` in the section **Indexes** with the last build's state
+  ([api-and-ui.md](../api-and-ui.md) R-UI-291, Q-UI-2407; rendered `repository-settings-rubygems-index`).
 - **Before the first build** a request waits up to 8 s, below Bundler's 10 s timeout [V-doc], then answers `503` with `Retry-After` and
   the sentence "The index of <repo> is being built; try again in a minute." (H-4231). Afterwards a request is served the last build while
   the next runs. Without a build, a build that failed for the same state answers `503` at once with "The index of <repo> could not be

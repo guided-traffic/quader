@@ -125,7 +125,8 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 
 	// R-REPO-016, R-GEMS-020, Q-REPO-681: a reindex of the virtual repository answers 202 with the job rubygems-index, which writes the
 	// build anew: the next versions holds no line of acme-new, whose push and yank the runs before appended; the remote without rules
-	// answers 400.
+	// answers 400. GET …/reindex, the read that makes the settings offer the rebuild (R-UI-291, Q-UI-2407), answers the virtual one with
+	// that job and refuses the remote as the POST does.
 	t.Run("a reindex writes the build anew", func(t *testing.T) {
 		e := e.at(t)
 		path := "/api/v1/projects/" + project + "/repositories/"
@@ -140,6 +141,15 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		testenv.WaitFor(t, "the reindex's job to succeed", 15*time.Second, func() bool {
 			return e.st.Text(`SELECT state::text FROM job WHERE id = $1`, ref.Job.ID) == "succeeded"
 		})
+		var latest struct {
+			Job *struct{ ID, State string } `json:"job"`
+		}
+		g := e.st.Do(e.r, http.MethodGet, path+all+"/reindex", e.admin, nil)
+		if status(t, g, http.StatusOK, "the newest reindex"); json.Unmarshal(g.Body, &latest) != nil || latest.Job == nil ||
+			latest.Job.ID != ref.Job.ID || latest.Job.State != "succeeded" {
+			t.Errorf("GET …/reindex of the virtual repository = %s, want the reindex's job, succeeded", g.Body)
+		}
+		status(t, e.st.Do(e.r, http.MethodGet, path+remote+"/reindex", e.admin, nil), http.StatusBadRequest, "the newest reindex of the remote")
 		v := e.get(all, "versions")
 		if status(t, v, http.StatusOK, "versions after the reindex"); strings.Contains(string(v.Body), "acme-new") ||
 			!strings.Contains(string(v.Body), "\nshared 9.0.0 ") {

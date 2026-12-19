@@ -75,8 +75,8 @@ Another directory is read by a client's `apk update` through the remote; the tab
 
 **Signing keys** lists the key with the address of its key file and **Copy**; during a rotation the next key's file too. The
 fingerprint and the key id, which `apk adbdump` prints of an index's signature, stand behind the key's button. **Indexes** lists the
-architecture directories with their package counts and the state of their indexes; **Rebuild all indexes** builds them again on a
-local repository. A virtual repository merges at each request and has no rebuild.
+architecture directories with their package counts and the state of their indexes; **Rebuild all indexes** builds them again. A
+virtual repository merges at each request and has no section **Indexes**.
 
 ## A version's page
 

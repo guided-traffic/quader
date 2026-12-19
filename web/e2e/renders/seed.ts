@@ -358,7 +358,8 @@ export const repositories: readonly RepoSeed[] = [
   // one of thirteen dependencies and one with development dependencies.
   { project: otherProject, key: rubygemsRepos.local, format: 'rubygems', class: 'local', description: 'Ruby gems of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   // The one source of the team's gems and rubygems.org, the local one its deploy target (R-GEMS-021), at Internal: its setup with the token,
-  // the mirror of rubygems.org and the push to the deploy target.
+  // the mirror of rubygems.org and the push to the deploy target; its build of the index is its own (R-GEMS-020), so its section Indexes
+  // offers the rebuild.
   { project: otherProject, key: rubygemsRepos.virtual, format: 'rubygems', class: 'virtual', members: [rubygemsRepos.local, rubygemsRepos.remote], description: 'Ruby gems of the platform team and rubygems.org in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // The Alpine packages of the platform team (formats/alpine.md R-APK-022, apk.ts) in two architecture directories, a remote of Alpine's
   // mirror (the preset, offline in the profile), one of OpenWrt's downloads that fetches nothing, and the one address of the local

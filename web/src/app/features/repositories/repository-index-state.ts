@@ -1,20 +1,13 @@
 import { TimePipe } from '../../shared/time-pipe';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { AgentForms } from '../../shared/agent-fill';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
-import { RouterLink } from '@angular/router';
-import { newIdempotencyKey } from '../../api/client';
 import { IndexState, IndexStateApi, IndexUnit } from '../../api/index-state-api';
-import { JobReference } from '../../api/jobs-api';
 import { FormatDescriptor } from '../../api/repositories-api';
 import { ApiError } from '../../api/problem';
-import { Notifier } from '../../core/notifier';
-import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Loading } from '../../shared/ui/loading';
-import { Busy } from '../../shared/ui/busy';
 import { HashDetails, HashFact, fingerprintFact } from '../../shared/ui/hash-details';
 import { runtimeVerdict } from '../../shared/vulnerability/runtime-words';
 
@@ -122,13 +115,12 @@ export function behindBy(unit: IndexUnit): number {
  * generation, when it was published, how many keys signed it with their fingerprints behind a button (R-UI-283) and, for a failed build,
  * the reason in words, plus the format's own facts of the unit: for a Debian suite the release its codename names with the server's verdict
  * on its end of life (Q-VULN-340). While a unit waits for its build the state is read again every few seconds; the polling ends when the
- * panel is left. **Rebuild all indexes** requests the full build of `POST …/reindex` (R-REPO-016) and answers the refusals in words. It is
- * offered to a holder of `manage` where `GET …/reindex` answers, so only where the server rebuilds the repository's index: an apk
- * virtual repository merges at each request and has none (Q-UI-2405).
+ * panel is left. The page shows it where `GET …/index` answers, so not for a virtual apk repository, which merges at each request and
+ * keeps no index of its own (Q-REPO-682); the rebuild stands below it (`quader-index-rebuild`, Q-UI-2407).
  */
 @Component({
   selector: 'quader-repository-index-state',
-  imports: [Busy, Loading, TimePipe, RouterLink, DataTable, ErrorNotice, HashDetails],
+  imports: [Loading, TimePipe, DataTable, ErrorNotice, HashDetails],
   template: `
     <section class="index" aria-labelledby="index-state-heading">
       <h2 id="index-state-heading" class="visually-hidden" i18n="@@index-state.heading">Index state</h2>
@@ -198,32 +190,6 @@ export function behindBy(unit: IndexUnit): number {
           }
         </quader-data-table>
 
-        @if (canManage() && reindexable()) {
-          <div class="buttons">
-            <button quaderBusy class="btn btn-default" type="button" [disabled]="requesting()" (click)="reindex()" data-testid="index-state-reindex" i18n="@@index-state.reindex">
-              Rebuild all indexes
-            </button>
-          </div>
-          <p class="hint" i18n="@@index-state.reindex-hint">
-            Rebuilds every index from the stored packages, drops those without packages and removes rows of items that no longer exist.
-          </p>
-        }
-        @if (notice(); as n) {
-          <p class="hint" role="status" data-testid="index-state-notice">
-            @if (n.kind === 'started') {
-              <ng-container i18n="@@index-state.started">The rebuild is queued.</ng-container>
-            } @else {
-              <ng-container i18n="@@index-state.running">A rebuild is already queued or running.</ng-container>
-            }
-            @if (n.job; as job) {
-              &ngsp;<a routerLink="/admin/system/jobs"><ng-container i18n="@@index-state.job-link">Open the jobs</ng-container></a>
-              &ngsp;<span class="with-stop">(<code translate="no">{{ job.id }}</code>)</span>
-            }
-          </p>
-        }
-        @if (actionFailure(); as f) {
-          <quader-error-notice [error]="f" />
-        }
       } @else {
         <quader-loading i18n="@@index-state.loading">Loading the index state.</quader-loading>
       }
@@ -244,34 +210,20 @@ export function behindBy(unit: IndexUnit): number {
     .ended {
       color: var(--quader-status-warn);
     }
-    .buttons {
-      display: flex;
-      gap: var(--quader-space-3);
-      margin-block: var(--quader-space-3);
-    }
   `,
 })
 export class RepositoryIndexState {
   private readonly api = inject(IndexStateApi);
-  private readonly confirm = inject(Confirm);
-  private readonly notifier = inject(Notifier);
   private readonly destroyed = inject(DestroyRef);
 
   /** The qualified name `<project>/<key>` of the repository. */
   readonly key = input.required<string>();
   /** The repository's format, whose words name the units and whose own facts get their columns. */
   readonly format = input<FormatDescriptor | null>(null);
-  /** Whether to offer the rebuild (the repository's `manage`, which the server enforces). */
-  readonly canManage = input(false);
   readonly intervalMs = input(INDEX_POLL_INTERVAL_MS);
 
   protected readonly state = signal<IndexState | null>(null);
   protected readonly failure = signal<ApiError | null>(null);
-  protected readonly actionFailure = signal<ApiError | null>(null);
-  protected readonly requesting = signal(false);
-  /** Whether the server rebuilds this repository's index: `GET …/reindex` answered (Q-UI-2405). */
-  protected readonly reindexable = signal(false);
-  protected readonly notice = signal<{ readonly kind: 'started' | 'running'; readonly job: JobReference | null } | null>(null);
 
   protected readonly words = computed(() => unitWords(this.format()?.name));
   /** Debian's suites add the release their codename names. */
@@ -323,29 +275,10 @@ export class RepositoryIndexState {
   private generation = 0;
 
   constructor() {
-    const forms = inject(AgentForms);
-    const destroyed = inject(DestroyRef);
-    // The rebuild's confirmation, opened for the assistant as by its button (R-AGENT-011).
-    forms.registerOpener(
-      'reindexRepository',
-      () =>
-        !this.canManage()
-          ? 'Only a manager of the repository rebuilds its indexes.'
-          : this.reindexable()
-            ? void this.reindex()
-            : 'This repository has no index of its own to rebuild.',
-      destroyed,
-    );
     this.destroyed.onDestroy(() => this.stop());
     effect(() => {
       this.key();
       untracked(() => this.load());
-    });
-    // The server says whether it rebuilds this repository's index (Q-UI-2405); only a holder of `manage` may ask.
-    effect(() => {
-      const key = this.key();
-      const manage = this.canManage();
-      untracked(() => void this.readReindexable(key, manage));
     });
     // Read again in place (R-UI-213): every few seconds while a unit waits for its build, every half minute after, so a push that
     // changes a unit shows without a reload. A failed read keeps the state shown.
@@ -387,6 +320,11 @@ export class RepositoryIndexState {
     }
   }
 
+  /** Reads the state again, as after a build the page saw end. */
+  reload(): void {
+    this.load();
+  }
+
   /** Reads the state; a failure before stays until the answer, so its notice stays in place while it reads again (R-UI-216). */
   protected load(): void {
     this.stop();
@@ -406,47 +344,5 @@ export class RepositoryIndexState {
     } catch (e) {
       if (run === this.generation) this.failure.set(asApiError(e));
     }
-  }
-
-  private async readReindexable(key: string, manage: boolean): Promise<void> {
-    this.reindexable.set(false);
-    if (!manage) return;
-    try {
-      await this.api.latestReindex(key);
-      if (key === this.key()) this.reindexable.set(true);
-    } catch {
-      // 400 or 405 not_applicable: the server rebuilds no index of this repository; any other failure offers nothing either.
-    }
-  }
-
-  protected async reindex(): Promise<void> {
-    if (this.requesting()) return;
-    const answer = await this.confirm.ask({
-      agentForm: 'reindexRepository',
-      title: $localize`:@@index-state.reindex.title:Rebuild all indexes`,
-      lines: [
-        $localize`:@@index-state.reindex.line:Every index is built again from the stored packages. Those without packages are dropped. Clients keep reading the published indexes until the new ones are ready.`,
-      ],
-      confirmLabel: $localize`:@@index-state.reindex.confirm:Rebuild`,
-    });
-    if (!answer) return;
-    this.requesting.set(true);
-    this.notice.set(null);
-    this.actionFailure.set(null);
-    try {
-      const job = await this.api.reindex(this.key(), newIdempotencyKey());
-      this.notice.set({ kind: 'started', job });
-      this.notifier.status($localize`:@@index-state.reindex.done:The rebuild was requested.`);
-    } catch (e) {
-      const error = asApiError(e);
-      if (error.code === 'reindex_running') {
-        this.notice.set({ kind: 'running', job: (error.problem?.['job'] as JobReference | undefined) ?? null });
-      } else {
-        this.actionFailure.set(error);
-      }
-    } finally {
-      this.requesting.set(false);
-    }
-    this.load();
   }
 }

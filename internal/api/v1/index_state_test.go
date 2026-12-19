@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
+	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -52,6 +55,7 @@ func TestR_API_090_AWaitForAnswersTheStateBeforeTheHandlerBound(t *testing.T) {
 	local := repository.Repository{ID: "11", Name: qname.Repo{Project: "web", Key: "deb-local"}, Class: repository.Local, Format: "deb"}
 	s := &Server{o: Options{
 		IndexStates: map[string]IndexStateService{"deb": idx},
+		Reindexers:  map[string]Reindexer{"deb": asPort(&debdata.Store{}, &fakeReindexer{kind: "deb-index"})},
 		Packages:    PackageServices{Reader: packagesReader{repos: map[string]repository.Repository{"deb-local": local}}},
 	}}
 	waitFor := "stable:7,testing:2"
@@ -95,38 +99,53 @@ func TestR_API_090_AWaitForWithoutABoundWaitsItsMaximum(t *testing.T) {
 	}
 }
 
-// TestR_API_090_ARemoteOrAFormatWithoutAnIndexIsNotApplicable: the read answers 400 not_applicable for a remote repository of a format
-// that builds its index and for a repository of a format that builds none; a local repository answers its units with the format's
-// facts. Unit, microseconds, no data.
-func TestR_API_090_ARemoteOrAFormatWithoutAnIndexIsNotApplicable(t *testing.T) {
-	repos := map[string]repository.Repository{
-		"deb-local":  {ID: "11", Name: qname.Repo{Project: "web", Key: "deb-local"}, Class: repository.Local, Format: "deb"},
-		"deb-remote": {ID: "12", Name: qname.Repo{Project: "web", Key: "deb-remote"}, Class: repository.Remote, Format: "deb"},
-		"npm-local":  {ID: "13", Name: qname.Repo{Project: "web", Key: "npm-local"}, Class: repository.Local, Format: "npm"},
+// TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState: the read answers by the rule the reindex answers with (keepsIndex,
+// Q-REPO-682), with the formats' real data ports: a local or virtual Debian or RPM repository and a local apk one answer their units; a
+// virtual apk repository, which merges its members at each request (R-APK-018), a remote and a repository of a format that builds no
+// index answer 400 not_applicable. Unit, microseconds, no data.
+func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
+	repos := map[string]repository.Repository{}
+	add := func(id, key string, class repository.Class, format string) {
+		repos[key] = repository.Repository{ID: id, Name: qname.Repo{Project: "web", Key: key}, Class: class, Format: format}
 	}
+	add("11", "deb-local", repository.Local, "deb")
+	add("12", "deb-remote", repository.Remote, "deb")
+	add("13", "deb-virtual", repository.Virtual, "deb")
+	add("14", "rpm-local", repository.Local, "rpm")
+	add("15", "rpm-virtual", repository.Virtual, "rpm")
+	add("16", "apk-local", repository.Local, "apk")
+	add("17", "apk-virtual", repository.Virtual, "apk")
+	add("18", "apk-remote", repository.Remote, "apk")
+	add("19", "npm-local", repository.Local, "npm")
 	idx := &stalledIndex{maxWait: time.Second}
 	s := &Server{o: Options{
-		IndexStates: map[string]IndexStateService{"deb": idx},
-		Packages:    PackageServices{Reader: packagesReader{repos: repos}},
+		IndexStates: map[string]IndexStateService{"deb": idx, "rpm": idx, "apk": idx},
+		Reindexers: map[string]Reindexer{
+			"deb": asPort(&debdata.Store{}, &fakeReindexer{kind: "deb-index"}), "rpm": asPort(&rpmdata.Store{}, &fakeReindexer{kind: "rpm-index"}),
+			"apk": asPort(&apkdata.Store{}, &fakeReindexer{kind: "apk-index"}), "npm": &fakeReindexer{kind: "npm-reindex"},
+		},
+		Packages: PackageServices{Reader: packagesReader{repos: repos}},
 	}}
 	read := func(key string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		s.GetIndexState(rec, httptest.NewRequest(http.MethodGet, "/api/v1/projects/web/repositories/"+key+"/index", nil), "web", key, gen.GetIndexStateParams{})
 		return rec
 	}
-	for _, key := range []string{"deb-remote", "npm-local"} {
+	for _, key := range []string{"deb-remote", "apk-virtual", "apk-remote", "npm-local"} {
 		if rec := read(key); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"not_applicable"`) {
 			t.Errorf("%s: %d %s, want 400 not_applicable", key, rec.Code, rec.Body)
 		}
 	}
-	rec := read("deb-local")
-	var body struct {
-		Units []map[string]any `json:"units"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK || len(body.Units) != 1 {
-		t.Fatalf("deb-local: %d %s", rec.Code, rec.Body)
-	}
-	if u := body.Units[0]; u["unit"] != "stable" || u["state"] != "pending" {
-		t.Errorf("unit = %v", u)
+	for _, key := range []string{"deb-local", "deb-virtual", "rpm-local", "rpm-virtual", "apk-local"} {
+		rec := read(key)
+		var body struct {
+			Units []map[string]any `json:"units"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK || len(body.Units) != 1 {
+			t.Fatalf("%s: %d %s, want 200 with its unit", key, rec.Code, rec.Body)
+		}
+		if u := body.Units[0]; u["unit"] != "stable" || u["state"] != "pending" {
+			t.Errorf("%s: unit = %v", key, u)
+		}
 	}
 }

@@ -144,8 +144,10 @@ func waitForError(err error) error {
 		errs.WithFields(errs.FieldError{Pointer: "/waitFor", Code: "invalid_value", Detail: "must be <unit>:<changeSeq>, separated by commas"}))
 }
 
-// indexStateOf resolves the repository of an index state read and its format's service: 400 not_applicable for a remote repository and
-// for a format that builds no index (R-API-090).
+// indexStateOf resolves the repository of an index state read and its format's service (R-API-090): 400 not_applicable for a format that
+// builds no index and for a repository that keeps none of its own, by the rule the reindex answers with (keepsIndex, Q-REPO-682): a
+// remote serves the upstream's index, and a virtual apk repository merges its members at each request (R-APK-018), so neither has a
+// unit to report.
 func (s *Server) indexStateOf(ctx context.Context, projectKey, repoKey string) (repository.Repository, int64, IndexStateService, error) {
 	if s.o.Packages.Reader == nil {
 		return repository.Repository{}, 0, nil, unavailable("The index state")
@@ -159,9 +161,9 @@ func (s *Server) indexStateOf(ctx context.Context, projectKey, repoKey string) (
 		return repository.Repository{}, 0, nil, err
 	}
 	svc := s.o.IndexStates[repo.Format]
-	if svc == nil || repo.Class == repository.Remote {
+	if svc == nil || !keepsIndex(s.o.Reindexers[repo.Format], &repo) {
 		return repository.Repository{}, 0, nil, errs.E(errs.Invalid, errs.CodeNotApplicable,
-			"The index state is read from a local or a virtual repository of a format that builds its index.")
+			"The repository "+repo.Name.String()+" keeps no index of its own, so it has no index state to read.")
 	}
 	return repo, repoID, svc, nil
 }

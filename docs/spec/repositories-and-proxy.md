@@ -1154,14 +1154,14 @@ repositories keep an index of their own is the format's to say ([Q-REPO-681](#q-
   on the repository and answers `400` and `405` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
   `settings:read` or started the job, the readers of `GET /api/v1/system/jobs/{id}` (R-API-015). A screen that offers the reindex
   reads it while it is seen, so a reindex started elsewhere shows in place ([api-and-ui.md](api-and-ui.md) R-UI-213,
-  [formats/nuget.md](formats/nuget.md) Q-NUGET-183). The screens offer it for a local npm or NuGet repository and in the index panel
-  where this `GET` answers (R-UI-291, [Q-UI-2405](api-and-ui.md#q-ui-2405--the-index-panel-offers-the-rebuild-where-get-reindex-answers));
-  the reindex of a Conda or RubyGems build is the API's alone.
+  [formats/nuget.md](formats/nuget.md) Q-NUGET-183). A repository's page offers it wherever this `GET` answers a holder of `manage`
+  ([api-and-ui.md](api-and-ui.md) R-UI-291, [Q-UI-2407](api-and-ui.md#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes)):
+  an npm or NuGet repository's under **Package metadata**, every other's in the section **Indexes**.
 
 Built: [reindex.go](../../internal/api/v1/reindex.go) (`reindexerOf` decides; `OwnIndexer` is the format's answer for a class other
 than local, Debian's, Conda's, RubyGems' and RPM's; `asksNothing` refuses a body), the formats' data ports named in the table. Tests:
 `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` ([reindex_test.go](../../internal/api/v1/reindex_test.go), every answer
-validated against the document), `TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything` (the same file), the formats' reindexes in
+validated against the document), `TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything` and `TestR_REPO_016_TheCatalogSaysWhichFormatsHaveAReindex` (the same file; the catalog's `reindex`, Q-UI-2407), the formats' reindexes in
 their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `repokeys`, `debvirtual`, `rubygemsvirtual`, `rpmlocal`, `rpmvirtual`,
 `apklocal`), and Conda's in
 the unit tests of [build_test.go](../../internal/formats/conda/build_test.go).
@@ -14281,7 +14281,7 @@ Context: R-REPO-081 named `quader_index_delay_seconds{format}` and `quader_index
 
 Status: **Decided by the development agent** on 2026-12-17 (package RPM-2) — selected from the options below; it stands until the
 owner objects. Built: `indexStateOf` of [index_state.go](../../internal/api/v1/index_state.go). Tests:
-`TestR_API_090_ARemoteOrAFormatWithoutAnIndexIsNotApplicable` (unit).
+`TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState` (unit).
 
 Context: Debian's route answered a remote with `400 unsupported_class`; a route below `/deb/` was not routed for another format.
 
@@ -14585,6 +14585,26 @@ index ([formats/rubygems.md](formats/rubygems.md) R-GEMS-020) that nothing rebui
 
 **Choice:** (a). A RubyGems local repository answers `405`, its index rendered from its rows; a RubyGems remote without rules `400`.
 **Applied in the spec:** R-REPO-016; [formats/rubygems.md](formats/rubygems.md) R-GEMS-020.
+
+### Q-REPO-682 · The index state is read where the reindex rebuilds
+
+Status: **Decided by the development agent** on 2026-12-19 (package INDEX-PANEL) — selected from the options below; it stands until the
+owner objects. Built: `indexStateOf` of [index_state.go](../../internal/api/v1/index_state.go) over `keepsIndex` of
+[reindex.go](../../internal/api/v1/reindex.go). Tests: `TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState` (unit).
+
+Context: `GET …/index` answered every local and virtual repository of a format with an index state. A virtual apk repository merges its
+members at each request ([formats/alpine.md](formats/alpine.md) R-APK-018) and has no row in `apk_index_dirs`, so its panel said "No
+directory has packages yet", which is untrue. Debian's and RPM's virtual repositories keep built indexes (R-DEB-026, R-RPM-021), whose
+states are true.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The read answers where the format keeps the repository an index of its own (`keepsIndex`, Q-REPO-681), else `400 not_applicable` (chosen) | One rule for the reindex and the state; a remote is refused by the same rule; a new format's virtual class follows its data port | The state's service needs the format's reindexer, which every format with a state has |
+| (b) apk's state service refuses a virtual repository | apk's alone | A second rule beside `KeepsIndex`, kept by hand |
+| (c) The screen hides the panel for a virtual apk repository | No server change | The API keeps answering an empty state; a third copy of the rule, in the web |
+
+**Choice:** (a). The page asks the read once to learn whether the panel stands ([api-and-ui.md](api-and-ui.md) R-UI-291).
+**Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-090, R-UI-291; [formats/alpine.md](formats/alpine.md) R-APK-022.
 
 ## What this does not cover
 

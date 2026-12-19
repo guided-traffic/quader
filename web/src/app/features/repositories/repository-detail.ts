@@ -52,6 +52,8 @@ import { VisibilityIcon, VisibilityLevel } from '../../shared/ui/visibility-leve
 import { AnsibleImportTasks } from './ansible-import-tasks';
 import { AnsibleTombstones } from './ansible-tombstones';
 import { RepositoryIndexState } from './repository-index-state';
+import { RepositoryIndexRebuild } from './repository-index-rebuild';
+import { IndexStateApi } from '../../api/index-state-api';
 import { PackageReindexPanel, ReindexFormat } from './package-reindex';
 import { RemoteCacheInvalidation, RemoteCacheSection } from './remote-cache';
 import { RepositorySigningKeys } from './repository-signing-keys';
@@ -158,6 +160,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
     TimePipe,
     TechnicalDetails,
     RepositoryIndexState,
+    RepositoryIndexRebuild,
     PackageReindexPanel,
     RepositorySigningKeys,
     DebUpstreamKeys,
@@ -198,6 +201,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
 })
 export class RepositoryDetail implements HasUnsavedChanges {
   private readonly api = inject(RepositoriesApi);
+  private readonly indexApi = inject(IndexStateApi);
   private readonly deliveryRules = inject(DeliveryRulesApi);
   private readonly projectsApi = inject(ProjectsApi);
   private readonly router = inject(Router);
@@ -394,19 +398,71 @@ export class RepositoryDetail implements HasUnsavedChanges {
     },
   });
   protected readonly mirrorDefaults = computed(() => valueOf(this.mirrorDefaultsResource) ?? null);
+  /** The catalog's entry of the repository's format; null until both are read. */
+  private readonly formatEntry = computed(() => {
+    const repo = this.stored() ?? this.consumer();
+    return (valueOf(this.formats) ?? []).find((f) => f.name === repo?.format) ?? null;
+  });
+  /** The repository's class, in either view. */
+  protected readonly repositoryClass = computed(() => (this.stored() ?? this.consumer())?.class ?? 'local');
   /**
-   * The indexes: a local or virtual Debian repository (R-DEB-014), in the settings or, for a holder of `manage`, the consumer view
-   * (`consumerPanels`).
+   * A repository whose index state the page asks for: a local or virtual one of a format with `indexState` in the catalog (R-API-090), in
+   * the settings or, for a holder of `manage`, the consumer view. Whether it has one is the read's answer (`indexRead`).
    */
+  private readonly indexCandidate = computed(() => {
+    const format = this.formatEntry();
+    return format?.indexState && this.repositoryClass() !== 'remote' ? format : null;
+  });
   /**
-   * The index: a local or virtual repository of a format that builds its index (R-UI-291, R-API-090), in the settings or, for a holder of
-   * `manage`, the consumer view; the format, whose words name the units, or `null` for a repository without an index.
+   * Whether `GET …/index` answers (Q-REPO-682): a repository that keeps no index of its own, a virtual apk repository, answers
+   * `400 not_applicable` and shows no index state. Any other failure shows the panel, whose notice says it and reads again.
+   */
+  private readonly indexRead = resource({
+    params: () => (this.indexCandidate() !== null && (this.stored() !== null || this.manages()) ? this.ref() : undefined),
+    loader: async ({ params }) => {
+      try {
+        await this.indexApi.state(params);
+        return true;
+      } catch (e) {
+        return asApiError(e).code !== 'not_applicable';
+      }
+    },
+  });
+  /** The index state is shown: its read answered. */
+  protected readonly indexShown = computed(() => this.indexCandidate() !== null && valueOf(this.indexRead) === true);
+  /**
+   * Whether `GET …/reindex` answered (Q-UI-2405, Q-UI-2407): the server rebuilds this repository's index, by its one rule (`reindexerOf`),
+   * so the page offers the rebuild. Asked for whoever the page offers the acts of `manage`, only for a format with a reindex (`reindex` in
+   * the catalog), and again after each save, which can change the answer (a RubyGems remote's delivery rules, R-GEMS-020). A refusal
+   * (`400` or `405 not_applicable`, `403`) offers nothing.
+   */
+  private readonly reindexRead = resource({
+    params: () => (this.formatEntry()?.reindex === true && this.canManage() ? this.ref() : undefined),
+    loader: async ({ params }) => {
+      try {
+        await this.indexApi.latestReindex(params);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  });
+  protected readonly rebuildOffered = computed(() => valueOf(this.reindexRead) === true);
+  /**
+   * The section **Indexes** (R-UI-291, Q-UI-2407): the format's index state where its read answers, and the rebuild where the server
+   * accepts it, for every format but npm and NuGet, whose reindex is **Package metadata**; the format, whose words name the units, or
+   * `null` for a repository with neither.
    */
   protected readonly indexFormat = computed(() => {
-    const repo = this.stored() ?? this.consumer();
-    const format = (valueOf(this.formats) ?? []).find((f) => f.name === repo?.format);
-    return format?.indexState && repo?.class !== 'remote' ? format : null;
+    const format = this.formatEntry();
+    if (format === null || this.reindexFormat() !== null) return null;
+    return this.indexShown() || this.rebuildOffered() ? format : null;
   });
+  /** The table of the index state, read again when a build the rebuild saw running ended. */
+  private readonly indexTable = viewChild(RepositoryIndexState);
+  protected rebuilt(): void {
+    this.indexTable()?.reload();
+  }
   /**
    * The signing keys: a local or virtual repository of a format that declares keys (R-UI-290, R-REPO-080), in the settings or, for a
    * holder of `manage`, the consumer view; the format, whose protocol path names the key file, or `null` for a repository without keys.
@@ -425,12 +481,13 @@ export class RepositoryDetail implements HasUnsavedChanges {
     return repo?.format === 'ansible' && repo.class !== 'remote';
   });
   /**
-   * The package metadata and its reindex: the format of a local npm or NuGet repository (R-NPM-035, R-NUGET-025, Q-NUGET-182), in the
-   * settings for whoever may manage it or, for a holder of `manage`, the consumer view; null for every other repository.
+   * The package metadata and its reindex: the format of an npm or NuGet repository whose reindex `GET …/reindex` answered, a local one
+   * (R-NPM-035, R-NUGET-025, Q-NUGET-182), in the settings for whoever may manage it or, for a holder of `manage`, the consumer view; null
+   * for every other repository. The panel has these two formats' words of what their readers keep.
    */
   protected readonly reindexFormat = computed<ReindexFormat | null>(() => {
-    const repo = this.stored() ?? this.consumer();
-    return repo?.class === 'local' && (repo.format === 'npm' || repo.format === 'nuget') ? repo.format : null;
+    const format = this.formatEntry()?.name;
+    return (format === 'npm' || format === 'nuget') && this.rebuildOffered() ? format : null;
   });
   /** Whether the section **Package metadata** is open, and whether its panel read a reindex that waits or runs (Q-NUGET-184). */
   protected readonly reindexOpen = signal(false);
@@ -473,8 +530,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   private readonly manageRight = resource({
     params: () =>
       this.keysFormat() !== null ||
-      this.indexFormat() !== null ||
-      this.reindexFormat() !== null ||
+      this.indexCandidate() !== null ||
+      this.formatEntry()?.reindex === true ||
       this.cacheInvalidationSection() ||
       this.ansibleTombstonesSection() ||
       this.mirrorCapable() ||
@@ -1091,6 +1148,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
     this.baseline.set(next);
     this.form.set(before && current ? rebaseForm(before, current, next, this.member(), saved) : next);
     this.mirrorRefresh.update((n) => n + 1);
+    // A save can change whether the server rebuilds the repository's index (a RubyGems remote's delivery rules): asked again, in place.
+    if (this.reindexRead.hasValue()) this.reindexRead.reload();
   }
 
   /** Saves one section: its members only, as a merge patch with the loaded `ETag` (R-UI-087). */

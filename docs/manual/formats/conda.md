@@ -51,6 +51,9 @@ organization of more than 200 people needs a paid plan for Anaconda's channels: 
 registries** says so when pointed at and opens their terms, and the repository is created only once they are accepted. **Test connection**
 says when the address is a channel's web page rather than the channel. A virtual asks its **Members** and its **Deployment target**.
 
+**Indexes** in the settings offers **Rebuild all indexes** to whoever may manage the repository, with the state of the last build. A
+virtual repository builds its channel's index again from its members; a local one writes every package's shard again from its records.
+
 ## A version's page
 
 | Tab | What it shows |

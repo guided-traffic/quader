@@ -218,6 +218,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   signatureKinds: [{ name: 'signature file', role: 'publisher' }],
   signingKeys: null,
   indexState: false,
+  reindex: false,
   upstreamSignatures: false,
   refusedKeys: [],
   refusedKeysReason: null,
@@ -259,6 +260,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   signatureKinds: [],
   signingKeys: null,
   indexState: false,
+  reindex: false,
   upstreamSignatures: false,
   refusedKeys: [],
   refusedKeysReason: null,
@@ -350,6 +352,7 @@ export const PACKAGE_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
   unlistable: false,
   name: 'npm',
+  reindex: true,
   displayName: 'npm',
   // npm's copier takes a version into another npm repository (R-STOR-119, formats/npm.md R-NPM-008).
   copies: true,
@@ -689,6 +692,7 @@ export const HUGGINGFACE_PRESETS: readonly UpstreamPreset[] = [
 export const HUGGINGFACE_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   name: 'huggingface',
+  reindex: false,
   displayName: 'Hugging Face',
   classes: ['local', 'remote', 'virtual'],
   priorityMembers: false,
@@ -720,6 +724,7 @@ export const PYPI_PRESETS: readonly UpstreamPreset[] = [
 export const PYPI_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   name: 'pypi',
+  reindex: false,
   displayName: 'PyPI',
   namespaces: null,
   clients: [
@@ -825,6 +830,7 @@ export const GO_SETTINGS_SCHEMA = {
 export const GO_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   name: 'go',
+  reindex: false,
   displayName: 'Go',
   namespaces: null,
   classes: ['local', 'remote', 'virtual'],
@@ -842,6 +848,7 @@ export const GO_FORMAT: FormatDescriptor = {
 export const HELM_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   name: 'helm',
+  reindex: false,
   displayName: 'Helm',
   namespaces: null,
   clients: [

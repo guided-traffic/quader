@@ -581,8 +581,8 @@ Priority: **P1** · Covers: PKG-ANSIBLE-006
   every stored archive with ranged reads (the two documents only), rewrites the `ansible_collection_versions` rows from them, creates
   the rows of archives that have none (an import by copy, a restore), raises `rev_seq` of the packages it changed, checkpoints per
   package name and never changes stored bytes. A narrowed job of a restore or a copy that waits is upgraded to this whole one
-  (Q-ANS-159). On a remote repository the operation is 405 `not_applicable` (its index is the upstream's); on a virtual repository it
-  drops the merged-metadata cache (R-REPO-016).
+  (Q-ANS-159). A remote or virtual repository answers `400 not_applicable` (R-REPO-016). The settings of a local one offer it to a holder
+  of `manage` as **Rebuild all indexes** in the section **Indexes** ([api-and-ui.md](../api-and-ui.md) R-UI-291, Q-UI-2407).
 - **Copy and move** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). Built (package M8-10): `OnItemsCopied` of
   [copy.go](../../../internal/formats/ansible/copy.go). A version is its archive, at the same path in every class, so the platform's
   closure is the format's. The target stores it as its publish would, from the source's rows: the version row with `package.published`

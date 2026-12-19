@@ -1,12 +1,14 @@
 import { GuidesApi } from '../../api/guides-api';
 import { ApiError } from '../../api/problem';
-import { RepositoriesApi } from '../../api/repositories-api';
+import { FormatDescriptor, RepositoriesApi } from '../../api/repositories-api';
 import { FakeGuidesApi } from '../../api/testing/fakes-guides';
 import {
   ANSIBLE_FORMAT,
+  CONDA_FORMAT,
   DEB_FORMAT,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
+  NUGET_FORMAT,
   OCI_FORMAT,
   PACKAGE_FORMAT,
   RPM_FORMAT,
@@ -58,6 +60,9 @@ function withNpmLocal(npm?: Record<string, unknown>) {
     });
   };
 }
+
+/** The server's answer to the index state or the reindex of a repository that keeps no index of its own (Q-REPO-682, R-REPO-016). */
+const NOT_APPLICABLE = new ApiError(400, { code: 'not_applicable', detail: 'The repository keeps no index of its own.' }, null);
 
 async function open(setup?: (fake: FakeRepositoriesApi) => void, key = 'generic-local') {
   return renderScreen(RepositoryDetail, {
@@ -271,6 +276,8 @@ describe('Repository edit form', () => {
           fake.consumerOnly = true;
           fake.mirrorStatuses = [sampleMirrorStatus(mode === 'mirror' ? {} : { mode: 'pullThrough', state: 'off' })];
           (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage' || manage;
+          // A remote npm repository keeps no index of its own: the server refuses its reindex (R-REPO-016).
+          (get(IndexStateApi) as FakeIndexStateApi).reindexRefusal = NOT_APPLICABLE;
         },
       });
     const manager = await consumerOf(true);
@@ -591,10 +598,11 @@ describe('Repository edit form', () => {
       // The key is named by its creation; its fingerprint stands behind its button (R-UI-283).
       expect(text(r.root)).toContain('01.11.2026 09:00:00');
       expect((r.get(SigningKeysApi) as FakeSigningKeysApi).calls).toContain('list');
+      // The page asks the index state once to learn whether the repository keeps one (Q-REPO-682); the panel reads it when opened.
       const api = r.get(IndexStateApi) as FakeIndexStateApi;
-      expect(api.calls).not.toContain('state');
+      expect(api.calls.filter((c) => c === 'state')).toEqual(['state']);
       await openTab(r, 'Index');
-      expect(api.calls).toContain('state');
+      expect(api.calls.filter((c) => c === 'state')).toEqual(['state', 'state']);
       expect(text(r.root)).toContain('Waiting for a build');
       await expectAccessible(r.root);
     });
@@ -776,6 +784,79 @@ describe('Repository edit form', () => {
     });
   });
 
+  describe('Indexes', () => {
+    // The formats as the catalog names them: apk's index state, Conda's and RubyGems' rebuild without one (Q-UI-2407).
+    const APK = { ...DEB_FORMAT, name: 'apk', signingKeys: null };
+    const RUBYGEMS = { ...PACKAGE_FORMAT, name: 'rubygems' };
+    /** The page of `<format>-<class>`; `manage` is the permission check's answer, `refused` the server's refusals of the two reads. */
+    const openIndex = (
+      format: FormatDescriptor,
+      cls: 'local' | 'remote' | 'virtual',
+      options: { manage?: boolean; capabilities?: string[]; refused?: { state?: boolean; reindex?: boolean } } = {},
+    ) =>
+      renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: `${format.name}-${cls}` },
+        ...(options.capabilities ? { capabilities: options.capabilities } : {}),
+        setup: (get) => {
+          const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+          fake.formatsResult = [GENERIC_FORMAT, format];
+          fake.repositories.push({ key: `${format.name}-${cls}`, project: 'web', class: cls, format: format.name });
+          const index = get(IndexStateApi) as FakeIndexStateApi;
+          if (options.refused?.state) index.stateRefusal = NOT_APPLICABLE;
+          if (options.refused?.reindex) index.reindexRefusal = NOT_APPLICABLE;
+          if (options.manage === false) (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage';
+        },
+      });
+    const calls = (r: Awaited<ReturnType<typeof openIndex>>) => (r.get(IndexStateApi) as FakeIndexStateApi).calls;
+
+    it('R-UI-291 R-APK-018 a virtual apk repository, whose index state and rebuild the server refuses, has no section Indexes; a local one has both', async () => {
+      const virtual = await openIndex(APK, 'virtual', { refused: { state: true, reindex: true } });
+      expect(sectionHeadings(virtual.root)).not.toContain('Indexes');
+      expect(calls(virtual)).toEqual(['state', 'latestReindex']);
+      // The refusals are the answers, not errors of the page.
+      expect(virtual.root.querySelector('[role="alert"]')).toBeNull();
+
+      const local = await openIndex(APK, 'local');
+      expect(sectionHeadings(local.root)).toContain('Indexes');
+      await openSection(local.fixture, local.root, 'Indexes');
+      expect(local.root.querySelector('[data-testid="index-state-table"]')).not.toBeNull();
+      expect(local.root.querySelector('[data-testid="index-state-reindex"]')).not.toBeNull();
+    });
+
+    it('R-UI-291 R-CONDA-018 R-GEMS-020 a Conda virtual repository and a RubyGems remote with rules offer the rebuild alone, through the same read', async () => {
+      const conda = await openIndex(CONDA_FORMAT, 'virtual');
+      expect(sectionHeadings(conda.root)).toContain('Indexes');
+      // No index state: the format has none (indexState), so the page does not ask for one.
+      expect(calls(conda)).toEqual(['latestReindex']);
+      await openSection(conda.fixture, conda.root, 'Indexes');
+      expect(conda.root.querySelector('[data-testid="index-state-table"]')).toBeNull();
+      expect(text(conda.root.querySelector('quader-index-rebuild')!)).toContain('Every index is built again from the members.');
+      await expectAccessible(conda.root);
+
+      const gems = await openIndex(RUBYGEMS, 'remote');
+      await openSection(gems.fixture, gems.root, 'Indexes');
+      expect(text(gems.root.querySelector('quader-index-rebuild')!)).toContain("The upstream's index is read whole again");
+      // A remote without delivery rules: the server refuses, and the page offers nothing.
+      const plain = await openIndex(RUBYGEMS, 'remote', { refused: { reindex: true } });
+      expect(sectionHeadings(plain.root)).not.toContain('Indexes');
+    });
+
+    it('R-UI-291 R-REPO-016 the rebuild is asked of the server only for whoever may manage the repository; a reader of the configuration is offered none', async () => {
+      const reader = await openIndex(CONDA_FORMAT, 'virtual', { manage: false, capabilities: ['repositories:read-config'] });
+      expect(sectionHeadings(reader.root)).not.toContain('Indexes');
+      expect(calls(reader)).not.toContain('latestReindex');
+    });
+
+    it('R-NPM-035 R-NUGET-025 Package metadata stands where the server answers the reindex of an npm or NuGet repository', async () => {
+      const local = await openIndex(PACKAGE_FORMAT, 'local');
+      expect(sectionHeadings(local.root)).toContain('Package metadata');
+      expect(sectionHeadings(local.root)).not.toContain('Indexes');
+      const virtual = await openIndex(NUGET_FORMAT, 'virtual', { refused: { reindex: true } });
+      expect(sectionHeadings(virtual.root)).not.toContain('Package metadata');
+      expect(sectionHeadings(virtual.root)).not.toContain('Indexes');
+    });
+  });
+
   describe('Ansible Galaxy', () => {
     const withAnsible = (cls: 'local' | 'remote' | 'virtual', ansible?: Record<string, unknown>) => (fake: FakeRepositoriesApi) => {
       fake.formatsResult = [GENERIC_FORMAT, ANSIBLE_FORMAT];
@@ -877,7 +958,8 @@ describe('Repository edit form', () => {
           },
         });
       const manager = await consumerOf(true);
-      expect(tabNames(manager)).toEqual(['Import tasks', 'Tombstones']);
+      // The rebuild of the Galaxy's index, which the server accepts for a local repository (R-REPO-016, Q-UI-2407).
+      expect(tabNames(manager)).toEqual(['Indexes', 'Import tasks', 'Tombstones']);
       await openTab(manager, 'Tombstones');
       expect(text(manager.root)).toContain('acme.tools');
       expect(manager.root.querySelector('[data-testid="ansible-tombstone-clear"]')).not.toBeNull();

@@ -20082,10 +20082,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-343 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+344 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 343 questions</summary>
+<summary>Q-REPO: 344 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20432,6 +20432,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-678](spec/repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key) | The stage Signature asks the key file beside the signature and may offer its key | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (a) An optional interface on the verifier names a key suffix and says per answer whether it wants it; the stage asks it after the signature through the test's client, bounded at 64 KiB; the verdict may carry an offer, a setting's pointer inside the format's member with its value and facts, which the stage carries as `offer` | [ADR-723](#adr-723--the-format-contract-gains-the-key-file-beside-the-signature-and-a-value-the-test-offers) |
 | [Q-REPO-680](spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store) | The system roots are the platform's own trust store | Decided by the development agent on 2026-12-19 (package GITLAB-TLS) | (a) `godebug x509sslcertoverrideplatform=0` in go.mod: on macOS and Windows the platform's verifier; on Linux, as always, the files the variables name, else the distribution's | [ADR-753](#adr-753--the-system-roots-are-the-platforms-own-trust-store) |
 | [Q-REPO-681](spec/repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own) | A format says which of its repositories keep an index of their own | Decided by the development agent on 2026-12-19 (package GEMS-REINDEX) | (a) The data port answers for the repository, `KeepsIndex(repository)`, by its class and state; a port that does not answer keeps one for a local repository alone | [ADR-775](#adr-775--a-format-says-which-of-its-repositories-keep-an-index-of-their-own) |
+| [Q-REPO-682](spec/repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds) | The index state is read where the reindex rebuilds | Decided by the development agent on 2026-12-19 (package INDEX-PANEL) | (a) The read answers where the format keeps the repository an index of its own (`keepsIndex`, Q-REPO-681), else `400 not_applicable` | — |
 
 </details>
 
@@ -21370,10 +21371,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1172 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1173 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1172 questions</summary>
+<summary>Q-UI: 1173 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22549,6 +22550,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2397](spec/api-and-ui.md#q-ui-2397--the-page-of-a-registry-that-is-off-reached-by-its-address-answers-with-its-notice) | The page of a registry that is off, reached by its address, answers with its notice | Decided by the development agent on 2026-12-19 | (a) The page answers as for any disabled repository: the header with **Disabled** (a retired registry's **No longer offered** and its sentence), its settings page as R-UI-190 says, no package | [ADR-770](#adr-770--a-registry-that-is-off-is-not-shown-in-the-main-area) |
 | [Q-UI-2405](spec/api-and-ui.md#q-ui-2405--the-index-panel-offers-the-rebuild-where-get-reindex-answers) | The index panel offers the rebuild where GET …/reindex answers | Decided by the development agent on 2026-12-19 | (a) The panel asks `GET …/reindex` for a holder of `manage` and offers the rebuild only where it answers `200` | — |
 | [Q-UI-2406](spec/api-and-ui.md#q-ui-2406--the-promotion-counts-the-days-of-the-rotation-from-when-the-repository-took-the-next-key) | The promotion counts the days of the rotation from when the repository took the next key | Decided by the development agent on 2026-12-19 | (a) Whole days from `createdAt`, the same time the panel's "announced since" names; for co-sign the days both keys have signed | — |
+| [Q-UI-2407](spec/api-and-ui.md#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes) | Every reindex the server accepts is offered in the section Indexes | Decided by the development agent on 2026-12-19 | (a) A catalog fact `reindex` (the format has a reindexer, from the composition root as `indexState`, [Q-REPO-648](spec/repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract)); the page asks `GET …/reindex` of such a repository and offers one rebuild in **Indexes** where it answers, npm's and NuGet's under **Package metadata** | — |
 
 </details>
 

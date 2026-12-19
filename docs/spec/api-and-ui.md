@@ -3365,7 +3365,7 @@ Built (2026-12-17, package RPM-2), with Debian as the one format that builds its
 `apkIndex` of [wire_apk_index.go](../../internal/app/wire_apk_index.go), integration area `apklocal`). The format catalog (`GET /api/v1/formats`) names each format's
 `indexState`, true where the composition root wired a state for the format
 ([Q-REPO-648](repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract)),
-which decides where the panel of R-UI-291 shows. The answer's shape is
+for which the page of a repository asks this read; the panel of R-UI-291 stands where it answers. The answer's shape is
 [Q-REPO-645](repositories-and-proxy.md#q-repo-645--the-index-state-names-each-unit-and-puts-what-only-a-format-has-in-a-member-named-after-it).
 The state of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-081 for every format that builds its index; it replaces Debian's
 `GET …/deb/index` (R-DEB-014), whose behaviour it keeps:
@@ -3387,9 +3387,11 @@ sequenceDiagram
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root, a directory) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count; apk's package count, Q-REPO-673) | `read` on the repository |
 | The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); answers the state either way | `read` |
 
-- A remote, and a repository of a format without a built index, answer `400 not_applicable`
-  ([Q-REPO-647](repositories-and-proxy.md#q-repo-647--a-remote-and-a-format-without-an-index-answer-400-not_applicable)). An upload of a
-  format with an index answers its `changeSeq`, so a CI job waits for its package with one read.
+- A remote, a repository of a format without a built index and one its format keeps no index of its own for (a virtual apk repository,
+  which merges at each request), answer `400 not_applicable`, by the rule the reindex answers with
+  ([Q-REPO-647](repositories-and-proxy.md#q-repo-647--a-remote-and-a-format-without-an-index-answer-400-not_applicable),
+  [Q-REPO-682](repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds)). An upload of a format with an
+  index answers its `changeSeq`, so a CI job waits for its package with one read.
 - A `waitFor` entry is cut at its last `:`, so a unit may hold `/` (an RPM root `el10/x86_64`) or be empty (the root at depth 0); more than
   64 entries, a negative or non-numeric number answer `400 validation_failed` at `/waitFor`. A virtual repository has no change number of
   its own: `waitFor` answers `400 validation_failed`.
@@ -5454,7 +5456,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Client setup | Repository | the header (R-UI-052) | `read` | MVP |
 | Copy, move | File, folder (not the root), a version | **Copy to…** and **Move to…** in the menu of the file's page and of the folder; **Copy to…** in a version's menu (R-UI-013) | R-API-027 | P1 (built) |
 | Edit properties | File, folder | the file's Details | `annotate` | P1 (built) |
-| Reindex | A local npm, NuGet or Debian repository, a virtual Debian one | its settings (R-UI-087) | `manage` | P1 (built: Debian's **Rebuild all indexes**, npm's and NuGet's **Package metadata**; the API also rebuilds Ansible Galaxy and Terraform, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016) |
+| Reindex | A repository whose index or rows the server rebuilds ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016) | its settings (R-UI-087) | `manage` | P1 (built: **Rebuild all indexes** in **Indexes**, npm's and NuGet's **Package metadata**, where `GET …/reindex` answers, R-UI-291, [Q-UI-2407](#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes)) |
 | Invalidate cache (scope metadata, negative or all, R-API-024) | A remote or virtual repository that serves | its settings, a closed section **Cache**; path prefix and scope under **Advanced** in the question ([Q-UI-2098](#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise)) | `manage` | MVP (built) |
 | Keep a copy of every downloaded artifact (`remote.cache.storeArtifacts`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) | A remote repository whose format can pass artifacts through (`passThrough` of `GET /api/v1/formats`) | its settings, the closed section **Cache**, above **Invalidate cache** ([Q-UI-2114](#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache)) | writing the settings | P1 (built) |
 | Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188); a remote's settings under **Advanced**, alone there for a holder who may not change them and on a well-known registry (R-UI-087); with a question | `delete` | P1 (built) |
@@ -8634,7 +8636,8 @@ The settings page follows the style guide's settings pages: one column of at mos
    **Signatures** (the background fetch of a remote and
    the gate **Only artifacts with a verified signature can be downloaded from this repository**, [signatures.md](signatures.md)
    R-SIG-040 and R-SIG-074), **Download links** (every repository but a system repository: the repository's opt-out of
-   signed links, disabled with its reason where it cannot act, R-UI-201, Q-UI-956), **Signing keys** and **Indexes** (Debian local and virtual), **Import tasks** and **Tombstones**
+   signed links, disabled with its reason where it cannot act, R-UI-201, Q-UI-956), **Signing keys**, **Indexes** (where the index state or
+   the reindex answers, R-UI-291), **Import tasks** and **Tombstones**
    (Ansible), **Details** (class, format, layout, project,
    client address, created, last changed, last activity), **API** (the stored document; each section's unsaved change as a request),
    **Advanced** ([Q-UI-352](#q-ui-352--disable-move-and-delete-are-in-advanced)): **Disable repository** or **Enable repository**;
@@ -8649,7 +8652,8 @@ The settings page follows the style guide's settings pages: one column of at mos
   R-UI-042 for that section; the other sections keep their unsaved edits.
 - A closed section that holds an unsaved change says "Unsaved changes" after its title; leaving the page with one asks first.
 - The open sections (Visibility, Upstream, Members) have a heading and no toggle. A closed section whose content is read from
-  the server (Signing keys, Indexes, Import tasks, Tombstones) reads it when it is first opened; the mirror's status is
+  the server (Signing keys, Indexes, Import tasks, Tombstones) reads it when it is first opened, after the one read of Indexes that
+  decides whether it stands (R-UI-291); the mirror's status is
   read only while the section Mirror is open. **Package metadata** reads the newest reindex as the page opens and, closed, says
   "Reading the packages again" after its title while one waits or runs ([formats/nuget.md](formats/nuget.md) Q-NUGET-184). The page's header names the repository with the icon of its level, and a disabled
   repository with the badge **Disabled**.
@@ -8663,7 +8667,7 @@ The settings page follows the style guide's settings pages: one column of at mos
 
   | Panel in the settings | The API's right | Consumer view |
   |---|---|---|
-  | **Signing keys**, **Indexes** (Debian local and virtual) | `manage` (keys, rebuild); `read` (lists) | With `manage` |
+  | **Signing keys**, **Indexes** (R-UI-291) | `manage` (keys, rebuild); `read` (lists) | With `manage` |
   | **Tombstones** (Ansible local) | `manage` (list and clear) | With `manage` |
   | **Mirror** status with **Run a pass now** (a remote that can mirror) | read-config, `manage` or Owner (status); write-config, `manage` or Owner (run) | With `manage`, while the status read says `mode: mirror`: the reduced view carries no mode, and the status is a read the API already answers that caller. **Pause**, **Resume** and the settings stay with editors |
   | **Import tasks** (Ansible local and virtual) | `read` | Every reader |
@@ -15626,25 +15630,47 @@ Priority: **P2** · Covers: quader-only
 
 Built (2026-12-17, package RPM-2): [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) over
 [index-state-api.ts](../../web/src/app/api/index-state-api.ts), shown by
-[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format has
-`indexState` in the catalog. Tests: `repository-index-state.spec.ts` (web unit, 13 cases, about 0.4 s), the Debian cases of
-`repository-detail.spec.ts`. Rendered for Debian (`repository-settings-deb-index`) and apk, whose directories show their package counts
-(`repository-settings-apk-index`, [Q-UI-2366](#q-ui-2366--the-index-panel-names-apks-units-directories-with-their-package-counts)); RPM's words and renders come with RPM's screens
-(package RPM-11). One panel, **Indexes**, in the details of every repository whose format builds its index (R-API-090), made from Debian's
-(`deb-index-state.ts`), which it replaces
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts). Tests: `repository-index-state.spec.ts` (web unit,
+9 cases, about 0.4 s), the Debian cases of `repository-detail.spec.ts`. Rendered for Debian (`repository-settings-deb-index`) and apk, whose
+directories show their package counts (`repository-settings-apk-index`,
+[Q-UI-2366](#q-ui-2366--the-index-panel-names-apks-units-directories-with-their-package-counts)); RPM's words and renders come with RPM's
+screens (package RPM-11). One panel, **Indexes**, in the details of every repository whose format builds its index (R-API-090), made from
+Debian's (`deb-index-state.ts`), which it replaces
 ([Q-UI-2318](#q-ui-2318--the-index-panel-names-the-units-in-the-formats-words),
 [Q-UI-2319](#q-ui-2319--a-formats-own-facts-of-a-unit-are-columns-of-that-format-alone),
-[Q-UI-2320](#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate)):
+[Q-UI-2320](#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate)).
+
+Built (2026-12-19, package INDEX-PANEL): the section stands where the server answers, and its rebuild is
+[repository-index-rebuild.ts](../../web/src/app/features/repositories/repository-index-rebuild.ts) for every format
+([Q-REPO-682](repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds),
+[Q-UI-2407](#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes)). Tests: `repository-index-rebuild.spec.ts`
+(web unit, 6 cases, about 0.3 s), the cases "Indexes" of `repository-detail.spec.ts` (4 cases, about 1 s). Rendered:
+`repository-settings-apk-virtual` (no section), `repository-settings-conda-index`, `repository-settings-rubygems-index`.
+
+The page asks, as it opens, `GET …/index` of a local or virtual repository whose format has `indexState` in the catalog, and, for whoever
+it offers the acts of `manage`, `GET …/reindex` of a repository whose format has `reindex`; a refusal is the answer, not an error:
+
+| `GET …/index` | `GET …/reindex` | The section **Indexes** |
+|---|---|---|
+| `200` | `200` | the units, and the rebuild below them (Debian, RPM, a local apk repository) |
+| `200` | refused, or not asked of a reader | the units |
+| not asked (no `indexState`) | `200` | the rebuild alone (Conda, RubyGems, Ansible Galaxy, Terraform) |
+| `400` | `400` | none (a virtual apk repository, which merges at each request; a remote) |
+
+An npm or NuGet repository's reindex stands under **Package metadata** instead (R-NPM-035, R-NUGET-025), shown by the same `GET …/reindex`.
 
 - One row per unit (a suite, a root, a directory): published or pending, when, the generation, the keys that signed it (their fingerprints behind a
   button, R-UI-283), a failure's reason in words (`no_signing_key`: "The repository has no primary signing key, so nothing can be signed.
   Reinstate a withheld key, or create a next key and promote it."; a code without a sentence is shown as it is), and the format's own
   facts of the unit (Debian: the release its codename names, with its end of life).
 - It reads the state again by itself every 3 s while a unit is pending and every 30 s after (R-UI-213), and shows the spinner while it
-  loads (R-UI-217); **Rebuild all indexes** runs the reindex (R-REPO-016) for a holder of `manage`, after a confirmation, where
-  `GET …/reindex` answers ([Q-UI-2405](#q-ui-2405--the-index-panel-offers-the-rebuild-where-get-reindex-answers)): not on a virtual apk
-  repository, which merges at each request.
-- Rendered in both schemes, wide and narrow, with a pending and a failed unit.
+  loads (R-UI-217).
+- **Rebuild all indexes** says what the build reads by the repository's class (the stored packages, the members, the upstream), asks
+  first, runs the reindex (R-REPO-016) with the spinner on its button (R-UI-217), and shows the newest build in place: one that waits or
+  runs with its progress, read again every 3 s, one that ended with its state and time, a failed one with its detail, read again every
+  30 s (R-UI-213). A request that meets a build already queued or running follows that one. When a build it saw running ends, the units
+  are read again.
+- Rendered in both schemes, wide and narrow, with a pending and a failed unit, and a rebuild alone before and after it was requested.
 
 ### R-UI-292 · The repository list stays a table longer, and its cards are compact
 Priority: **MVP** · Covers: quader-only
@@ -44366,8 +44392,9 @@ that took it; a failed build shows in the index panel (R-UI-291). Under one day 
 ### Q-UI-2405 · The index panel offers the rebuild where GET …/reindex answers
 
 Status: **Decided by the development agent on 2026-12-19** (package RPM-REINDEX) — selected from the options below; it stands until the
-owner objects. Built: `readReindexable` of [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts),
-`latestReindex` of [index-state-api.ts](../../web/src/app/api/index-state-api.ts). Tests: `repository-index-state.spec.ts` (web unit).
+owner objects. Built: `reindexRead` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) since
+[Q-UI-2407](#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes), `latestReindex` of
+[index-state-api.ts](../../web/src/app/api/index-state-api.ts). Tests: the cases "Indexes" of `repository-detail.spec.ts` (web unit).
 
 Context: the panel **Indexes** offered **Rebuild all indexes** for every repository it shows, a local or virtual one of a format with
 `indexState` (Q-UI-2320). The server reindexes what the format's data port says ([Q-REPO-681](repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)):
@@ -44382,6 +44409,31 @@ a virtual apk repository merges at each request and answered the button with `40
 
 **Choice:** (a). A refusal of the read is the answer, not an error the panel shows. **Applied in the spec:** R-UI-291;
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016.
+
+### Q-UI-2407 · Every reindex the server accepts is offered in the section Indexes
+
+Status: **Decided by the development agent on 2026-12-19** (package INDEX-PANEL) — selected from the options below; it stands until the
+owner objects. Built: `reindex` of the catalog (`ListFormats` of [repositories_api.go](../../internal/api/v1/repositories_api.go)),
+`reindexRead`, `indexFormat` and `reindexFormat` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts),
+[repository-index-rebuild.ts](../../web/src/app/features/repositories/repository-index-rebuild.ts). Tests:
+`TestR_REPO_016_TheCatalogSaysWhichFormatsHaveAReindex` (unit), `repository-index-rebuild.spec.ts` and the cases "Indexes" of
+`repository-detail.spec.ts` (web unit).
+
+Context: the API rebuilds a Conda repository's index and a RubyGems virtual or remote with delivery rules (R-CONDA-018, R-GEMS-020), and
+the rows of a local Ansible Galaxy or Terraform repository (R-ANS-012, R-TF-011), but no screen offered it: the panel **Indexes** stood
+only for a format with an index state, and **Package metadata** for a local npm or NuGet repository by a rule of class and format in the
+web. What the API lets a person do, the screen offers (R-UI-087).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A catalog fact `reindex` (the format has a reindexer, from the composition root as `indexState`, [Q-REPO-648](repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract)); the page asks `GET …/reindex` of such a repository and offers one rebuild in **Indexes** where it answers, npm's and NuGet's under **Package metadata** (chosen) | The server's one rule decides every offer; a new format needs nothing in the web; npm's and NuGet's class rule goes | One read more as a manager opens a repository of such a format; the section's words are the same for every format |
+| (b) The rebuild in **Indexes** for Conda and RubyGems alone | Exactly what was missing | A list of formats in the web; Ansible's and Terraform's reindex stay the API's alone |
+| (c) Ask `GET …/reindex` of every repository | No catalog fact | A `405` for most repositories a manager opens |
+
+**Choice:** (a). The rebuild is one component under the units where the format has an index state and alone where it has none; npm's and
+NuGet's panel keeps its own words and outcome. **Applied in the spec:** R-UI-291, R-UI-011;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016; [formats/conda.md](formats/conda.md) R-CONDA-018;
+[formats/rubygems.md](formats/rubygems.md) R-GEMS-020.
 
 ## What this does not cover
 

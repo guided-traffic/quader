@@ -11105,7 +11105,9 @@ export interface paths {
          *     `waitFor` (`<unit>:<changeSeq>[,…]`) the answer waits until every named unit's `publishedSeq` reaches its value or the format's
          *     `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a virtual
          *     repository has no change number to wait for. The wait holds no transaction. A remote repository and a repository of a format
-         *     that builds no index answer `400 not_applicable`. Needs `read` on the repository.
+         *     that builds no index answer `400 not_applicable`, and so does a repository that keeps no index of its own by the rule
+         *     `getRepositoryReindex` answers with: a virtual apk repository, which merges its members at each request (Q-REPO-682). Needs
+         *     `read` on the repository.
          */
         get: operations["getIndexState"];
         put?: never;
@@ -19224,9 +19226,16 @@ export interface components {
             signingKeys: components["schemas"]["FormatSigningKeys"] | null;
             /**
              * @description Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state
-             *     `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for such a repository.
+             *     `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for a repository whose read
+             *     answers.
              */
             indexState: boolean;
+            /**
+             * @description Whether the format has a reindex (R-REPO-016). Which of its repositories it rebuilds is the answer of
+             *     `getRepositoryReindex` per repository; the repository page asks it, for a holder of `manage`, only where this is true and
+             *     offers the rebuild where it answers (api-and-ui.md Q-UI-2407).
+             */
+            reindex: boolean;
             /**
              * @description Whether `getUpstreamSignatures` reads what the format's remote repositories stored of their upstream's signatures
              *     (api-and-ui.md Q-UI-2379): RPM. A remote's settings page asks it to say that its upstream signs while it holds no keys.
@@ -38670,6 +38679,7 @@ export interface operations {
                      *           ],
                      *           "signingKeys": null,
                      *           "indexState": false,
+                     *           "reindex": true,
                      *           "upstreamSignatures": false,
                      *           "refusedKeys": [],
                      *           "refusedKeysReason": null,

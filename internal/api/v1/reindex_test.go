@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -228,5 +229,35 @@ func TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything(t *testing.T) {
 				t.Errorf("the refusal queued a reindex")
 			}
 		})
+	}
+}
+
+// TestR_REPO_016_TheCatalogSaysWhichFormatsHaveAReindex: GET /api/v1/formats names `reindex` true for exactly the formats the composition
+// root offers a reindexer of (Options.Reindexers), so a screen asks GET …/reindex only of those (api-and-ui.md Q-UI-2407); the answer is
+// validated against the document. Unit, milliseconds, no data.
+func TestR_REPO_016_TheCatalogSaysWhichFormatsHaveAReindex(t *testing.T) {
+	val := newValidator(t)
+	s := newSetup(t, func(o *Options) {
+		o.Reindexers = map[string]Reindexer{"npm": &fakeReindexer{kind: "npm-reindex"}, "conda": &fakeReindexer{kind: "conda-index"}}
+	}, authed)
+	s.handler = val.Handler(t, s.handler)
+	w := s.get("/api/v1/formats")
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var body struct{ Formats []map[string]any }
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || len(body.Formats) == 0 {
+		t.Fatalf("%v %s", err, w.Body)
+	}
+	var with []string
+	for _, f := range body.Formats {
+		if f["reindex"] == true {
+			with = append(with, f["name"].(string))
+		} else if f["reindex"] != false {
+			t.Errorf("%v: reindex %v, want a boolean", f["name"], f["reindex"])
+		}
+	}
+	if fmt.Sprint(with) != "[conda npm]" {
+		t.Errorf("formats with a reindex = %v, want [conda npm]", with)
 	}
 }

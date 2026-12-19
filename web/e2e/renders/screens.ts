@@ -188,6 +188,7 @@ import { debUpload } from './deb-upload';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
+import { indexRebuild } from './index-rebuild';
 import { nugetOutsideLimits, nugetPackedLicence, nugetReadmeNone } from './nuget-limits';
 import { npmReindex } from './npm-reindex';
 import { deleteRemoteCache, deleteRemoteCacheAlone, deleteRemoteCacheWellKnown } from './remote-cache';
@@ -7480,6 +7481,13 @@ export const screens: readonly Screen[] = [
   // directories with their package counts (R-APK-022).
   { id: 'repository-settings-apk-keys', path: `${O}/repositories/${apkRepos.local}/settings`, kinds: ['admin'], walk: apkKeys, de: true },
   { id: 'repository-settings-apk-index', path: `${O}/repositories/${apkRepos.local}/settings`, kinds: ['admin'], walk: apkIndex, de: true },
+  // A virtual apk repository merges its members at each request and keeps no index of its own (R-APK-018, Q-REPO-682): its sections
+  // have no Indexes.
+  { id: 'repository-settings-apk-virtual', path: `${O}/repositories/${apkRepos.virtual}/settings`, kinds: ['admin'], walk: allSections, de: true },
+  // The rebuild of a build without an index state (R-UI-291, Q-UI-2407): a virtual Conda and a virtual RubyGems repository, answered in
+  // the browser.
+  { id: 'repository-settings-conda-index', path: `${O}/repositories/${condaRepos.virtual}/settings`, kinds: ['admin'], walk: indexRebuild(condaRepos.virtual, 'conda-index'), de: true },
+  { id: 'repository-settings-rubygems-index', path: `${O}/repositories/${rubygemsRepos.virtual}/settings`, kinds: ['admin'], walk: indexRebuild(rubygemsRepos.virtual, 'rubygems-index'), de: true },
   // The pages of their own that no screen showed: a finding and its advisory, a finding under Security audit, a CI issuer, its claim
   // tester and mappings, a project's claim tester and mapping, a policy of a project and of the installation (seedPoliciesAndMappings).
   { id: 'finding', path: `${P}/vulnerabilities`, kinds: ['power'], walk: findingAndAdvisory },

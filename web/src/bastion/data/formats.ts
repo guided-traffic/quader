@@ -40,6 +40,7 @@ export function descriptorOf(f: CatalogueFormat): FormatDescriptor {
     unlistable: false,
     signingKeys: null,
     indexState: false,
+    reindex: false,
     upstreamSignatures: false,
     refusedKeys: [],
     refusedKeysReason: null,

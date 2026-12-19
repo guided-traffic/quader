@@ -7,18 +7,12 @@ import { LIVE_SLOW_MS } from '../../core/live-refresh';
 import { buttonByText, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { INDEX_POLL_INTERVAL_MS, RepositoryIndexState, behindBy, failureReasonText, unitName, unitStateText } from './repository-index-state';
 
-const JOB = { id: '0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10', kind: 'reindex', state: 'queued' as const, href: '/api/v1/system/jobs/x' };
-
-async function render(
-  index?: IndexState,
-  options: { canManage?: boolean; intervalMs?: number; format?: typeof DEB_FORMAT; reindexRefusal?: ApiError } = {},
-) {
+async function render(index?: IndexState, options: { intervalMs?: number; format?: typeof DEB_FORMAT } = {}) {
   const r = await renderScreen(RepositoryIndexState, {
-    inputs: { key: 'web/deb-local', format: options.format ?? DEB_FORMAT, canManage: options.canManage ?? true, intervalMs: options.intervalMs ?? 60_000 },
+    inputs: { key: 'web/deb-local', format: options.format ?? DEB_FORMAT, intervalMs: options.intervalMs ?? 60_000 },
     setup: (get) => {
       const fake = get(IndexStateApi) as FakeIndexStateApi;
       if (index) fake.index = index;
-      fake.reindexRefusal = options.reindexRefusal ?? null;
     },
   });
   return { r, fake: r.get(IndexStateApi) as FakeIndexStateApi, body: r.root.ownerDocument.body };
@@ -169,7 +163,7 @@ describe('Repository index state panel', () => {
 
   it('R-UI-291 a failed read shows the error with a retry', async () => {
     const r = await renderScreen(RepositoryIndexState, {
-      inputs: { key: 'web/deb-local', format: DEB_FORMAT, canManage: true },
+      inputs: { key: 'web/deb-local', format: DEB_FORMAT },
       setup: (get) => {
         (get(IndexStateApi) as FakeIndexStateApi).failure = new ApiError(503, { code: 'unavailable', detail: 'down' }, null);
       },
@@ -178,52 +172,5 @@ describe('Repository index state panel', () => {
     buttonByText(r.root, 'Retry').click();
     await settle(r.fixture);
     expect(rows(r.root).length).toBe(2);
-  });
-
-  it('R-UI-291 the rebuild is offered to those who manage, asks first, and links the queued job', async () => {
-    const { r, fake, body } = await render();
-    fake.reindexJob = JOB;
-    buttonByText(r.root, 'Rebuild all indexes').click();
-    await settle(r.fixture);
-    expect(fake.calls).not.toContain('reindex');
-    const confirm = [...body.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === 'Rebuild')!;
-    confirm.click();
-    await settle(r.fixture);
-    expect(fake.calls).toContain('reindex');
-    const notice = text(r.root.querySelector('[data-testid="index-state-notice"]')!);
-    expect(notice).toContain('The rebuild is queued.');
-    expect(notice).toContain(JOB.id);
-  });
-
-  it('R-UI-291 a rebuild that meets a queued or running one says so instead of failing', async () => {
-    const { r, fake, body } = await render();
-    fake.reindexJob = null;
-    buttonByText(r.root, 'Rebuild all indexes').click();
-    await settle(r.fixture);
-    [...body.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === 'Rebuild')!.click();
-    await settle(r.fixture);
-    expect(text(r.root.querySelector('[data-testid="index-state-notice"]')!)).toContain('already queued or running');
-    expect(r.root.querySelector('[role="alert"]')).toBeNull();
-  });
-
-  it('R-UI-291 without manage there is no rebuild, and the server is not asked whether it rebuilds', async () => {
-    const { r, fake } = await render(undefined, { canManage: false });
-    expect(r.root.querySelector('[data-testid="index-state-reindex"]')).toBeNull();
-    expect(rows(r.root).length).toBe(2);
-    expect(fake.calls).not.toContain('latestReindex');
-  });
-
-  it('R-UI-291 R-REPO-016 the rebuild is offered only where the server rebuilds the index: an apk virtual repository has none', async () => {
-    const apk = { ...GENERIC_FORMAT, name: 'apk' };
-    const refusal = new ApiError(400, { code: 'not_applicable', detail: 'it merges its members at each request' }, null);
-    const { r, fake } = await render({ units: [] }, { format: apk, reindexRefusal: refusal });
-    expect(fake.calls).toContain('latestReindex');
-    expect(r.root.querySelector('[data-testid="index-state-reindex"]')).toBeNull();
-    expect(text(r.root)).not.toContain('Rebuilds every index');
-    // The refusal is the answer, not an error of the panel.
-    expect(r.root.querySelector('[role="alert"]')).toBeNull();
-    r.fixture.destroy();
-    const offered = await render({ units: [] }, { format: apk });
-    expect(offered.r.root.querySelector('[data-testid="index-state-reindex"]')).not.toBeNull();
   });
 });

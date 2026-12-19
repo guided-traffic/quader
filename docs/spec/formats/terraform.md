@@ -621,7 +621,8 @@ provider version (TF-9); copy and move to another local repository (M8-11).
   module's README, read from its stored archive (R-TF-022, [Q-TF-72](#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex)). A provider
   version is rebuilt only when its files prove it: its stored `SHA256SUMS` is what the zips' digests render, and its signature verifies
   under one of the repository's keys; anything else is counted as skipped and left as it is
-  ([Q-TF-57](#q-tf-57--the-reindex-rebuilds-a-provider-version-only-from-files-that-prove-it)).
+  ([Q-TF-57](#q-tf-57--the-reindex-rebuilds-a-provider-version-only-from-files-that-prove-it)). The settings of a local repository offer it to a holder of
+  `manage` as **Rebuild all indexes** in the section **Indexes** ([api-and-ui.md](../api-and-ui.md) R-UI-291, Q-UI-2407).
 - **A copy is a publish of the same files.** A module or provider version copied or moved into another local repository
   ([storage.md](../storage.md) R-STOR-019, R-STOR-119) keeps its address and number, since its files' names carry both
   (`rename_not_supported`). The platform links its files to the same blobs and reads no byte; the target stores the version from the

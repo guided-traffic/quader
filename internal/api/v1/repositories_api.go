@@ -527,6 +527,10 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// IndexState says whether the format builds its index in units whose state GET …/index reads (R-API-090): the composition
 		// root offers its read (Options.IndexStates), so the repository page shows the index panel.
 		IndexState bool `json:"indexState"`
+		// Reindex says whether the format has a reindex (R-REPO-016): the composition root offers its data port (Options.Reindexers).
+		// Which of its repositories it rebuilds is GET …/reindex's answer per repository, so a screen asks that only for such a format
+		// (api-and-ui.md Q-UI-2407).
+		Reindex bool `json:"reindex"`
 		// UpstreamSignatures says whether GET …/upstream-signatures reads what the format's remotes stored of their upstream's
 		// signatures (Q-UI-2379): the composition root offers its read (Options.UpstreamSignatures).
 		UpstreamSignatures bool `json:"upstreamSignatures"`
@@ -566,6 +570,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		}
 		x.Mirror = mirrorFact(catalog.Default(), string(d.ID))
 		x.IndexState = s.o.IndexStates[string(d.ID)] != nil
+		x.Reindex = s.o.Reindexers[string(d.ID)] != nil
 		x.UpstreamSignatures = s.o.UpstreamSignatures[string(d.ID)] != nil
 		if sk := d.SigningKeys; sk != nil {
 			x.SigningKeys = &gen.FormatSigningKeys{Kind: gen.FormatSigningKeysKind(sk.Kind), Rotation: gen.FormatSigningKeysRotation(sk.Rotation)}
