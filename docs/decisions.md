@@ -20286,10 +20286,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-40 questions on [spec/formats/pub.md](spec/formats/pub.md).
+41 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 40 questions</summary>
+<summary>Q-PUB: 41 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20333,6 +20333,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-38](spec/formats/pub.md#q-pub-38--a-name-or-a-version-the-pubspec-names-is-refused-as-in-a-path-an-archive-that-does-not-read-is-422) | A name or a version the pubspec names is refused as in a path; an archive that does not read is 422 | Decided by the development agent on 2026-12-19 | (a) The leaves' `400` and code wherever a name, a version or a constraint is met, the pubspec of an upload included; `422` only for an archive the reader cannot read | — |
 | [Q-PUB-39](spec/formats/pub.md#q-pub-39--the-listing-is-one-route-of-the-kind-metadata-for-every-class) | The listing is one route of the kind `Metadata` for every class | Decided by the development agent on 2026-12-19 | (a) One route `pub.listing.get` of the kind `Metadata`; a local's handler renders the rows | — |
 | [Q-PUB-40](spec/formats/pub.md#q-pub-40--the-listings-etag-is-the-sha-256-of-the-bytes-served) | The listing's `ETag` is the SHA-256 of the bytes served | Decided by the development agent on 2026-12-19 | (a) The SHA-256 of the rendered bytes | — |
+| [Q-PUB-50](spec/formats/pub.md#q-pub-50--an-archives-files-are-bounded-by-pubdevs-256-mib) | An archive's files are bounded by pub.dev's 256 MiB | Decided by the development agent on 2026-12-19 in building package PUB-4-FIX | (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers | — |
 
 </details>
 

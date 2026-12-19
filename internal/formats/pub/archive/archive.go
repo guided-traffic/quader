@@ -1,13 +1,13 @@
 // Package archive reads a package archive of pub, the gzip-compressed tar `dart pub publish` uploads, within R-ARCH-028's bounds
-// (formats/pub.md R-PUB-004): at most [MaxArchiveBytes], every path one the client's extraction writes inside the package, every link
-// one whose target stays inside it, pubspec.yaml at the root read by [pubspec.Parse], and README.md, CHANGELOG.md and the license file
-// at the root kept for the version's page. Every other entry streams through. The SHA-256 of the bytes read is the listing's
-// archive_sha256. Nothing is unpacked and no entry name is a file-system path.
+// (formats/pub.md R-PUB-004): at most [MaxArchiveBytes], its files at most [MaxUnpackedBytes], every path one the client's extraction
+// writes inside the package, every link one whose target stays inside it, pubspec.yaml at the root read by [pubspec.Parse], and
+// README.md, CHANGELOG.md and the license file at the root kept for the version's page. Every other entry streams through. The SHA-256
+// of the bytes read is the listing's archive_sha256. Nothing is unpacked and no entry name is a file-system path.
 //
-//	package.tar.gz ─▶ 100 MiB ─▶ SHA-256 ─▶ tar.gz (untrusted) ─┬─ pubspec.yaml ──────────────▶ pubspec.Parse ─▶ name, version, JSON
-//	                                                            ├─ README.md, CHANGELOG.md ───▶ kept, cut at 512 KiB
-//	                                                            ├─ LICENSE, COPYING, … ───────▶ kept, cut at 512 KiB
-//	                                                            └─ every other entry ─────────▶ streamed, its path and link checked
+//	package.tar.gz ─▶ 100 MiB ─▶ SHA-256 ─▶ tar.gz (untrusted), files 256 MiB ─┬─ pubspec.yaml ────────────▶ pubspec.Parse ─▶ JSON
+//	                                                                           ├─ README.md, CHANGELOG.md ─▶ kept, cut at 512 KiB
+//	                                                                           ├─ LICENSE, COPYING, … ─────▶ kept, cut at 512 KiB
+//	                                                                           └─ every other entry ───────▶ streamed, path checked
 //
 // It is a leaf: it imports errs, internal/formats/untrusted, internal/formats/pub/pubspec and the standard library only.
 package archive
@@ -32,6 +32,9 @@ import (
 const (
 	// MaxArchiveBytes bounds the archive as it is sent: pub's own bound of a package, of which the client's validator warns.
 	MaxArchiveBytes = 100 << 20
+	// MaxUnpackedBytes bounds the declared sizes of the files, and so what the archive inflates to: pub.dev's bound of a package,
+	// pub_package_reader's maxUncompressedSize, which counts every byte the gzip stream inflates to (Q-PUB-50).
+	MaxUnpackedBytes = 256 << 20
 	// MaxTextBytes bounds what is kept of README.md, CHANGELOG.md and the license file each; a longer file is cut.
 	MaxTextBytes = 512 << 10
 )
@@ -87,6 +90,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Archive, error)
 	l = l.Tighten(untrusted.Limits{
 		UncompressedBytes:  pubspec.MaxBytes + 4*MaxTextBytes,
 		ManifestEntryBytes: pubspec.MaxBytes,
+		StreamBytes:        MaxUnpackedBytes,
 	})
 	ctx, cancel := l.Context(ctx)
 	defer cancel()

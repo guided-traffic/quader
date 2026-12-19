@@ -219,14 +219,15 @@ An archive is read once, at its commit (a publish, a deploy, an upload, a remote
 
 ```mermaid
 flowchart LR
-  A["package.tar.gz<br/>at most 100 MiB"] --> D["SHA-256 and size"] --> T["tar.gz through untrusted"]
+  A["package.tar.gz<br/>at most 100 MiB"] --> D["SHA-256 and size"] --> T["tar.gz through untrusted<br/>files at most 256 MiB"]
   T --> P["pubspec.yaml at the root<br/>256 KiB"] --> J["node tree, bounded<br/>→ JSON by yaml 3.1.3's rules"]
   T --> K["README.md, CHANGELOG.md, the license file<br/>kept, cut at 512 KiB"]
   T --> S["every other entry: path and link checked, streamed"]
 ```
 
 - **The tar.gz** through `untrusted`'s reader ([tar.go](../../../internal/formats/untrusted/tar.go) `NewTarGz` [V]), at most 100 MiB
-  compressed (Q-PUB-8; above, `413 payload_too_large` and nothing more is read) and within the expansion and entry bounds of R-ARCH-028.
+  compressed (Q-PUB-8; above, `413 payload_too_large` and nothing more is read), its files at most 256 MiB, pub.dev's bound of what a
+  package inflates to (Q-PUB-50; a header past it is refused before its content is inflated), and within the other bounds of R-ARCH-028.
   Refused, as the client's extraction refuses them (`io.dart` `extractTarGz` [V-doc]): a path used twice after normalizing, a path outside
   the package (`..`, absolute), a file named `.`; and a link whose target leaves the package or is its own folder, which the client skips.
   Refused beyond the client (Q-PUB-36): a name with `\` or `:` (on Windows the client reads it as another path), a hard link and a
@@ -1437,6 +1438,26 @@ the caller may read and on the endpoint's address in `archive_url`.
 | (b) The revision and the advisory state | A `304` without the render | A caller who may read fewer versions, or reads through another endpoint, is told `304` for bytes it was not served |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-007, R-PUB-008.
+
+### Q-PUB-50 · An archive's files are bounded by pub.dev's 256 MiB
+
+Status: **Decided by the development agent** on 2026-12-19 in building package PUB-4-FIX — selected from the options below; it stands
+until the owner objects. Built: `MaxUnpackedBytes` of [archive.go](../../../internal/formats/pub/archive/archive.go); test
+`TestR_PUB_004_TheFilesAreBounded`.
+
+Context: R-PUB-004 bounded the archive at 100 MiB as sent and left what it inflates to at R-ARCH-028's 2 GiB. pub.dev refuses an
+archive whose gzip stream inflates to more than 256 MiB, every inflated byte counted, the bytes after the tar's end included
+(`maxUncompressedSize` of `summarizePackageArchive` and `scanArchiveSurface` in `pkg/pub_package_reader`, which `app/lib/package/backend.dart`
+leaves at its default; read on 2026-12-19 in `dart-lang/pub-dev` at `95314cb73`). The kit's gzip of 512 MiB of zeros showed the cost of
+the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers (chosen) | Quader inflates no more for a package than pub.dev accepts; a bomb of any shape costs at most about 277 MiB of inflation, not 2 GiB | An archive whose headers, not files, take it past 256 MiB is accepted where pub.dev refuses it |
+| (b) R-ARCH-028's 2 GiB | Nothing to set | Eight times what any package pub.dev holds can inflate to |
+| (c) The inflated stream at most 256 MiB, counted as pub.dev counts it | pub.dev's rule to the byte | A cap of its own in the shared reader beside `StreamBytes`, for the headers of a package |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-004.
 
 ## What this does not cover
 

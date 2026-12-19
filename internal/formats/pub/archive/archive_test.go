@@ -333,6 +333,17 @@ func TestR_PUB_004_TheArchiveIsBounded(t *testing.T) {
 	})
 }
 
+// R-PUB-004: the files of an archive are bounded by pub.dev's 256 MiB (Q-PUB-50); one that a header declares past it is refused at
+// that header, before a byte of it is inflated.
+func TestR_PUB_004_TheFilesAreBounded(t *testing.T) {
+	_, err := stream(gzip.BestSpeed, nil, file(PubspecFile, spec),
+		entry{name: "lib/zeros", kind: tar.TypeReg, size: MaxUnpackedBytes - int64(len(spec)) + 1})
+	if c, status, detail := code(err); c != errs.CodePubInvalidArchive || status != 422 ||
+		!strings.Contains(detail, "unpacks to more than 268435456 bytes") {
+		t.Errorf("files of 256 MiB and a byte: %v", err)
+	}
+}
+
 // R-PUB-004: whatever the bytes, Read answers an archive or pub_invalid_archive, and never panics.
 func FuzzR_PUB_004_Read(f *testing.F) {
 	for _, name := range []string{"acme_core-1.2.3+4", "acme_plugin-0.3.0-dev.1"} {
