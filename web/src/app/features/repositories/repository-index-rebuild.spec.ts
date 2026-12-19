@@ -60,7 +60,7 @@ describe('Index rebuild', () => {
     const failed = jobOf(REF, { state: 'failed', finishedAt: '2026-12-19T09:00:00Z', error: { code: 'job_failed', detail: 'member conda-forge: 502' } });
     const { r } = await render('virtual', (f) => (f.latest = failed));
     expect(stateOf(r.root)!.getAttribute('data-state')).toBe('failed');
-    expect(text(stateOf(r.root)!)).toContain('Last build: failed');
+    expect(text(stateOf(r.root)!.querySelector('p')!)).toMatch(/^Last build: failed, \d/);
     expect(stateOf(r.root)!.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-19T09:00:00Z');
     expect(text(r.root.querySelector('[data-testid="index-rebuild-error"]')!)).toBe('member conda-forge: 502');
     expect(r.root.querySelector<HTMLButtonElement>('[data-testid="index-state-reindex"]')!.disabled).toBe(false);

@@ -75,10 +75,8 @@ export function rebuildText(source: RepositoryClass): string {
             <p class="hint">
               <ng-container i18n="@@index-rebuild.last">Last build:</ng-container>&ngsp;<span [class.failed]="j.state === 'failed'">{{
                 stateText(j.state)
-              }}</span>
-              @if (j.finishedAt ?? j.enqueuedAt; as at) {
-                , <time [attr.datetime]="at">{{ at | time }}</time>
-              }
+              }}</span
+              >@if (j.finishedAt ?? j.enqueuedAt; as at) {<span class="at">,&ngsp;<time [attr.datetime]="at">{{ at | time }}</time></span>}
             </p>
             @if (j.state === 'failed' && j.error?.detail; as detail) {
               <p class="hint detail" translate="no" data-testid="index-rebuild-error">{{ detail }}</p>
@@ -106,6 +104,7 @@ export function rebuildText(source: RepositoryClass): string {
     .state {
       display: grid;
       gap: var(--quader-space-2);
+      margin-block-start: var(--quader-space-3);
     }
     .state .hint {
       margin: 0;
