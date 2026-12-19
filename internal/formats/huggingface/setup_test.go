@@ -122,7 +122,8 @@ func pushTemplate(class formats.Class) (formats.SetupTemplate, bool) {
 // push_to_hub there, the token's line where the configure snippet wrote none; the kind dataset gives hf's download with --repo-type
 // dataset and datasets' load, a version as load_dataset's revision, and nothing of llama.cpp. The guide names a dataset's download in
 // every class, its upload where there is one, the dataset viewer's requests of H-4300 and H-4301, and the convert ref a remote alone has.
-// The lines of Python are a script's file (load_data.py, push_data.py), which the web shows as a file, not after a shell's prompt.
+// The lines of Python are a script's file in the language python (load_data.py, push_data.py), which the web shows as a file in
+// Python's colours, not after a shell's prompt.
 // Strings, milliseconds.
 func TestR_HF_050_TheSnippetsOfDatasetsInEveryClass(t *testing.T) {
 	const repoURL = "https://quader.example.com/api/huggingface/ml/data/"
@@ -157,7 +158,7 @@ func TestR_HF_050_TheSnippetsOfDatasetsInEveryClass(t *testing.T) {
 		if got["datasets.env.configure"] != c.configure || got["hf.env.configure"] != c.configure {
 			t.Errorf("%s: configure %q and hf's %q, want %q", c.name, got["datasets.env.configure"], got["hf.env.configure"], c.configure)
 		}
-		if plain := byKind[""][ClientDatasets]; got[plain.ID] != load || plain.PackageExample != c.example || plain.Lang != "text" ||
+		if plain := byKind[""][ClientDatasets]; got[plain.ID] != load || plain.PackageExample != c.example || plain.Lang != "python" ||
 			plain.File != "load_data.py" {
 			t.Errorf("%s: the setup page's load %q of %q (%s, file %q)", c.name, got[plain.ID], plain.PackageExample, plain.Lang, plain.File)
 		}
@@ -177,8 +178,8 @@ func TestR_HF_050_TheSnippetsOfDatasetsInEveryClass(t *testing.T) {
 			}
 		}
 		var publish []string
-		if tpl, ok := pushTemplate(c.class); ok && tpl.File != "push_data.py" {
-			t.Errorf("%s: push_to_hub's script is %q, want push_data.py", c.name, tpl.File)
+		if tpl, ok := pushTemplate(c.class); ok && (tpl.File != "push_data.py" || tpl.Lang != "python") {
+			t.Errorf("%s: push_to_hub's script is %q in %q, want push_data.py in python", c.name, tpl.File, tpl.Lang)
 		}
 		if _, ok := got["datasets.publish"]; ok {
 			publish = []string{got["datasets.token.publish"], got["datasets.publish"]}

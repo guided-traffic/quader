@@ -1,6 +1,6 @@
 /**
  * The syntax of a snippet in a code window (R-UI-121, Q-UI-801): a small tokenizer per language the API names (`ini`, `yaml`, `json`,
- * `xml`, `text` for a file; `shell`, `powershell`, `cmd` for a command), the marks of the reader's parts laid over it, the prompt of
+ * `xml`, `python`, `text` for a file; `shell`, `powershell`, `cmd` for a command), the marks of the reader's parts laid over it, the prompt of
  * each line of a command, and the wrap rule. Everything here is a pure function of the text, so a new format adds no highlighter:
  * its snippets name one of these languages. No library: the snippets are a handful of short, known shapes.
  */
@@ -9,7 +9,11 @@
 export type SegmentKind =
   | 'plain'
   | 'command'
+  /** A word of the language itself: Python's `from`, `import`, `def`, `None`. Drawn as a command. */
+  | 'keyword'
   | 'flag'
+  /** The name of a function or a method where it is called: `load_dataset` of `load_dataset(…)`. Drawn as a flag. */
+  | 'function'
   | 'string'
   | 'key'
   | 'url'
@@ -40,7 +44,7 @@ export interface CodeLine {
 }
 
 /** The languages of `ClientSnippet.language` (R-API-030). */
-export type CodeLanguage = 'ini' | 'yaml' | 'json' | 'shell' | 'powershell' | 'cmd' | 'xml' | 'text';
+export type CodeLanguage = 'ini' | 'yaml' | 'json' | 'shell' | 'powershell' | 'cmd' | 'xml' | 'python' | 'text';
 
 /** A part of the text that is the reader's (`ClientSnippet.marks`). */
 export interface CodeMark {
@@ -100,7 +104,9 @@ export function highlight(content: string, language: CodeLanguage, marks: readon
   const tokenized =
     language === 'shell' || language === 'powershell' || language === 'cmd'
       ? commandLines(lines, language)
-      : lines.map((l) => ({ segments: fileLine(l, language), prompt: '' }));
+      : language === 'python'
+        ? pythonLines(lines).map((segments) => ({ segments, prompt: '' }))
+        : lines.map((l) => ({ segments: fileLine(l, language), prompt: '' }));
   return tokenized.map((l) => ({ prompt: l.prompt, segments: overlay(l.segments, marks) }));
 }
 
@@ -370,6 +376,68 @@ function xmlTag(tag: string): Segment[] {
     else if (close) out.push(seg(close, 'punct'));
   }
   return out;
+}
+
+/** Python's keywords (the language's reference, 3.13), its three constants among them; the soft keywords stay names. */
+const PYTHON_KEYWORDS: ReadonlySet<string> = new Set(
+  (
+    'False None True and as assert async await break class continue def del elif else except finally for from global if import in ' +
+    'is lambda nonlocal not or pass raise return try while with yield'
+  ).split(' '),
+);
+
+/**
+ * The lines of a Python script: keywords, strings (with their prefix, a triple-quoted one over the lines it spans), comments, the name
+ * of a function or a method where it is called, a keyword argument (`revision=` inside a call's parentheses) as a key, and the rest
+ * plain or punctuation. A string's address breaks after its slashes, as a shell's does.
+ */
+export function pythonLines(lines: readonly string[]): Segment[][] {
+  // The quote of a triple-quoted string still open at the end of the line before, and how deep the parentheses are.
+  let open: string | null = null;
+  let depth = 0;
+  const token =
+    /(\s+)|(#.*)|((?:[rRbBuUfF]{1,2})?(?:"""|'''|"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?))|([A-Za-z_]\w*)|(\d[\w.]*)|([^\sA-Za-z_\d#'"]+)/g;
+  return lines.map((line) => {
+    const out: Segment[] = [];
+    let from = 0;
+    if (open !== null) {
+      const end = line.indexOf(open);
+      if (end < 0) return line === '' ? [] : [seg(line, 'string')];
+      from = end + open.length;
+      out.push(seg(line.slice(0, from), 'string'));
+      open = null;
+    }
+    token.lastIndex = from;
+    for (let m = token.exec(line); m; m = token.exec(line)) {
+      const [text, space, comment, str, name, number, punct] = m;
+      if (space) out.push(seg(text, 'plain'));
+      else if (comment) out.push(seg(text, 'comment'));
+      else if (str) {
+        const quote = /"""|'''/.exec(str)?.[0];
+        if (quote) {
+          // A triple quote closes on its line or stays open to the line that holds its end.
+          const end = line.indexOf(quote, m.index + str.length);
+          const to = end < 0 ? line.length : end + quote.length;
+          out.push(seg(line.slice(m.index, to), 'string'));
+          if (end < 0) open = quote;
+          token.lastIndex = to;
+        } else out.push(seg(text, 'string'));
+      } else if (name) out.push(seg(text, pythonNameKind(name, line.slice(m.index + text.length), depth)));
+      else if (number) out.push(seg(text, 'plain'));
+      else if (punct) {
+        for (const c of punct) depth = c === '(' || c === '[' || c === '{' ? depth + 1 : c === ')' || c === ']' || c === '}' ? Math.max(0, depth - 1) : depth;
+        out.push(seg(text, 'punct'));
+      }
+    }
+    return out;
+  });
+}
+
+/** A name by what follows it: a keyword, a call's name before `(`, a keyword argument before a lone `=` inside parentheses, else plain. */
+function pythonNameKind(name: string, rest: string, depth: number): SegmentKind {
+  if (PYTHON_KEYWORDS.has(name)) return 'keyword';
+  if (/^\s*\(/.test(rest)) return 'function';
+  return depth > 0 && /^\s*=(?!=)/.test(rest) ? 'key' : 'plain';
 }
 
 function jsonLine(line: string): Segment[] {

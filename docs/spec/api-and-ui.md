@@ -2059,7 +2059,7 @@ whose clients read a repository at a folder, [Q-API-609](#q-api-609--the-client-
 `client`, `credentials`, `registryUrl`, `endpointPath`, `username`, `publishTarget`, `tokenTtlSeconds`, for such a format `root` and
 `roots` (the folder named and the folders offered), and `snippets` of `{id, tab, fileName, language, content, marks}`, `tab` being `configure`, `install` or `publish`
 (Q-API-160), or `verify`, the checks of Quader's own signatures while the installation has a signing identity
-([signatures.md](signatures.md) R-SIG-055, [Q-SIG-71](signatures.md#q-sig-71--the-client-setup-gains-a-tab-verify-while-an-identity-is-current)), `language` the syntax of the content (`ini`, `yaml`, `json`, `xml`, `text` for a file; `shell`, `powershell` or
+([signatures.md](signatures.md) R-SIG-055, [Q-SIG-71](signatures.md#q-sig-71--the-client-setup-gains-a-tab-verify-while-an-identity-is-current)), `language` the syntax of the content (`ini`, `yaml`, `json`, `xml`, `python`, `text` for a file; `shell`, `powershell` or
 `cmd` for the command line a command is written for, [Q-UI-801](#q-ui-801--a-snippets-window-is-an-editor-for-a-file-and-a-terminal-for-a-command-coloured-by-its-language)). This page owns the endpoint; the format registry of R-ARCH-010 in
 [architecture.md](architecture.md) feeds it, and the format pages contribute the templates. Rules the UI relies
 on:
@@ -9625,7 +9625,8 @@ The owner chose the design on 2026-11-20 (W-27, [Q-UI-800](#q-ui-800--set-up-cli
   function whose body is a subshell, Q-GENERIC-13; a shell's loop or condition from its line that ends with `do` or `then` to `done` or
   `fi`, the Terraform provider's publish). The window is light in the light scheme
   and dark in the dark one, with syntax colours keyed by the snippet's `language`, never by its format, so a new format adds no
-  highlighter. The parts the server names as the reader's (`marks`, R-API-030) are marked: where the token goes as a chip, what
+  highlighter; a Python script (`python`, the `datasets` client's `load_data.py`) colours its keywords as a command, a called name as
+  a flag, its strings, numbers, comments and keyword arguments. The parts the server names as the reader's (`marks`, R-API-030) are marked: where the token goes as a chip, what
   the reader replaces tinted, dashed underneath and in italics, each with a title. A long line wraps with an indent of two
   characters under itself (Q-UI-486) and never inside a flag, a mark or a token's reference (up to 32 characters each); an address
   breaks after its slashes, in an XML element's text too, and an XML line may break after an opening tag before the element's text,

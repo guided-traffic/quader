@@ -164,12 +164,15 @@ quader-code-window {
     white-space: nowrap;
   }
 
-  .k-command {
+  // A language's own words (Python's) take the command's colour, a called function's name the flag's: one colour per role of a piece.
+  .k-command,
+  .k-keyword {
     color: var(--quader-code-command);
     font-weight: 600;
   }
 
-  .k-flag {
+  .k-flag,
+  .k-function {
     color: var(--quader-code-flag);
   }
 

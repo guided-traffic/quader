@@ -27,8 +27,8 @@ type SetupTemplate struct {
 	Client string
 	// Section is "configure", "publish" or "install".
 	Section string
-	// Lang is "shell" (a POSIX shell), "powershell", "cmd", "ini", "xml", "yaml" or "text" (a line of a script or a file that is
-	// none of them, which the API substitutes into as it is: a C# directive, a Cake directive).
+	// Lang is "shell" (a POSIX shell), "powershell", "cmd", "ini", "xml", "yaml", "python" (a Python script) or "text" (a line of a
+	// script or a file that is none of them: a C# directive, a Cake directive). The API substitutes into python and text as it is.
 	// It fixes how the API quotes the package and the version it substitutes into an
 	// install template.
 	Lang string

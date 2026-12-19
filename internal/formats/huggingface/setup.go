@@ -31,9 +31,9 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 	install := func(id, client, template, version, kind string, classes []formats.Class, example string) formats.SetupTemplate {
 		lang, file := "shell", ""
 		if client == ClientDatasets {
-			// Lines of Python, which the API fills in as they are (the ID and the commit hold no quote): a file of a script, which the
-			// web shows as a file, not as a command after a shell's prompt.
-			lang, file = "text", exampleLoadScript
+			// Lines of Python, which the API fills in as they are (the ID and the commit hold no quote): a script's file, which the web
+			// shows as a file in Python's colours, not as a command after a shell's prompt.
+			lang, file = "python", exampleLoadScript
 		}
 		return formats.SetupTemplate{
 			ID: id, Client: client, Section: "install", Lang: lang, File: file, Classes: classes, Kind: kind,
@@ -66,7 +66,7 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 		// nothing where it did (the API leaves an empty snippet out), then the upload in Python.
 		{ID: "datasets.token.publish", Client: ClientDatasets, Section: "publish", Lang: "shell", Classes: writable, Template: uploadToken},
 		{
-			ID: "datasets.publish", Client: ClientDatasets, Section: "publish", Lang: "text", File: examplePushScript, Classes: writable,
+			ID: "datasets.publish", Client: ClientDatasets, Section: "publish", Lang: "python", File: examplePushScript, Classes: writable,
 			Template: "from datasets import load_dataset\ndataset = load_dataset(\"csv\", data_files=\"" + exampleDataFile + "\")\n" +
 				"dataset.push_to_hub(\"" + exampleDataset + "\")\n",
 			Examples: []string{exampleDataFile, exampleDataset},

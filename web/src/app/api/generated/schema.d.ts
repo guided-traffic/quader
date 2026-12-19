@@ -22005,11 +22005,11 @@ export interface components {
             /** @description The file the snippet belongs in (`.npmrc`, `.yarnrc.yml`); null for a command. */
             fileName: string | null;
             /**
-             * @description The syntax of the content: a file's format, or the command line a command is written for (`shell` is a POSIX
-             *     shell, `powershell` PowerShell, `cmd` the Windows command prompt).
+             * @description The syntax of the content: a file's format (`python` a Python script), or the command line a command is written for
+             *     (`shell` is a POSIX shell, `powershell` PowerShell, `cmd` the Windows command prompt).
              * @enum {string}
              */
-            language: "ini" | "yaml" | "json" | "shell" | "powershell" | "cmd" | "xml" | "text";
+            language: "ini" | "yaml" | "json" | "shell" | "powershell" | "cmd" | "xml" | "python" | "text";
             content: string;
             /**
              * @description The parts of `content` that are the reader's, each by its literal text, in the order they first stand in it

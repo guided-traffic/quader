@@ -13,6 +13,7 @@ describe('code syntax (R-UI-121)', () => {
       ["printf '%s' \"${QUADER_TOKEN}\" | docker login q/w/r --username quader --password-stdin\n", 'shell'],
       ['nuget sources add -Name quader ^\n  -Password %QUADER_TOKEN%\n', 'cmd'],
       ['$env:X = "$env:QUADER_TOKEN"\n', 'powershell'],
+      ['import os\nos.environ["HF_TOKEN"] = f"{x}"  # note\n"""\nkept ${QUADER_TOKEN}\n"""\n', 'python'],
     ];
     for (const [content, language] of samples) {
       const lines = highlight(content, language, [{ text: '${QUADER_TOKEN}', kind: 'token' }]);
@@ -29,6 +30,33 @@ describe('code syntax (R-UI-121)', () => {
     expect(kinds('<add key="quader" />\n', 'xml')).toEqual([['punct:<', 'command:add', 'key:key', 'punct:=', 'string:"quader"', 'punct:/>']]);
     expect(kinds('$env:X = "y"\n', 'powershell')[0]?.[0]).toBe('variable:$env:X');
     expect(kinds('set X=%QUADER_TOKEN%\n', 'cmd')).toEqual([['command:set', 'variable:X', 'punct:=', 'variable:%QUADER_TOKEN%']]);
+  });
+
+  it('R-UI-121 a Python script colours its keywords, strings, comments, the name of a call and a keyword argument', () => {
+    const marks = [{ text: 'acme/my-dataset', kind: 'value' as const }];
+    const script = 'from datasets import load_dataset\ndataset = load_dataset("csv", data_files="t.csv", revision=None)\ndataset.push_to_hub("acme/my-dataset")\n';
+    expect(kinds(script, 'python', marks)).toEqual([
+      ['keyword:from', 'plain:datasets', 'keyword:import', 'plain:load_dataset'],
+      [
+        'plain:dataset', 'punct:=', 'function:load_dataset', 'punct:(', 'string:"csv"', 'punct:,', 'key:data_files', 'punct:=', 'string:"t.csv"',
+        'punct:,', 'key:revision', 'punct:=', 'keyword:None', 'punct:)',
+      ],
+      ['plain:dataset', 'punct:.', 'function:push_to_hub', 'punct:(', 'string:"', 'value:acme/my-dataset', 'string:"', 'punct:)'],
+    ]);
+    // A comparison and an assignment outside a call are no keyword arguments; a comment and a prefixed string are one piece each.
+    expect(kinds('x = 1 if a == b else 2  # why\nprint(rb\'\\x00\', end="")\n', 'python')).toEqual([
+      ['plain:x', 'punct:=', 'plain:1', 'keyword:if', 'plain:a', 'punct:==', 'plain:b', 'keyword:else', 'plain:2', 'comment:# why'],
+      ['function:print', 'punct:(', "string:rb'\\x00'", 'punct:,', 'key:end', 'punct:=', 'string:""', 'punct:)'],
+    ]);
+    // A triple-quoted string is a string over every line it spans, and the code after its end is read again.
+    expect(kinds('s = """a\n# b\nc""" + f(x)\n', 'python')).toEqual([
+      ['plain:s', 'punct:=', 'string:"""a'],
+      ['string:# b'],
+      ['string:c"""', 'punct:+', 'function:f', 'punct:(', 'plain:x', 'punct:)'],
+    ]);
+    // An address in a string breaks after its slashes, as a shell's does.
+    const [endpoint] = highlight('os.environ["HF_ENDPOINT"] = "https://q/api/huggingface/ml/data"\n', 'python');
+    expect(endpoint!.segments.find((s) => s.text.startsWith('"https'))?.pieces).toEqual(['"https:/', '/', 'q/', 'api/', 'huggingface/', 'ml/', 'data"']);
   });
 
   it('R-UI-121 the marks the server names are laid over the colours: the token\'s reference and the reader\'s values, wherever they stand', () => {

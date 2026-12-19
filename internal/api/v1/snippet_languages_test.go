@@ -21,10 +21,10 @@ func TestR_API_030_EverySetupTemplateLanguageIsAValueOfTheEnum(t *testing.T) {
 	}
 }
 
-// TestR_API_030_TheCommandLinesKeepTheirLanguage: PowerShell and cmd reach the client as themselves, so a screen shows a
+// TestR_API_030_TheCommandLinesKeepTheirLanguage: PowerShell, cmd and Python reach the client as themselves, so a screen shows a
 // command with the prompt and the syntax of its command line (Q-UI-801).
 func TestR_API_030_TheCommandLinesKeepTheirLanguage(t *testing.T) {
-	for _, l := range []string{"powershell", "cmd", "shell", "xml"} {
+	for _, l := range []string{"powershell", "cmd", "shell", "xml", "python"} {
 		if got := clientSnippet(snippet{ID: "x.install", Tab: "install", Language: l}).Language; string(got) != l {
 			t.Errorf("%s reported as %q", l, got)
 		}

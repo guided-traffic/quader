@@ -2103,7 +2103,7 @@ The client `datasets` joins `hf` and llama.cpp ([Q-HF-146](#q-hf-146--the-setup-
 
 | Client | Snippet |
 |---|---|
-| `datasets` | `export HF_ENDPOINT=<repo URL>` without a trailing slash and `HF_TOKEN` as R-HF-013's; in the script `load_data.py` `load_dataset("<org>/<name>")`: a remote's example a dataset of the Hub (`stanfordnlp/imdb`), a local or a virtual repository's `acme/my-dataset`; publish (local, virtual): `dataset.push_to_hub("acme/my-dataset")` in `push_data.py` |
+| `datasets` | `export HF_ENDPOINT=<repo URL>` without a trailing slash and `HF_TOKEN` as R-HF-013's; in the script `load_data.py` (language `python`, coloured as Python, R-UI-121) `load_dataset("<org>/<name>")`: a remote's example a dataset of the Hub (`stanfordnlp/imdb`), a local or a virtual repository's `acme/my-dataset`; publish (local, virtual): `dataset.push_to_hub("acme/my-dataset")` in `push_data.py` |
 | `hf` | as R-HF-013; the guide adds `hf download --repo-type dataset <org>/<name>` and, for a local or a virtual repository, `hf upload --repo-type dataset acme/my-dataset ./data` |
 
 - `datasets` keeps a trailing slash of `HF_ENDPOINT` and adds `/datasets/…` to it [V-doc], so the snippet writes none, as R-HF-013's.

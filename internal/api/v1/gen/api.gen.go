@@ -2176,6 +2176,7 @@ const (
 	Ini        ClientSnippetLanguage = "ini"
 	Json       ClientSnippetLanguage = "json"
 	Powershell ClientSnippetLanguage = "powershell"
+	Python     ClientSnippetLanguage = "python"
 	Shell      ClientSnippetLanguage = "shell"
 	Text       ClientSnippetLanguage = "text"
 	Xml        ClientSnippetLanguage = "xml"
@@ -2192,6 +2193,8 @@ func (e ClientSnippetLanguage) Valid() bool {
 	case Json:
 		return true
 	case Powershell:
+		return true
+	case Python:
 		return true
 	case Shell:
 		return true
@@ -18073,8 +18076,8 @@ type ClientSnippet struct {
 	FileName *string `json:"fileName"`
 	Id       string  `json:"id"`
 
-	// Language The syntax of the content: a file's format, or the command line a command is written for (`shell` is a POSIX
-	// shell, `powershell` PowerShell, `cmd` the Windows command prompt).
+	// Language The syntax of the content: a file's format (`python` a Python script), or the command line a command is written for
+	// (`shell` is a POSIX shell, `powershell` PowerShell, `cmd` the Windows command prompt).
 	Language ClientSnippetLanguage `json:"language"`
 
 	// Marks The parts of `content` that are the reader's, each by its literal text, in the order they first stand in it
@@ -18084,8 +18087,8 @@ type ClientSnippet struct {
 	Tab   ClientSnippetTab `json:"tab"`
 }
 
-// ClientSnippetLanguage The syntax of the content: a file's format, or the command line a command is written for (`shell` is a POSIX
-// shell, `powershell` PowerShell, `cmd` the Windows command prompt).
+// ClientSnippetLanguage The syntax of the content: a file's format (`python` a Python script), or the command line a command is written for
+// (`shell` is a POSIX shell, `powershell` PowerShell, `cmd` the Windows command prompt).
 type ClientSnippetLanguage string
 
 // ClientSnippetTab defines model for ClientSnippet.Tab.

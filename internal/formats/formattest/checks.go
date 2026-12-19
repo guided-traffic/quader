@@ -1038,7 +1038,7 @@ func (r *run) setup() {
 			r.failf("setup template %q belongs to client %q, which the descriptor does not list", t.ID, t.Client)
 		case t.Section != "configure" && t.Section != "publish" && t.Section != "install":
 			r.failf("setup template %q has section %q", t.ID, t.Section)
-		case !slices.Contains([]string{"shell", "powershell", "cmd", "ini", "xml", "yaml", "text"}, t.Lang):
+		case !slices.Contains([]string{"shell", "powershell", "cmd", "ini", "xml", "yaml", "python", "text"}, t.Lang):
 			r.failf("setup template %q has language %q", t.ID, t.Lang)
 		}
 		r.versionSpec(t)

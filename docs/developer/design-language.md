@@ -341,8 +341,9 @@ A picture may carry colours of its own; the page's controls and text keep the pa
 
 - **A snippet's window** (`--quader-code-*`, [Q-UI-801](../spec/api-and-ui.md#q-ui-801--a-snippets-window-is-an-editor-for-a-file-and-a-terminal-for-a-command-coloured-by-its-language)):
   light paper (`#fbfafd`) in the light scheme, dark ink (`#0f1015`) in the dark one, a bar a step darker or lighter, and one syntax
-  colour per kind of piece: command (violet, bold), flag (pink), string (brown or yellow), key and variable (blue), address (teal,
-  past the hue of the positive green), punctuation (grey), comment (the muted tone, italic). Where the token goes is an orange chip,
+  colour per kind of piece: command and a script's keyword (violet, bold), flag and the name a script calls (pink), string (brown or
+  yellow), key, variable and a keyword argument (blue), address (teal, past the hue of the positive green), punctuation (grey), comment
+  (the muted tone, italic). Where the token goes is an orange chip,
   what the reader replaces a yellow tint with a dashed line and italics. Every text colour keeps 4.5:1 on the window and the marks
   on their tints; `palette.spec.ts` computes them.
 - **The flow of Set up client** (`--quader-art-*`): the machine in the window's colours, the lanes, the token's disc and key in
