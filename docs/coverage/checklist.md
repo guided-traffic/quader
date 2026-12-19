@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,022 specified, 1,186 open. 1,974 spec
-requirements: 1,163 cover catalog features, 811 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,040 specified, 1,168 open. 2,001 spec
+requirements: 1,190 cover catalog features, 811 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -74,7 +74,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [LuaRocks package format](#luarocks-package-format-pkg-lua) | `PKG-LUA` | 18 | – | 0 | 18 |
 | [Nix package format](#nix-package-format-pkg-nix) | `PKG-NIX` | 20 | – | 0 | 20 |
 | [Opkg package format](#opkg-package-format-pkg-opkg) | `PKG-OPKG` | 8 | – | 0 | 8 |
-| [pub package format (Dart and Flutter)](#pub-package-format-dart-and-flutter-pkg-pub) | `PKG-PUB` | 19 | – | 0 | 19 |
+| [pub package format (Dart and Flutter)](#pub-package-format-dart-and-flutter-pkg-pub) | `PKG-PUB` | 19 | – | 18 | 1 |
 | [Puppet module format](#puppet-module-format-pkg-puppet) | `PKG-PUPPET` | 12 | – | 0 | 12 |
 | [RPM package format](#rpm-package-format-pkg-rpm) | `PKG-RPM` | 18 | – | 17 | 1 |
 | [RubyGems format](#rubygems-format-pkg-gems) | `PKG-GEMS` | 18 | – | 13 | 5 |
@@ -2612,32 +2612,32 @@ Catalog page: [formats/opkg.md](../features/formats/opkg.md) · specified by pri
 
 ## pub package format (Dart and Flutter) (PKG-PUB)
 
-Catalog page: [formats/pub.md](../features/formats/pub.md) · specified by priority: P2 0 of 18 · Later 0 of 1
+Catalog page: [formats/pub.md](../features/formats/pub.md) · specified by priority: P2 17 of 18 · Later 1 of 1
 
 <details>
-<summary>19 features: 0 specified, 19 open</summary>
+<summary>19 features: 18 specified, 1 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-PUB-001 | pub repositories in all three repository classes | P2 | open | – |
-| PKG-PUB-002 | Hosted URL of a repository | P2 | open | – |
-| PKG-PUB-003 | API version header, errors and retries | P2 | open | – |
-| PKG-PUB-004 | List all versions of a package | P2 | open | – |
-| PKG-PUB-005 | Archive download | P2 | open | – |
-| PKG-PUB-006 | Publish a package version | P2 | open | – |
+| PKG-PUB-001 | pub repositories in all three repository classes | P2 | specified | [R-PUB-001](../spec/formats/pub.md), [R-PUB-021](../spec/formats/pub.md), [R-PUB-026](../spec/formats/pub.md), [R-PUB-027](../spec/formats/pub.md) |
+| PKG-PUB-002 | Hosted URL of a repository | P2 | specified | [R-PUB-002](../spec/formats/pub.md) |
+| PKG-PUB-003 | API version header, errors and retries | P2 | specified | [R-PUB-005](../spec/formats/pub.md) |
+| PKG-PUB-004 | List all versions of a package | P2 | specified | [R-PUB-007](../spec/formats/pub.md) |
+| PKG-PUB-005 | Archive download | P2 | specified | [R-PUB-008](../spec/formats/pub.md) |
+| PKG-PUB-006 | Publish a package version | P2 | specified | [R-PUB-004](../spec/formats/pub.md), [R-PUB-009](../spec/formats/pub.md), [R-PUB-010](../spec/formats/pub.md), [R-PUB-019](../spec/formats/pub.md), [R-PUB-023](../spec/formats/pub.md) |
 | PKG-PUB-007 | Publishing with an attestation | P2 | open | – |
-| PKG-PUB-008 | Security advisories for a package | Later | open | – |
-| PKG-PUB-009 | Deprecated per-version endpoints | P2 | open | – |
-| PKG-PUB-010 | Discontinued packages and retracted versions | P2 | open | – |
-| PKG-PUB-011 | Token authentication | P2 | open | – |
-| PKG-PUB-012 | Client setup for Dart and Flutter | P2 | open | – |
-| PKG-PUB-013 | Storage layout and per-package index | P2 | open | – |
-| PKG-PUB-014 | Deploy through the UI or file upload | P2 | open | – |
-| PKG-PUB-015 | SemVer 2.0 versions | P2 | open | – |
-| PKG-PUB-016 | Recalculate pub repository metadata | P2 | open | – |
-| PKG-PUB-017 | Remote pub repositories | P2 | open | – |
-| PKG-PUB-018 | Virtual pub repositories | P2 | open | – |
-| PKG-PUB-019 | Supported client versions | P2 | open | – |
+| PKG-PUB-008 | Security advisories for a package | Later | specified | [R-PUB-020](../spec/formats/pub.md) |
+| PKG-PUB-009 | Deprecated per-version endpoints | P2 | specified | [R-PUB-008](../spec/formats/pub.md) |
+| PKG-PUB-010 | Discontinued packages and retracted versions | P2 | specified | [R-PUB-012](../spec/formats/pub.md) |
+| PKG-PUB-011 | Token authentication | P2 | specified | [R-PUB-006](../spec/formats/pub.md), [R-PUB-025](../spec/formats/pub.md) |
+| PKG-PUB-012 | Client setup for Dart and Flutter | P2 | specified | [R-PUB-024](../spec/formats/pub.md), [R-PUB-025](../spec/formats/pub.md) |
+| PKG-PUB-013 | Storage layout and per-package index | P2 | specified | [R-PUB-007](../spec/formats/pub.md), [R-PUB-013](../spec/formats/pub.md) |
+| PKG-PUB-014 | Deploy through the UI or file upload | P2 | specified | [R-PUB-011](../spec/formats/pub.md), [R-PUB-026](../spec/formats/pub.md) |
+| PKG-PUB-015 | SemVer 2.0 versions | P2 | specified | [R-PUB-003](../spec/formats/pub.md) |
+| PKG-PUB-016 | Recalculate pub repository metadata | P2 | specified | [R-PUB-007](../spec/formats/pub.md) |
+| PKG-PUB-017 | Remote pub repositories | P2 | specified | [R-PUB-014](../spec/formats/pub.md), [R-PUB-015](../spec/formats/pub.md), [R-PUB-016](../spec/formats/pub.md), [R-PUB-017](../spec/formats/pub.md) |
+| PKG-PUB-018 | Virtual pub repositories | P2 | specified | [R-PUB-018](../spec/formats/pub.md), [R-PUB-019](../spec/formats/pub.md), [R-PUB-022](../spec/formats/pub.md) |
+| PKG-PUB-019 | Supported client versions | P2 | specified | [R-PUB-024](../spec/formats/pub.md) |
 
 </details>
 

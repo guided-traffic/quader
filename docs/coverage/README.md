@@ -20,9 +20,9 @@ regenerated.
 | **Implemented** | in the evidence record on the branch `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)) | measured by the pipeline from passing tests that name requirements (Q-ROAD-4, Q-ARCH-811) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
 | P1 features covered by spec requirements | 81.9% (421 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 47.8% (1,022 of 2,136) | measured from `Covers:` lines |
+| In-scope features covered (MVP, P1, P2, Later) | 48.7% (1,040 of 2,136) | measured from `Covers:` lines |
 | Catalog features | 2,208 on 58 pages | measured from catalog headings |
-| Spec requirements | 1,974 on 41 pages (754 MVP, 841 P1, 378 P2, 1 Out of scope) | measured from spec headings |
+| Spec requirements | 2,001 on 42 pages (754 MVP, 841 P1, 405 P2, 1 Out of scope) | measured from spec headings |
 | Requirements covering no catalog feature | 811 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
@@ -53,10 +53,10 @@ see [Honesty notes](#honesty-notes).
 |---|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 |
 | **P1** | 514 | 421 | 93 | 81.9% | 70 |
-| **P2** | 853 | 202 | 651 | 23.7% | 13 |
-| **Later** | 374 | 4 | 370 | 1.1% | 0 |
+| **P2** | 853 | 219 | 634 | 25.7% | 13 |
+| **Later** | 374 | 5 | 369 | 1.3% | 0 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 |
-| **Total** | 2,208 | 1,022 | 1,186 | 46.3% | 478 |
+| **Total** | 2,208 | 1,040 | 1,168 | 47.1% | 478 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -97,7 +97,7 @@ Each page name links to that page's section of the checklist.
 | [Package formats: matrix and cross-format behavior](checklist.md#package-formats-matrix-and-cross-format-behavior-fmt) | 14 | 8 | 3 | 1 | 1 | 1 | 9 | 5 |
 | [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 8 | 26 |
 
-Per-format pages (36 pages, 754 features, 406 specified):
+Per-format pages (36 pages, 754 features, 424 specified):
 
 <details>
 <summary>36 format pages</summary>
@@ -131,7 +131,7 @@ Per-format pages (36 pages, 754 features, 406 specified):
 | [LuaRocks package format](checklist.md#luarocks-package-format-pkg-lua) | 18 | 0 | 0 | 17 | 1 | 0 | 0 | 18 |
 | [Nix package format](checklist.md#nix-package-format-pkg-nix) | 20 | 0 | 0 | 19 | 1 | 0 | 0 | 20 |
 | [Opkg package format](checklist.md#opkg-package-format-pkg-opkg) | 8 | 0 | 0 | 8 | 0 | 0 | 0 | 8 |
-| [pub package format (Dart and Flutter)](checklist.md#pub-package-format-dart-and-flutter-pkg-pub) | 19 | 0 | 0 | 18 | 1 | 0 | 0 | 19 |
+| [pub package format (Dart and Flutter)](checklist.md#pub-package-format-dart-and-flutter-pkg-pub) | 19 | 0 | 0 | 18 | 1 | 0 | 18 | 1 |
 | [Puppet module format](checklist.md#puppet-module-format-pkg-puppet) | 12 | 0 | 0 | 11 | 1 | 0 | 0 | 12 |
 | [RPM package format](checklist.md#rpm-package-format-pkg-rpm) | 18 | 0 | 0 | 18 | 0 | 0 | 17 | 1 |
 | [RubyGems format](checklist.md#rubygems-format-pkg-gems) | 18 | 0 | 0 | 18 | 0 | 0 | 13 | 5 |

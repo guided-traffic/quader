@@ -112,12 +112,13 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// as a client of formats/maven.md (R-MVN-027 to R-MVN-031, the owner's order of 2026-12-18) lists the P2 entries PKG-JVM-012,
 	// PKG-JVM-014 and PKG-JVM-016. NuGet v2 (formats/nuget.md R-NUGET-040 to R-NUGET-052) lists the P2 entries PKG-NUGET-004,
 	// PKG-NUGET-037 and PKG-NUGET-038. formats/conan.md (R-CONAN-001 to R-CONAN-030, the owner's order of 2026-12-19) lists the 11 P2
-	// entries of PKG-CONAN-* but PKG-CONAN-004 and PKG-CONAN-009.
+	// entries of PKG-CONAN-* but PKG-CONAN-004 and PKG-CONAN-009. formats/pub.md (R-PUB-001 to R-PUB-027, Dart and Flutter pub) lists
+	// the 17 P2 entries of PKG-PUB-* but PKG-PUB-007 and the Later entry PKG-PUB-008.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {853, 202},
-		prioLater: {374, 4},
+		prioP2:    {853, 219},
+		prioLater: {374, 5},
 		prioOut:   {72, 0},
 	}
 	t.Run("E0.8 catalog counts per priority", func(t *testing.T) {
@@ -138,11 +139,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2208 {
 			t.Errorf("catalog entries: got %d, want 2208", got)
 		}
-		if got := m.countSpecified(m.Features); got != 1022 {
-			t.Errorf("listed entries: got %d, want 1022", got)
+		if got := m.countSpecified(m.Features); got != 1040 {
+			t.Errorf("listed entries: got %d, want 1040", got)
 		}
-		if got := m.countOpen(m.Features); got != 1186 {
-			t.Errorf("not listed entries: got %d, want 1186", got)
+		if got := m.countOpen(m.Features); got != 1168 {
+			t.Errorf("not listed entries: got %d, want 1168", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -358,9 +359,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1932 since NuGet v2 is specified as a second protocol of the format nuget (R-NUGET-040 to R-NUGET-052, all P2, not built):
 		// 1919 + 13. 1944 since Hugging Face datasets are specified as the format's second repository type (R-HF-040 to R-HF-051, all
 		// P2, not built): 1932 + 12. 1974 since Conan is specified (R-CONAN-001 to R-CONAN-030, all P2, not built; the owner's order of
-		// 2026-12-19): 1944 + 30.
-		if len(m.Reqs) != 1974 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 378 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1974 (754, 841, 378)",
+		// 2026-12-19): 1944 + 30. 2001 since Dart and Flutter pub is specified (R-PUB-001 to R-PUB-027, all P2, not built): 1974 + 27.
+		if len(m.Reqs) != 2001 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 405 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2001 (754, 841, 405)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

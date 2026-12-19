@@ -3140,6 +3140,7 @@ Priority: **MVP** · Covers: RMT-004
 | `composer` | `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org`, no credential (every project's archive, [formats/composer.md](formats/composer.md) R-COMPOSER-018) | |
 | `rubygems` | `rubygems` | rubygems.org | `https://rubygems.org/` | `index.rubygems.org`, no credential (the compact index both clients read for the host `rubygems.org`; no terms: rubygems.org's Terms of Service of 25 June 2025 license mirrors and restrict no proxy, [formats/rubygems.md](formats/rubygems.md) R-GEMS-015, Q-GEMS-22) | yes |
 | `conan` | `conancenter` | ConanCenter | `https://center2.conan.io/` | none: every recipe and binary file is served by the same host (no terms: ConanCenter publishes none for its remote, [formats/conan.md](formats/conan.md) R-CONAN-020, Q-CONAN-23) | yes |
+| `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | none (the archives its listings name are on its own origin; no terms: pub.dev's policy restricts no mirror and the packages carry their authors' licenses, [formats/pub.md](formats/pub.md) R-PUB-017, Q-PUB-21; not built, PUB-7) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -3153,6 +3154,8 @@ OpenWrt's probe answered 200 on 2026-12-17 with an index of 110,925 bytes, which
 ([formats/alpine.md](formats/alpine.md) R-APK-017).
 The Composer presets' probes answered 200 on 2026-12-18, one request each: `packages.json` of Packagist and of Drupal's registry, each
 with a `metadata-url` ([formats/composer.md](formats/composer.md) R-COMPOSER-018).
+The pub preset's probe, the listing `api/packages/meta`, answered 200 on 2026-12-19 with 119 versions and 9,210 bytes gzipped, one request
+([formats/pub.md](formats/pub.md) R-PUB-017).
 The probes of the PowerShell Gallery's and Chocolatey's presets, the v2 service document at each URL, answered 200 on 2026-12-18 with 338
 and 408 bytes of `application/xml`, one request each before the presets were built, and pass NuGet's hint (`TestR_NUGET_046_ThePresets`
 holds both documents); a package of each redirected to its extra host when the presets were specified
