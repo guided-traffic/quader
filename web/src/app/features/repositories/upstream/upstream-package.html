@@ -167,7 +167,11 @@
         }
         <input [id]="'vf-' + name()" class="text-input field-w-name" type="search" [value]="filter()" (input)="setFilter($any($event.target).value)" />
       </div>
-      @if (showing(); as s) {
+      @if (readingOnText(); as s) {
+        <!-- A list the budget let one call read in part (Q-CUR-299): what is read so far, and the spinner while the view reads on
+             (R-UI-217, Q-UI-2392). -->
+        <p class="muted showing" data-testid="upstream-reading-on"><quader-loading [inline]="true">{{ s }}</quader-loading></p>
+      } @else if (showing(); as s) {
         <p class="muted showing" role="status">{{ s }}</p>
       }
     </div>

@@ -142,7 +142,7 @@ async function answer(p: Page, a: Answers): Promise<void> {
     );
     await p.route(packageUrl, (r) =>
       respond<'UpstreamPackage'>(r, {
-        askedVersion: null, displayName: null,
+        askedVersion: null, partial: false, displayName: null,
         name: a.name,
         description: a.description,
         tags: a.tags ?? {},

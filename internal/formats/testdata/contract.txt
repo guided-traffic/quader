@@ -1549,6 +1549,12 @@ discover.Deprecation: field AlternateRange string
 discover.Deprecation: field Message string
 discover.Deprecation: field Reasons []string
 discover.Documented: method Readme(context.Context, Upstream, string, string) (Readme, error)
+discover.GatherStep: type func(context.Context, any) (Gathered, error)
+discover.Gathered: field Found bool
+discover.Gathered: field Size int64
+discover.Gathered: field V any
+discover.Gathered: field Whole bool
+discover.Gathering: method Gathered(context.Context, string, GatherStep) (Gathered, error)
 discover.Header: method Head(context.Context, *url.URL, string) (*Response, error)
 discover.Hit: embedded Popularity
 discover.Hit: field Description string
@@ -1569,6 +1575,7 @@ discover.KeepAnswer: field Unchanged bool
 discover.KeepAnswer: field Validators Validators
 discover.KeepParse: type func([]byte) (any, int64, error)
 discover.KeepRead: type func(context.Context, Validators) (KeepAnswer, error)
+discover.Keeper: method Gather(context.Context, string, GatherStep) (Gathered, error)
 discover.Keeper: method Keep(context.Context, string, KeepRead, KeepParse) (any, bool, error)
 discover.Keeping: method Kept(context.Context, string, string, KeepParse) (any, bool, error)
 discover.LevelPage: field Cursor Cursor
@@ -1606,6 +1613,7 @@ discover.PackageInfo: field Found bool
 discover.PackageInfo: field Indexed bool
 discover.PackageInfo: field IndexesRead bool
 discover.PackageInfo: field Name string
+discover.PackageInfo: field Partial bool
 discover.PackageInfo: field Readme *Readme
 discover.PackageInfo: field Tags map[string]string
 discover.PackageInfo: field Total int

@@ -44172,6 +44172,24 @@ A read that ended without finding the name adds "Quader has read the package ind
 Q-UI-2389. The button is shown only to whoever may fill the repository or manages it; a reader sees the sentences alone. **Applied in
 the spec:** [remote-curation.md](remote-curation.md) R-CUR-007.
 
+### Q-UI-2392 · A list read in part says what is read so far and is read on in place
+
+Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
+owner objects. Built: `readingOn` and `readingOnText` of
+[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) with its block `upstream-reading-on`. Tests:
+the case "R-CUR-008 R-UI-213 a lookup answered with the part of a list …" of `remote-upstream.spec.ts`; the render
+`repository-oci-upstream-lookup` (`reading-on`).
+
+Context: a lookup of an image with thousands of tags may answer the part of its tags a budget let one call read, marked `partial`; the
+next call reads on ([remote-curation.md](remote-curation.md) Q-CUR-299).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) In place of "Showing 100 of 3,893": the spinner and "Showing 100 of 2,316 read so far; the upstream lists more versions, which are read on."; the view asks again every 3 s while the answer is a part, and the line goes when it is whole (chosen)** | R-UI-217 and R-UI-213: the person sees that more loads and gets the whole list without an act; the count says honestly what the list is | The list's order may change while it grows |
+| (b) A button **Read more tags** | The person decides when the budget is spent | An act for what the person already asked |
+
+**Choice:** (a).
+
 ## What this does not cover
 
 ### H-4189 · Why a call a walk routes went unanswered and reached the server is not known

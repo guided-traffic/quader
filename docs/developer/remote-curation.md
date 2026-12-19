@@ -187,7 +187,7 @@ Tests and what they cost (each run once):
 | `TestR_CUR_008_TheCatalogueEngine` (`internal/remotecuration/catalogue`) | unit | milliseconds | none (a fake format and upstream) |
 | kit check 22 of npm, NuGet, OCI (five cases), Debian, Ansible Galaxy (two cases) and the test format | unit | milliseconds per format | recorded answers in each format's `testdata/catalogue/`: npm 11 KB, NuGet 109 KB (three cases: nuget.org, a v3 feed without search, the PowerShell Gallery's v2 feed), OCI 43 KB, Debian 41 KB, Ansible 14 KB |
 | `TestR_OCI_038_DockerHubsSearchFallsBackWhenItsAnswerIsNotAPage` (`internal/formats/oci`) | unit | milliseconds | answers of a few bytes |
-| `TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder`, `TestR_SIG_024_AttachmentTagsAreNoVersionsOfTheUpstreamCatalogue` (`internal/formats/oci`): Docker Hub and Quay read whole up to five pages and sorted by the tag order, the tags list above that, no attachment tag from any source (Q-CUR-180, Q-OCI-268) | unit | milliseconds | canned answers of a few hundred bytes |
+| `TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder`, `TestR_SIG_024_AttachmentTagsAreNoVersionsOfTheUpstreamCatalogue` (`internal/formats/oci`): Docker Hub up to five pages and Quay whole, sorted by the tag order, Docker Hub's tags list for the rest, no attachment tag from any source (Q-CUR-180, Q-OCI-268, Q-OCI-354) | unit | milliseconds | canned answers of a few hundred bytes |
 | `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues` (`internal/api/v1`) | unit | microseconds on the shared parse | none |
 | "the hint under the search field is the German sentence for its code in the German build" (`remote-upstream.spec.ts`) | Vitest | milliseconds | the German translation file's 21 hint units |
 | `TestR_CUR_007_ALevelTheRegistryDoesNotHaveIsUnknown` (`internal/formats/oci`), `TestR_CUR_007_AGalaxyNamespaceItDoesNotHaveIsUnknown` (`internal/formats/ansible`), `TestR_CUR_007_ADebianLevelTheUpstreamDoesNotHaveIsUnknown` (`internal/formats/deb`), the case's unknown level of kit check 22 (Docker Hub, Quay, GitLab, npm, the Galaxy, Debian), `TestR_CUR_007_AnUnknownLevelIsKeptAndAPageWithEntriesIsKnown` (the engine), `TestR_CUR_009_AnUnknownLevelNamesTheUpstream` (the API) | unit | milliseconds each | recorded answers of a few hundred bytes each, and Debian's `InRelease` of 32 KB (Q-CUR-165) |
@@ -308,6 +308,38 @@ returns the form and its size, and read it with `discover.Kept`; answer from the
 | the subtest "R-CUR-008 the lookups and the search …" of `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (area `helmremote`) | integration | about 2.2 s, 2.1 s of it the period | two charts of about 300 bytes; the stub's index now sends an `ETag` and answers `304` |
 
 What a leg gains: the unit job a few tens of milliseconds; the `helmremote` shard about 2.2 s.
+
+### A list read page by page is gathered (R-CUR-008, Q-CUR-299)
+
+An OCI image's tags take many pages; the lookup needs them whole to order them. The keeper holds what a read gathered under the same
+bound as the kept documents; a read the budget stops keeps its part and answers it `Partial`, and the next call reads on:
+
+```mermaid
+flowchart LR
+  P["oci Package"] --> G["discover.Gather → catalogueUpstream.Gathered"]
+  G --> K["keptDocuments.Gather<br/>(whole within cache_ttl, else step from the part)"]
+  K --> S["gatherTags: readTagsOn<br/>hubTagsPage, quayTagsPage, tagsListPage"]
+  S -- "budget, rate limit, time" --> R["the part, kept; PackageInfo.Partial"]
+```
+
+| File | What |
+|---|---|
+| [discover/kept.go](../../internal/mirror/discover/kept.go) | `Gathered`, `GatherStep`, `Gathering`, `Keeper.Gather`; `Gather`, which runs the step from the first page where the upstream keeps nothing |
+| [catalogue/kept.go](../../internal/remotecuration/catalogue/kept.go) | `Gather`: the whole form within the period; the part beside the last whole form, which a stopped refresh answers |
+| [catalogue/catalogue.go](../../internal/remotecuration/catalogue/catalogue.go) | a `Partial` page never cached (`readsSoon`); `Versions` answers `429` for one (`partialRetry`) |
+| [oci/catalogue_tags.go](../../internal/formats/oci/catalogue_tags.go) | `tagsRead` (the API's rows, the tags list's names, where it goes on), cloned before a step grows it; `readStopped`; `tagsPageOf` (Docker Hub's `n=10000`) |
+
+**How another format uses it:** a step that reads on from the form it is given (never changing that form), answers what it holds beside
+the error that stopped it, and its size; a call that needs the list whole checks `Partial`.
+
+| Test | Tier | Run time | Data |
+|---|---|---|---|
+| `TestR_CUR_008_AGatheredListIsKeptAndReadOnWhereItStopped`, `TestR_CUR_008_APartOfAListIsNeverCachedAndStandsForNoWholeList` (`internal/remotecuration/catalogue`) | unit | under 1 ms each | none |
+| `TestR_OCI_038_AnImagesTagsAreReadOnceAndPagedFromWhatWasRead`, `TestR_CUR_008_AReadTheBudgetStopsAnswersWhatItReadAndReadsOn` (`internal/formats/oci`) | unit | under 1 ms each | `ghcr-tags-cosign.json`, ghcr.io's first page cut to eleven tags, 1 KB, captured 2026-12-19 |
+| `TestR_OCI_038_DockerHubsPagesFlagTheirTagsAndTheTagsListAddsTheRest` (`internal/formats/oci`) | unit | under 1 ms | `hub-tags-bitnami-redis.json`, 2.7 KB, and five rows built in the test |
+| "R-CUR-008 R-UI-213 a lookup answered with the part of a list …" (`remote-upstream.spec.ts`) | web unit | about 0.1 s | two versions |
+
+What a leg gains: the unit job about a millisecond; the web unit job about 0.1 s.
 
 ## R4 · Downloads ahead and the queue
 

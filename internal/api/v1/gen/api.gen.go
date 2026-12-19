@@ -30273,6 +30273,12 @@ type UpstreamPackage struct {
 	// and the repository's state only, the upstream not asked (Q-CUR-280); `null` for a package the upstream was asked for.
 	Note *UpstreamPackageNote `json:"note"`
 
+	// Partial Whether `versions` and `total` are those of the part of the upstream's list read so far (remote-curation.md Q-CUR-299): an image
+	// with more tags than the catalogue's budget, the upstream's rate limit or the call's time let one call read. The part is kept
+	// and the next call reads on from where the read stopped, so the screen asks again until it is `false`. A page of the part is
+	// never cached.
+	Partial bool `json:"partial"`
+
 	// Readme Whether the screen asks `upstream/readme` for the package (R-CUR-028): the format's upstream serves a README (npm, NuGet,
 	// Ansible Galaxy) and the caller may read the wiki of the repository (R-AUTHZ-034). `false` for a caller who may not, who is
 	// told what a stored version without a README tells, for a format whose packages carry none (OCI, Debian) and for a package

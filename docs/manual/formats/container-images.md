@@ -58,7 +58,7 @@ Signing tools push their signatures, attestations and SBOMs as referrers or cosi
 | Remote | The upstream's images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
 | Virtual | A tag from the first local member that has it, then from the remote members in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. A push goes to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`) |
 
-A remote lists a tag once pulled; a `HEAD` is no pull. Of a multi-platform image the size counts the platforms fetched, marked **≥**. The tab **Upstream** lists no `sha256-…` tag of a signature, attestation, SBOM or other attachment; on Docker Hub and Quay the tag it belongs to shows **Signature**, **Attestation**, **SBOM** or **Attachment**.
+A remote lists a tag once pulled; a `HEAD` is no pull. Of a multi-platform image the size counts the platforms fetched, marked **≥**. The tab **Upstream** lists no `sha256-…` attachment tag; on Docker Hub (its 500 newest tags) and Quay the tag it belongs to shows **Signature**, **Attestation**, **SBOM** or **Attachment**. Thousands of tags load in place.
 
 ## Kubernetes
 

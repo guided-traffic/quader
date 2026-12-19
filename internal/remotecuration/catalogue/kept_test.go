@@ -2,11 +2,13 @@ package catalogue
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -160,5 +162,69 @@ func TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument(t *testing.T) {
 	}
 	if len(l.keeps) != 2 || l.keeps[0] || !l.keeps[1] {
 		t.Errorf("the calls were lent a keeper %v, want the withheld lookup none and the passed one the engine's", l.keeps)
+	}
+}
+
+// TestR_CUR_008_AGatheredListIsKeptAndReadOnWhereItStopped holds the keeper's lists to Q-CUR-299: a whole list is answered within the
+// period without a step; a step the budget stops keeps its part, and the next step goes on from it; after the period the list is read
+// again from its first page, and while that read is stopped the list's last whole form is answered beside the error; a list the
+// upstream no longer has is forgotten. A fake list of pages in process; microseconds, a few bytes.
+func TestR_CUR_008_AGatheredListIsKeptAndReadOnWhereItStopped(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	now := t0
+	k := newKeptDocuments(func() time.Time { return now }, defaults)
+	stop := errs.E(errs.RateLimited, errs.CodeCatalogueBudgetExhausted, "the budget is spent")
+	const pages = 5
+	var froms []int // the pages each step found read
+	budget, found := 0, true
+	step := func(_ context.Context, from any) (discover.Gathered, error) {
+		read, _ := from.([]int)
+		froms = append(froms, len(read))
+		if !found {
+			return discover.Gathered{}, nil
+		}
+		read = slices.Clip(read)
+		for len(read) < pages {
+			if budget == 0 {
+				return discover.Gathered{V: read, Size: int64(len(read)), Found: len(read) > 0}, stop
+			}
+			budget--
+			read = append(read, len(read)+1)
+		}
+		return discover.Gathered{V: read, Size: pages, Whole: true, Found: true}, nil
+	}
+	gather := func() (discover.Gathered, error) {
+		return k.Gather(ctx, "7\x00https://ghcr.io/\x00gather\x00oci-tags\x00a/b", step)
+	}
+
+	budget = 2
+	if g, err := gather(); code(err) != errs.CodeCatalogueBudgetExhausted || g.Whole || len(g.V.([]int)) != 2 {
+		t.Fatalf("a read the budget stops: %+v %v, want its part of 2 pages and the budget's error", g, err)
+	}
+	budget = 10
+	if g, err := gather(); err != nil || !g.Whole || len(g.V.([]int)) != pages || budget != 7 {
+		t.Fatalf("the next read: %+v %v with %d of 10 left, want it whole after 3 more pages", g, err, budget)
+	}
+	if g, err := gather(); err != nil || !g.Whole || len(froms) != 2 {
+		t.Fatalf("within the period: %+v %v after %d steps, want the whole form and no step", g, err, len(froms))
+	}
+	now = t0.Add(301 * time.Second)
+	budget = 1
+	if g, err := gather(); code(err) != errs.CodeCatalogueBudgetExhausted || !g.Whole || len(g.V.([]int)) != pages || froms[2] != 0 {
+		t.Fatalf("a stopped read after the period: %+v %v, steps from %v; want the last whole form, read again from the first page", g, err, froms)
+	}
+	budget = 10
+	if g, err := gather(); err != nil || !g.Whole || froms[3] != 1 || budget != 6 {
+		t.Fatalf("its next read: %+v %v, steps from %v; want it to go on at the second page", g, err, froms)
+	}
+	now = t0.Add(602 * time.Second)
+	found = false
+	if g, err := gather(); err != nil || g.Found {
+		t.Fatalf("a list gone: %+v %v, want not found", g, err)
+	}
+	found = true
+	if _, _ = gather(); froms[len(froms)-1] != 0 {
+		t.Fatalf("after a list was gone the read started at page %d, want the first", froms[len(froms)-1]+1)
 	}
 }

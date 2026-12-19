@@ -98,6 +98,7 @@ export function upstreamPackage(over: Partial<UpstreamPackage> = {}): UpstreamPa
     total: 2,
     nextCursor: null,
     done: true,
+    partial: false,
     note: null,
     askedVersion: null,
     ...over,

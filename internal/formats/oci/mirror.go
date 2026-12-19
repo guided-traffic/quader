@@ -25,12 +25,10 @@ var _ discover.Lister = remoteAdapter{}
 const (
 	// mirrorDefaultLimit is the page size of a request that names none.
 	mirrorDefaultLimit = 1000
-	// catalogPage and tagsPage are the n of a catalog and a tags list request (oci.md "Mirror discovery").
+	// catalogPage and tagsPage are the n of a catalog and a tags list request (oci.md "Mirror discovery"); Docker Hub's tags list is
+	// asked for more (tagsPageOf).
 	catalogPage = 1000
 	tagsPage    = 1000
-	// maxTagPages bounds the pages of one tags list: MaxTaglistEntries tags in pages of tagsPage, and one more for the answer that
-	// ends it.
-	maxTagPages = MaxTaglistEntries/tagsPage + 1
 	// maxIndexChildren bounds the child manifests a plan reads of one index (the manifest parser allows 10,000 descriptors, and each
 	// selected child is a request).
 	maxIndexChildren = 1000

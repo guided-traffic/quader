@@ -2,15 +2,11 @@ package oci
 
 import (
 	"context"
-	"fmt"
-	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci/tagorder"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -18,10 +14,10 @@ import (
 // The tags of a name: the upstream's tags list read page by page, and the choice of the tags a mirror keeps (oci.md "Mirror discovery",
 // Q-OCI-180).
 
-// tagsListURL is the address of a page of a name's tags list on the upstream.
+// tagsListURL is the address of a page of a name's tags list on the upstream, of the n the upstream is asked for (tagsPageOf).
 func tagsListURL(base *url.URL, name, last string) *url.URL {
 	u := registryURL(base, name, "/tags/list")
-	q := url.Values{"n": {strconv.Itoa(tagsPage)}}
+	q := url.Values{"n": {strconv.Itoa(tagsPageOf(base))}}
 	if last != "" {
 		q.Set("last", last)
 	}
@@ -29,47 +25,18 @@ func tagsListURL(base *url.URL, name, last string) *url.URL {
 	return u
 }
 
-// readTags reads the tags list of an upstream name through Upstream.Get, in pages of tagsPage, at most MaxTaglistEntries tags
-// (R-OCI-020): a name with more fails its plan with the reason too_many_tags. found is false for a name the upstream does not have: a
-// 404, or the 401 a registry answers to a valid token for an image that does not exist (Q-OCI-127). The tags are in byte order,
-// without repeats, and only those the grammar allows.
+// readTags reads the tags list of an upstream name through Upstream.Get, page by page (tagsListPage), at most MaxTaglistEntries tags
+// (R-OCI-020): a name with more fails its plan with the reason too_many_tags. found is false for a name the upstream does not have. The
+// tags are in byte order, without repeats, and only those the grammar allows.
 func (a remoteAdapter) readTags(ctx context.Context, u discover.Upstream, name string) (tags []string, found bool, err error) {
-	last := ""
-	for range maxTagPages {
-		resp, err := u.Get(ctx, tagsListURL(u.Base(), name, last), "application/json", MaxDocumentBytes)
-		if err != nil {
+	r := &tagsRead{}
+	for !r.whole {
+		if found, err := a.tagsListPage(ctx, u, name, r); err != nil || !found {
 			return nil, false, err
 		}
-		switch {
-		case resp.Status == http.StatusNotFound,
-			resp.Status == http.StatusUnauthorized && a.StoodMissing(formats.Path{Path: TaglistPath(name)}, resp.Header):
-			return nil, false, nil
-		case resp.Status != http.StatusOK:
-			return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, fmt.Sprintf("The upstream answered %d for the tags list of an image.", resp.Status))
-		}
-		doc, err := parseTaglist(resp.Body)
-		if err != nil {
-			return nil, false, err
-		}
-		tags = append(tags, doc.Tags...)
-		if len(tags) > MaxTaglistEntries {
-			return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "too_many_tags: the image has more than 100,000 tags")
-		}
-		next, more := nextLast(resp.Header, "")
-		if !more || len(doc.Tags) == 0 {
-			slices.Sort(tags)
-			return slices.Compact(tags), true, nil
-		}
-		if next == "" {
-			next = doc.Tags[len(doc.Tags)-1]
-		}
-		if next == last {
-			slices.Sort(tags)
-			return slices.Compact(tags), true, nil
-		}
-		last = next
 	}
-	return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "too_many_tags: the image has more than 100,000 tags")
+	slices.Sort(r.listed)
+	return slices.Compact(r.listed), true, nil
 }
 
 // matchTag reports whether a tag matches a pattern of `*` (any run, also empty) and `?` (one character). The grammar of a tag has

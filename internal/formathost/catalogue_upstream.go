@@ -28,7 +28,7 @@ import (
 // credential. Every request to the network first spends a unit of the
 // catalogue's budget (Spend), so a stored document costs nothing; a document read twice within the call is read once. A document a
 // format keeps parsed (discover.Keeping, Q-CUR-296) is read through the engine's keeper, conditionally with the validators of the form
-// kept of it.
+// kept of it; a list a format gathers page by page (discover.Gathering, Q-CUR-299) is kept there too.
 
 // catalogueFlow marks the context of a catalogue call: the format host builds the request of a document as a cache view and the delivery
 // rules refuse nothing, since the catalogue shows a blocked package marked (R-CUR-009).
@@ -133,6 +133,7 @@ var (
 	_ discover.RepositoryIDer = (*catalogueUpstream)(nil)
 	_ discover.Keeping        = (*catalogueUpstream)(nil)
 	_ discover.Holding        = (*catalogueUpstream)(nil)
+	_ discover.Gathering      = (*catalogueUpstream)(nil)
 )
 
 // Base implements [discover.Upstream].
@@ -241,6 +242,15 @@ func (c *catalogueUpstream) Kept(ctx context.Context, path, variant string, pars
 	}
 	key := strconv.FormatInt(c.pu.RepositoryID(), 10) + "\x00" + c.pu.Base().String() + "\x00" + path + "\x00" + variant
 	return c.keep.Keep(ctx, key, read, parse)
+}
+
+// Gathered implements [discover.Gathering]: the list of key through the engine's keeper, keyed by the repository, its upstream and key
+// (Q-CUR-299). Without a keeper (a call the guard withholds) step reads from the first page at every call.
+func (c *catalogueUpstream) Gathered(ctx context.Context, key string, step discover.GatherStep) (discover.Gathered, error) {
+	if c.keep == nil {
+		return step(ctx, nil)
+	}
+	return c.keep.Gather(ctx, strconv.FormatInt(c.pu.RepositoryID(), 10)+"\x00"+c.pu.Base().String()+"\x00gather\x00"+key, step)
 }
 
 // readIf reads a document from the upstream without storing it, conditionally when v names a validator: a 304 answers Unchanged.

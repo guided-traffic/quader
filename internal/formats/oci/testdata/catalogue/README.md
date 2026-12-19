@@ -39,3 +39,12 @@ For `TestR_OCI_038_ATagNamedByADigestIsAFlagOfItsTagNotAVersion` ([catalogue_tes
 | File | Request | Cut |
 |---|---|---|
 | `hub-tags-bitnami-redis.json` | `GET https://hub.docker.com/v2/namespaces/bitnami/repositories/redis/tags?page=1&page_size=100` on 2026-12-19 | `results` to nine rows (`latest`, `latest-metadata`, the `sha256-…` tags of their digests and of one platform's manifest, one `.metadata` tag of a digest no tag names), each to `name`, `full_size`, `last_updated`, `digest` and `images` with `architecture`, `os`, `variant`, `digest`; `count` and `next` as for one page |
+
+## An image's tags in many pages (Q-OCI-355, Q-CUR-299)
+
+For `TestR_OCI_038_AnImagesTagsAreReadOnceAndPagedFromWhatWasRead` and `TestR_CUR_008_AReadTheBudgetStopsAnswersWhatItReadAndReadsOn`
+([catalogue_tags_test.go](../../catalogue_tags_test.go)):
+
+| File | Request | Cut |
+|---|---|---|
+| `ghcr-tags-cosign.json` | `GET https://ghcr.io/v2/sigstore/cosign/cosign/tags/list?n=1000` with an anonymous token on 2026-12-19 (1,000 tags and a `Link` to the next page; `n=10000` answered the same) | `tags` to eleven of them in the order ghcr.io gave: seven commit tags, `v1.6.0` and three `.sig` tags; the test serves them in pages of two with ghcr.io's `Link` |

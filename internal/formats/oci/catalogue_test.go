@@ -222,9 +222,9 @@ func TestR_SIG_024_AttachmentTagsAreNoVersionsOfTheUpstreamCatalogue(t *testing.
 }
 
 // TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder: the catalogue lists an image's tags newest first by the format's order whatever
-// order the operator's API answers in (Q-CUR-180): Docker Hub and Quay are read whole up to five pages and sorted, the versions by the
+// order the operator's API answers in (Q-CUR-180): Docker Hub up to five pages and Quay whole are read and sorted, the versions by the
 // tag order (4.16.6 above 4.2.8), the tags that are no version below them, newest first by the upstream's time; an image with more
-// tags than five pages hold is listed from the distribution tags list in the tag order. Milliseconds, canned answers of a few hundred
+// tags than five pages of Docker Hub hold gets the rest from the distribution tags list. Milliseconds, canned answers of a few hundred
 // bytes; nothing asks Docker Hub or Quay.
 func TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder(t *testing.T) {
 	const hub = "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page="
@@ -279,7 +279,7 @@ func TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder(t *testing.T) {
 	})
 	t.Run("R-CUR-007 an image with more tags than five pages: the tags list in the tag order", func(t *testing.T) {
 		c := &canned{base: "https://registry-1.docker.io/", answers: map[string]discover.Response{
-			"https://registry-1.docker.io/v2/acme/app/tags/list?n=1000": {
+			"https://registry-1.docker.io/v2/acme/app/tags/list?n=10000": {
 				Status: 200,
 				Body:   []byte(`{"name":"acme/app","tags":["4.2.8","4.16.6","latest","main"]}`),
 			},
@@ -290,7 +290,8 @@ func TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder(t *testing.T) {
 				Body:   []byte(`{"count":900,"next":"more","results":[` + hubRows[0] + `]}`),
 			}
 		}
-		if got := versions(t, c); !slices.Equal(got, []string{"4.16.6", "4.2.8", "main", "latest"}) || len(c.asked) != wholeTagPages+1 {
+		// latest is a row of the API's pages, with its time, so it stands above main, which only the tags list names (Q-OCI-354).
+		if got := versions(t, c); !slices.Equal(got, []string{"4.16.6", "4.2.8", "latest", "main"}) || len(c.asked) != wholeTagPages+1 {
 			t.Fatalf("got %v, asked %v", got, c.asked)
 		}
 	})

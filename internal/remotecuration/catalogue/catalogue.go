@@ -470,12 +470,21 @@ func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discove
 		return discover.PackageInfo{}, err
 	}
 	p, err := e.pkg(ctx, t, name, rq, max(rq.Limit, 1))
-	if err == nil && p.Guarded && !p.Found {
+	switch {
+	case err == nil && p.Guarded && !p.Found:
 		return p.PackageInfo, errs.E(errs.NotFound, errs.CodeCatalogueNotFound,
 			t.Repo+" keeps "+name+" away from its upstream and holds nothing of it; it was not looked up there.")
+	case err == nil && p.Partial:
+		// A part of the list stands for the whole neither in a bulk's count nor in the check of an allow (Q-CUR-299): the call answers
+		// as the budget that stopped the read, and the next one reads on.
+		return discover.PackageInfo{}, budgetError(partialRetry, fmt.Sprintf(
+			"The upstream's list of the versions of %s is not read whole yet: a budget stopped the read, and the next call reads on from where it stopped.", name))
 	}
 	return p.PackageInfo, err
 }
+
+// partialRetry is the Retry-After of a call that needs a list whole and found a part of it (Q-CUR-299).
+const partialRetry = 10 * time.Second
 
 // CheckName reads the name of a lookup: trimmed, not empty and at most 512 bytes; 422 validation_failed on /name otherwise.
 func CheckName(name string) (string, error) {
@@ -744,15 +753,15 @@ func (e *Engine) callWith(
 	return assign(v, into)
 }
 
-// readsSoon says that a page names a level whose index Quader has not read yet (Q-CUR-272), or is a lookup answered from the indexes
-// Quader read that did not find the name (Q-CUR-297): it changes as soon as a read of the index ends, so it is never kept, and the next
-// call reads what Quader holds again.
+// readsSoon says that a page names a level whose index Quader has not read yet (Q-CUR-272), is a lookup answered from the indexes
+// Quader read that did not find the name (Q-CUR-297), or a lookup answered from the part of a list a stopped read gathered (Q-CUR-299):
+// it changes as soon as a read ends, so it is never kept, and the next call reads on.
 func readsSoon(v any) bool {
 	switch p := v.(type) {
 	case discover.LevelPage:
 		return len(p.Unread) > 0
 	case discover.PackageInfo:
-		return p.Indexed && !p.Found
+		return (p.Indexed && !p.Found) || p.Partial
 	}
 	return false
 }

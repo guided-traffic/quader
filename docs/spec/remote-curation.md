@@ -742,10 +742,16 @@ Priority: **P1** · Covers: ART-044
   `proxy.catalogue.requests_per_minute_per_person` (30) per person across repositories, both on the cluster limiter (R-ARCH-030; without
   Valkey per replica at the value divided by the live replicas of the role). A call over either answers `429 catalogue_budget_exhausted`
   with `Retry-After`; a call answered from the catalogue's cache costs nothing. The upstream's own rate-limit answer turns into the same
-  `429` with its `Retry-After` and is not retried within the call.
+  `429` with its `Retry-After` and is not retried within the call. A list read page by page that the budget, the upstream's limit or the
+  call's time stops after its first page answers the part it read, marked `partial`, not `429`: what a person did is one request, and
+  the next call reads on ("Gathered lists" below, [Q-CUR-299](#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped)).
 - **Short caching.** Answers are kept per replica in an in-process cache of `proxy.catalogue.cache_bytes` (32 MiB) for
   `proxy.catalogue.cache_ttl` (300 s; npm's search answers `max-age=300`), keyed by repository, upstream URL, call and arguments. What
   is kept is the parsed page (names, facts), never a document's bytes; a README of R-CUR-028 is kept as its text, at most 1 MiB.
+  Quader's own state of a row (R-CUR-009) is added at answer time and never cached. A page that found nothing (a package not found, a
+  search without a hit, a level without an entry) is kept only when a request of the call reached the upstream: a format that answers
+  from what Quader holds of the upstream (Debian's parsed indexes, R-DEB-036) finds a package as soon as its index is parsed, and asking
+  its rows again costs no upstream request (Q-CUR-164).
 - **Kept documents.** A whole document a format reads for every call and the repository does not store (a Helm remote's `index.yaml`)
   is kept per replica in the form the format parsed it into, within another `cache_bytes`, a form above a quarter of it not kept; after
   `cache_ttl` it is read again with its `ETag` and `Last-Modified`, and a `304` keeps it for another period. The lookup and the search
@@ -761,10 +767,13 @@ Priority: **P1** · Covers: ART-044
     k -- no --> c["GET with If-None-Match / If-Modified-Since"]
     c -- 304 --> form
     c -- 200 --> parse[parse, keep] --> form
-  ``` Quader's own state of a row (R-CUR-009) is added at answer time
-  and never cached. A page that found nothing (a package not found, a search without a hit, a level without an entry) is kept only when a
-  request of the call reached the upstream: a format that answers from what Quader holds of the upstream (Debian's parsed indexes,
-  R-DEB-036) finds a package as soon as its index is parsed, and asking its rows again costs no upstream request (Q-CUR-164).
+  ```
+- **Gathered lists.** A list a format reads in many pages and needs whole to order (an image's tags, [formats/oci.md](formats/oci.md)
+  Q-OCI-355) is kept the same way, within the same bytes, through `discover.Gather`: within `cache_ttl` its kept form answers every page;
+  a read that stops keeps its part, and the next call reads on from where it stopped; after `cache_ttl` it is read again from its first
+  page, and while that read is stopped the last whole form is answered. A part is answered marked `partial` and never cached as a page;
+  a call that needs the list whole (a bulk's count, the check of an allow) answers `429 catalogue_budget_exhausted` instead of a part
+  ([Q-CUR-299](#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped)).
 - **Bounds on untrusted answers.** A document the catalogue reads is at most `proxy.catalogue.max_document_bytes` (64 MiB) and is
   parsed as a stream; a call takes at most `proxy.catalogue.timeout` (20 s); a page holds at most 50 hits, 200 entries of a level or
   100 versions; a text from the upstream (a description) is cut at 1,000 characters and shown as text, never as markup. Above a bound the
@@ -4253,7 +4262,9 @@ it, and the opened image, sorted by fetch time, showed the oldest versions first
 
 **Choice:** (a). **Rationale:** the order is the format's, and five pages cover nearly every image (the owner's has 315 tags); the
 development agent would revisit the bound if an image above it is common, where a page of the tags list costs one request per thousand
-tags but tells nothing else. **Applied in the spec:** R-CUR-007, R-CUR-010, [formats/oci.md](formats/oci.md) R-OCI-038. Code: `Package`,
+tags but tells nothing else. **Revisited** on 2026-12-19 ([formats/oci.md](formats/oci.md) Q-OCI-354, Q-OCI-355): Bitnami's and
+Chainguard's images have more; Docker Hub's five pages now keep their facts beside the tags list's rest, Quay's API is read whole, and
+what is read is kept, so a page of the tab costs no request. **Applied in the spec:** R-CUR-007, R-CUR-010, [formats/oci.md](formats/oci.md) R-OCI-038. Code: `Package`,
 `newestTagFirst`, `hubTags`, `quayTags` in [catalogue.go](../../internal/formats/oci/catalogue.go). Tests:
 `TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder` (unit, the canned answers), `TestR_CUR_010_ABulkOfADockerHubRemoteReadsTheTagsWhereTheCatalogueReadsThem`
 (area `ociremote`).
@@ -5361,6 +5372,43 @@ would fetch an index per level, each up to megabytes; the person has not said wh
 A lookup after a read that did not list the name says which index was read for it and that another level may list it
 (Q-UI-2391). **Applied in the spec:** R-CUR-007, R-CUR-010; the format pages of Q-CUR-297. The gap of RPM's and apk's other levels:
 [H-4260](#h-4260--an-rpm-or-apk-remote-reads-for-a-lookup-only-the-index-of-its-first-root-or-directory).
+
+### Q-CUR-299 · A list the budget stops is answered in part and read on where it stopped
+
+Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
+owner objects. **Built:** `Gathered`, `GatherStep`, `Gathering` and `Keeper.Gather` of [kept.go](../../internal/mirror/discover/kept.go),
+`Gather` of the keeper ([kept.go](../../internal/remotecuration/catalogue/kept.go)), `Gathered` of
+[catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go), `PackageInfo.Partial` and its page never cached (`readsSoon`),
+`Versions`' `429` for a part ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)), `partial` of `UpstreamPackage` in
+[openapi.yaml](../../api/openapi.yaml), the view's line (Q-UI-2392 of [api-and-ui.md](api-and-ui.md)).
+
+Context: a lookup of an image with thousands of tags answered `429 catalogue_budget_exhausted` at every try (ghcr.io's
+`sigstore/cosign/cosign`, 2026-12-19): the tags list took more requests than the person's budget of 30 a minute, each try started at the
+first page again, and the person had typed one name. The owner, 2026-12-18: a first lookup must just work.
+
+```mermaid
+flowchart LR
+  L[lookup] --> K{kept whole,<br/>within cache_ttl?}
+  K -- yes --> W[the whole list]
+  K -- no --> S["read on from the kept part<br/>(none: the first page)"]
+  S -- whole --> W
+  S -- "budget, rate limit, time" --> P["the part, partial: true<br/>kept; the view asks again"]
+  P --> L
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Answer `429` until a call reads the whole list | Simple | Never answers where the list needs more than a minute's budget; each retry reads the same first pages |
+| (b) Count a lookup's pages as one unit of the budget | One act, one unit | The budget bounds what reaches the upstream: a lookup of a list of 100 pages would send 100 requests on one unit, per person and replica |
+| **(c) Keep the part a stopped read gathered, answer it marked `partial`, and read on from it at the next call (chosen)** | Each call adds what the budget allows and no page is read twice; the person sees what is read at once and the view completes it by itself; the budget keeps its meaning | A part in the order of what was read: ghcr.io lists in no order, so its newest versions may come last; a call that needs the whole list must refuse a part |
+
+**Choice:** (c). A read that stops before its first page still answers the `429`: nothing was read. A part is never a page of the cache,
+and `Versions` (a bulk's count, the check of an allow) answers `429` with a `Retry-After` of 10 s for it, so no decision is taken on a
+part. The kept part counts against `cache_bytes` as a kept document does, the same bound and order. **Applied in the spec:** R-CUR-008,
+[formats/oci.md](formats/oci.md) R-OCI-038. Tested by `TestR_CUR_008_AGatheredListIsKeptAndReadOnWhereItStopped`,
+`TestR_CUR_008_APartOfAListIsNeverCachedAndStandsForNoWholeList` (unit, `internal/remotecuration/catalogue`, microseconds, no data) and
+`TestR_CUR_008_AReadTheBudgetStopsAnswersWhatItReadAndReadsOn` (unit, `internal/formats/oci`, milliseconds, 1 KB). A list whose part
+outgrows a quarter of `cache_bytes`: [H-4272](../security/remote-curation.md#h-4272--a-list-above-a-quarter-of-the-catalogues-bytes-is-read-from-its-first-page-at-each-call).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 

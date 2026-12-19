@@ -1301,6 +1301,36 @@ describe('The tab Upstream reads itself again (R-UI-213)', () => {
   });
 });
 
+describe('A list read in part is read on (R-CUR-008)', () => {
+  it('R-CUR-008 R-UI-213 a lookup answered with the part of a list says what is read so far with the spinner and asks again every 3 s until it is whole', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const part = [upstreamVersion({ version: '4.17.21' }), upstreamVersion({ version: '4.17.20' })];
+      const { root, fixture, catalogue } = await open({
+        url: '/projects/web/repositories/npmjs/upstream?name=lodash',
+        fake: (c) => {
+          c.packages['lodash'] = upstreamPackage({ versions: part, total: 2316, nextCursor: 'MTAw', done: false, partial: true });
+        },
+      });
+      const line = () => root.querySelector<HTMLElement>('[data-testid="upstream-reading-on"]');
+      expect(text(line()!)).toBe('Showing 2 of 2,316 read so far; the upstream lists more versions, which are read on.');
+      expect(line()!.querySelector('quader-loading quader-spinner')).toBeTruthy();
+      const reads = () => catalogue.calls.filter((c) => c === 'package lodash').length;
+      const first = reads();
+      catalogue.packages['lodash'] = upstreamPackage({ versions: part, total: 2, partial: false });
+      vi.advanceTimersByTime(3_000);
+      await settle(fixture);
+      expect(reads()).toBe(first + 1);
+      expect(line()).toBeNull();
+      vi.advanceTimersByTime(3_000);
+      await settle(fixture);
+      expect(reads()).toBe(first + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('Read the index of a Debian remote (R-DEB-036)', () => {
   const debCaps = (c: FakeUpstreamCatalogueApi) => {
     c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });

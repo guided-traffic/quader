@@ -15360,6 +15360,37 @@ push handler: it does not know the exposure set's remote members, and a configur
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [spec/formats/ollama.md](spec/formats/ollama.md)
 R-OLL-015, Q-OLL-51, Q-OLL-69, Q-OLL-70; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-759 · The catalogue gathers a list read page by page and reads on where a stopped read ended
+
+**Status:** Decided by the development agent on 2026-12-19 (package OCI-PAGES), building
+[Q-CUR-299](spec/remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped),
+[Q-OCI-354](spec/formats/oci.md#q-oci-354--the-attachments-docker-hubs-pages-tell-flag-their-tags-the-rest-come-from-the-tags-list-without-flags)
+and [Q-OCI-355](spec/formats/oci.md#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica).
+An addition: `ContractVersion` stays where it stands.
+
+**Context.** The lookup of an image read its whole tags list at every call and every page of the tab. On ghcr.io's
+`sigstore/cosign/cosign` that took more requests than the budget, so every try answered `429` and the next try started at the first page.
+
+**Decision.**
+
+- `discover` gains `Gathered`, `GatherStep`, the optional `Gathering` of the lent upstream and `Keeper.Gather`; `discover.Gather` runs the
+  step from the first page where the upstream keeps nothing.
+- The engine's keeper keeps a list's whole form for `cache_ttl`, and the part of a read that stopped beside it, both within the kept
+  documents' bound; a stopped refresh answers the last whole form.
+- `discover.PackageInfo` gains `Partial`: a page of it is never cached, `Engine.Versions` answers `429` for it, and the API answers it as
+  `partial` of `UpstreamPackage`.
+- OCI's `Package` reads through it: Docker Hub's API up to five pages and its tags list at `n=10000` for the rest, Quay's API whole, every
+  other upstream's tags list; a read stopped by the budget, a rate limit or the call's time answers its part.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the additions. The mirror's plan asks Docker Hub's tags list for
+10,000 a page too. The tab shows the part with a spinner and asks again every 3 s until the list is whole (Q-UI-2392).
+
+**Alternatives considered.** Counting a lookup's pages as one unit of the budget: the budget bounds what reaches the upstream. A cap of
+pages per lookup without keeping: the part would never grow.
+
+**Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-008, Q-CUR-180, Q-CUR-299;
+[spec/formats/oci.md](spec/formats/oci.md) R-OCI-038, Q-OCI-354, Q-OCI-355; [spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2392.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17651,10 +17682,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-167 questions on [spec/remote-curation.md](spec/remote-curation.md).
+168 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 167 questions</summary>
+<summary>Q-CUR: 168 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17746,7 +17777,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-174](spec/remote-curation.md#q-cur-174--a-limits-failure-keeps-the-upstreams-answer-and-the-headers-of-the-limit-and-no-other) | A limit's failure keeps the upstream's answer and the headers of the limit, and no other | Decided by the development agent | (a) The address, status and excerpt as every failure's, and a member `headers` with a fixed list: `Retry-After`, `RateLimit`, `RateLimit-Policy`, `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, each at most 200 bytes | — |
 | [Q-CUR-175](spec/remote-curation.md#q-cur-175--the-list-answers-the-limit-beside-its-counts-for-every-reader) | The list answers the limit beside its counts, for every reader | Decided by the development agent | (a), to every reader of the queue, as the rows' failures: the upstream's name, the times and its answer, no credential. | — |
 | [Q-CUR-176](spec/remote-curation.md#q-cur-176--the-top-bars-panel-lists-the-queues-a-limit-holds-from-the-limits-rows) | The top bar's panel lists the queues a limit holds, from the limits' rows | Decided by the development agent | (a), at most 100 queues, the longest held first. | — |
-| [Q-CUR-180](spec/remote-curation.md#q-cur-180--docker-hubs-and-quays-tags-are-listed-in-the-tag-order) | Docker Hub's and Quay's tags are listed in the tag order | Decided by the development agent | (a) Read Docker Hub's and Quay's tags whole up to five pages of 100 and sort them: versions by the tag order, the other tags newest first by the upstream's time; an image with more tags is listed from the distribution tags list in the tag order, without the API's facts | — |
+| [Q-CUR-180](spec/remote-curation.md#q-cur-180--docker-hubs-and-quays-tags-are-listed-in-the-tag-order) | Docker Hub's and Quay's tags are listed in the tag order | Decided by the development agent | (a) Read Docker Hub's and Quay's tags whole up to five pages of 100 and sort them: versions by the tag order, the other tags newest first by the upstream's time; an image with more tags is listed from the distribution tags list in the tag order, without the API's facts | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-CUR-181](spec/remote-curation.md#q-cur-181--a-bulks-rows-are-listed-in-the-order-they-run) | A bulk's rows are listed in the order they run | Decided by the development agent | (a) Newest first by creation, then by id ascending: rows queued together in the order they run | — |
 | [Q-CUR-182](spec/remote-curation.md#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag) | The version filter of the catalogue finds a version by the name of its tag | Decided by the development agent | (a) The server's filter matches the version or the name of a tag that points at it: npm pages its versions with `discover.PageTaggedVersions`, which takes the package's tags beside the versions; every other format keeps `PageVersions` | — |
 | [Q-CUR-190](spec/remote-curation.md#q-cur-190--a-packages-bulk-takes-a-range-of-versions-by-two-bounds-in-the-formats-own-order) | A package's bulk takes a range of versions by two bounds in the format's own order | Decided by the development agent | (a) `fromVersion` (always included), `toVersion` with `toInclusive` (default true), each optional, compared by the format's view adapter through `queue.Order`; only for the level `package` | — |
@@ -17825,6 +17856,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-296](spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed) | A Helm remote that stores no index reads the upstream's index once and keeps it parsed | Decided by the development agent on 2026-12-19 | (b) The catalogue keeps an upstream's document parsed per replica, revalidated with its `ETag` and `Last-Modified` after the period, shared by the lookup and the search, storing nothing | [ADR-754](#adr-754--the-catalogues-upstream-keeps-a-document-a-format-parses-for-every-call) |
 | [Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) | A first lookup on a remote whose indexes Quader reads reads the index it needs | Decided by the development agent on 2026-12-19 | (c) The lookup names the level (`index`). A lookup the person asks with the tab's field starts **Read the index** of that level at once; one opened from an address offers it as a button; the screen follows the row in place and asks the lookup again when it is done | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-CUR-298](spec/remote-curation.md#q-cur-298--a-first-read-takes-the-level-the-remote-names-first) | A first read takes the level the remote names first | Decided by the development agent on 2026-12-19 | (a), per format: | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
+| [Q-CUR-299](spec/remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped) | A list the budget stops is answered in part and read on where it stopped | Decided by the development agent on 2026-12-19 | (c). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 
 </details>
 
@@ -19359,10 +19391,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-181 questions on [spec/formats/oci.md](spec/formats/oci.md).
+183 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 181 questions</summary>
+<summary>Q-OCI: 183 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19547,6 +19579,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page) | A chart stored before its text was kept is read by the task describe, not by its page | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 | [Q-OCI-352](spec/formats/oci.md#q-oci-352--a-remote-that-passes-artifacts-through-keeps-a-tags-manifest-and-passes-the-rest) | A remote that passes artifacts through keeps a tag's manifest and passes the rest | Decided by the development agent on 2026-12-16 | (a). | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 | [Q-OCI-353](spec/formats/oci.md#q-oci-353--a-tag-named-by-a-digest-is-no-version-of-the-upstream-catalogue-and-shows-as-a-flag-of-the-version-it-belongs-to) | A tag named by a digest is no version of the upstream catalogue and shows as a flag of the version it belongs to | Decided by the development agent on 2026-12-19 | (a). | — |
+| [Q-OCI-354](spec/formats/oci.md#q-oci-354--the-attachments-docker-hubs-pages-tell-flag-their-tags-the-rest-come-from-the-tags-list-without-flags) | The attachments Docker Hub's pages tell flag their tags; the rest come from the tags list without flags | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
+| [Q-OCI-355](spec/formats/oci.md#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica) | An image's tags are read whole in the largest pages the upstream gives and kept per replica | Decided by the development agent on 2026-12-19 | (a), (b) and (c) where a read stops. | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 
 </details>
 
@@ -21107,10 +21141,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1165 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1166 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1165 questions</summary>
+<summary>Q-UI: 1166 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22279,6 +22313,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2389](spec/api-and-ui.md#q-ui-2389--a-name-no-index-lists-says-what-quader-read-and-how-an-index-is-read) | A name no index lists says what Quader read and how an index is read | Decided by the development agent on 2026-12-18 | (a) Two sentences in the place of the not-found one: what was read (none yet, or none that lists the name), then how an index is read, naming **Read the index** on a Debian remote, which has it beside each suite once **Close** shows the suites again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-UI-2390](spec/api-and-ui.md#q-ui-2390--the-version-a-looked-up-text-names-stands-in-the-filters-field) | The version a looked-up text names stands in the filter's field | Decided by the development agent on 2026-12-18 | (a) The version stands in the field **Filter versions** as if typed, and the address names the stored name; the answer is not asked for again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-UI-2391](spec/api-and-ui.md#q-ui-2391--a-first-lookup-loads-the-index-it-reads-in-place-and-answers-when-it-is-in) | A first lookup loads the index it reads in place and answers when it is in | Decided by the development agent on 2026-12-19 | (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389; a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
+| [Q-UI-2392](spec/api-and-ui.md#q-ui-2392--a-list-read-in-part-says-what-is-read-so-far-and-is-read-on-in-place) | A list read in part says what is read so far and is read on in place | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 
 </details>
 

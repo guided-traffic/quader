@@ -572,47 +572,35 @@ func gitlabProject(ctx context.Context, u discover.Upstream, project string, rq 
 
 // Package implements [discover.Catalogue]: an image's tags, which are its versions (Q-CUR-10), newest first by the format's order
 // (R-OCI-031, Q-CUR-180): the versions by the tag order (tagorder), then the tags that are no version, newest first by the upstream's
-// time where it tells one, else by their bytes. Docker Hub's and Quay's APIs tell each tag's time, digest and size but answer in their own
-// order, so up to [wholeTagPages] of their pages are read and sorted here; an image with more tags than those pages hold, and every other
-// upstream, answers the tags list of the distribution API, which tells nothing beyond the tags. A tag named by a digest (the referrers
-// tag, cosign's .sig, .att, .sbom, a publisher's .metadata) is no version and is left out everywhere, its flag on the version whose
-// digest it names where the API tells the digests (signatures.md R-SIG-024, Q-OCI-268, Q-OCI-353).
+// time where it tells one, else by their bytes. The tags are read whole (catalogue_tags.go) and gathered through the catalogue's keeper,
+// so a page of them costs no request once they are read (Q-OCI-355); a read the budget, the upstream's rate limit or the call's time
+// stopped answers the part it read, marked Partial, and the next call reads on (Q-CUR-299). A tag named by a digest (the referrers tag,
+// cosign's .sig, .att, .sbom, a publisher's .metadata) is no version and is left out everywhere, its flag on the version whose digest it
+// names where Docker Hub's or Quay's API told the digests (signatures.md R-SIG-024, Q-OCI-268, Q-OCI-353, Q-OCI-354).
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	name, err := lookupImage(u.Base(), name)
 	if err != nil {
 		return discover.PackageInfo{}, err
 	}
-	var all []discover.VersionFacts
-	var platforms map[string][]string
-	whole, found := false, false
-	switch presetOf(u.Base()) {
-	case presetDockerHub:
+	if presetOf(u.Base()) == presetDockerHub {
 		name = hubName(name)
-		all, platforms, whole, found, err = hubTags(ctx, u, name)
-	case presetQuay:
-		all, whole, found, err = quayTags(ctx, u, name)
 	}
-	if err != nil || (whole && !found) {
+	g, err := discover.Gather(ctx, u, tagsGatherKey(name), a.gatherTags(u, name))
+	r, read := g.V.(*tagsRead)
+	switch {
+	case err != nil && (!read || !readStopped(err)):
 		return discover.PackageInfo{}, err
+	case !g.Found || !read:
+		return discover.PackageInfo{}, nil
 	}
-	if !whole {
-		tags, found, err := a.readTags(ctx, u, name)
-		if err != nil || !found {
-			return discover.PackageInfo{}, err
-		}
-		all = make([]discover.VersionFacts, 0, len(tags))
-		for _, t := range tags {
-			all = append(all, discover.VersionFacts{Version: t})
-		}
-	}
-	all = withoutDigestTags(slices.DeleteFunc(all, func(f discover.VersionFacts) bool { return !ValidTag(f.Version) }), platforms)
+	all := withoutDigestTags(slices.DeleteFunc(r.versions(), func(f discover.VersionFacts) bool { return !ValidTag(f.Version) }), r.platforms)
 	for i := range all {
 		if tagorder.Prerelease(all[i].Version) {
 			all[i].Flags = append(all[i].Flags, "prerelease")
 		}
 	}
 	slices.SortStableFunc(all, newestTagFirst)
-	info := discover.PackageInfo{Found: true, Name: name}
+	info := discover.PackageInfo{Found: true, Name: name, Partial: !g.Whole}
 	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(all, rq)
 	return info, nil
 }
@@ -635,95 +623,6 @@ func newestTagFirst(x, y discover.VersionFacts) int {
 		return c
 	}
 	return strings.Compare(y.Version, x.Version)
-}
-
-// wholeTagPages bounds the pages of Docker Hub's or Quay's tags API one answer reads to sort an image's tags (Q-CUR-180): at their page
-// size of 100, 500 tags; an image with more is listed from the distribution API's tags list.
-const wholeTagPages = 5
-
-// hubTags reads an image's tags from Docker Hub's API, at most wholeTagPages pages of 100; whole is false when the image has more.
-// platforms maps the digest of each platform's manifest, without its algorithm, to the tags of its index, which an attachment of a
-// platform's manifest belongs to (Q-OCI-353).
-func hubTags(ctx context.Context, u discover.Upstream, name string) (all []discover.VersionFacts, platforms map[string][]string, whole, found bool, err error) {
-	ns, image, _ := strings.Cut(name, "/")
-	platforms = map[string][]string{}
-	for page := 1; page <= wholeTagPages; page++ {
-		target := &url.URL{Scheme: "https", Host: hubAPI, Path: "/v2/namespaces/" + ns + "/repositories/" + image + "/tags", RawQuery: url.Values{
-			"page_size": {strconv.Itoa(hubPageMax)}, "page": {strconv.Itoa(page)},
-		}.Encode()}
-		var a struct {
-			Next    *string `json:"next"`
-			Results []struct {
-				Name        string `json:"name"`
-				FullSize    int64  `json:"full_size"`
-				LastUpdated string `json:"last_updated"`
-				Digest      string `json:"digest"`
-				Images      []struct {
-					Architecture string  `json:"architecture"`
-					OS           string  `json:"os"`
-					Variant      *string `json:"variant"`
-					Digest       string  `json:"digest"`
-				} `json:"images"`
-			} `json:"results"`
-		}
-		ok, _, err := getJSON(ctx, u, target, &a)
-		if err != nil || !ok {
-			return nil, nil, true, false, err
-		}
-		for _, r := range a.Results {
-			f := discover.VersionFacts{Version: r.Name, Published: parseTime(r.LastUpdated), Size: max(r.FullSize, 0), Digest: r.Digest}
-			for _, im := range r.Images {
-				if d, ok := strings.CutPrefix(im.Digest, "sha256:"); ok && d != strings.TrimPrefix(r.Digest, "sha256:") {
-					platforms[d] = append(platforms[d], r.Name)
-				}
-				p := im.OS + "/" + im.Architecture
-				if im.Variant != nil && *im.Variant != "" {
-					p += "/" + *im.Variant
-				}
-				if im.OS != "" && im.Architecture != "" {
-					f.Platforms = append(f.Platforms, p)
-				}
-			}
-			all = append(all, f)
-		}
-		if a.Next == nil || *a.Next == "" || len(a.Results) == 0 {
-			return all, platforms, true, true, nil
-		}
-	}
-	return nil, nil, false, true, nil
-}
-
-// quayTags reads an image's active tags from Quay's API, at most wholeTagPages pages of 100; whole is false when the image has more.
-func quayTags(ctx context.Context, u discover.Upstream, name string) (all []discover.VersionFacts, whole, found bool, err error) {
-	for page := 1; page <= wholeTagPages; page++ {
-		target := originURL(u.Base(), "/api/v1/repository/"+name+"/tag/", url.Values{
-			"limit": {strconv.Itoa(quayPageMax)}, "page": {strconv.Itoa(page)}, "onlyActiveTags": {"true"},
-		})
-		var a struct {
-			Tags []struct {
-				Name           string `json:"name"`
-				ManifestDigest string `json:"manifest_digest"`
-				LastModified   string `json:"last_modified"`
-				Size           int64  `json:"size"`
-			} `json:"tags"`
-			HasAdditional bool `json:"has_additional"`
-		}
-		ok, _, err := getJSON(ctx, u, target, &a)
-		if err != nil || !ok {
-			return nil, true, false, err
-		}
-		for _, t := range a.Tags {
-			f := discover.VersionFacts{Version: t.Name, Size: max(t.Size, 0), Digest: t.ManifestDigest}
-			if ts, err := time.Parse("Mon, 02 Jan 2006 15:04:05 -0700", t.LastModified); err == nil {
-				f.Published = ts.UTC()
-			}
-			all = append(all, f)
-		}
-		if !a.HasAdditional || len(a.Tags) == 0 {
-			return all, true, true, nil
-		}
-	}
-	return nil, false, true, nil
 }
 
 // parseTime reads an RFC 3339 time of an operator's API; the zero time for none.

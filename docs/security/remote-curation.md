@@ -93,7 +93,10 @@ who can make Quader download how much, and what is kept of content that no clien
 - A whole document a format reads for every call (a Helm remote's index while the remote stores none) is kept parsed per replica within
   another 32 MiB, a form above a quarter of it not kept, and read again after the period only conditionally (Q-CUR-296). The keeper is
   shared by the people who browse the repository, as the cache is; a call the search guard withholds is lent none, so a guarded lookup
-  never answers from it.
+  never answers from it. A list a format gathers page by page (an image's tags) is kept there too, the part of a read the budget stopped
+  included ([Q-CUR-299](../spec/remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped)):
+  whoever may look a package up fills it, every page paid from their budget and the repository's, and a part is never cached as a page
+  nor taken for the whole list by a bulk or an allow's check.
 - A catalogue call stores nothing in the repository's cache, its rows or the negative cache: browsing never populates, so the rule that a
   session cookie never fills a cache (R-AUTHZ-008) holds for it unchanged.
 - A failure's excerpt in the download queue is the first 512 bytes of the upstream's answer as printable text with known secret shapes
@@ -511,3 +514,14 @@ and bounded by the person's upstream budget and the queue's waiting rows; nothin
 it real: a remote whose keys do not verify its upstream, or whose index exceeds the bound, opened by several people. The way out is a
 failed read of the same level within its period answered as the `409` names a waiting one, so the view shows that failure instead of
 starting a row.
+
+### H-4272 · A list above a quarter of the catalogue's bytes is read from its first page at each call
+
+Component: the catalogue's gathered lists (R-CUR-008, [Q-CUR-299](../spec/remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped)).
+Subject: the upstream of an OCI remote and the budget of the person who looks an image up. Dormant by default, live in three cases. A
+part is kept only while it counts at most a quarter of `proxy.catalogue.cache_bytes` (8 MiB by default, about 90,000 tags of 75 to 91
+bytes, the shape of a cosign-signed image's tags; the tags list's own bound is 100,000): an image near that bound, any image that needs
+more than one call's budget with `cache_bytes: 0`, and one whose part another replica holds (a part is per replica, so calls that alternate
+between replicas progress at the pace of each). Then each call reads from the first page until the budget stops it, and the view, which
+asks again every 3 s while the answer is a part (Q-UI-2392), shows the same part and spends up to the person's 30 requests a minute while
+it is open. What makes it real: a registry with an image of tens of thousands of tags, or an installation that turns the cache off.

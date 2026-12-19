@@ -4119,7 +4119,7 @@
           "properties": {
             "cache_bytes": {
               "default": "32MiB",
-              "description": "Per replica: the parsed pages of the catalogue's answers (names and facts, never a document's bytes), and as much again for the whole documents a format keeps parsed, such as a Helm remote's index it does not store; 0 turns both off (R-CUR-008).",
+              "description": "Per replica: the parsed pages of the catalogue's answers (names and facts, never a document's bytes), and as much again for the whole documents and lists a format keeps parsed, such as a Helm remote's index it does not store or an image's tags; 0 turns both off (R-CUR-008).",
               "type": [
                 "string",
                 "integer"
@@ -4151,7 +4151,7 @@
             },
             "requests_per_minute": {
               "default": 120,
-              "description": "Upstream requests of the catalogue per repository and minute across replicas, on the cluster limiter; one more answers 429 catalogue_budget_exhausted (R-CUR-008).",
+              "description": "Upstream requests of the catalogue per repository and minute across replicas, on the cluster limiter; one more answers 429 catalogue_budget_exhausted, or the part of a list read so far, which the next call reads on (R-CUR-008).",
               "maximum": 100000,
               "minimum": 1,
               "type": "integer",

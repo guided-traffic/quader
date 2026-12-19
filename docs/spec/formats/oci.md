@@ -1632,7 +1632,8 @@ named (Q-OCI-16).
     method, the names the repository holds. For Docker Hub this is the only method; a one-component pattern `nginx` is the name
     `library/nginx` (R-OCI-025): the name stays `nginx` through the discovery, where the engine checks it against the patterns
     again, and the plan asks for `library/nginx` and stores below it (Q-OCI-183).
-- **The plan of a name.** The format reads the tags list through `discover.Upstream.Get` (pages of 1,000 by `last`, at most 100,000 tags;
+- **The plan of a name.** The format reads the tags list through `discover.Upstream.Get` (pages of 1,000 by `last`, on Docker Hub of
+  10,000 ([Q-OCI-355](#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica)), at most 100,000 tags;
   a name with more fails its plan with the reason `too_many_tags`; a name the upstream answers `404` for, or `401` with
   `insufficient_scope` after the handshake, has an empty plan), keeps the tags that match `oci.mirror.tags` and none of
   `oci.mirror.excludeTags`, and orders them: the tags a wildcard pattern matched first, newest first by the tag order of Q-OCI-17,
@@ -1853,10 +1854,10 @@ search field, a code the screen says in its language ([Q-CUR-166](../remote-cura
 
 | Upstream | Search | Levels | Versions (tags) and sizes |
 |---|---|---|---|
-| A registry without a preset | `none` (hint `ociRegistry`) | the root lists the names of `GET /v2/_catalog` (the mirror's listing, `mirror_listing.go`) where the registry answers it, else none | `tags/list`, lexical, `n=100` a page; no size, time or digest per tag; a tag's digest by a `HEAD` of its manifest when its row is opened (a `HEAD` is no pull on Docker Hub) — sizes `unknown` |
-| Docker Hub (`docker-hub`; catalogue host `hub.docker.com`, no credential) | `upstream`: `GET /v2/search/repositories/?query=&page_size=50` on the Hub API, which its operator does not document: used with the fallback of R-CUR-008; hint `dockerHub`, `dockerHubUnavailable` while the fallback has the search off | `namespace` → images: `GET /v2/namespaces/{namespace}/repositories` (documented); the namespaces themselves are not listable; official images are the namespace `library`; a namespace that lists nothing is unknown when `HEAD /v2/users/{namespace}` answers 404, and a name with a character outside `[a-z0-9_]` is not asked for, with the name without it suggested when Docker Hub has it (Q-CUR-165) | `GET /v2/namespaces/{namespace}/repositories/{image}/tags` (documented path; `full_size`, `last_updated`, `digest`, per architecture `size`, observed) — sizes `known` |
-| Quay (`quay`, same host) | `upstream`: `GET /api/v1/find/repositories?query=` (10 a page); hint `quay` | `namespace` → images: `GET /api/v1/repository?public=true&namespace=`; a namespace that lists nothing is unknown when `/api/v1/organization/{namespace}` and `/api/v1/users/{namespace}` answer 404 (Q-CUR-165) | `GET /api/v1/repository/{namespace}/{image}/tag/` (100 a page, `manifest_digest`, `last_modified`; no size for an index) — sizes `perVersion` |
-| GitHub (`ghcr`) | `none` (hint `ghcr`) | none: its listing needs a GitHub token with `read:packages`, which a registry credential is not | `tags/list` — sizes `unknown` |
+| A registry without a preset | `none` (hint `ociRegistry`) | the root lists the names of `GET /v2/_catalog` (the mirror's listing, `mirror_listing.go`) where the registry answers it, else none | `tags/list`, `n=1000` a page; no size, time or digest per tag; a tag's digest by a `HEAD` of its manifest when its row is opened (a `HEAD` is no pull on Docker Hub) — sizes `unknown` |
+| Docker Hub (`docker-hub`; catalogue host `hub.docker.com`, no credential) | `upstream`: `GET /v2/search/repositories/?query=&page_size=50` on the Hub API, which its operator does not document: used with the fallback of R-CUR-008; hint `dockerHub`, `dockerHubUnavailable` while the fallback has the search off | `namespace` → images: `GET /v2/namespaces/{namespace}/repositories` (documented); the namespaces themselves are not listable; official images are the namespace `library`; a namespace that lists nothing is unknown when `HEAD /v2/users/{namespace}` answers 404, and a name with a character outside `[a-z0-9_]` is not asked for, with the name without it suggested when Docker Hub has it (Q-CUR-165) | `GET /v2/namespaces/{namespace}/repositories/{image}/tags` (documented path; `full_size`, `last_updated`, `digest`, per architecture `size`, observed), the newest five pages of 100; the rest from `tags/list?n=10000` (Q-OCI-354) — sizes `known` |
+| Quay (`quay`, same host) | `upstream`: `GET /api/v1/find/repositories?query=` (10 a page); hint `quay` | `namespace` → images: `GET /api/v1/repository?public=true&namespace=`; a namespace that lists nothing is unknown when `/api/v1/organization/{namespace}` and `/api/v1/users/{namespace}` answer 404 (Q-CUR-165) | `GET /api/v1/repository/{namespace}/{image}/tag/` (100 a page, `manifest_digest`, `last_modified`; no size for an index), read whole: its `tags/list` gives 100 a page too (Q-OCI-355) — sizes `perVersion` |
+| GitHub (`ghcr`) | `none` (hint `ghcr`) | none: its listing needs a GitHub token with `read:packages`, which a registry credential is not | `tags/list`, 1,000 a page whatever `n` asks, in no order (Q-OCI-355) — sizes `unknown` |
 | GitLab (`gitlab`; catalogue host `gitlab.com`, no credential) | `none` (hint `gitlab`) | `project` → images: `GET /api/v4/projects/{url-encoded path}/registry/repositories` for a public project; a group's listing needs a token and is not offered; its `404 Project Not Found` is an unknown project (Q-CUR-165) | `tags/list`; a tag's `total_size` from the project API when its row is opened — sizes `perVersion` |
 
 - **The lookup** ([R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)) takes an image's name and a pull reference: the registry's
@@ -1869,11 +1870,14 @@ search field, a code the screen says in its language ([Q-CUR-166](../remote-cura
 - **The order of the tags** is the format's on every upstream ([remote-curation.md](../remote-curation.md)
   [Q-CUR-180](../remote-curation.md#q-cur-180--docker-hubs-and-quays-tags-are-listed-in-the-tag-order)): versions by the tag order, newest
   first, then the tags that are no version, newest first by the upstream's time (`last_updated`, `last_modified`) and else by their bytes.
-  Docker Hub's and Quay's tags are read whole up to five pages of 100 and sorted; an image with more is listed from `tags/list` in the tag
-  order, without the API's facts. A tag named by a digest (`sha256-<64 hex>` with `.sig`, `.att`, `.sbom`, any other suffix or none)
+  An image's tags are read whole as the table says and kept per replica, so the next page of the tab and a retry cost no request
+  ([Q-OCI-355](#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica)); a read the budget stops
+  answers the part it read and the next call reads on ([Q-CUR-299](../remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped)).
+  A tag named by a digest (`sha256-<64 hex>` with `.sig`, `.att`, `.sbom`, any other suffix or none)
   is offered by no upstream and counted in no total (Q-OCI-268, [Q-OCI-353](#q-oci-353--a-tag-named-by-a-digest-is-no-version-of-the-upstream-catalogue-and-shows-as-a-flag-of-the-version-it-belongs-to));
   where Docker Hub's or Quay's API tells the digests, the version whose digest (on Docker Hub also a platform's) it names shows **Signature**,
-  **Attestation**, **SBOM** or **Attachment**.
+  **Attestation**, **SBOM** or **Attachment**; on an image with more tags than Docker Hub's five pages, the tags of those pages
+  ([Q-OCI-354](#q-oci-354--the-attachments-docker-hubs-pages-tell-flag-their-tags-the-rest-come-from-the-tags-list-without-flags)).
 - **The version is the tag** (Q-CUR-10); its canon is the tag as given. A manifest by digest is delivered when the image is delivered with
   no version rule of it and no range of versions of its allow ([remote-curation.md](../remote-curation.md) R-CUR-026, Q-CUR-230), or when a delivered tag's stored
   document names the digest, directly or through a stored index (`oci_references`); otherwise it answers the refusal with the reason an
@@ -1901,7 +1905,10 @@ Acceptance criteria:
 
 - Unit (kit checks 22 and 23, milliseconds): each preset's capabilities from its declaration; the tags list without a refused tag; a
   manifest by the digest of a refused tag answers the refusal while a delivered tag's digest is served.
-- Unit (`internal/formats/oci`, milliseconds): the Hub search's fallback when the canned answer is a `404` or does not parse.
+- Unit (`internal/formats/oci`, milliseconds): the Hub search's fallback when the canned answer is a `404` or does not parse; an image's
+  tags read once and paged from what was read, a read the budget stops answered in part and read on, Docker Hub's flags beside the
+  tags list's rest (`TestR_OCI_038_AnImagesTagsAreReadOnceAndPagedFromWhatWasRead`,
+  `TestR_CUR_008_AReadTheBudgetStopsAnswersWhatItReadAndReadsOn`, `TestR_OCI_038_DockerHubsPagesFlagTheirTagsAndTheTagsListAddsTheRest`).
 - Integration (area `ociremote`, `TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollowsItsSubject`, about 1 s): the allowed tag's
   manifest by its digest is served, and the referrers tag of that manifest is asked upstream while that of a manifest no allowed tag names
   is refused.
@@ -6474,6 +6481,54 @@ flowchart LR
 **Choice:** (a). **Applied:** R-OCI-038, the `flags` of `UpstreamVersion` in [openapi.yaml](../../../api/openapi.yaml). Tested by
 `TestR_OCI_038_ATagNamedByADigestIsAFlagOfItsTagNotAVersion` (unit, milliseconds, a cut Docker Hub answer of 2.7 KB) and the spec of the tab
 (`R-CUR-007 an image's tag carries what the upstream attaches to it as words`).
+
+### Q-OCI-354 · The attachments Docker Hub's pages tell flag their tags; the rest come from the tags list without flags
+
+Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
+owner objects. **Built:** `hubTagsPage`, `tagsRead.versions` of [catalogue_tags.go](../../../internal/formats/oci/catalogue_tags.go).
+
+Context: an image with more than 500 tags left Docker Hub's API after five pages and was listed from the tags list alone, which tells no
+digest: Bitnami's and Chainguard's images, which carry the most attachments (642 and 751 tags, most of them `sha256-…`, measured on
+2026-12-19), showed none of the flags of Q-OCI-353.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Keep the rows of the five pages read, with their facts, and add the tags only the tags list names, without facts (chosen)** | The 500 newest tags keep their time, size, platforms and flags; the API answers newest first, so the attachments of the images a person pulls are among them; one request more for the rest (`n=10000`) | An older tag beyond the pages shows no flag, time or size |
+| (b) Read Docker Hub's API whole | Every tag with its facts | nginx's 1,465 tags take 15 requests instead of 6 at every period, within a budget of 30 a person |
+| (c) As before: the tags list alone above 500 tags | One source | The flags never show on the images that have them |
+
+**Choice:** (a). **Applied:** R-OCI-038. Tested by `TestR_OCI_038_DockerHubsPagesFlagTheirTagsAndTheTagsListAddsTheRest` (unit,
+milliseconds, the recorded bitnami/redis answer of 2.7 KB with four pages of one row and a tags list).
+
+### Q-OCI-355 · An image's tags are read whole in the largest pages the upstream gives and kept per replica
+
+Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
+owner objects. **Built:** `Package` of [catalogue.go](../../../internal/formats/oci/catalogue.go), `gatherTags`, `readTagsOn`,
+`tagsPageOf` of [catalogue_tags.go](../../../internal/formats/oci/catalogue_tags.go), the keeper's lists of
+[remote-curation.md](../remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped).
+
+Context: the owner, 2026-12-18: "Jedes mal wenn ich auf irgendeinen remote gehe und ihn das erste mal ausprobieren möchte, sagt er mir,
+er kann nicht finden wonach ich suche." On 2026-12-19 every lookup of ghcr.io's `sigstore/cosign/cosign` answered
+`429 catalogue_budget_exhausted`, and a retry of Quay's `coreos/etcd` read every page again: each call, and each page of the tab, read
+the whole tags list anew. One request each, with the anonymous token, on 2026-12-19:
+
+| Upstream | Asked | Answered |
+|---|---|---|
+| ghcr.io, `sigstore/cosign/cosign` | `tags/list?n=1000` and `?n=10000` | 1,000 tags each (67 KB, 0.22 s) and a `Link` to the next page; the first page holds `v1.6.0`, 315 commit tags and 684 `sha256-…` tags: ghcr.io lists in no order |
+| Quay, `coreos/etcd` | `tags/list?n=1000` | 100 tags (1.1 KB, 0.51 s) and a `Link` with `n=100` |
+| Docker Hub, `library/nginx` | `tags/list?n=10000` | all 1,465 tags in one page, no `Link` |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ask each upstream for the largest page it gives | Docker Hub's list in one request | ghcr.io and Quay give no more than they gave; a retry still reads everything |
+| (b) Keep an image's read tags per replica, bounded, read again after the period, and resume a stopped read | The next page and a retry cost nothing; a big image is read across calls instead of never | A replica keeps up to a quarter of `cache_bytes` per image |
+| (c) Cap the pages one lookup reads and say "N of more tags read" | Always an answer | Shows a part where the whole could be read |
+| **(a), (b), and (c) only where a read stops (chosen)** | Each upstream read where it tells most per request (Docker Hub's tags list at `n=10000`, Quay's API whole, since its tags list gives 100 a page too); what is read is kept, a stopped read goes on where it stopped, and only a read the budget stops answers its part, marked | One more mechanism in the keeper |
+
+**Choice:** (a), (b) and (c) where a read stops. Docker Hub's tags list is asked for 10,000 tags a page, the mirror's plan of a name
+included; every other upstream for 1,000. **Applied:** R-OCI-038 and "Mirror discovery". Tested by
+`TestR_OCI_038_AnImagesTagsAreReadOnceAndPagedFromWhatWasRead` and `TestR_CUR_008_AReadTheBudgetStopsAnswersWhatItReadAndReadsOn` (unit,
+milliseconds, ghcr.io's recorded first page cut to eleven tags, 1 KB).
 
 ## What this does not cover
 

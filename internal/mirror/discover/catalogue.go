@@ -427,6 +427,9 @@ type PackageInfo struct {
 	Total    int
 	Cursor   Cursor
 	Done     bool
+	// Partial says that Versions and Total are those of the part of the upstream's list read so far (Q-CUR-299): the catalogue's budget,
+	// the upstream's rate limit or the call's time stopped the read, the part is kept, and the next call reads on from where it stopped.
+	Partial bool
 	// About is what the answers the lookup read tell of the newest version besides the versions (R-CUR-028); the zero value tells
 	// nothing.
 	About About

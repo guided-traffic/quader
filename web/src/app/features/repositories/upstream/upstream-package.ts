@@ -384,7 +384,8 @@ export class UpstreamPackageView {
       reload: async () => {
         await Promise.all([this.refresh(), this.followFirstRead()]);
       },
-      every: () => (this.downloading() || this.firstReading() || this.actions.unsettled() > 0 ? LIVE_FAST_MS : LIVE_IDLE_MS),
+      every: () =>
+        this.downloading() || this.firstReading() || this.readingOn() || this.actions.unsettled() > 0 ? LIVE_FAST_MS : LIVE_IDLE_MS,
     });
   }
 
@@ -500,12 +501,28 @@ export class UpstreamPackageView {
     this.filterTimer = setTimeout(() => this.appliedFilter.set(value.trim()), FILTER_DEBOUNCE_MS);
   }
 
+  /**
+   * The answer is the part of the upstream's list a stopped read gathered (Q-CUR-299, Q-UI-2392): the budget let one call read so much
+   * of an image with thousands of tags. The view asks again every few seconds (R-UI-213), each answer reads on, and the list grows in
+   * place until it is whole.
+   */
+  protected readonly readingOn = computed(() => this.pkg()?.partial === true);
+
   /** "Showing 100 of 3,893", where the upstream tells the total and more are left. */
   protected readonly showing = computed(() => {
     const p = this.pkg();
     const n = this.versions().length;
-    if (!p || p.total === null || p.total <= n) return null;
+    if (!p || p.partial || p.total === null || p.total <= n) return null;
     return $localize`:@@upstream.versions.showing:Showing ${groupedCount(n)}:shown: of ${groupedCount(p.total)}:total:`;
+  });
+
+  /** "Showing 100 of 2,316 read so far", with the spinner, while the upstream's list is read on (Q-UI-2392). */
+  protected readonly readingOnText = computed(() => {
+    const p = this.pkg();
+    if (!p?.partial) return null;
+    const read = groupedCount(p.total ?? this.versions().length);
+    const shown = groupedCount(Math.min(this.versions().length, p.total ?? this.versions().length));
+    return $localize`:@@upstream.versions.reading-on:Showing ${shown}:shown: of ${read}:read: read so far; the upstream lists more versions, which are read on.`;
   });
 
   protected versionLink(version: string): string[] {

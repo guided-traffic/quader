@@ -42,6 +42,10 @@ type Keeper interface {
 	// through read, with the kept form's validators, and keeps what parse makes of a 200. found is false for a document the upstream does
 	// not have. One read at a time per key: a call that finds one running waits for it.
 	Keep(ctx context.Context, key string, read KeepRead, parse KeepParse) (v any, found bool, err error)
+	// Gather answers the form of the list of key while it is whole and was gathered within the catalogue's period; else it runs step from
+	// the form a stopped read kept (nil for none, or after a whole form's period) and keeps what step answers, also beside step's error.
+	// One step at a time per key: a call that finds one running waits for it.
+	Gather(ctx context.Context, key string, step GatherStep) (Gathered, error)
 }
 
 // Keeping is implemented by the [Upstream] the catalogue lends: the upstream's document at path, which the repository does not store,
@@ -65,4 +69,43 @@ func Kept(ctx context.Context, u Upstream, path, variant string, parse KeepParse
 		return nil, false, err
 	}
 	return v, true, nil
+}
+
+// A list the catalogue gathers (R-CUR-008, Q-CUR-299): an upstream's list read in many pages (an image's tags), which the repository
+// does not store and a lookup needs whole to order. The keeper keeps what was read per replica, as a document's parsed form, so that the
+// next page of the tab and a retry cost no request; a read the catalogue's budget, the upstream's rate limit or the call's time stopped is
+// kept too, and the next call reads on from where it stopped instead of from the first page:
+//
+//	Gather(key) ─▶ whole, gathered within the period ─▶ the kept form, no request
+//	            ─▶ part of it kept ─▶ step(the part) ─▶ reads on from where it stopped
+//	            ─▶ none kept, or whole and older ─▶ step(nil) ─▶ reads from the first page
+//
+// A step keeps what it read even when a request of it fails: the form it answers with the error is kept and answered too.
+
+// Gathered is what a [GatherStep] read of a list.
+type Gathered struct {
+	// V is the format's form of what is read so far; nil for nothing.
+	V any
+	// Size is V's size in bytes, which the keeper's bound counts.
+	Size int64
+	// Whole says that V holds the whole list; Found is false for a list the upstream does not have.
+	Whole, Found bool
+}
+
+// GatherStep reads a list on from the form a read that stopped kept of it (nil: from the first page). It answers what it holds then, also
+// beside the error that stopped it. A step never changes the form it was given: the keeper may have lent it to another call.
+type GatherStep func(ctx context.Context, from any) (Gathered, error)
+
+// Gathering is implemented by the [Upstream] the catalogue lends: the list of key, gathered through the catalogue's keeper (Q-CUR-299).
+type Gathering interface {
+	Gathered(ctx context.Context, key string, step GatherStep) (Gathered, error)
+}
+
+// Gather is the list of key through u's [Gathering]; an upstream that does not keep (a test's, a call the search guard withholds) runs
+// step from the first page at every call.
+func Gather(ctx context.Context, u Upstream, key string, step GatherStep) (Gathered, error) {
+	if g, ok := u.(Gathering); ok {
+		return g.Gathered(ctx, key, step)
+	}
+	return step(ctx, nil)
 }

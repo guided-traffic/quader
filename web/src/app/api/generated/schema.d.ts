@@ -29856,6 +29856,13 @@ export interface components {
             total: number | null;
             nextCursor: string | null;
             done: boolean;
+            /**
+             * @description Whether `versions` and `total` are those of the part of the upstream's list read so far (remote-curation.md Q-CUR-299): an image
+             *     with more tags than the catalogue's budget, the upstream's rate limit or the call's time let one call read. The part is kept
+             *     and the next call reads on from where the read stopped, so the screen asks again until it is `false`. A page of the part is
+             *     never cached.
+             */
+            partial: boolean;
             about?: components["schemas"]["UpstreamAbout"];
             /**
              * @description Whether the screen asks `upstream/readme` for the package (R-CUR-028): the format's upstream serves a README (npm, NuGet,
@@ -56219,6 +56226,7 @@ export interface operations {
                      *       "total": 2,
                      *       "nextCursor": null,
                      *       "done": true,
+                     *       "partial": false,
                      *       "about": {
                      *         "version": "1.3.0",
                      *         "license": "WTFPL",

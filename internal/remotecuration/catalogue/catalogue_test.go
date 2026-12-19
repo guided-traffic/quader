@@ -106,8 +106,12 @@ func (fakeCatalogue) Package(ctx context.Context, u discover.Upstream, name stri
 	if _, _, err := u.Document(ctx, name, ""); err != nil {
 		return discover.PackageInfo{}, err
 	}
-	if name == "absent" {
+	switch name {
+	case "absent":
 		return discover.PackageInfo{}, nil
+	case "partial":
+		// The part of a list a stopped read gathered (Q-CUR-299).
+		return discover.PackageInfo{Found: true, Name: name, Versions: []discover.VersionFacts{{Version: "1.0.0"}}, Total: 1, Done: true, Partial: true}, nil
 	}
 	if name == "library/nginx" {
 		// Docker Hub's tag list names an index's attestation manifests among the images' platforms.
@@ -492,4 +496,29 @@ func TestR_CUR_007_APageWithAnUnreadLevelIsNotKept(t *testing.T) {
 			t.Fatalf("%+v %v", p, err)
 		}
 	})
+}
+
+// TestR_CUR_008_APartOfAListIsNeverCachedAndStandsForNoWholeList: a lookup answered from the part of a list a stopped read gathered is
+// not kept in the page cache, so the next call reads on, and a call that needs the list whole (a bulk's count, the check of an allow)
+// answers 429 catalogue_budget_exhausted with a Retry-After instead of the part (Q-CUR-299). A fake format in process; microseconds, no
+// data.
+func TestR_CUR_008_APartOfAListIsNeverCachedAndStandsForNoWholeList(t *testing.T) {
+	ctx := context.Background()
+	l := &fakeLender{}
+	e := newEngine(t, &fakeCatalogue{}, l, defaults(), time.Now)
+	tgt := Target{RepoID: 7, Repo: "it/oci-remote", Format: "oci", Upstream: "https://registry.example/"}
+	for range 2 {
+		if p, err := e.Package(ctx, tgt, "partial", discover.VersionsRequest{}); err != nil || !p.Partial || p.Total != 1 {
+			t.Fatalf("the lookup: %+v %v, want the part", p, err)
+		}
+	}
+	if len(l.lent) != 2 {
+		t.Errorf("two lookups were lent %d upstreams, want two: a part is never cached", len(l.lent))
+	}
+	_, err := e.Versions(ctx, Target{RepoID: 7, Repo: "it/oci-remote", Format: "oci", Upstream: "https://registry.example/", Explicit: true},
+		"partial", discover.VersionsRequest{Limit: 1})
+	ee, ok := errs.As(err)
+	if !ok || ee.Code != errs.CodeCatalogueBudgetExhausted || ee.RetryAfter <= 0 {
+		t.Errorf("the versions of a part: %v, want 429 catalogue_budget_exhausted with a Retry-After", err)
+	}
 }
