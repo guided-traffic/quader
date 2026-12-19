@@ -578,7 +578,7 @@ func writeEmptyCommit(ctx context.Context, rq *formats.Request, st Store, id str
 // localBranch resolves a branch of an existing local model to its head (R-HF-024, R-HF-025): an unknown model is 404 RepoNotFound, a
 // revision that is no branch of it 404 RevisionNotFound, and with commit (the commit route) a tag or a commit 400.
 func localBranch(ctx context.Context, st Store, repoID int64, id, rev string, commit bool) (rows.LocalCommit, error) {
-	exists, err := st.LocalModelExists(ctx, repoID, id)
+	exists, err := st.LocalPackageExists(ctx, repoID, id)
 	switch {
 	case err != nil:
 		return rows.LocalCommit{}, err

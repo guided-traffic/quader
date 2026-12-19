@@ -48,7 +48,7 @@ govirtual 9
 helmlocal 16
 helmremote 9
 helmvirtual 8
-huggingfacelocal 21
+huggingfacelocal 24 # 21 from that run and 3.1 s of the dataset test added since (one local run), until weights.sh next reads CI
 huggingfaceremote 37
 huggingfacevirtual 7
 idapi 1

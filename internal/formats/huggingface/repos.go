@@ -11,12 +11,13 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// create_repo and delete_repo of a local repository (R-HF-022). A model is created with a first commit on main that holds no file
-// (Q-HF-73), so its model info, its refs and a new branch work at once; it is removed with every commit, file and name in one trash
-// operation (R-HF-036).
+// create_repo and delete_repo of a local repository (R-HF-022, R-HF-045). The body's type names the package: a model, or a dataset,
+// datasets/{id}. A package is created with a first commit on main that holds no file (Q-HF-73), so its info, its refs and a new branch
+// work at once; it is removed with every commit, file and name in one trash operation (R-HF-036). A model and a dataset of one ID are
+// two packages, created and removed apart.
 
-// errModelExists is the refusal of a create whose model exists: the route answers 409 with the model's URL.
-var errModelExists = errors.New("huggingface: the model exists")
+// errModelExists is the refusal of a create whose package exists: the route answers 409 with the package's URL.
+var errModelExists = errors.New("huggingface: the package exists")
 
 // codeModelExists is the code of the restore of a model whose ID was created again since (Q-HF-80).
 const codeModelExists = "model_exists"
@@ -32,30 +33,55 @@ type repoBody struct {
 	Visibility   string `json:"visibility"`
 }
 
-// repoID places the model of a create or delete (R-HF-022, Q-HF-73): {organization}/{name}, and {username}/{name} without an
-// organization, since the client refuses a URL of one segment. A type other than model, an ID outside R-HF-002's grammar or a name that
-// ends in .git is 400 naming the form; a caller without a name and an organization is 401.
+// repoTypeOf is the repository type the body of create_repo or delete_repo names (R-HF-045): none or "model" a model, "dataset" a
+// dataset; any other (space, kernel) is 400.
+func repoTypeOf(t string) (repoType, error) {
+	switch t {
+	case "", "model":
+		return typeModel, nil
+	case "dataset":
+		return typeDataset, nil
+	}
+	return 0, errs.E(errs.Invalid, errs.CodeInvalid,
+		"A Hugging Face repository of Quader holds models and datasets: the type "+quote(t)+" is not offered.")
+}
+
+// repoID places the package of a create or delete (R-HF-022, R-HF-045, Q-HF-73): {organization}/{name}, and {username}/{name} without
+// an organization, since the client refuses a URL of one segment, as the model's ID or with datasets/ as the dataset's package name. A
+// type other than model or dataset, an ID outside R-HF-002's grammar or a name that ends in .git is 400 naming the form; a caller
+// without a name and an organization is 401.
 func repoID(rq *formats.Request, b repoBody) (string, error) {
-	if b.Type != "" && b.Type != "model" {
-		return "", errs.E(errs.Invalid, errs.CodeInvalid, "A Hugging Face repository of Quader holds models: the type "+quote(b.Type)+" is not offered.")
+	typ, err := repoTypeOf(b.Type)
+	if err != nil {
+		return "", err
 	}
 	org := b.Organization
 	if org == "" {
 		if rq.Subject.Anonymous || rq.Subject.Name == "" {
-			return "", errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "A model without an organization is created under the caller's name: sign in.")
+			return "", errs.E(errs.Unauthenticated, errs.CodeUnauthenticated,
+				"A "+typ.word()+" without an organization is created under the caller's name: sign in.")
 		}
 		org = rq.Subject.Name
 	}
 	id := org + "/" + b.Name
 	if b.Name == "" || strings.Contains(b.Name, "/") || !ValidID(id) || strings.HasSuffix(strings.ToLower(b.Name), gitSuffix) {
-		return "", errs.E(errs.Invalid, errs.CodeInvalid,
-			"The model "+quote(id)+" is not of the form <org>/<name>: letters, digits, '.', '_' and '-', the name not ending in .git.")
+		return "", errs.E(errs.Invalid, errs.CodeInvalid, upperFirst(named(typ.pkg(id)))+
+			" is not of the form <org>/<name>: letters, digits, '.', '_' and '-', the name not ending in .git.")
 	}
-	return id, nil
+	return typ.pkg(id), nil
 }
 
-// repoCreate is POST api/repos/create (R-HF-022): 200 with the model's URL, 409 with it for a model that exists, which the client with
-// exist_ok passes; a private model asked of a repository others read is 400 (Q-HF-74).
+// upperFirst is a sentence's start: s with its first letter upper case.
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// repoCreate is POST api/repos/create (R-HF-022, R-HF-045): 200 with the package's URL (<repo URL>/{id} of a model,
+// <repo URL>/datasets/{id} of a dataset, which the client parses by the type's prefix), 409 with it for a package that exists, which the
+// client with exist_ok passes; a private package asked of a repository others read is 400 (Q-HF-74).
 func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := refusePullRequest(rq); err != nil {
 		return err
@@ -76,14 +102,15 @@ func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.Resp
 		return err
 	}
 	url := rq.Host.Links(rq).Registry(rq.Addressed()) + id
-	exists, err := st.LocalModelExists(ctx, rq.RepoRef().ID, id)
+	exists, err := st.LocalPackageExists(ctx, rq.RepoRef().ID, id)
 	if err != nil {
 		return err
 	}
 	if !exists {
 		if b.Visibility == "private" && rq.Repo.Visibility.Artifacts != levelPrivate {
-			return errs.E(errs.Invalid, errs.CodeInvalid, "Who reads a model is the repository's members and visibility, and this repository is "+
-				rq.Repo.Visibility.Artifacts+": a private model goes into a private repository.")
+			kind := nameOf(id).typ.word()
+			return errs.E(errs.Invalid, errs.CodeInvalid, "Who reads a "+kind+" is the repository's members and visibility, and this repository is "+
+				rq.Repo.Visibility.Artifacts+": a private "+kind+" goes into a private repository.")
 		}
 		var check formats.ShadowOutcome
 		if check, err = shadowCheck(ctx, rq, id); err != nil {
@@ -93,7 +120,7 @@ func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.Resp
 		err = writeEmptyCommit(ctx, rq, st, id, lc, true, check)
 	}
 	if exists || errors.Is(err, errModelExists) {
-		return writeJSON(w, http.StatusConflict, map[string]string{"error": "The model " + quote(id) + " exists already.", "url": url})
+		return writeJSON(w, http.StatusConflict, map[string]string{"error": upperFirst(named(id)) + " exists already.", "url": url})
 	}
 	if err != nil {
 		return err
@@ -116,7 +143,7 @@ func shadowCheck(ctx context.Context, rq *formats.Request, id string) (formats.S
 			return formats.ShadowOutcome{}, out.Refusal
 		}
 		return formats.ShadowOutcome{}, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
-			"Whether a remote repository serves the model "+quote(id)+" could not be determined; try again.", errs.WithRetryAfter(out.RetryAfter))
+			"Whether a remote repository serves "+named(id)+" could not be determined; try again.", errs.WithRetryAfter(out.RetryAfter))
 	}
 	return out, nil
 }
@@ -124,10 +151,11 @@ func shadowCheck(ctx context.Context, rq *formats.Request, id string) (formats.S
 // levelPrivate is the visibility level of a repository only its members read (R-AUTHZ-033).
 const levelPrivate = "private"
 
-// repoDelete is DELETE api/repos/delete (R-HF-022, R-HF-036): every file of the model goes in one removal, to the trash while it is
-// enabled, its storage hook taking every commit with its version and the names on them, and with the last file the commits that hold no
-// file (emptyCommitsFollow, Q-HF-128). A model that holds no file gives the hook nothing: its empty commits are removed here. An unknown
-// model is 404 RepoNotFound, which the client with missing_ok passes.
+// repoDelete is DELETE api/repos/delete (R-HF-022, R-HF-036, R-HF-045): every file of the package the body's type names goes in one
+// removal, to the trash while it is enabled, its storage hook taking every commit with its version and the names on them, and with the
+// last file the commits that hold no file (emptyCommitsFollow, Q-HF-128); a model and a dataset of one ID are removed apart. A package
+// that holds no file gives the hook nothing: its empty commits are removed here. An unknown package is 404 RepoNotFound, which the
+// client with missing_ok passes.
 func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := refusePullRequest(rq); err != nil {
 		return err
@@ -147,7 +175,7 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 	if err != nil {
 		return err
 	}
-	exists, err := st.LocalModelExists(ctx, rq.RepoRef().ID, id)
+	exists, err := st.LocalPackageExists(ctx, rq.RepoRef().ID, id)
 	if err != nil {
 		return err
 	}
@@ -269,7 +297,7 @@ func sameHistory(id string, live []formats.VersionRow, restored []formats.Versio
 	for root := range roots[true] {
 		for other := range roots[false] {
 			if other != root {
-				return errs.E(errs.Conflict, codeModelExists, "The model "+quote(id)+" was created again since its commits went to the trash: "+
+				return errs.E(errs.Conflict, codeModelExists, upperFirst(named(id))+" was created again since its commits went to the trash: "+
 					"delete it first to restore them.")
 			}
 		}

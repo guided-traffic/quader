@@ -14,18 +14,18 @@ import (
 
 const huggingFaceDeleteLocalRef = `-- name: HuggingFaceDeleteLocalRef :execrows
 DELETE FROM huggingface_refs
- WHERE repo_id = $1::bigint AND model = $2::text AND name = $3::text
+ WHERE repo_id = $1::bigint AND package = $2::text AND name = $3::text
 `
 
 type HuggingFaceDeleteLocalRefParams struct {
-	RepoID int64
-	Model  string
-	Name   string
+	RepoID  int64
+	Package string
+	Name    string
 }
 
-// Deletes a branch or a tag of a model by its name.
+// Deletes a branch or a tag of a package by its name.
 func (q *Queries) HuggingFaceDeleteLocalRef(ctx context.Context, arg HuggingFaceDeleteLocalRefParams) (int64, error) {
-	result, err := q.db.Exec(ctx, huggingFaceDeleteLocalRef, arg.RepoID, arg.Model, arg.Name)
+	result, err := q.db.Exec(ctx, huggingFaceDeleteLocalRef, arg.RepoID, arg.Package, arg.Name)
 	if err != nil {
 		return 0, err
 	}
@@ -36,27 +36,27 @@ const huggingFaceEmptyCommitsWithoutHistory = `-- name: HuggingFaceEmptyCommitsW
 SELECT pv.id
   FROM huggingface_commits c
   JOIN package_versions pv ON pv.id = c.version_id
- WHERE c.repo_id = $1::bigint AND c.model = $2::text AND pv.trashed_at IS NOT NULL
+ WHERE c.repo_id = $1::bigint AND c.package = $2::text AND pv.trashed_at IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id)
    AND NOT EXISTS (
          SELECT 1
            FROM huggingface_commits fc
            JOIN package_versions fv ON fv.id = fc.version_id
-          WHERE fc.repo_id = c.repo_id AND fc.model = c.model AND fv.trashed_at IS NOT NULL
+          WHERE fc.repo_id = c.repo_id AND fc.package = c.package AND fv.trashed_at IS NOT NULL
             AND fv.attributes ->> 'root' IS NOT DISTINCT FROM pv.attributes ->> 'root'
             AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = fv.id AND i.trashed_at IS NOT NULL))
  ORDER BY pv.id
 `
 
 type HuggingFaceEmptyCommitsWithoutHistoryParams struct {
-	RepoID int64
-	Model  string
+	RepoID  int64
+	Package string
 }
 
-// The trashed commits of a model that hold no file and whose history has no trashed commit with a file left: the purge of the trash that
+// The trashed commits of a package that hold no file and whose history has no trashed commit with a file left: the purge of the trash that
 // took the last of those deletes them (Q-HF-126). trash: reads the trashed commits and files on purpose.
 func (q *Queries) HuggingFaceEmptyCommitsWithoutHistory(ctx context.Context, arg HuggingFaceEmptyCommitsWithoutHistoryParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, huggingFaceEmptyCommitsWithoutHistory, arg.RepoID, arg.Model)
+	rows, err := q.db.Query(ctx, huggingFaceEmptyCommitsWithoutHistory, arg.RepoID, arg.Package)
 	if err != nil {
 		return nil, err
 	}
@@ -113,33 +113,33 @@ const huggingFaceLocalCommit = `-- name: HuggingFaceLocalCommit :many
 SELECT c.version_id, c.commit_id::text AS commit_id, COALESCE(c.parent_id, '')::text AS parent_id, c.summary, c.description,
        pv.created_at,
        (SELECT min(fv.created_at) FROM huggingface_commits f JOIN package_versions fv ON fv.id = f.version_id
-         WHERE f.repo_id = c.repo_id AND f.model = c.model AND fv.trashed_at IS NULL)::timestamptz AS model_created_at
+         WHERE f.repo_id = c.repo_id AND f.package = c.package AND fv.trashed_at IS NULL)::timestamptz AS package_created_at
   FROM huggingface_commits c
   JOIN package_versions pv ON pv.id = c.version_id
- WHERE c.repo_id = $1::bigint AND c.model = $2::text AND c.commit_id = $3::text
+ WHERE c.repo_id = $1::bigint AND c.package = $2::text AND c.commit_id = $3::text
    AND pv.trashed_at IS NULL
  LIMIT 1
 `
 
 type HuggingFaceLocalCommitParams struct {
 	RepoID   int64
-	Model    string
+	Package  string
 	CommitID string
 }
 
 type HuggingFaceLocalCommitRow struct {
-	VersionID      int64
-	CommitID       string
-	ParentID       string
-	Summary        string
-	Description    string
-	CreatedAt      pgtype.Timestamptz
-	ModelCreatedAt pgtype.Timestamptz
+	VersionID        int64
+	CommitID         string
+	ParentID         string
+	Summary          string
+	Description      string
+	CreatedAt        pgtype.Timestamptz
+	PackageCreatedAt pgtype.Timestamptz
 }
 
-// The live commit of a model by its ID, with its version's time and the time of the model's first live commit. At most one row.
+// The live commit of a package by its ID, with its version's time and the time of the package's first live commit. At most one row.
 func (q *Queries) HuggingFaceLocalCommit(ctx context.Context, arg HuggingFaceLocalCommitParams) ([]HuggingFaceLocalCommitRow, error) {
-	rows, err := q.db.Query(ctx, huggingFaceLocalCommit, arg.RepoID, arg.Model, arg.CommitID)
+	rows, err := q.db.Query(ctx, huggingFaceLocalCommit, arg.RepoID, arg.Package, arg.CommitID)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (q *Queries) HuggingFaceLocalCommit(ctx context.Context, arg HuggingFaceLoc
 			&i.Summary,
 			&i.Description,
 			&i.CreatedAt,
-			&i.ModelCreatedAt,
+			&i.PackageCreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -261,16 +261,16 @@ SELECT DISTINCT ON (f.sha256) f.sha256, c.commit_id::text AS commit_id, f.path::
   JOIN huggingface_commit_files f ON f.version_id = c.version_id
   JOIN items i ON i.repo_id = c.repo_id AND i.path = $1::text || c.commit_id || '/' || f.path AND i.trashed_at IS NULL
                AND i.kind = 'file'
- WHERE c.repo_id = $2::bigint AND c.model = $3::text AND f.sha256 = ANY($4::bytea[])
+ WHERE c.repo_id = $2::bigint AND c.package = $3::text AND f.sha256 = ANY($4::bytea[])
    AND pv.trashed_at IS NULL
  ORDER BY f.sha256, c.version_id DESC
 `
 
 type HuggingFaceLocalFilesBySHA256Params struct {
-	Prefix string
-	RepoID int64
-	Model  string
-	Sums   [][]byte
+	Prefix  string
+	RepoID  int64
+	Package string
+	Sums    [][]byte
 }
 
 type HuggingFaceLocalFilesBySHA256Row struct {
@@ -280,18 +280,19 @@ type HuggingFaceLocalFilesBySHA256Row struct {
 	Size     int64
 }
 
-// The files of a model's live commits by their SHA-256, one per SHA-256 of the list, with its commit and the size of its live item: what
-// an LFS batch skips and a commit's lfsFile takes from what the model stores (R-HF-027, R-HF-025, Q-HF-75). One statement for the whole
-// list: the model's commits come by the unique index of (repo_id, model, commit_id), their files by their version, and each file's item by
-// items_live_path at prefix || commit || '/' || path (huggingface.FilePath, prefix "models/{id}/"), a live file. Of several files of
-// one SHA-256 the newest commit's is taken. Measured (2026-12-14, 11,600 file rows, 51,000 versions; a model of 200 commits of 20 files):
-// no scan of a table; the read is the model's 4,000 file rows, filtered (top node Unique, cost 1,273, 3.8 ms custom and 9 ms generic for
-// 100 sums). No index on sha256: with one, the planner chose in one of two measured states a merge join of 7 million rows (1.4 s).
+// The files of a package's live commits by their SHA-256, one per SHA-256 of the list, with its commit and the size of its live item:
+// what an LFS batch skips and a commit's lfsFile takes from what the package stores (R-HF-027, R-HF-025, Q-HF-75). One statement for the
+// whole list: the package's commits come by the unique index of (repo_id, package, commit_id), their files by their version, and each
+// file's item by items_live_path at prefix || commit || '/' || path (huggingface.FilePath, prefix "models/{id}/" or "datasets/{id}/"), a
+// live file. Of several files of one SHA-256 the newest commit's is taken. Measured (2026-12-14, 11,600 file rows, 51,000 versions; a
+// model of 200 commits of 20 files): no scan of a table; the read is the model's 4,000 file rows, filtered (top node Unique, cost 1,273,
+// 3.8 ms custom and 9 ms generic for 100 sums). No index on sha256: with one, the planner chose in one of two measured states a merge
+// join of 7 million rows (1.4 s).
 func (q *Queries) HuggingFaceLocalFilesBySHA256(ctx context.Context, arg HuggingFaceLocalFilesBySHA256Params) ([]HuggingFaceLocalFilesBySHA256Row, error) {
 	rows, err := q.db.Query(ctx, huggingFaceLocalFilesBySHA256,
 		arg.Prefix,
 		arg.RepoID,
-		arg.Model,
+		arg.Package,
 		arg.Sums,
 	)
 	if err != nil {
@@ -306,80 +307,6 @@ func (q *Queries) HuggingFaceLocalFilesBySHA256(ctx context.Context, arg Hugging
 			&i.CommitID,
 			&i.Path,
 			&i.Size,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const huggingFaceLocalModelExists = `-- name: HuggingFaceLocalModelExists :one
-SELECT EXISTS (
-  SELECT 1 FROM huggingface_commits c JOIN package_versions pv ON pv.id = c.version_id
-   WHERE c.repo_id = $1::bigint AND c.model = $2::text AND pv.trashed_at IS NULL
-)::boolean AS found
-`
-
-type HuggingFaceLocalModelExistsParams struct {
-	RepoID int64
-	Model  string
-}
-
-// Whether a model holds a live commit.
-func (q *Queries) HuggingFaceLocalModelExists(ctx context.Context, arg HuggingFaceLocalModelExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, huggingFaceLocalModelExists, arg.RepoID, arg.Model)
-	var found bool
-	err := row.Scan(&found)
-	return found, err
-}
-
-const huggingFaceLocalModelNames = `-- name: HuggingFaceLocalModelNames :many
-SELECT m.model::text AS model, n.name::text AS name, n.kind::text AS kind, n.commit_id::text AS commit_id
-  FROM (SELECT unnest($1::text[]) AS model) m
- CROSS JOIN LATERAL (
-       SELECT r.name, r.kind, c.commit_id
-         FROM huggingface_refs r
-         JOIN huggingface_commits c ON c.version_id = r.version_id
-        WHERE r.repo_id = $2::bigint AND r.model = m.model
-        ORDER BY r.name
-        LIMIT $3::int
-       ) n
- ORDER BY m.model, n.name
-`
-
-type HuggingFaceLocalModelNamesParams struct {
-	Models  []string
-	RepoID  int64
-	MaxRows int32
-}
-
-type HuggingFaceLocalModelNamesRow struct {
-	Model    string
-	Name     string
-	Kind     string
-	CommitID string
-}
-
-// The commits the branches and tags of the given models name, by model and name, at most max_rows per model: a cleanup run's protections
-// of a page of models in one statement (R-HF-004, storage.md Q-STOR-829).
-func (q *Queries) HuggingFaceLocalModelNames(ctx context.Context, arg HuggingFaceLocalModelNamesParams) ([]HuggingFaceLocalModelNamesRow, error) {
-	rows, err := q.db.Query(ctx, huggingFaceLocalModelNames, arg.Models, arg.RepoID, arg.MaxRows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []HuggingFaceLocalModelNamesRow{}
-	for rows.Next() {
-		var i HuggingFaceLocalModelNamesRow
-		if err := rows.Scan(
-			&i.Model,
-			&i.Name,
-			&i.Kind,
-			&i.CommitID,
 		); err != nil {
 			return nil, err
 		}
@@ -426,20 +353,94 @@ func (q *Queries) HuggingFaceLocalNames(ctx context.Context, versionIds []int64)
 	return items, nil
 }
 
+const huggingFaceLocalPackageExists = `-- name: HuggingFaceLocalPackageExists :one
+SELECT EXISTS (
+  SELECT 1 FROM huggingface_commits c JOIN package_versions pv ON pv.id = c.version_id
+   WHERE c.repo_id = $1::bigint AND c.package = $2::text AND pv.trashed_at IS NULL
+)::boolean AS found
+`
+
+type HuggingFaceLocalPackageExistsParams struct {
+	RepoID  int64
+	Package string
+}
+
+// Whether a package holds a live commit.
+func (q *Queries) HuggingFaceLocalPackageExists(ctx context.Context, arg HuggingFaceLocalPackageExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, huggingFaceLocalPackageExists, arg.RepoID, arg.Package)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
+const huggingFaceLocalPackageNames = `-- name: HuggingFaceLocalPackageNames :many
+SELECT m.package::text AS package, n.name::text AS name, n.kind::text AS kind, n.commit_id::text AS commit_id
+  FROM (SELECT unnest($1::text[]) AS package) m
+ CROSS JOIN LATERAL (
+       SELECT r.name, r.kind, c.commit_id
+         FROM huggingface_refs r
+         JOIN huggingface_commits c ON c.version_id = r.version_id
+        WHERE r.repo_id = $2::bigint AND r.package = m.package
+        ORDER BY r.name
+        LIMIT $3::int
+       ) n
+ ORDER BY m.package, n.name
+`
+
+type HuggingFaceLocalPackageNamesParams struct {
+	Packages []string
+	RepoID   int64
+	MaxRows  int32
+}
+
+type HuggingFaceLocalPackageNamesRow struct {
+	Package  string
+	Name     string
+	Kind     string
+	CommitID string
+}
+
+// The commits the branches and tags of the given packages name, by package and name, at most max_rows per package: a cleanup run's
+// protections of a page of packages in one statement (R-HF-004, storage.md Q-STOR-829).
+func (q *Queries) HuggingFaceLocalPackageNames(ctx context.Context, arg HuggingFaceLocalPackageNamesParams) ([]HuggingFaceLocalPackageNamesRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceLocalPackageNames, arg.Packages, arg.RepoID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceLocalPackageNamesRow{}
+	for rows.Next() {
+		var i HuggingFaceLocalPackageNamesRow
+		if err := rows.Scan(
+			&i.Package,
+			&i.Name,
+			&i.Kind,
+			&i.CommitID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceLocalRef = `-- name: HuggingFaceLocalRef :many
 SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.message, r.created_at
   FROM huggingface_refs r
   JOIN huggingface_commits c ON c.version_id = r.version_id
   JOIN package_versions pv ON pv.id = r.version_id
- WHERE r.repo_id = $1::bigint AND r.model = $2::text AND r.name = $3::text
+ WHERE r.repo_id = $1::bigint AND r.package = $2::text AND r.name = $3::text
    AND pv.trashed_at IS NULL
  LIMIT 1
 `
 
 type HuggingFaceLocalRefParams struct {
-	RepoID int64
-	Model  string
-	Name   string
+	RepoID  int64
+	Package string
+	Name    string
 }
 
 type HuggingFaceLocalRefRow struct {
@@ -451,9 +452,9 @@ type HuggingFaceLocalRefRow struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-// A branch or tag of a model by its name, when its commit is live. At most one row.
+// A branch or tag of a package by its name, when its commit is live. At most one row.
 func (q *Queries) HuggingFaceLocalRef(ctx context.Context, arg HuggingFaceLocalRefParams) ([]HuggingFaceLocalRefRow, error) {
-	rows, err := q.db.Query(ctx, huggingFaceLocalRef, arg.RepoID, arg.Model, arg.Name)
+	rows, err := q.db.Query(ctx, huggingFaceLocalRef, arg.RepoID, arg.Package, arg.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -484,14 +485,14 @@ SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_i
   FROM huggingface_refs r
   JOIN huggingface_commits c ON c.version_id = r.version_id
   JOIN package_versions pv ON pv.id = r.version_id
- WHERE r.repo_id = $1::bigint AND r.model = $2::text AND pv.trashed_at IS NULL
+ WHERE r.repo_id = $1::bigint AND r.package = $2::text AND pv.trashed_at IS NULL
  ORDER BY r.kind, r.name
  LIMIT $3::int
 `
 
 type HuggingFaceLocalRefsParams struct {
 	RepoID  int64
-	Model   string
+	Package string
 	MaxRows int32
 }
 
@@ -504,9 +505,9 @@ type HuggingFaceLocalRefsRow struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-// The branches and tags of a model whose commit is live, by kind and name, at most max_rows.
+// The branches and tags of a package whose commit is live, by kind and name, at most max_rows.
 func (q *Queries) HuggingFaceLocalRefs(ctx context.Context, arg HuggingFaceLocalRefsParams) ([]HuggingFaceLocalRefsRow, error) {
-	rows, err := q.db.Query(ctx, huggingFaceLocalRefs, arg.RepoID, arg.Model, arg.MaxRows)
+	rows, err := q.db.Query(ctx, huggingFaceLocalRefs, arg.RepoID, arg.Package, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -534,7 +535,7 @@ func (q *Queries) HuggingFaceLocalRefs(ctx context.Context, arg HuggingFaceLocal
 
 const huggingFacePutLocalCommit = `-- name: HuggingFacePutLocalCommit :exec
 
-INSERT INTO huggingface_commits (version_id, repo_id, model, commit_id, parent_id, summary, description)
+INSERT INTO huggingface_commits (version_id, repo_id, package, commit_id, parent_id, summary, description)
 VALUES ($1::bigint, $2::bigint, $3::text, $4::text,
         NULLIF($5::text, ''), $6::text, $7::text)
 `
@@ -542,22 +543,23 @@ VALUES ($1::bigint, $2::bigint, $3::text, $4::text,
 type HuggingFacePutLocalCommitParams struct {
 	VersionID   int64
 	RepoID      int64
-	Model       string
+	Package     string
 	CommitID    string
 	ParentID    string
 	Summary     string
 	Description string
 }
 
-// The statements of a local Hugging Face repository (formats/huggingface.md R-HF-020, R-HF-036): the rows of a commit, its listing and
-// its model's branches and tags (migration 00268), written in the transaction that writes the commit's items and read by the routes of
-// L1. A commit is visible while its version row is live: a trashed version hides its commit, its listing and the names on it.
+// The statements of a local Hugging Face repository (formats/huggingface.md R-HF-020, R-HF-036, R-HF-045): the rows of a commit, its
+// listing and its package's branches and tags (migrations 00268 and 00318; a package is a model or a dataset), written in the transaction
+// that writes the commit's items and read by the routes of L1. A commit is visible while its version row is live: a trashed version
+// hides its commit, its listing and the names on it.
 // Records a commit on its version row.
 func (q *Queries) HuggingFacePutLocalCommit(ctx context.Context, arg HuggingFacePutLocalCommitParams) error {
 	_, err := q.db.Exec(ctx, huggingFacePutLocalCommit,
 		arg.VersionID,
 		arg.RepoID,
-		arg.Model,
+		arg.Package,
 		arg.CommitID,
 		arg.ParentID,
 		arg.Summary,
@@ -589,7 +591,7 @@ const huggingFaceRestoreEmptyCommits = `-- name: HuggingFaceRestoreEmptyCommits 
 UPDATE package_versions pv
    SET trashed_at = NULL
   FROM huggingface_commits c
- WHERE c.version_id = pv.id AND c.repo_id = $1::bigint AND c.model = $2::text
+ WHERE c.version_id = pv.id AND c.repo_id = $1::bigint AND c.package = $2::text
    AND pv.trashed_at IS NOT NULL AND pv.attributes ->> 'root' = ANY($3::text[])
    AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id)
    AND NOT EXISTS (SELECT 1 FROM package_versions l WHERE l.package_id = pv.package_id AND l.version = pv.version AND l.trashed_at IS NULL)
@@ -597,16 +599,16 @@ RETURNING pv.id
 `
 
 type HuggingFaceRestoreEmptyCommitsParams struct {
-	RepoID int64
-	Model  string
-	Roots  []string
+	RepoID  int64
+	Package string
+	Roots   []string
 }
 
-// Brings the trashed commits of a model that hold no file back with a restore of a commit of their history (Q-HF-126), with the commit
+// Brings the trashed commits of a package that hold no file back with a restore of a commit of their history (Q-HF-126), with the commit
 // rows, the empty listing and the names that hang on them, where no live row of their version exists; the restored version rows come
 // back. trash: a commit holds no file when no item row, live or trashed, names its version.
 func (q *Queries) HuggingFaceRestoreEmptyCommits(ctx context.Context, arg HuggingFaceRestoreEmptyCommitsParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, huggingFaceRestoreEmptyCommits, arg.RepoID, arg.Model, arg.Roots)
+	rows, err := q.db.Query(ctx, huggingFaceRestoreEmptyCommits, arg.RepoID, arg.Package, arg.Roots)
 	if err != nil {
 		return nil, err
 	}
@@ -626,16 +628,16 @@ func (q *Queries) HuggingFaceRestoreEmptyCommits(ctx context.Context, arg Huggin
 }
 
 const huggingFaceSetLocalRef = `-- name: HuggingFaceSetLocalRef :exec
-INSERT INTO huggingface_refs (repo_id, model, name, kind, version_id, message)
+INSERT INTO huggingface_refs (repo_id, package, name, kind, version_id, message)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bigint,
         $6::text)
-ON CONFLICT (repo_id, model, name) DO UPDATE SET version_id = EXCLUDED.version_id, message = EXCLUDED.message
+ON CONFLICT (repo_id, package, name) DO UPDATE SET version_id = EXCLUDED.version_id, message = EXCLUDED.message
  WHERE huggingface_refs.kind = EXCLUDED.kind
 `
 
 type HuggingFaceSetLocalRefParams struct {
 	RepoID    int64
-	Model     string
+	Package   string
 	Name      string
 	Kind      string
 	VersionID int64
@@ -647,7 +649,7 @@ type HuggingFaceSetLocalRefParams struct {
 func (q *Queries) HuggingFaceSetLocalRef(ctx context.Context, arg HuggingFaceSetLocalRefParams) error {
 	_, err := q.db.Exec(ctx, huggingFaceSetLocalRef,
 		arg.RepoID,
-		arg.Model,
+		arg.Package,
 		arg.Name,
 		arg.Kind,
 		arg.VersionID,
@@ -660,22 +662,22 @@ const huggingFaceTrashedHistories = `-- name: HuggingFaceTrashedHistories :many
 SELECT DISTINCT (pv.attributes ->> 'root')::text AS root
   FROM huggingface_commits c
   JOIN package_versions pv ON pv.id = c.version_id
- WHERE c.repo_id = $1::bigint AND c.model = $2::text AND pv.trashed_at IS NOT NULL
+ WHERE c.repo_id = $1::bigint AND c.package = $2::text AND pv.trashed_at IS NOT NULL
    AND pv.attributes ->> 'root' IS NOT NULL
    AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.trashed_at IS NOT NULL)
  ORDER BY 1
 `
 
 type HuggingFaceTrashedHistoriesParams struct {
-	RepoID int64
-	Model  string
+	RepoID  int64
+	Package string
 }
 
-// The histories of a model, each named by its first commit (the version's attributes.root, Q-HF-80), whose trashed commits hold a
-// trashed file: an empty commit of a deleted model goes to the trash while its history has one there, and is deleted for good otherwise
+// The histories of a package, each named by its first commit (the version's attributes.root, Q-HF-80), whose trashed commits hold a
+// trashed file: an empty commit of a deleted package goes to the trash while its history has one there, and is deleted for good otherwise
 // (Q-HF-126). trash: reads the trashed commits and files on purpose.
 func (q *Queries) HuggingFaceTrashedHistories(ctx context.Context, arg HuggingFaceTrashedHistoriesParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, huggingFaceTrashedHistories, arg.RepoID, arg.Model)
+	rows, err := q.db.Query(ctx, huggingFaceTrashedHistories, arg.RepoID, arg.Package)
 	if err != nil {
 		return nil, err
 	}

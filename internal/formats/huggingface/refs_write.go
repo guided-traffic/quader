@@ -56,7 +56,7 @@ func refusedName(name string) error {
 
 // nameTaken is the 409 of a name the model has already, as a branch or a tag; huggingface_hub with exist_ok passes it.
 func nameTaken(id, name string) error {
-	return errs.E(errs.Conflict, errs.CodeConflict, "The model "+quote(id)+" has a branch or a tag "+quote(name)+" already.")
+	return errs.E(errs.Conflict, errs.CodeConflict, upperFirst(named(id))+" has a branch or a tag "+quote(name)+" already.")
 }
 
 // refWrite runs fn under the model's package row lock, after the caller's action on the model was decided, the model was found and
@@ -73,7 +73,7 @@ func refWrite(ctx context.Context, rq *formats.Request, a formats.Action, read f
 	if err != nil {
 		return err
 	}
-	exists, err := st.LocalModelExists(ctx, rq.RepoRef().ID, id)
+	exists, err := st.LocalPackageExists(ctx, rq.RepoRef().ID, id)
 	if err != nil {
 		return err
 	}

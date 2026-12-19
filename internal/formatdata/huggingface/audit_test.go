@@ -32,18 +32,18 @@ func TestR_HF_022_R_REPO_048_EachCommitIsRecordedAsAPublishTheCreateWithItsGuard
 	s := (&Store{}).Audited(Audit{Recorder: r})
 	commit := "0123456789abcdef0123456789abcdef01234567"
 	if err := s.RecordPublished(context.Background(), nil, rows.Published{
-		RepoKey: "ml/hf-local", Model: "acme/fresh", Commit: commit, Actor: "u1", Claim: "claimed", ShadowUndetermined: true,
+		RepoKey: "ml/hf-local", Package: "acme/fresh", Commit: commit, Actor: "u1", Claim: "claimed", ShadowUndetermined: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RecordPublished(context.Background(), nil, rows.Published{
-		RepoKey: "ml/hf-local", Model: "acme/other", Commit: commit, Actor: "u1", Shadowed: []rows.ShadowPair{{Virtual: "ml/hf", Remote: "ml/hub"}},
+		RepoKey: "ml/hf-local", Package: "acme/other", Commit: commit, Actor: "u1", Shadowed: []rows.ShadowPair{{Virtual: "ml/hf", Remote: "ml/hub"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	later := "fedcba9876543210fedcba9876543210fedcba98"
 	if err := s.RecordPublished(context.Background(), nil, rows.Published{
-		RepoKey: "ml/hf-local", Model: "acme/fresh", Commit: later, Actor: "u1",
+		RepoKey: "ml/hf-local", Package: "acme/fresh", Commit: later, Actor: "u1",
 		Files: []rows.LocalFile{{Path: "model.gguf", Size: 4, SHA256: [32]byte{0xab}}},
 	}); err != nil {
 		t.Fatal(err)

@@ -13,8 +13,11 @@ import (
 const (
 	// MaxSegmentBytes bounds each segment of a model ID, the namespace and the name (validate_repo_id of huggingface_hub 2.7.0).
 	MaxSegmentBytes = 96
-	// MaxIDBytes bounds a model ID, both segments and the slash: the width of the model columns of a local repository.
+	// MaxIDBytes bounds a model or dataset ID, both segments and the slash.
 	MaxIDBytes = 2*MaxSegmentBytes + 1
+	// MaxPackageBytes bounds a package name, a dataset's datasets/{id} the longest: the width of the package columns of a local
+	// repository (migration 00318, R-HF-045).
+	MaxPackageBytes = len(datasetPrefix) + MaxIDBytes
 	// MaxRevisionBytes bounds a revision as the client writes it: a branch or tag name of git's rules is far shorter.
 	MaxRevisionBytes = 255
 	// MaxFilePathBytes bounds the path of a file of a commit.

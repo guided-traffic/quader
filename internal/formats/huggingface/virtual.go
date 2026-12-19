@@ -277,7 +277,7 @@ func (w *memberWalk) localHolds(ctx context.Context, mrq *formats.Request) (bool
 		_, found, err := st.LocalCommit(ctx, mrq.RepoRef().ID, w.id, w.commit)
 		return found, err
 	}
-	return st.LocalModelExists(ctx, mrq.RepoRef().ID, w.id)
+	return st.LocalPackageExists(ctx, mrq.RepoRef().ID, w.id)
 }
 
 // cacheHolds says whether a remote member's cache holds a document of the model, or of the commit named, without a request to its

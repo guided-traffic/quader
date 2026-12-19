@@ -10,9 +10,9 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// Audit is what the port records a model's commits with (formats/huggingface.md R-HF-022, Q-HF-117, repositories-and-proxy.md
+// Audit is what the port records a package's commits with (formats/huggingface.md R-HF-022, Q-HF-117, repositories-and-proxy.md
 // R-REPO-048): package.published of each commit, the create's with the guards of a first version, and repository.remote_package_shadowed
-// when the create shadows a remote member's model on the strength of manage. A store without one records none: an administrator's command
+// when the create shadows a remote member's package on the strength of manage. A store without one records none: an administrator's command
 // and a test's seeding write no publish.
 type Audit struct {
 	Recorder audit.Recorder
@@ -28,14 +28,14 @@ func (s *Store) Audited(a Audit) *Store {
 }
 
 // RecordPublished implements the port: package.published of the commit with its files (at most 1,000, audit.Published), with the guards
-// of a first version on the model's create (audit.PublishGuards: the auto claim's outcome, an undetermined shadowing check), and
-// repository.remote_package_shadowed with the model and the pairs of a virtual repository and the remote member that serves the model, in
+// of a first version on the package's create (audit.PublishGuards: the auto claim's outcome, an undetermined shadowing check), and
+// repository.remote_package_shadowed with the package and the pairs of a virtual repository and the remote member that serves the package, in
 // the commit's transaction.
 func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
 	if s.audit.Recorder == nil {
 		return nil
 	}
-	details := audit.Published{Package: in.Model, Version: in.Commit, Format: "huggingface", Unit: in.Model}
+	details := audit.Published{Package: in.Package, Version: in.Commit, Format: "huggingface", Unit: in.Package}
 	for _, f := range in.Files[:min(len(in.Files), maxPublishedFiles)] {
 		details.Files = append(details.Files, audit.PublishedFile{Path: f.Path, SHA256: hex.EncodeToString(f.SHA256[:]), Size: f.Size})
 	}
@@ -54,7 +54,7 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	for i, p := range in.Shadowed {
 		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
 	}
-	if raw, err = json.Marshal(map[string]any{"package": in.Model, "exposure": exposure}); err != nil {
+	if raw, err = json.Marshal(map[string]any{"package": in.Package, "exposure": exposure}); err != nil {
 		return err
 	}
 	return s.audit.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in, raw))
@@ -63,11 +63,11 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 // maxPublishedFiles is the number of a commit's files package.published lists, the event schema's bound.
 const maxPublishedFiles = 1000
 
-// event is an event of a model's commit with its details.
+// event is an event of a package's commit with its details.
 func (s *Store) event(ctx context.Context, typ string, in rows.Published, details json.RawMessage) audit.Event {
 	ev := audit.Event{
-		Type: typ, Outcome: audit.Success, Subject: audit.Subject{Kind: "package", Name: in.RepoKey + "/" + in.Model},
-		Repository: in.RepoKey, Path: in.Model, Details: details, Actor: s.actorOf(ctx, in.Actor),
+		Type: typ, Outcome: audit.Success, Subject: audit.Subject{Kind: "package", Name: in.RepoKey + "/" + in.Package},
+		Repository: in.RepoKey, Path: in.Package, Details: details, Actor: s.actorOf(ctx, in.Actor),
 	}
 	if s.audit.Source != nil {
 		ev.Source = s.audit.Source(ctx)

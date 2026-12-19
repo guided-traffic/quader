@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,8 +31,64 @@ func serveChange(method, path, body string) func(ctx context.Context, h *formatt
 }
 
 // localChanges are the changes of check 9 over a local repository: the ingest commit and the items' removal and restore, and every write
-// route the format builds (R-HF-022, R-HF-025, R-HF-026).
+// route the format builds (R-HF-022, R-HF-025, R-HF-026), then a dataset's (R-HF-045).
 func localChanges() []formattest.ChangeCase {
+	return append(modelChanges(), datasetChanges()...)
+}
+
+// datasetChanges are the changes of check 9 of a local dataset beside the model of its ID: its ingest commit, create_repo and delete_repo
+// with the type dataset, and the writes of its twins (R-HF-045).
+func datasetChanges() []formattest.ChangeCase {
+	api := InfoPath(testDataset)
+	seeded := func(h *formattest.Host) error {
+		if err := seedLocal(testModel, keptCommit)(h); err != nil {
+			return err
+		}
+		return seedLocal(testDataset, keptCommit)(h)
+	}
+	commitBody := `{"key":"header","value":{"summary":"Add a file"}}` + "\n" +
+		`{"key":"file","value":{"path":"data/notes.csv","content":"aGVsbG8=","encoding":"base64"}}` + "\n"
+	return []formattest.ChangeCase{
+		{Name: "a local dataset's commit (OnCommit)", Package: testDataset, Seed: seedLocal(testModel, keptCommit), Do: func(ctx context.Context, h *formattest.Host) error {
+			return commitLocal(ctx, h, testDataset, keptCommit, "", defaultRevision)
+		}},
+		{
+			Name: "create_repo's first commit of a dataset", Package: "datasets/acme/fresh",
+			Do: serveChange(http.MethodPost, "api/repos/create", `{"type":"dataset","name":"fresh","organization":"acme"}`),
+		},
+		{Name: "a dataset's commit through the commit route", Package: testDataset, Seed: seeded, Do: serveChange(http.MethodPost, api+"/commit/main", commitBody)},
+		{Name: "a dataset's branch created", Package: testDataset, Seed: seeded, Do: serveChange(http.MethodPost, api+"/branch/dev", `{}`)},
+		{
+			Name: "a dataset's branch deleted", Package: testDataset,
+			Seed: func(h *formattest.Host) error {
+				if err := seeded(h); err != nil {
+					return err
+				}
+				return serveChange(http.MethodPost, api+"/branch/dev", `{}`)(ctxBackground(), h)
+			},
+			Do: serveChange(http.MethodDelete, api+"/branch/dev", ""),
+		},
+		{Name: "a dataset's tag created", Package: testDataset, Seed: seeded, Do: serveChange(http.MethodPost, api+"/tag/main", `{"tag":"v2.0"}`)},
+		{
+			Name: "a dataset's tag deleted", Package: testDataset,
+			Seed: func(h *formattest.Host) error {
+				if err := seeded(h); err != nil {
+					return err
+				}
+				tagLocal(h, testDataset, "v1.0", keptCommit)
+				return nil
+			},
+			Do: serveChange(http.MethodDelete, api+"/tag/v1.0", ""),
+		},
+		{
+			Name: "delete_repo of a dataset", Package: testDataset, Seed: seeded,
+			Do: serveChange(http.MethodDelete, "api/repos/delete", `{"type":"dataset","name":"tiny","organization":"acme"}`),
+		},
+	}
+}
+
+// modelChanges are the changes of check 9 of a local model.
+func modelChanges() []formattest.ChangeCase {
 	api := "api/models/" + testModel
 	seeded := seedLocal(testModel, keptCommit)
 	commitBody := `{"key":"header","value":{"summary":"Add a file"}}` + "\n" +
@@ -134,6 +191,36 @@ func localContent(file func(commit, path string) string) []formattest.ContentCas
 	}
 }
 
+// localDatasetContent are the content cases of a local dataset of the fixture's commits beside the model of its ID, read through its
+// twins (R-HF-045): its info, tree, refs, files and Xet reads.
+func localDatasetContent() []formattest.ContentCase {
+	seed := func(h *formattest.Host) error {
+		for _, pkg := range []string{testModel, testDataset} {
+			if err := seedLocal(pkg, keptCommit, refusedCommit)(h); err != nil {
+				return err
+			}
+		}
+		tagLocal(h, testDataset, "v1.0", keptCommit)
+		return nil
+	}
+	api := InfoPath(testDataset)
+	file := func(rev, path string) string { return testDataset + "/resolve/" + rev + "/" + path }
+	xetRead := func(tail string) string { return xetReadPath + "/" + testDataset + "/" + keptCommit + "/" + tail }
+	return []formattest.ContentCase{
+		{Name: "local dataset info", Path: api, Seed: seed},
+		{Name: "local dataset info of a tag", Path: api + "/revision/v1.0", Seed: seed},
+		{Name: "local dataset tree", Path: api + "/tree/main?recursive=true", Seed: seed},
+		{Name: "local dataset refs", Path: api + "/refs", Seed: seed},
+		{Name: "local dataset file of a tag", Path: file("v1.0", "config.json"), Seed: seed},
+		{Name: "local dataset file in LFS", Path: file(refusedCommit, "model.gguf"), Seed: seed},
+		{Name: "HEAD of a local dataset file", Method: http.MethodHead, Path: file("main", "model.gguf"), Seed: seed},
+		{Name: "local dataset Xet read token", Path: api + "/xet-read-token/v1.0", Seed: seed},
+		{Name: "local dataset Xet reconstruction", Path: xetRead("v1/reconstructions/" + weightsSHA256(keptCommit)), Seed: seed},
+		{Name: "local dataset Xet reconstruction by v2", Path: xetRead("v2/reconstructions/" + weightsSHA256(keptCommit)), Seed: seed, Status: http.StatusNotImplemented},
+		{Name: "local dataset Xet xorb", Path: xetRead("xorbs/" + weightsSHA256(keptCommit) + "/0"), Seed: seed},
+	}
+}
+
 // xetCase is the path of a Xet read of the fixture's model below the casUrl of a commit (R-HF-034, Q-HF-98).
 func xetCase(commit, tail string) string {
 	return xetReadPath + "/" + testModel + "/" + commit + "/" + tail
@@ -150,11 +237,13 @@ func weightsSHA256(commit string) string {
 	panic("no file in LFS")
 }
 
-// datasetContent are the content cases of a dataset's twins over a remote repository of the fixture's Hub (R-HF-042): its reads answer
-// as a model's, its pages redirect, its Xet reads answer 404 until they are built (Q-HF-88).
+// datasetContent are the content cases of a dataset's twins over a remote repository of the fixture's Hub (R-HF-042, R-HF-043): its reads
+// answer as a model's, its pages redirect, its Xet reads serve a file above the threshold.
 func datasetContent() []formattest.ContentCase {
 	api := "api/datasets/" + testModel
 	file := func(commit, path string) string { return testDataset + "/resolve/" + commit + "/" + path }
+	parquet := sha256.Sum256(datasetFiles(keptCommit)[2].data)
+	xetRead := func(tail string) string { return xetReadPath + "/" + testDataset + "/" + keptCommit + "/" + tail }
 	return []formattest.ContentCase{
 		{Name: "dataset info", Path: api, Remote: onRemote()},
 		{Name: "dataset info of a commit", Path: api + "/revision/" + keptCommit, Remote: onRemote()},
@@ -168,18 +257,11 @@ func datasetContent() []formattest.ContentCase {
 		{Name: "HEAD of a dataset file", Method: http.MethodHead, Path: file(keptCommit, "data/train.parquet"), Remote: onRemote()},
 		{Name: "dataset's page", Path: testDataset, Remote: onRemote(), Status: http.StatusFound},
 		{Name: "dataset commit's page", Path: testDataset + "/commit/" + keptCommit, Remote: onRemote(), Status: http.StatusFound},
-		{Name: "dataset Xet read token", Path: api + "/xet-read-token/main", Remote: onRemote(), Status: http.StatusNotFound},
-		{Name: "dataset Xet reconstruction", Path: xetReadPath + "/" + testDataset + "/" + keptCommit + "/v1/reconstructions/" + exampleSHA256, Remote: onRemote(), Status: http.StatusNotFound},
-		{Name: "dataset Xet reconstruction by v2", Path: xetReadPath + "/" + testDataset + "/" + keptCommit + "/v2/reconstructions/" + exampleSHA256, Remote: onRemote(), Status: http.StatusNotFound},
-		{Name: "dataset Xet xorb", Path: xetReadPath + "/" + testDataset + "/" + keptCommit + "/xorbs/" + exampleSHA256 + "/0", Remote: onRemote(), Status: http.StatusNotFound},
+		{Name: "dataset Xet read token", Path: api + "/xet-read-token/main", Remote: onRemote()},
+		{Name: "dataset Xet reconstruction", Path: xetRead("v1/reconstructions/" + hex.EncodeToString(parquet[:])), Remote: onRemote()},
+		{Name: "dataset Xet reconstruction of a SHA-256 the commit lacks", Path: xetRead("v1/reconstructions/" + exampleSHA256), Remote: onRemote(), Status: http.StatusNotFound},
 	}
 }
-
-// datasetNoXet is why a dataset's Xet reads have no content case that serves (Q-HF-88).
-const datasetNoXet = "a dataset's Xet reads answer 404 EntryNotFound until they are built (Q-HF-88), and no file of a dataset names a Xet signal meanwhile"
-
-// datasetNoWrite is why a dataset's writes change no package row (Q-HF-88).
-const datasetNoWrite = "a dataset's write answers 501 until a local repository takes datasets (Q-HF-88) and writes nothing"
 
 // datasetUnsent is why the kit sends no dataset's probe: the delivery fixture's package is the model.
 const datasetUnsent = "the delivery fixture's package is the model; TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins sends a dataset's probes"
@@ -263,7 +345,7 @@ func conformance() formattest.Fixture {
 				Name: "Xet xorb of a file not stored yet", Path: xetCase(keptCommit, "xorbs/"+weightsSHA256(keptCommit)+"/0"), Remote: onRemote(),
 				Status: http.StatusServiceUnavailable,
 			},
-		}, append(localContent(file), datasetContent()...)...),
+		}, slices.Concat(localContent(file), localDatasetContent(), datasetContent())...),
 		OptionNames: []string{"HF_TOKEN", "--token"},
 		NoContent: map[string]string{
 			RoutePathsInfo:  "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_R_HF_016_PathsInfoAnswersFromTheListing serves it",
@@ -271,26 +353,26 @@ func conformance() formattest.Fixture {
 			RouteXetReconV2: "answers 501 alone, on which hf_xet asks v1 (R-HF-034); its case is local Xet reconstruction by v2",
 			RouteDatasetPathsInfo: "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only " +
 				"refuses, TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins serves it",
-			RouteDatasetXetReadToken: datasetNoXet,
-			RouteDatasetXetRecon:     datasetNoXet,
-			RouteDatasetXetReconV2:   datasetNoXet,
-			RouteDatasetXetXorb:      datasetNoXet,
+			RouteDatasetXetReconV2: "answers 501 alone, on which hf_xet asks v1 (R-HF-034); its case is local dataset Xet reconstruction by v2",
 		},
 		NoRevision: map[string]string{
-			RoutePreupload:        "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",
-			RouteValidateYAML:     "the card's check before a commit (R-HF-025) reads and writes nothing",
-			RouteLFSBatch:         "the batch answers each object's action and URLs, and writes nothing (R-HF-027)",
-			RouteLFSObject:        "an object or its part is held in an upload session, no package row, until the commit takes it (R-HF-028)",
-			RouteLFSComplete:      "the completion assembles the object's upload session, no package row, until the commit takes it (R-HF-028)",
-			RouteLFSVerify:        "the verification reads whether the object is held or stored, and writes nothing (R-HF-028)",
-			RouteXetWriteToken:    "the Xet write token issues a token and the casUrl of a new upload, and writes nothing (R-HF-029)",
-			RouteXetWriteGet:      "the chunk lookup answers 404 always and writes nothing (R-HF-030, Q-HF-65)",
-			RouteXetWritePost:     "a xorb or a shard's file is held in an upload session, no package row, until the commit takes it (R-HF-030, R-HF-031)",
-			RouteDatasetPreupload: datasetNoWrite, RouteDatasetCommit: datasetNoWrite, RouteDatasetBranchCreate: datasetNoWrite,
-			RouteDatasetBranchDelete: datasetNoWrite, RouteDatasetTagCreate: datasetNoWrite, RouteDatasetTagDelete: datasetNoWrite,
-			RouteDatasetLFSBatch: datasetNoWrite, RouteDatasetLFSObject: datasetNoWrite, RouteDatasetLFSComplete: datasetNoWrite,
-			RouteDatasetLFSVerify: datasetNoWrite, RouteDatasetXetWriteToken: datasetNoWrite, RouteDatasetXetWriteGet: datasetNoWrite,
-			RouteDatasetXetWritePost: datasetNoWrite,
+			RoutePreupload:            "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",
+			RouteValidateYAML:         "the card's check before a commit (R-HF-025) reads and writes nothing",
+			RouteLFSBatch:             "the batch answers each object's action and URLs, and writes nothing (R-HF-027)",
+			RouteLFSObject:            "an object or its part is held in an upload session, no package row, until the commit takes it (R-HF-028)",
+			RouteLFSComplete:          "the completion assembles the object's upload session, no package row, until the commit takes it (R-HF-028)",
+			RouteLFSVerify:            "the verification reads whether the object is held or stored, and writes nothing (R-HF-028)",
+			RouteXetWriteToken:        "the Xet write token issues a token and the casUrl of a new upload, and writes nothing (R-HF-029)",
+			RouteXetWriteGet:          "the chunk lookup answers 404 always and writes nothing (R-HF-030, Q-HF-65)",
+			RouteXetWritePost:         "a xorb or a shard's file is held in an upload session, no package row, until the commit takes it (R-HF-030, R-HF-031)",
+			RouteDatasetPreupload:     "a dataset's preupload, as a model's (R-HF-024, R-HF-045): it writes nothing",
+			RouteDatasetLFSBatch:      "a dataset's LFS batch, as a model's (R-HF-027, R-HF-045): it writes nothing",
+			RouteDatasetLFSObject:     "a dataset's LFS object, as a model's (R-HF-028, R-HF-045): held in an upload session until the commit takes it",
+			RouteDatasetLFSComplete:   "a dataset's LFS completion, as a model's (R-HF-028, R-HF-045): it assembles an upload session",
+			RouteDatasetLFSVerify:     "a dataset's LFS verification, as a model's (R-HF-028, R-HF-045): it writes nothing",
+			RouteDatasetXetWriteToken: "a dataset's Xet write token, as a model's (R-HF-029, R-HF-045): it writes nothing",
+			RouteDatasetXetWriteGet:   "a dataset's chunk lookup, as a model's (R-HF-030, R-HF-045): it answers 404 always",
+			RouteDatasetXetWritePost:  "a dataset's xorb or shard, as a model's (R-HF-030, R-HF-045): held in an upload session until the commit takes it",
 		},
 		Changes: localChanges(),
 		View: &formattest.ViewFixture{

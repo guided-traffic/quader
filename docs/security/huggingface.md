@@ -8,7 +8,9 @@ the LFS batch, its transfers into upload sessions under the upload grant and the
 downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction), FC-16 and FC-17); the class
 virtual with its writes on the deployment target and the shadowing check of the first create
 ([R-HF-035](../spec/formats/huggingface.md#r-hf-035--the-class-virtual), FC-18); and the Xet write token and the CAS write routes, a
-shard's files reassembled into held sessions (FC-15). The
+shard's files reassembled into held sessions (FC-15). A local dataset is written by the same routes since package HFDS-3
+([R-HF-045](../spec/formats/huggingface.md#r-hf-045--a-local-dataset-is-created-committed-and-removed-as-a-model)): what this page says
+of a model holds for a dataset, bound by its own package name (below). The
 remote class's read path is built; its notes are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
 Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
@@ -91,6 +93,22 @@ flowchart LR
   request into it, or one for another model, answers 404 as an unknown session before a byte is read
   ([Q-HF-109](../spec/formats/huggingface.md#q-hf-109--the-xet-tokens-binding-and-the-casurls-session-id)). The xorbs are upload sessions
   of the caller's scope: a shard finds only its own caller's.
+
+## A model and a dataset of one ID
+
+A dataset is the package `datasets/{org}/{name}`, a model of the same ID the package `{org}/{name}`
+([Q-HF-139](../spec/formats/huggingface.md#q-hf-139--a-datasets-package-name-is-datasetsorgname)). Every binding of an upload names the
+package, never the bare ID, so nothing granted for the one opens the other:
+
+| What | Bound to | A model's, used on its dataset of the same ID |
+|---|---|---|
+| An LFS object's session (Q-HF-102) | the caller, the package, the SHA-256 | `verify` 404; a commit names it as an unknown object, 400 |
+| A file the package stores (Q-HF-75) | the package's live commits | a commit names it as an unknown object, 400 |
+| A Xet token (ADR-486) | one grant entry whose name is the package | 404 on every CAS route of the dataset, read and write (`xetCeiling` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go)) |
+| A Xet write session (Q-HF-109) | a tag of the caller, the package and a nonce | 404 as an unknown session |
+| The rows of commits and refs (migration 00318) | the column `package` | none: each package has its own rows |
+
+Permissions read the path, so a pattern names either kind: `datasets/**` the datasets, as an include or an exclude (R-HF-040).
 
 ## No answer about what is stored elsewhere
 

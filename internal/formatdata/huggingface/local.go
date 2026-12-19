@@ -12,8 +12,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The rows of a local repository (formats/huggingface.md R-HF-020, migration 00268): huggingface_commits on the version rows,
-// huggingface_commit_files and huggingface_refs, behind the port's LocalStore.
+// The rows of a local repository (formats/huggingface.md R-HF-020, R-HF-045, migrations 00268 and 00318): huggingface_commits on the
+// version rows, huggingface_commit_files and huggingface_refs, each named by its package (a model or a dataset), behind the port's LocalStore.
 
 // localFile is a file of a listing as HuggingFacePutLocalFiles reads it.
 type localFile struct {
@@ -30,10 +30,10 @@ func (s *Store) PutLocalCommit(ctx context.Context, tx meta.Tx, c rows.NewLocalC
 		return err
 	}
 	if err := qs.HuggingFacePutLocalCommit(ctx, q.HuggingFacePutLocalCommitParams{
-		VersionID: c.VersionID, RepoID: c.RepoID, Model: c.Model, CommitID: c.Commit, ParentID: c.Parent,
+		VersionID: c.VersionID, RepoID: c.RepoID, Package: c.Package, CommitID: c.Commit, ParentID: c.Parent,
 		Summary: c.Summary, Description: c.Description,
 	}); err != nil {
-		return fmt.Errorf("huggingface: record the commit %s of %q: %w", c.Commit, c.Model, err)
+		return fmt.Errorf("huggingface: record the commit %s of %q: %w", c.Commit, c.Package, err)
 	}
 	if len(c.Files) == 0 {
 		return nil
@@ -50,53 +50,53 @@ func (s *Store) PutLocalCommit(ctx context.Context, tx meta.Tx, c rows.NewLocalC
 		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: a listing does not encode", errs.WithCause(err))
 	}
 	if err := qs.HuggingFacePutLocalFiles(ctx, q.HuggingFacePutLocalFilesParams{VersionID: c.VersionID, Files: raw}); err != nil {
-		return fmt.Errorf("huggingface: record the listing of the commit %s of %q: %w", c.Commit, c.Model, err)
+		return fmt.Errorf("huggingface: record the listing of the commit %s of %q: %w", c.Commit, c.Package, err)
 	}
 	return nil
 }
 
 // SetLocalRef implements the port.
-func (s *Store) SetLocalRef(ctx context.Context, tx meta.Tx, repoID int64, model string, r rows.LocalRef) error {
+func (s *Store) SetLocalRef(ctx context.Context, tx meta.Tx, repoID int64, pkg string, r rows.LocalRef) error {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return err
 	}
 	err = qs.HuggingFaceSetLocalRef(ctx, q.HuggingFaceSetLocalRefParams{
-		RepoID: repoID, Model: model, Name: r.Name, Kind: r.Kind, VersionID: r.VersionID, Message: r.Message,
+		RepoID: repoID, Package: pkg, Name: r.Name, Kind: r.Kind, VersionID: r.VersionID, Message: r.Message,
 	})
 	if err != nil {
-		return fmt.Errorf("huggingface: point %s %q of %q: %w", r.Kind, r.Name, model, err)
+		return fmt.Errorf("huggingface: point %s %q of %q: %w", r.Kind, r.Name, pkg, err)
 	}
 	return nil
 }
 
 // DeleteLocalRef implements the port.
-func (s *Store) DeleteLocalRef(ctx context.Context, tx meta.Tx, repoID int64, model, name string) (bool, error) {
+func (s *Store) DeleteLocalRef(ctx context.Context, tx meta.Tx, repoID int64, pkg, name string) (bool, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return false, err
 	}
-	n, err := qs.HuggingFaceDeleteLocalRef(ctx, q.HuggingFaceDeleteLocalRefParams{RepoID: repoID, Model: model, Name: name})
+	n, err := qs.HuggingFaceDeleteLocalRef(ctx, q.HuggingFaceDeleteLocalRefParams{RepoID: repoID, Package: pkg, Name: name})
 	if err != nil {
-		return false, fmt.Errorf("huggingface: delete %q of %q: %w", name, model, err)
+		return false, fmt.Errorf("huggingface: delete %q of %q: %w", name, pkg, err)
 	}
 	return n > 0, nil
 }
 
 // LocalCommit implements the port.
-func (s *Store) LocalCommit(ctx context.Context, repoID int64, model, commit string) (rows.LocalCommit, bool, error) {
+func (s *Store) LocalCommit(ctx context.Context, repoID int64, pkg, commit string) (rows.LocalCommit, bool, error) {
 	var found []q.HuggingFaceLocalCommitRow
 	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
-		found, err = qs.HuggingFaceLocalCommit(ctx, q.HuggingFaceLocalCommitParams{RepoID: repoID, Model: model, CommitID: commit})
+		found, err = qs.HuggingFaceLocalCommit(ctx, q.HuggingFaceLocalCommitParams{RepoID: repoID, Package: pkg, CommitID: commit})
 		return err
 	})
 	if err != nil || len(found) == 0 {
-		return rows.LocalCommit{}, false, wrap(err, "the commit "+commit+" of "+model)
+		return rows.LocalCommit{}, false, wrap(err, "the commit "+commit+" of "+pkg)
 	}
 	r := found[0]
 	return rows.LocalCommit{
 		VersionID: r.VersionID, Commit: r.CommitID, Parent: r.ParentID, Summary: r.Summary, Description: r.Description,
-		CreatedAt: r.CreatedAt.Time, ModelCreatedAt: r.ModelCreatedAt.Time,
+		CreatedAt: r.CreatedAt.Time, PackageCreatedAt: r.PackageCreatedAt.Time,
 	}, true, nil
 }
 
@@ -126,35 +126,35 @@ func (s *Store) LocalFiles(ctx context.Context, versionID int64, max int) ([]row
 }
 
 // LocalRef implements the port.
-func (s *Store) LocalRef(ctx context.Context, repoID int64, model, name string) (rows.LocalRef, bool, error) {
+func (s *Store) LocalRef(ctx context.Context, repoID int64, pkg, name string) (rows.LocalRef, bool, error) {
 	var found []q.HuggingFaceLocalRefRow
 	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
-		found, err = qs.HuggingFaceLocalRef(ctx, q.HuggingFaceLocalRefParams{RepoID: repoID, Model: model, Name: name})
+		found, err = qs.HuggingFaceLocalRef(ctx, q.HuggingFaceLocalRefParams{RepoID: repoID, Package: pkg, Name: name})
 		return err
 	})
 	if err != nil || len(found) == 0 {
-		return rows.LocalRef{}, false, wrap(err, "the name "+name+" of "+model)
+		return rows.LocalRef{}, false, wrap(err, "the name "+name+" of "+pkg)
 	}
 	r := found[0]
 	return rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID, VersionID: r.VersionID, Message: r.Message, CreatedAt: r.CreatedAt.Time}, true, nil
 }
 
 // LocalRefIn implements the port.
-func (s *Store) LocalRefIn(ctx context.Context, tx meta.Tx, repoID int64, model, name string) (rows.LocalRef, bool, error) {
+func (s *Store) LocalRefIn(ctx context.Context, tx meta.Tx, repoID int64, pkg, name string) (rows.LocalRef, bool, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return rows.LocalRef{}, false, err
 	}
-	found, err := qs.HuggingFaceLocalRef(ctx, q.HuggingFaceLocalRefParams{RepoID: repoID, Model: model, Name: name})
+	found, err := qs.HuggingFaceLocalRef(ctx, q.HuggingFaceLocalRefParams{RepoID: repoID, Package: pkg, Name: name})
 	if err != nil || len(found) == 0 {
-		return rows.LocalRef{}, false, wrap(err, "the name "+name+" of "+model)
+		return rows.LocalRef{}, false, wrap(err, "the name "+name+" of "+pkg)
 	}
 	r := found[0]
 	return rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID, VersionID: r.VersionID, Message: r.Message, CreatedAt: r.CreatedAt.Time}, true, nil
 }
 
 // LocalFilesBySHA256 implements the port.
-func (s *Store) LocalFilesBySHA256(ctx context.Context, repoID int64, model, itemPrefix string, sums [][32]byte) (map[[32]byte]rows.StoredFile, error) {
+func (s *Store) LocalFilesBySHA256(ctx context.Context, repoID int64, pkg, itemPrefix string, sums [][32]byte) (map[[32]byte]rows.StoredFile, error) {
 	if len(sums) == 0 {
 		return map[[32]byte]rows.StoredFile{}, nil
 	}
@@ -164,11 +164,11 @@ func (s *Store) LocalFilesBySHA256(ctx context.Context, repoID int64, model, ite
 	}
 	var found []q.HuggingFaceLocalFilesBySHA256Row
 	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
-		found, err = qs.HuggingFaceLocalFilesBySHA256(ctx, q.HuggingFaceLocalFilesBySHA256Params{Prefix: itemPrefix, RepoID: repoID, Model: model, Sums: args})
+		found, err = qs.HuggingFaceLocalFilesBySHA256(ctx, q.HuggingFaceLocalFilesBySHA256Params{Prefix: itemPrefix, RepoID: repoID, Package: pkg, Sums: args})
 		return err
 	})
 	if err != nil {
-		return nil, wrap(err, "the files of "+model+" by their SHA-256")
+		return nil, wrap(err, "the files of "+pkg+" by their SHA-256")
 	}
 	out := make(map[[32]byte]rows.StoredFile, len(found))
 	for _, f := range found {
@@ -180,14 +180,14 @@ func (s *Store) LocalFilesBySHA256(ctx context.Context, repoID int64, model, ite
 }
 
 // LocalRefs implements the port.
-func (s *Store) LocalRefs(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error) {
+func (s *Store) LocalRefs(ctx context.Context, repoID int64, pkg string) ([]rows.LocalRef, error) {
 	var found []q.HuggingFaceLocalRefsRow
 	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
-		found, err = qs.HuggingFaceLocalRefs(ctx, q.HuggingFaceLocalRefsParams{RepoID: repoID, Model: model, MaxRows: rows.MaxLocalRefs + 1})
+		found, err = qs.HuggingFaceLocalRefs(ctx, q.HuggingFaceLocalRefsParams{RepoID: repoID, Package: pkg, MaxRows: rows.MaxLocalRefs + 1})
 		return err
 	})
 	if err != nil {
-		return nil, wrap(err, "the names of "+model)
+		return nil, wrap(err, "the names of "+pkg)
 	}
 	out := make([]rows.LocalRef, 0, len(found))
 	for _, r := range found {
@@ -196,14 +196,14 @@ func (s *Store) LocalRefs(ctx context.Context, repoID int64, model string) ([]ro
 	return out, nil
 }
 
-// LocalModelExists implements the port.
-func (s *Store) LocalModelExists(ctx context.Context, repoID int64, model string) (bool, error) {
+// LocalPackageExists implements the port.
+func (s *Store) LocalPackageExists(ctx context.Context, repoID int64, pkg string) (bool, error) {
 	var found bool
 	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
-		found, err = qs.HuggingFaceLocalModelExists(ctx, q.HuggingFaceLocalModelExistsParams{RepoID: repoID, Model: model})
+		found, err = qs.HuggingFaceLocalPackageExists(ctx, q.HuggingFaceLocalPackageExistsParams{RepoID: repoID, Package: pkg})
 		return err
 	})
-	return found, wrap(err, "the model "+model)
+	return found, wrap(err, "the package "+pkg)
 }
 
 // LocalNames implements the port.
@@ -245,22 +245,22 @@ func (s *Store) LocalCommitViews(ctx context.Context, versionIDs []int64) (map[i
 	return out, nil
 }
 
-// LocalModelNames implements the port.
-func (s *Store) LocalModelNames(ctx context.Context, repoID int64, models []string) (map[string][]rows.LocalRef, error) {
-	if len(models) == 0 {
+// LocalPackageNames implements the port.
+func (s *Store) LocalPackageNames(ctx context.Context, repoID int64, pkgs []string) (map[string][]rows.LocalRef, error) {
+	if len(pkgs) == 0 {
 		return nil, nil
 	}
-	var found []q.HuggingFaceLocalModelNamesRow
+	var found []q.HuggingFaceLocalPackageNamesRow
 	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
-		found, err = qs.HuggingFaceLocalModelNames(ctx, q.HuggingFaceLocalModelNamesParams{Models: models, RepoID: repoID, MaxRows: rows.MaxLocalRefs + 1})
+		found, err = qs.HuggingFaceLocalPackageNames(ctx, q.HuggingFaceLocalPackageNamesParams{Packages: pkgs, RepoID: repoID, MaxRows: rows.MaxLocalRefs + 1})
 		return err
 	})
 	if err != nil {
-		return nil, wrap(err, fmt.Sprintf("the names of %d models", len(models)))
+		return nil, wrap(err, fmt.Sprintf("the names of %d packages", len(pkgs)))
 	}
 	out := map[string][]rows.LocalRef{}
 	for _, r := range found {
-		out[r.Model] = append(out[r.Model], rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID})
+		out[r.Package] = append(out[r.Package], rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID})
 	}
 	return out, nil
 }
@@ -276,17 +276,17 @@ func (s *Store) LiveVersionFiles(ctx context.Context, tx meta.Tx, versionID int6
 }
 
 // TrashedHistories implements the port.
-func (s *Store) TrashedHistories(ctx context.Context, tx meta.Tx, repoID int64, model string) ([]string, error) {
+func (s *Store) TrashedHistories(ctx context.Context, tx meta.Tx, repoID int64, pkg string) ([]string, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return nil, err
 	}
-	found, err := qs.HuggingFaceTrashedHistories(ctx, q.HuggingFaceTrashedHistoriesParams{RepoID: repoID, Model: model})
-	return found, wrap(err, "the trashed histories of "+model)
+	found, err := qs.HuggingFaceTrashedHistories(ctx, q.HuggingFaceTrashedHistoriesParams{RepoID: repoID, Package: pkg})
+	return found, wrap(err, "the trashed histories of "+pkg)
 }
 
 // RestoreEmptyCommits implements the port.
-func (s *Store) RestoreEmptyCommits(ctx context.Context, tx meta.Tx, repoID int64, model string, roots []string) ([]int64, error) {
+func (s *Store) RestoreEmptyCommits(ctx context.Context, tx meta.Tx, repoID int64, pkg string, roots []string) ([]int64, error) {
 	if len(roots) == 0 {
 		return nil, nil
 	}
@@ -294,21 +294,21 @@ func (s *Store) RestoreEmptyCommits(ctx context.Context, tx meta.Tx, repoID int6
 	if err != nil {
 		return nil, err
 	}
-	back, err := qs.HuggingFaceRestoreEmptyCommits(ctx, q.HuggingFaceRestoreEmptyCommitsParams{RepoID: repoID, Model: model, Roots: roots})
+	back, err := qs.HuggingFaceRestoreEmptyCommits(ctx, q.HuggingFaceRestoreEmptyCommitsParams{RepoID: repoID, Package: pkg, Roots: roots})
 	if err != nil {
-		return nil, fmt.Errorf("huggingface: restore the empty commits of %q: %w", model, err)
+		return nil, fmt.Errorf("huggingface: restore the empty commits of %q: %w", pkg, err)
 	}
 	return back, nil
 }
 
 // EmptyCommitsWithoutHistory implements the port.
-func (s *Store) EmptyCommitsWithoutHistory(ctx context.Context, tx meta.Tx, repoID int64, model string) ([]int64, error) {
+func (s *Store) EmptyCommitsWithoutHistory(ctx context.Context, tx meta.Tx, repoID int64, pkg string) ([]int64, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return nil, err
 	}
-	found, err := qs.HuggingFaceEmptyCommitsWithoutHistory(ctx, q.HuggingFaceEmptyCommitsWithoutHistoryParams{RepoID: repoID, Model: model})
-	return found, wrap(err, "the empty commits of "+model+" in the trash")
+	found, err := qs.HuggingFaceEmptyCommitsWithoutHistory(ctx, q.HuggingFaceEmptyCommitsWithoutHistoryParams{RepoID: repoID, Package: pkg})
+	return found, wrap(err, "the empty commits of "+pkg+" in the trash")
 }
 
 // inTx runs fn in a transaction of its own.

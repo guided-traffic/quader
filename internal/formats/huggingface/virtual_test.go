@@ -285,7 +285,7 @@ func TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing(t *testing.T) {
 			}
 			st := h.FormatData(ID).(*memStore)
 			if c.want != http.StatusOK {
-				if exists, _ := st.LocalModelExists(t.Context(), 9, "acme/fresh"); exists {
+				if exists, _ := st.LocalPackageExists(t.Context(), 9, "acme/fresh"); exists {
 					t.Error("a refused create stored the model")
 				}
 				if c.want == http.StatusServiceUnavailable && resp.Header().Get("Retry-After") != "30" {
@@ -297,7 +297,7 @@ func TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing(t *testing.T) {
 			for _, p := range c.shadow.Shadowed {
 				pairs = append(pairs, rows.ShadowPair{Virtual: p.Virtual, Remote: p.Remote})
 			}
-			if got := st.local().published; len(got) != 1 || got[0].RepoKey != "it/hf-local" || got[0].Model != "acme/fresh" || !IsCommit(got[0].Commit) ||
+			if got := st.local().published; len(got) != 1 || got[0].RepoKey != "it/hf-local" || got[0].Package != "acme/fresh" || !IsCommit(got[0].Commit) ||
 				got[0].ShadowUndetermined != c.shadow.Undetermined || !slices.Equal(got[0].Shadowed, pairs) {
 				t.Errorf("the recorded creates %+v, want one of acme/fresh in it/hf-local, undetermined %v, pairs %v", got, c.shadow.Undetermined, pairs)
 			}

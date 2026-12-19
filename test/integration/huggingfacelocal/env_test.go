@@ -4,8 +4,9 @@
 // R-HF-020 to R-HF-036): commits seeded through the item store and the format's data port, as the commit route will write them, and read
 // through L1's routes, a branch, a tag and a commit each resolving at the request; the write routes of L3 that FC-12 builds (create_repo,
 // preupload, the commit, branches and tags, delete_repo) over the stack's transaction; and the LFS batch and transfers of FC-13 into
-// upload sessions of the least part size, committed by lfsFile. The documents' shapes, the LFS pointer's oid, the 501 of the writes not
-// built, the batch's rows and the removal's refusals are the unit tests' and the kit's (internal/formats/huggingface).
+// upload sessions of the least part size, committed by lfsFile; and a dataset written by the same routes beside the model of its ID
+// (R-HF-045). The documents' shapes, the LFS pointer's oid, the batch's rows and the removal's refusals are the unit tests' and the kit's
+// (internal/formats/huggingface).
 //
 // What these tests do not prove, and who does: that the hf client itself uploads by LFS or by Xet to a local repository, which an e2e
 // case and the Xet packages add.
@@ -164,7 +165,7 @@ func (e *env) commit(commit, parent, branch string, files ...file) {
 // tag points a tag at a commit through the data port, as the tag route will (R-HF-026).
 func (e *env) tag(name, commit string) {
 	e.t.Helper()
-	v := e.st.Number(`SELECT version_id FROM huggingface_commits WHERE model = $1 AND commit_id = $2`, model, commit)
+	v := e.st.Number(`SELECT version_id FROM huggingface_commits WHERE package = $1 AND commit_id = $2`, model, commit)
 	repoID := e.st.Number(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2`, project, repo)
 	if err := e.db.InTx(context.Background(), func(tx meta.Tx) error {
 		return e.port.SetLocalRef(context.Background(), tx, repoID, model, rows.LocalRef{Name: name, Kind: rows.KindTag, VersionID: v})

@@ -1,11 +1,12 @@
--- The statements of a local Hugging Face repository (formats/huggingface.md R-HF-020, R-HF-036): the rows of a commit, its listing and
--- its model's branches and tags (migration 00268), written in the transaction that writes the commit's items and read by the routes of
--- L1. A commit is visible while its version row is live: a trashed version hides its commit, its listing and the names on it.
+-- The statements of a local Hugging Face repository (formats/huggingface.md R-HF-020, R-HF-036, R-HF-045): the rows of a commit, its
+-- listing and its package's branches and tags (migrations 00268 and 00318; a package is a model or a dataset), written in the transaction
+-- that writes the commit's items and read by the routes of L1. A commit is visible while its version row is live: a trashed version
+-- hides its commit, its listing and the names on it.
 
 -- name: HuggingFacePutLocalCommit :exec
 -- Records a commit on its version row.
-INSERT INTO huggingface_commits (version_id, repo_id, model, commit_id, parent_id, summary, description)
-VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(model)::text, sqlc.arg(commit_id)::text,
+INSERT INTO huggingface_commits (version_id, repo_id, package, commit_id, parent_id, summary, description)
+VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(package)::text, sqlc.arg(commit_id)::text,
         NULLIF(sqlc.arg(parent_id)::text, ''), sqlc.arg(summary)::text, sqlc.arg(description)::text);
 
 -- name: HuggingFacePutLocalFiles :exec
@@ -17,14 +18,14 @@ SELECT sqlc.arg(version_id)::bigint, e ->> 'path', (e ->> 'size')::bigint, decod
   FROM jsonb_array_elements(sqlc.arg(files)::jsonb) AS e;
 
 -- name: HuggingFaceLocalCommit :many
--- The live commit of a model by its ID, with its version's time and the time of the model's first live commit. At most one row.
+-- The live commit of a package by its ID, with its version's time and the time of the package's first live commit. At most one row.
 SELECT c.version_id, c.commit_id::text AS commit_id, COALESCE(c.parent_id, '')::text AS parent_id, c.summary, c.description,
        pv.created_at,
        (SELECT min(fv.created_at) FROM huggingface_commits f JOIN package_versions fv ON fv.id = f.version_id
-         WHERE f.repo_id = c.repo_id AND f.model = c.model AND fv.trashed_at IS NULL)::timestamptz AS model_created_at
+         WHERE f.repo_id = c.repo_id AND f.package = c.package AND fv.trashed_at IS NULL)::timestamptz AS package_created_at
   FROM huggingface_commits c
   JOIN package_versions pv ON pv.id = c.version_id
- WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND c.commit_id = sqlc.arg(commit_id)::text
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.package = sqlc.arg(package)::text AND c.commit_id = sqlc.arg(commit_id)::text
    AND pv.trashed_at IS NULL
  LIMIT 1;
 
@@ -37,63 +38,64 @@ SELECT path::text AS path, size, sha256, git_sha1
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: HuggingFaceLocalRefs :many
--- The branches and tags of a model whose commit is live, by kind and name, at most max_rows.
+-- The branches and tags of a package whose commit is live, by kind and name, at most max_rows.
 SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.message, r.created_at
   FROM huggingface_refs r
   JOIN huggingface_commits c ON c.version_id = r.version_id
   JOIN package_versions pv ON pv.id = r.version_id
- WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.model = sqlc.arg(model)::text AND pv.trashed_at IS NULL
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.package = sqlc.arg(package)::text AND pv.trashed_at IS NULL
  ORDER BY r.kind, r.name
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: HuggingFaceLocalRef :many
--- A branch or tag of a model by its name, when its commit is live. At most one row.
+-- A branch or tag of a package by its name, when its commit is live. At most one row.
 SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.message, r.created_at
   FROM huggingface_refs r
   JOIN huggingface_commits c ON c.version_id = r.version_id
   JOIN package_versions pv ON pv.id = r.version_id
- WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.model = sqlc.arg(model)::text AND r.name = sqlc.arg(name)::text
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.package = sqlc.arg(package)::text AND r.name = sqlc.arg(name)::text
    AND pv.trashed_at IS NULL
  LIMIT 1;
 
 -- name: HuggingFaceLocalFilesBySHA256 :many
--- The files of a model's live commits by their SHA-256, one per SHA-256 of the list, with its commit and the size of its live item: what
--- an LFS batch skips and a commit's lfsFile takes from what the model stores (R-HF-027, R-HF-025, Q-HF-75). One statement for the whole
--- list: the model's commits come by the unique index of (repo_id, model, commit_id), their files by their version, and each file's item by
--- items_live_path at prefix || commit || '/' || path (huggingface.FilePath, prefix "models/{id}/"), a live file. Of several files of
--- one SHA-256 the newest commit's is taken. Measured (2026-12-14, 11,600 file rows, 51,000 versions; a model of 200 commits of 20 files):
--- no scan of a table; the read is the model's 4,000 file rows, filtered (top node Unique, cost 1,273, 3.8 ms custom and 9 ms generic for
--- 100 sums). No index on sha256: with one, the planner chose in one of two measured states a merge join of 7 million rows (1.4 s).
+-- The files of a package's live commits by their SHA-256, one per SHA-256 of the list, with its commit and the size of its live item:
+-- what an LFS batch skips and a commit's lfsFile takes from what the package stores (R-HF-027, R-HF-025, Q-HF-75). One statement for the
+-- whole list: the package's commits come by the unique index of (repo_id, package, commit_id), their files by their version, and each
+-- file's item by items_live_path at prefix || commit || '/' || path (huggingface.FilePath, prefix "models/{id}/" or "datasets/{id}/"), a
+-- live file. Of several files of one SHA-256 the newest commit's is taken. Measured (2026-12-14, 11,600 file rows, 51,000 versions; a
+-- model of 200 commits of 20 files): no scan of a table; the read is the model's 4,000 file rows, filtered (top node Unique, cost 1,273,
+-- 3.8 ms custom and 9 ms generic for 100 sums). No index on sha256: with one, the planner chose in one of two measured states a merge
+-- join of 7 million rows (1.4 s).
 SELECT DISTINCT ON (f.sha256) f.sha256, c.commit_id::text AS commit_id, f.path::text AS path, COALESCE(i.size, 0)::bigint AS size
   FROM huggingface_commits c
   JOIN package_versions pv ON pv.id = c.version_id
   JOIN huggingface_commit_files f ON f.version_id = c.version_id
   JOIN items i ON i.repo_id = c.repo_id AND i.path = sqlc.arg(prefix)::text || c.commit_id || '/' || f.path AND i.trashed_at IS NULL
                AND i.kind = 'file'
- WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND f.sha256 = ANY(sqlc.arg(sums)::bytea[])
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.package = sqlc.arg(package)::text AND f.sha256 = ANY(sqlc.arg(sums)::bytea[])
    AND pv.trashed_at IS NULL
  ORDER BY f.sha256, c.version_id DESC;
 
--- name: HuggingFaceLocalModelExists :one
--- Whether a model holds a live commit.
+-- name: HuggingFaceLocalPackageExists :one
+-- Whether a package holds a live commit.
 SELECT EXISTS (
   SELECT 1 FROM huggingface_commits c JOIN package_versions pv ON pv.id = c.version_id
-   WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND pv.trashed_at IS NULL
+   WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.package = sqlc.arg(package)::text AND pv.trashed_at IS NULL
 )::boolean AS found;
 
 -- name: HuggingFaceSetLocalRef :exec
 -- Points a branch or a tag at a commit: a new name is created, a name of the same kind moves (a tag only by its delete and create, which
 -- the caller decides). A name of the other kind keeps its kind and target: the caller refuses it first (Q-HF-77).
-INSERT INTO huggingface_refs (repo_id, model, name, kind, version_id, message)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(model)::text, sqlc.arg(name)::text, sqlc.arg(kind)::text, sqlc.arg(version_id)::bigint,
+INSERT INTO huggingface_refs (repo_id, package, name, kind, version_id, message)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(package)::text, sqlc.arg(name)::text, sqlc.arg(kind)::text, sqlc.arg(version_id)::bigint,
         sqlc.arg(message)::text)
-ON CONFLICT (repo_id, model, name) DO UPDATE SET version_id = EXCLUDED.version_id, message = EXCLUDED.message
+ON CONFLICT (repo_id, package, name) DO UPDATE SET version_id = EXCLUDED.version_id, message = EXCLUDED.message
  WHERE huggingface_refs.kind = EXCLUDED.kind;
 
 -- name: HuggingFaceDeleteLocalRef :execrows
--- Deletes a branch or a tag of a model by its name.
+-- Deletes a branch or a tag of a package by its name.
 DELETE FROM huggingface_refs
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND model = sqlc.arg(model)::text AND name = sqlc.arg(name)::text;
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND package = sqlc.arg(package)::text AND name = sqlc.arg(name)::text;
 
 -- name: HuggingFaceLocalNames :many
 -- The branches and tags that name the given commits (their version rows), by commit and name: what a removal of a commit refuses and what
@@ -112,20 +114,20 @@ SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.k
  WHERE c.version_id = ANY(sqlc.arg(version_ids)::bigint[])
  ORDER BY c.version_id, r.kind, r.name;
 
--- name: HuggingFaceLocalModelNames :many
--- The commits the branches and tags of the given models name, by model and name, at most max_rows per model: a cleanup run's protections
--- of a page of models in one statement (R-HF-004, storage.md Q-STOR-829).
-SELECT m.model::text AS model, n.name::text AS name, n.kind::text AS kind, n.commit_id::text AS commit_id
-  FROM (SELECT unnest(sqlc.arg(models)::text[]) AS model) m
+-- name: HuggingFaceLocalPackageNames :many
+-- The commits the branches and tags of the given packages name, by package and name, at most max_rows per package: a cleanup run's
+-- protections of a page of packages in one statement (R-HF-004, storage.md Q-STOR-829).
+SELECT m.package::text AS package, n.name::text AS name, n.kind::text AS kind, n.commit_id::text AS commit_id
+  FROM (SELECT unnest(sqlc.arg(packages)::text[]) AS package) m
  CROSS JOIN LATERAL (
        SELECT r.name, r.kind, c.commit_id
          FROM huggingface_refs r
          JOIN huggingface_commits c ON c.version_id = r.version_id
-        WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.model = m.model
+        WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.package = m.package
         ORDER BY r.name
         LIMIT sqlc.arg(max_rows)::int
        ) n
- ORDER BY m.model, n.name;
+ ORDER BY m.package, n.name;
 
 -- name: HuggingFaceLiveVersionFiles :many
 -- The paths of the live files of a version, at most max_rows: what a removal of some of a commit's files leaves (R-HF-036).
@@ -136,43 +138,43 @@ SELECT path::text AS path
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: HuggingFaceTrashedHistories :many
--- The histories of a model, each named by its first commit (the version's attributes.root, Q-HF-80), whose trashed commits hold a
--- trashed file: an empty commit of a deleted model goes to the trash while its history has one there, and is deleted for good otherwise
+-- The histories of a package, each named by its first commit (the version's attributes.root, Q-HF-80), whose trashed commits hold a
+-- trashed file: an empty commit of a deleted package goes to the trash while its history has one there, and is deleted for good otherwise
 -- (Q-HF-126). trash: reads the trashed commits and files on purpose.
 SELECT DISTINCT (pv.attributes ->> 'root')::text AS root
   FROM huggingface_commits c
   JOIN package_versions pv ON pv.id = c.version_id
- WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND pv.trashed_at IS NOT NULL
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.package = sqlc.arg(package)::text AND pv.trashed_at IS NOT NULL
    AND pv.attributes ->> 'root' IS NOT NULL
    AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.trashed_at IS NOT NULL)
  ORDER BY 1;
 
 -- name: HuggingFaceRestoreEmptyCommits :many
--- Brings the trashed commits of a model that hold no file back with a restore of a commit of their history (Q-HF-126), with the commit
+-- Brings the trashed commits of a package that hold no file back with a restore of a commit of their history (Q-HF-126), with the commit
 -- rows, the empty listing and the names that hang on them, where no live row of their version exists; the restored version rows come
 -- back. trash: a commit holds no file when no item row, live or trashed, names its version.
 UPDATE package_versions pv
    SET trashed_at = NULL
   FROM huggingface_commits c
- WHERE c.version_id = pv.id AND c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text
+ WHERE c.version_id = pv.id AND c.repo_id = sqlc.arg(repo_id)::bigint AND c.package = sqlc.arg(package)::text
    AND pv.trashed_at IS NOT NULL AND pv.attributes ->> 'root' = ANY(sqlc.arg(roots)::text[])
    AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id)
    AND NOT EXISTS (SELECT 1 FROM package_versions l WHERE l.package_id = pv.package_id AND l.version = pv.version AND l.trashed_at IS NULL)
 RETURNING pv.id;
 
 -- name: HuggingFaceEmptyCommitsWithoutHistory :many
--- The trashed commits of a model that hold no file and whose history has no trashed commit with a file left: the purge of the trash that
+-- The trashed commits of a package that hold no file and whose history has no trashed commit with a file left: the purge of the trash that
 -- took the last of those deletes them (Q-HF-126). trash: reads the trashed commits and files on purpose.
 SELECT pv.id
   FROM huggingface_commits c
   JOIN package_versions pv ON pv.id = c.version_id
- WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND pv.trashed_at IS NOT NULL
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.package = sqlc.arg(package)::text AND pv.trashed_at IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id)
    AND NOT EXISTS (
          SELECT 1
            FROM huggingface_commits fc
            JOIN package_versions fv ON fv.id = fc.version_id
-          WHERE fc.repo_id = c.repo_id AND fc.model = c.model AND fv.trashed_at IS NOT NULL
+          WHERE fc.repo_id = c.repo_id AND fc.package = c.package AND fv.trashed_at IS NOT NULL
             AND fv.attributes ->> 'root' IS NOT DISTINCT FROM pv.attributes ->> 'root'
             AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = fv.id AND i.trashed_at IS NOT NULL))
  ORDER BY pv.id;

@@ -164,7 +164,7 @@ func (f Format) lfsBatch(ctx context.Context, rq *formats.Request, w http.Respon
 	if err != nil {
 		return err
 	}
-	exists, err := st.LocalModelExists(ctx, rq.RepoRef().ID, id)
+	exists, err := st.LocalPackageExists(ctx, rq.RepoRef().ID, id)
 	if err != nil {
 		return err
 	}
@@ -660,7 +660,7 @@ func (f Format) lfsVerify(ctx context.Context, rq *formats.Request, w http.Respo
 		return err
 	}
 	if !h.known(o.sum, o.size) {
-		return errs.NotFoundBecause("the object is neither uploaded by this caller for the model nor stored in it")
+		return errs.NotFoundBecause("the object is neither uploaded by this caller for the package nor stored in it")
 	}
 	return writeLFS(w, struct{}{})
 }

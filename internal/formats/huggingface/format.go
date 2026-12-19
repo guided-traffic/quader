@@ -21,14 +21,12 @@
 package huggingface
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"reflect"
 	"slices"
 	"strings"
 
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
@@ -176,10 +174,10 @@ func (Format) Descriptor() formats.Descriptor {
 		},
 		PropertyPrefix: "huggingface.",
 		// The port reads the generic rows of a remote's commits for the view, holds the replica's cache of listings (port.go,
-		// Q-HF-18), and keeps a local repository's commits, listings, branches and tags (migration 00268).
+		// Q-HF-18), and keeps a local repository's commits, listings, branches and tags by package (migrations 00268 and 00318).
 		DataPort: reflect.TypeFor[Store](),
-		// A model's file exists only in a commit its client made (R-HF-020, Q-STOR-741): a copy brings no commit.
-		NoCopy:           "A model's file exists only in a commit its client made; a copy brings no commit, branch or tag.",
+		// A model's or a dataset's file exists only in a commit its client made (R-HF-020, R-HF-045, Q-STOR-741): a copy brings no commit.
+		NoCopy:           "A model's or a dataset's file exists only in a commit its client made; a copy brings no commit, branch or tag.",
 		MaxDocumentBytes: MaxDocumentBytes,
 		// A file's digest comes from its commit's listing, which its address names (Q-HF-9).
 		VerifyAnnouncedDigests: true,
@@ -282,8 +280,8 @@ func (f Format) buildRoutes() []formats.Route {
 // the type's prefix before the ID as huggingface_hub writes it (api/datasets/{id}/…, datasets/{id}/resolve/…, datasets/{id}.git/…, and
 // Quader's own Xet paths api/xet/…/datasets/{id}/…), and its package datasets/{id}. Its grammar is the model route's on the path with
 // the prefix taken out, so a dataset's path reads as the model's does, and since no model ID begins with a reserved segment (datasets,
-// api) no path reads as both. Its handler is the model route's, which reads the type from the package name; a write answers 501 until a
-// local repository takes datasets, and a Xet read 404 EntryNotFound until a dataset's Xet reads are built (Q-HF-88).
+// api) no path reads as both. Its handler is the model route's, which reads the type from the package name: every read, write, LFS and
+// Xet route of a dataset acts as the model's and answers with the dataset's addresses (R-HF-045).
 //
 //	model                                     dataset
 //	api/models/{id}/revision/{rev}       ─▶  api/datasets/{id}/revision/{rev}
@@ -291,55 +289,44 @@ func (f Format) buildRoutes() []formats.Route {
 //	{org}/{name}.git/info/lfs/…          ─▶  datasets/{org}/{name}.git/info/lfs/…
 //	api/xet/read/{id}/{commit}/…         ─▶  api/xet/read/datasets/{id}/{commit}/…
 
-// How a dataset's twin answers.
-const (
-	// twinServes runs the model route's handler.
-	twinServes = iota
-	// twinNotBuilt answers a write 501 once the caller holds its action, create_pr 400 first (notBuilt).
-	twinNotBuilt
-	// twinNotServed answers a Xet read 404 EntryNotFound, on which huggingface_hub downloads by plain HTTP (notServed).
-	twinNotServed
-)
-
-// datasetTwin is the name and the examples of a dataset's twin of a model route, and how it answers.
+// datasetTwin is the name and the examples of a dataset's twin of a model route.
 type datasetTwin struct {
 	name     string
 	examples []string
-	answers  int
 }
 
 // datasetTwins are the twins of the model routes that name a package, by the model route's name; a function, because a package-level
 // map is shared state (R-ARCH-032).
 func datasetTwins() map[string]datasetTwin {
 	return map[string]datasetTwin{
-		RouteModel:     {RouteDataset, []string{"api/datasets/stanfordnlp/imdb", "api/datasets/imdb"}, twinServes},
-		RouteRevision:  {RouteDatasetRevision, []string{"api/datasets/stanfordnlp/imdb/revision/main", "api/datasets/stanfordnlp/imdb/revision/refs%2Fconvert%2Fparquet"}, twinServes},
-		RouteTree:      {RouteDatasetTree, []string{"api/datasets/stanfordnlp/imdb/tree/main", "api/datasets/imdb/tree/main/plain_text"}, twinServes},
-		RoutePathsInfo: {RouteDatasetPathsInfo, []string{"api/datasets/stanfordnlp/imdb/paths-info/main", "api/datasets/imdb/paths-info/main"}, twinServes},
-		RouteRefs:      {RouteDatasetRefs, []string{"api/datasets/stanfordnlp/imdb/refs", "api/datasets/imdb/refs"}, twinServes},
+		RouteModel:     {RouteDataset, []string{"api/datasets/stanfordnlp/imdb", "api/datasets/imdb"}},
+		RouteRevision:  {RouteDatasetRevision, []string{"api/datasets/stanfordnlp/imdb/revision/main", "api/datasets/stanfordnlp/imdb/revision/refs%2Fconvert%2Fparquet"}},
+		RouteTree:      {RouteDatasetTree, []string{"api/datasets/stanfordnlp/imdb/tree/main", "api/datasets/imdb/tree/main/plain_text"}},
+		RoutePathsInfo: {RouteDatasetPathsInfo, []string{"api/datasets/stanfordnlp/imdb/paths-info/main", "api/datasets/imdb/paths-info/main"}},
+		RouteRefs:      {RouteDatasetRefs, []string{"api/datasets/stanfordnlp/imdb/refs", "api/datasets/imdb/refs"}},
 		RouteFile: {RouteDatasetFile, []string{
 			"datasets/stanfordnlp/imdb/resolve/" + refExampleCommit + "/plain_text/train-00000-of-00001.parquet",
 			"datasets/imdb/resolve/" + refExampleCommit + "/plain_text/test-00000-of-00001.parquet",
-		}, twinServes},
-		RoutePreupload:     {RouteDatasetPreupload, []string{"api/datasets/acme/tickets/preupload/main"}, twinNotBuilt},
-		RouteCommit:        {RouteDatasetCommit, []string{"api/datasets/acme/tickets/commit/main"}, twinNotBuilt},
-		RouteBranchCreate:  {RouteDatasetBranchCreate, []string{"api/datasets/acme/tickets/branch/dev"}, twinNotBuilt},
-		RouteBranchDelete:  {RouteDatasetBranchDelete, []string{"api/datasets/acme/tickets/branch/dev"}, twinNotBuilt},
-		RouteTagCreate:     {RouteDatasetTagCreate, []string{"api/datasets/acme/tickets/tag/main"}, twinNotBuilt},
-		RouteTagDelete:     {RouteDatasetTagDelete, []string{"api/datasets/acme/tickets/tag/v1.0"}, twinNotBuilt},
-		RouteLFSBatch:      {RouteDatasetLFSBatch, []string{"datasets/acme/tickets.git/info/lfs/objects/batch"}, twinNotBuilt},
-		RouteLFSObject:     {RouteDatasetLFSObject, []string{"datasets/acme/tickets.git/info/lfs/objects/" + exampleSHA256 + "/2048", "datasets/acme/tickets.git/info/lfs/objects/" + exampleSHA256 + "/10485760/2"}, twinNotBuilt},
-		RouteLFSComplete:   {RouteDatasetLFSComplete, []string{"datasets/acme/tickets.git/info/lfs/objects/" + exampleSHA256 + "/10485760"}, twinNotBuilt},
-		RouteLFSVerify:     {RouteDatasetLFSVerify, []string{"datasets/acme/tickets.git/info/lfs/objects/" + exampleSHA256 + "/2048/verify"}, twinNotBuilt},
-		RouteXetWriteToken: {RouteDatasetXetWriteToken, []string{"api/datasets/acme/tickets/xet-write-token/main"}, twinNotBuilt},
-		RouteXetWriteGet:   {RouteDatasetXetWriteGet, []string{"api/xet/write/datasets/acme/tickets/" + exampleSession + "/v1/chunks/default/" + exampleSHA256}, twinNotBuilt},
-		RouteXetWritePost:  {RouteDatasetXetWritePost, []string{"api/xet/write/datasets/acme/tickets/" + exampleSession + "/v1/xorbs/default/" + exampleSHA256}, twinNotBuilt},
-		RouteXetReadToken:  {RouteDatasetXetReadToken, []string{"api/datasets/acme/tickets/xet-read-token/main"}, twinNotServed},
-		RouteXetRecon:      {RouteDatasetXetRecon, []string{"api/xet/read/datasets/acme/tickets/" + refExampleCommit + "/v1/reconstructions/" + exampleSHA256}, twinNotServed},
-		RouteXetReconV2:    {RouteDatasetXetReconV2, []string{"api/xet/read/datasets/acme/tickets/" + refExampleCommit + "/v2/reconstructions/" + exampleSHA256}, twinNotServed},
-		RouteXetXorb:       {RouteDatasetXetXorb, []string{"api/xet/read/datasets/acme/tickets/" + refExampleCommit + "/xorbs/" + exampleSHA256 + "/0"}, twinNotServed},
-		RouteModelPage:     {RouteDatasetPage, []string{"datasets/acme/tickets"}, twinServes},
-		RouteCommitPage:    {RouteDatasetCommitPage, []string{"datasets/acme/tickets/commit/" + refExampleCommit}, twinServes},
+		}},
+		RoutePreupload:     {RouteDatasetPreupload, []string{"api/datasets/acme/tickets/preupload/main"}},
+		RouteCommit:        {RouteDatasetCommit, []string{"api/datasets/acme/tickets/commit/main"}},
+		RouteBranchCreate:  {RouteDatasetBranchCreate, []string{"api/datasets/acme/tickets/branch/dev"}},
+		RouteBranchDelete:  {RouteDatasetBranchDelete, []string{"api/datasets/acme/tickets/branch/dev"}},
+		RouteTagCreate:     {RouteDatasetTagCreate, []string{"api/datasets/acme/tickets/tag/main"}},
+		RouteTagDelete:     {RouteDatasetTagDelete, []string{"api/datasets/acme/tickets/tag/v1.0"}},
+		RouteLFSBatch:      {RouteDatasetLFSBatch, []string{"datasets/acme/tickets.git/info/lfs/objects/batch"}},
+		RouteLFSObject:     {RouteDatasetLFSObject, []string{"datasets/acme/tickets.git/info/lfs/objects/" + exampleSHA256 + "/2048", "datasets/acme/tickets.git/info/lfs/objects/" + exampleSHA256 + "/10485760/2"}},
+		RouteLFSComplete:   {RouteDatasetLFSComplete, []string{"datasets/acme/tickets.git/info/lfs/objects/" + exampleSHA256 + "/10485760"}},
+		RouteLFSVerify:     {RouteDatasetLFSVerify, []string{"datasets/acme/tickets.git/info/lfs/objects/" + exampleSHA256 + "/2048/verify"}},
+		RouteXetWriteToken: {RouteDatasetXetWriteToken, []string{"api/datasets/acme/tickets/xet-write-token/main"}},
+		RouteXetWriteGet:   {RouteDatasetXetWriteGet, []string{"api/xet/write/datasets/acme/tickets/" + exampleSession + "/v1/chunks/default/" + exampleSHA256}},
+		RouteXetWritePost:  {RouteDatasetXetWritePost, []string{"api/xet/write/datasets/acme/tickets/" + exampleSession + "/v1/xorbs/default/" + exampleSHA256}},
+		RouteXetReadToken:  {RouteDatasetXetReadToken, []string{"api/datasets/acme/tickets/xet-read-token/main"}},
+		RouteXetRecon:      {RouteDatasetXetRecon, []string{"api/xet/read/datasets/acme/tickets/" + refExampleCommit + "/v1/reconstructions/" + exampleSHA256}},
+		RouteXetReconV2:    {RouteDatasetXetReconV2, []string{"api/xet/read/datasets/acme/tickets/" + refExampleCommit + "/v2/reconstructions/" + exampleSHA256}},
+		RouteXetXorb:       {RouteDatasetXetXorb, []string{"api/xet/read/datasets/acme/tickets/" + refExampleCommit + "/xorbs/" + exampleSHA256 + "/0"}},
+		RouteModelPage:     {RouteDatasetPage, []string{"datasets/acme/tickets"}},
+		RouteCommitPage:    {RouteDatasetCommitPage, []string{"datasets/acme/tickets/commit/" + refExampleCommit}},
 	}
 }
 
@@ -374,12 +361,6 @@ func (f Format) datasetRoutes(models []formats.Route) []formats.Route {
 		d.Classes = slices.Clone(r.Classes)
 		d.Template = "/" + lead.dataset + strings.Replace(strings.TrimPrefix(r.Template, "/"+lead.model), "{model...}", "{dataset...}", 1)
 		d.Match = datasetMatch(lead.model, lead.dataset, r.Match)
-		switch tw.answers {
-		case twinNotBuilt:
-			d.Handler = f.notBuilt
-		case twinNotServed:
-			d.Handler = f.notServed
-		}
 		out = append(out, d)
 	}
 	return out
@@ -400,25 +381,6 @@ func datasetMatch(modelLead, datasetLead string, model func(string) (formats.Par
 		p[paramModel] = typeDataset.pkg(p[paramModel])
 		return p, true
 	}
-}
-
-// notBuilt answers a dataset's write before a local repository takes datasets (Q-HF-88): 400 for a pull request, which is not offered
-// (Q-HF-81), else 501 once the caller holds the route's action on the dataset.
-func (f Format) notBuilt(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
-	if err := refusePullRequest(rq); err != nil {
-		return err
-	}
-	id := rq.Params.Get(paramModel)
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: id, Path: InfoPath(id), Actions: []formats.Action{rq.Route.Action}}); err != nil {
-		return err
-	}
-	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "Quader does not take uploads of Hugging Face datasets yet.")
-}
-
-// notServed answers a dataset's Xet read before it is built as a path the Hub does not have (Q-HF-88): huggingface_hub then downloads
-// the file by plain HTTP. No file of a dataset names a Xet signal meanwhile (writeXetSignals).
-func (f Format) notServed(context.Context, *formats.Request, http.ResponseWriter) error {
-	return errs.NotFoundBecause("the format serves no Xet read of a dataset yet", errs.WithHeader(headerErrorCode, codeEntryNotFound))
 }
 
 // Match resolves a request to one of the routes.

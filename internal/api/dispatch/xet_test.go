@@ -19,7 +19,8 @@ import (
 // TestR_HF_029_TheXetRoutesTakeTheXetToken is the seam of the Xet token (ADR-486): the authentication stage learns from the dispatcher
 // that a request reaches a Xet read route (R-HF-034) or a CAS write route (R-HF-030), and no other route of the format or of another; a
 // Xet token's grant is the ceiling of such a request, its repository and its model with pull for a read and push for a write, and a model
-// outside it answers 404; a CAS write without a Xet token answers 404 too (R-HF-029, Q-HF-69). Unit tier, milliseconds; no data.
+// outside it answers 404, the dataset of the model's ID among them, read and written through the dataset's twins (R-HF-045); a CAS write
+// without a Xet token answers 404 too (R-HF-029, Q-HF-69). Unit tier, milliseconds; no data.
 func TestR_HF_029_TheXetRoutesTakeTheXetToken(t *testing.T) {
 	repos := &fakeRepos{byKey: map[qname.Repo]repository.Repository{
 		qr("hf"): {ID: "1", Name: qr("hf"), Class: repository.Remote, Format: string(huggingface.ID)},
@@ -78,6 +79,31 @@ func TestR_HF_029_TheXetRoutesTakeTheXetToken(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	// The dataset of the token's model ID, as the dataset's twins of the Xet routes read its package from their paths.
+	hf := huggingface.New()
+	pusherCtx := caller.WithPrincipal(context.Background(), caller.Principal{Credential: caller.Credential{Registry: &caller.RegistryGrant{
+		Entries: []caller.RegistryEntry{{Repo: qr("hf"), Name: "acme/tiny", Pull: true, Push: true}},
+	}}})
+	for _, c := range []struct{ method, path string }{
+		{http.MethodGet, "api/xet/read/acme/tiny/" + strings.Repeat("a", 40) + "/v1/reconstructions/" + strings.Repeat("b", 64)},
+		{http.MethodPost, "api/xet/write/acme/tiny/" + strings.Repeat("c", 64) + "/v1/xorbs/default/" + strings.Repeat("b", 64)},
+	} {
+		rt, p, err := hf.Match(c.method, c.path)
+		if err != nil {
+			t.Fatalf("%s %s: %v", c.method, c.path, err)
+		}
+		if err := xetCeiling(pusherCtx, rt, p, qr("hf")); err != nil {
+			t.Errorf("the model's own %s: %v", rt.Name, err)
+		}
+		rt, p, err = hf.Match(c.method, strings.Replace(strings.Replace(c.path, "/read/", "/read/datasets/", 1), "/write/", "/write/datasets/", 1))
+		if err != nil || !strings.Contains(rt.Name, "dataset") {
+			t.Fatalf("the dataset's twin of %s: %v %v", c.path, rt, err)
+		}
+		if err := xetCeiling(pusherCtx, rt, p, qr("hf")); errs.KindOf(err) != errs.NotFound {
+			t.Errorf("the model's Xet token on the dataset of its ID, %s: %v, want 404", rt.Name, err)
+		}
+	}
+
 	if err := xetCeiling(ctx, &formats.Route{PackageParam: "model"}, formats.Params{"model": "acme/other"}, qr("hf")); err != nil {
 		t.Errorf("a route without the Xet token: %v", err)
 	}

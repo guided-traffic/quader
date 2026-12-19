@@ -223,7 +223,8 @@ func TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs(t *testing.T) {
 }
 
 // TestR_HF_022_CreateRepoAndDeleteRepo: create_repo places {organization}/{name}, or the caller's name without an organization, answers
-// 200 with the URL and a model whose main holds an empty first commit, 409 with the URL for a model that exists, 400 for another type, a
+// 200 with the URL and a model whose main holds an empty first commit, 409 with the URL for a model that exists, 400 for a type the
+// format does not serve (a dataset's create is TestR_HF_045_CreateRepoAndDeleteRepoByType's), a
 // name ending in .git and a private model in a repository others read, 401 to an anonymous caller without an organization; delete_repo
 // takes the model with its empty commits, and a second one answers 404 RepoNotFound (R-HF-022, R-HF-036). Unit tier, milliseconds; no
 // files.
@@ -249,7 +250,7 @@ func TestR_HF_022_CreateRepoAndDeleteRepo(t *testing.T) {
 		t.Errorf("create again: %d %s, want 409 with the url", resp.Code, resp.Body.String())
 	}
 	for body, want := range map[string]int{
-		`{"name":"x","organization":"acme","type":"dataset"}`:       http.StatusBadRequest,
+		`{"name":"x","organization":"acme","type":"space"}`:         http.StatusBadRequest,
 		`{"name":"x.git","organization":"acme"}`:                    http.StatusBadRequest,
 		`{"name":"a/b","organization":"acme"}`:                      http.StatusBadRequest,
 		`{"name":"x","organization":"acme","visibility":"private"}`: http.StatusBadRequest,
@@ -370,7 +371,7 @@ func TestR_HF_025_CommitWritesOnTheBranchHead(t *testing.T) {
 		t.Errorf("model info after the empty commit: %s", info)
 	}
 	pub := st.local().published[seeded:]
-	if len(pub) != 2 || pub[0].Commit != got.CommitOID || pub[0].Model != testModel || len(pub[0].Files) != 4 || pub[0].Claim != "" ||
+	if len(pub) != 2 || pub[0].Commit != got.CommitOID || pub[0].Package != testModel || len(pub[0].Files) != 4 || pub[0].Claim != "" ||
 		pub[1].Commit != empty.CommitOID || len(pub[1].Files) != 0 {
 		t.Errorf("the recorded publishes %+v, want the two commits written, the first with its 4 files", pub)
 	}

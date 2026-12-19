@@ -122,17 +122,17 @@ func headMoved(err error) bool { return errors.Is(err, errHeadMoved) }
 // as its root, which tells a model created again from the one a restore brings back (Q-HF-80).
 func recordLocalCommit(ctx context.Context, tx formats.Tx, lw localWrite, id string, lc *LocalCommit, lead *formats.ItemRef) error {
 	if slices.ContainsFunc(lw.live, func(v formats.VersionRow) bool { return v.Version == lc.Commit }) {
-		return errs.E(errs.Conflict, errs.CodeConflict, "The model "+quote(id)+" already has the commit "+lc.Commit+".")
+		return errs.E(errs.Conflict, errs.CodeConflict, upperFirst(named(id))+" already has the commit "+lc.Commit+".")
 	}
 	head, found, err := lw.st.LocalRefIn(ctx, tx, lw.repo.ID, id, lc.Branch)
 	switch {
 	case err != nil:
 		return err
 	case found && head.Kind != rows.KindBranch:
-		return errs.E(errs.Invalid, errs.CodeInvalid, "The revision "+quote(lc.Branch)+" of "+quote(id)+" is a tag: a commit goes on a branch.")
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The revision "+quote(lc.Branch)+" of "+named(id)+" is a tag: a commit goes on a branch.")
 	case head.Commit != lc.Parent:
 		return errs.E(errs.PreconditionFailed, errs.CodePreconditionFailed,
-			"The branch "+quote(lc.Branch)+" of "+quote(id)+" moved to "+head.Commit+".", errs.WithCause(errHeadMoved))
+			"The branch "+quote(lc.Branch)+" of "+named(id)+" moved to "+head.Commit+".", errs.WithCause(errHeadMoved))
 	}
 	attrs, err := json.Marshal(versionAttributes{
 		Kind: "commit", StoredAs: lc.Branch, CommittedAt: time.Now().UTC().Format(time.RFC3339), Root: rootOf(lw.live, lc),
@@ -147,7 +147,7 @@ func recordLocalCommit(ctx context.Context, tx formats.Tx, lw localWrite, id str
 		return err
 	}
 	if err := lw.st.PutLocalCommit(ctx, tx, rows.NewLocalCommit{
-		RepoID: lw.repo.ID, VersionID: int64(v), Model: id, Commit: lc.Commit, Parent: lc.Parent,
+		RepoID: lw.repo.ID, VersionID: int64(v), Package: id, Commit: lc.Commit, Parent: lc.Parent,
 		Summary: lc.Summary, Description: lc.Description, Files: lc.Files,
 	}); err != nil {
 		return err
@@ -159,7 +159,7 @@ func recordLocalCommit(ctx context.Context, tx formats.Tx, lw localWrite, id str
 		return err
 	}
 	p := rows.Published{
-		RepoKey: lw.repo.Name.String(), Model: id, Commit: lc.Commit, Actor: lw.actor, Files: lc.Files, Claim: lw.claim,
+		RepoKey: lw.repo.Name.String(), Package: id, Commit: lc.Commit, Actor: lw.actor, Files: lc.Files, Claim: lw.claim,
 		ShadowUndetermined: lw.shadow.Undetermined,
 	}
 	for _, s := range lw.shadow.Shadowed {
@@ -350,7 +350,7 @@ func commitsGone(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEv
 			if !in {
 				s, _ := parseStored(p)
 				return nil, errs.E(errs.Conflict, errs.CodeConflict, fmt.Sprintf(
-					"The files of the commit %s of %s are removed together: remove the commit, not some of its files.", s.commit, quote(id)))
+					"The files of the commit %s of %s are removed together: remove the commit, not some of its files.", s.commit, named(id)))
 			}
 		}
 		if len(left) == 0 {
@@ -372,11 +372,11 @@ func refuseNamedCommits(ctx context.Context, tx formats.Tx, st Store, e formats.
 	if err != nil {
 		return err
 	}
-	var named []string
+	var taken []string
 	for _, v := range ids {
-		named = append(named, names[v]...)
+		taken = append(taken, names[v]...)
 	}
-	if len(named) == 0 {
+	if len(taken) == 0 {
 		return nil
 	}
 	live, err := e.Packages.Versions(ctx, pkg)
@@ -398,9 +398,10 @@ func refuseNamedCommits(ctx context.Context, tx formats.Tx, st Store, e formats.
 			if err != nil {
 				return err
 			}
-			slices.Sort(named)
+			slices.Sort(taken)
 			return errs.E(errs.Conflict, errs.CodeConflict, fmt.Sprintf(
-				"A commit of %s is named by %s: delete or move those names first, or remove the whole model.", quote(id), strings.Join(named, ", ")))
+				"A commit of %s is named by %s: delete or move those names first, or remove the whole %s.", named(id), strings.Join(taken, ", "),
+				nameOf(id).typ.word()))
 		}
 	}
 	return nil
@@ -446,7 +447,7 @@ func localRevision(ctx context.Context, st Store, repoID int64, id, rev string) 
 			return lc, err
 		}
 	}
-	exists, err := st.LocalModelExists(ctx, repoID, id)
+	exists, err := st.LocalPackageExists(ctx, repoID, id)
 	switch {
 	case err != nil:
 		return rows.LocalCommit{}, err
@@ -555,7 +556,7 @@ func localModelInfo(pkg string, lc rows.LocalCommit, l *Listing, private bool) (
 		modelID = ""
 	}
 	info := localInfo{
-		ID: n.id, ModelID: modelID, Author: author, SHA: lc.Commit, LastModified: hubTimeOf(lc.CreatedAt), CreatedAt: hubTimeOf(lc.ModelCreatedAt),
+		ID: n.id, ModelID: modelID, Author: author, SHA: lc.Commit, LastModified: hubTimeOf(lc.CreatedAt), CreatedAt: hubTimeOf(lc.PackageCreatedAt),
 		Private: private, Tags: []string{}, Siblings: make([]localSibling, 0, len(l.Entries)),
 	}
 	for _, e := range l.Entries {
@@ -609,10 +610,10 @@ func localRefs(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 		return err
 	}
 	if len(refs) > rows.MaxLocalRefs {
-		return errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("The model %s has more than %d branches and tags.", quote(id), rows.MaxLocalRefs))
+		return errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("%s has more than %d branches and tags.", upperFirst(named(id)), rows.MaxLocalRefs))
 	}
 	if len(refs) == 0 {
-		exists, err := st.LocalModelExists(ctx, repoID, id)
+		exists, err := st.LocalPackageExists(ctx, repoID, id)
 		if err != nil {
 			return err
 		}

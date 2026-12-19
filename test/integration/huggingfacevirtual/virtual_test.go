@@ -102,7 +102,7 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 		if a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "manage") {
 			t.Fatalf("a writer's create of a served model: %d %s", a.Status, a.Body)
 		}
-		if n := e.st.Number(`SELECT count(*) FROM huggingface_commits WHERE model = $1`, hfstub.ModelGGUF); n != 0 {
+		if n := e.st.Number(`SELECT count(*) FROM huggingface_commits WHERE package = $1`, hfstub.ModelGGUF); n != 0 {
 			t.Fatalf("the refused create stored %d commits", n)
 		}
 		if a := e.do(http.MethodPost, e.maria, "api/repos/create", create); a.Status != http.StatusOK {

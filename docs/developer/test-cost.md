@@ -2893,3 +2893,19 @@ change of `test/hfstub` starts the leg `e2e (huggingface)` on a push (`e2e-legs.
 are unchanged, and the stub's two datasets add nothing it reads [I]. `huggingfacevirtual` (4.1 s) and the Bastion's model case (20.8 s)
 ran unchanged and green [V]. With 25 formats the cost stays the format's own: the cases are in the format's area, and no other format's
 leg runs them.
+
+## 60. What a Hugging Face local repository's datasets add (HFDS-3, 2026-12-19)
+
+A dataset created, committed by LFS and by Xet, and removed in a local repository beside the model of its ID. Measured on the development
+machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_045_CreateRepoAndDeleteRepoByType`, `TestR_HF_045_ADatasetsWritesAnswerWithItsAddresses`, `TestR_HF_045_WhatAModelHoldsOpensNoDatasetOfItsID`; `TestR_HF_021` and `TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins` with the dataset's writes and Xet reads | under 5 ms each [V] | one LFS file of 64 bytes beside the fixture's model | the job `unit tests`: nothing measurable |
+| Unit, `internal/api/dispatch` | `TestR_HF_029_TheXetRoutesTakeTheXetToken`: a model's Xet token on its dataset's ten Xet routes | 0.02 s with the test's model cases [V] | none | nothing measurable |
+| Kit, `TestR_ARCH_010_R_HF_003_Conformance` | the class local over a dataset: six change cases (create, a commit, a branch and a tag created and deleted, delete), 11 content cases; a remote's dataset's Xet token and reconstruction | 0.23 to 0.26 s, 0.23 to 0.64 s before (three runs each) [V] | as above | nothing measurable |
+| Integration, `huggingfacelocal` | `TestR_HF_045_ALocalDatasetIsWrittenBesideTheModelOfItsID`: create, a text file inline and 1 KiB by LFS, the recorded xorb and shard by Xet, every file read by branch and by commit, the model's Xet token refused in the dataset's session, the rows by package, `delete_repo` leaving the model | 3.1 and 3.8 s alone, 3.1 s in the area's run of 51.2 s [V] | 1 KiB by LFS; the recorded xorb of 51 KiB and shard of 1 KiB, two files of 185 KiB read back | the shard of `huggingfacelocal`: about 3 s; its weight in `weights.txt` 21 to 24 |
+
+The migration renames a column of two tables that hold no rows of a running installation (pre-alpha) and adds no test. `huggingfaceremote`
+(29.8 s) and `huggingfacevirtual` (3.7 s) ran unchanged and green [V]. With 25 formats the cost stays the format's own: the cases are in
+the format's area, and no other format's leg runs them.

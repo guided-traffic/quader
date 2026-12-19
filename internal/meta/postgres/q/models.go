@@ -1319,7 +1319,7 @@ type HelmVersion struct {
 type HuggingfaceCommit struct {
 	VersionID   int64
 	RepoID      int64
-	Model       string
+	Package     string
 	CommitID    string
 	ParentID    pgtype.Text
 	Summary     string
@@ -1336,7 +1336,7 @@ type HuggingfaceCommitFile struct {
 
 type HuggingfaceRef struct {
 	RepoID    int64
-	Model     string
+	Package   string
 	Name      string
 	Kind      string
 	VersionID int64

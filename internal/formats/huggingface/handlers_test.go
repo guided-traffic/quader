@@ -606,8 +606,9 @@ func TestR_HF_042_EveryModelRouteHasADatasetTwin(t *testing.T) {
 // tree, paths-info, refs and files answer from the dataset's documents, a file the dataset lacks and the model holds answers 404
 // EntryNotFound with the commit, and the model's routes still answer the model's; a HEAD of a file is a probe of the dataset's file and
 // its card; the paths a dataset's API does not offer answer 404 EntryNotFound, a dataset the upstream lacks
-// RepoNotFound, a revision RevisionNotFound; a dataset's write answers 405 on a remote, its Xet reads 404 EntryNotFound and a file above
-// the threshold names no Xet signal; its pages redirect to its page; a gated dataset's refusal names the dataset (R-HF-010, R-HF-042).
+// RepoNotFound, a revision RevisionNotFound; a dataset's write answers 405 on a remote; a file above the threshold names the Xet signals
+// of the dataset's token route, and its reconstruction's links are the dataset's (R-HF-043); its pages redirect to its page; a gated
+// dataset's refusal names the dataset (R-HF-010, R-HF-042).
 // Unit tier, milliseconds; the fixture's files of a few dozen bytes.
 func TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins(t *testing.T) {
 	ctx := context.Background()
@@ -661,8 +662,10 @@ func TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins(t *testing.T) {
 	resp = serve(http.MethodHead, file+"data/train.parquet", "")
 	parquet := datasetFiles(keptCommit)[2].data
 	sum := sha256.Sum256(parquet)
+	repoURL := formattest.DefaultBaseURL + "/api/huggingface/" + h.Ref().Name.Project + "/" + h.Ref().Name.Key + "/"
 	if resp.Code != http.StatusOK || resp.Header().Get("ETag") != `"`+hex.EncodeToString(sum[:])+`"` || resp.Header().Get(headerRepoCommit) != keptCommit ||
-		resp.Header().Get(headerXetHash) != "" || resp.Header().Get("Link") != "" {
+		resp.Header().Get(headerXetHash) != hex.EncodeToString(sum[:]) ||
+		resp.Header().Get("Link") != "<"+repoURL+api+"/xet-read-token/"+keptCommit+`>; rel="xet-auth"` {
 		t.Errorf("HEAD of a dataset's file above the threshold: %d %v", resp.Code, resp.Header())
 	}
 	want := formats.Probe{Name: testDataset, Version: keptCommit, Files: []formats.Path{
@@ -670,6 +673,12 @@ func TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins(t *testing.T) {
 	}}
 	if p := m.ProbesSeen(); len(p) != before+1 || !reflect.DeepEqual(p[before], want) {
 		t.Errorf("the HEAD's probe: %+v, want %+v", p[before:], want)
+	}
+	// A reconstruction starts its file's download whatever downloadOnProbe says (Q-HF-123), so it follows the probe's count.
+	cas := xetReadPath + "/" + testDataset + "/" + keptCommit
+	resp = serve(http.MethodGet, cas+"/v1/reconstructions/"+hex.EncodeToString(sum[:]), "")
+	if resp.Code != http.StatusOK || !strings.Contains(resp.Body.String(), `"url":"`+repoURL+cas+"/xorbs/"+hex.EncodeToString(sum[:])+"/0") {
+		t.Errorf("the reconstruction of a dataset's file: %d %s", resp.Code, resp.Body.String())
 	}
 	if resp := serve(http.MethodGet, file+"data/train.csv", ""); resp.Code != http.StatusOK || resp.Body.String() != string(datasetFiles(keptCommit)[1].data) {
 		t.Errorf("GET of a dataset's file: %d %q", resp.Code, resp.Body.String())
@@ -682,8 +691,7 @@ func TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins(t *testing.T) {
 		"datasets/acme/nope/resolve/main/README.md":              codeRepoNotFound,
 		api + "/revision/nope":                                   codeRevisionNotFound,
 		"datasets/acme/tiny/resolve/nope/README.md":              codeRevisionNotFound,
-		api + "/xet-read-token/main":                             codeEntryNotFound,
-		xetReadPath + "/" + testDataset + "/" + keptCommit + "/v1/reconstructions/" + hex.EncodeToString(sum[:]): codeEntryNotFound,
+		cas + "/v1/reconstructions/" + exampleSHA256:             codeEntryNotFound,
 	} {
 		resp := serve(http.MethodGet, p, "")
 		if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != code {

@@ -60,7 +60,7 @@ func (m *memStore) liveCommit(v int64) (*memCommit, bool) {
 func (m *memStore) PutLocalCommit(_ context.Context, _ formats.Tx, c rows.NewLocalCommit) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.local().commits[c.VersionID] = &memCommit{model: c.Model, c: c, at: time.Now()}
+	m.local().commits[c.VersionID] = &memCommit{model: c.Package, c: c, at: time.Now()}
 	return nil
 }
 
@@ -104,7 +104,7 @@ func (m *memStore) LocalCommit(_ context.Context, _ int64, model, commit string)
 			found = true
 		}
 	}
-	out.ModelCreatedAt = first
+	out.PackageCreatedAt = first
 	return out, found, nil
 }
 
@@ -193,7 +193,7 @@ func (m *memStore) LocalRefs(_ context.Context, _ int64, model string) ([]rows.L
 	return m.liveRefs(model), nil
 }
 
-func (m *memStore) LocalModelExists(_ context.Context, _ int64, model string) (bool, error) {
+func (m *memStore) LocalPackageExists(_ context.Context, _ int64, model string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for v, c := range m.local().commits {
@@ -238,7 +238,7 @@ func (m *memStore) LocalCommitViews(_ context.Context, versionIDs []int64) (map[
 	return out, nil
 }
 
-func (m *memStore) LocalModelNames(ctx context.Context, repoID int64, models []string) (map[string][]rows.LocalRef, error) {
+func (m *memStore) LocalPackageNames(ctx context.Context, repoID int64, models []string) (map[string][]rows.LocalRef, error) {
 	out := map[string][]rows.LocalRef{}
 	for _, model := range models {
 		refs, err := m.LocalRefs(ctx, repoID, model)
@@ -322,7 +322,7 @@ func commitLocal(ctx context.Context, h *formattest.Host, id, commit, parent, br
 	for _, f := range files[1:] {
 		c.Companions = append(c.Companions, formats.Companion{Spooled: formattest.Spool(f.data), Path: formats.Path{Path: FilePath(id, commit, f.path)}})
 	}
-	rq, err := h.NewRequest(ctx, http.MethodPost, apiModels+"/"+id+"/"+opCommit+"/"+branch, nil)
+	rq, err := h.NewRequest(ctx, http.MethodPost, InfoPath(id)+"/"+opCommit+"/"+branch, nil)
 	if err != nil {
 		return err
 	}

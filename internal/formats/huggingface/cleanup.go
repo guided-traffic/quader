@@ -69,7 +69,7 @@ func (Format) CleanupProtected(ctx context.Context, ports formats.DataPorts, rep
 // localProtected keeps every commit of a local model a branch or a tag names, each with its names, by model; a model of more names than
 // the routes read fails the call rather than protecting some.
 func localProtected(ctx context.Context, st Store, repoID int64, models []string) (map[string]map[string][]formats.Protection, error) {
-	namesOf, err := st.LocalModelNames(ctx, repoID, models)
+	namesOf, err := st.LocalPackageNames(ctx, repoID, models)
 	if err != nil {
 		return nil, err
 	}

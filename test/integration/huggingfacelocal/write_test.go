@@ -261,7 +261,7 @@ func TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames(t *testing.T) 
 	if purge.Status != http.StatusNoContent {
 		t.Fatalf("the purge of the model: %d %s", purge.Status, purge.Body)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM huggingface_commits WHERE model = $1`, model); n != 0 {
+	if n := e.st.Number(`SELECT count(*) FROM huggingface_commits WHERE package = $1`, model); n != 0 {
 		t.Errorf("%d commit rows of the purged model, want none", n)
 	}
 }

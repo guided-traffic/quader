@@ -78,10 +78,10 @@ func (f Format) xetThreshold(h formats.Host) int64 {
 
 // writeXetSignals adds Quader's two Xet signals to the header of a file larger than the threshold (R-HF-033): its SHA-256 as X-Xet-Hash and
 // the token route of its commit as Link rel="xet-auth". A file at or below the threshold gets neither (R-HF-008), and so does a file in
-// git, which names no SHA-256 (Q-HF-97), a file of a remote that passes files through, which keeps no copy for Xet to read: its
-// client downloads it over HTTP (Q-HF-134), and a file of a dataset, whose Xet reads answer 404 until they are built (Q-HF-88).
+// git, which names no SHA-256 (Q-HF-97), and a file of a remote that passes files through, which keeps no copy for Xet to read: its
+// client downloads it over HTTP (Q-HF-134). A dataset's file names its dataset's token route (R-HF-043, R-HF-045).
 func (f Format) writeXetSignals(rq *formats.Request, h http.Header, id, commit string, e Entry) {
-	if e.LFS == nil || e.FileSize() <= f.xetThreshold(rq.Host) || passesThrough(rq) || nameOf(id).typ == typeDataset {
+	if e.LFS == nil || e.FileSize() <= f.xetThreshold(rq.Host) || passesThrough(rq) {
 		return
 	}
 	h.Set(headerXetHash, e.LFS.OID)

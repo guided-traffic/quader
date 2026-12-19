@@ -41,17 +41,17 @@ type RefsQuery struct {
 	Model, Info, Refs, Revisions string
 }
 
-// The rows of a local repository (formats/huggingface.md R-HF-020, migration 00268): a commit on its version row, the files of its
-// listing, and the branches and tags of its model.
+// The rows of a local repository (formats/huggingface.md R-HF-020, R-HF-045, migrations 00268 and 00318): a commit on its version row,
+// the files of its listing, and the branches and tags of its package, a model or a dataset (its package name, datasets/{id}).
 
 // LocalCommit is a commit of a local repository as the routes read it: its version row's id, its ID and its parent's ("" for a model's
-// first commit), its summary and description, the time of its version and the time of its model's first live commit.
+// first commit), its summary and description, the time of its version and the time of its package's first live commit.
 type LocalCommit struct {
 	VersionID            int64
 	Commit, Parent       string
 	Summary, Description string
 	CreatedAt            time.Time
-	ModelCreatedAt       time.Time
+	PackageCreatedAt     time.Time
 }
 
 // LocalFile is a file of a commit's listing: its path, size and SHA-256, and the git blob SHA-1 of a regular file; GitSHA1 is nil for an
@@ -63,7 +63,7 @@ type LocalFile struct {
 	GitSHA1 *[20]byte
 }
 
-// StoredFile is a file of a model's live commit found by its SHA-256 (R-HF-027, R-HF-025): its commit, its path in the commit and the
+// StoredFile is a file of a package's live commit found by its SHA-256 (R-HF-027, R-HF-025): its commit, its path in the commit and the
 // size of its live item.
 type StoredFile struct {
 	Commit, Path string
@@ -73,7 +73,7 @@ type StoredFile struct {
 // NewLocalCommit is a commit to record on its version row (RepoID, VersionID) with its listing.
 type NewLocalCommit struct {
 	RepoID, VersionID    int64
-	Model                string
+	Package              string
 	Commit, Parent       string
 	Summary, Description string
 	Files                []LocalFile
@@ -85,7 +85,7 @@ const (
 	KindTag    = "tag"
 )
 
-// LocalRef is a branch or a tag of a model and the commit it names, with that commit's version row.
+// LocalRef is a branch or a tag of a package and the commit it names, with that commit's version row.
 type LocalRef struct {
 	Name, Kind string
 	Commit     string
@@ -101,23 +101,23 @@ type LocalView struct {
 	Names   []LocalRef
 }
 
-// MaxLocalRefs bounds the branches and tags of a model the routes read: the bound of a remote's refs (R-HF-016).
+// MaxLocalRefs bounds the branches and tags of a package the routes read: the bound of a remote's refs (R-HF-016).
 const MaxLocalRefs = 10_000
 
-// Published is a commit of a model in a local repository, the publish of a version (formats/huggingface.md R-HF-022, Q-HF-117): the
-// repository's key, the model, the commit, the actor's id and the commit's files, and with a model's first commit (its create) the guards
-// of a first version (audit.PublishGuards): the outcome of the repository's auto claim, whether the shadowing check could not be
-// determined, and the pairs of a virtual repository and its remote member that serves the model when the create shadows it on the
-// strength of manage (repositories-and-proxy.md R-REPO-048).
+// Published is a commit of a package in a local repository, the publish of a version (formats/huggingface.md R-HF-022, Q-HF-117): the
+// repository's key, the package (a model's ID or a dataset's datasets/{id}), the commit, the actor's id and the commit's files, and with
+// a package's first commit (its create) the guards of a first version (audit.PublishGuards): the outcome of the repository's auto claim,
+// whether the shadowing check could not be determined, and the pairs of a virtual repository and its remote member that serves the
+// package when the create shadows it on the strength of manage (repositories-and-proxy.md R-REPO-048).
 type Published struct {
-	RepoKey, Model, Commit, Actor string
-	Files                         []LocalFile
-	Claim                         string
-	ShadowUndetermined            bool
-	Shadowed                      []ShadowPair
+	RepoKey, Package, Commit, Actor string
+	Files                           []LocalFile
+	Claim                           string
+	ShadowUndetermined              bool
+	Shadowed                        []ShadowPair
 }
 
-// ShadowPair names a virtual repository and the remote member of it that serves the model.
+// ShadowPair names a virtual repository and the remote member of it that serves the package.
 type ShadowPair struct {
 	Virtual, Remote string
 }
