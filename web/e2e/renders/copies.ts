@@ -92,6 +92,24 @@ export async function* imageCopy(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * An image whose tag is a hash (formats/oci.md Q-OCI-356), a build named by its commit alone: its Copy to… names it Commit tag and its
+ * time in the title, the dry run's line the same, and the hash stands behind the line's checksums button (R-UI-283). The target is
+ * `image-source`, as for imageCopy, which no virtual repository shares with a remote.
+ */
+export async function* commitTagCopy(page: Page): AsyncGenerator<string> {
+  const acts = page.locator('main [data-testid="version-acts"]');
+  await expect(acts).toBeVisible();
+  await acts.click();
+  await page.locator('.cdk-overlay-container [data-testid="version-copy"]').click();
+  await dialogReady(page);
+  await dialog(page).locator('#copy-target').selectOption(`${otherProject}/${remoteSource.key}`);
+  yield 'dialog';
+  await dryRun(page);
+  yield 'report';
+  await page.keyboard.press('Escape');
+}
+
+/**
  * A release copied out of the PyPI remote while its page is past its period and the upstream does not answer (formats/pypi.md Q-PYPI-64),
  * as a power user meets it: the version's Copy to… into the platform team's local repository, and the dry run's report, which refuses the
  * version with `pypi_page_stale` and says why in the reader's language. The seed's remote renews its page from an upstream that answers,

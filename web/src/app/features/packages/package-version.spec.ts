@@ -1135,6 +1135,30 @@ describe('The page of a version (R-UI-111)', () => {
       name.mockRestore();
     });
 
+    it('R-UI-283 R-STOR-119 Copy to… of a tag that is a hash opens the dialog named as the page is, never by the hash', async () => {
+      const c1 = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
+      const at = '2026-11-01T00:00:00.000Z';
+      const r = await renderScreen(
+        PackageVersionPage,
+        inProject({
+          inputs: { format: 'oci', name: 'team/app', version: c1 },
+          setup: (get) => {
+            // OCI's copier (R-STOR-119), which the fake's format list leaves out.
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [GENERIC_FORMAT, { ...OCI_FORMAT, copies: true, renames: true }];
+            const fake = get(PackagesApi) as FakePackagesApi;
+            ociFixture(fake);
+            const v = fake.versionList.find((x) => x.version === '1.1.0')!;
+            fake.versionList.push({ ...v, version: c1, publishedAt: at, aliases: [] });
+          },
+        }),
+      );
+      r.root.querySelector<HTMLButtonElement>('[data-testid="version-acts"]')!.click();
+      await settle(r.fixture);
+      document.querySelector<HTMLButtonElement>('[data-testid="version-copy"]')!.click();
+      await settle(r.fixture);
+      expect(text(document.querySelector('.quader-dialog h2')!)).toBe(`Copy team/app Commit tag of ${formatTime(at, { part: 'stamp' })}`);
+    });
+
     it('R-UI-283 a tag that is a hash names the trail "Commit tag" also where its version cannot be read', async () => {
       const c1 = '645ebf09fc555762a0494baa30edc08c38435368';
       const name = vi.spyOn(Breadcrumbs.prototype, 'name');

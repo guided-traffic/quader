@@ -5584,14 +5584,16 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   source's folder. A folder that does not exist yet is said to be created. A live preview names the resulting full path
   (`<project>/<repo>/<path>`); the source's own place, or a place below a folder that is moved into itself, is refused before the
   server is asked.
-- In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3"): the
+- In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3"), a version
+  as its page's heading does, an image's commit tag "Copy portal/web Commit tag of 19.12.2026 10:00", never by its hash (R-UI-283): the
   target path is the source's, so no folder is chosen; a version's page offers **Copy to…** (R-STOR-119) and no move, with **From**
   where more than one repository of the page holds the version
   ([Q-UI-2084](#q-ui-2084--copy-to-stands-in-the-version-menu-of-the-main-installation-not-in-the-shared-view)).
 - **Advanced** holds another name and version in the target only where the format renames (`renames` of the format list, the format's
   `Descriptor.CopyRenames`, [storage.md](storage.md#q-stor-771--a-format-states-whether-its-version-copy-renames) Q-STOR-771), and the
   overwrite only for a holder of `overwrite`. **Dry run** shows the report of `/api/v1/content/copy` or `/move`: one line per version
-  in a format with package names ([storage.md](storage.md) Q-STOR-766), otherwise the counts and the refused files grouped by reason,
+  in a format with package names ([storage.md](storage.md) Q-STOR-766), named as the title names it, another commit tag "Commit tag",
+  the hashes behind the line's checksums button ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)), otherwise the counts and the refused files grouped by reason,
   each list bounded to five with the rest counted; a refusal's code is said in the reader's words, one sentence for each code of the
   API's closed list `CopyCode`
   ([Q-UI-2090](#q-ui-2090--every-refusal-code-of-a-copy-has-its-own-sentence-held-to-the-apis-list)), and the server's text stands under
@@ -5611,13 +5613,14 @@ Acceptance criteria:
 Tests: web unit `copy-dialog.spec.ts` (the targets, the folder's preview and its own place refused, also through a virtual target, the
 browse's folders read alone, the dry run by file, a dry run that refused all of it leaving **Copy** off, a path's whole versions, a version's rename only where its format renames and its
 targets without one writing into the source, the job, a refusal of the whole request, a version the remote has not described yet offered
-again), `copy-model.spec.ts` (every `CopyCode` its own sentence; a key missing from the map fails the build's type check; when a report
+again, an image's commit tag named in the title and the line, its hash behind the button), `copy-model.spec.ts` (a version's name and line; every `CopyCode` its own sentence; a key missing from the map fails the build's type check; when a report
 takes nothing and refused something; a refusal that passes in a moment; the word of each outcome, **not yet** for a refusal that passes in a moment), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
 (`internal/api/v1`: every code a format's copier or `internal/items/copy.go` refuses with is in `CopyCode`), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
 (**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report` and `copy-dialog-refused`
 of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (`internal/items`) and
 `TestR_UI_013_TheFormatListSaysWhichFormatsCopyAndRename` (`internal/api/v1`); the integration `TestR_STOR_119_*` of the area `npm` reads
 the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version`, `copy-oci-image` (an image's rename under **Advanced**),
+`copy-oci-commit-tag` (an image's build named by its commit alone, its title and its line by name),
 `copy-pypi-page-stale` (a release out of a PyPI remote refused with `pypi_page_stale`, the dry run's answer given in the browser,
 **Copy** left off) and `copy-npm-not-described` (a version out of an npm remote refused with `not_described_yet`: **Copy** on after the dry
 run, **Copy again** after the run, both answers given in the browser)
@@ -15155,6 +15158,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | A build by its revision; the analyser's image and database by their digests | `admin-system*`, `failure-system-valkey`, `admin-settings-vulnerabilities*` | by version and date (Q-UI-1969) |
 | An event's and a trace's IDs, a CI provider's client ID, a caller certificate's serial | `admin-audit-event`, `ci-providers`, `admin-usage-caller-certificate` | no hash, marked (Q-UI-1961) |
 | An image's tag that is a git commit: a version of the tab Upstream, an image's leading or other tag, a tag's heading and trail, a package's Latest (audit of 2026-12-19, HASH-TAGS, LATEST-COMMIT) | `repository-oci-upstream-lookup`, `repository-oci-commit-tags`, `package-oci-commit-tags`, `package-oci-branch-commit-tags`, `package-version-oci-commit-tag` | a commit tag, behind **Commit tags** or the button, named "Commit tag" and its time where nothing else names it ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)); Latest the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357) |
+| An image's commit tag in the copy dialog's title and its dry run's line (COPY-NAME, 2026-12-19) | `copy-oci-commit-tag` | the tag's name as its page gives it, the hash behind the line's button (R-UI-013) |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)
@@ -44375,7 +44379,9 @@ the stored tags), [image-tags.ts](../../web/src/app/views/packages/image-tags.ts
 [upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html). Tests: `commit-tag.spec.ts`,
 `commit-name.spec.ts`, `cleanup-model.spec.ts`, the cases R-UI-283 of `remote-upstream.spec.ts`, `repository-content.spec.ts` and `package-version.spec.ts`; the
 renders `repository-oci-upstream-lookup` (`commit-tags`, `commit-tags-open`), `repository-oci-commit-tags`, `package-oci-commit-tags` and
-`package-version-oci-commit-tag` with the seed's `signing/cosign` and `signing/nightly` (`commitTagImages` of `seed.ts`).
+`package-version-oci-commit-tag` with the seed's `signing/cosign` and `signing/nightly` (`commitTagImages` of `seed.ts`). The copy
+dialog (COPY-NAME): `versionLine` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), tests
+`copy-model.spec.ts`, `copy-dialog.spec.ts`, `package-version.spec.ts`, the render `copy-oci-commit-tag`.
 
 Context: R-UI-283 says a hash never names a thing. A tag that is a commit (Q-OCI-356) is a version a client pulls, so it stays listed and
 pullable; what changes is how a screen writes it.
@@ -44387,6 +44393,7 @@ pullable; what changes is how a screen writes it.
 | A tag's page opened by a commit tag | heading and trail "Commit tag of 19.12.2026 10:00" (pushed or fetched), the trail "Commit tag" where the version cannot be read; the commit tags behind the button after the other tags |
 | Latest of a package's lists and head | the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357); "Commit tag", its time under it, of an image only commit tags name |
 | A cleanup run's unit | as a model's commit: "Commit stored …" (`itemVersion` of [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)) |
+| The copy dialog (R-UI-013) | the title and the line of the version it copies by the tag's page's name, "Commit tag of 19.12.2026 10:00"; another line's commit tag "Commit tag"; the line's commit tags behind its checksums button (`versionLine` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts)) |
 
 | Option | For | Against |
 |---|---|---|

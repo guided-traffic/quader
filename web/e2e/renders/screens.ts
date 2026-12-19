@@ -130,7 +130,7 @@ import { assistantSavesIssuer, assistantSavesServiceAccount } from './assistant-
 import { badgeHead, clientHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
-import { fileMove, folderCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
+import { commitTagCopy, fileMove, folderCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
 import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteTest, rpmRemoteUnchecked, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
@@ -6061,6 +6061,17 @@ export const screens: readonly Screen[] = [
     de: true,
     only: narrowAndWide,
     states: overlays('advanced', 'report'),
+  },
+  // An image's build named by its commit alone (Q-OCI-356, copies.ts): the title and the dry run's line name it Commit tag, the hash
+  // behind the line's checksums button (R-UI-283).
+  {
+    id: 'copy-oci-commit-tag',
+    path: ver(O, { format: 'oci', name: commitTagImages.named }, commitTagImages.commits[3]),
+    kinds: ['power'],
+    walk: commitTagCopy,
+    de: true,
+    only: narrowAndWide,
+    states: overlays('dialog', 'report'),
   },
   // A release copied out of the PyPI remote whose page the upstream did not renew (formats/pypi.md Q-PYPI-64, copies.ts): the dry run's
   // report refuses it with pypi_page_stale, at every width and in both schemes.

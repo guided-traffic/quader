@@ -204,7 +204,7 @@ describe('The copy and move dialog (R-UI-013)', () => {
 
     // A version refused by a dry run: the same, in the version's form.
     const v = await open(
-      { source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: '@team-a/ui', version: '1.4.0' } },
+      { source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: '@team-a/ui', version: '1.4.0', versionName: '1.4.0' } },
       (f) => {
         f.session.allow = (c) => c.action === 'deploy';
         f.copy.answer = () => ({
@@ -226,7 +226,7 @@ describe('The copy and move dialog (R-UI-013)', () => {
   it('R-UI-013 a version the remote has not described yet is said plainly, leaves Copy on and offers Copy again, which sends the same copy', async () => {
     const text1 = 'lib@1.0.0 is not described in the source yet: a copy stores what the remote reads of the cached tarball. Copy it again in a moment.';
     let described = false;
-    const d = await open({ source: { kind: 'version', repositories: ['web/npmjs'], format: 'npm', name: 'lib', version: '1.0.0' } }, (f) => {
+    const d = await open({ source: { kind: 'version', repositories: ['web/npmjs'], format: 'npm', name: 'lib', version: '1.0.0', versionName: '1.0.0' } }, (f) => {
       f.repos.repositories.push({ key: 'npmjs', project: 'web', class: 'remote', format: 'npm' });
       f.session.allow = (c) => c.action === 'deploy';
       f.copy.answer = (c) =>
@@ -320,7 +320,7 @@ describe('The copy and move dialog (R-UI-013)', () => {
 
   it('R-STOR-119 a version is copied to a repository of its format, its name and version under Advanced only where the format renames', async () => {
     const version: CopyDialogData = {
-      source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: '@team-a/ui', version: '1.4.0' },
+      source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: '@team-a/ui', version: '1.4.0', versionName: '1.4.0' },
     };
     // The caller may deploy through the virtual repository too, which writes into the version's source: it is left out (Q-API-550).
     const d = await open(version, (f) => {
@@ -352,6 +352,46 @@ describe('The copy and move dialog (R-UI-013)', () => {
     await settle(renaming.fixture);
     await renaming.press('copy-run');
     expect(renaming.copy.calls[0]!.input).toEqual({ target: 'web/npm-release', dryRun: false, overwrite: false, copyProperties: true, version: '1.4.0-promoted' });
+  });
+
+  it("R-UI-283 an image's commit tag is named in the title and the dry run's line as its page names it, its hash behind the line's button", async () => {
+    const commit = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
+    const d = await open(
+      {
+        source: {
+          kind: 'version', repositories: ['ops/base-images'], format: 'oci', name: 'signing/cosign', version: commit, versionName: 'Commit tag of 19.12.2026 10:00',
+        },
+      },
+      (f) => {
+        // OCI's copier, which renames (R-STOR-119): the tag in the target stands under Advanced, a value in its field.
+        f.repos.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, { ...OCI_FORMAT, copies: true, renames: true }];
+        f.repos.repositories.push(
+          { key: 'base-images', project: 'ops', class: 'local', format: 'oci' },
+          { key: 'image-source', project: 'ops', class: 'local', format: 'oci' },
+        );
+        f.session.allow = (c) => c.action === 'deploy';
+        f.copy.answer = () => ({
+          done: true,
+          result: copyResult({
+            files: 3,
+            versions: [{ package: 'signing/cosign', version: commit, targetPackage: 'signing/cosign', targetVersion: commit, outcome: 'done', files: 3 }],
+          }),
+        });
+      },
+    );
+    expect(text(d.root.querySelector('h2')!)).toBe('Copy signing/cosign Commit tag of 19.12.2026 10:00');
+    await d.press('copy-dry-run');
+    // The request names the tag as the API needs it; the screen names it as a person reads it (R-UI-283).
+    expect(d.copy.calls.map((c) => [c.name, c.version])).toEqual([['signing/cosign', commit]]);
+    const line = d.root.querySelector('[data-testid="copy-report"] li')!;
+    expect(text(line)).toBe('signing/cosign Commit tag of 19.12.2026 10:00fingerprintwill be copied');
+    expect(text(d.root.querySelector('.dialog-body')!)).not.toContain(commit);
+    const button = line.querySelector<HTMLButtonElement>('quader-hash-details button')!;
+    expect(button.getAttribute('aria-label')).toBe('Commit tags of signing/cosign');
+    button.click();
+    await settle(d.fixture);
+    expect([...document.querySelectorAll('.hash-facts dd code')].map(text)).toEqual([commit]);
+    await expectAccessible(d.root);
   });
 
   it('R-UI-013 a copy above the synchronous bound runs as a job, which the dialog follows and whose result it shows', async () => {
@@ -433,6 +473,7 @@ describe('The targets of a copy (R-UI-013)', () => {
       format: 'npm',
       name: '@team-a/ui',
       version: '1.4.0',
+      versionName: '1.4.0',
     });
     expect(got.map((t) => t.ref)).toEqual(['web/npm-release']);
     // A format without a copier offers no target of its own format.

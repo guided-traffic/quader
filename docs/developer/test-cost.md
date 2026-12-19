@@ -3044,3 +3044,17 @@ e2e dataset case's downloads taken from the setup. Measured on the development m
 
 With 25 formats the cost stays the same: the tokenizer, the tabs and the check are shared code, tested once without a format's client,
 and the e2e case's two reads are Hugging Face's own.
+
+## 70. What the copy dialog's names of a commit tag add (COPY-NAME, 2026-12-19)
+
+The copy dialog names the version it copies and the lines of its report as the version's page does, an image's commit tag "Commit tag",
+the hash behind the line's checksums button (api-and-ui.md R-UI-013, Q-UI-2395). Measured on the development machine (`darwin/arm64`,
+beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `R-UI-283 the version copied is named as its page names it, …` (`copy-model.spec.ts`), `R-UI-283 an image's commit tag is named in the title and the dry run's line …` (`copy-dialog.spec.ts`), `R-UI-283 R-STOR-119 Copy to… of a tag that is a hash opens the dialog named as the page is …` (`package-version.spec.ts`) | under 1 ms, 60 ms and 39 ms [V, `.out/test-web.xml`] | one fake image, one answer of the fake copy API | the job `web`: about 0.1 s [I] |
+| Render | `copy-oci-commit-tag`: the dialog and the dry run's report of the seed's `signing/cosign` build tagged by its commit alone, into `image-source` | 6 pictures a language (two states, light at 1,440 and 390 px, dark at 1,440 px); 11.3 s in the English pass beside six copy screens, 4.0 s in the German [V]; about 2.3 s a language in the job `ui-layout` at 0.378 s a picture [I] | the seed's image (329 B), no new seed; the dry run changes nothing | on a change of the copy dialog's screens and in the nightly; nothing on a push that leaves them alone |
+
+Before the change the render found the hash in the title and the line at both widths (`hash-primary`, six findings) [V]. With 25 formats
+the cost stays the same: the name is the copy dialog's, shared by every format, and only OCI has commit tags.

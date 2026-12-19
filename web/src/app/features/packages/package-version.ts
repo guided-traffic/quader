@@ -233,16 +233,16 @@ export class PackageVersionPage {
   protected async openCopy(): Promise<void> {
     const d = this.detail();
     if (!d) return;
-    const data: CopyDialogData = { source: { kind: 'version', repositories: this.copySources(), format: d.format, name: d.name, version: d.version } };
+    // The version as the page's heading names it, in the dialog and its notice: a commit by its name, never by its hash (R-UI-283).
+    const versionName = this.view().versionName() ?? d.version;
+    const data: CopyDialogData = {
+      source: { kind: 'version', repositories: this.copySources(), format: d.format, name: d.name, version: d.version, versionName },
+    };
     const ref = this.dialog.open<CopyDialog, CopyDialogData, CopyDialogResult>(CopyDialog, { data, width: '40rem' });
     const done = await firstValueFrom(ref.closed);
     if (!done?.changed) return;
     if (done.pending) this.notifier.status($localize`:@@pkg.copy.pending:The copy goes on in the background.`);
-    else if (!done.reported) {
-      // The version as the page's heading names it: a commit by its name, never by its hash (R-UI-283).
-      const version = this.view().versionName() ?? d.version;
-      this.notifier.status($localize`:@@pkg.copy.done:${d.name}:name: ${version}:version: copied to ${done.target}:target:.`);
-    }
+    else if (!done.reported) this.notifier.status($localize`:@@pkg.copy.done:${d.name}:name: ${versionName}:version: copied to ${done.target}:target:.`);
     this.view().changed();
   }
   /** Ansible Galaxy deprecates the collection and Composer abandons the package, not the version: the menu's words say which. */

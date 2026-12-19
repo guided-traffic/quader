@@ -1,5 +1,5 @@
 import { Component, ElementRef, Injector, LOCALE_ID, afterNextRender, computed, effect, inject, resource, signal, untracked, viewChild } from '@angular/core';
-import { CopyApi, CopyOutcome, CopyResult, CopyVersionResult } from '../../../api/copy-api';
+import { CopyApi, CopyOutcome, CopyResult } from '../../../api/copy-api';
 import { FilesApi } from '../../../api/files-api';
 import { Job } from '../../../api/jobs-api';
 import { ApiError } from '../../../api/problem';
@@ -7,6 +7,7 @@ import { RepositoriesApi } from '../../../api/repositories-api';
 import { SessionStore } from '../../../core/session-store';
 import { AgentMark } from '../../../shared/agent-fill';
 import { agentFill } from '../../../shared/agent-fill-map';
+import { commitTagsOf } from '../../../shared/commit-tag';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { formatCount } from '../../../shared/format-count';
 import { JobProgress } from '../../../shared/job-progress';
@@ -14,6 +15,7 @@ import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { Disclosure } from '../../../shared/ui/disclosure';
+import { HashDetails } from '../../../shared/ui/hash-details';
 import { Loading } from '../../../shared/ui/loading';
 import { TechnicalDetails } from '../../../shared/technical-details';
 import { formatSize } from '../../packages/format-size';
@@ -25,6 +27,7 @@ import {
   REPORT_LINES,
   RefusedGroup,
   TargetGroup,
+  VersionLine,
   clean,
   cleanFolder,
   groupTargets,
@@ -37,6 +40,7 @@ import {
   refusedGroups,
   reportOf,
   targetCandidates,
+  versionLine,
 } from './copy-model';
 
 export interface CopyDialogData {
@@ -72,12 +76,12 @@ export const BROWSE_FOLDERS = 8;
  */
 @Component({
   selector: 'quader-copy-dialog',
-  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, JobProgress, Loading, TechnicalDetails],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, HashDetails, JobProgress, Loading, TechnicalDetails],
   template: `
-    <!-- The title names the thing (CLAUDE.md): the file, the folder or the version, never a hash (R-UI-283). -->
+    <!-- The title names the thing (CLAUDE.md): the file, the folder or the version as its page names it, never a hash (R-UI-283). -->
     <h2 quaderDialogTitle data-agent-form="copyContent moveContent">
       @if (source.kind === 'version') {
-        <ng-container i18n="@@copy.title.version">Copy <span translate="no">{{ source.name }} {{ source.version }}</span></ng-container>
+        <ng-container i18n="@@copy.title.version">Copy <span translate="no">{{ source.name }} {{ source.versionName }}</span></ng-container>
       } @else if (move) {
         <ng-container i18n="@@copy.title.move">Move <span translate="no">{{ name }}</span></ng-container>
       } @else {
@@ -223,13 +227,18 @@ export const BROWSE_FOLDERS = 8;
           <h3 class="report-title">{{ r.dry ? dryTitle : doneTitle }}</h3>
           @if (r.report.versions.length > 0) {
             <ul class="report-list">
-              @for (v of shownVersions(); track $index) {
+              <!-- A version by its name; an image's commit tags behind the line's checksums button (R-UI-283, Q-UI-2395). -->
+              @for (l of shownVersions(); track $index) {
+                @let v = l.result;
                 <li [class.refused]="outcomeOf(v) === 'refused'" [class.not-yet]="outcomeOf(v) === 'not-yet'">
-                  <span class="report-name" translate="no">{{ v.package }} {{ v.version }}</span>
-                  @if (v.targetPackage !== v.package || v.targetVersion !== v.version) {
+                  <span class="report-name" translate="no">{{ l.name }}</span>
+                  @if (l.target; as target) {
                     <span class="report-as"
-                      ><ng-container i18n="@@copy.report.as">as</ng-container>&ngsp;<span translate="no">{{ v.targetPackage }} {{ v.targetVersion }}</span></span
+                      ><ng-container i18n="@@copy.report.as">as</ng-container>&ngsp;<span translate="no">{{ target }}</span></span
                     >
+                  }
+                  @if (l.hashes.length > 0) {
+                    <quader-hash-details [hashes]="l.hashes" [label]="commitTagsOf(v.package)" />
                   }
                   <span class="report-outcome">{{ outcomeText(v, r.dry, move) }}</span>
                   @if (v.outcome === 'refused') {
@@ -449,6 +458,7 @@ export class CopyDialog {
   protected readonly refusalText = refusalText;
   protected readonly outcomeOf = outcomeOf;
   protected readonly outcomeText = outcomeText;
+  protected readonly commitTagsOf = commitTagsOf;
 
   /** The repository a version is copied from: the first that holds it, a local one before a remote's cache. */
   protected readonly from = signal(this.source.kind === 'version' ? (this.source.repositories[0] ?? '') : this.source.repository);
@@ -596,7 +606,9 @@ export class CopyDialog {
     const r = this.report();
     return !!r && r.dry && refusedAll(r.report, this.move);
   });
-  protected readonly shownVersions = computed<readonly CopyVersionResult[]>(() => (this.report()?.report.versions ?? []).slice(0, REPORT_LINES));
+  protected readonly shownVersions = computed<readonly VersionLine[]>(() =>
+    (this.report()?.report.versions ?? []).slice(0, REPORT_LINES).map((v) => versionLine(this.source, v)),
+  );
   private readonly refusedByReason = computed<RefusedGroup[]>(() =>
     refusedGroups(this.report()?.report.refused ?? [], this.source.kind === 'path' ? this.source.path : ''),
   );

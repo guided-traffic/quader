@@ -56,6 +56,7 @@ const version: CopyDialogData = {
     format: 'npm',
     name: '@platform-engineering/customer-portal-api-client-generated',
     version: '2026.12.0-rc.4.build.20261213',
+    versionName: '2026.12.0-rc.4.build.20261213',
   },
 };
 

@@ -1,4 +1,5 @@
-import { CopyReport, copyRefusals, outcomeOf, outcomeText, passesInAMoment, refusalText, refusedAll } from './copy-model';
+import { CopyVersionResult } from '../../../api/copy-api';
+import { CopyReport, CopySource, copyRefusals, outcomeOf, outcomeText, passesInAMoment, refusalText, refusedAll, versionLine } from './copy-model';
 
 // The copy dialog's sentences of a refused item (storage.md R-STOR-019, Q-UI-2090): the record is typed over the API's list CopyCode
 // (generated from api/openapi.yaml), so a missing or an unknown code fails the build; here, that each code says something of its own.
@@ -94,5 +95,37 @@ describe('The word of a version\'s line (R-UI-013)', () => {
     expect([true, false].map((dry) => outcomeText(version('done'), dry, false))).toEqual(['will be copied', 'copied']);
     expect([true, false].map((dry) => outcomeText(version('done'), dry, true))).toEqual(['will be moved', 'moved']);
     expect([true, false].map((dry) => outcomeText(version('unchanged'), dry, false))).toEqual(['is there already', 'was there already']);
+  });
+});
+
+describe('A version of the copy dialog by its name (R-UI-283)', () => {
+  const commit = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
+  const other = '5a337316c145c553847662d19cbb92f94d336a6b';
+  const line = (v: Partial<CopyVersionResult>): CopyVersionResult => ({
+    package: 'signing/cosign', version: commit, targetPackage: 'signing/cosign', targetVersion: commit, outcome: 'done', files: 3, ...v,
+  });
+  const image: CopySource = {
+    kind: 'version', repositories: ['ops/base-images'], format: 'oci', name: 'signing/cosign', version: commit, versionName: 'Commit tag of 19.12.2026 10:00',
+  };
+
+  it('R-UI-283 the version copied is named as its page names it, another commit tag "Commit tag", every hash behind the button', () => {
+    const same = versionLine(image, line({}));
+    expect([same.name, same.target]).toEqual(['signing/cosign Commit tag of 19.12.2026 10:00', null]);
+    expect(same.hashes).toEqual([{ label: 'Commit tag', value: commit, copyLabel: 'Copy commit tag' }]);
+    // A rename to another package keeps the tag's name; a rename to another hash names that one "Commit tag", both hashes behind the button.
+    expect(versionLine(image, line({ targetPackage: 'release/cosign' })).target).toBe('release/cosign Commit tag of 19.12.2026 10:00');
+    const renamed = versionLine(image, line({ targetVersion: other }));
+    expect(renamed.target).toBe('signing/cosign Commit tag');
+    expect(renamed.hashes.map((h) => h.value)).toEqual([commit, other]);
+    // A rename to a name: the name stands, the source's hash alone behind the button.
+    const named = versionLine(image, line({ targetVersion: 'v3.1.8' }));
+    expect([named.target, named.hashes.map((h) => h.value)]).toEqual(['signing/cosign v3.1.8', [commit]]);
+    // A path's copy reports versions the dialog was not opened for: a commit tag reads "Commit tag", a name as it is written.
+    const path: CopySource = { kind: 'path', repository: 'ops/base-images', format: 'oci', path: 'signing' };
+    expect(versionLine(path, line({})).name).toBe('signing/cosign Commit tag');
+    expect(versionLine(path, line({ version: 'v3.1.7', targetVersion: 'v3.1.7' }))).toMatchObject({ name: 'signing/cosign v3.1.7', hashes: [] });
+    // Another format's version is written as it is.
+    const npm: CopySource = { kind: 'path', repository: 'web/npm-local', format: 'npm', path: 'lib' };
+    expect(versionLine(npm, line({ package: 'lib', version: '1.4.0', targetPackage: 'lib', targetVersion: '1.4.0' }))).toMatchObject({ name: 'lib 1.4.0', hashes: [] });
   });
 });

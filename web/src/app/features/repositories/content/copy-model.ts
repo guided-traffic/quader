@@ -2,6 +2,8 @@ import { CopyCode, CopyMessage, CopyResult, CopyVersionResult } from '../../../a
 import { isFilesAddress } from '../../../api/refs';
 import { FormatDescriptor, RepositorySummary, refOf } from '../../../api/repositories-api';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
+import { commitTagFact, commitTagName, isCommitTag } from '../../../shared/commit-tag';
+import { HashFact } from '../../../shared/ui/hash-details';
 
 /*
  * The pure part of the copy and move dialog (R-UI-013, Q-UI-515, Q-UI-2077): which repositories it offers as the target, and what its
@@ -11,7 +13,15 @@ import { isSystemRepositoryName } from '../../../core/upstream-project';
 /** What a copy takes: a file or a folder of a repository's files, or a version of a package (R-STOR-119). */
 export type CopySource =
   | { readonly kind: 'path'; readonly repository: string; readonly format: string; readonly path: string }
-  | { readonly kind: 'version'; readonly repositories: readonly string[]; readonly format: string; readonly name: string; readonly version: string };
+  | {
+      readonly kind: 'version';
+      readonly repositories: readonly string[];
+      readonly format: string;
+      readonly name: string;
+      readonly version: string;
+      /** The version as its page's heading names it (R-UI-283): an image's commit tag "Commit tag of 19.12.2026 10:00", never its hash. */
+      readonly versionName: string;
+    };
 
 /**
  * A repository the dialog offers as the target: `files` where its format is served at the files address (generic), which takes any format's
@@ -65,6 +75,37 @@ export function targetCandidates(
     out.push({ ref, project: r.project, key: r.key, files, local: r.class === 'local', writesTo });
   }
   return out;
+}
+
+/**
+ * A version of the dialog as a reader names it (R-UI-283): the version the dialog copies by its page's name, another image's tag that is a
+ * hash "Commit tag" (formats/oci.md Q-OCI-356), every other version as it is written.
+ */
+export function versionNameOf(source: CopySource, version: string): string {
+  if (source.kind === 'version' && version === source.version) return source.versionName;
+  return source.format === 'oci' && isCommitTag(version) ? commitTagName() : version;
+}
+
+/** A version's line of the report: its name, the name it takes in the target where that differs, and the hashes of its button. */
+export interface VersionLine {
+  readonly result: CopyVersionResult;
+  readonly name: string;
+  /** "<package> <version>" in the target, where the copy renames it; null where it keeps its name. */
+  readonly target: string | null;
+  /** The line's commit tags (the source's and the target's), each whole with its copy action: a detail behind the line's button. */
+  readonly hashes: readonly HashFact[];
+}
+
+/** The line of a version of the report, named by versionNameOf; a hash stands only behind the line's checksums button (Q-UI-2395). */
+export function versionLine(source: CopySource, v: CopyVersionResult): VersionLine {
+  const renamed = v.targetPackage !== v.package || v.targetVersion !== v.version;
+  const tags = source.format === 'oci' ? [...new Set([v.version, v.targetVersion])].filter(isCommitTag) : [];
+  return {
+    result: v,
+    name: `${v.package} ${versionNameOf(source, v.version)}`,
+    target: renamed ? `${v.targetPackage} ${versionNameOf(source, v.targetVersion)}` : null,
+    hashes: tags.map(commitTagFact),
+  };
 }
 
 /** The targets in the select's order: the source's own repository first, then its project's, then the other projects by key. */
