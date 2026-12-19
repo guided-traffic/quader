@@ -31,3 +31,12 @@ Answers of 2026-12-19, each cut to the entries named, for the fixture's third ca
 
 The searches were captured without `targetFramework=''`, which the catalogue sends since Chocolatey needs it; the gallery answers the same
 four IDs and count with it (checked once on 2026-12-19). The fixture serves them at the address with it.
+
+## A Chocolatey package's description (Q-NUGET-254)
+
+Answer of 2026-12-19, kept as it came (CRLF inside its description), for the unit tests of
+[catalogue_v2_held_test.go](../../catalogue_v2_held_test.go):
+
+| File | Request | Answer |
+|---|---|---|
+| `git-2.56.1.2-entry.xml` | `GET https://community.chocolatey.org/api/v2/Packages(Id='git',Version='2.56.1.2')` | 200, one Atom `entry` of 6,858 bytes: a Markdown description, no `d:Summary`, the five addresses of Chocolatey's `.nuspec` |

@@ -17,7 +17,8 @@ import (
 // What the tab Upstream shows of a NuGet package that is not stored (remote-curation.md R-CUR-028, formats/nuget.md R-NUGET-035): the
 // facts of the newest registration leaf, which the lookup reads for the versions anyway, and the README the upstream announces with
 // ReadmeUriTemplate/6.13.0 in its service index (nuget.org's flat container `…/{lower_id}/{lower_version}/readme`): one request, to an
-// address the template names, which the lent upstream reaches only on the upstream's host or an extraHosts entry (R-REPO-043).
+// address the template names, which the lent upstream reaches only on the upstream's host or an extraHosts entry (R-REPO-043). A v2
+// upstream announces no template: there a Chocolatey package's description is its README (Q-NUGET-254, catalogue_v2.go).
 
 var _ discover.Documented = remoteAdapter{}
 
@@ -87,9 +88,10 @@ func (l newestLeaf) keywords() []string {
 	return tagList(e.Tags) // the list a registration writes, or the string of words an older feed's leaf has (view.go)
 }
 
-// Readme implements [discover.Documented]: the README the service index's template names for the version, one request. An upstream
-// that announces no template, or a version that has no README there (404), answers Found false; an address on a host the repository
-// does not reach answers Unreachable with the host, and nothing is sent.
+// Readme implements [discover.Documented]: the README the service index's template names for the version, one request; at a v2 upstream
+// a Chocolatey package's description (v2Readme, Q-NUGET-254). An upstream that announces no template, or a version that has no README
+// there (404), answers Found false; an address on a host the repository does not reach answers Unreachable with the host, and nothing
+// is sent.
 func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver string) (discover.Readme, error) {
 	lower, ok := lowerID(name)
 	v, err := version.Parse(ver)
@@ -100,6 +102,9 @@ func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver 
 	d, err := feedDiscovery(ctx, u)
 	if err != nil || d == nil {
 		return r, err
+	}
+	if d.V2 {
+		return v2Readme(ctx, u, lower, v)
 	}
 	target, ok := d.ReadmeURL(lower, v.URLForm())
 	if !ok {

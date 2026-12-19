@@ -140,7 +140,7 @@ Maintainer may, and its row reads `blocked`.
 | Area | Files |
 |---|---|
 | The engine | `internal/remotecuration/catalogue/` (the lent upstream that stores nothing, the budget on the cluster limiter, the cache, the kept documents, the bounds, the shape fallback) |
-| The lent upstream | `internal/proxy/catalogue_upstream.go` (a `discover.Upstream` over the remote's client that answers `Document` from the store or the network without storing and refuses `Artifact`) |
+| The lent upstream | `internal/formathost/catalogue_upstream.go` (a `discover.Upstream` over the remote's client that answers `Document` from the store or the network without storing, `Held` from the store alone (`discover.Holding`, NuGet's later v2 pages, Q-NUGET-255) and refuses `Artifact`); the unstored read is `Engine.Peruse` of `internal/proxy/catalogue_upstream.go` |
 | The formats | `internal/formats/{npm,nuget,oci,deb,ansible}/catalogue.go`; the presets' `CatalogueHosts` in `oci/format.go` and `ollama/format.go` (ollama.com's tags pages, [library.go](../../internal/formats/ollama/library.go)); the Debian parse in `internal/formatdata/deb/remote_store.go` (provides, short descriptions, `Description-md5`, and the long descriptions of `i18n/Translation-en` as an index of their own, Q-CUR-16) |
 | The verdicts of unstored versions | a port over `Evaluator.EvaluateMiss` in `internal/vuln/` |
 | The API | `internal/api/v1/upstream_catalogue_api.go`, `api/openapi.yaml` (`# >>> T-24 catalogue`) |

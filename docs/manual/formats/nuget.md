@@ -44,7 +44,7 @@ Set up client has a tab for each; both name the v2 feed and take the token from 
 
 PowerShellGet finds nothing in a repository that asks for a credential, with or without `-Credential`; use PSResourceGet there. `choco source add` keeps the password, and `choco push` takes the token as an argument, which the process list shows while the command runs. The page of a PowerShell module or script offers PowerShell alone, that of a Chocolatey package Chocolatey alone; a library's page offers neither.
 
-A Chocolatey package's page links its package source, its software's source, its documentation, its issue tracker and its mailing list, and names the scripts Chocolatey runs when it installs, upgrades or uninstalls it. Such a script may download the software from its vendor: that download does not pass through Quader, and the machine needs to reach the vendor's site.
+A Chocolatey package's page links its package source, software source, documentation, issue tracker and mailing list, and names the scripts Chocolatey runs when it installs, upgrades or uninstalls it. Its Markdown description shows as the README, here and in the tab **Upstream**. A script may download the software straight from its vendor's site, which the machine needs to reach.
 
 ## Restore, push and maintain
 

@@ -181,3 +181,33 @@ func TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream(t *testing.T) {
 		t.Errorf("a push through the remote's v2 feed: %d %.300s, want 405", a.Status, a.Body)
 	}
 }
+
+// TestR_NUGET_035_AGuardedLookupOfAV2IDReadsThePagesTheRemoteHolds: once a client's read stored the five pages of ManyVersionsID, the
+// tab Upstream's lookup of the ID reads them from the store and asks the stub nothing; with a block rule on the package the search
+// guard withholds the lookup, which answers the 200 versions the remote holds, marked guarded (Q-NUGET-255, H-4266 closed). One
+// replica, the stub's five pages of 40 tiny entries; a few seconds.
+func TestR_NUGET_035_AGuardedLookupOfAV2IDReadsThePagesTheRemoteHolds(t *testing.T) {
+	e := newRemoteEnv(t, remoteOptions{V2: true})
+	rep := e.start(1)[0]
+	id := strings.ToLower(nugetstub.ManyVersionsID)
+	pages := (nugetstub.ManyVersions + nugetstub.V2PageSize - 1) / nugetstub.V2PageSize
+	if l := e.get(rep, rRemote, "v3/flatcontainer/"+id+"/index.json"); l.Status != 200 || e.stub.Counts().V2Feeds(id) != pages {
+		t.Fatalf("version list: %d, %d feed requests, want %d", l.Status, e.stub.Counts().V2Feeds(id), pages)
+	}
+	lookup := func(want any) {
+		t.Helper()
+		a := e.st.Do(rep, "GET", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/"+rRemote+"/upstream/package?name="+id+"&limit=50",
+			e.tokReader, nil)
+		m := a.JSON(t)
+		versions, _ := m["versions"].([]any)
+		if a.Status != 200 || m["total"] != float64(nugetstub.ManyVersions) || len(versions) != 50 || m["note"] != want {
+			t.Errorf("the lookup: %d, total %v, %d versions, note %v, want %v: %.300s", a.Status, m["total"], len(versions), m["note"], want, a.Body)
+		}
+		if got := e.stub.Counts().V2Feeds(id); got != pages {
+			t.Errorf("%d feed requests after the lookup, want %d: the held pages are read from the store", got, pages)
+		}
+	}
+	lookup(nil)
+	e.st.MustPutDeliveryRule(rep, e.tokAdmin, rRemote, testenv.PackageRule(id, "block"))
+	lookup("guarded")
+}

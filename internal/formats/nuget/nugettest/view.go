@@ -170,7 +170,7 @@ func (s *Store) ViewSummaries(_ context.Context, ids []int64) ([]rows.ViewSummar
 		}
 		_ = json.Unmarshal(r.in.Metadata, &m)
 		out = append(out, rows.ViewSummary{
-			VersionID: r.in.VersionID, Description: d, Tags: tags, Listed: r.listed, Deprecation: m.Deprecation, PackageTypes: r.in.PackageTypes,
+			VersionID: r.in.VersionID, Description: d, Summary: sum, Tags: tags, Listed: r.listed, Deprecation: m.Deprecation, PackageTypes: r.in.PackageTypes,
 			Chocolatey: rows.IsChocolatey(r.in.Metadata),
 		})
 	}

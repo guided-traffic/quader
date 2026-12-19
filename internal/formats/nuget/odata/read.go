@@ -90,11 +90,33 @@ func ReadFeed(doc []byte, maxBytes int64, maxEntries int) (*UpstreamFeed, error)
 	return r.feed, nil
 }
 
-// feedReader is the state of ReadFeed: the entry being read and the property whose text is collected.
+// ErrNotAnEntry is the error of a document that is no Atom entry.
+var ErrNotAnEntry = errors.New("the document is no Atom entry")
+
+// ReadEntry reads an upstream's answer of one entry (Packages(Id='…',Version='…'), formats/nuget.md Q-NUGET-254) of at most maxBytes
+// bytes, within the bounds of ReadFeed; base is its xml:base as written.
+func ReadEntry(doc []byte, maxBytes int64) (e *UpstreamEntry, base string, err error) {
+	if int64(len(doc)) > maxBytes {
+		return nil, "", fmt.Errorf("the entry is larger than %d bytes", maxBytes)
+	}
+	r := feedReader{feed: &UpstreamFeed{}, maxEntries: 1, single: true}
+	if err := walk(doc, r.element, r.chars); err != nil {
+		return nil, "", err
+	}
+	if !r.root {
+		return nil, "", ErrNotAnEntry
+	}
+	return &r.feed.Entries[0], r.feed.Base, nil
+}
+
+// feedReader is the state of ReadFeed and ReadEntry: the entry being read and the property whose text is collected. A reader of one
+// entry (single) reads its root as a feed's entry, every element one level deeper than it stands.
 type feedReader struct {
 	feed       *UpstreamFeed
 	maxEntries int
 	root       bool
+	single     bool
+	shift      int
 	entry      *UpstreamEntry
 	// prop is the local name of the property being read, "" outside one; title is set inside the entry's Atom title, count
 	// inside the feed's m:count.
@@ -106,8 +128,19 @@ type feedReader struct {
 // element handles a start (end false) or an end tag at depth (the root is 1).
 func (r *feedReader) element(name xml.Name, attrs []xml.Attr, depth int, end bool) error {
 	if end {
-		return r.close(depth)
+		return r.close(depth + r.shift)
 	}
+	if depth == 1 && r.single {
+		if name.Space != readNSAtom || name.Local != "entry" {
+			return ErrNotAnEntry
+		}
+		r.root, r.shift = true, 1
+		r.feed.Base = attr(attrs, readNSXML, "base")
+		r.feed.Entries = append(r.feed.Entries, UpstreamEntry{Properties: map[string]UpstreamProperty{}})
+		r.entry = &r.feed.Entries[0]
+		return nil
+	}
+	depth += r.shift
 	switch {
 	case depth == 1:
 		if name.Space != readNSAtom || name.Local != "feed" {

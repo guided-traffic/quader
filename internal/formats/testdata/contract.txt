@@ -1556,6 +1556,7 @@ discover.Hit: field Flags []string
 discover.Hit: field Latest string
 discover.Hit: field Name string
 discover.Hit: field Updated time.Time
+discover.Holding: method Held(context.Context, string, string) ([]byte, bool, error)
 discover.Hosted: method ExtraHosts() []string
 discover.Item: field Path string
 discover.Item: field Pinned bool

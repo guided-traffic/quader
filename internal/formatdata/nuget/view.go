@@ -50,7 +50,7 @@ func (s *Store) ViewSummaries(ctx context.Context, ids []int64) ([]rows.ViewSumm
 				tags = nil
 			}
 			out = append(out, rows.ViewSummary{
-				VersionID: r.VersionID, Description: r.Description, Tags: nonEmpty(tags), Listed: r.Listed, Deprecation: []byte(r.Deprecation),
+				VersionID: r.VersionID, Description: r.Description, Summary: r.Summary, Tags: nonEmpty(tags), Listed: r.Listed, Deprecation: []byte(r.Deprecation),
 				PackageTypes: r.PackageTypes, Chocolatey: r.Chocolatey,
 			})
 		}

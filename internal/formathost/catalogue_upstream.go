@@ -23,8 +23,9 @@ import (
 
 // The upstream the catalogue is lent for one call (remote-curation.md R-CUR-008, Q-CUR-13): a discover.Upstream over the remote's client
 // that answers a document from the repository's stored copy (fresh or stale, never revalidated) or reads it from the upstream without
-// storing it (proxy.Engine.Peruse), refuses an artifact, and reaches only the upstream, its extraHosts, the mirror's hosts of the format
-// and the preset's catalogue hosts, the last two without a credential. Every request to the network first spends a unit of the
+// storing it (proxy.Engine.Peruse), answers the stored copy alone where a format asks for no more (Held), refuses an artifact, and
+// reaches only the upstream, its extraHosts, the mirror's hosts of the format and the preset's catalogue hosts, the last two without a
+// credential. Every request to the network first spends a unit of the
 // catalogue's budget (Spend), so a stored document costs nothing; a document read twice within the call is read once. A document a
 // format keeps parsed (discover.Keeping, Q-CUR-296) is read through the engine's keeper, conditionally with the validators of the form
 // kept of it.
@@ -131,6 +132,7 @@ var (
 	_ discover.Header         = (*catalogueUpstream)(nil)
 	_ discover.RepositoryIDer = (*catalogueUpstream)(nil)
 	_ discover.Keeping        = (*catalogueUpstream)(nil)
+	_ discover.Holding        = (*catalogueUpstream)(nil)
 )
 
 // Base implements [discover.Upstream].
@@ -188,20 +190,31 @@ func (c *catalogueUpstream) Document(ctx context.Context, path, variant string) 
 	}
 	c.mu.Unlock()
 	ctx = context.WithValue(ctx, catalogueFlow{}, true)
-	doc, found, err := c.pu.stored(ctx, path, variant)
+	doc, found, err := c.Held(ctx, path, variant)
 	if err != nil {
-		return nil, false, catalogueError(c.pu.repo, err)
-	}
-	if found {
-		if int64(len(doc)) > c.max {
-			return nil, false, tooLargeForCatalogue(c.max)
-		}
-	} else if doc, found, err = c.read(ctx, path, variant); err != nil {
 		return nil, false, err
+	}
+	if !found {
+		if doc, found, err = c.read(ctx, path, variant); err != nil {
+			return nil, false, err
+		}
 	}
 	c.mu.Lock()
 	c.memo[key] = memoDocument{doc: doc, found: found}
 	c.mu.Unlock()
+	return doc, found, nil
+}
+
+// Held implements [discover.Holding]: the repository's stored copy, whatever its age, within the catalogue's bound; no request, so it
+// costs nothing and the search guard refuses nothing of it (Q-CUR-280).
+func (c *catalogueUpstream) Held(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	doc, found, err := c.pu.stored(context.WithValue(ctx, catalogueFlow{}, true), path, variant)
+	switch {
+	case err != nil:
+		return nil, false, catalogueError(c.pu.repo, err)
+	case found && int64(len(doc)) > c.max:
+		return nil, false, tooLargeForCatalogue(c.max)
+	}
 	return doc, found, nil
 }
 

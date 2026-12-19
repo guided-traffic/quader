@@ -7,8 +7,8 @@ package rows
 // ViewSummary is the description and the tags of one version.
 type ViewSummary struct {
 	VersionID int64
-	// Description is the description of the .nuspec, the summary when it has none.
-	Description string
+	// Description is the description of the .nuspec, the summary when it has none; Summary the summary.
+	Description, Summary string
 	// Tags are the tags of the .nuspec, split on white space.
 	Tags []string
 	// Deprecation is the member deprecation of the metadata as stored, nil for none (R-NUGET-036).

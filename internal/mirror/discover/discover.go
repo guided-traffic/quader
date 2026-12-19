@@ -213,6 +213,23 @@ func BoundsOf(u Upstream) (maxVersions int, includePrereleases bool) {
 	return 0, true
 }
 
+// Holding is implemented by the [Upstream] the catalogue lends (remote-curation.md R-CUR-008): the repository's stored copy of a
+// document, whatever its age, and never a request. A document whose address only the document before it names (a later page of a NuGet
+// v2 feed, formats/nuget.md Q-NUGET-255) has no address of its own to read through, so a format reads it here where the repository holds
+// it and asks the upstream at the named address where it does not. A format asks with [Held]; an Upstream that does not implement it
+// holds nothing.
+type Holding interface {
+	Held(ctx context.Context, path, variant string) (doc []byte, found bool, err error)
+}
+
+// Held returns the repository's stored copy of the document at path through u's [Holding]; found is false where u holds none.
+func Held(ctx context.Context, u Upstream, path, variant string) ([]byte, bool, error) {
+	if h, ok := u.(Holding); ok {
+		return h.Held(ctx, path, variant)
+	}
+	return nil, false, nil
+}
+
 // Hosted is implemented by the [Upstream] of the engine and names the patterns of the repository's extraHosts (R-REPO-034): the hosts
 // besides the upstream's a client's download may be sent to. A format whose versions name their archive's address (an Ansible role)
 // lists only the versions a client can get. A format asks with [ExtraHostsOf]; an Upstream that does not implement it allows none.

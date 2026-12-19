@@ -147,10 +147,27 @@ func ReadV2Entry(e odata.UpstreamEntry) (V2Entry, bool) {
 	return out, true
 }
 
+// ReadV2EntryDocument reads an upstream's answer of one version, Packages(Id='…',Version='…'), into the catalog entry of lowerID
+// (formats/nuget.md Q-NUGET-254); ok is false for an entry of another ID or whose version does not parse. A document that is no Atom
+// entry is the 502 nuget_invalid_upstream_document.
+func ReadV2EntryDocument(doc []byte, max int64, lowerID string) (Leaf, string, bool, error) {
+	plain, err := Decode(doc, max)
+	if err != nil {
+		return Leaf{}, "", false, err
+	}
+	e, _, err := odata.ReadEntry(plain, max)
+	if err != nil {
+		return Leaf{}, "", false, invalid("The upstream's NuGet v2 entry of " + lowerID + " cannot be read: " + shorten(err.Error()))
+	}
+	leaf, ver, ok := v2Leaf(*e, lowerID)
+	return leaf, ver, ok, nil
+}
+
 // v2Leaf turns an entry into the catalog entry Convert reads (R-NUGET-041's properties in the registration's names): the ID from
 // d:Id, else from the Atom title; listed is a Published after 1901; the dependencies of d:Dependencies. Only the properties a
-// registration has are carried: the galleries' own (ItemType, IsApproved and the rest) are not (Q-NUGET-229). ok is false for an
-// entry of another ID or whose version does not parse.
+// registration has are carried, and the five addresses of Chocolatey's .nuspec that mark a Chocolatey package (rows.IsChocolatey,
+// R-NUGET-048, Q-NUGET-254), which Convert does not read: the galleries' own (ItemType, IsApproved and the rest) are not (Q-NUGET-229).
+// ok is false for an entry of another ID or whose version does not parse.
 func v2Leaf(e odata.UpstreamEntry, lowerID string) (Leaf, string, bool) {
 	declared := e.Value("Id")
 	if declared == "" {
@@ -178,6 +195,8 @@ func v2Leaf(e odata.UpstreamEntry, lowerID string) (Leaf, string, bool) {
 	for key, prop := range map[string]string{
 		"title": "Title", "summary": "Summary", "description": "Description", "language": "Language", "authors": "Authors",
 		"tags": "Tags", "projectUrl": "ProjectUrl", "iconUrl": "IconUrl", "licenseUrl": "LicenseUrl", "minClientVersion": "MinClientVersion",
+		"packageSourceUrl": "PackageSourceUrl", "projectSourceUrl": "ProjectSourceUrl", "docsUrl": "DocsUrl", "bugTrackerUrl": "BugTrackerUrl",
+		"mailingListUrl": "MailingListUrl",
 	} {
 		if s := strings.TrimSpace(e.Value(prop)); s != "" {
 			put(key, s)

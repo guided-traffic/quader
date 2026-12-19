@@ -168,6 +168,9 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 			data := formats.ViewData{
 				Description: s.Description, Keywords: s.Tags, Deprecation: deprecationOf(s.Deprecation), Unlisted: !s.Listed,
 			}
+			if s.Chocolatey {
+				data.Description = chocolateyLine(s.Summary, s.Description) // Markdown (Q-NUGET-254)
+			}
 			if k := kindOf(s.PackageTypes, s.Tags, s.Chocolatey); k != "" {
 				// The kind a list's row asks the commands of (R-NUGET-037), as an image's kind is read (VersionFilter.WithKind).
 				data.Metadata = map[string]any{"kind": k}
@@ -259,6 +262,10 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 		Deprecation: deprecationOf(m.Deprecation),
 		Unlisted:    !d.Listed,
 	}
+	chocolatey := rows.IsChocolatey(d.Metadata)
+	if chocolatey {
+		chocolateyView(&data, m)
+	}
 	md := data.Metadata
 	if d.DeclaredID != "" {
 		md["id"] = d.DeclaredID
@@ -293,7 +300,7 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 	if t := packageTypes(m.Types); len(t) > 0 {
 		md["packageTypes"] = t
 	}
-	if k := kindOf(lowered(packageTypes(m.Types)), tagList(m.Tags), rows.IsChocolatey(d.Metadata)); k != "" {
+	if k := kindOf(lowered(packageTypes(m.Types)), tagList(m.Tags), chocolatey); k != "" {
 		md["kind"] = k
 	}
 	for key, raw := range map[string]json.RawMessage{"requireLicenseAcceptance": m.Acceptance, "developmentDependency": m.DevDep} {
@@ -303,6 +310,16 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 		}
 	}
 	return data, nil
+}
+
+// chocolateyView shows a Chocolatey version's description, which is Markdown, as its README where the package embeds none, and its
+// heading the summary or the description's first paragraph (Q-NUGET-254).
+func chocolateyView(data *formats.ViewData, m metadataView) {
+	description := text(m.Description)
+	data.Description = chocolateyLine(text(m.Summary), description)
+	if !data.HasReadme && description != "" {
+		data.HasReadme, data.Readme = true, description
+	}
 }
 
 func text(raw json.RawMessage) string {

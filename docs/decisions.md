@@ -15257,7 +15257,10 @@ interface: every client would need each format's presets and settings.
 **Status:** Decided by the development agent on 2026-12-19 (package NUGET-READ), building
 [Q-NUGET-251](spec/formats/nuget.md#q-nuget-251--a-nuget-lookup-reads-what-the-three-galleries-offer-to-copy-on-every-remote),
 [Q-NUGET-252](spec/formats/nuget.md#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed) and
-[Q-NUGET-253](spec/formats/nuget.md#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package).
+[Q-NUGET-253](spec/formats/nuget.md#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package);
+amended the same day (package NUGET-FOLLOW) by
+[Q-NUGET-254](spec/formats/nuget.md#q-nuget-254--a-chocolatey-packages-description-is-markdown-and-shows-as-its-readme) and
+[Q-NUGET-255](spec/formats/nuget.md#q-nuget-255--a-lookup-on-a-v2-upstream-reads-the-later-pages-the-remote-holds-from-its-store).
 An addition: `ContractVersion` stays where it stands.
 
 **Context.** A first lookup on a NuGet remote found the bare ID on nuget.org and nothing else: every copied command and page address
@@ -15276,18 +15279,27 @@ on 2026-12-19).
 - `discover` gains the hint `SearchHintNuGetV2Search` (`nugetV2Search`), which the screen says in its language.
 - `odata.Query.Encode` writes `targetFramework=''` on every `Search()`: Chocolatey breaks its answer off without it. This also repairs the
   search a v2 remote passes through (R-NUGET-045).
+- `discover` gains the optional interface `Holding` (`Held(ctx, path, variant)`, asked through `discover.Held`): the stored copy of a
+  document and never a request. The catalogue's lent upstream implements it; a v2 lookup reads a later page from it while the page before
+  was held, and asks the next link only past what the remote holds.
+- A Chocolatey package's description is Markdown: it is the package's README where the package embeds none, on the package page and on
+  the tab Upstream (the version's entry from the held pages, else one request `Packages(Id='…',Version='…')`), and its line is the
+  summary, else the description's first paragraph. nuget.org's and the PowerShell Gallery's descriptions stay plain text.
 
 **Consequences.** A command copied from any of the three galleries finds its package on any NuGet remote, and a v2 remote's tab Upstream
-searches and lists versions with their sizes. Later pages of a v2 feed are always asked of the upstream: a lookup the search guard
-withholds answers nothing held for an ID of more pages (H-4266 of [spec/formats/nuget.md](spec/formats/nuget.md)). The contract's text
-records one constant more.
+searches and lists versions with their sizes. A lookup the search guard withholds answers every version the remote holds of an ID of
+more pages; only a feed the remote holds in part still answers nothing held (H-4266 of [spec/formats/nuget.md](spec/formats/nuget.md)).
+A Chocolatey package reads as on Chocolatey's pages, through the one renderer and policy of R-UI-008. The contract's text records one
+constant and one interface more; no format has to implement the interface.
 
 **Alternatives considered.** A reader per preset: a remote's forms would depend on a setting the person does not see. Every v2 page as a
-stored document: page 1 of a fresh remote has no URL-map row, which only a fill writes. A v2 search with `IsLatestVersion`: a package
-with pre-releases alone would not be found.
+stored document: page 1 of a fresh remote has no URL-map row, which only a fill writes; the held copy is read by its path instead. A v2
+search with `IsLatestVersion`: a package with pre-releases alone would not be found. Every NuGet description as Markdown: nuget.org's
+and the PowerShell Gallery's plain texts would lose their line breaks.
 
-**Spec:** [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-035, R-NUGET-045, Q-NUGET-251, Q-NUGET-252, Q-NUGET-253;
-[spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-029, Q-CUR-166.
+**Spec:** [spec/formats/nuget.md](spec/formats/nuget.md) R-NUGET-035, R-NUGET-045, R-NUGET-049, Q-NUGET-251 to Q-NUGET-255;
+[spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-029, Q-CUR-166;
+[security/untrusted-markup.md](security/untrusted-markup.md).
 
 ### ADR-757 · A package of the upstream catalogue carries the name a person knows beside the name the rules see
 
@@ -19143,10 +19155,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-190 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+192 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 190 questions</summary>
+<summary>Q-NUGET: 192 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19340,6 +19352,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-251](spec/formats/nuget.md#q-nuget-251--a-nuget-lookup-reads-what-the-three-galleries-offer-to-copy-on-every-remote) | A NuGet lookup reads what the three galleries offer to copy, on every remote | Decided by the development agent on 2026-12-19 (NUGET-READ) | (a) One reader for every remote that reads the forms of all three galleries, a version only where the text names one exactly | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
 | [Q-NUGET-252](spec/formats/nuget.md#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed) | A lookup on a v2 upstream reads every page of the ID's feed | Decided by the development agent on 2026-12-19 (NUGET-READ) | (a) The first page as a document, stored or read through; every later page by a direct request to the next link it names, one budget for the ID | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
 | [Q-NUGET-253](spec/formats/nuget.md#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package) | A v2 upstream is searched through its Search() for the newest version of each package | Decided by the development agent on 2026-12-19 (NUGET-READ) | (a) `Search()` with `$filter=IsAbsoluteLatestVersion`, `includePrerelease=true`, `targetFramework=''`, `$skip` and `$top`; the total only where `m:count` counts past the page, a page shorter than asked ends the search; no window | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
+| [Q-NUGET-254](spec/formats/nuget.md#q-nuget-254--a-chocolatey-packages-description-is-markdown-and-shows-as-its-readme) | A Chocolatey package's description is Markdown and shows as its README | Decided by the development agent on 2026-12-19 (NUGET-FOLLOW) | (a) A Chocolatey package's description, recognized by the marks of R-NUGET-049, is its README where it embeds none; its line is the `summary`, else the description's first paragraph; every other description stays plain | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
+| [Q-NUGET-255](spec/formats/nuget.md#q-nuget-255--a-lookup-on-a-v2-upstream-reads-the-later-pages-the-remote-holds-from-its-store) | A lookup on a v2 upstream reads the later pages the remote holds from its store | Decided by the development agent on 2026-12-19 (NUGET-FOLLOW) | (a) A lent upstream's `Held` answers the stored copy of a path and never a request; the lookup reads page n ≥ 1 from it while the page before was held, else asks the next link | [ADR-756](#adr-756--nugets-catalogue-reads-a-lookups-copied-text-and-a-v2-upstreams-feed-and-search) |
 
 </details>
 

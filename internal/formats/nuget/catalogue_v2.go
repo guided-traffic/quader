@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,12 +18,15 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
-// The upstream catalogue of a remote whose upstream speaks NuGet v2 (formats/nuget.md R-NUGET-035, R-NUGET-045, Q-NUGET-252,
-// Q-NUGET-253): the PowerShell Gallery's and Chocolatey's feeds. A lookup reads the ID's feed as the remote does, FindPackagesById and
-// every page its next links name, within the bounds of one ID's feed (Q-NUGET-237); a search asks the upstream's Search() for the
-// newest version of each package. Nothing is stored (R-CUR-008).
+// The upstream catalogue of a remote whose upstream speaks NuGet v2 (formats/nuget.md R-NUGET-035, R-NUGET-045, Q-NUGET-252 to
+// Q-NUGET-255): the PowerShell Gallery's and Chocolatey's feeds. A lookup reads the ID's feed as the remote does, FindPackagesById and
+// every page its next links name, the pages the remote holds from its store, within the bounds of one ID's feed (Q-NUGET-237); a search
+// asks the upstream's Search() for the newest version of each package; a Chocolatey package's README is its description. Nothing is
+// stored (R-CUR-008).
 //
-//	lookup  .v2/0.xml (Document: the stored copy or an unstored read)  ─next─▶ Get(next link) … at most remote.MaxV2Pages
+//	lookup  .v2/0.xml (Held: the stored copy; else Document, an unstored read)  ─next─▶ .v2/n.xml while held, else Get(next link)
+//	        … at most remote.MaxV2Pages
+//	README  the version's entry on the held pages, else Packages(Id='…',Version='…')
 //	search  Search()?$filter=IsAbsoluteLatestVersion&searchTerm='…'&includePrerelease=true&semVerLevel=2.0.0&$inlinecount=allpages&$skip&$top
 
 const (
@@ -106,6 +111,9 @@ func v2Hit(e odata.UpstreamEntry) (discover.Hit, bool) {
 		return discover.Hit{}, false
 	}
 	h := discover.Hit{Name: lower, Description: e.Value("Description")}
+	if chocolateyHit(e) {
+		h.Description = chocolateyLine(e.Value("Summary"), h.Description) // Markdown (Q-NUGET-254)
+	}
 	if v, err := version.Parse(strings.TrimSpace(e.Value("Version"))); err == nil {
 		h.Latest = v.URLForm()
 	}
@@ -142,9 +150,7 @@ func v2Package(ctx context.Context, u discover.Upstream, lower string, rq discov
 			if err != nil {
 				continue
 			}
-			var description string
-			_ = json.Unmarshal(leaf.Entry["description"], &description) //nolint:errcheck // an entry without a description tells none
-			es = append(es, entry{v: v, facts: v2Facts(v, leaf.Entry, p.Sizes[v.URLForm()]), raw: raw, description: description})
+			es = append(es, entry{v: v, facts: v2Facts(v, leaf.Entry, p.Sizes[v.URLForm()]), raw: raw, description: v2Line(leaf.Entry)})
 		}
 	}
 	if len(es) == 0 {
@@ -159,6 +165,28 @@ func v2Package(ctx context.Context, u discover.Upstream, lower string, rq discov
 	info := discover.PackageInfo{Found: true, Name: lower, Description: newest.description, About: newest.about(), Keywords: newest.keywords()}
 	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(all, rq)
 	return info, nil
+}
+
+// chocolateyHit reports whether a search's entry names one of the five addresses of Chocolatey's .nuspec (R-NUGET-049), which mark a
+// Chocolatey package as they do a stored version (rows.IsChocolatey).
+func chocolateyHit(e odata.UpstreamEntry) bool {
+	for _, p := range [...]string{"PackageSourceUrl", "ProjectSourceUrl", "DocsUrl", "BugTrackerUrl", "MailingListUrl"} {
+		if strings.TrimSpace(e.Value(p)) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// v2Line is the description an entry is shown with: a Chocolatey package's line (Q-NUGET-254), else the description as written.
+func v2Line(e map[string]json.RawMessage) string {
+	var description, summary string
+	_ = json.Unmarshal(e["description"], &description) //nolint:errcheck // an entry without a description tells none
+	if !chocolateyEntry(e) {
+		return description
+	}
+	_ = json.Unmarshal(e["summary"], &summary) //nolint:errcheck // an entry without a summary tells none
+	return chocolateyLine(summary, description)
 }
 
 // v2Facts is what an entry tells of its version: listed is a Published after 1901 (an unlisted version is dated 1900), the size its
@@ -181,14 +209,22 @@ func v2Facts(v version.Version, e map[string]json.RawMessage, size int64) discov
 	return f
 }
 
-// v2CataloguePages reads the pages of the feed of lower for a lookup: the first through the repository's documents (its stored copy, or
-// read without storing it), each next one at the address the page before names (Get, the upstream's origin or an extra host), within
-// one budget of remote.MaxV2FeedBytes bytes and remote.MaxLeaves entries and at most remote.MaxV2Pages pages (Q-NUGET-237). A feed the
-// upstream does not have answers no page; a next page it does not have is an upstream that contradicts itself.
+// v2CataloguePages reads the pages of the feed of lower for a lookup (Q-NUGET-252, Q-NUGET-255): the first the repository's stored copy
+// (Held), else through its documents (read without storing it); each next one the stored copy while the page before was stored, since its
+// fill recorded where the next one lies and a client's read stored it, else at the address the page before names (Get, the upstream's
+// origin or an extra host). One budget of remote.MaxV2FeedBytes bytes and remote.MaxLeaves entries, at most remote.MaxV2Pages pages
+// (Q-NUGET-237). A feed the upstream does not have answers no page; a next page it does not have is an upstream that contradicts itself.
+// A lookup the search guard withholds reads the stored pages alone, so it answers every version the remote holds.
 func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string) ([]*remote.V2Page, error) {
-	doc, found, err := u.Document(ctx, V2PagePath(lower, 0), documentVariant)
-	if err != nil || !found {
+	doc, held, err := discover.Held(ctx, u, V2PagePath(lower, 0), documentVariant)
+	if err != nil {
 		return nil, err
+	}
+	if !held {
+		found := false
+		if doc, found, err = u.Document(ctx, V2PagePath(lower, 0), documentVariant); err != nil || !found {
+			return nil, err
+		}
 	}
 	budget := remote.NewBudget(remote.MaxV2FeedBytes)
 	var pages []*remote.V2Page
@@ -205,18 +241,109 @@ func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string) ([
 			return nil, invalidDocument("The upstream's NuGet v2 feed of " + lower + " has more than " + strconv.Itoa(remote.MaxV2Pages) +
 				" pages; Quader reads at most that many of one ID.")
 		}
-		resp, err := u.Get(ctx, page.Next, v2Accept, remote.MaxV2FeedBytes)
-		if err != nil {
+		if held {
+			if doc, held, err = discover.Held(ctx, u, V2PagePath(lower, n+1), documentVariant); err != nil {
+				return nil, err
+			} else if held {
+				continue
+			}
+		}
+		if doc, err = v2NextPage(ctx, u, lower, page.Next); err != nil {
 			return nil, err
 		}
-		switch resp.Status {
-		case http.StatusOK:
-			doc = resp.Body
-		case http.StatusNotFound, http.StatusGone:
-			return nil, invalidDocument("A page of the upstream's NuGet v2 feed of " + lower + " names a next page the upstream does not have.")
-		default:
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-				"The upstream answered "+strconv.Itoa(resp.Status)+" for a page of its NuGet v2 feed of "+lower+".")
+	}
+}
+
+// v2NextPage asks the upstream for the page at the next link of the page before.
+func v2NextPage(ctx context.Context, u discover.Upstream, lower string, next *url.URL) ([]byte, error) {
+	resp, err := u.Get(ctx, next, v2Accept, remote.MaxV2FeedBytes)
+	if err != nil {
+		return nil, err
+	}
+	switch resp.Status {
+	case http.StatusOK:
+		return resp.Body, nil
+	case http.StatusNotFound, http.StatusGone:
+		return nil, invalidDocument("A page of the upstream's NuGet v2 feed of " + lower + " names a next page the upstream does not have.")
+	}
+	return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+		"The upstream answered "+strconv.Itoa(resp.Status)+" for a page of its NuGet v2 feed of "+lower+".")
+}
+
+// maxV2EntryBytes bounds the answer of one version a README reads: an entry of the galleries is 7 to 11 KB [V-live 2026-12-19], its
+// description at most what Chocolatey's moderation lets through.
+const maxV2EntryBytes = 2 << 20
+
+// v2Readme is the README of a version at a v2 upstream (Q-NUGET-254): a Chocolatey package's description, which is Markdown; the
+// description of any other package is plain text and no README. The version's entry is read from the feed's pages the repository holds,
+// else by one request of Packages(Id='…',Version='…'), which both galleries answer [V-live 2026-12-19].
+func v2Readme(ctx context.Context, u discover.Upstream, lower string, v version.Version) (discover.Readme, error) {
+	r := discover.Readme{Version: v.URLForm()}
+	e, found, err := v2HeldEntry(ctx, u, lower, v)
+	if err == nil && !found {
+		e, found, err = v2EntryOf(ctx, u, lower, v)
+	}
+	if err != nil || !found || !chocolateyEntry(e) {
+		return r, err
+	}
+	var description string
+	_ = json.Unmarshal(e["description"], &description) //nolint:errcheck // an entry without a description has no README
+	if strings.TrimSpace(description) == "" {
+		return r, nil
+	}
+	r.Found, r.Text = true, description
+	return discover.CutReadme(r), nil
+}
+
+// v2HeldEntry is the entry of the version on the pages of the feed the repository holds, read in their order while each is held; found
+// is false where they do not name it. It sends no request.
+func v2HeldEntry(ctx context.Context, u discover.Upstream, lower string, v version.Version) (map[string]json.RawMessage, bool, error) {
+	budget := remote.NewBudget(remote.MaxV2FeedBytes)
+	for n := range remote.MaxV2Pages {
+		doc, held, err := discover.Held(ctx, u, V2PagePath(lower, n), documentVariant)
+		if err != nil || !held {
+			return nil, false, err
+		}
+		page, err := budget.V2Page(doc, lower, u.Base())
+		if err != nil {
+			return nil, false, err
+		}
+		if i := slices.Index(page.Versions, v.URLForm()); i >= 0 {
+			return page.Leaves[i].Entry, true, nil
+		}
+		if page.Next == nil {
+			break
 		}
 	}
+	return nil, false, nil
+}
+
+// v2EntryOf asks the upstream for the entry of one version: Packages(Id='…',Version='…') below its root. A version it does not have is
+// not found.
+func v2EntryOf(ctx context.Context, u discover.Upstream, lower string, v version.Version) (map[string]json.RawMessage, bool, error) {
+	root, err := v2Root(u.Base())
+	if err != nil {
+		return nil, false, err
+	}
+	// An ID and a version in URL form hold no character a path or an OData string escapes (R-NUGET-003).
+	entity := "Packages(Id='" + lower + "',Version='" + v.URLForm() + "')"
+	target := *root
+	target.RawPath, target.Path = root.EscapedPath()+entity, root.Path+entity
+	resp, err := u.Get(ctx, &target, v2Accept, maxV2EntryBytes)
+	if err != nil {
+		return nil, false, err
+	}
+	switch resp.Status {
+	case http.StatusOK:
+	case http.StatusNotFound, http.StatusGone:
+		return nil, false, nil
+	default:
+		return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+			"The upstream answered "+strconv.Itoa(resp.Status)+" for the NuGet v2 entry of "+lower+" "+v.URLForm()+".")
+	}
+	leaf, ver, ok, err := remote.ReadV2EntryDocument(resp.Body, maxV2EntryBytes, lower)
+	if err != nil || !ok || ver != v.URLForm() {
+		return nil, false, err
+	}
+	return leaf.Entry, true, nil
 }
