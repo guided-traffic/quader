@@ -9876,7 +9876,7 @@ Context: `TestJobPickup` with Valkey failed in Test and Release 42894886354 (sha
 | (b) Per change: at most one pick-up in ten takes a fifth of the poll or more; the p50 bound with the p99 bound in the nightly run (chosen) | A job the poll finds waited a uniform share of the poll period, so with the poll at 5 s a job that took 1 s or more was not woken; the test counts those | Fails a lost or unsubscribed wake-up at once and with certainty (four in five jobs, about 48 of 60, are over the window; measured without Valkey at a poll of 1 s: the median is 454 ms); a runner stall of a second hits the few jobs in flight, not six of sixty; no number to tune per runner | A wake-up that is late by 100 ms to 1 s but still works shows up only in the nightly run |
 | (c) Drop the p50 bound altogether | Delivery and p99 only | Simplest | The nightly run is the only guard of the median; the per-change tier would not know a slow path from a dead one |
 
-**Choice:** (b). `TestJobPickup` with Valkey logs the p50 and the p99, fails per change when more than one in ten pick-ups took `poll / 5` or longer (`checkWoken` in [latency_test.go](../../test/integration/coordination/latency_test.go)), and enforces the p50 of 100 ms together with the p99 of 1 s with `QUADER_PERF_GATE=1`. The propagation test of P-13 keeps its p50 bound per change (the poll there is 2 s and a message path that is polled misses it by a factor of a hundred); it is not changed here.
+**Choice:** (b). `TestJobPickup` with Valkey logs the p50 and the p99, fails per change when more than one in ten pick-ups took `poll / 5` or longer (`CheckWoken` of [testenv/latency.go](../../test/integration/testenv/latency.go)), and enforces the p50 of 100 ms together with the p99 of 1 s with `QUADER_PERF_GATE=1`. The propagation test of P-13 keeps its p50 bound per change (the poll there is 2 s and a message path that is polled misses it by a factor of a hundred); it is not changed here.
 
 **Rationale:** Q-ARCH-220 kept a p50 bound per change on the argument that only the message can explain a few milliseconds. That argument holds for the structure, not for the number: the number is a statement about the machine the test runs on. The structure is what a regression of the path breaks, so the per-change tier asserts it; the numbers P-14 states are enforced where the machine is known (the nightly performance run). The development agent would revisit the choice when the nightly run has its own runners without a competing load: the p50 returns to every change.
 
@@ -9926,10 +9926,10 @@ Context: `TestChangePropagation` with Valkey kept a p50 bound of 20 ms per chang
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Raise the 20 ms | A larger number | One number | The next slower runner fails it again |
-| (b) Per change: at most one change in ten takes a fifth of the poll (400 ms) or longer; the p50 bound with the p99 bound in the nightly run (chosen) | A change the poll finds waited a uniform share of the 2 s period, so four in five are over 400 ms when the message path is broken; `checkWoken`, shared with `TestJobPickup` | Fails a lost or unsubscribed message at once and with certainty (about 160 of 200); a runner stall hits the few changes in flight, not twenty of two hundred; no number to tune per runner | A message path that is late by 20 to 400 ms but works shows up only in the nightly run |
+| (b) Per change: at most one change in ten takes a fifth of the poll (400 ms) or longer; the p50 bound with the p99 bound in the nightly run (chosen) | A change the poll finds waited a uniform share of the 2 s period, so four in five are over 400 ms when the message path is broken; `CheckWoken`, shared with `TestJobPickup` | Fails a lost or unsubscribed message at once and with certainty (about 160 of 200); a runner stall hits the few changes in flight, not twenty of two hundred; no number to tune per runner | A message path that is late by 20 to 400 ms but works shows up only in the nightly run |
 | (c) Drop the p50 bound altogether | Delivery and p99 only | Simplest | The median has the nightly run as its only guard |
 
-**Choice:** (b). The mode with Valkey of `TestChangePropagation` calls `checkWoken` ([latency_test.go](../../test/integration/coordination/latency_test.go)) and enforces its p50 of 20 ms with the p99 of 100 ms under `QUADER_PERF_GATE=1`. The mode without Valkey keeps its p99 bound per change.
+**Choice:** (b). The mode with Valkey of `TestChangePropagation` calls `CheckWoken` ([testenv/latency.go](../../test/integration/testenv/latency.go)) and enforces its p50 of 20 ms with the p99 of 100 ms under `QUADER_PERF_GATE=1`. The mode without Valkey keeps its p99 bound per change.
 
 **Rationale:** The structure is what a regression of the message path breaks; the numbers of P-13 are enforced where the machine is known. The development agent would revisit the choice when the nightly run has its own runners without a competing load: the p50 returns to every change.
 
@@ -16918,11 +16918,11 @@ nodes that day. With Valkey the owner had already moved the tail bounds to the n
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Raise the bound | `poll` + 2 s | One number | A bound moved to where the last failure was; the next longer stall fails it again |
-| (b) Per change: at most one sample in ten above `poll` + 1 s; the p99 bound in the nightly run (chosen) | A sample the poll finds waited at most one interval and a claim; `checkPolled` counts those above the bound | The structure a regression breaks (a poll that stopped, or runs at a fraction of its rate, leaves many samples above) is checked on every change; one stall no longer decides it | The p99 per change is checked only by the nightly run |
+| (b) Per change: at most one sample in ten above `poll` + 1 s; the p99 bound in the nightly run (chosen) | A sample the poll finds waited at most one interval and a claim; `CheckPolled` counts those above the bound | The structure a regression breaks (a poll that stopped, or runs at a fraction of its rate, leaves many samples above) is checked on every change; one stall no longer decides it | The p99 per change is checked only by the nightly run |
 | (c) Keep it, rerun on failure | Nothing changes | None | A red push leg that says nothing about the change |
 
 **Choice:** (b). `TestJobPickup` and `TestChangePropagation` without Valkey fail per change when more than one sample in ten took longer
-than the poll interval plus 1 s (`checkPolled` in [latency_test.go](../../test/integration/coordination/latency_test.go)) and enforce the
+than the poll interval plus 1 s (`CheckPolled` of [testenv/latency.go](../../test/integration/testenv/latency.go)) and enforce the
 p99 bound with `QUADER_PERF_GATE=1`, as with Valkey.
 
 **Applied in the spec:** the P-13 and P-14 rows of R-ARCH-027; [docs/developer/coordination.md](../developer/coordination.md) ("Bounds
@@ -17855,6 +17855,42 @@ registrations, every other declared kind with the attempts it had; the jobs the 
 and no other row changes. A kind that only the replica's registry writes keeps `RegisterKind`. **Applied in the spec:** R-ARCH-016;
 the attempts in [malware-scanning.md](malware-scanning.md) R-MAL-004 and [signatures.md](signatures.md) R-SIG-011, R-SIG-012, R-SIG-017;
 [ha-and-helm.md](ha-and-helm.md) Q-HA-180.
+
+### Q-ARCH-1394 · A tail or a median of an integration test is enforced with the switch, and a push checks the mechanism
+
+Status: **Decided by the development agent** on 2026-12-19 in building package CI-TAIL — selected from the options below; it stands
+until the owner objects.
+
+Context: [Q-CI-148](ci-federation.md#q-ci-148--a-ci-mappings-propagation-is-checked-per-change-its-p99-in-the-nightly-run)'s failure, a
+p99 on a push that a stalled runner decided. Q-ARCH-220, Q-ARCH-1298 and Q-ARCH-293 had moved the tails of P-13 and P-14 and the targets of
+R-NPM-010 to the nightly run; every other integration test that bounds a tail (a p99, the slowest sample) or a tight median was read:
+
+| Test (area) | On a push before | Now |
+|---|---|---|
+| `TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica` (`ci`, R-CI-019) | the p99 of 100 and of 12 | Q-CI-148 |
+| `TestInvalidationPropagation` (`coordination`, R-OPS-021) | each of 5 rounds within `epoch_poll_interval` + 1 s, with Valkey within 1 s | 10 rounds, `CheckPolled` or `CheckWoken`; the slowest with the switch |
+| `TestR_OPS_015_AsyncEventsDoNotBlockWhileTheTableIsLocked` (`audit`) | the slowest of 20,000 calls of `Record` within 100 ms | at most one call in 1,000 takes 100 ms, and the 20,000 take at most 3 s; the slowest with the switch |
+| `TestR_VULN_020_TheFirstPageAtScale` (`vulnapi`, R-VULN-020) | the median of five first pages of each sort within 300 ms, one second for a pattern grant | the administrator's list reads at most 1,000 of the 100,000 findings, a subplan of either runs at most once per row of the page; the medians with the switch |
+| `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` (`vulnapi`, V-7) | the median of five within 300 ms | a subplan runs at most once per row of the page, a search by package or prefix reads at most 1,000; the medians with the switch. A search by advisory reads all 100,000 today (the sort's index, filtered by the hashed set of the advisory's findings, against [Q-VULN-111](vulnerability-scanning.md#q-vuln-111--a-search-by-advisory-is-driven-from-the-advisory-side-not-by-walking-the-sort-index)), so its rows are logged and not bounded |
+| `TestIdempotentCreate` (`api`, R-API-014) | each of 50 duplicates within 2.5 s, 1.5 s with the switch | unchanged: the 50 wait at once, so a stall moves them together; the ceiling is the 1 s `lock_timeout` plus 1.5 s |
+| `TestR_HA_057_SlowValkeyBoundsEachRequest` (`valkey`) | the longest command within `command_timeout` + 150 ms, the p99 of a request within twice it | unchanged: every call ends at its timer (Q-HA-569), the regression it found was one call in a run at twice the timeout, which a count would pass; 32 callers share a stall |
+| `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind` (`bastion`) | each revocation within 5 s | unchanged: the bound is five feed polls of 1 s |
+| `TestR_DEB_010_DelayBound`, `TestR_DEB_026_…`, `TestR_NPM_010_ThousandVersions` | the p50 with a margin of 5 s; skipped; a bound relative to the load | already this form |
+| `TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun` (`vulnapi`), `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | the p99 with the switch only | unchanged; `make test-performance` does not run them, V-7b and V-4 are held by the vulnerability performance run |
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Per change what a stall cannot explain, the tail with the switch, and the test named in `make test-performance` (chosen) | A notification: at most one sample in ten past a fifth of the poll; a poll: at most one in ten past the bound; an index: the rows its statement reads, planned again with the values the replica sent; a call that must not wait: a count of slow calls | A broken mechanism moves most samples or reads the table; a stall stops the samples in flight. The list of a sort without its index read 100,000 rows in 170 ms, which the old 300 ms passed and the row count fails | The numbers of the reference environment are checked once a night |
+| (b) Raise each bound | Larger numbers | No new helper | The next longer stall fails it again, and a statement that reads the table still passes |
+| (c) Keep them, rerun on failure | — | — | Red pushes that say nothing about the change |
+
+**Choice:** (a). Samples taken in parallel share a stall, so a one-in-ten rule does not fit them; their per-change bound keeps a margin
+instead (`TestIdempotentCreate`, `TestR_HA_057_SlowValkeyBoundsEachRequest`). `Percentile` is the nearest rank, so P-13's p99 of 200
+samples is the third largest; the helper before returned the maximum, against its comment. **Applied in the spec:**
+[operations-and-observability.md](operations-and-observability.md) R-OPS-021 (the mechanism). Code: `CheckWoken`, `CheckPolled`,
+`CheckTail`, `PerfGate` and `Percentile` of [testenv/latency.go](../../test/integration/testenv/latency.go); `RequestTransactions.Ran`
+keeps a statement's arguments, and `Stack.RowsRead` and `Stack.SubPlanLoops` take them. Tests: the table's, and
+`TestR_ARCH_027_TheChecksOfAPushTellAStallFromABrokenMechanism` (unit, `test/integration/testenv`).
 
 ## What this does not cover
 

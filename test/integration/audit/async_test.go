@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 func hit(i int) audit.Event {
@@ -44,7 +45,11 @@ func TestR_OPS_015_AsyncEventsAreBatchedAndFlushedAtShutdown(t *testing.T) {
 }
 
 // R-OPS-015: a burst never blocks request handling. Here PostgreSQL is slow in
-// the worst way, every insert waits on a table lock.
+// the worst way, every insert waits on a table lock. A Record that waited for
+// PostgreSQL would make every call after the buffer is full wait, so per change
+// at most one call in a thousand may take 100 ms: a stalled runner stops the one
+// call in flight. The slowest call is bounded with the switch of testenv.PerfGate
+// (Q-ARCH-1394).
 func TestR_OPS_015_AsyncEventsDoNotBlockWhileTheTableIsLocked(t *testing.T) {
 	e := newEnv(t)
 	cfg := auditCfg()
@@ -55,18 +60,25 @@ func TestR_OPS_015_AsyncEventsDoNotBlockWhileTheTableIsLocked(t *testing.T) {
 	mustExec(t, lock, "BEGIN")
 	mustExec(t, lock, "LOCK TABLE quader.audit_event IN ACCESS EXCLUSIVE MODE")
 
-	const total = 20000
+	const total, slowCall = 20000, 100 * time.Millisecond
 	var slowest time.Duration
+	var slow int
 	begin := time.Now()
 	for i := range total {
 		start := time.Now()
 		w.Record(context.Background(), hit(i))
-		slowest = max(slowest, time.Since(start))
+		d := time.Since(start)
+		slowest = max(slowest, d)
+		if d >= slowCall {
+			slow++
+		}
 	}
 	took := time.Since(begin)
-	if slowest > 100*time.Millisecond || took > 3*time.Second {
-		t.Errorf("Record blocked: slowest %v, %d calls took %v", slowest, total, took)
+	t.Logf("%d calls took %v; %d of them %v or longer, the slowest %v", total, took, slow, slowCall, slowest)
+	if slow > total/1000 || took > 3*time.Second {
+		t.Errorf("Record blocked: %d of %d calls took %v or longer, all of them %v", slow, total, slowCall, took)
 	}
+	testenv.CheckTail(t, "the slowest call of Record", slowest, slowCall)
 	if m.dropped.Load() == 0 {
 		t.Error("nothing was dropped although the buffer holds 100 and PostgreSQL did not answer")
 	}

@@ -4,19 +4,22 @@ package vulnapi
 
 import (
 	"encoding/json"
-	"slices"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_VULN_028_TheSearchesOfTheDashboardAtScale: 100,000 findings in two projects, 5,000 advisories each with an alias; the
-// dashboard's searches (Q-UI-130) answer within the V-7 target: by alias, by canonical identifier, by package, by package
-// prefix, by project, and the aggregate view over a project. A search by advisory is driven from the advisory side (the GIN
-// index on the aliases, the (ecosystem, advisory) index of the findings), so its cost follows the matches, not the findings
-// in the caller's scope. The median of five requests keeps a slow runner from failing the bound by one outlier.
+// dashboard's searches (Q-UI-130): by alias, by canonical identifier, by package, by package prefix, by project, and the aggregate view
+// over a project. Per change the list statement of each, planned again with the values the replica sent (listPlan), runs a subplan
+// at most once per row of the page, and a search by package or package prefix reads its findings by their index (Q-HA-511). A search
+// by advisory reads every finding today, its advisory side one hashed subplan (Q-ARCH-1394): its rows are logged, not bounded. The V-7 target (300 ms, the median of five requests) is a target of the reference
+// environment, enforced with the switch of testenv.PerfGate (Q-ARCH-1394): the alias search's median was 327 ms against it once at a
+// load average of 37.
 func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	e := newEnvWith(t, func(st *testenv.Stack) {
 		st.Repository("shop/shop-npm", "local", "npm", `{}`)
@@ -37,27 +40,37 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	}
 	e.st.Exec(`ANALYZE vuln_finding`)
 	e.st.Exec(`ANALYZE vuln_advisory`)
+	rt := testenv.NewRequestTransactions()
+	web := e.st.Start(t, testenv.ReplicaOptions{Name: "web2", Env: []string{"QUADER_API_RATE_LIMITS_ENABLED=false"}, Database: []postgres.Option{rt.Option()}})
+	rt.Count(true)
+	defer rt.Count(false)
+	n := 1
+	if testenv.PerfGate() {
+		n = 5
+	}
 	list := "/api/v1/vulnerabilities/findings"
 	for _, c := range []struct {
 		name, path string
-		items      int
+		items      int  // the items of the page; -1 for the summary, which is no list
+		indexed    bool // the list reads its findings by the filter's index
 	}{
-		{"alias", list + q("advisory", "CVE-2099-17", "limit", "50"), 20},
-		{"canonical", list + q("advisory", "GHSA-scale-17", "limit", "50"), 20},
-		{"alias and project", list + q("advisory", "CVE-2099-17", "project", "shop", "limit", "50"), 20},
-		{"alias and another project", list + q("advisory", "CVE-2099-17", "project", "it", "limit", "50"), 0},
-		{"alias sorted by detected", list + q("advisory", "CVE-2099-17", "sort", "-detectedAt", "limit", "50"), 20},
-		{"unknown identifier", list + q("advisory", "CVE-1999-0000", "limit", "50"), 0},
-		{"package", list + q("package", "pkg-4711", "limit", "50"), 1},
-		{"package prefix", list + q("packagePrefix", "pkg-4711", "limit", "50"), 11},
-		{"project", list + q("project", "shop", "limit", "50"), 50},
-		{"project sorted by detected", list + q("project", "shop", "sort", "-detectedAt", "limit", "50"), 50},
-		{"summary of a project", "/api/v1/vulnerabilities/summary" + q("project", "shop"), -1},
+		{"alias", list + q("advisory", "CVE-2099-17", "limit", "50"), 20, false},
+		{"canonical", list + q("advisory", "GHSA-scale-17", "limit", "50"), 20, false},
+		{"alias and project", list + q("advisory", "CVE-2099-17", "project", "shop", "limit", "50"), 20, false},
+		{"alias and another project", list + q("advisory", "CVE-2099-17", "project", "it", "limit", "50"), 0, false},
+		{"alias sorted by detected", list + q("advisory", "CVE-2099-17", "sort", "-detectedAt", "limit", "50"), 20, false},
+		{"unknown identifier", list + q("advisory", "CVE-1999-0000", "limit", "50"), 0, false},
+		{"package", list + q("package", "pkg-4711", "limit", "50"), 1, true},
+		{"package prefix", list + q("packagePrefix", "pkg-4711", "limit", "50"), 11, true},
+		{"project", list + q("project", "shop", "limit", "50"), 50, false},
+		{"project sorted by detected", list + q("project", "shop", "sort", "-detectedAt", "limit", "50"), 50, false},
+		{"summary of a project", "/api/v1/vulnerabilities/summary" + q("project", "shop"), -1, false},
 	} {
 		var samples []time.Duration
-		for range 5 {
+		var id string
+		for range n {
 			start := time.Now()
-			a := e.get(e.r, c.path, e.tokOlga)
+			a := e.get(web, c.path, e.tokOlga)
 			samples = append(samples, time.Since(start))
 			if a.Status != 200 {
 				t.Fatalf("%s: %d %s", c.name, a.Status, a.Body)
@@ -68,11 +81,21 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 					t.Fatalf("%s: %d items (%v), want %d", c.name, len(p.Items), err, c.items)
 				}
 			}
+			id = a.Header.Get("X-Request-Id")
 		}
-		slices.Sort(samples)
-		t.Logf("%s: median %s", c.name, samples[2])
-		if samples[2] > 300*time.Millisecond {
-			t.Errorf("%s: took %s, the bound is 300ms (V-7)", c.name, samples[2])
+		median := testenv.Percentile(samples, 0.5)
+		if c.items >= 0 {
+			read, loops := e.listPlan(rt, id)
+			t.Logf("%s: %s (median of %d); the list read %.0f rows of vuln_finding, a subplan ran at most %.0f times", c.name, median, n, read, loops)
+			if c.indexed && read > findingsReadByAnIndex {
+				t.Errorf("%s: the list read %.0f rows of vuln_finding for %d findings, want at most %d: it does not read by the filter's index", c.name, read, c.items, findingsReadByAnIndex)
+			}
+			if loops > 51 {
+				t.Errorf("%s: a subplan of the list ran %.0f times for a page of 50: once per row it passes", c.name, loops)
+			}
+		} else {
+			t.Logf("%s: %s (median of %d)", c.name, median, n)
 		}
+		testenv.CheckTail(t, fmt.Sprintf("%s: the median of %d (V-7)", c.name, n), median, 300*time.Millisecond)
 	}
 }

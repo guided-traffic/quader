@@ -4,7 +4,6 @@ package ci
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -415,10 +414,28 @@ func TestAMappingWithIssuanceRecordsIsDisabledAndDeletedThroughTheRevoker(t *tes
 	}
 }
 
+// R-CI-019: B's mapping cache holds a mapping created on A within 1 s while Valkey is available (p99 over 100 trials) and
+// within cluster.epoch_poll_interval plus 1 s while it is stopped. Both bounds are tails of the reference environment,
+// enforced with QUADER_PERF_GATE=1 (make test-performance, the nightly; Q-CI-148). Per change the test asserts what a stalled
+// runner cannot explain, as P-13 does: with Valkey the change message carried the mappings (testenv.CheckWoken, the poll at
+// 2 s), without it the change-log poll (testenv.CheckPolled).
 func TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica(t *testing.T) {
-	for _, valkey := range []bool{true, false} {
-		t.Run(fmt.Sprintf("valkey=%v", valkey), func(t *testing.T) {
-			e := newEnv(t, options{valkey: valkey})
+	for _, mode := range []struct {
+		valkey        bool
+		poll, bound   time.Duration
+		trials, gated int // the trials per change and with the switch
+	}{
+		// With Valkey the poll is set far above the bound, so only the message explains a mapping inside it. Per change 20
+		// trials show it: a lost message leaves four in five of them past a fifth of the poll.
+		{true, 2 * time.Second, time.Second, 20, 100},
+		{false, epochPollInterval, epochPollInterval + time.Second, 12, 12},
+	} {
+		t.Run(fmt.Sprintf("valkey=%v", mode.valkey), func(t *testing.T) {
+			// auth.revocation_bound is at least twice the poll (R-AUTH-023).
+			e := newEnv(t, options{valkey: mode.valkey, env: []string{
+				"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=" + mode.poll.String(),
+				"QUADER_AUTH_REVOCATION_BOUND=" + max(2*mode.poll, 2*time.Second).String(),
+			}})
 			a, b := e.web("web-a"), e.web("web-b")
 			e.issuer(t, a, "gitlab-main", false)
 			e.stack.Repository("npm-internal", "local", "npm", "{}")
@@ -426,16 +443,16 @@ func TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica(t *testing
 			if set, err := b.App.CIMappings().Set(t.Context(), id); err != nil || len(set.Mappings) != 0 {
 				t.Fatalf("the first fill of B: %v %v", set, err)
 			}
-			trials, bound := 100, time.Second
-			if !valkey {
-				// The change-log poll carries it: cluster.epoch_poll_interval (500 ms here) plus 1 s.
-				trials, bound = 12, 500*time.Millisecond+time.Second
+			trials := mode.trials
+			if testenv.PerfGate() {
+				trials = mode.gated
 			}
 			var took []time.Duration
-			for i := 0; i < trials; i++ {
+			for i := range trials {
 				name := fmt.Sprintf("m%03d", i)
 				wantStatus(t, e.do(a, "POST", mappingsOf("gitlab-main"), readOnlyMapping(name, i+1, all(eq("project_id", "1")), "it/npm-internal")), 201, "")
 				start := time.Now()
+				// A mapping the message lost is still carried by the next poll, within 5 s.
 				within(t, "B's cache holding "+name, 5*time.Second, func() bool {
 					set, err := b.App.CIMappings().Set(t.Context(), id)
 					if err != nil {
@@ -450,11 +467,13 @@ func TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica(t *testing
 				})
 				took = append(took, time.Since(start))
 			}
-			// The criterion is the p99 over the trials: with 100 trials the second slowest decides.
-			sort.Slice(took, func(i, j int) bool { return took[i] < took[j] })
-			if p99 := took[(len(took)*99+99)/100-1]; p99 > bound {
-				t.Errorf("the p99 of %d trials is %s, want within %s (R-CI-019); the slowest took %s", trials, p99, bound, took[len(took)-1])
+			_, p99 := testenv.Report(t, "B's cache holding a new mapping", took)
+			if mode.valkey {
+				testenv.CheckWoken(t, "mappings", "mappings", took, mode.poll)
+			} else {
+				testenv.CheckPolled(t, "mappings", took, mode.bound)
 			}
+			testenv.CheckTail(t, fmt.Sprintf("the p99 of %d trials (R-CI-019)", trials), p99, mode.bound)
 			set, err := b.App.CIMappings().Set(t.Context(), id)
 			if err != nil {
 				t.Fatal(err)

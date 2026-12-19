@@ -43,12 +43,14 @@ func QueryText(tb testing.TB, file, name string, args map[string]string) string 
 
 // RowsRead runs a statement under EXPLAIN (ANALYZE, FORMAT JSON) and returns, per relation, the rows its scan nodes produced and those
 // their filters removed, summed over their loops: what a statement read of a table, which a test bounds by the rows it asked for.
-func (s *Stack) RowsRead(sql string) map[string]float64 {
+// The arguments are those of the statement's parameters, such as a Statement a replica ran (RequestTransactions.Ran); the plan is
+// the one the statement gets for those values.
+func (s *Stack) RowsRead(sql string, args ...any) map[string]float64 {
 	s.tb.Helper()
 	var doc []struct {
 		Plan json.RawMessage `json:"Plan"`
 	}
-	if err := json.Unmarshal([]byte(s.Text("EXPLAIN (ANALYZE, FORMAT JSON) "+sql)), &doc); err != nil || len(doc) != 1 {
+	if err := json.Unmarshal([]byte(s.Text("EXPLAIN (ANALYZE, FORMAT JSON) "+sql, args...)), &doc); err != nil || len(doc) != 1 {
 		s.tb.Fatalf("the plan of %s: %v", sql, err)
 	}
 	out := map[string]float64{}
@@ -77,13 +79,13 @@ func (s *Stack) RowsRead(sql string) map[string]float64 {
 }
 
 // SubPlanLoops runs a statement under EXPLAIN (ANALYZE, FORMAT JSON) and returns the most loops any of its subplans ran: a subplan per
-// row of a table runs once per row, which a test bounds by the rows the statement returns.
-func (s *Stack) SubPlanLoops(sql string) float64 {
+// row of a table runs once per row, which a test bounds by the rows the statement returns. The arguments are those of RowsRead.
+func (s *Stack) SubPlanLoops(sql string, args ...any) float64 {
 	s.tb.Helper()
 	var doc []struct {
 		Plan json.RawMessage `json:"Plan"`
 	}
-	if err := json.Unmarshal([]byte(s.Text("EXPLAIN (ANALYZE, FORMAT JSON) "+sql)), &doc); err != nil || len(doc) != 1 {
+	if err := json.Unmarshal([]byte(s.Text("EXPLAIN (ANALYZE, FORMAT JSON) "+sql, args...)), &doc); err != nil || len(doc) != 1 {
 		s.tb.Fatalf("the plan of %s: %v", sql, err)
 	}
 	most := 0.0

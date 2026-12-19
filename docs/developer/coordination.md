@@ -413,10 +413,12 @@ Tests: `TestR_OPS_048_TheRowsOfTheScannerReplicas` against PostgreSQL ([scanner_
 
 | Bound | Spec | Test | Per change | With `QUADER_PERF_GATE=1` (nightly) | Measured (this machine, `-race`) |
 |---|---|---|---|---|---|
-| Change propagation with Valkey | P-13 | `TestChangePropagation`, with poll 2 s, so only the message can explain it | every change reaches B; at most 20 of 200 changes take 400 ms or longer (`checkWoken`, [Q-ARCH-495](../spec/architecture.md#q-arch-495--the-per-change-check-of-p-13-is-that-the-notification-carried-the-change-and-the-p50-bound-moves-to-the-nightly-run)) | p50 ≤ 20 ms, p99 ≤ 100 ms | p50 1.2 to 9 ms, p99 4 to 88 ms (host load 15 to 40) |
-| Change propagation without Valkey | P-13 | same, Sentinel address that does not answer, poll 1 s | at most 3 of 30 changes take longer than `epoch_poll_interval` + 1 s (`checkPolled`, [Q-ARCH-1298](../spec/architecture.md#q-arch-1298--without-valkey-the-per-change-check-of-p-13-and-p-14-is-that-the-poll-carried-the-work-and-the-p99-bound-moves-to-the-nightly-run)) | p99 ≤ `epoch_poll_interval` + 1 s | p99 about 1.0 s |
-| Job pick-up with Valkey | P-14 | `TestJobPickup`, with `jobs.poll_interval` 5 s | at most 6 of 60 pick-ups take 1 s or longer (`checkWoken`: only the poll explains those, [Q-ARCH-468](../spec/architecture.md#q-arch-468--the-per-change-check-of-p-14-is-that-the-notification-woke-the-job-and-the-p50-bound-moves-to-the-nightly-run)) | p50 ≤ 100 ms, p99 ≤ 1 s | p50 5 ms, p99 13 to 52 ms |
-| Job pick-up without Valkey | P-14 | same, poll 1 s | at most 4 of 40 pick-ups take longer than `poll_interval` + 1 s (`checkPolled`) | p99 ≤ `poll_interval` + 1 s | p99 1.0 s |
+| Change propagation with Valkey | P-13 | `TestChangePropagation`, with poll 2 s, so only the message can explain it | every change reaches B; at most 20 of 200 changes take 400 ms or longer (`CheckWoken`, [Q-ARCH-495](../spec/architecture.md#q-arch-495--the-per-change-check-of-p-13-is-that-the-notification-carried-the-change-and-the-p50-bound-moves-to-the-nightly-run)) | p50 ≤ 20 ms, p99 ≤ 100 ms | p50 1.2 to 9 ms, p99 4 to 88 ms (host load 15 to 40) |
+| Change propagation without Valkey | P-13 | same, Sentinel address that does not answer, poll 1 s | at most 3 of 30 changes take longer than `epoch_poll_interval` + 1 s (`CheckPolled`, [Q-ARCH-1298](../spec/architecture.md#q-arch-1298--without-valkey-the-per-change-check-of-p-13-and-p-14-is-that-the-poll-carried-the-work-and-the-p99-bound-moves-to-the-nightly-run)) | p99 ≤ `epoch_poll_interval` + 1 s | p99 about 1.0 s |
+| Job pick-up with Valkey | P-14 | `TestJobPickup`, with `jobs.poll_interval` 5 s | at most 6 of 60 pick-ups take 1 s or longer (`CheckWoken`: only the poll explains those, [Q-ARCH-468](../spec/architecture.md#q-arch-468--the-per-change-check-of-p-14-is-that-the-notification-woke-the-job-and-the-p50-bound-moves-to-the-nightly-run)) | p50 ≤ 100 ms, p99 ≤ 1 s | p50 5 ms, p99 13 to 52 ms |
+| Job pick-up without Valkey | P-14 | same, poll 1 s | at most 4 of 40 pick-ups take longer than `poll_interval` + 1 s (`CheckPolled`) | p99 ≤ `poll_interval` + 1 s | p99 1.0 s |
+| Invalidation, with Valkey and without | R-OPS-021 | `TestInvalidationPropagation`, 10 rounds; poll 10 s with Valkey, 500 ms without | at most one round in ten past a fifth of the poll (`CheckWoken`) or past `epoch_poll_interval` + 1 s (`CheckPolled`, [Q-ARCH-1394](../spec/architecture.md#q-arch-1394--a-tail-or-a-median-of-an-integration-test-is-enforced-with-the-switch-and-a-push-checks-the-mechanism)) | the slowest ≤ 1 s with Valkey, ≤ `epoch_poll_interval` + 1 s without | with Valkey p50 11 ms, slowest 12 ms; without p50 0.36 s, slowest 0.50 s |
+| A CI mapping on another replica | [R-CI-019](../spec/ci-federation.md#r-ci-019--mapping-management-api-and-dry-run-evaluation) | `TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica` of [ci](../../test/integration/ci/mappings_test.go); poll 2 s with Valkey, 500 ms without | 20 mappings, at most 2 past 400 ms (`CheckWoken`); 12 without, at most one past 1.5 s (`CheckPolled`, [Q-CI-148](../spec/ci-federation.md#q-ci-148--a-ci-mappings-propagation-is-checked-per-change-its-p99-in-the-nightly-run)) | 100 mappings, p99 ≤ 1 s; 12, p99 ≤ `epoch_poll_interval` + 1 s | with Valkey p50 2.7 ms, p99 24 ms; without p50 0.48 s, slowest 0.49 s |
 
 The p99 bounds are tail-sensitive: the runner pods keep a CPU limit, and the throttling of the Linux scheduler stalls a
 process for periods of 100 ms ([Q-ARCH-220](../spec/architecture.md#q-arch-220--p-13-starts-its-clock-at-the-commit-and-its-p99-is-enforced-in-the-nightly-performance-run)),
@@ -427,11 +429,14 @@ which CI showed as p99 100 to 122 ms with p50 1.5 ms. Without the switch the tes
 make integration-up test-performance integration-down
 ```
 
-All four always log p50, p99 and the maximum.
+All of them log p50, p99 and the maximum. The checks, the switch and the percentile are in
+[testenv/latency.go](../../test/integration/testenv/latency.go): `CheckPolled`, `CheckWoken`, `CheckTail`, `PerfGate`, and
+`Percentile`, the nearest rank, so that with fewer than 100 samples the p99 is the maximum and of the propagation test's 200 the
+third largest.
 
 P-13 runs from the return of the writer's `COMMIT` ([Q-ARCH-220](../spec/architecture.md#q-arch-220--p-13-starts-its-clock-at-the-commit-and-its-p99-is-enforced-in-the-nightly-performance-run)): the test registers an After hook before `Notify`, which stamps the commit and runs before the change is queued for publication. The writer's own statements and `COMMIT` are PostgreSQL latency (p99 up to 120 ms on a loaded host) and are not part of the bound. After the commit the path has no window or timer: `Changes` queues the message, one goroutine publishes it, and the subscriber's reader hands it to the cache. To find a delay, stamp the commit, the queue exit, the end of `PUBLISH` and the arrival at the subscriber; at present the `PUBLISH` round trip is the whole tail, and it follows the host's CPU scheduling.
 
-"Valkey unavailable" is a client with a Sentinel address that refuses connections: it constructs degraded and `Available()` is false, as at a real outage. With fewer than 100 samples p99 is the maximum; the propagation test takes 200 so that its p99 is the second largest.
+"Valkey unavailable" is a client with a Sentinel address that refuses connections: it constructs degraded and `Available()` is false, as at a real outage.
 
 ## Tests
 
@@ -449,6 +454,7 @@ go test -tags integration -race ./test/integration/coordination/...
 | `coalesce_test.go` | a coalesced enqueue moves the waiting job earlier and never later, merges arguments, leaves a running job alone, and exclusive is unchanged |
 | `jobs_test.go` | web never in `locked_by`, exclusive and coalesce keys, backoff, attempts, reaper, lost lease, cancel, readiness gate, unknown kinds |
 | `latency_test.go` | P-13, P-14 |
+| `invalidation_test.go` | R-OPS-021: an invalidation in force on the other replica, with Valkey, without it and with a client that cannot reach it |
 | `changes_test.go` | epoch order, regression, reused epoch, gap, unknown payload, prune, `PollNow`, the fill rule against the log |
 | `heartbeat_test.go` | the heartbeat judges and extends only the runs of its worker: a job claimed while a heartbeat is in flight, a row held without a run |
 | `areas_test.go` | every registered change area has its `cluster_epoch` row after the migrations |

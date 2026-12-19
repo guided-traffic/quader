@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // invReplica is a replica with the invalidation set and service of the proxy.
@@ -41,7 +42,10 @@ func (e *env) newInvReplica(name string, o replicaOpts) *invReplica {
 
 // TestInvalidationPropagation is R-OPS-021: an invalidation made on one replica is in
 // force on the other within cluster.epoch_poll_interval plus 1 s with or without
-// Valkey, and within milliseconds while Valkey is available.
+// Valkey, and within milliseconds while Valkey is available. The bounds are tails of
+// the reference environment and are enforced with the switch of testenv.PerfGate;
+// per change the poll carried the invalidations without Valkey (testenv.CheckPolled)
+// and the message with it (testenv.CheckWoken), as for P-13 (Q-ARCH-1394).
 func TestInvalidationPropagation(t *testing.T) {
 	for _, mode := range []struct {
 		name   string
@@ -50,9 +54,9 @@ func TestInvalidationPropagation(t *testing.T) {
 		bound  func(poll time.Duration) time.Duration
 	}{
 		// Without the fast path the poll alone carries the change.
-		{"without Valkey", vkNone, time.Second, func(poll time.Duration) time.Duration { return poll + time.Second }},
+		{"without Valkey", vkNone, 500 * time.Millisecond, func(poll time.Duration) time.Duration { return poll + time.Second }},
 		// The client is constructed degraded and keeps trying: the breaker path of an outage.
-		{"with the Valkey client unavailable", vkDead, time.Second, func(poll time.Duration) time.Duration { return poll + time.Second }},
+		{"with the Valkey client unavailable", vkDead, 500 * time.Millisecond, func(poll time.Duration) time.Duration { return poll + time.Second }},
 		// With Valkey the poll is set far above the bound, so only the message can explain
 		// a change inside it.
 		{"with Valkey", vkLive, 10 * time.Second, func(time.Duration) time.Duration { return time.Second }},
@@ -82,8 +86,9 @@ func TestInvalidationPropagation(t *testing.T) {
 			validated := time.Now().Add(-time.Hour)
 			caller := repository.Caller{}
 
-			var worst time.Duration
-			for i := range 5 {
+			// Ten rounds, so that one stalled round is the one in ten the checks allow.
+			var took []time.Duration
+			for i := range 10 {
 				prefix, path := fmt.Sprintf("pkg-%d", i), fmt.Sprintf("pkg-%d/doc", i)
 				if !b.set.MetadataValid(repoID, path, validated) {
 					t.Fatalf("round %d: the path is invalid before the call", i)
@@ -95,14 +100,11 @@ func TestInvalidationPropagation(t *testing.T) {
 				if a.set.MetadataValid(repoID, path, validated) {
 					t.Errorf("round %d: the writer does not apply its own invalidation at once", i)
 				}
-				waitFor(t, fmt.Sprintf("round %d: replica B to apply the invalidation", i), bound+time.Second, func() bool {
+				// A round the message lost is still carried by the poll; the wait leaves a stalled round a second past both.
+				waitFor(t, fmt.Sprintf("round %d: replica B to apply the invalidation", i), mode.poll+bound+time.Second, func() bool {
 					return !b.set.MetadataValid(repoID, path, validated)
 				})
-				took := time.Since(returned)
-				worst = max(worst, took)
-				if took > bound {
-					t.Errorf("round %d: the invalidation took %s on B; the bound is %s", i, took.Round(time.Millisecond), bound)
-				}
+				took = append(took, time.Since(returned))
 				if b.set.NegativeValid(repoID, path, validated) {
 					t.Errorf("round %d: scope all left the negative entries valid", i)
 				}
@@ -111,7 +113,13 @@ func TestInvalidationPropagation(t *testing.T) {
 				}
 				time.Sleep(137 * time.Millisecond) // a different phase of the poll in every round
 			}
-			t.Logf("%s: the slowest of 5 invalidations took %s on B (bound %s)", mode.name, worst.Round(time.Millisecond), bound)
+			testenv.Report(t, "invalidations on B "+mode.name, took)
+			if mode.valkey == vkLive {
+				testenv.CheckWoken(t, "invalidations", "invalidations", took, mode.poll)
+			} else {
+				testenv.CheckPolled(t, "invalidations", took, bound)
+			}
+			testenv.CheckTail(t, "the slowest of 10 invalidations (R-OPS-021)", testenv.Percentile(took, 1), bound)
 		})
 	}
 }

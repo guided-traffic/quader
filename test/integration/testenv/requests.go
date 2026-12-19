@@ -35,6 +35,15 @@ type RequestTransactions struct {
 	reqs      map[string]*RequestCost
 	// sql is the text of each statement name a request ran, the first one seen.
 	sql map[string]string
+	// ran is each request's statements in order, with the arguments it sent them with.
+	ran map[string][]Statement
+}
+
+// Statement is a statement a counted request ran: its name (RequestCost), its text and its arguments as the replica sent
+// them, which a test can plan again with the same values (Stack.RowsRead).
+type Statement struct {
+	Name, SQL string
+	Args      []any
 }
 
 // open is a transaction a connection is inside: the request that began it ("" for none) and its index among the request's
@@ -68,7 +77,7 @@ var (
 
 // NewRequestTransactions returns an empty counter.
 func NewRequestTransactions() *RequestTransactions {
-	return &RequestTransactions{idOf: httpserver.RequestID, tx: map[*pgx.Conn]open{}, batch: map[*pgx.Conn]open{}, reqs: map[string]*RequestCost{}, sql: map[string]string{}}
+	return &RequestTransactions{idOf: httpserver.RequestID, tx: map[*pgx.Conn]open{}, batch: map[*pgx.Conn]open{}, reqs: map[string]*RequestCost{}, sql: map[string]string{}, ran: map[string][]Statement{}}
 }
 
 // Option is the database option that installs the counter in a replica (ReplicaOptions.Database). One counter may serve
@@ -109,6 +118,18 @@ func (r *RequestTransactions) SQL(name string) string {
 	return r.sql[name]
 }
 
+// Ran returns the first statement with the name that the request with the ID ran, and false when it ran none.
+func (r *RequestTransactions) Ran(id, name string) (Statement, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, st := range r.ran[id] {
+		if st.Name == name {
+			return st, true
+		}
+	}
+	return Statement{}, false
+}
+
 // PerRequest returns the statements of the requests with the IDs by name, per request: a name that ran in at least nine
 // requests in ten, by the number of its runs per request, rounded. A name that ran in fewer is a cache entry that expired in
 // one of them, which is no statement of every request (R-ARCH-027, Q-ARCH-700).
@@ -142,11 +163,12 @@ func (r *RequestTransactions) begin(id string, first ...string) open {
 
 // add puts a statement of the request into the open transaction o when the request began it, and into a transaction of its
 // own otherwise; the caller holds the lock.
-func (r *RequestTransactions) add(id string, o open, ok bool, sql string) {
+func (r *RequestTransactions) add(id string, o open, ok bool, sql string, args []any) {
 	name := StatementName(sql)
 	if _, seen := r.sql[name]; !seen {
 		r.sql[name] = sql
 	}
+	r.ran[id] = append(r.ran[id], Statement{Name: name, SQL: sql, Args: args})
 	if ok && o.id == id {
 		c := r.reqs[id]
 		c.Transactions[o.i] = append(c.Transactions[o.i], name)
@@ -211,7 +233,7 @@ func (r *RequestTransactions) TraceQueryStart(ctx context.Context, conn *pgx.Con
 		return ctx
 	}
 	o, ok := r.tx[conn]
-	r.add(id, o, ok, d.SQL)
+	r.add(id, o, ok, d.SQL, d.Args)
 	return ctx
 }
 
@@ -259,7 +281,7 @@ func (r *RequestTransactions) TraceBatchQuery(ctx context.Context, conn *pgx.Con
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	o, ok := r.batch[conn]
-	r.add(id, o, ok, d.SQL)
+	r.add(id, o, ok, d.SQL, d.Args)
 }
 
 // TraceBatchEnd ends a batch.

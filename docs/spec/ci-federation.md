@@ -2187,7 +2187,10 @@ events as the API.
 - A mapping created through the API on replica A is used by the next exchange on replica B, also
   while B's change-log poll and Valkey subscription are blocked (the mapping-set check of
   R-CI-007). Without blocks, B's mapping cache holds the new mapping within 1 s (p99 over 100
-  trials); with Valkey stopped, within `cluster.epoch_poll_interval` plus 1 s.
+  trials); with Valkey stopped, within `cluster.epoch_poll_interval` plus 1 s. Both are tails,
+  enforced by the nightly performance run; per change the message carries the mappings (at most one
+  in ten takes a fifth of the poll), and without Valkey the poll (at most one in ten takes longer
+  than the bound) ([Q-CI-148](#q-ci-148--a-ci-mappings-propagation-is-checked-per-change-its-p99-in-the-nightly-run)).
 
 ### R-CI-020 · Issuance records, audit and metrics
 Priority: **MVP** · Covers: CIOIDC-018, CIOIDC-023
@@ -6954,6 +6957,27 @@ Context: the stage TLS names the file of the trust store whose root verified the
 | (b) The file's path | No code | The temporary path of an `env:` reference |
 
 **Choice:** (a). **Applied in the spec:** R-UI-288. Code: `bundleNamed` of [issuers_test_connection.go](../../internal/ci/issuers_test_connection.go).
+
+### Q-CI-148 · A CI mapping's propagation is checked per change, its p99 in the nightly run
+
+Status: **Decided by the development agent on 2026-12-19** (CI-TAIL) — selected from the options below; it stands until the owner objects.
+
+Context: `TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica` failed in Test and Release 50533314769 (`integration
+(shard d)`) without Valkey: the p99 of 12 trials, which is the slowest of them, took 1.503 s against `cluster.epoch_poll_interval`
+(500 ms) plus 1 s. The criterion is P-13's on another change area, and P-13's tails moved to the nightly run for the same cause, a
+runner that stalls the process ([Q-ARCH-1298](architecture.md#q-arch-1298--without-valkey-the-per-change-check-of-p-13-and-p-14-is-that-the-poll-carried-the-work-and-the-p99-bound-moves-to-the-nightly-run)).
+With Valkey the test kept the poll at 500 ms, so the poll alone met the 1 s and the test could not tell whether the message carried
+anything.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| **(a) P-13's form: per change, with the poll at 2 s, at most one mapping in ten takes 400 ms or longer (`CheckWoken`); without Valkey at most one in ten takes longer than the bound (`CheckPolled`); the p99 bounds with `QUADER_PERF_GATE=1` (chosen)** | 20 mappings with Valkey per change and 100 in the nightly, 12 without | A lost message fails at once (four in five mappings land past a fifth of the poll); one stall does not decide; the bound with Valkey now shows the message | The p99 per change is the nightly's |
+| (b) Raise the bound | `poll` + 2 s | One number | The next longer stall fails it again |
+| (c) Keep it | Nothing | — | A red push leg that says nothing about the change |
+
+**Choice:** (a). **Applied in the spec:** R-CI-019's acceptance criterion. Tests: `TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica`
+in [mappings_test.go](../../test/integration/ci/mappings_test.go), run by `make test-performance`; the checks are in
+[testenv/latency.go](../../test/integration/testenv/latency.go).
 
 ## What this does not cover
 

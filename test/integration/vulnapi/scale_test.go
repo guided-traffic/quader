@@ -3,6 +3,8 @@
 package vulnapi
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -16,11 +18,13 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// TestR_VULN_020_TheFirstPageAtScale: 100,000 findings; the first page of every sort answers within the V-7 target (300 ms,
-// R-VULN-028) for an administrator. A caller whose grant is narrowed by a package pattern pays the read of the repository's
-// finding triples and one decision per triple (H-488, Q-VULN-77), which the test records and bounds at one second. The
-// statement orders by the indexes of 00039 (Q-VULN-68); the median of five requests keeps a slow runner from failing the
-// bound by one outlier.
+// TestR_VULN_020_TheFirstPageAtScale: 100,000 findings; the first page of every sort for an administrator and for a caller whose grant
+// is narrowed by a package pattern, who pays the read of the repository's finding triples and one decision per triple besides (H-488,
+// Q-VULN-77). Per change the list statement of each request, planned again with the values the replica sent (listPlan), reads the
+// administrator's page by the sort's index (Q-VULN-68), and no subplan of either runs once per row it passes. The time is a target of the reference environment, enforced with the switch of
+// testenv.PerfGate (Q-ARCH-1394), as the median of five requests: 300 ms for the administrator (V-7 of R-VULN-028), one second for
+// the pattern grant. On a loaded runner a median says nothing about the page (327 ms at a load average of 37, 1.04 s against
+// one second in Test and Release 49161822172); a statement that reads the table reads it under any load.
 func TestR_VULN_020_TheFirstPageAtScale(t *testing.T) {
 	e := newEnv(t)
 	e.st.Exec(`INSERT INTO vuln_finding (id, repo_id, ecosystem, package_name, version, advisory_id, kind, severity, severity_rank, cvss_score,
@@ -30,25 +34,49 @@ func TestR_VULN_020_TheFirstPageAtScale(t *testing.T) {
 		       (ARRAY['needs_triage','confirmed','blocked','dismissed'])[1 + g % 4], now(), now() - (g || ' seconds')::interval
 		  FROM generate_series(1, 100000) g, repositories r WHERE r.key = 'npm-local'`)
 	e.st.Exec(`ANALYZE vuln_finding`)
+	rt := testenv.NewRequestTransactions()
+	web := e.st.Start(t, testenv.ReplicaOptions{Name: "web2", Env: []string{"QUADER_API_RATE_LIMITS_ENABLED=false"}, Database: []postgres.Option{rt.Option()}})
+	rt.Count(true)
+	defer rt.Count(false)
+	n := 1
+	if testenv.PerfGate() {
+		n = 5
+	}
 	for _, who := range []struct {
 		name, token string
 		limit       time.Duration
-	}{{"admin", e.tokRita, 300 * time.Millisecond}, {"pattern grant", e.tokCarol, time.Second}} {
+		reads       float64 // the rows of vuln_finding the list may read; 0 for no bound
+	}{
+		// A page read by the sort's index reads its 50 rows and the one that tells whether a page follows (51 here); one that is
+		// not reads the 100,000. A hundredth of them leaves the planner its choices.
+		{"admin", e.tokRita, 300 * time.Millisecond, findingsReadByAnIndex},
+		// The pattern grant's walk passes the findings it may not read, and how many lie before its first 50 depends on the sort
+		// (51 to 90,051 here): that is the cost H-488 names.
+		{"pattern grant", e.tokCarol, time.Second, 0},
+	} {
 		for _, sort := range []string{"severity", "-severity", "detectedAt", "-detectedAt", "package", "-package", "advisory", "-advisory", "status", "-status"} {
 			var samples []time.Duration
-			for range 5 {
+			var id string
+			for range n {
 				start := time.Now()
-				p := e.list(e.r, who.token, q("sort", sort, "limit", "50"))
+				a := e.get(web, "/api/v1/vulnerabilities/findings"+q("sort", sort, "limit", "50"), who.token)
 				samples = append(samples, time.Since(start))
-				if len(p.Items) != 50 {
-					t.Fatalf("%s %s: %d items", who.name, sort, len(p.Items))
+				var p page
+				if a.Status != 200 || json.Unmarshal(a.Body, &p) != nil || len(p.Items) != 50 {
+					t.Fatalf("%s %s: %d, %d items\n%s", who.name, sort, a.Status, len(p.Items), a.Body)
 				}
+				id = a.Header.Get("X-Request-Id")
 			}
-			slices.Sort(samples)
-			t.Logf("%s sort=%s: first page median %s", who.name, sort, samples[2])
-			if limit := who.limit; samples[2] > limit {
-				t.Errorf("%s sort=%s: the first page took %s, the bound is %s", who.name, sort, samples[2], limit)
+			median := testenv.Percentile(samples, 0.5)
+			read, loops := e.listPlan(rt, id)
+			t.Logf("%s sort=%s: first page %s (median of %d); the list read %.0f rows of vuln_finding, a subplan ran at most %.0f times", who.name, sort, median, n, read, loops)
+			if who.reads > 0 && read > who.reads {
+				t.Errorf("%s sort=%s: the list read %.0f rows of vuln_finding for a page of 50, want at most %.0f: it does not read by the sort's index", who.name, sort, read, who.reads)
 			}
+			if loops > 51 {
+				t.Errorf("%s sort=%s: a subplan of the list ran %.0f times for a page of 50: once per row it passes", who.name, sort, loops)
+			}
+			testenv.CheckTail(t, fmt.Sprintf("%s sort=%s: the first page (median of %d)", who.name, sort, n), median, who.limit)
 		}
 	}
 }
@@ -196,6 +224,22 @@ func withoutIdentityLoads(c testenv.RequestCost) testenv.RequestCost {
 		}
 	}
 	return out
+}
+
+// findingsReadByAnIndex is the most rows of the 100,000 findings of the scale tests a list reads by an index: a hundredth of them.
+// The page or the matches it returns, and what the plan of the moment passes around them, stay below it (51 for a page of 50; 1 to
+// 33 for a package prefix's 11, by the statistics of the run); a list that walks another index or the table reads tens of thousands.
+const findingsReadByAnIndex = 1000
+
+// listPlan is what the findings list of the request with the ID read of vuln_finding and the most loops one of its subplans ran:
+// the request's VulnFindingsList planned again with the values the replica sent it with (testenv.Stack.RowsRead).
+func (e *env) listPlan(rt *testenv.RequestTransactions, id string) (rows, loops float64) {
+	e.t.Helper()
+	st, ok := rt.Ran(id, "VulnFindingsList")
+	if !ok {
+		e.t.Fatalf("request %s ran no VulnFindingsList: %s", id, describeCost(rt.Of(id)))
+	}
+	return e.st.RowsRead(st.SQL, st.Args...)["vuln_finding"], e.st.SubPlanLoops(st.SQL, st.Args...)
 }
 
 func describeCost(c testenv.RequestCost) string {

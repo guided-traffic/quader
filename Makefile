@@ -852,13 +852,14 @@ test-tfprovider-tofu: $(TOFU_BIN) ## The area tfprovider with OpenTofu at its pi
 # exposure rules (R-EP-013, Q-ARCH-250): the per-change tier asserts delivery, the p50 and the allocations; the p99
 # bound is enforced here, by the nightly Performance workflow.
 .PHONY: test-performance
-test-performance: ## Latency targets of the per-change tier enforced (P-13, P-14, R-NPM-010, R-NPM-030, R-DEB-010, R-DEB-026, R-API-014, R-API-055, R-EP-013, R-ARCH-033) (make integration-up); .out/test-performance.json
+test-performance: ## Latency targets of the per-change tier enforced (P-13, P-14, R-NPM-010, R-NPM-030, R-DEB-010, R-DEB-026, R-API-014, R-API-055, R-EP-013, R-ARCH-033, R-CI-019, R-OPS-015, R-OPS-021, V-7 of R-VULN-028) (make integration-up); .out/test-performance.json
 	@test -f $(INTEGRATION_ENV) || { echo "$(INTEGRATION_ENV) is missing: run 'make integration-up' first"; exit 1; }
 	@mkdir -p .out
 	@set -o pipefail; set -a; . $(INTEGRATION_ENV); set +a; \
 	  rc=0; \
-	  QUADER_PERF_GATE=1 go test -count=1 -p 1 -tags integration -run 'TestChangePropagation|TestJobPickup|TestR_NPM_010_ThousandVersions|TestR_NPM_030_APublishToTheTarget|TestIdempotentCreate|TestR_DEB_010_DelayBound|TestR_DEB_026_' \
-	    -json ./test/integration/coordination/... ./test/integration/npm/... ./test/integration/api/... ./test/integration/deblocal/... ./test/integration/debvirtual/... | tee .out/test-performance.json | $(TESTLOG) || rc=$$?; \
+	  QUADER_PERF_GATE=1 go test -count=1 -p 1 -tags integration -run 'TestChangePropagation|TestJobPickup|TestInvalidationPropagation|TestR_NPM_010_ThousandVersions|TestR_NPM_030_APublishToTheTarget|TestIdempotentCreate|TestR_DEB_010_DelayBound|TestR_DEB_026_|TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica|TestR_OPS_015_AsyncEventsDoNotBlockWhileTheTableIsLocked|TestR_VULN_020_TheFirstPageAtScale|TestR_VULN_028_TheSearchesOfTheDashboardAtScale' \
+	    -json ./test/integration/coordination/... ./test/integration/npm/... ./test/integration/api/... ./test/integration/deblocal/... ./test/integration/debvirtual/... \
+	    ./test/integration/ci/... ./test/integration/audit/... ./test/integration/vulnapi/... | tee .out/test-performance.json | $(TESTLOG) || rc=$$?; \
 	  QUADER_PERF_GATE=1 go test -count=1 -p 1 -run 'TestR_EP_013_CeilingPerformance' \
 	    -json ./internal/authz/ | tee -a .out/test-performance.json | $(TESTLOG) || rc=$$?; \
 	  QUADER_PERF_GATE=1 go test -count=1 -p 1 -run 'TestFlightLockWait' \

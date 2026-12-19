@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"math/rand/v2"
-	"os"
 	"sync"
 	"testing"
 	"time"
@@ -14,23 +13,17 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// perfGateEnv switches on the percentile bounds of P-13 and P-14 with Valkey:
-// the p99 of both and the p50 of both. The per-change tier asserts delivery
-// and, for the pick-up and the propagation, a structural property instead of a
-// percentile (Q-ARCH-468, Q-ARCH-495); the percentiles are enforced by
-// the nightly performance workflow, which sets the switch (Q-ARCH-220): a CPU
-// limit of the shared runner pods throttles a process for 100 ms or more at a
-// time, and a loaded runner delays the whole process, which says nothing about
-// the message path.
-const perfGateEnv = "QUADER_PERF_GATE"
-
-func perfGate() bool { return os.Getenv(perfGateEnv) == "1" }
-
 // checkLatency applies the bounds of one mode: the p50 bound always, and the p99
-// bound only when QUADER_PERF_GATE=1 for the modes marked gated, which are all of
-// them today (Q-ARCH-220, Q-ARCH-1298).
+// bound only with the switch of testenv.PerfGate for the modes marked gated, which
+// are all of them today (Q-ARCH-220, Q-ARCH-1298). The per-change tier asserts
+// delivery and, for the pick-up and the propagation, a structural property instead
+// of a percentile (testenv.CheckWoken and testenv.CheckPolled; Q-ARCH-468,
+// Q-ARCH-495): a CPU limit of the shared runner pods throttles a process for 100 ms
+// or more at a time, and a loaded runner delays the whole process, which says
+// nothing about the message path.
 func checkLatency(t *testing.T, p50, p99, p50Bound, p99Bound time.Duration, gated bool) {
 	t.Helper()
 	if p50Bound > 0 && p50 > p50Bound {
@@ -38,20 +31,11 @@ func checkLatency(t *testing.T, p50, p99, p50Bound, p99Bound time.Duration, gate
 	}
 	switch {
 	case p99 <= p99Bound:
-	case gated && !perfGate():
-		t.Logf("p99 %s above %s; enforced with %s=1 (Q-ARCH-220)", p99, p99Bound, perfGateEnv)
+	case gated && !testenv.PerfGate():
+		t.Logf("p99 %s above %s; enforced with %s=1 (Q-ARCH-220)", p99, p99Bound, testenv.PerfGateEnv)
 	default:
 		t.Fatalf("p99 %s above the bound %s", p99, p99Bound)
 	}
-}
-
-// measure reports the distribution of d; with fewer than 100 samples the p99 is
-// the maximum, the strictest reading.
-func report(t *testing.T, what string, d []time.Duration) (p50, p99 time.Duration) {
-	t.Helper()
-	p50, p99 = percentile(d, 0.5), percentile(d, 0.99)
-	t.Logf("%s: n=%d p50=%s p99=%s max=%s", what, len(d), p50.Round(time.Microsecond), p99.Round(time.Microsecond), percentile(d, 1).Round(time.Microsecond))
-	return p50, p99
 }
 
 // TestJobPickup is P-14: the time from the enqueue to the start of the handler.
@@ -114,62 +98,24 @@ func TestJobPickup(t *testing.T) {
 				lat = append(lat, started[id].Sub(t0))
 			}
 			mu.Unlock()
-			p50, p99 := report(t, "pick-up "+mode.name, lat)
+			p50, p99 := testenv.Report(t, "pick-up "+mode.name, lat)
 			p50Bound := mode.p50
 			if mode.valkey == vkDead {
-				checkPolled(t, "pick-ups", lat, mode.bound(mode.poll))
+				testenv.CheckPolled(t, "pick-ups", lat, mode.bound(mode.poll))
 			}
 			if mode.gated && mode.valkey == vkLive {
 				// The structural check replaces the p50 bound per change: the percentile of a
 				// job that is woken in milliseconds is a statement about the runner's load.
-				checkWoken(t, "pick-ups", "jobs", lat, mode.poll)
-				if !perfGate() {
+				testenv.CheckWoken(t, "pick-ups", "jobs", lat, mode.poll)
+				if !testenv.PerfGate() {
 					if p50Bound > 0 && p50 > p50Bound {
-						t.Logf("p50 %s above %s; enforced with %s=1 (Q-ARCH-468)", p50, p50Bound, perfGateEnv)
+						t.Logf("p50 %s above %s; enforced with %s=1 (Q-ARCH-468)", p50, p50Bound, testenv.PerfGateEnv)
 					}
 					p50Bound = 0
 				}
 			}
 			checkLatency(t, p50, p99, p50Bound, mode.bound(mode.poll), mode.gated)
 		})
-	}
-}
-
-// checkWoken asserts that the signal and not the poll carried the work: what is the name of the samples ("pick-ups", "changes"), what the
-// thing that was carried. The poll runs every poll and a sample it finds waited a uniform share of that period, so one that took a fifth
-// of a poll or more did not start on the notification (with the poll at 5 s a fifth is 1 s, ten times what a woken job needs on a quiet
-// machine). A broken wake-up leaves four in five samples there; one in ten is the room a stalled runner gets for the samples in flight
-// while it stands still (Q-ARCH-468, Q-ARCH-495).
-func checkWoken(t *testing.T, what, carried string, lat []time.Duration, poll time.Duration) {
-	t.Helper()
-	window := poll / 5
-	var late int
-	for _, d := range lat {
-		if d >= window {
-			late++
-		}
-	}
-	t.Logf("%s not woken by the notification (at least %s): %d of %d", what, window, late, len(lat))
-	if late > len(lat)/10 {
-		t.Fatalf("%d of %d %s took %s or more with the poll at %s: the %s were found by the poll, not woken by the notification", late, len(lat), what, window, poll, carried)
-	}
-}
-
-// checkPolled asserts that the poll carried the work while the notification cannot: a sample the poll finds waited at most one poll
-// interval and a claim, so one above the bound missed a poll. A poll that stopped or runs at a fraction of its rate leaves many samples
-// there; one in ten is the room a stalled runner gets for the samples in flight while it stands still. The p99 bound itself is a
-// statement about the machine and is enforced in the nightly performance run (Q-ARCH-1298).
-func checkPolled(t *testing.T, what string, lat []time.Duration, bound time.Duration) {
-	t.Helper()
-	var late int
-	for _, d := range lat {
-		if d > bound {
-			late++
-		}
-	}
-	t.Logf("%s above %s: %d of %d", what, bound, late, len(lat))
-	if late > len(lat)/10 {
-		t.Fatalf("%d of %d %s took more than %s: the poll did not carry them", late, len(lat), what, bound)
 	}
 }
 
@@ -186,9 +132,9 @@ func TestChangePropagation(t *testing.T) {
 		n      int
 		spread time.Duration
 	}{
-		// 200 samples, so the p99 that P-13 bounds is the second largest and not the
-		// maximum: one scheduling outlier of a shared CI runner must not stand for
-		// the 99th percentile.
+		// 200 samples, so the p99 that P-13 bounds is the third largest and not the
+		// maximum: a scheduling outlier of a shared CI runner must not stand for the
+		// 99th percentile.
 		{"with Valkey", vkLive, 2 * time.Second, func(time.Duration) time.Duration { return 100 * time.Millisecond }, 20 * time.Millisecond, true, 200, 120 * time.Millisecond},
 		{"without Valkey", vkDead, time.Second, func(poll time.Duration) time.Duration { return poll + time.Second }, 0, true, 30, 400 * time.Millisecond},
 	} {
@@ -241,18 +187,18 @@ func TestChangePropagation(t *testing.T) {
 				}
 				lat = append(lat, time.Since(t0))
 			}
-			p50, p99 := report(t, "propagation "+mode.name, lat)
+			p50, p99 := testenv.Report(t, "propagation "+mode.name, lat)
 			p50Bound := mode.p50
 			if mode.valkey == vkDead {
-				checkPolled(t, "changes", lat, mode.bound(mode.poll))
+				testenv.CheckPolled(t, "changes", lat, mode.bound(mode.poll))
 			}
 			if mode.gated && mode.valkey == vkLive {
 				// As for the pick-up (Q-ARCH-468): per change the check is that the notification carried the changes, and the
 				// percentiles are enforced where the machine is known.
-				checkWoken(t, "changes", "changes", lat, mode.poll)
-				if !perfGate() {
+				testenv.CheckWoken(t, "changes", "changes", lat, mode.poll)
+				if !testenv.PerfGate() {
 					if p50Bound > 0 && p50 > p50Bound {
-						t.Logf("p50 %s above %s; enforced with %s=1 (Q-ARCH-495)", p50, p50Bound, perfGateEnv)
+						t.Logf("p50 %s above %s; enforced with %s=1 (Q-ARCH-495)", p50, p50Bound, testenv.PerfGateEnv)
 					}
 					p50Bound = 0
 				}

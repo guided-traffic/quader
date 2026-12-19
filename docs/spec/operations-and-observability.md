@@ -3425,7 +3425,10 @@ a wrong or forged negative entry short without a Valkey credential (H-49).
   inserting transaction records the change in the change area `cache_invalidation`
   ([architecture.md](architecture.md) R-ARCH-018). It is in force on every replica within
   `cluster.epoch_poll_interval` plus 1 s (2 s with the defaults), with or without Valkey, and
-  within milliseconds while Valkey is available. No `NOTIFY` is involved.
+  within milliseconds while Valkey is available. No `NOTIFY` is involved. The bounds are tails,
+  enforced by the nightly performance run as P-13's are; per change the poll, or with Valkey the
+  message, carries at least nine invalidations in ten
+  ([Q-ARCH-1394](architecture.md#q-arch-1394--a-tail-or-a-median-of-an-integration-test-is-enforced-with-the-switch-and-a-push-checks-the-mechanism)).
 - **Negative entries in Valkey are not deleted.** Their keys are hashes and cannot be found by
   prefix, and a deleted key could come back from a primary that missed the delete (R-HA-057 rule 2).
   Readers ignore every negative entry older than a covering invalidation (R-ARCH-030), so the call

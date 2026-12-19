@@ -17,7 +17,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"sync"
 	"testing"
@@ -480,18 +479,4 @@ func (e *env) exec(sql string, args ...any) {
 	if _, err := e.admin.Exec(context.Background(), sql, args...); err != nil {
 		e.t.Fatalf("%s: %v", sql, err)
 	}
-}
-
-// percentile returns the p-th percentile (0..1) of the durations.
-func percentile(d []time.Duration, p float64) time.Duration {
-	s := append([]time.Duration(nil), d...)
-	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
-	if len(s) == 0 {
-		return 0
-	}
-	i := int(float64(len(s)-1) * p)
-	if p >= 0.99 {
-		i = len(s) - 1 // with fewer than 100 samples p99 is the maximum
-	}
-	return s[i]
 }

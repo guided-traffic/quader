@@ -16330,10 +16330,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-381 questions on [spec/architecture.md](spec/architecture.md).
+382 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 381 questions</summary>
+<summary>Q-ARCH: 382 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16718,6 +16718,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1390](spec/architecture.md#q-arch-1390--check-28-serves-each-planned-file-with-other-bytes-of-its-size-and-wants-them-refused) | Check 28 serves each planned file with other bytes of its size and wants them refused | Decided by the development agent on 2026-12-19 in building package KIT-TAMPER | (a) One byte changed at the start, the middle and the end, each alone; a refusal at any step that stores nothing; a gap declared in `Fixture.Unchecked` by its `H-<n>`, which fails once the bytes are refused | — |
 | [Q-ARCH-1391](spec/architecture.md#q-arch-1391--a-job-reads-the-time-of-its-next-wake-no-later-than-its-last-read-of-the-due-work-and-a-wake-held-back-is-owed) | A job reads the time of its next wake no later than its last read of the due work, and a wake held back is owed | Decided by the development agent on 2026-12-19 in building package SIG-FOLLOW | (a) The next time is read at an instant no later than the last read of the due work (the fill: the round's start); a wake held back is owed at the end of its delay | — |
 | [Q-ARCH-1392](spec/architecture.md#q-arch-1392--a-kind-written-outside-the-replicas-registry-is-declared-once) | A kind written outside the replica's registry is declared once | Decided by the development agent on 2026-12-19 in building package ATTEMPTS | (c) The owning package declares the kind once; `EnqueueTx` takes only a declared kind; a registry adds the handler and refuses the name with another spec | [ADR-810](#adr-810--a-job-kind-written-outside-the-replicas-registry-is-declared-once) |
+| [Q-ARCH-1394](spec/architecture.md#q-arch-1394--a-tail-or-a-median-of-an-integration-test-is-enforced-with-the-switch-and-a-push-checks-the-mechanism) | A tail or a median of an integration test is enforced with the switch, and a push checks the mechanism | Decided by the development agent on 2026-12-19 in building package CI-TAIL | (a) Per change what a stall cannot explain, the tail with the switch, and the test named in `make test-performance` | — |
 
 </details>
 
@@ -17767,10 +17768,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-117 questions on [spec/ci-federation.md](spec/ci-federation.md).
+118 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 117 questions</summary>
+<summary>Q-CI: 118 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17891,6 +17892,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-145](spec/ci-federation.md#q-ci-145--an-unsaved-issuers-test-answers-in-stages-a-broken-rule-of-a-create-fails-its-stage-address) | An unsaved issuer's test answers in stages; a broken rule of a create fails its stage Address | Decided by the development agent on 2026-12-17 | (a). | — |
 | [Q-CI-146](spec/ci-federation.md#q-ci-146--discovery-and-keys-check-what-a-creates-fetch-checks-and-a-failed-one-shows-what-it-read) | Discovery and Keys check what a create's fetch checks, and a failed one shows what it read | Decided by the development agent on 2026-12-17 | (a). | — |
 | [Q-CI-147](spec/ci-federation.md#q-ci-147--an-issuers-own-ca-bundle-is-named-by-its-reference-where-tls-names-the-trust-store) | An issuer's own CA bundle is named by its reference where TLS names the trust store | Decided by the development agent on 2026-12-17 | (a). | — |
+| [Q-CI-148](spec/ci-federation.md#q-ci-148--a-ci-mappings-propagation-is-checked-per-change-its-p99-in-the-nightly-run) | A CI mapping's propagation is checked per change, its p99 in the nightly run | Decided by the development agent on 2026-12-19 | (a). | — |
 
 </details>
 
