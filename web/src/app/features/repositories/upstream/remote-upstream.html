@@ -121,7 +121,7 @@
         @for (part of level(); track $index; let last = $last; let i = $index) {
           <li translate="no">
             @if (last) {
-              <span aria-current="page">{{ part }}</span>
+              <span aria-current="page">{{ childText(part) }}</span>
             } @else {
               <a [routerLink]="[]" [queryParams]="levelLink(level().slice(0, i + 1))" queryParamsHandling="merge">{{ part }}</a>
             }
@@ -137,7 +137,7 @@
           <ul class="level-children" [class.with-unread]="p.unread.length > 0">
             @for (child of p.levels; track child) {
               <li>
-                <a translate="no" [routerLink]="[]" [queryParams]="levelLink(childPath(child))" queryParamsHandling="merge">{{ child }}</a>
+                <a translate="no" [routerLink]="[]" [queryParams]="levelLink(childPath(child))" queryParamsHandling="merge">{{ childText(child) }}</a>
                 @if (p.unread.includes(child)) {
                   &ngsp;<span class="unread" i18n="@@upstream.level.unread">not read yet</span>
                   @if (mayReadIndex()) {
@@ -218,6 +218,20 @@
                   @if (ir.row.failure; as f) {
                     <quader-technical-details [text]="f.detail" [code]="f.code" />
                   }
+                  <!-- A read of the level that failed within the hour answers a new start with that failure (Q-CUR-301); Try again is
+                       the person's explicit act and starts one. -->
+                  @if (mayReadIndex()) {
+                    <p>
+                      <button
+                        class="btn btn-default"
+                        type="button"
+                        data-testid="upstream-index-read-again"
+                        [quaderBusy]="indexBusy()"
+                        (click)="readIndex(ir.path, true)"
+                        i18n="@@upstream.index.again"
+                      >Try again</button>
+                    </p>
+                  }
                 </div>
               </div>
             }
@@ -237,7 +251,7 @@
     </p>
   }
 
-  @if (listing() !== null && !emptyRoot()) {
+  @if (listing() !== null && !emptyRoot() && !levelsOnly()) {
     @if (listState(); as sentence) {
       <p class="banner-warning" role="status" data-testid="upstream-list-state">
         <span class="material-icons inline warn" aria-hidden="true">warning</span>

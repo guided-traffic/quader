@@ -21,9 +21,8 @@ import (
 //	Package(name)         ─▶ the indexes of apk.mirror.directories ─▶ the name's rows of every stored index, newest first
 //	VersionProbe(name, v) ─▶ the same ─▶ the version's file in every directory that lists it (a probe, R-CUR-011)
 //	Search(words)         ─▶ the same ─▶ the names that hold every word, by name ─▶ each name's newest version
-
-// noLevels is the declaration's reason for no levels (formats.CatalogueDeclaration).
-const noLevels = "a package name has no levels; the directories of a tree are no part of it"
+//	Children(top)         ─▶ the directories the remote names and those it stored an index of, unread marked (Q-UI-2394)
+//	Children(directory)   ─▶ the names of the directory's stored index
 
 var (
 	_ formats.Catalogue  = remoteAdapter{}
@@ -87,64 +86,119 @@ func (a remoteAdapter) nameRows(ctx context.Context, u discover.Upstream, name s
 	return es, nil
 }
 
-// CatalogueCaps implements [discover.Catalogue].
+// CatalogueCaps implements [discover.Catalogue]: the directories are the one level (Q-UI-2394), each listing the names of its index.
 func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
-	return discover.CatalogueCaps{Search: discover.SearchIndex, SearchHint: discover.SearchHintApkIndex, LevelsReason: noLevels, Sizes: "perVersion"}, nil
+	return discover.CatalogueCaps{
+		Search: discover.SearchIndex, SearchHint: discover.SearchHintApkIndex, Levels: []string{levelDirectory}, Sizes: "perVersion",
+	}, nil
 }
+
+// levelDirectory is the kind of the catalogue's one level: an architecture directory of the tree, the folder that holds an index.
+const levelDirectory = "directory"
 
 // searchCursor is the position of a search: the last name of the page before.
 type searchCursor struct {
 	After string `json:"after"`
 }
 
-// Search implements [discover.Catalogue]: the names of the stored indexes that hold every word of the query, by name, each with its
-// newest version (Q-APK-43).
+// Search implements [discover.Catalogue]: the names of the stored indexes that hold every word of the query, of the directory the
+// query's level names or of the remote's, by name, each with its newest version (Q-APK-43).
 func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
-	var cur searchCursor
-	if len(q.Cursor) > 0 {
-		_ = json.Unmarshal(q.Cursor, &cur) //nolint:errcheck // a cursor that does not read starts from the first name
-	}
 	words := strings.Fields(q.Text)
 	if len(words) == 0 {
 		return discover.SearchPage{Total: -1, Done: true}, nil
 	}
+	dirs, err := levelDirs(q.Level)
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	if dirs == nil {
+		if dirs, err = readDirectories(ctx, u); err != nil {
+			return discover.SearchPage{}, err
+		}
+	}
+	hits, next, done, err := a.names(ctx, u, dirs, words, q.Cursor, pageLimit(q.Limit, discover.MaxSearchHits))
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	return discover.SearchPage{Hits: hits, Total: -1, Cursor: next, Done: done}, nil
+}
+
+// levelDirs is the directory a level names, none for the top of the catalogue; a level that is no directory is the validation error.
+func levelDirs(l discover.LevelRef) ([]string, error) {
+	if len(l.Path) == 0 {
+		return nil, nil
+	}
+	dir, ok := (remoteAdapter{}).IndexLevel(l.Path)
+	if !ok {
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "A level of an apk remote is an architecture directory of its tree, the folder that "+
+			"holds an index.")
+	}
+	return []string{dir}, nil
+}
+
+// pageLimit is a call's limit within the bound.
+func pageLimit(limit, bound int) int {
+	if limit <= 0 || limit > bound {
+		return bound
+	}
+	return limit
+}
+
+// names is a page of the names of the stored indexes of the directories (of every stored index when none is named) that hold every word
+// (every name for none), after the cursor's last name, each with its newest version.
+func (a remoteAdapter) names(ctx context.Context, u discover.Upstream, dirs, words []string, c discover.Cursor, limit int) ([]discover.Hit, discover.Cursor, bool, error) {
+	var cur searchCursor
+	if len(c) > 0 {
+		_ = json.Unmarshal(c, &cur) //nolint:errcheck // a cursor that does not read starts from the first name
+	}
 	st, repoID, err := a.passPort(u)
 	if err != nil {
-		return discover.SearchPage{}, err
-	}
-	dirs, err := readDirectories(ctx, u)
-	if err != nil {
-		return discover.SearchPage{}, err
-	}
-	limit := q.Limit
-	if limit <= 0 || limit > discover.MaxSearchHits {
-		limit = discover.MaxSearchHits
+		return nil, nil, false, err
 	}
 	found, err := st.RemoteSearch(ctx, repoID, dirs, words, cur.After, limit+1)
 	if err != nil {
-		return discover.SearchPage{}, err
+		return nil, nil, false, err
 	}
-	page := discover.SearchPage{Total: -1, Done: len(found) <= limit}
+	done := len(found) <= limit
 	found = found[:min(len(found), limit)]
+	var hits []discover.Hit
 	for _, name := range found {
 		es, err := st.RemoteNameEntries(ctx, repoID, name, dirs)
 		if err != nil {
-			return discover.SearchPage{}, err
+			return nil, nil, false, err
 		}
 		if len(es) > 0 {
 			sortedByVersion(es)
-			page.Hits = append(page.Hits, discover.Hit{Name: name, Latest: es[0].Version})
+			hits = append(hits, discover.Hit{Name: name, Latest: es[0].Version})
 		}
 	}
-	if !page.Done {
-		page.Cursor, _ = json.Marshal(searchCursor{After: found[len(found)-1]}) //nolint:errchkjson // a struct of a string always encodes
+	var next discover.Cursor
+	if !done && len(found) > 0 {
+		next, _ = json.Marshal(searchCursor{After: found[len(found)-1]}) //nolint:errchkjson // a struct of a string always encodes
 	}
-	return page, nil
+	return hits, next, done, nil
 }
 
-// Children implements [discover.Catalogue]: a package name has no levels.
-func (remoteAdapter) Children(context.Context, discover.Upstream, discover.LevelRequest) (discover.LevelPage, error) {
-	return discover.LevelPage{}, discover.ErrNotOffered
+// Children implements [discover.Catalogue] (Q-UI-2394): the top lists the directories the remote names and those it stored an index of,
+// those whose index is not stored as Unread, so that the tab offers Read the index beside each; a directory lists the names of its index.
+func (a remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq discover.LevelRequest) (discover.LevelPage, error) {
+	if len(rq.Level.Path) > 0 {
+		dirs, err := levelDirs(rq.Level)
+		if err != nil {
+			return discover.LevelPage{}, err
+		}
+		hits, next, done, err := a.names(ctx, u, dirs, nil, rq.Cursor, pageLimit(rq.Limit, discover.MaxLevelEntries))
+		if err != nil {
+			return discover.LevelPage{}, err
+		}
+		return discover.LevelPage{Packages: hits, Total: -1, Cursor: next, Done: done}, nil
+	}
+	dirs, unread, err := a.indexDirs(ctx, u)
+	if err != nil {
+		return discover.LevelPage{}, err
+	}
+	return discover.PageLevels(dirs, unread, rq.Cursor, pageLimit(rq.Limit, discover.MaxLevelEntries)), nil
 }
 
 // Package implements [discover.Catalogue]: the versions the stored indexes list of the name, newest first by apk's order (R-APK-005),
@@ -155,18 +209,10 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		return discover.PackageInfo{}, err
 	}
 	if len(es) == 0 {
-		// A repository looks no name up: the answer is what the stored indexes list, and says whether there are any (Q-CUR-287).
-		st, repoID, err := a.passPort(u)
-		if err != nil {
-			return discover.PackageInfo{}, err
-		}
-		names, err := st.RemoteNames(ctx, repoID, SettingsOf(u.Settings()).MirrorDirectories, "", 1)
-		info := discover.PackageInfo{Indexed: true, IndexesRead: len(names) > 0}
-		if !info.IndexesRead {
-			// None is read: the lookup names the directory a first read takes (Q-CUR-297).
-			info.FirstIndex = firstIndex(u)
-		}
-		return info, err
+		// A repository looks no name up: the answer is what the stored indexes list, says whether there are any (Q-CUR-287), and names
+		// the next directory whose index is not stored (Q-CUR-297, Q-CUR-301).
+		read, next, err := a.nextIndex(ctx, u)
+		return discover.PackageInfo{Indexed: true, IndexesRead: read, NextIndex: next}, err
 	}
 	var versions []discover.VersionFacts
 	for i, e := range es {

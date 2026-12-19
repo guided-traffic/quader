@@ -633,12 +633,14 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   `names`) (Q-APK-41); a mirror of a preset's URL without include patterns and without `maxBytes` answers 422 `mirror_unbounded`
   (Alpine's `v3.25/main/x86_64` alone lists 6,118 packages).
 - **The upstream catalogue** (remote-curation.md R-CUR-007): a package is looked up by its exact name and searched by the words of its
-  name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex`; a name has no levels
-  (Q-APK-43). **Read the index** of a directory (remote-curation.md Q-CUR-297) is a queue row whose name is the directory
+  name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex` (Q-APK-43). Its one
+  level is a directory: those the remote names, then those it stored an index of, each with whether it is read; a directory lists its
+  packages (Q-APK-77). **Read the index** of a directory (remote-curation.md Q-CUR-297) is a queue row whose name is the directory
   (`latest-stable/main/x86_64`); its run reads the directory's index as `apk update` does (`APKINDEX.tar.gz`, else `Packages.adb`, else
-  `packages.adb`), verified and written into rows by the fill, charged to who starts it. The first lookup a person asks on a remote no index of
-  which is read starts it on the screen (one opened from an address offers it) for the first of `apk.mirror.directories`, else the
-  directory of the preset's probe (Q-CUR-298).
+  `packages.adb`), verified and written into rows by the fill, charged to who starts it. A lookup a person asks that no stored index
+  answers starts it on the screen (one opened from an address offers it) for the next directory the remote names whose index is not
+  stored: `apk.mirror.directories` in their order, else the preset's (Q-APK-77), else Alpine's `main` and `community` (Q-CUR-298,
+  [Q-CUR-301](../remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)).
 
 Acceptance criteria:
 
@@ -1676,7 +1678,7 @@ An apk upstream has no search and no package documents.
 | (a) Lookup and search over the rows of the stored indexes and those of `apk.mirror.directories`, hint `apkIndex`, no levels (chosen) | No request the upstream does not answer anyway; the words of a name find a package | Finds only what a client or the mirror made the remote read |
 | (b) Levels of directories, read on demand | Browsable | A tree lists no directories (Q-APK-41) |
 
-**Choice:** (a). **Applied in the spec:** R-APK-017.
+**Choice:** (a). **Applied in the spec:** R-APK-017. Its "no levels" is revised by Q-APK-77.
 
 The hint `apkIndex` is an addition to the format contract: [ADR-697](../../decisions.md#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own).
 
@@ -2026,6 +2028,24 @@ the decision point, so the versions dimension costs nothing more than the cut al
 
 **Choice:** (a). The ranges are those Q-APK-29 already built; apk has no pre-releases (Q-APK-28). **Applied in the spec:** R-APK-025;
 [endpoints.md](../endpoints.md) R-EP-013.
+
+### Q-APK-77 · The catalogue lists directories as its levels
+
+Status: **Decided by the development agent** on 2026-12-19 (package LOOKUP-ROOTS) — selected from the options below; it stands until the
+owner objects. Revises Q-APK-43's "no levels". Built: `presetIndexDirs`, `namedDirs` and `indexDirs` of
+[read_index.go](../../../internal/formats/apk/read_index.go), `Children` of [catalogue.go](../../../internal/formats/apk/catalogue.go),
+the query `ApkRemoteDirs`. Test: `TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead`.
+
+Context: a tree lists no directories (Q-APK-41), so Q-APK-43 listed none. A lookup now reads the directories a remote names one after
+the other ([Q-CUR-301](../remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)), and those are what the tab can list.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The directories the remote names (`apk.mirror.directories`, else the preset's: Alpine `latest-stable/{main,community}/x86_64`; OpenWrt 25.12.6's feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `x86_64` and the target's `x86/64/packages`), then those it stored an index of (chosen) | Every directory listed is one Quader can read; each preset's measured to answer its index (sizes in Q-CUR-301) | Another branch or architecture is listed only once stored |
+| (b) No levels, as Q-APK-43 | Nothing to build | A package of `community` is found only after a client's `apk update` |
+
+**Choice:** (a). A directory opened lists its packages from the stored rows. **Applied in the spec:** R-APK-017;
+[remote-curation.md](../remote-curation.md) Q-CUR-298.
 
 ## What this does not cover
 

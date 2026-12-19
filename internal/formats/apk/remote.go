@@ -62,7 +62,7 @@ func remoteFacts(d *formats.Descriptor) {
 	// A HEAD of a package file names one version (R-APK-017); an index is no probe: it names every package of a directory.
 	d.Probes = []formats.ProbeRoute{{Route: routePackageGet, Method: http.MethodHead, What: "a HEAD of a package file"}}
 	// The upstream catalogue: the lookup by exact name and the search over the rows of the stored indexes (catalogue.go).
-	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, Levels: []string{levelDirectory}}
 	d.VersionCanon = versionCanon{}
 	// The files of one version a caller fetches, one per architecture directory, are one download (R-OPS-049).
 	d.DownloadUnit = formats.DownloadUnitVersion

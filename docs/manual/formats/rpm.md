@@ -62,16 +62,15 @@ What the stage **Signature** of **Test connection** says of a remote that is no 
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-Where the upstream signs with a key Quader ships for one of the well-known registries, the stage offers that key and says so: "Quader
-ships this key for the well-known registry openSUSE." A mirror of openSUSE or Rocky Linux with empty upstream keys gets its
-distribution's key back with **Use this key**. Quader prefers that key to the one the upstream publishes beside the signature, since it
-was checked when Quader took it. openSUSE's own file holds an expired copy of its key.
+Where the upstream signs with a key Quader ships for a well-known registry, the stage offers that key and says so: "Quader ships this
+key for the well-known registry openSUSE." Quader prefers it to the key the upstream publishes beside the signature, since it was
+checked when Quader took it; openSUSE's own file holds an expired copy.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** runs the test that offers the key, **Enter the keys yourself** opens the field.
 
-A first lookup you type on the tab **Upstream** reads the preset's folder (Rocky's `10/BaseOS/x86_64/os`) or the address; a client
-reads other folders.
+The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky's BaseOS, AppStream, CRB and extras, else the address),
+with **Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.
 
 **Upload package** on a local repository's page asks for the file and the folder, offers the repository's folders and refuses a folder
 above the depth before anything is sent. **Indexes** in the settings lists every folder with the state of its index.

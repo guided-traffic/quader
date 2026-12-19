@@ -41,13 +41,13 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"maven": {built: true},
 		// A lookup by exact name and the search over the rows of the stored indexes; a package name has no levels (formats/alpine.md
 		// R-APK-015).
-		"apk": {search: "search", built: true},
+		"apk": {search: "search", levels: "directory", built: true},
 		// A lookup by exact name over the shards and the search over the names of the stored indexes; a channel's subdirs are no levels
 		// (formats/conda.md R-CONDA-016).
 		"conda": {search: "search", built: true},
 
 		// A lookup by exact name and the search over the rows of the parsed roots; a tree's roots are no levels (formats/rpm.md Q-RPM-60).
-		"rpm": {search: "search", built: true},
+		"rpm": {search: "search", levels: "root", built: true},
 		// A lookup by exact name over the crate's index file and the search through the upstream's api; a crate name has no levels
 		// (R-CARGO-018).
 		"cargo": {search: "search", built: true},

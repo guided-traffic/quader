@@ -337,7 +337,8 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 // read of the top finds no repomd.xml in the stub's tree and fails; the read of the stub's root takes its snapshot and parses its primary
 // in its run, one request each, and the lookup finds the package from the rows, again without a request; a second read asks for
 // repomd.xml again, as dnf makecache does (the stub knows no validators, so it sends it whole), and fetches and parses no primary anew.
-// About 1 s, the stub's tree (repomd.xml and a primary of under 2 KB).
+// A start of the failed top within the hour answers 409 index_read_failed with the failed row and starts nothing; with again it starts
+// a row (remote-curation.md Q-CUR-301). About 1 s, the stub's tree (repomd.xml and a primary of under 2 KB).
 func (e *env) readIndex(name string) {
 	t := e.t
 	t.Helper()
@@ -357,9 +358,17 @@ func (e *env) readIndex(name string) {
 	} else if p := a.JSON(t); p["code"] != "catalogue_not_indexed" || p["indexesRead"] != false || p["index"] != "." {
 		t.Fatalf("the lookup before a read: %s, want catalogue_not_indexed, indexesRead false and the index .", a.Body)
 	}
-	read := func(section string) map[string]any {
+	start := func(section string, again bool) testenv.Answer {
 		t.Helper()
-		a := e.api(http.MethodPost, base+"/downloads", map[string]any{"level": "index", "section": section})
+		body := map[string]any{"level": "index", "section": section}
+		if again {
+			body["again"] = true
+		}
+		return e.api(http.MethodPost, base+"/downloads", body)
+	}
+	readAgain := func(section string, again bool) map[string]any {
+		t.Helper()
+		a := start(section, again)
 		if a.Status != http.StatusAccepted {
 			t.Fatalf("the read of %s: %d %s", section, a.Status, a.Body)
 		}
@@ -374,8 +383,22 @@ func (e *env) readIndex(name string) {
 		})
 		return row
 	}
-	if row := read("."); row["state"] != "failed" {
-		t.Errorf("the read of the top of the stub's tree, which holds no repomd.xml: %v, want failed", row)
+	read := func(section string) map[string]any { t.Helper(); return readAgain(section, false) }
+	failed := read(".")
+	if failed["state"] != "failed" {
+		t.Errorf("the read of the top of the stub's tree, which holds no repomd.xml: %v, want failed", failed)
+	}
+	before := e.stub.Counts().Total()
+	if a := start(".", false); a.Status != http.StatusConflict {
+		t.Errorf("a read of the top within the hour of its failure: %d %s, want 409", a.Status, a.Body)
+	} else if p := a.JSON(t); p["code"] != "index_read_failed" || p["retryAt"] == nil || p["download"].(map[string]any)["id"] != failed["id"] {
+		t.Errorf("a read of the top within the hour of its failure: %s, want index_read_failed with its row and retryAt", a.Body)
+	}
+	if n := e.stub.Counts().Total() - before; n != 0 {
+		t.Errorf("the refused read sent %d requests to the upstream, want none", n)
+	}
+	if row := readAgain(".", true); row["state"] != "failed" || row["id"] == failed["id"] {
+		t.Errorf("Try again of the top: %v, want a row of its own that fails again", row)
 	}
 	repomd, primary := e.gets(repoMD), e.gets(e.primary())
 	if row := read(rpmstub.Root); row["state"] != "done" || row["files"] != 1.0 || row["stored"] != 1.0 {

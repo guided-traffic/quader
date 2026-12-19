@@ -60,10 +60,16 @@ apk add hello=1.0-r0
 keys**, which an upstream of another address needs. **Test connection** ends with the check of the index's signature. A virtual asks
 its **Members** and its **Deployment target**. Remote and virtual say which key their clients trust.
 
-The tab **Upstream** of a remote finds the packages of the directories whose index the remote read. A first lookup you type on a remote
-that read none reads one directory's index for you, charged to you; one opened from a link offers it as a button. That is the first
-mirror directory, else the preset's: Alpine's `latest-stable/main/x86_64`, OpenWrt's release. A package of another directory, such as
-`community`, is found once a client ran `apk update` with it through the remote.
+The tab **Upstream** of a remote lists its directories, each with **Read the index** while Quader has not read it. A lookup you type
+reads them one after the other until one lists the package, charged to you; one opened from a link offers the read as a button:
+
+| Remote | Directories, in the order a lookup reads them |
+|---|---|
+| With mirror directories | those, in their order |
+| Alpine Linux, another address | `latest-stable/main/x86_64`, `latest-stable/community/x86_64` |
+| OpenWrt | the feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `releases/25.12.6/packages/x86_64`, then `releases/25.12.6/targets/x86/64/packages` |
+
+Another directory is read by a client's `apk update` through the remote; the tab lists it then.
 
 ## The repository's settings
 

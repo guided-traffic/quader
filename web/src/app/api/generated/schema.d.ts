@@ -12317,7 +12317,9 @@ export interface paths {
          *     the action of `cacheFillAction`; the session cookie is no refusal here, Q-CUR-27) and is charged to the caller's budget: a
          *     refusal by the limits answers `429` and queues nothing. One version the rules do not deliver, a package and a sub-section need
          *     `manage` on the repository or the system role `admin` and are system work. `409 already_queued` names the row of a version that
-         *     waits or runs; `429 download_queue_full` when the repository's waiting rows reach their bound. Writes `remote.download.started`.
+         *     waits or runs; `409 index_read_failed` names the row of a read of the same level's index that failed within the hour, with
+         *     `retryAt` and `Retry-After`, unless the read is started with `again` (remote-curation.md Q-CUR-301); `429 download_queue_full`
+         *     when the repository's waiting rows reach their bound. Writes `remote.download.started`.
          */
         post: operations["startRemoteDownload"];
         delete?: never;
@@ -29413,6 +29415,11 @@ export interface components {
              * @default true
              */
             toInclusive: boolean;
+            /**
+             * @description With `index`: start the read though a read of the level failed within the hour, the person's explicit **Try again**
+             *     (remote-curation.md Q-CUR-301); absent or false, such a start answers `409 index_read_failed`. Refused with any other level.
+             */
+            again?: boolean;
         };
         RemoteDownloadBounds: {
             maxVersions: number;

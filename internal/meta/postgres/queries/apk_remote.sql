@@ -42,6 +42,10 @@ SELECT index_path, package_arch, identity, size FROM apk_remote_entries
    AND version = sqlc.arg(version)::text
  ORDER BY index_path;
 
+-- name: ApkRemoteDirs :many
+-- The directories of a remote's stored upstream indexes, by name: those whose index the remote read (remote-curation.md Q-UI-2394).
+SELECT DISTINCT dir FROM apk_remote_indexes WHERE repo_id = sqlc.arg(repo_id)::bigint ORDER BY dir;
+
 -- name: ApkRemoteNames :many
 -- A page of the package names the stored indexes of the directories list, after a name (R-APK-017).
 SELECT DISTINCT name FROM apk_remote_entries

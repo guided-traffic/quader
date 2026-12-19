@@ -480,9 +480,9 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 		// The case's package was found, so a format answering from the indexes it read has read one (Q-CUR-287).
 		failf("Package %s answers indexed %v and indexes read %v after %s was found, want both or neither", c.Absent, p.Indexed, p.IndexesRead,
 			c.Package)
-	} else if len(p.FirstIndex) > 0 {
-		// The level a first lookup reads is named only while no index is read (Q-CUR-297).
-		failf("Package %s names the first index %v after %s was found from an index", c.Absent, p.FirstIndex, c.Package)
+	} else if ir := formats.CapabilitiesOf(r.f).Remote.Index; len(p.NextIndex) > 0 && (ir == nil || !indexLevelOK(ir, p.NextIndex)) {
+		// The next level a miss names is one a read of the index takes (Q-CUR-297, Q-CUR-301).
+		failf("Package %s names the next index %v, which is no level the format reads an index of", c.Absent, p.NextIndex)
 	}
 	reader, isReader := cat.(discover.LookupReader)
 	if isReader {
@@ -575,4 +575,10 @@ func (r *run) catalogueTooLarge(ctx context.Context, cat formats.Catalogue, c Ca
 	if ee, ok := errs.As(err); !ok || ee.Code != errs.CodeCatalogueAnswerTooLarge {
 		failf("Package %s through an upstream bounded to 16 bytes answers %v, want catalogue_answer_too_large", c.Package, err)
 	}
+}
+
+// indexLevelOK says that the format reads an index of the level a miss names (Q-CUR-301).
+func indexLevelOK(ir formats.IndexReader, level []string) bool {
+	_, ok := ir.IndexLevel(level)
+	return ok
 }

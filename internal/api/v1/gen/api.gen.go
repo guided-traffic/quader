@@ -25065,6 +25065,10 @@ type RemoteDownloadPreviewNote string
 // architecture); any other answers `400 catalogue_not_offered`, and a level the format reads no index of `422` at `/section`.
 // Preview answers `422` at `/level` for it.
 type RemoteDownloadRequest struct {
+	// Again With `index`: start the read though a read of the level failed within the hour, the person's explicit **Try again**
+	// (remote-curation.md Q-CUR-301); absent or false, such a start answers `409 index_read_failed`. Refused with any other level.
+	Again *bool `json:"again,omitempty"`
+
 	// FromVersion The lowest version of a package's bulk, included (Q-CUR-190); absent for no lower bound.
 	FromVersion        *string                    `json:"fromVersion,omitempty"`
 	IncludePrereleases *bool                      `json:"includePrereleases,omitempty"`

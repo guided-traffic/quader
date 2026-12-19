@@ -1309,3 +1309,201 @@ export const upstreamGoGuideWalk = guideWalk(guideCaps('goModule', [{ kind: 'pac
 
 /** Maven Central: its site's search and the guide of groupId:artifactId. */
 export const upstreamMavenGuideWalk = guideWalk(guideCaps('maven', [{ kind: 'packages', url: 'https://central.sonatype.com/search', query: 'q' }]));
+
+// ---- RPM and apk: the levels a lookup reads one after the other (Q-CUR-301, Q-UI-2394) ----
+
+/** What an RPM and an apk remote answer of their levels: the kind, the levels in the remote's order, and a package of a later level. */
+interface IndexLevels {
+  readonly caps: Schema<'UpstreamCatalogue'>;
+  readonly levels: readonly string[];
+  readonly name: string;
+  readonly version: string;
+  readonly size: number;
+  readonly description: string;
+  /** The name looked up while the third level's read failed within the hour. */
+  readonly held: string;
+  /** The failure of the last level's read: its class, code, upstream status and detail. */
+  readonly failure: Pick<Schema<'RemoteDownloadFailure'>, 'class' | 'step' | 'code' | 'status' | 'detail'>;
+}
+
+const levelsCaps = (searchHint: Schema<'UpstreamCatalogue'>['searchHint'], kind: string): Schema<'UpstreamCatalogue'> => ({
+  ...debCaps,
+  searchHint,
+  levels: [kind],
+  sizes: 'perVersion',
+  rules: 0,
+});
+
+const rpmLevels: IndexLevels = {
+  caps: levelsCaps('rpmIndex', 'root'),
+  levels: ['10/BaseOS/x86_64/os', '10/AppStream/x86_64/os', '10/CRB/x86_64/os', '10/extras/x86_64/os'],
+  name: 'nginx',
+  version: '2:1.26.3-1.el10',
+  size: 33_861,
+  description: 'A high performance web server and reverse proxy server',
+  held: 'ninja-build',
+  failure: {
+    class: 'integrity', step: 'verify', code: 'rpm_upstream_signature_invalid', status: null,
+    detail: 'No key of rpm.upstreamKeys verifies repodata/repomd.xml of 10/extras/x86_64/os; Quader reads no index of it.',
+  },
+};
+
+const apkLevels: IndexLevels = {
+  caps: levelsCaps('apkIndex', 'directory'),
+  levels: ['latest-stable/main/x86_64', 'latest-stable/community/x86_64'],
+  name: 'neovim',
+  version: '0.11.1-r0',
+  size: 5_312_420,
+  description: 'Vim-fork focused on extensibility and agility',
+  held: 'ripgrep',
+  failure: {
+    class: 'upstream_not_found', step: 'status', code: 'not_found', status: 404,
+    detail: 'The upstream has no APKINDEX.tar.gz, Packages.adb or packages.adb in latest-stable/community/x86_64.',
+  },
+};
+
+/** The answers of the walks below beside the lookups' misses: the read of a level that failed within the hour (Q-CUR-301). */
+export const upstreamIndexLevelsExpected = [
+  ...upstreamGuideExpected,
+  { match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/downloads answered 409$/, why: 'the walk answers a read of a level that failed within the hour' },
+];
+
+/**
+ * An RPM or apk remote: its roots or directories listed with which are read, a lookup asked in the field that reads the next level its
+ * miss names until the package is found, and a lookup whose next level failed within the hour (Q-CUR-301, Q-UI-2394).
+ */
+function indexLevelsWalk(f: IndexLevels): (p: Page) => AsyncGenerator<string> {
+  return async function* (p: Page): AsyncGenerator<string> {
+    await p.unrouteAll({ behavior: 'ignoreErrors' });
+    let read = new Set<string>([f.levels[0]!]);
+    let found = false;
+    let refuse: Schema<'RemoteDownload'> | null = null;
+    const rows = new Map<string, Schema<'RemoteDownload'>>();
+    await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, f.caps));
+    await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+    await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+    await p.route(levelsUrl, (r) =>
+      answer<'UpstreamLevelPage'>(r, {
+        levels: [...f.levels],
+        unread: f.levels.filter((l) => !read.has(l)),
+        packages: [],
+        total: f.levels.length,
+        nextCursor: null,
+        done: true,
+        note: null,
+        withheld: null,
+        unknown: null,
+      }),
+    );
+    await p.route(packageUrl, (r) => {
+      const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+      if (found && name === f.name) return answer<'UpstreamPackage'>(r, levelPackage(f));
+      const next = f.levels.find((l) => !read.has(l)) ?? null;
+      return problem(r, {
+        type: '/api/v1/problems/catalogue_not_indexed',
+        code: 'catalogue_not_indexed',
+        title: 'Not in the indexes read',
+        status: 404,
+        detail: 'x',
+        indexesRead: read.size > 0,
+        ...(next !== null && { index: next }),
+      });
+    });
+    await p.route(downloadRowUrl, (r) => answer<'RemoteDownload'>(r, rows.get(new URL(r.request().url()).pathname.split('/').at(-1)!)!));
+    await p.route(downloadsUrl, (r) => {
+      if (r.request().method() !== 'POST') return r.fallback();
+      if (refuse !== null) {
+        return problem(
+          r,
+          { type: '/api/v1/problems/index_read_failed', code: 'index_read_failed', title: 'Index read failed', status: 409, detail: 'x', download: refuse, retryAt: at(40) },
+          { headers: { 'Retry-After': '2400' } },
+        );
+      }
+      const section = decodeURIComponent((r.request().postDataJSON() as { section: string }).section);
+      const row = debIndexRow({ id: `0193a1b2-0000-7000-8000-0000000001${String(rows.size).padStart(2, '0')}`, name: section, state: 'running', attempts: 1, startedAt: at(0) });
+      rows.set(row.id, row);
+      return answer<'RemoteDownloadStarted'>(r, { download: row }, { status: 202 });
+    });
+    const finish = (): void => {
+      for (const [id, row] of rows) {
+        if (row.state === 'running') {
+          rows.set(id, { ...row, state: 'done', outcome: 'completed', files: 1, stored: 1, finishedAt: at(0) });
+          read.add(row.name);
+        }
+      }
+    };
+    await p.reload();
+    await expect(p.locator(`${tab} [data-testid="upstream-levels"] .level-children li`).first()).toBeVisible();
+    yield '';
+    // Nothing read: the lookup asked in the field reads the first level, then the next its miss names, until the package is found.
+    read = new Set();
+    await open(p, '');
+    await p.locator(`${tab} #upstream-text`).fill(f.name);
+    await p.locator(`${tab} form.search button.btn-default`).click();
+    const loading = p.locator(`${tab} quader-loading[data-testid="upstream-first-read"]`);
+    await expect(loading).toBeVisible();
+    finish();
+    await expect(p.locator(`${tab} [data-testid="upstream-first-read-done"]`)).toBeVisible({ timeout: 15_000 });
+    await expect(loading).toBeVisible();
+    yield 'chain-reading';
+    found = true;
+    finish();
+    await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible({ timeout: 15_000 });
+    yield 'chain-found';
+    // Every level but the last is read, and the last one's read failed within the hour: the lookup shows that failure and Try again.
+    found = false;
+    read = new Set(f.levels.slice(0, -1));
+    const failed = f.levels.at(-1)!;
+    refuse = debIndexRow({
+      id: '0193a1b2-0000-7000-8000-0000000001f0',
+      name: failed,
+      state: 'failed',
+      attempts: 1,
+      startedAt: at(-20),
+      finishedAt: at(-20),
+      failure: { ...f.failure, file: null, address: null, target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, attempt: 1, at: at(-20) },
+    });
+    rows.set(refuse.id, refuse);
+    await open(p, '');
+    await p.locator(`${tab} #upstream-text`).fill(f.held);
+    await p.locator(`${tab} form.search button.btn-default`).click();
+    await expect(p.locator(`${tab} [data-testid="upstream-first-read-held"]`)).toBeVisible({ timeout: 15_000 });
+    yield 'held';
+    await leaveRoutes(p);
+  };
+}
+
+/** The package of a later level, as a lookup finds it once that level's index is read. */
+function levelPackage(f: IndexLevels): Schema<'UpstreamPackage'> {
+  return {
+    askedVersion: null,
+    name: f.name,
+    note: null,
+    description: f.description,
+    tags: {},
+    delivery: allExceptBlocked,
+    stored: 'none',
+    request: null,
+    versions: [
+      {
+        version: f.version,
+        published: null,
+        size: f.size,
+        unpackedSize: null,
+        flags: [],
+        platforms: ['x86_64'],
+        digest: null,
+        delivery: allExceptBlocked,
+        stored: 'none',
+        queued: null,
+        request: null,
+      },
+    ],
+    total: 1,
+    nextCursor: null,
+    done: true,
+  };
+}
+
+export const upstreamRpmRootsWalk = indexLevelsWalk(rpmLevels);
+export const upstreamApkDirectoriesWalk = indexLevelsWalk(apkLevels);

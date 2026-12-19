@@ -250,7 +250,7 @@ func conformance() formattest.Fixture {
 		},
 		Catalogue: &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
 			Name: "a remote with a parsed root", Base: remoteUpstream + "/", Limit: 1,
-			Search: lib, Package: lib, Absent: "absent-package", Malformed: "-dash",
+			Search: lib, Level: strings.Split(remoteRoot, "/"), Package: lib, Absent: "absent-package", Malformed: "-dash",
 			Seed: stocked,
 		}}},
 		Skip: map[formattest.Check]string{

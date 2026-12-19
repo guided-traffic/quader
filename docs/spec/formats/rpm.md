@@ -689,11 +689,13 @@ of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fil
 - **Cost** [I]: Fedora 43's `Everything` tree lists 77,664 packages in a `primary` of 191 MB uncompressed, 16 MB as zstd [V-live]; its
   parse reads those 16 MB once per change of the tree and writes 77,664 rows of about 150 bytes.
 - The catalogue of a remote (the package list before anything is cached, PKG-RPM-014) is those rows, the newest `<EVR>` first; its search
-  finds the names that hold every word asked (Q-RPM-60).
+  finds the names that hold every word asked (Q-RPM-60). Its one level is a root: the roots the remote names, then those it holds, each
+  with whether its `primary` is parsed; a root lists its packages and a search may be held to one (Q-RPM-101).
 - **Read the index** of a root (remote-curation.md Q-CUR-297): a queue row whose name is the root's path (`10/BaseOS/x86_64/os`, `.` the
   top of the tree) takes the root's snapshot as a request for its `repomd.xml` does (R-RPM-017) and parses its `primary` in the run,
-  charged to who starts it. The first lookup a person asks on a remote no index of which is read starts it on the screen (one opened
-  from an address offers it) for the root of the preset's probe, or `.` for a URL of no preset (Q-CUR-298).
+  charged to who starts it. A lookup a person asks that no parsed root answers starts it on the screen (one opened from an address
+  offers it) for the next root the remote names whose `primary` is not parsed: the preset's, in its order (Q-RPM-101), or `.` for a URL
+  of no preset (Q-CUR-298, [Q-CUR-301](../remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)).
 
 Acceptance criteria:
 
@@ -2895,6 +2897,27 @@ its distribution's when it was taken, and a change of one is a release of Quader
 file's only came over the test's TLS. A shipped key that is expired or revoked at the test offers nothing. The offer carries the fact
 `shippedWith`, the preset's name, which the form shows as "Quader ships this key for the well-known registry openSUSE." and leaves out of
 the key's details; the administrator still clicks **Use this key**. **Applied in the spec:** R-RPM-018; Q-RPM-95.
+
+### Q-RPM-101 · A preset names the roots of its release a lookup reads, BaseOS first
+
+Status: **Decided by the development agent** on 2026-12-19 (package LOOKUP-ROOTS) — selected from the options below; it stands until the
+owner objects. Built: `presetIndexRoots`, `namedRoots` and `indexRoots` of [read_index.go](../../../internal/formats/rpm/read_index.go),
+`Children` and `levelRoots` of [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go), the query `RpmRemoteSearch`'s
+`roots`. Tests: `TestR_CUR_007_AnRPMMissNamesTheNextRootNotRead`, `TestR_CUR_007_AnRPMRemoteListsItsRootsAndWhichAreRead`.
+
+Context: a lookup reads the levels a remote names one after the other ([Q-CUR-301](../remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)). A preset's URL is a
+tree's top: Rocky 10's lists AppStream, BaseOS, CRB, devel, extras, HighAvailability, NFV, plus, RT, SAP, SAPHANA and security, each per
+architecture [V-live, 2026-12-19]. The catalogue had no level (Q-RPM-60 lists packages by name).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Per preset the roots a default installation enables, for the probe's release and architecture, the probe's root first: Rocky and Alma BaseOS, AppStream, CRB, extras; CentOS Stream BaseOS, AppStream, CRB; Fedora rawhide's Everything; EPEL's Everything; openSUSE `repo/oss`, `repo/non-oss`, `update`; the catalogue's level is a root (chosen) | Where a package a person looks for sits; each root measured to answer its `repomd.xml` (sizes in Q-CUR-301) | Another release or architecture, and the add-on roots, are not named |
+| (b) Every folder of the tree that holds `repodata/` | Complete | A walk of the tree's HTML listing per lookup; Rocky alone has roots for every release and architecture |
+| (c) The roots a client has read | No list to keep | A fresh remote names none: the gap Q-CUR-301 closes |
+
+**Choice:** (a). CRB is named though a default installation leaves it off, as EPEL's packages need it. A root not named is listed once
+a client read it ([H-4260](../remote-curation.md#h-4260--a-lookup-on-an-rpm-or-apk-remote-reads-only-the-roots-or-directories-the-remote-names)).
+**Applied in the spec:** R-RPM-016; [remote-curation.md](../remote-curation.md) Q-CUR-298.
 
 ## What this does not cover
 

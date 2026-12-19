@@ -3,9 +3,11 @@ package v1
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -88,5 +90,35 @@ func TestR_CUR_005_ARetryAsksTheRightAStartAsks(t *testing.T) {
 				t.Errorf("cancel: %v, want allowed %v", err, tc.cancel)
 			}
 		})
+	}
+}
+
+// TestR_CUR_011_AReadOfTheIndexThatFailedLatelyAnswers409WithItsRow: a start of a level whose read of the index failed within the hour is
+// answered 409 index_read_failed with the failed row, as already_queued names a waiting one, with retryAt and Retry-After, so the screen
+// shows that failure and starts no other row (remote-curation.md Q-CUR-301). Unit, microseconds, no data.
+func TestR_CUR_011_AReadOfTheIndexThatFailedLatelyAnswers409WithItsRow(t *testing.T) {
+	const me = "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e01"
+	s := New(Options{})
+	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: me, Name: "mia"})
+	acc, err := edge.Begin(ctx, rowRights{populate: true}, authz.Subject{Name: "mia"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := time.Now().Add(-10 * time.Minute)
+	row := queue.Row{
+		ID: "row", Name: "10/CRB/x86_64/os", Probe: &queue.Probe{Index: true}, StartedBy: me, Origin: remotecuration.OriginPerson,
+		State: remotecuration.StateFailed, FinishedAt: &finished,
+		Failure: &remotecuration.Failure{Class: remotecuration.ClassUpstreamNotFound, Status: 404},
+	}
+	until := finished.Add(queue.IndexFailureHold)
+	err = s.downloadError(ctx, acc, downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}}, &queue.IndexFailedError{Row: row, Until: until})
+	e, ok := errs.As(err)
+	if !ok || e.Status() != 409 || e.Code != errs.CodeIndexReadFailed || e.Extensions["retryAt"] != until.UTC() ||
+		e.RetryAfter < 49*time.Minute || e.RetryAfter > 51*time.Minute {
+		t.Fatalf("the answer: %v; want 409 index_read_failed, retryAt %s and Retry-After of about 50 minutes", err, until)
+	}
+	if v, _ := e.Extensions["download"].(map[string]any); v["id"] != "row" || v["state"] != remotecuration.StateFailed || v["index"] != true ||
+		v["failure"] == nil {
+		t.Errorf("the answer's download: %v; want the failed row with its failure", e.Extensions["download"])
 	}
 }

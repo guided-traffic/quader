@@ -513,6 +513,9 @@ const (
 	CodeDownloadQueueFull = "download_queue_full"
 	// CodeAlreadyQueued: a download of the version is waiting or running; the answer names its row (409, R-CUR-010).
 	CodeAlreadyQueued = "already_queued"
+	// CodeIndexReadFailed: a read of the level's index failed within the hour, so a start of that level answers the failed row instead of a
+	// new one, until the hour ends or the person tries again explicitly (409, remote-curation.md Q-CUR-301).
+	CodeIndexReadFailed = "index_read_failed"
 	// CodeNotRetryable: a retry of a row that is neither failed nor cancelled (409, R-CUR-012).
 	CodeNotRetryable = "not_retryable"
 	// CodeAlreadySynced: the repository keeps the subject in sync already; the answer names the sync (409, R-CUR-027).
@@ -1626,6 +1629,7 @@ var registry = []CodeInfo{
 	{CodeCatalogueAnswerTooLarge, UpstreamFailed, "Upstream answer too large", "An answer of the upstream exceeds a bound of the catalogue (the document's size, the time of a call, the entries of a page); the detail names the bound. Quader does not read it for browsing."},
 	{CodeDownloadQueueFull, RateLimited, "Download queue full", "The repository's download queue holds as many waiting downloads as it may (proxy.downloads.max_waiting_per_repository). Wait until rows finish, or cancel some."},
 	{CodeAlreadyQueued, Conflict, "Already queued", "A download of this version is waiting or running in the repository's queue; the answer names its row."},
+	{CodeIndexReadFailed, Conflict, "Index read failed", "A read of this level's index failed within the last hour; the answer names that row and why it failed. Fix the cause, or try again explicitly with again set; otherwise a read of the level starts again after retryAt."},
 	{CodeNotRetryable, Conflict, "Not retryable", "Only a failed or cancelled row of the download queue can be retried; this row is waiting, running or done."},
 	{CodeAlreadySynced, Conflict, "Already kept in sync", "The repository keeps this package or sub-section in sync already; the answer names the sync. Remove it and set it up again to change it."},
 	{CodeTooManySyncs, Unprocessable, "Too many syncs", "The repository keeps as many downloads in sync as it may (proxy.downloads.max_syncs_per_repository). Remove a sync first, or keep a sub-section in sync instead of many packages."},

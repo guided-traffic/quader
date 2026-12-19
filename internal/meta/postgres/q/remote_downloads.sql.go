@@ -794,6 +794,49 @@ func (q *Queries) RemoteDownloadInsert(ctx context.Context, arg RemoteDownloadIn
 	return items, nil
 }
 
+const remoteDownloadLastFailed = `-- name: RemoteDownloadLastFailed :many
+SELECT to_jsonb(d.*)::text AS doc
+  FROM remote_download d
+ WHERE d.repo_id = $1::bigint AND d.state = 'failed' AND d.name = $2::text
+   AND d.version = $3::text AND d.finished_at > to_timestamp($4::bigint / 1000000.0)
+ ORDER BY d.finished_at DESC
+ LIMIT 1
+`
+
+type RemoteDownloadLastFailedParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+	SinceUs int64
+}
+
+// The newest failed row of a version that finished after since: a read of an index that failed lately answers a new start of its level
+// (remote-curation.md Q-CUR-301).
+func (q *Queries) RemoteDownloadLastFailed(ctx context.Context, arg RemoteDownloadLastFailedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, remoteDownloadLastFailed,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.SinceUs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var doc string
+		if err := rows.Scan(&doc); err != nil {
+			return nil, err
+		}
+		items = append(items, doc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remoteDownloadLimitClear = `-- name: RemoteDownloadLimitClear :exec
 DELETE FROM remote_download_limits WHERE repo_id = $1::bigint
 `

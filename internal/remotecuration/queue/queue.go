@@ -179,7 +179,15 @@ type NewRow struct {
 	RequestID string
 	StartedBy string
 	Ticket    json.RawMessage
+	// Again starts a read of the index (Probe.Index) though a read of the same level failed within [IndexFailureHold]: the person's
+	// explicit **Try again**, never a lookup's own start (remote-curation.md Q-CUR-301).
+	Again bool
 }
+
+// IndexFailureHold is how long a failed read of a level's index answers a new start of that level with the failure instead of a row
+// (remote-curation.md Q-CUR-301): a failure its attempts' backoff did not cure is rarely cured within the hour, and a person who fixed
+// its cause (the keys, the URL) tries again at once.
+const IndexFailureHold = time.Hour
 
 // Result is the end of one attempt as the run reports it to [Service.Finish].
 type Result struct {
@@ -218,7 +226,20 @@ var (
 	ErrAlreadyQueued = errors.New("queue: the version is queued already")
 	// ErrNotFound: no such row or bulk in the repository.
 	ErrNotFound = errors.New("queue: not found")
+	// ErrIndexReadFailed: a read of the level's index failed within IndexFailureHold (409 index_read_failed, Q-CUR-301).
+	ErrIndexReadFailed = errors.New("queue: a read of the level's index failed lately")
 )
+
+// IndexFailedError is [ErrIndexReadFailed] with the failed row and the time until which it answers a start of its level.
+type IndexFailedError struct {
+	Row   Row
+	Until time.Time
+}
+
+func (e *IndexFailedError) Error() string { return ErrIndexReadFailed.Error() }
+
+// Is makes errors.Is(err, ErrIndexReadFailed) hold.
+func (e *IndexFailedError) Is(target error) bool { return target == ErrIndexReadFailed }
 
 // FullError is [ErrFull] with the count of waiting rows it met.
 type FullError struct{ Waiting int }

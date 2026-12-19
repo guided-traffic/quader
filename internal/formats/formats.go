@@ -75,8 +75,10 @@ import (
 // package.
 // Version 27 is the route's authorization scheme (identity-and-authentication.md R-AUTH-001, ADR-693): [Route.AuthScheme] replaces
 // the flag TokenScheme and names the form a route reads besides Bearer and Basic, the Galaxy clients' Token or Cargo's bare token.
+// Version 28 is the next index a miss names (remote-curation.md Q-CUR-301, ADR-760): discover.PackageInfo.NextIndex replaces
+// FirstIndex and is named after a read too, the next level of the remote whose index Quader has not read.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 27
+const ContractVersion = 28
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

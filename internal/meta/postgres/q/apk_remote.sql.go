@@ -9,6 +9,31 @@ import (
 	"context"
 )
 
+const apkRemoteDirs = `-- name: ApkRemoteDirs :many
+SELECT DISTINCT dir FROM apk_remote_indexes WHERE repo_id = $1::bigint ORDER BY dir
+`
+
+// The directories of a remote's stored upstream indexes, by name: those whose index the remote read (remote-curation.md Q-UI-2394).
+func (q *Queries) ApkRemoteDirs(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, apkRemoteDirs, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var dir string
+		if err := rows.Scan(&dir); err != nil {
+			return nil, err
+		}
+		items = append(items, dir)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const apkRemoteDropEntries = `-- name: ApkRemoteDropEntries :exec
 DELETE FROM apk_remote_entries WHERE repo_id = $1::bigint AND index_path = $2::text
 `

@@ -223,6 +223,10 @@ export function levelKindText(kind: string): string {
       return $localize`:@@upstream.level.component:Component`;
     case 'architecture':
       return $localize`:@@upstream.level.architecture:Architecture`;
+    case 'root':
+      return $localize`:@@upstream.level.root-kind:Root`;
+    case 'directory':
+      return $localize`:@@upstream.level.directory:Directory`;
     default:
       return kind;
   }

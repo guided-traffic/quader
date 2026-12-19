@@ -459,24 +459,27 @@ const rpmRemoteSearch = `-- name: RpmRemoteSearch :many
 SELECT DISTINCT p.name
 FROM rpm_remote_packages p
 WHERE p.repo_id = $1::bigint AND p.name > $2::text COLLATE "C"
-  AND NOT EXISTS (SELECT 1 FROM unnest($3::text[]) AS w(pattern) WHERE p.name !~ w.pattern)
+  AND (cardinality($3::text[]) = 0 OR p.root = ANY($3::text[]))
+  AND NOT EXISTS (SELECT 1 FROM unnest($4::text[]) AS w(pattern) WHERE p.name !~ w.pattern)
 ORDER BY p.name
-LIMIT $4::int
+LIMIT $5::int
 `
 
 type RpmRemoteSearchParams struct {
 	RepoID   int64
 	After    string
+	Roots    []string
 	Patterns []string
 	Lim      int32
 }
 
-// At most lim names after after, by name, that match every pattern, of the rows of the remote: the catalogue's search (R-RPM-016). A
-// pattern is a word as textfold.Pattern writes it (R-HA-013).
+// At most lim names after after, by name, that match every pattern, of the rows of the roots named, of every root when none is: the
+// catalogue's search and a root's listing (R-RPM-016, Q-UI-2394). A pattern is a word as textfold.Pattern writes it (R-HA-013).
 func (q *Queries) RpmRemoteSearch(ctx context.Context, arg RpmRemoteSearchParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, rpmRemoteSearch,
 		arg.RepoID,
 		arg.After,
+		arg.Roots,
 		arg.Patterns,
 		arg.Lim,
 	)

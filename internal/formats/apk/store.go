@@ -70,6 +70,8 @@ type RemoteStore interface {
 	DropRemoteIndexes(ctx context.Context, tx formats.Tx, repoID int64, paths []string) error
 	// RemoteFileEntries are the entries of a directory's stored indexes that name the package file of a name and version, in tx.
 	RemoteFileEntries(ctx context.Context, tx formats.Tx, repoID int64, dir, name, version string) ([]rows.RemoteEntry, error)
+	// RemoteDirs are the directories of the stored upstream indexes, by name: the directories whose index the remote read (Q-UI-2394).
+	RemoteDirs(ctx context.Context, repoID int64) ([]string, error)
 	// RemoteNames is a page of at most limit package names the stored indexes of the directories list, after the name after.
 	RemoteNames(ctx context.Context, repoID int64, dirs []string, after string, limit int) ([]string, error)
 	// RemoteSearch is a page of at most limit package names, after the name after, that hold every word (case folded), of the stored

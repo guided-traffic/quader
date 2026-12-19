@@ -146,30 +146,38 @@ export class UpstreamActions {
    * upstream's index of the level so that the search finds its packages. The row is returned, so the tab follows it in place; null
    * when refused (said through the failure's toast).
    */
-  async readIndex(path: readonly string[]): Promise<RemoteDownload | null> {
+  async readIndex(path: readonly string[], again = false): Promise<RemoteDownload | null> {
     const section = path.map((p) => encodeURIComponent(p)).join('/');
-    const out = await this.run(`index ${section}`, () => this.downloads.start(this.repository(), { level: 'index', section }, newIdempotencyKey()));
-    return out?.download ?? null;
+    // A read of the level that waits or runs, or failed within the hour, is followed and shown as its own row (Q-CUR-301), not toasted.
+    return this.run(`index ${section}`, async () => {
+      try {
+        const body = { level: 'index' as const, section, ...(again ? { again } : {}) };
+        return (await this.downloads.start(this.repository(), body, newIdempotencyKey())).download ?? null;
+      } catch (e) {
+        const named = namedRow(e);
+        if (named) return named.row;
+        throw e;
+      }
+    });
   }
 
   /**
-   * The read of the index a first lookup starts at once (remote-curation.md Q-CUR-297): one row of the queue, as **Read the index**
-   * starts it, or the row of a read of the same level that waits or runs already, which the refusal `409 already_queued` names. Any
-   * other refusal is thrown, not toasted: the lookup says it in its place.
+   * The read of the index a lookup starts (remote-curation.md Q-CUR-297, Q-CUR-301): one row of the queue, as **Read the index** starts
+   * it, or the row the refusal names: a read of the same level that waits or runs (`409 already_queued`), or one that failed within the
+   * hour (`409 index_read_failed`, with the time a lookup starts it again). `again` is the person's **Try again** of such a failed read.
+   * Any other refusal is thrown, not toasted: the lookup says it in its place.
    */
-  async readFirstIndex(section: string): Promise<RemoteDownload> {
+  async readFirstIndex(section: string, again = false): Promise<{ readonly row: RemoteDownload; readonly retryAt: string | null }> {
     let started;
     try {
-      started = await this.downloads.start(this.repository(), { level: 'index', section }, newIdempotencyKey());
+      started = await this.downloads.start(this.repository(), { level: 'index', section, ...(again ? { again } : {}) }, newIdempotencyKey());
     } catch (e) {
-      const queued = asApiError(e).problem;
-      if (queued?.code === 'already_queued' && typeof queued['download'] === 'object' && queued['download'] !== null) {
-        return queued['download'] as RemoteDownload;
-      }
+      const named = namedRow(e);
+      if (named) return named;
       throw e;
     }
     if (!started.download) throw new Error('The read of the index started no row.');
-    return started.download;
+    return { row: started.download, retryAt: null };
   }
 
   /** The row of a read of the index again, as the tab follows it (R-UI-213). */
@@ -358,4 +366,14 @@ function ownSettingsText(own: number, allow: number, block: number): string {
       : $localize`:@@upstream.switch.own-one-blocked:One version has a setting of its own: it is blocked. It is kept unless you reset it.`;
   }
   return $localize`:@@upstream.switch.own-many:${own}:count:\u00a0versions have settings of their own: ${allow}:allowed: allowed, ${block}:blocked: blocked. They are kept unless you reset them.`;
+}
+
+/**
+ * The row a refusal of a read of the index names (Q-CUR-297, Q-CUR-301): `409 already_queued`, a read of the level that waits or runs,
+ * and `409 index_read_failed`, one that failed within the hour, with the time a lookup starts it again; null for any other refusal.
+ */
+function namedRow(e: unknown): { readonly row: RemoteDownload; readonly retryAt: string | null } | null {
+  const p = asApiError(e).problem;
+  if ((p?.code !== 'already_queued' && p?.code !== 'index_read_failed') || typeof p['download'] !== 'object' || p['download'] === null) return null;
+  return { row: p['download'] as RemoteDownload, retryAt: p.code === 'index_read_failed' && typeof p['retryAt'] === 'string' ? p['retryAt'] : null };
 }

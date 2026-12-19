@@ -111,6 +111,16 @@ func (s *Store) RemoteFileEntries(ctx context.Context, tx meta.Tx, repoID int64,
 	return out, err
 }
 
+// RemoteDirs implements the port.
+func (s *Store) RemoteDirs(ctx context.Context, repoID int64) ([]string, error) {
+	var out []string
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.ApkRemoteDirs(ctx, repoID)
+		return err
+	})
+	return out, err
+}
+
 // RemoteNames implements the port.
 func (s *Store) RemoteNames(ctx context.Context, repoID int64, dirs []string, after string, limit int) ([]string, error) {
 	var out []string

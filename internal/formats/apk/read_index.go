@@ -12,19 +12,22 @@ import (
 )
 
 // A read of the index of an apk remote (remote-curation.md Q-CUR-297, R-APK-017): an Alpine or OpenWrt tree looks no name up, so the
-// catalogue answers from the rows of the indexes the remote stored (Q-APK-43); a lookup on a remote no client has read through names one
-// architecture directory (firstIndex), whose read the screen starts at once. The read is a row of the download queue whose subject is
-// the directory's path and whose version is empty; its run reads the directory's index through the row's upstream, as a client's
-// apk update reads it, and the fill writes its rows.
+// catalogue answers from the rows of the indexes the remote stored (Q-APK-43); a lookup that finds nothing names the next directory the
+// remote names whose index is not stored (nextIndex, Q-CUR-301), whose read the screen starts and asks again when it is done. The read is
+// a row of the download queue whose subject is the directory's path and whose version is empty; its run reads the directory's index
+// through the row's upstream, as a client's apk update reads it, and the fill writes its rows.
 //
-//	IndexLevel(["latest-stable","main","x86_64"]) ─▶ "latest-stable/main/x86_64"
+//	IndexLevel(["latest-stable","main","x86_64"]) or (["latest-stable/main/x86_64"]) ─▶ "latest-stable/main/x86_64"
 //	ReadIndex(subject) ─▶ APKINDEX.tar.gz, else Packages.adb, else packages.adb: the first the upstream has, verified and parsed by the fill
+//	nextIndex ─▶ Alpine: latest-stable/main/x86_64 ─▶ latest-stable/community/x86_64 ─▶ none
 
 var _ formats.IndexReader = remoteAdapter{}
 
 // IndexLevel implements [formats.IndexReader]: an architecture directory of the tree, its directories as the level's parts (at least
-// two: the path and the architecture, R-APK-002); the subject is the directory's path.
-func (remoteAdapter) IndexLevel(parts []string) (string, bool) {
+// two: the path and the architecture, R-APK-002) or as one part with slashes, as the tab lists a directory (Q-UI-2394); the subject is
+// the directory's path.
+func (remoteAdapter) IndexLevel(path []string) (string, bool) {
+	parts := strings.Split(strings.Join(path, "/"), "/")
 	if len(parts) < 2 || slices.ContainsFunc(parts, func(p string) bool { return !validDir(p) }) {
 		return "", false
 	}
@@ -40,7 +43,7 @@ func (remoteAdapter) IndexLevel(parts []string) (string, bool) {
 // upstream, until one is there: its fill verifies it against apk.upstreamKeys and writes its rows (R-APK-015, R-APK-016), so the row
 // ends when the lookup finds the directory's packages. files is the one index read; parsed is 1 when its stored bytes changed.
 func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subject string) (files, parsed int, bytes int64, err error) {
-	dir, ok := a.IndexLevel(strings.Split(subject, "/"))
+	dir, ok := a.IndexLevel([]string{subject})
 	if !ok || dir != subject {
 		return 0, 0, 0, errs.E(errs.Invalid, errs.CodeValidation, "The index of "+subject+" is no directory an apk remote reads.")
 	}
@@ -73,20 +76,87 @@ func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subje
 		IndexOpenWrt+".")
 }
 
-// firstIndex is the directory a first lookup reads (remote-curation.md Q-CUR-297, Q-CUR-298): the first of apk.mirror.directories, else
-// the directory whose index the remote's connection test probes, the preset's (OpenWrt's release) or the format's (Alpine's newest stable
-// main for x86_64).
-func firstIndex(u discover.Upstream) []string {
-	if dirs := SettingsOf(u.Settings()).MirrorDirectories; len(dirs) > 0 {
-		if _, ok := (remoteAdapter{}).IndexLevel(strings.Split(dirs[0], "/")); ok {
-			return strings.Split(dirs[0], "/")
+// alpineDirs are the directories of Alpine's newest stable release for x86_64, main first: those a remote of the preset alpine, and of
+// a URL of no preset, names (remote-curation.md Q-CUR-298, Q-CUR-301, Q-CUR-302). main is the directory the format's probe asks for.
+func alpineDirs() []string {
+	return []string{path.Dir(ProbePath), "latest-stable/community/x86_64"}
+}
+
+// presetIndexDirs are the directories a remote of a preset names, in the order a lookup reads their indexes: the directory of the preset's
+// probe first, then the feeds of the same release and architecture, each measured on 2026-12-19 to answer its index.
+func presetIndexDirs(id string) []string {
+	switch id {
+	case "alpine":
+		return alpineDirs()
+	case "openwrt":
+		return []string{
+			path.Dir(OpenWrtProbePath),
+			"releases/25.12.6/packages/x86_64/luci", "releases/25.12.6/packages/x86_64/packages", "releases/25.12.6/packages/x86_64/routing",
+			"releases/25.12.6/packages/x86_64/telephony", "releases/25.12.6/packages/x86_64/video", "releases/25.12.6/targets/x86/64/packages",
 		}
 	}
-	probe := ProbePath
+	return nil
+}
+
+// namedDirs are the directories the remote names, in the order a lookup reads them (Q-CUR-298, Q-CUR-301): apk.mirror.directories, the
+// person's choice, else its preset's, else Alpine's.
+func namedDirs(u discover.Upstream) []string {
+	var dirs []string
+	for _, d := range SettingsOf(u.Settings()).MirrorDirectories {
+		if s, ok := (remoteAdapter{}).IndexLevel([]string{d}); ok && !slices.Contains(dirs, s) {
+			dirs = append(dirs, s)
+		}
+	}
+	if len(dirs) > 0 {
+		return dirs
+	}
 	for _, p := range upstreamPresets() {
-		if p.ProbePath != "" && discover.SameUpstream(u.Base(), p.URL) {
-			probe = p.ProbePath
+		if named := presetIndexDirs(p.ID); len(named) > 0 && discover.SameUpstream(u.Base(), p.URL) {
+			return named
 		}
 	}
-	return strings.Split(path.Dir(probe), "/")
+	return alpineDirs()
+}
+
+// indexDirs are the directories of the remote as the tab lists them (Q-UI-2394): those it names, in their order, then every other
+// directory it stored an index of, by name; unread are those of them whose index it has not stored.
+func (a remoteAdapter) indexDirs(ctx context.Context, u discover.Upstream) (dirs []string, unread map[string]bool, err error) {
+	st, repoID, err := a.passPort(u)
+	if err != nil {
+		return nil, nil, err
+	}
+	stored, err := st.RemoteDirs(ctx, repoID)
+	if err != nil {
+		return nil, nil, err
+	}
+	named := namedDirs(u)
+	dirs = slices.Clone(named)
+	for _, d := range stored {
+		if !slices.Contains(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	unread = map[string]bool{}
+	for _, d := range named {
+		if !slices.Contains(stored, d) {
+			unread[d] = true
+		}
+	}
+	return dirs, unread, nil
+}
+
+// nextIndex is what a lookup that found nothing says of the indexes (remote-curation.md Q-CUR-297, Q-CUR-301): whether the remote stored
+// any index, and the first directory it names whose index it has not stored, nil once every one is.
+func (a remoteAdapter) nextIndex(ctx context.Context, u discover.Upstream) (read bool, next []string, err error) {
+	dirs, unread, err := a.indexDirs(ctx, u)
+	if err != nil {
+		return false, nil, err
+	}
+	read = len(unread) < len(dirs)
+	for _, d := range dirs {
+		if unread[d] {
+			return read, strings.Split(d, "/"), nil
+		}
+	}
+	return read, nil, nil
 }

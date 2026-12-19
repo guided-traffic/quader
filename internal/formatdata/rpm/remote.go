@@ -172,7 +172,7 @@ func (s *Store) RemoteNameRows(ctx context.Context, repoID int64, name string, r
 }
 
 // RemoteSearch implements the port.
-func (s *Store) RemoteSearch(ctx context.Context, repoID int64, words []string, after string, limit int) ([]string, error) {
+func (s *Store) RemoteSearch(ctx context.Context, repoID int64, roots, words []string, after string, limit int) ([]string, error) {
 	patterns := make([]string, 0, len(words))
 	for _, w := range words {
 		if p := textfold.Pattern(w); p != "" {
@@ -181,7 +181,9 @@ func (s *Store) RemoteSearch(ctx context.Context, repoID int64, words []string, 
 	}
 	var out []string
 	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
-		out, err = qs.RpmRemoteSearch(ctx, q.RpmRemoteSearchParams{RepoID: repoID, After: after, Patterns: patterns, Lim: lim(limit)})
+		out, err = qs.RpmRemoteSearch(ctx, q.RpmRemoteSearchParams{
+			RepoID: repoID, After: after, Roots: orEmpty(roots), Patterns: patterns, Lim: lim(limit),
+		})
 		return err
 	})
 	return out, err

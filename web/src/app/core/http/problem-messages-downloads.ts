@@ -8,6 +8,8 @@ export function describeDownloadsProblem(code: string | null): string | null {
       return $localize`:@@problem.not_retryable:Only a failed or cancelled download can be retried. Load the list again to see its state.`;
     case 'already_queued':
       return $localize`:@@problem.already_queued:This version waits or runs in another download already.`;
+    case 'index_read_failed':
+      return $localize`:@@problem.index_read_failed:A read of this index failed within the last hour; try it again, or wait until the hour is over.`;
     case 'download_queue_full':
       return $localize`:@@problem.download_queue_full:The queue of this repository is full. Try again when some of its downloads have run.`;
     // >>> T-24 upstream

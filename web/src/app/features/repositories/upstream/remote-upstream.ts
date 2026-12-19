@@ -248,6 +248,12 @@ export class RemoteUpstream {
     return this.listing() === 'level' && this.level().length === 0 && !!p && p.levels.length === 0 && p.hits.length === 0;
   });
 
+  /** A level that lists levels and no package (a Debian suite's components, an RPM tree's roots): the levels are the answer, no table. */
+  protected readonly levelsOnly = computed(() => {
+    const p = this.page();
+    return this.listing() === 'level' && !!p && p.levels.length > 0 && p.hits.length === 0 && !p.next && !p.guarded && !p.unknown && !p.withheld;
+  });
+
   protected readonly badge = stateBadge;
   protected readonly kindText = levelKindText;
   protected readonly count = groupedCount;
@@ -470,6 +476,11 @@ export class RemoteUpstream {
     return { level: path.length > 0 ? path.map((p) => encodeURIComponent(p)).join('/') : null, q: null, name: null };
   }
 
+  /** A child level as the list names it: an RPM remote's top of the tree, `.`, in words (Q-UI-2394). */
+  protected childText(child: string): string {
+    return child === '.' ? $localize`:@@upstream.level.top:The top of the tree` : child;
+  }
+
   /** The path of a child level of the current one. */
   protected childPath(child: string): readonly string[] {
     return [...this.level(), child];
@@ -520,10 +531,10 @@ export class RemoteUpstream {
   /** A start of a read is on its way to the server (R-UI-217). */
   protected readonly indexBusy = computed(() => [...this.actions.busy()].some((k) => k.startsWith('index ')));
 
-  /** **Read the index** of the level shown. */
-  protected async readIndex(path: readonly string[]): Promise<void> {
+  /** **Read the index** of the level shown, or **Try again** of a read of it that failed within the hour (Q-CUR-301). */
+  protected async readIndex(path: readonly string[], again = false): Promise<void> {
     if (this.indexReading()) return;
-    const row = await this.actions.readIndex(path);
+    const row = await this.actions.readIndex(path, again);
     if (row) this.indexRead.set({ path, row });
   }
 

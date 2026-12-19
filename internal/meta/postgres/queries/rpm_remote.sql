@@ -78,11 +78,12 @@ SELECT root, path, evr, arch, size FROM rpm_remote_packages
  LIMIT sqlc.arg(page_size)::int;
 
 -- name: RpmRemoteSearch :many
--- At most lim names after after, by name, that match every pattern, of the rows of the remote: the catalogue's search (R-RPM-016). A
--- pattern is a word as textfold.Pattern writes it (R-HA-013).
+-- At most lim names after after, by name, that match every pattern, of the rows of the roots named, of every root when none is: the
+-- catalogue's search and a root's listing (R-RPM-016, Q-UI-2394). A pattern is a word as textfold.Pattern writes it (R-HA-013).
 SELECT DISTINCT p.name
 FROM rpm_remote_packages p
 WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name > sqlc.arg(after)::text COLLATE "C"
+  AND (cardinality(sqlc.arg(roots)::text[]) = 0 OR p.root = ANY(sqlc.arg(roots)::text[]))
   AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(patterns)::text[]) AS w(pattern) WHERE p.name !~ w.pattern)
 ORDER BY p.name
 LIMIT sqlc.arg(lim)::int;

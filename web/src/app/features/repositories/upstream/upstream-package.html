@@ -15,8 +15,12 @@
 } @else if (notIndexedText(); as t) {
   @if (firstReading()) {
     <!-- The read of the index the lookup named, started by the person's lookup or click for whoever may fill the repository
-         (Q-CUR-297): the spinner with what loads (R-UI-217) until the row ends, then the lookup is asked again in place (R-UI-213). -->
+         (Q-CUR-297): the spinner with what loads (R-UI-217) until the row ends, then the lookup is asked again in place (R-UI-213) and
+         reads the next level it names (Q-CUR-301); the levels read already stand under it. -->
     <quader-loading data-testid="upstream-first-read">{{ firstReadingText() }}</quader-loading>
+    @if (t.read; as read) {
+      <p class="muted" data-testid="upstream-first-read-done">{{ read }}</p>
+    }
   } @else {
     @if (firstReadEnd(); as end) {
       <!-- The screen's sentence from the failure's code; the server's English under Technical details (R-UI-214). -->
@@ -29,6 +33,9 @@
               <quader-value-text [text]="sentence(f)" />
             }
           </p>
+          @if (end.held; as held) {
+            <p data-testid="upstream-first-read-held">{{ held }}</p>
+          }
           @if (end.failure; as f) {
             <quader-technical-details [text]="f.detail" [code]="f.code" />
           }

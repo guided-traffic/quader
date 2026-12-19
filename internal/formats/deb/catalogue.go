@@ -368,8 +368,9 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		read := slices.ContainsFunc(suites, func(s rows.CatalogueSuite) bool { return len(s.Indexes) > 0 })
 		info := discover.PackageInfo{Indexed: true, IndexesRead: read}
 		if !read {
-			// None is read: the lookup names the suite a first read takes (Q-CUR-297).
-			info.FirstIndex = firstIndex(u)
+			// None is read: the lookup names the suite a first read takes (Q-CUR-297). Debian names no level after it: its tab lists the
+			// components and architectures with Read the index beside each (Q-CUR-272, Q-CUR-301).
+			info.NextIndex = firstIndex(u)
 		}
 		return info, err
 	}

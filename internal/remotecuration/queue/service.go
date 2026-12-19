@@ -98,8 +98,9 @@ func (s *Service) Queued(ctx context.Context, repoID int64, name, version string
 func (s *Service) Settings() Settings { return s.o.Settings() }
 
 // Add queues one version (R-CUR-010, R-CUR-013) and starts it at once when its repository has a free place. A version that has a
-// waiting or running row is answered by a *[QueuedError] with that row; a repository whose waiting rows reach the bound by a
-// *[FullError]. tx is the caller's transaction (the audit event of the act commits with the row); nil runs one of its own.
+// waiting or running row is answered by a *[QueuedError] with that row; a read of an index whose level failed within
+// [IndexFailureHold] by an *[IndexFailedError] with the failed row, unless the start is the person's try again; a repository whose
+// waiting rows reach the bound by a *[FullError]. tx is the caller's transaction (the audit event of the act commits with the row); nil runs one of its own.
 func (s *Service) Add(ctx context.Context, tx meta.Tx, n NewRow) (Row, error) {
 	var out Row
 	err := s.within(ctx, tx, func(t Tx) error {
@@ -126,6 +127,15 @@ func (s *Service) add(ctx context.Context, t Tx, n NewRow) (Row, error) {
 		return Row{}, err
 	} else if len(active) > 0 {
 		return active[0], &QueuedError{Row: active[0]}
+	}
+	if n.Probe != nil && n.Probe.Index && !n.Again {
+		// A read of the level that failed within the hold answers as a waiting one does: the screen shows that failure, and a lookup
+		// asked again starts no other row (Q-CUR-301).
+		if failed, ok, err := t.LastFailed(ctx, n.RepoID, n.Name, n.Version, s.o.Now().Add(-IndexFailureHold)); err != nil {
+			return Row{}, err
+		} else if ok && failed.FinishedAt != nil && failed.Probe != nil && failed.Probe.Index {
+			return failed, &IndexFailedError{Row: failed, Until: failed.FinishedAt.Add(IndexFailureHold)}
+		}
 	}
 	waiting, _, err := t.Counts(ctx, n.RepoID)
 	if err != nil {

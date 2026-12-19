@@ -39,6 +39,16 @@ SELECT to_jsonb(d.*)::text AS doc
  WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = ANY(sqlc.arg(versions)::text[])
    AND d.state IN ('waiting', 'running');
 
+-- name: RemoteDownloadLastFailed :many
+-- The newest failed row of a version that finished after since: a read of an index that failed lately answers a new start of its level
+-- (remote-curation.md Q-CUR-301).
+SELECT to_jsonb(d.*)::text AS doc
+  FROM remote_download d
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.state = 'failed' AND d.name = sqlc.arg(name)::text
+   AND d.version = sqlc.arg(version)::text AND d.finished_at > to_timestamp(sqlc.arg(since_us)::bigint / 1000000.0)
+ ORDER BY d.finished_at DESC
+ LIMIT 1;
+
 -- name: RemoteDownloadDue :many
 -- The waiting rows of a repository whose next attempt came, in the order they run (R-CUR-011): a person's and a request's (and an
 -- allow's) before a bulk's and a probe's, then by creation. Locked, so that a concurrent start skips them.

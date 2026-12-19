@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -63,25 +64,78 @@ func TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo(t *testing.T) {
 		}
 		p, err := f.Remote().(formats.Catalogue).Package(context.Background(), u, "curl", discover.VersionsRequest{})
 		// A remote with mirror directories asks the upstream for their indexes, which a catalogue's upstream does not store (Q-APK-43).
-		if err != nil || p.Found || !p.Indexed || p.IndexesRead || !slices.Equal(p.FirstIndex, c.want) || (reads() != 0) == (c.settings == "") {
-			t.Errorf("Package(curl) of %s %s = %+v, %v after %d reads; want not found, indexed, no index read, the first index %v",
+		if err != nil || p.Found || !p.Indexed || p.IndexesRead || !slices.Equal(p.NextIndex, c.want) || (reads() != 0) == (c.settings == "") {
+			t.Errorf("Package(curl) of %s %s = %+v, %v after %d reads; want not found, indexed, no index read, the next index %v",
 				c.base, c.settings, p, err, reads(), c.want)
 		}
 	}
 }
 
 // TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory: the level of a read of the index is an architecture directory of the tree, at least
-// its path and its architecture; the subject is the directory's path; a level of one part, or of a part that is no directory's name, is
-// no level (Q-CUR-297). Unit, microseconds, no data.
+// its path and its architecture, as parts or as one part with slashes, as the tab lists a directory (Q-UI-2394); the subject is the
+// directory's path; a level of one directory, or of a part that is no directory's name, is no level (Q-CUR-297). Unit, microseconds, no
+// data.
 func TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory(t *testing.T) {
-	for _, path := range [][]string{{"latest-stable", "main", "x86_64"}, {"releases", "25.12.6", "packages", "x86_64", "base"}} {
+	for _, path := range [][]string{{"latest-stable", "main", "x86_64"}, {"releases", "25.12.6", "packages", "x86_64", "base"}, {"v3.21/main", "x86_64"}} {
 		if s, ok := (remoteAdapter{}).IndexLevel(path); !ok || s != strings.Join(path, "/") {
 			t.Errorf("IndexLevel(%q) = %q, %v; want the directory", path, s, ok)
 		}
 	}
-	for _, path := range [][]string{nil, {"x86_64"}, {"v3.21/main", "x86_64"}, {"..", "x86_64"}, {"-", "keys"}, {"main", ""}} {
+	for _, path := range [][]string{nil, {"x86_64"}, {"..", "x86_64"}, {"-", "keys"}, {"main", ""}, {"main//x86_64"}} {
 		if s, ok := (remoteAdapter{}).IndexLevel(path); ok {
 			t.Errorf("IndexLevel(%q) = %q; want no level", path, s)
 		}
+	}
+}
+
+// storedIndex gives the twin a stored index of a directory that lists each name once.
+func storedIndex(tw *twin, dir string, names ...string) {
+	es := make([]rows.RemoteEntry, 0, len(names))
+	for _, n := range names {
+		es = append(es, rows.RemoteEntry{IndexPath: dir + "/" + IndexV2, Dir: dir, Name: n, Version: "1.0-r0", Size: 2048})
+	}
+	if err := tw.PutRemoteIndex(context.Background(), nil, 1, rows.RemoteIndex{Path: dir + "/" + IndexV2, Dir: dir}, es); err != nil {
+		panic(err)
+	}
+}
+
+// TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead: a lookup that finds nothing names the next directory the remote names whose index
+// is not stored, in the preset's order (Q-CUR-301): on Alpine, after main, community, which lists neovim; once both are stored the miss
+// names none. The top of the catalogue lists the named directories and one a client read, the unread marked, and a directory lists the
+// names of its index (Q-UI-2394). Unit, milliseconds, a twin of a few rows, no request.
+func TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead(t *testing.T) {
+	tw := newTwin()
+	f := New()
+	f.Bind(formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: tw}), nil, nil)
+	cat := f.Remote().(formats.Catalogue)
+	u, reads, err := formattest.CatalogueUpstream(formattest.CatalogueCase{Base: "https://cdn.alpinelinux.org/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	const mainDir, community, edge = "latest-stable/main/x86_64", "latest-stable/community/x86_64", "edge/testing/x86_64"
+	storedIndex(tw, mainDir, "curl", "musl")
+	storedIndex(tw, edge, "hx")
+	if p, err := cat.Package(ctx, u, "neovim", discover.VersionsRequest{}); err != nil || p.Found || !p.IndexesRead ||
+		!slices.Equal(p.NextIndex, strings.Split(community, "/")) {
+		t.Errorf("Package(neovim) after main = %+v, %v; want not found, an index read and the next index community", p, err)
+	}
+	top, err := cat.Children(ctx, u, discover.LevelRequest{})
+	if err != nil || !slices.Equal(top.Levels, []string{mainDir, community, edge}) || !slices.Equal(top.Unread, []string{community}) {
+		t.Errorf("Children(top) = %+v, %v; want main, community and edge/testing with community unread", top, err)
+	}
+	storedIndex(tw, community, "neovim", "ripgrep")
+	if p, err := cat.Package(ctx, u, "neovim", discover.VersionsRequest{}); err != nil || !p.Found {
+		t.Errorf("Package(neovim) after community = %+v, %v; want found", p, err)
+	}
+	if p, err := cat.Package(ctx, u, "htop", discover.VersionsRequest{}); err != nil || p.Found || !p.IndexesRead || p.NextIndex != nil {
+		t.Errorf("Package(htop) after every directory = %+v, %v; want not found, indexes read and no next index", p, err)
+	}
+	d, err := cat.Children(ctx, u, discover.LevelRequest{Level: discover.LevelRef{Path: []string{community}}})
+	if err != nil || len(d.Packages) != 2 || d.Packages[0].Name != "neovim" || d.Packages[1].Name != "ripgrep" {
+		t.Errorf("Children(community) = %+v, %v; want neovim and ripgrep", d, err)
+	}
+	if reads() != 0 {
+		t.Errorf("the calls read the upstream %d times; want none", reads())
 	}
 }

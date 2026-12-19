@@ -110138,5 +110138,95 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="problem.index_read_failed">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-downloads.ts:12</note>
+      </notes>
+      <segment>
+        <source>A read of this index failed within the last hour; try it again, or wait until the hour is over.</source>
+        <target>Ein Lesen dieses Index ist in der letzten Stunde fehlgeschlagen; versuchen Sie es erneut, oder warten Sie, bis die Stunde vorbei ist.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.index.again">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.html:231,233</note>
+      </notes>
+      <segment>
+        <source>Try again</source>
+        <target>Erneut versuchen</target>
+      </segment>
+    </unit>
+    <unit id="upstream.level.top">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:475</note>
+      </notes>
+      <segment>
+        <source>The top of the tree</source>
+        <target>Die Spitze des Baums</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.again">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:242</note>
+      </notes>
+      <segment>
+        <source>Try again</source>
+        <target>Erneut versuchen</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.done-many">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:710</note>
+      </notes>
+      <segment>
+        <source>Quader has read the package indexes of <ph id="0" equiv="levels" disp="names"/> for this lookup.</source>
+        <target>Quader hat für dieses Nachschlagen die Paketindizes von <ph id="0" equiv="levels" disp="names"/> gelesen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.first-read.held">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:721</note>
+      </notes>
+      <segment>
+        <source>A lookup starts this read again after <ph id="0" equiv="time" disp="at"/>; Try again starts it now.</source>
+        <target>Ein Nachschlagen startet dieses Lesen nach <ph id="0" equiv="time" disp="at"/> wieder; Erneut versuchen startet es jetzt.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.not-indexed.how-rpm">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:746</note>
+      </notes>
+      <segment>
+        <source>An index is read when a client installs through this repository, or with Read the index beside a root once this package is closed.</source>
+        <target>Ein Index wird gelesen, wenn ein Client über dieses Repository installiert, oder mit Index lesen neben einer Wurzel, sobald dieses Paket geschlossen ist.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.lookup.not-indexed.how-apk">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:748</note>
+      </notes>
+      <segment>
+        <source>An index is read when a client installs through this repository, or with Read the index beside a directory once this package is closed.</source>
+        <target>Ein Index wird gelesen, wenn ein Client über dieses Repository installiert, oder mit Index lesen neben einem Verzeichnis, sobald dieses Paket geschlossen ist.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.level.root-kind">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:227</note>
+      </notes>
+      <segment>
+        <source>Root</source>
+        <target>Wurzel</target>
+      </segment>
+    </unit>
+    <unit id="upstream.level.directory">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:229</note>
+      </notes>
+      <segment>
+        <source>Directory</source>
+        <target>Verzeichnis</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

@@ -67,6 +67,19 @@ func (t *twin) RemoteFileEntries(_ context.Context, _ formats.Tx, _ int64, dir, 
 	return t.remoteRows(func(e rows.RemoteEntry) bool { return e.Dir == dir && e.Name == name && e.Version == version }), nil
 }
 
+func (t *twin) RemoteDirs(_ context.Context, _ int64) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for _, ix := range t.indexes {
+		if !slices.Contains(out, ix.Dir) {
+			out = append(out, ix.Dir)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
 func inDirs(dirs []string, dir string) bool { return len(dirs) == 0 || slices.Contains(dirs, dir) }
 
 func (t *twin) RemoteNames(_ context.Context, _ int64, dirs []string, after string, limit int) ([]string, error) {

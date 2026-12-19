@@ -25,6 +25,8 @@ type Tx interface {
 	Counts(ctx context.Context, repoID int64) (waiting, running int, err error)
 	// Active returns the waiting and running rows of the versions of a package.
 	Active(ctx context.Context, repoID int64, name string, versions []string) ([]Row, error)
+	// LastFailed returns the newest failed row of a version that finished after since; false for none.
+	LastFailed(ctx context.Context, repoID int64, name, version string, since time.Time) (Row, bool, error)
 	// Insert adds a waiting row; created is false and the row the active one when the version has a waiting or running row.
 	Insert(ctx context.Context, r Row) (row Row, created bool, err error)
 	// Due returns at most max waiting rows of the repository whose next attempt came, in the order they run, locked.

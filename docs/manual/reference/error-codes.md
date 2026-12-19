@@ -265,7 +265,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>133 codes</summary>
+<summary>134 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -320,6 +320,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `helm_version_exists` | **Helm chart version exists.** The chart version is published, is in the trash, or was published with other bytes and deleted. A published chart version is never replaced, since clients and Chart.lock files hold its digest: publish a new version. |
 | `idempotency_in_progress` | **Idempotent request in progress.** The first request with this Idempotency-Key has not finished. Retry after the Retry-After period; the retry replays its outcome. |
 | `identity_already_linked` | **Identity already linked.** The subject at the provider's issuer is linked to another user; an identity belongs to one user. |
+| `index_read_failed` | **Index read failed.** A read of this level's index failed within the last hour; the answer names that row and why it failed. Fix the cause, or try again explicitly with again set; otherwise a read of the level starts again after retryAt. |
 | `issuer_managed_by_configuration` | **Issuer managed by the Helm configuration.** The issuer is declared in config.ci.issuers of the Helm configuration and applied by quader migrate; change or remove it there. Its mappings stay writable. |
 | `key_ring_incompatible` | **Key ring incompatible.** A live replica lacks a key that is active elsewhere or referenced by a sealed value. |
 | `last_owner` | **Last owner.** Removing the only owner of a package would leave it without one; add the new owner first, or release the name with release=true (needs manage). |

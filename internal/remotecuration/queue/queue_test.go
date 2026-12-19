@@ -521,3 +521,38 @@ func TestR_CUR_010_ABulkTakesARangeOfVersionsInTheFormatsOrder(t *testing.T) {
 		}
 	})
 }
+
+// TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour: a start of a level whose read of the index failed within
+// IndexFailureHold answers the failed row instead of a new one (remote-curation.md Q-CUR-301), so a lookup asked again in another view
+// starts no other read; the person's explicit try again (Again) starts one at once, a version's row is not held by it, and after the
+// hour a start queues a row again.
+func TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour(t *testing.T) {
+	f := newFixture(t, Settings{PerRepository: 4, MaxWaiting: 100, MaxAttempts: 1})
+	ctx := context.Background()
+	read := NewRow{RepoID: 1, Name: "10/CRB/x86_64/os", Probe: &Probe{Index: true}, Origin: remotecuration.OriginPerson, StartedBy: "u1"}
+	r, err := f.svc.Add(ctx, nil, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.finish(r, Result{Failed: true, Failure: &remotecuration.Failure{Class: remotecuration.ClassUpstreamNotFound, Status: 404}})
+	f.now = f.now.Add(59 * time.Minute)
+	var ie *IndexFailedError
+	if got, err := f.svc.Add(ctx, nil, read); !errors.As(err, &ie) || got.ID != r.ID || ie.Row.ID != r.ID ||
+		!ie.Until.Equal(f.now.Add(time.Minute)) {
+		t.Fatalf("a start 59 minutes after the failure: %+v, %v; want the failed row %s until a minute from now", got, err, r.ID)
+	}
+	if _, err := f.svc.Add(ctx, nil, NewRow{RepoID: 1, Name: "10/CRB/x86_64/os", Version: "1.0", Origin: remotecuration.OriginPerson}); err != nil {
+		t.Errorf("a version's row of the same name: %v; want queued, the hold is a read of the index's", err)
+	}
+	again := read
+	again.Again = true
+	a, err := f.svc.Add(ctx, nil, again)
+	if err != nil || a.ID == r.ID {
+		t.Fatalf("the try again within the hour: %+v, %v; want a new row", a, err)
+	}
+	f.finish(a, Result{Failed: true, Failure: &remotecuration.Failure{Class: remotecuration.ClassNetwork}})
+	f.now = f.now.Add(IndexFailureHold + time.Second)
+	if n, err := f.svc.Add(ctx, nil, read); err != nil || n.ID == r.ID || n.ID == a.ID {
+		t.Errorf("a start after the hour: %+v, %v; want a new row", n, err)
+	}
+}

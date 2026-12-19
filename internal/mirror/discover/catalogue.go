@@ -441,10 +441,10 @@ type PackageInfo struct {
 	// holds any index of the upstream yet.
 	Indexed     bool
 	IndexesRead bool
-	// FirstIndex is, with Indexed and not IndexesRead, the level whose index a first lookup reads (remote-curation.md Q-CUR-297): its
-	// path as the levels API names it, the run of a queue row whose subject the format's IndexReader names. nil where the format knows
-	// no level of this upstream to read.
-	FirstIndex []string
+	// NextIndex is, with Indexed and not Found, the next level whose index Quader has not read, in the order the remote names its
+	// levels (remote-curation.md Q-CUR-297, Q-CUR-301): its path as the levels API names it, the subject of a queue row the format's
+	// IndexReader reads. nil once every level the remote names is read, and where the format knows no level of this upstream to read.
+	NextIndex []string
 }
 
 // Catalogue is the part of a format's upstream catalogue that browses (R-CUR-007): a remote adapter that has a catalogue implements it

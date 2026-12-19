@@ -15226,7 +15226,8 @@ Q-CUR-296.
 **Status:** Decided by the development agent on 2026-12-19 (package INDEX-ON-DEMAND), building
 [Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) and
 [Q-CUR-298](spec/remote-curation.md#q-cur-298--a-first-read-takes-the-level-the-remote-names-first). An addition: `ContractVersion`
-stays where it stands.
+stays where it stands. Revised by [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28)
+(`NextIndex` replaces `FirstIndex`).
 
 **Context.** After ADR-751 a fresh Debian, RPM or apk remote answered every lookup `404 catalogue_not_indexed` with `indexesRead`
 false. Debian alone had **Read the index** (`formats.IndexReader`, Q-CUR-270); RPM and apk had no way to read an index but a client's.
@@ -15390,6 +15391,40 @@ pages per lookup without keeping: the part would never grow.
 
 **Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-008, Q-CUR-180, Q-CUR-299;
 [spec/formats/oci.md](spec/formats/oci.md) R-OCI-038, Q-OCI-354, Q-OCI-355; [spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2392.
+
+### ADR-760 · A miss names the next level whose index is not read, RPM and apk list their levels, and the format contract rises to 28
+
+**Status:** Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS), building
+[Q-CUR-301](spec/remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name),
+[Q-CUR-302](spec/remote-curation.md#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root),
+[Q-RPM-101](spec/formats/rpm.md#q-rpm-101--a-preset-names-the-roots-of-its-release-a-lookup-reads-baseos-first) and
+[Q-APK-77](spec/formats/alpine.md#q-apk-77--the-catalogue-lists-directories-as-its-levels). A removal and a changed meaning:
+`ContractVersion` rises to 28.
+
+**Context.** ADR-755 named one level, and only while no index was read. A package of Rocky's AppStream or Alpine's `community` stayed
+unfound, and the tab of an RPM or apk remote listed no level to read.
+
+**Decision.**
+
+- `discover.PackageInfo.FirstIndex` becomes `NextIndex`: with `Indexed` and not `Found`, the next level the remote names whose index is
+  not read, in the remote's order; nil once every one is. The engine answers it as the extension `index` whenever it is set.
+- RPM declares the level kind `root` and apk `directory`: `Children` at the top lists the levels the remote names, then those it holds,
+  with `Unread`; a level lists its packages, and a search may be held to it. `IndexLevel` of both takes a level as one part or as its
+  path's parts.
+- Kit check 22 accepts a `NextIndex` only where the format's `IndexReader` takes it as a level, read through `CapabilitiesOf`.
+- The download queue holds a read of the index whose level failed within `IndexFailureHold` (one hour): `IndexFailedError`, which the
+  API answers `409 index_read_failed`; `NewRow.Again`, the body's `again`, starts it anyway.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the renamed field and the version; every format reads the constant. A format that answers from its indexes and has
+more than one level names them in order; Debian names its first suite as before. A section download of a root or a directory is now
+offered by the levels API.
+
+**Alternatives considered.** Every unread level in one answer: each lookup would read them all. A hold kept in the view: another tab,
+another person or an API client would fetch again.
+
+**Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-010, R-CUR-011, Q-CUR-301, Q-CUR-302;
+[spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-016, Q-RPM-101; [spec/formats/alpine.md](spec/formats/alpine.md) R-APK-017, Q-APK-77;
+[spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2394.
 
 ## Decisions by the development agent
 
@@ -15881,10 +15916,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-65 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+66 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 65 questions</summary>
+<summary>Q-APK: 66 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15953,6 +15988,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-74](spec/formats/alpine.md#q-apk-74--an-endpoints-indexes-are-cut-at-the-request-and-signed-through-the-data-port) | An endpoint's indexes are cut at the request and signed through the data port | Decided by the development agent on 2026-12-18 (package APK-EP) | (a) At the request: a local's published pair cut entry by entry by the endpoint's view and signed again through the data port, by the merge's own code with one part; a virtual's merge lets in of each member what the view exposes; kept per replica in the rendition cache by the sources' digests, the key files, the endpoint and its exposure fingerprint, cut once per key in flight | — |
 | [Q-APK-75](spec/formats/alpine.md#q-apk-75--a-remote-is-exposed-whole-or-not-at-all) | A remote is exposed whole or not at all | Decided by the development agent on 2026-12-18 (package APK-EP) | (b), as RPM's (rpm.md Q-RPM-92). | — |
 | [Q-APK-76](spec/formats/alpine.md#q-apk-76--rules-narrow-versions-and-ranges-in-apks-order) | Rules narrow versions and ranges in apk's order | Decided by the development agent on 2026-12-18 (package APK-EP) | (a) Versions and ranges of apk's order on every class the cut serves | — |
+| [Q-APK-77](spec/formats/alpine.md#q-apk-77--the-catalogue-lists-directories-as-its-levels) | The catalogue lists directories as its levels | Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS) | (a) The directories the remote names (`apk.mirror.directories`, else the preset's: Alpine `latest-stable/{main,community}/x86_64`; OpenWrt 25.12.6's feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `x86_64` and the target's `x86/64/packages`), then those it stored an index of | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 
 </details>
 
@@ -17682,10 +17718,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-168 questions on [spec/remote-curation.md](spec/remote-curation.md).
+170 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 168 questions</summary>
+<summary>Q-CUR: 170 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17854,9 +17890,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-294](spec/remote-curation.md#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) | A gated model is shown by its head where its refs are refused | Decided by the development agent on 2026-12-18 | (a) The model is answered with the head commit its info names, as its one version, where the refs are refused | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-CUR-295](spec/remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) | A name typed in another case finds the package of the case the ecosystem uses | Decided by the development agent on 2026-12-18 | (a) A name not found is asked once more in lower case where the ecosystem names packages so (npm since 2017, Helm's charts); the Hub's answer names the model in its own case | — |
 | [Q-CUR-296](spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed) | A Helm remote that stores no index reads the upstream's index once and keeps it parsed | Decided by the development agent on 2026-12-19 | (b) The catalogue keeps an upstream's document parsed per replica, revalidated with its `ETag` and `Last-Modified` after the period, shared by the lookup and the search, storing nothing | [ADR-754](#adr-754--the-catalogues-upstream-keeps-a-document-a-format-parses-for-every-call) |
-| [Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) | A first lookup on a remote whose indexes Quader reads reads the index it needs | Decided by the development agent on 2026-12-19 | (c) The lookup names the level (`index`). A lookup the person asks with the tab's field starts **Read the index** of that level at once; one opened from an address offers it as a button; the screen follows the row in place and asks the lookup again when it is done | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
+| [Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) | A first lookup on a remote whose indexes Quader reads reads the index it needs | Decided by the development agent on 2026-12-19 | (c) The lookup names the level (`index`). A lookup the person asks with the tab's field starts **Read the index** of that level at once; one opened from an address offers it as a button; the screen follows the row in place and asks the lookup again when it is done | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does), [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-CUR-298](spec/remote-curation.md#q-cur-298--a-first-read-takes-the-level-the-remote-names-first) | A first read takes the level the remote names first | Decided by the development agent on 2026-12-19 | (a), per format: | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-CUR-299](spec/remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped) | A list the budget stops is answered in part and read on where it stopped | Decided by the development agent on 2026-12-19 | (c). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
+| [Q-CUR-301](spec/remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name) | A lookup reads the remote's levels one after the other until one lists the name | Decided by the development agent on 2026-12-19 | (a) A miss names the next level the remote names whose index is not read; the view reads it and asks again, until a level lists the name or every one is read | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
+| [Q-CUR-302](spec/remote-curation.md#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root) | A URL of no preset names its top as a root | Decided by the development agent on 2026-12-19 | (a) RPM: the URL's top, `.`, is the one level named; its read fails with the upstream's `404` where the top holds no `repodata/`, and says so; a root a client reads through the remote is listed then. apk: Alpine's directories | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 
 </details>
 
@@ -20231,10 +20269,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-92 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+93 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 92 questions</summary>
+<summary>Q-RPM: 93 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20330,6 +20368,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-98](spec/formats/rpm.md#q-rpm-98--a-caller-who-may-not-fill-a-remote-member-reads-the-cut-on-every-endpoint) | A caller who may not fill a remote member reads the cut on every endpoint | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) The cut of Q-RPM-96 at the request for the remote members the caller may not fill, by the plan of R-REPO-019 for the path (`MayFill`); its key carries those members; without rules the published attached documents pass through | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 | [Q-RPM-99](spec/formats/rpm.md#q-rpm-99--the-cut-follows-the-members-caches-once-per-period-the-virtuals-merged-metadata-period) | The cut follows the members' caches once per period, the virtual's merged-metadata period | Decided by the development agent on 2026-12-18 (package RPM-CUT) | (a) The virtual's `virtual.mergedMetadataTtlSeconds`: the state is read once per period and replica, in periods counted from the epoch, and kept for the period in the rendition cache | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 | [Q-RPM-100](spec/formats/rpm.md#q-rpm-100--without-keys-the-test-offers-the-key-quader-ships-that-the-signature-names) | Without keys, the test offers the key Quader ships that the signature names | Decided by the development agent on 2026-12-18 (package RPM-KEYS-FORM) | (c) The shipped key the signature names, by its fingerprint or by its key ID where the packet names no fingerprint, offered only where it verifies the pair at the test and the keys field would keep it, with the preset that carries it; before the file's, whose request is then not made | — |
+| [Q-RPM-101](spec/formats/rpm.md#q-rpm-101--a-preset-names-the-roots-of-its-release-a-lookup-reads-baseos-first) | A preset names the roots of its release a lookup reads, BaseOS first | Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS) | (a) Per preset the roots a default installation enables, for the probe's release and architecture, the probe's root first: Rocky and Alma BaseOS, AppStream, CRB, extras; CentOS Stream BaseOS, AppStream, CRB; Fedora rawhide's Everything; EPEL's Everything; openSUSE `repo/oss`, `repo/non-oss`, `update`; the catalogue's level is a root | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 
 </details>
 
@@ -21141,10 +21180,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1166 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1167 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1166 questions</summary>
+<summary>Q-UI: 1167 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22314,6 +22353,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2390](spec/api-and-ui.md#q-ui-2390--the-version-a-looked-up-text-names-stands-in-the-filters-field) | The version a looked-up text names stands in the filter's field | Decided by the development agent on 2026-12-18 | (a) The version stands in the field **Filter versions** as if typed, and the address names the stored name; the answer is not asked for again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-UI-2391](spec/api-and-ui.md#q-ui-2391--a-first-lookup-loads-the-index-it-reads-in-place-and-answers-when-it-is-in) | A first lookup loads the index it reads in place and answers when it is in | Decided by the development agent on 2026-12-19 | (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389; a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-UI-2392](spec/api-and-ui.md#q-ui-2392--a-list-read-in-part-says-what-is-read-so-far-and-is-read-on-in-place) | A list read in part says what is read so far and is read on in place | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
+| [Q-UI-2394](spec/api-and-ui.md#q-ui-2394--the-roots-and-directories-of-an-rpm-or-apk-remote-are-its-levels-each-with-whether-its-index-is-read) | The roots and directories of an RPM or apk remote are its levels, each with whether its index is read | Decided by the development agent on 2026-12-19 | (a) The tab's levels as Debian's: the kind **Root** or **Directory**, the levels the remote names in their order and those it holds, each unread one marked **not read yet** with **Read the index** beside it for whoever may populate; a level opened lists its packages; RPM's `.` reads "The top of the tree" | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 
 </details>
 

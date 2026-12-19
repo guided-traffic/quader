@@ -1,4 +1,4 @@
-contract version 27
+contract version 28
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -1084,7 +1084,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 27
+formats.ContractVersion: value = 28
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1608,11 +1608,11 @@ discover.PackageInfo: field Cursor Cursor
 discover.PackageInfo: field Description string
 discover.PackageInfo: field DisplayName string
 discover.PackageInfo: field Done bool
-discover.PackageInfo: field FirstIndex []string
 discover.PackageInfo: field Found bool
 discover.PackageInfo: field Indexed bool
 discover.PackageInfo: field IndexesRead bool
 discover.PackageInfo: field Name string
+discover.PackageInfo: field NextIndex []string
 discover.PackageInfo: field Partial bool
 discover.PackageInfo: field Readme *Readme
 discover.PackageInfo: field Tags map[string]string

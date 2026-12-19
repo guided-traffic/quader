@@ -83,63 +83,114 @@ func newestFirst(rs []rows.RemotePackage) {
 	})
 }
 
-// CatalogueCaps implements [discover.Catalogue].
+// CatalogueCaps implements [discover.Catalogue]: the roots are the one level (Q-UI-2394), each listing the names of its rows.
 func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
 	return discover.CatalogueCaps{
-		Search: discover.SearchIndex, SearchHint: discover.SearchHintRpmIndex,
-		LevelsReason: "a remote's tree has roots of every release and architecture; the catalogue lists packages by name", Sizes: "perVersion",
+		Search: discover.SearchIndex, SearchHint: discover.SearchHintRpmIndex, Levels: []string{levelRoot}, Sizes: "perVersion",
 	}, nil
 }
+
+// levelRoot is the kind of the catalogue's one level: a root of the tree, the folder that holds a repodata/ (Q-RPM-41).
+const levelRoot = "root"
 
 // searchCursor is the position of a search: the last name of the page before.
 type searchCursor struct {
 	After string `json:"after"`
 }
 
-// Search implements [discover.Catalogue]: the names of the parsed rows that hold every word of the query, by name, each with its newest
-// version.
+// Search implements [discover.Catalogue]: the names of the parsed rows that hold every word of the query, of the root the query's level
+// names or of every root, by name, each with its newest version.
 func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
-	var cur searchCursor
-	if len(q.Cursor) > 0 {
-		_ = json.Unmarshal(q.Cursor, &cur) //nolint:errcheck // a cursor that does not read starts from the first name
-	}
 	words := strings.Fields(q.Text)
 	if len(words) == 0 {
 		return discover.SearchPage{Total: -1, Done: true}, nil
 	}
+	roots, err := levelRoots(q.Level)
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	hits, next, done, err := a.names(ctx, u, roots, words, q.Cursor, pageLimit(q.Limit, discover.MaxSearchHits))
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	return discover.SearchPage{Hits: hits, Total: -1, Cursor: next, Done: done}, nil
+}
+
+// levelRoots is the root a level names, none for the top of the catalogue; a level that is no root is the validation error.
+func levelRoots(l discover.LevelRef) ([]string, error) {
+	if len(l.Path) == 0 {
+		return nil, nil
+	}
+	s, ok := (remoteAdapter{}).IndexLevel(l.Path)
+	if !ok {
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "A level of an RPM remote is a root of its tree, the folder that holds a repodata/.")
+	}
+	root, _ := rootOfSubject(s)
+	return []string{root}, nil
+}
+
+// pageLimit is a call's limit within the bound.
+func pageLimit(limit, bound int) int {
+	if limit <= 0 || limit > bound {
+		return bound
+	}
+	return limit
+}
+
+// names is a page of the names of the parsed rows of the roots (every root when none is named) that hold every word, after the cursor's
+// last name, each with its newest version.
+func (a remoteAdapter) names(ctx context.Context, u discover.Upstream, roots, words []string, c discover.Cursor, limit int) ([]discover.Hit, discover.Cursor, bool, error) {
+	var cur searchCursor
+	if len(c) > 0 {
+		_ = json.Unmarshal(c, &cur) //nolint:errcheck // a cursor that does not read starts from the first name
+	}
 	st, repoID, err := a.passPort(u)
 	if err != nil {
-		return discover.SearchPage{}, err
+		return nil, nil, false, err
 	}
-	limit := q.Limit
-	if limit <= 0 || limit > discover.MaxSearchHits {
-		limit = discover.MaxSearchHits
-	}
-	found, err := st.RemoteSearch(ctx, repoID, words, cur.After, limit+1)
+	found, err := st.RemoteSearch(ctx, repoID, roots, words, cur.After, limit+1)
 	if err != nil {
-		return discover.SearchPage{}, err
+		return nil, nil, false, err
 	}
-	page := discover.SearchPage{Total: -1, Done: len(found) <= limit}
+	done := len(found) <= limit
 	found = found[:min(len(found), limit)]
+	var hits []discover.Hit
 	for _, name := range found {
-		rs, err := st.RemoteNameRows(ctx, repoID, name, nil, nameRowsLimit)
+		rs, err := st.RemoteNameRows(ctx, repoID, name, roots, nameRowsLimit)
 		if err != nil {
-			return discover.SearchPage{}, err
+			return nil, nil, false, err
 		}
 		if len(rs) > 0 {
 			newestFirst(rs)
-			page.Hits = append(page.Hits, discover.Hit{Name: name, Latest: rs[0].EVR})
+			hits = append(hits, discover.Hit{Name: name, Latest: rs[0].EVR})
 		}
 	}
-	if !page.Done && len(found) > 0 {
-		page.Cursor, _ = json.Marshal(searchCursor{After: found[len(found)-1]}) //nolint:errchkjson // a struct of a string always encodes
+	var next discover.Cursor
+	if !done && len(found) > 0 {
+		next, _ = json.Marshal(searchCursor{After: found[len(found)-1]}) //nolint:errchkjson // a struct of a string always encodes
 	}
-	return page, nil
+	return hits, next, done, nil
 }
 
-// Children implements [discover.Catalogue]: the catalogue lists packages by name and has no levels.
-func (remoteAdapter) Children(context.Context, discover.Upstream, discover.LevelRequest) (discover.LevelPage, error) {
-	return discover.LevelPage{}, discover.ErrNotOffered
+// Children implements [discover.Catalogue] (Q-UI-2394): the top lists the roots the remote names and those it holds a snapshot of, those
+// whose primary is not parsed as Unread, so that the tab offers Read the index beside each; a root lists the names of its rows.
+func (a remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq discover.LevelRequest) (discover.LevelPage, error) {
+	if len(rq.Level.Path) > 0 {
+		roots, err := levelRoots(rq.Level)
+		if err != nil {
+			return discover.LevelPage{}, err
+		}
+		hits, next, done, err := a.names(ctx, u, roots, nil, rq.Cursor, pageLimit(rq.Limit, discover.MaxLevelEntries))
+		if err != nil {
+			return discover.LevelPage{}, err
+		}
+		return discover.LevelPage{Packages: hits, Total: -1, Cursor: next, Done: done}, nil
+	}
+	roots, unread, err := a.indexRoots(ctx, u)
+	if err != nil {
+		return discover.LevelPage{}, err
+	}
+	return discover.PageLevels(roots, unread, rq.Cursor, pageLimit(rq.Limit, discover.MaxLevelEntries)), nil
 }
 
 // Package implements [discover.Catalogue]: the versions the parsed rows list of the name, newest first, each once with the size of its
@@ -154,18 +205,10 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		return discover.PackageInfo{}, err
 	}
 	if len(rs) == 0 {
-		// A repository looks no name up: the answer is what the parsed primaries list, and says whether they list anything (Q-CUR-287).
-		st, repoID, err := a.passPort(u)
-		if err != nil {
-			return discover.PackageInfo{}, err
-		}
-		some, err := st.RemoteSearch(ctx, repoID, nil, "", 1)
-		info := discover.PackageInfo{Indexed: true, IndexesRead: len(some) > 0}
-		if !info.IndexesRead {
-			// None is read: the lookup names the root a first read takes (Q-CUR-297).
-			info.FirstIndex = firstIndex(u)
-		}
-		return info, err
+		// A repository looks no name up: the answer is what the parsed primaries list, says whether they list anything (Q-CUR-287), and
+		// names the next root whose primary is not parsed (Q-CUR-297, Q-CUR-301).
+		read, next, err := a.nextIndex(ctx, u)
+		return discover.PackageInfo{Indexed: true, IndexesRead: read, NextIndex: next}, err
 	}
 	var versions []discover.VersionFacts
 	for i, r := range rs {

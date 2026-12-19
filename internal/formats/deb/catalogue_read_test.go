@@ -103,7 +103,7 @@ func TestR_CUR_007_ADebianLookupBeforeAnyIndexIsReadNamesTheSuiteAFirstReadTakes
 			t.Fatal(err)
 		}
 		p, err := (remoteAdapter{f: f}).Package(context.Background(), u, "curl", discover.VersionsRequest{})
-		if err != nil || p.Found || !p.Indexed || p.IndexesRead || !slices.Equal(p.FirstIndex, c.want) || reads() != 0 {
+		if err != nil || p.Found || !p.Indexed || p.IndexesRead || !slices.Equal(p.NextIndex, c.want) || reads() != 0 {
 			t.Errorf("Package(curl) of %s %s = %+v, %v after %d reads; want the first index %v and no read", c.base, c.settings, p, err,
 				reads(), c.want)
 		}

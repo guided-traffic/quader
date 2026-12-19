@@ -194,7 +194,7 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 |---|---|---|---|
 | A reader who may populate | one delivered version, through the management API | the person's upstream budget and the remote's ceiling (R-LIM-037), one row per version, the waiting rows of the repository | the person |
 | A reader who asks for an allow | the examination of the version asked (of a package, its newest) | 20 open requests per person and repository; the person's budget | the person |
-| A reader who may populate, or a holder of `manage` | the index of one level of a Debian, RPM or apk remote (Read the index, [remote-curation.md](../spec/remote-curation.md) Q-CUR-270), by a click on it or on the button a first lookup offers, or by the screen at once when the person asks a first lookup with the tab's field on a remote no index of which is read (Q-CUR-297) | the person's upstream budget, one row per level while it waits or runs (`409 already_queued` otherwise), the waiting rows of the repository, the format's bounds of an index (R-DEB-023, R-RPM-016, R-APK-015); the screen's read takes the one level the remote names first (Q-CUR-298) and runs only while Quader has read no index of the upstream; a first read of a preset's level measured 20,699,584 bytes for Debian's `stable`, 10,330,259 for Rocky's BaseOS and 538,976 for Alpine's `main` (2026-12-19) | the person |
+| A reader who may populate, or a holder of `manage` | the index of one level of a Debian, RPM or apk remote (Read the index, [remote-curation.md](../spec/remote-curation.md) Q-CUR-270), by a click on it or on the button a lookup offers, or by the screen at once when the person asks a lookup with the tab's field that no read index answers (Q-CUR-297, Q-CUR-301) | the person's upstream budget, one row per level while it waits or runs (`409 already_queued` otherwise) and none for an hour after it failed (`409 index_read_failed`) unless the person sends **Try again**, the waiting rows of the repository, the format's bounds of an index (R-DEB-023, R-RPM-016, R-APK-015); the screen reads the levels the remote names, one after the other, each once: a name no level lists reads them all, once per remote. Measured on 2026-12-19, compressed: Debian's `stable` 20,699,584 bytes (one suite); Rocky's four roots 12,575,659, Alma's 18,902,014, CentOS Stream's three 6,167,279, openSUSE's three 17,614,542, Fedora's one 16,301,442, EPEL's one 4,608,607; Alpine's two directories 3,052,440, OpenWrt's seven 1,392,584 | the person |
 | A holder of `manage` | one version for examination; every version of a package; a sub-section | per bulk 10,000 versions and 100 GiB, the waiting rows (10,000) and four running rows per repository, the background share of the fetch slots, the upstream's throttling | nobody: system work, recorded with the person ([H-1725](#h-1725--a-holder-of-manage-can-make-quader-fetch-up-to-a-bulks-bound-without-a-ceiling)) |
 | A holder of `manage` | a sync: every version of a package or a sub-section again at every interval ([remote-curation.md](../spec/remote-curation.md) R-CUR-027) | a bulk's bounds per run, one run of a sync at a time, the repository's interval (at least five minutes, an hour by default), 100 syncs per repository, `remote.syncs.maxBytes` and `remote.syncs.paused` (configuration), only what the rules deliver | nobody: system work, the run's event names `system:download-sync` ([H-2030](../spec/remote-curation.md#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time)) |
 | An administrator | a mirror's scope | `remote.mirror.include`, `maxBytes` | nobody (Q-LIM-19) |
@@ -204,8 +204,9 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   person's submit of the tab's field, or a click. A lookup opened from an address, which a link of another site can be, offers the read
   as a button and starts nothing, so a link, a prefetch or an image never makes a browser fill what the remote does not store
   (Q-REPO-626 of [repositories-and-proxy.md](../spec/repositories-and-proxy.md)). A reader without the right is told how an index is
-  read and offered no button; the server decides the right again at the start
-  ([H-4265](#h-4265--a-read-of-the-index-that-fails-is-started-again-by-the-next-lookup-a-person-asks)).
+  read and offered no button; the server decides the right again at the start. A read that failed holds its level for an hour: a start
+  answers `409 index_read_failed` with the failed row, and only `"again": true`, the person's **Try again**, starts it sooner
+  ([H-4265](#h-4265--a-failed-read-of-the-index-is-fetched-again-by-try-again-or-by-a-lookup-after-an-hour)).
 
 ```mermaid
 sequenceDiagram
@@ -214,12 +215,13 @@ sequenceDiagram
   participant Q as Download queue
   participant U as Upstream
   B->>A: GET …/upstream/package?name=curl (session cookie: fills nothing)
-  A-->>B: 404 catalogue_not_indexed, indexesRead false, index "stable"
+  A-->>B: 404 catalogue_not_indexed, index "stable" (the next level not read)
   Note over B: the person submitted the field: start at once;<br/>opened from an address: offer the button, start on its click
   B->>A: POST …/downloads {level: index, section: stable} + CSRF
-  A->>Q: row "stable", charged to the person (409 already_queued while one waits or runs)
+  A->>Q: row "stable", charged to the person (409 already_queued while one waits or runs,<br/>409 index_read_failed for an hour after one failed)
   Q->>U: release and Packages of stable (the row's upstream, its budget)
   B->>A: GET …/downloads/{id} every 3 s, then the lookup again
+  Note over B,A: a miss that names the next level repeats this, until a level lists the name or none is left
 ```
 
 - A probe's background download keeps its charge and bounds (R-REPO-065), as a row of the queue.
@@ -500,20 +502,17 @@ that sends neither `ETag` nor `Last-Modified`; at every call for an index whose 
 more whenever the replica's other kept forms push it out. The budget still bounds each case to 120 reads a minute per repository. What
 makes it real: an index of tens of megabytes, or a chart repository behind a server without validators.
 
-### H-4265 · A read of the index that fails is started again by the next lookup a person asks
+### H-4265 · A failed read of the index is fetched again by Try again, or by a lookup after an hour
 
-Component: the first lookup's read of the index ([remote-curation.md](../spec/remote-curation.md) Q-CUR-297, Q-UI-2391 of
+Component: the lookup's reads of the index ([remote-curation.md](../spec/remote-curation.md) Q-CUR-297, Q-CUR-301, Q-UI-2391 of
 [api-and-ui.md](../spec/api-and-ui.md)). Subject: the upstream of a Debian, RPM or apk remote and the budget of the person who looks a
-package up. Live while no index of the upstream is read. The view starts the read once per name and level and not again after it
-failed, and a lookup opened from an address (a reload, a link) only offers it; but a lookup a person asks again with the tab's field (in
-a new view, another tab, by another person), or a click on the offered button, starts another row while the failed one holds no index:
-the queue's `409 already_queued` holds only while a row waits or runs. A read that fails before the index (a release or
-a `repomd.xml` no key verifies, a top of the tree with no `repomd.xml`) costs a few kilobytes each time; one that fails after it (an
-index over the format's bound, a connection cut mid-file) fetches the index again, up to megabytes. Each start is charged to the person
-and bounded by the person's upstream budget and the queue's waiting rows; nothing bounds the starts across people over time. What makes
-it real: a remote whose keys do not verify its upstream, or whose index exceeds the bound, opened by several people. The way out is a
-failed read of the same level within its period answered as the `409` names a waiting one, so the view shows that failure instead of
-starting a row.
+package up. Live. Within an hour of a failure, a start of the same level answers `409 index_read_failed`, so no lookup, reload, tab or
+other person fetches it again. A **Try again** (`"again": true`) starts it at once, by whoever may start the read; so does the first
+lookup after the hour. A read that fails before the index (a release or a `repomd.xml` no key verifies, a top of the tree with no
+`repomd.xml`) costs a few kilobytes each time; one that fails after it (an index over the format's bound, a connection cut mid-file)
+fetches the index again, up to megabytes. Each start is charged to the person and bounded by the person's upstream budget and the
+queue's waiting rows; nothing bounds the explicit retries of several people. What makes it real: people who press **Try again** on a
+level whose index exceeds the bound.
 
 ### H-4272 · A list above a quarter of the catalogue's bytes is read from its first page at each call
 

@@ -137,3 +137,21 @@ func ParseLevel(s string) (LevelRef, error) {
 	}
 	return l, nil
 }
+
+// PageLevels is one page of a level's children that are levels themselves, in the order given, from the cursor's offset, at most limit:
+// those of the page in unread are its Unread (Q-CUR-272), the levels whose index Quader has not read (RPM's roots and apk's directories,
+// remote-curation.md Q-UI-2394).
+func PageLevels(all []string, unread map[string]bool, c Cursor, limit int) LevelPage {
+	from := min(Offset(c), len(all))
+	to := min(from+limit, len(all))
+	p := LevelPage{Levels: all[from:to], Total: len(all), Done: to == len(all)}
+	if !p.Done {
+		p.Cursor = OffsetCursor(to)
+	}
+	for _, l := range p.Levels {
+		if unread[l] {
+			p.Unread = append(p.Unread, l)
+		}
+	}
+	return p
+}

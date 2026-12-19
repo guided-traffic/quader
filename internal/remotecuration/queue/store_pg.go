@@ -205,6 +205,20 @@ func (t *pgTx) Active(ctx context.Context, repoID int64, name string, versions [
 	return decodeRows(docs)
 }
 
+func (t *pgTx) LastFailed(ctx context.Context, repoID int64, name, version string, since time.Time) (Row, bool, error) {
+	docs, err := t.qs.RemoteDownloadLastFailed(ctx, q.RemoteDownloadLastFailedParams{
+		RepoID: repoID, Name: name, Version: version, SinceUs: us(since),
+	})
+	if err != nil || len(docs) == 0 {
+		return Row{}, false, err
+	}
+	rs, err := decodeRows(docs)
+	if err != nil || len(rs) == 0 {
+		return Row{}, false, err
+	}
+	return rs[0], true, nil
+}
+
 func (t *pgTx) Due(ctx context.Context, repoID int64, now time.Time, n int) ([]Row, error) {
 	if n <= 0 {
 		return nil, nil

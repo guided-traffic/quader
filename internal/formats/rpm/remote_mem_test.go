@@ -99,12 +99,12 @@ func (t *twin) RemoteNameRows(_ context.Context, _ int64, name string, roots []s
 	return out, nil
 }
 
-func (t *twin) RemoteSearch(_ context.Context, _ int64, words []string, after string, limit int) ([]string, error) {
+func (t *twin) RemoteSearch(_ context.Context, _ int64, roots, words []string, after string, limit int) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var names []string
 	for _, p := range t.remote.pkgs {
-		if p.Name <= after || slices.Contains(names, p.Name) {
+		if p.Name <= after || slices.Contains(names, p.Name) || (len(roots) > 0 && !slices.Contains(roots, p.Root)) {
 			continue
 		}
 		all := true
@@ -123,11 +123,12 @@ func (t *twin) RemoteRootsParsed(_ context.Context, repoID int64, roots []string
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.RootParsed
-	for _, r := range roots {
-		if s, ok := t.remote.roots[rootKey(repoID, r)]; ok {
-			out = append(out, rows.RootParsed{Root: r, Parsed: s.Parsed()})
+	for k, s := range t.remote.roots {
+		if k == rootKey(repoID, s.Root) && (len(roots) == 0 || slices.Contains(roots, s.Root)) {
+			out = append(out, rows.RootParsed{Root: s.Root, Parsed: s.Parsed()})
 		}
 	}
+	slices.SortFunc(out, func(a, b rows.RootParsed) int { return strings.Compare(a.Root, b.Root) })
 	return out, nil
 }
 

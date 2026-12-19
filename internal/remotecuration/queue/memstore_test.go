@@ -103,6 +103,20 @@ func (t memTx) Active(_ context.Context, repoID int64, name string, versions []s
 	return out, nil
 }
 
+func (t memTx) LastFailed(_ context.Context, repoID int64, name, version string, since time.Time) (Row, bool, error) {
+	var out *Row
+	for _, x := range t.m.rows {
+		if x.RepoID == repoID && x.Name == name && x.Version == version && x.State == remotecuration.StateFailed && x.FinishedAt != nil &&
+			x.FinishedAt.After(since) && (out == nil || x.FinishedAt.After(*out.FinishedAt)) {
+			out = x
+		}
+	}
+	if out == nil {
+		return Row{}, false, nil
+	}
+	return *out, true, nil
+}
+
 func (t memTx) Due(_ context.Context, repoID int64, now time.Time, n int) ([]Row, error) {
 	var due []Row
 	for _, x := range t.m.rows {
@@ -147,12 +161,15 @@ func (t memTx) Get(_ context.Context, id string, _ int64) (Row, bool, error) {
 	return Row{}, false, nil
 }
 
-func (t memTx) Settle(_ context.Context, id, jobID string, s settlement, res Result, _ time.Time) (bool, error) {
+func (t memTx) Settle(_ context.Context, id, jobID string, s settlement, res Result, now time.Time) (bool, error) {
 	x := t.find(id)
 	if x == nil || x.State != remotecuration.StateRunning || x.JobID != jobID {
 		return false, nil
 	}
 	x.State, x.Outcome, x.Failure, x.JobID = s.State, s.Outcome, s.Failure, ""
+	if !x.State.Active() {
+		x.FinishedAt = &now
+	}
 	if s.Limited {
 		x.Attempts = max(x.Attempts-1, 0)
 	}

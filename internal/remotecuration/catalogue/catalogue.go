@@ -575,8 +575,9 @@ func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.Ver
 
 // notIndexed is the answer of a lookup a format answers from the indexes Quader holds of the upstream, whose upstream looks no name up
 // (Q-CUR-287): 404 catalogue_not_indexed, with indexesRead false while Quader holds no index of the upstream, and never a word that
-// the upstream does not have the package. While none is read, index names the level whose index a first lookup reads (Q-CUR-297), as
-// a read of the index takes it (POST …/downloads with the level index), where the format knows one.
+// the upstream does not have the package. index names the next level whose index Quader has not read, in the remote's order, as a read
+// of the index takes it (POST …/downloads with the level index), where the format names one (Q-CUR-297, Q-CUR-301): the screen reads it
+// and asks again, until the package is found or every level the remote names is read.
 func notIndexed(t Target, name string, info discover.PackageInfo) error {
 	read := info.IndexesRead
 	detail := "Quader has read no package index of the upstream of " + t.Repo + " yet, so it cannot look up " + name +
@@ -586,8 +587,13 @@ func notIndexed(t Target, name string, info discover.PackageInfo) error {
 			"; the upstream may list it in an index no client has read through the repository yet."
 	}
 	opts := []errs.Option{errs.WithExtension("indexesRead", read)}
-	if !read && len(info.FirstIndex) > 0 {
-		opts = append(opts, errs.WithExtension("index", discover.FormatLevel(discover.LevelRef{Path: info.FirstIndex})))
+	if len(info.NextIndex) > 0 {
+		level := discover.FormatLevel(discover.LevelRef{Path: info.NextIndex})
+		opts = append(opts, errs.WithExtension("index", level))
+		if read {
+			detail = "None of the package indexes Quader has read of the upstream of " + t.Repo + " lists " + name +
+				"; the index of " + level + " is not read yet."
+		}
 	}
 	return errs.E(errs.NotFound, errs.CodeCatalogueNotIndexed, detail, opts...)
 }

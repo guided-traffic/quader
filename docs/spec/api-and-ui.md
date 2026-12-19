@@ -44190,6 +44190,35 @@ next call reads on ([remote-curation.md](remote-curation.md) Q-CUR-299).
 
 **Choice:** (a).
 
+### Q-UI-2394 · The roots and directories of an RPM or apk remote are its levels, each with whether its index is read
+
+Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-ROOTS) — it stands until the owner objects. Built:
+`childText` and `levelsOnly` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts) and the button
+`upstream-index-read-again` of its template; `levelKindText` of
+[upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts); `readsDone`, `offersAgain` and `heldText` of
+[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts); `readIndex` and `readFirstIndex` of
+[upstream-actions.ts](../../web/src/app/features/repositories/upstream/upstream-actions.ts). Tests: the cases "R-CUR-007 R-UI-217 a
+lookup asked in the field reads the next level the miss names …", "R-CUR-007 a read that failed within the hour is shown …" and "R-CUR-018
+an RPM remote lists its roots …" of `remote-upstream.spec.ts`; the renders `repository-rpm-upstream-roots` and
+`repository-apk-upstream-directories`.
+
+Context: a lookup reads the levels a remote names one after the other ([remote-curation.md](remote-curation.md) Q-CUR-301); the tab of
+an RPM or apk remote had no levels, so a root or directory could be read only by a client or the API. Debian's tab lists its suites with
+**not read yet** and **Read the index** beside each (Q-CUR-272).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tab's levels as Debian's: the kind **Root** or **Directory**, the levels the remote names in their order and those it holds, each unread one marked **not read yet** with **Read the index** beside it for whoever may populate; a level opened lists its packages; RPM's `.` reads "The top of the tree" (chosen) | One way to read an index for three formats; what is read and what not is seen before a lookup | Two more level kinds to translate |
+| (b) A list of the levels in the lookup's notice only | Where the miss is | Not seen until a miss; no level to open |
+
+**Choice:** (a). A lookup that read more than one level says which, "Quader has read the package indexes of 10 / BaseOS / x86_64 / os,
+10 / AppStream / x86_64 / os for this lookup."; while the next level's read runs, the loading names that level. A read that failed within
+the hour, answered `409 index_read_failed`, shows the failure as Q-UI-2391 does, then "A lookup starts this read again after 14:32; Try
+again starts it now." and the button **Try again**, which sends `again`; the tab's banner of a failed **Read the index** has its own
+**Try again**. A level that lists levels and no package (the top of every format with levels) shows no empty table under them
+(`levelsOnly`): "This level lists no package." stood under the roots, each of which lists packages. **Applied in the spec:**
+[remote-curation.md](remote-curation.md) R-CUR-007, R-CUR-018.
+
 ## What this does not cover
 
 ### H-4189 · Why a call a walk routes went unanswered and reached the server is not known

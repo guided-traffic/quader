@@ -255,6 +255,7 @@ type downloadRequest struct {
 	FromVersion        *string `json:"fromVersion,omitempty"`
 	ToVersion          *string `json:"toVersion,omitempty"`
 	ToInclusive        *bool   `json:"toInclusive,omitempty"`
+	Again              bool    `json:"again,omitempty"`
 }
 
 // downloadBounds are a bulk's bounds: the configuration's, lowered by the request, and a package's range of versions (R-CUR-010,
@@ -342,6 +343,9 @@ func (s *Server) parseDownloadRequest(w http.ResponseWriter, r *http.Request) (d
 		}
 	default:
 		return in, b, nil, field("/level", "The level is version, package, section or index.")
+	}
+	if in.Again && in.Level != levelIndex {
+		return in, b, nil, field("/again", "again belongs to a read of the index: it starts one though the level's read failed within the hour.")
 	}
 	if in.MaxVersions != nil {
 		if *in.MaxVersions < 1 || *in.MaxVersions > b.MaxVersions {
@@ -593,7 +597,7 @@ func (s *Server) startDownload(ctx context.Context, r *http.Request, tx meta.Tx,
 			RepoID: t.ID, Name: in.Name, Version: in.Version, Origin: remotecuration.OriginPerson, StartedBy: callerID(ctx), Ticket: ticket,
 		}
 		if in.Level == levelIndex {
-			nr.Name, nr.Probe = in.Section, &queue.Probe{Index: true}
+			nr.Name, nr.Probe, nr.Again = in.Section, &queue.Probe{Index: true}, in.Again
 			details["subject"] = in.Section
 		} else {
 			details["version"] = in.Version
@@ -652,7 +656,14 @@ func (s *Server) downloadEvent(ctx context.Context, r *http.Request, tx meta.Tx,
 func (s *Server) downloadError(ctx context.Context, acc *edge.Access, t downloadTarget, err error) error {
 	var qe *queue.QueuedError
 	var fe *queue.FullError
+	var ie *queue.IndexFailedError
 	switch {
+	case errors.As(err, &ie):
+		return errs.E(errs.Conflict, errs.CodeIndexReadFailed,
+			"The read of the index of "+ie.Row.Name+" failed at "+ie.Row.FinishedAt.UTC().Format(time.RFC3339)+": row "+ie.Row.ID+
+				". A read of it starts again after "+ie.Until.UTC().Format(time.RFC3339)+", or at once with again.",
+			errs.WithRetryAfter(max(time.Until(ie.Until).Round(time.Second), time.Second)),
+			errs.WithExtension("download", s.downloadView(ctx, acc, t, ie.Row)), errs.WithExtension("retryAt", ie.Until.UTC()))
 	case errors.As(err, &qe):
 		return errs.E(errs.Conflict, errs.CodeAlreadyQueued,
 			"A download of "+qe.Row.Name+" "+qe.Row.Version+" is "+string(qe.Row.State)+" in this repository's queue: row "+qe.Row.ID+".",
