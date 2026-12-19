@@ -1129,8 +1129,8 @@ export async function* upstreamComposerLookupWalk(p: Page): AsyncGenerator<strin
     if (name.includes('monolog/monolog')) {
       const versions = monologVersions();
       return answer<'UpstreamPackage'>(r, {
-        askedVersion: null, name: 'monolog/monolog', note: null, description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial',
-        request: null, versions, total: versions.length, nextCursor: null, done: true,
+        askedVersion: null, name: 'monolog/monolog', displayName: null, note: null, description: '', tags: {}, delivery: allExceptBlocked,
+        stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
       });
     }
     return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/packagist does not have a package named ${name}.`);
