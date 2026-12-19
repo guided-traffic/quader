@@ -19473,10 +19473,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-116 questions on [spec/formats/npm.md](spec/formats/npm.md).
+117 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 116 questions</summary>
+<summary>Q-NPM: 117 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19596,6 +19596,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-130](spec/formats/npm.md#q-npm-130--an-external-dependencys-file-names-nothing-a-member-stores) | An external dependency's file names nothing a member stores | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) `StoredPath` refuses it: `400 not_applicable`, "answers it without its members"; the kit lists the route in `Fixture.HandedOn` with its reason | — |
 | [Q-NPM-131](spec/formats/npm.md#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball) | A cached version's README is stored, so that a copy of it is a publish of the same tarball | Decided by the development agent on 2026-12-19 (package NPM-COPY) | (a) The description job stores the README's text, as a publish does; the copy repeats the row; a version without its row is refused, saying the remote reads the tarball first | — |
 | [Q-NPM-132](spec/formats/npm.md#q-npm-132--a-copy-refused-for-a-version-without-its-row-queues-its-description-again) | A copy refused for a version without its row queues its description again | Decided by the development agent on 2026-12-19 (package COPY-WORDS) | (a) The refusal queues the job in a transaction of its own, for npm and for Debian, whose remote describes a cached file the same way (debian.md R-DEB-037). | — |
+| [Q-NPM-133](spec/formats/npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own) | A copy refused until the remote has described the version answers a code of its own | Decided by the development agent on 2026-12-19 (package COPY-CODE) | (a) `not_described_yet`, kind `Conflict` (409), for both formats | — |
 
 </details>
 
@@ -21612,10 +21613,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1178 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1179 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1178 questions</summary>
+<summary>Q-UI: 1179 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22797,6 +22798,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2410](spec/api-and-ui.md#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence) | What the explanation read, and a refused read's own sentence | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) The explanation's stored path as a line under the path asked, only where it is another document; a sentence of the screen's own where the code's says nothing of what the person can change, and a read's sentence for `malformed_request` | — |
 | [Q-UI-2411](spec/api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content) | A version page reads the README from another copy of the same content | Decided by the development agent on 2026-12-19 | (a) The view reads the README, and what the format reads from it, from the oldest other copy that names the same content (`ViewData.ContentKey`) and whose wiki the reader may read, where the described copy has none; the rest of the page stays the described copy's | [ADR-803](#adr-803--a-versions-view-names-the-content-of-its-copy) |
 | [Q-UI-2413](spec/api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content) | An incomplete copy is described by a complete copy of the same content | Decided by the development agent on 2026-12-19 | (a) The format says that a copy is incomplete (`ViewData.Incomplete`); the page looks for another copy of the same content where the described copy is incomplete or holds a README the reader may not read, and takes the oldest complete one | [ADR-805](#adr-805--a-copy-says-that-it-is-incomplete) |
+| [Q-UI-2414](spec/api-and-ui.md#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again) | A copy refused for a moment is offered again | Decided by the development agent on 2026-12-19 | (a) A list of codes the same run passes in a moment, `not_described_yet` alone: **Copy** stays after the dry run, and the run offers **Copy again** with its choices kept | — |
 
 </details>
 

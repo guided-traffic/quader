@@ -125,13 +125,30 @@ export function reportOf(result: CopyResult): CopyReport {
 }
 
 /**
+ * The refusals the same request passes in a moment (Q-UI-2414): the server has queued what the copy waits for, a remote's description of
+ * the version (`not_described_yet`, formats/npm.md Q-NPM-133). Its status is 409, which `refusedAsAsked` of error-notice.ts does not count
+ * as a refusal as asked (Q-UI-2409), so the dialog offers the copy again as the notice offers Retry. A refusal that waits for an upstream
+ * or a person (`pypi_page_stale`, `go_not_cached`) is not one: the copy would only refuse again.
+ */
+const PASSES_IN_A_MOMENT: ReadonlySet<string> = new Set<CopyCode>(['not_described_yet']);
+
+/** The report refused something that the same run passes in a moment (`PASSES_IN_A_MOMENT`). */
+export function passesInAMoment(r: CopyReport): boolean {
+  return (
+    r.refused.some((m) => PASSES_IN_A_MOMENT.has(m.code)) ||
+    r.versions.some((v) => v.outcome === 'refused' && PASSES_IN_A_MOMENT.has(v.code ?? ''))
+  );
+}
+
+/**
  * The report takes nothing and refused something: no file, folder or version would be copied, and at least one was refused (what the
- * target holds already besides is no copy either). After a dry run that found this the copy itself would only refuse again, so the
- * dialog does not offer it. A move takes what the target holds already as well, since it removes the source, as the run counts it.
+ * target holds already besides is no copy either), none for a reason that passes in a moment. After a dry run that found this the copy
+ * itself would only refuse again, so the dialog does not offer it. A move takes what the target holds already as well, since it removes
+ * the source, as the run counts it.
  */
 export function refusedAll(r: CopyReport, move: boolean): boolean {
   const takes = r.files + r.folders + (move ? r.unchanged : 0) > 0 || r.versions.some((v) => v.outcome === 'done');
-  return !takes && (r.refused.length > 0 || r.versions.some((v) => v.outcome === 'refused'));
+  return !takes && !passesInAMoment(r) && (r.refused.length > 0 || r.versions.some((v) => v.outcome === 'refused'));
 }
 
 /** The report shows at most this many versions, groups of refusals or paths of one group; the rest is a count (R-UI-215: nothing scrolls in the dialog). */
@@ -193,6 +210,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     copy_not_supported: $localize`:@@copy.refusal.copy-not-supported:Its format does not copy it between these two repositories.`,
     invalid_name: $localize`:@@copy.refusal.invalid-name:The name is not one the target's format takes.`,
     invalid_version: $localize`:@@copy.refusal.invalid-version:The version is not one the target's format takes.`,
+    not_described_yet: $localize`:@@copy.refusal.not-described-yet:Quader is still reading this version in the source; try again in a moment.`,
     ansible_invalid_version: $localize`:@@copy.refusal.ansible-invalid-version:A collection's version must be a semantic version.`,
     ansible_version_exists: $localize`:@@copy.refusal.ansible-version-exists:The target holds this version of the collection with other content.`,
     ansible_version_tombstoned: $localize`:@@copy.refusal.ansible-version-tombstoned:This version was deleted in the target; its number is not taken again until an administrator allows it.`,

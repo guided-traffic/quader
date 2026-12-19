@@ -29,6 +29,7 @@ import {
   cleanFolder,
   groupTargets,
   joinPath,
+  passesInAMoment,
   refusalText,
   refusedAll,
   refusedGroups,
@@ -64,7 +65,8 @@ export const BROWSE_FOLDERS = 8;
  * and the preview of the full path; a target of the source's format takes whole versions at their own paths, so it asks for nothing more.
  * **Advanced** holds what an expert needs: another name and version where the format renames, and the replacement of what the target
  * holds with other content for a holder of `overwrite`. The dry run reports by version where versions are copied, by file otherwise; a
- * copy above the synchronous bound runs as a job whose progress the dialog reads by itself (R-UI-213, R-UI-042).
+ * copy above the synchronous bound runs as a job whose progress the dialog reads by itself (R-UI-213, R-UI-042). A refusal that passes in
+ * a moment leaves **Copy** on after a dry run and offers **Copy again** after the run (Q-UI-2414).
  */
 @Component({
   selector: 'quader-copy-dialog',
@@ -297,7 +299,13 @@ export const BROWSE_FOLDERS = 8;
     </div>
     <div class="dialog-actions">
       @if (ended() || job()) {
-        <button class="btn btn-confirm" type="button" [quaderDialogClose]="closing()" i18n="@@copy.close">Close</button>
+        <!-- One confirm per dialog: where the run is offered again, it is the act and Close is quiet, first (Q-UI-2414). -->
+        <button class="btn" type="button" [class.btn-confirm]="!offeredAgain()" [class.btn-tertiary]="offeredAgain()" [quaderDialogClose]="closing()" i18n="@@copy.close">Close</button>
+        @if (offeredAgain()) {
+          <button class="btn btn-confirm" type="button" data-testid="copy-again" [disabled]="!!busy()" [quaderBusy]="busy() === 'run'" (click)="run(false)">
+            {{ move ? moveAgainLabel : copyAgainLabel }}
+          </button>
+        }
       } @else {
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@copy.cancel">Cancel</button>
         <button class="btn btn-default" type="button" data-testid="copy-dry-run" [disabled]="!ready() || !!busy()" [quaderBusy]="busy() === 'dry'" (click)="run(true)" i18n="@@copy.dry-run">
@@ -545,6 +553,16 @@ export class CopyDialog {
   protected readonly report = signal<{ readonly dry: boolean; readonly report: CopyReport } | null>(null);
   /** A real run ended with something refused: the dialog stays to show it, and closes with Close. */
   protected readonly ended = signal(false);
+  /**
+   * A real run refused something the same run passes in a moment (`passesInAMoment`, Q-UI-2414): the dialog keeps the run's choices and
+   * offers it again, as the notice of a refusal that is not one as asked offers Retry (Q-UI-2409); its button stays, busy, while it runs.
+   */
+  protected readonly offeredAgain = computed(() => {
+    if (!this.ended() || this.job()) return false;
+    if (this.busy() === 'run') return true;
+    const r = this.report();
+    return !!r && !r.dry && passesInAMoment(r.report);
+  });
   /** The real run took something: a file, a folder or a version. */
   private readonly took = signal(false);
   protected readonly running = computed(() => !!this.busy() || !!this.job() || this.ended());
@@ -658,6 +676,8 @@ export class CopyDialog {
     : $localize`:@@copy.nothing:Nothing can be copied with these choices: the dry run refused all of it.`;
   protected readonly copyLabel = $localize`:@@copy.run:Copy`;
   protected readonly moveLabel = $localize`:@@copy.run-move:Move`;
+  protected readonly copyAgainLabel = $localize`:@@copy.run-again:Copy again`;
+  protected readonly moveAgainLabel = $localize`:@@copy.run-again-move:Move again`;
   protected readonly dryTitle = $localize`:@@copy.report.dry:What the dry run found`;
   protected readonly doneTitle = $localize`:@@copy.report.done:What was done`;
   protected readonly toCopyLabel = $localize`:@@copy.report.to-copy:To copy`;
@@ -739,7 +759,9 @@ export class CopyDialog {
     this.report.set({ dry, report: reportOf(result) });
     if (dry) return;
     this.ended.set(true);
-    this.took.set(result.files + result.folders + (this.move ? result.unchanged : 0) > 0 || result.versions.some((v) => v.outcome === 'done'));
+    // A run offered again keeps what the first one took.
+    const took = result.files + result.folders + (this.move ? result.unchanged : 0) > 0 || result.versions.some((v) => v.outcome === 'done');
+    this.took.update((t) => t || took);
   }
 
   /** The job ended: its result is the copy's (R-API-015), shown as a synchronous answer would be. */

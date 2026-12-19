@@ -1,7 +1,8 @@
 import { Page, expect } from '@playwright/test';
-import { amend } from './answer';
+import { amend, answer } from './answer';
+import { cachedNpm } from './cached';
 import { pypiProject, pypiRepos } from './pypi';
-import { otherProject, remoteSource } from './seed';
+import { cachedSources, mainProject, otherProject, remoteSource } from './seed';
 
 /*
  * The copy and move dialog (R-UI-013, Q-UI-515, Q-UI-2077): a folder's menu with Copy to… and Move to…, the dialog with its target
@@ -149,5 +150,48 @@ export async function* pypiStaleCopy(page: Page): AsyncGenerator<string> {
   yield 'refused';
   await page.keyboard.press('Escape');
   await page.unroute(detail);
+  await page.unroute(copy);
+}
+
+/**
+ * A version copied out of the npm remote before the remote has read it (formats/npm.md R-NPM-050, Q-NPM-133; Q-UI-2414), as a power user
+ * meets it: the version's Copy to… into the web team's local repository. The dry run refuses it with `not_described_yet`, said in the
+ * reader's words, and leaves Copy on; the copy refuses it again and offers Copy again beside a quiet Close. The seed's remote described its
+ * version while the seed ran, so both answers are given in the browser and no copy runs: the seed stays as the other screens expect it.
+ */
+export async function* notDescribedCopy(page: Page): AsyncGenerator<string> {
+  const { name, version } = cachedNpm;
+  const text =
+    `${name}@${version} is not described in the source yet: a copy stores what the remote reads of the cached tarball (its package.json ` +
+    'and README) in the background. Copy it again in a moment.';
+  const copy = `**/api/v1/projects/*/repositories/${cachedSources.npmCache}/packages/${name}/versions/${version}/copy`;
+  await page.route(copy, (r) =>
+    r.request().method() !== 'POST'
+      ? r.fallback()
+      : answer<'CopyResult'>(r, {
+          files: 0,
+          folders: 0,
+          unchanged: 0,
+          bytes: 0,
+          messages: [{ level: 'error', path: `${name}/-/${name}-${version}.tgz`, code: 'not_described_yet', text }],
+          versions: [
+            { package: name, version, targetPackage: name, targetVersion: version, outcome: 'refused', code: 'not_described_yet', text, files: 1 },
+          ],
+        }),
+  );
+  const acts = page.locator('main [data-testid="version-acts"]');
+  await expect(acts).toBeVisible();
+  await acts.click();
+  await page.locator('.cdk-overlay-container [data-testid="version-copy"]').click();
+  await dialogReady(page);
+  await dialog(page).locator('#copy-target').selectOption(`${mainProject}/npm-internal`);
+  await dryRun(page);
+  await expect(dialog(page).locator('[data-testid="copy-report"] li.refused')).toHaveCount(1);
+  await expect(dialog(page).locator('[data-testid="copy-run"]')).toBeEnabled();
+  yield 'dry-run';
+  await dialog(page).locator('[data-testid="copy-run"]').click();
+  await expect(dialog(page).locator('[data-testid="copy-again"]')).toBeEnabled();
+  yield 'refused';
+  await page.keyboard.press('Escape');
   await page.unroute(copy);
 }

@@ -5596,7 +5596,9 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   ([Q-UI-2090](#q-ui-2090--every-refusal-code-of-a-copy-has-its-own-sentence-held-to-the-apis-list)), and the server's text stands under
   **Technical details** (R-UI-214); then **Copy** or **Move**. A dry run that would take nothing and refused something leaves **Copy**
   or **Move** off and says below its report that nothing can be copied (moved) with these choices: the run would only refuse again; a
-  change of a choice drops the report and offers it again. A real run without a refusal closes the dialog and names
+  change of a choice drops the report and offers it again. A refusal the same run passes in a moment (`not_described_yet`) leaves it on,
+  and a real run that met one offers **Copy again** (**Move again**) beside a quiet **Close**
+  ([Q-UI-2414](#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again)). A real run without a refusal closes the dialog and names
   where the content went; one with refusals shows what was done. Above `storage.delete.max_sync_items` items the operation runs as a job,
   whose progress the dialog follows by itself (R-UI-042, R-UI-213) and whose report it shows when it ends.
 
@@ -5606,15 +5608,17 @@ Acceptance criteria:
 
 Tests: web unit `copy-dialog.spec.ts` (the targets, the folder's preview and its own place refused, also through a virtual target, the
 browse's folders read alone, the dry run by file, a dry run that refused all of it leaving **Copy** off, a path's whole versions, a version's rename only where its format renames and its
-targets without one writing into the source, the job, a refusal of the whole request), `copy-model.spec.ts` (every `CopyCode` its own
-sentence; a key missing from the map fails the build's type check; when a report takes nothing and refused something), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
+targets without one writing into the source, the job, a refusal of the whole request, a version the remote has not described yet offered
+again), `copy-model.spec.ts` (every `CopyCode` its own sentence; a key missing from the map fails the build's type check; when a report
+takes nothing and refused something; a refusal that passes in a moment), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
 (`internal/api/v1`: every code a format's copier or `internal/items/copy.go` refuses with is in `CopyCode`), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
 (**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report` and `copy-dialog-refused`
 of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (`internal/items`) and
 `TestR_UI_013_TheFormatListSaysWhichFormatsCopyAndRename` (`internal/api/v1`); the integration `TestR_STOR_119_*` of the area `npm` reads
-the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version`, `copy-oci-image` (an image's rename under **Advanced**)
-and `copy-pypi-page-stale` (a release out of a PyPI remote refused with `pypi_page_stale`, the dry run's answer given in the browser,
-**Copy** left off)
+the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version`, `copy-oci-image` (an image's rename under **Advanced**),
+`copy-pypi-page-stale` (a release out of a PyPI remote refused with `pypi_page_stale`, the dry run's answer given in the browser,
+**Copy** left off) and `copy-npm-not-described` (a version out of an npm remote refused with `not_described_yet`: **Copy** on after the dry
+run, **Copy again** after the run, both answers given in the browser)
 ([copies.ts](../../web/e2e/renders/copies.ts)).
 
 ### R-UI-014 · Trash can
@@ -44609,6 +44613,39 @@ digests of the bytes, never a name and version: Cargo's `cksum`, which the remot
 tarball blob; Ollama's manifest digest ([ADR-805](../decisions.md#adr-805--a-copy-says-that-it-is-incomplete)). **Applied in the spec:**
 R-API-029; [formats/cargo.md](formats/cargo.md) R-CARGO-023, H-4135; [formats/npm.md](formats/npm.md) R-NPM-050;
 [formats/ollama.md](formats/ollama.md) R-OLL-018.
+
+### Q-UI-2414 · A copy refused for a moment is offered again
+
+Status: **Decided by the development agent on 2026-12-19** (package COPY-CODE) — selected from the options below; it stands until the
+owner objects. Built: `passesInAMoment` and `refusedAll` of
+[copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), `offeredAgain` of
+[copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts). Tests: `copy-model.spec.ts`, `copy-dialog.spec.ts`
+(web unit); the render `copy-npm-not-described`.
+
+Context: a version copied out of an npm or Debian remote before the remote has described it is refused with `not_described_yet`, and
+the refusal queued the description ([formats/npm.md](formats/npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own)
+Q-NPM-133), so the same copy passes in a moment. A dry run that refused all of it left **Copy** off ("the run would only refuse again"),
+and a run that refused it ended with **Close** alone. `refusedAsAsked` of
+[error-notice.ts](../../web/src/app/shared/error-notice.ts) offers no Retry for a refusal as asked (400, 422, Q-UI-2409); the code is a
+409, which it keeps Retry for.
+
+```mermaid
+flowchart LR
+  D["Dry run"] -->|not_described_yet| C["Copy stays on"]
+  C --> R["Copy"] -->|not_described_yet| A["Close · Copy again"]
+  A -->|"described: done"| X["dialog closes, copied to …"]
+  A -->|again| A
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) A list of codes the same run passes in a moment, `not_described_yet` alone: **Copy** stays after the dry run, and the run offers **Copy again** with its choices kept (chosen) | The act a plain user needs, where the sentence says to repeat it; one rule in the model, as the notice's Retry is one rule | A list beside the code list to keep |
+| (b) Every refusal whose code is no refusal as asked (by its kind's status) | No list | `exists` and `npm_version_exists` are 409 too and repeat; `pypi_page_stale` and `helm_provenance_unavailable` wait for an upstream, not a moment |
+| (c) The sentence alone; the user closes and opens the dialog again | Nothing to build | The dialog says "try again" and offers nothing to try with |
+
+**Choice:** (a). While **Copy again** runs, its button is busy and the choices stay as they were; a run that passes closes the dialog as
+a first run does, and one that refuses again shows its report with the button. A refusal that waits for an upstream or a person
+(`pypi_page_stale`, `go_not_cached`) stays out of the list. **Applied in the spec:** R-UI-013.
 
 ## What this does not cover
 

@@ -688,6 +688,9 @@ const (
 	CodeTargetPathFixed = "target_path_fixed"
 	// CodeRenameNotSupported: a version's copy names another package or version where the format cannot rename (422).
 	CodeRenameNotSupported = "rename_not_supported"
+	// CodeNotDescribedYet: a version copied out of a remote whose description in the background has not written its row yet; the refusal
+	// queues that description, so the same copy passes in a moment (409, formats/npm.md Q-NPM-132, Q-NPM-133).
+	CodeNotDescribedYet = "not_described_yet"
 )
 
 // The checksum files of a stored file (storage.md R-STOR-010).
@@ -1703,6 +1706,7 @@ var registry = []CodeInfo{
 	{CodeCopyNotSupported, Unprocessable, "Copy not supported", "The target repository's format keeps rows of its own beside its files and has no copier yet, so nothing is copied or moved into it; the detail says what the copy would have to write. Publish the package there with the format's client, or copy it into a generic repository."},
 	{CodeTargetPathFixed, Unprocessable, "Target path fixed", "A copy into a repository of the source's own format takes each version at its own path, which the format's layout names; leave target.path out or name the source's path. A version is renamed only where its format can rename it."},
 	{CodeRenameNotSupported, Unprocessable, "Rename not supported", "The format cannot copy a version under another name or version: its files name them. Leave package and version out to copy the version as it is."},
+	{CodeNotDescribedYet, Conflict, "Not described yet", "The version is copied out of a remote repository that has not yet read from the cached file what a copy stores of it (an npm package's manifest and README, a Debian package's control data); it reads it in the background. The refusal asked for that read, so the same copy passes in a moment: copy the version again."},
 	{CodeNoDeployTarget, MethodNotAllowed, "No deploy target", "The virtual repository has no default deployment target, so it takes no deploys."},
 	{CodeInvalidPath, Invalid, "Invalid path", "The path has an empty, \".\" or \"..\" segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits."},
 	{CodeNotAdmitted, Forbidden, "Path not admitted", "The path does not match the repository's include patterns, or matches an exclude pattern."},

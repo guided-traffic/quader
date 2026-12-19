@@ -96,23 +96,24 @@ func (undescribedSource) CopySource(context.Context, formats.Tx, int64) (rows.Co
 }
 
 // TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow: a copy of a remote's version whose row is not written yet is refused
-// with 409 conflict and queues the description again outside the refused unit, so that "Copy it again in a moment" holds also after a
-// description that ended after its attempts (Q-NPM-132); a local version without its row is refused without a promise and queues
-// nothing. Milliseconds, the in-memory host, one tarball of bytes.
+// with 409 not_described_yet and queues the description again outside the refused unit, so that "Copy it again in a moment" holds also
+// after a description that ended after its attempts (Q-NPM-132, Q-NPM-133); a local version without its row is refused with conflict,
+// without a promise, and queues nothing. Milliseconds, the in-memory host, one tarball of bytes.
 func TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		class  formats.Class
+		code   string
 		text   string
 		queued []string
 	}{
 		{
-			"a remote's version queues its description again", formats.Remote,
+			"a remote's version queues its description again", formats.Remote, errs.CodeNotDescribedYet,
 			"lib@1.0.0 is not described in the source yet: a copy stores what the remote reads of the cached tarball (its package.json and " +
 				"README) in the background. Copy it again in a moment.",
 			[]string{"!1/lib"},
 		},
-		{"a local version is not copied", formats.Local, "lib@1.0.0 is not described in the source; it is not copied.", nil},
+		{"a local version is not copied", formats.Local, errs.CodeConflict, "lib@1.0.0 is not described in the source; it is not copied.", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := newRepo(t)
@@ -125,8 +126,8 @@ func TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow(t *testing.T)
 				ev.Source.Class, ev.Data = tc.class, undescribedSource{src.st}
 			})
 			e, ok := errs.As(err)
-			if !ok || e.Kind != errs.Conflict || e.Detail != tc.text {
-				t.Fatalf("the copy answered %v, want 409 %q", err, tc.text)
+			if !ok || e.Kind != errs.Conflict || e.Code != tc.code || e.Detail != tc.text {
+				t.Fatalf("the copy answered %v, want 409 %s %q", err, tc.code, tc.text)
 			}
 			if got := src.st.Describes[before:]; !slices.Equal(got, tc.queued) {
 				t.Errorf("the copy queued %q, want %q", got, tc.queued)

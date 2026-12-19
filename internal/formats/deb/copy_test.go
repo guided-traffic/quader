@@ -194,8 +194,8 @@ func TestR_DEB_006_ACopyStoresAVersionsFilesWithTheSourcesCoordinates(t *testing
 
 // TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused: other bytes of the same package, version and architecture, the target's
 // file in the trash can, another version's file at the path, bytes the target withholds since a restore, and a file the source lists in
-// no distribution each refuse the copy with the upload's code; a remote's file without its row refuses it with conflict and queues its
-// description again, which no other refusal does. Milliseconds, the in-memory host, generated packages of about a kilobyte.
+// no distribution each refuse the copy with the upload's code; a remote's file without its row refuses it with not_described_yet and
+// queues its description again, which no other refusal does. Milliseconds, the in-memory host, generated packages of about a kilobyte.
 func TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused(t *testing.T) {
 	const amd = "pool/h/hello/hello_1.0-1_amd64.deb"
 	cases := []struct {
@@ -256,10 +256,11 @@ func TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused(t *testing.T) {
 			code: errs.CodeDebDistributionRequired,
 		},
 		{
-			// A remote's file whose row the describe job has not written: the refusal queues the job again (Q-NPM-132).
+			// A remote's file whose row the describe job has not written: the refusal queues the job again (Q-NPM-132) and says the copy
+			// passes in a moment (Q-NPM-133).
 			name:   "a remote's file without its row",
 			edit:   func(ev *formats.CopyEvent) { ev.Source.ID, ev.Source.Class = 9, formats.Remote },
-			code:   errs.CodeConflict,
+			code:   errs.CodeNotDescribedYet,
 			queued: []string{"!9/hello"},
 		},
 	}
@@ -305,9 +306,10 @@ func (s closureStore) QueueDescribeAgain(_ context.Context, repoID int64, pkg st
 }
 
 // TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths: the closure of a remote's version puts each file the describe job read
-// at the pool path an upload of its bytes gets, refuses one it has not read yet and queues the job again outside a transaction, so that
-// "in a moment" holds also after a job that ended after its attempts (Q-NPM-132), keeps a local repository's paths and refuses its file
-// without a row without a promise, and refuses a rename and a version the repository does not hold. Milliseconds, no bytes.
+// at the pool path an upload of its bytes gets, refuses one it has not read yet with not_described_yet and queues the job again outside a
+// transaction, so that "in a moment" holds also after a job that ended after its attempts (Q-NPM-132, Q-NPM-133), keeps a local
+// repository's paths and refuses its file without a row with conflict, without a promise, and refuses a rename and a version the
+// repository does not hold. Milliseconds, no bytes.
 func TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths(t *testing.T) {
 	f := New()
 	ctx := t.Context()
@@ -326,8 +328,8 @@ func TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths(t *testing.T)
 	}
 	const later = "pool/main/libx/libxml2/libxml2-utils_2.9.14+dfsg-1.3_arm64.deb is not described in the source yet: the remote reads its " +
 		"control data from the cached file in the background. Copy the version again in a moment."
-	if e, ok := errs.As(got[1].Refusal); !ok || e.Code != errs.CodeConflict || e.Detail != later {
-		t.Errorf("a file the describe job has not read: refusal %v, want conflict %q", got[1].Refusal, later)
+	if e, ok := errs.As(got[1].Refusal); !ok || e.Kind != errs.Conflict || e.Code != errs.CodeNotDescribedYet || e.Detail != later {
+		t.Errorf("a file the describe job has not read: refusal %v, want 409 not_described_yet %q", got[1].Refusal, later)
 	}
 	if !slices.Equal(queued, []string{"3/libxml2-utils"}) {
 		t.Errorf("the refusal queued %q, want the package's description", queued)

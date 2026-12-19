@@ -2348,6 +2348,7 @@ const (
 	CopyCodeMavenFileExists           CopyCode = "maven_file_exists"
 	CopyCodeNameReserved              CopyCode = "name_reserved"
 	CopyCodeNotAdmitted               CopyCode = "not_admitted"
+	CopyCodeNotDescribedYet           CopyCode = "not_described_yet"
 	CopyCodeNotFound                  CopyCode = "not_found"
 	CopyCodeNotInAVersion             CopyCode = "not_in_a_version"
 	CopyCodeNpmInvalidName            CopyCode = "npm_invalid_name"
@@ -2441,6 +2442,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeNameReserved:
 		return true
 	case CopyCodeNotAdmitted:
+		return true
+	case CopyCodeNotDescribedYet:
 		return true
 	case CopyCodeNotFound:
 		return true
@@ -18293,7 +18296,9 @@ type ContentLocation struct {
 }
 
 // CopyCode Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
-// `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. The list is closed:
+// `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. `not_described_yet`
+// refuses a version a remote cached whose description in the background has not run; the refusal queued it, so the same copy passes
+// in a moment (formats/npm.md Q-NPM-133). The list is closed:
 // `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
 // sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
 type CopyCode string
@@ -18301,7 +18306,9 @@ type CopyCode string
 // CopyMessage The outcome of one item of a copy or a move that did not simply succeed.
 type CopyMessage struct {
 	// Code Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
-	// `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. The list is closed:
+	// `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. `not_described_yet`
+	// refuses a version a remote cached whose description in the background has not run; the refusal queued it, so the same copy passes
+	// in a moment (formats/npm.md Q-NPM-133). The list is closed:
 	// `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
 	// sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
 	Code  CopyCode         `json:"code"`

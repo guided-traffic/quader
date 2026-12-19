@@ -36012,7 +36012,9 @@ components:
       type: string
       description: |
         Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
-        `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. The list is closed:
+        `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. `not_described_yet`
+        refuses a version a remote cached whose description in the background has not run; the refusal queued it, so the same copy passes
+        in a moment (formats/npm.md Q-NPM-133). The list is closed:
         `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
         sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
       enum:
@@ -36035,6 +36037,7 @@ components:
             - copy_not_supported
             - invalid_name
             - invalid_version
+            - not_described_yet
             - ansible_invalid_version
             - ansible_version_exists
             - ansible_version_tombstoned

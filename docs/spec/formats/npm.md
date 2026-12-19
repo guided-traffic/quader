@@ -713,11 +713,12 @@ Priority: **MVP** · Covers: PKG-NPM-016
   | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
 
   The source is a local or a remote repository: a remote's version is copied with its row of R-NPM-050, its README's text included
-  (R-NPM-051); one whose row is not written yet is refused with `conflict`, "Copy it again in a moment"
-  ([Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball)), and the
+  (R-NPM-051); one whose row is not written yet is refused with `not_described_yet`
+  ([Q-NPM-133](#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own)), "Copy it again in a
+  moment" ([Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball)), and the
   refusal queues the version's description in a transaction of its own, so that this holds also after a job that failed
   ([Q-NPM-132](#q-npm-132--a-copy-refused-for-a-version-without-its-row-queues-its-description-again)). A local version without its
-  row is refused, "it is not copied".
+  row is refused with `conflict`, "it is not copied".
 
   `latest` moves to the copied version under the target's `npm.latestGuard`, as a publish's implicit move does
   ([Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)).
@@ -6260,6 +6261,26 @@ flowchart LR
 same way (debian.md R-DEB-037). A local version, and a PyPI or Ansible Galaxy source, whose row is written with the stored file, is
 refused "it is not copied", without a promise.
 **Applied in the spec:** R-NPM-008, R-NPM-050; debian.md R-DEB-037.
+
+### Q-NPM-133 · A copy refused until the remote has described the version answers a code of its own
+
+Status: **Decided by the development agent** on 2026-12-19 (package COPY-CODE) — it stands until the owner objects. Code:
+`CodeNotDescribedYet` of [codes.go](../../../internal/errs/codes.go), `undescribed` of [copy.go](../../../internal/formats/npm/copy.go)
+and of [deb/copy.go](../../../internal/formats/deb/copy.go), the schema `CopyCode` of [openapi.yaml](../../../api/openapi.yaml). Tests:
+`TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow`, `TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused`,
+`TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths` (unit).
+
+Context: Q-NPM-132's refusal carried `conflict`, so a plain user read the copy dialog's sentence for it, "It conflicts with what the source
+or the target holds", and the true one only under **Technical details**. Nothing conflicts: the copy waits for a job the refusal queued.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `not_described_yet`, kind `Conflict` (409), for both formats (chosen) | The dialog says it plainly and offers the copy again ([api-and-ui.md](../api-and-ui.md) Q-UI-2414); 409 is the API's answer to a state another job changes (`sync_running`, `reindex_running`, `idempotency_in_progress`); it stays a unit refusal, as `copied` of [items/copy.go](../../../internal/items/copy.go) reports only the refusing kinds per unit | A code without a format's prefix |
+| (b) The same code, kind `Unavailable` (503 with `Retry-After`) | The status of a pending check (`malware_check_pending`) | A 503 out of `OnItemsCopied` ends the whole copy, every other unit with it; the item's status reaches no caller, whose answer is 200 with per-item codes |
+| (c) `npm_not_described` and `deb_not_described` | The prefix of a format's own code | Two codes and two sentences for one case, a third for every format whose remote describes in the background |
+
+**Choice:** (a). A local source's version without its row keeps `conflict`: nothing writes its row later. **Applied in the spec:**
+R-NPM-008; debian.md R-DEB-037; [storage.md](../storage.md) R-STOR-019.
 
 ## What this does not cover
 

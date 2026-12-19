@@ -57,7 +57,8 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 
 // undescribed refuses a package file of pkg the source holds no row of. A remote's cached file gets its row from the job deb-remote-describe
 // (R-DEB-037); the refusal queues that job again in a transaction of its own, so that "in a moment" holds also after a job that ended
-// after its attempts (npm.md Q-NPM-132). A local file gets its row with its upload: one without it is not copied. err is the queue's.
+// after its attempts (npm.md Q-NPM-132), with npm's code of a copy that passes in a moment (npm.md Q-NPM-133). A local file gets its row
+// with its upload: one without it is not copied. err is the queue's.
 func undescribed(ctx context.Context, st Store, repo formats.RepoRef, pkg, path string) (refusal, err error) {
 	if repo.Class != formats.Remote {
 		return errs.E(errs.Conflict, errs.CodeConflict, path+" is not described in the source; it is not copied."), nil
@@ -65,8 +66,8 @@ func undescribed(ctx context.Context, st Store, repo formats.RepoRef, pkg, path 
 	if err := st.QueueDescribeAgain(ctx, repo.ID, pkg); err != nil {
 		return nil, err
 	}
-	return errs.E(errs.Conflict, errs.CodeConflict, path+" is not described in the source yet: the remote reads its control data from the "+
-		"cached file in the background. Copy the version again in a moment."), nil
+	return errs.E(errs.Conflict, errs.CodeNotDescribedYet, path+" is not described in the source yet: the remote reads its control data "+
+		"from the cached file in the background. Copy the version again in a moment."), nil
 }
 
 // copiedFile is a package file of a copied unit with the source's row and coordinates.

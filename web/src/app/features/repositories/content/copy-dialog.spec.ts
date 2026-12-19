@@ -223,6 +223,51 @@ describe('The copy and move dialog (R-UI-013)', () => {
     expect(text(v.button('copy-nothing'))).toBe('Nothing can be copied with these choices: the dry run refused all of it.');
   });
 
+  it('R-UI-013 a version the remote has not described yet is said plainly, leaves Copy on and offers Copy again, which sends the same copy', async () => {
+    const text1 = 'lib@1.0.0 is not described in the source yet: a copy stores what the remote reads of the cached tarball. Copy it again in a moment.';
+    let described = false;
+    const d = await open({ source: { kind: 'version', repositories: ['web/npmjs'], format: 'npm', name: 'lib', version: '1.0.0' } }, (f) => {
+      f.repos.repositories.push({ key: 'npmjs', project: 'web', class: 'remote', format: 'npm' });
+      f.session.allow = (c) => c.action === 'deploy';
+      f.copy.answer = (c) =>
+        described && !c.input.dryRun
+          ? { done: true, result: copyResult({ files: 1, versions: [{ package: 'lib', version: '1.0.0', targetPackage: 'lib', targetVersion: '1.0.0', outcome: 'done', files: 1 }] }) }
+          : {
+              done: true,
+              result: copyResult({
+                files: 0,
+                bytes: 0,
+                messages: [{ level: 'error', path: 'lib/-/lib-1.0.0.tgz', code: 'not_described_yet', text: text1 }],
+                versions: [{ package: 'lib', version: '1.0.0', targetPackage: 'lib', targetVersion: '1.0.0', outcome: 'refused', code: 'not_described_yet', text: text1, files: 1 }],
+              }),
+            };
+    });
+    await d.choose('#copy-target', 'web/npm-release');
+    await d.press('copy-dry-run');
+    expect([...d.root.querySelectorAll('[data-testid="copy-report"] li')].map(text)[0]).toMatch(
+      /^lib 1\.0\.0refusedQuader is still reading this version in the source; try again in a moment\.chevron_rightTechnical details.* not_described_yet$/,
+    );
+    // The dry run's refusal passes in a moment: Copy stays on, and nothing says the copy would only refuse again.
+    expect(d.root.querySelector('[data-testid="copy-nothing"]')).toBeNull();
+    expect(d.button('copy-run').disabled).toBe(false);
+    await d.press('copy-run');
+    expect(text(d.button('copy-report'))).toContain('What was done');
+    const actions = [...d.root.querySelectorAll<HTMLButtonElement>('.dialog-actions button')];
+    expect(actions.map(text)).toEqual(['Close', 'Copy again']);
+    expect(actions[0]!.classList).toContain('btn-tertiary');
+    expect(actions[1]!.classList).toContain('btn-confirm');
+    await expectAccessible(d.root);
+    // Copy again sends the same copy, the dry run off; once the remote has read the version it passes and the dialog closes.
+    described = true;
+    await d.press('copy-again');
+    expect(d.copy.calls.map((c) => [c.repository, c.input.target, c.input.dryRun])).toEqual([
+      ['web/npmjs', 'web/npm-release', true],
+      ['web/npmjs', 'web/npm-release', false],
+      ['web/npmjs', 'web/npm-release', false],
+    ]);
+    expect(d.closed).toEqual([{ changed: true, pending: false, reported: false, target: 'web/npm-release', targetPath: '' }]);
+  });
+
   it('R-UI-013 a path in a format with package names takes whole versions at their paths, and a run that refused one shows it and closes with Close', async () => {
     const d = await open(
       { source: { kind: 'path', repository: 'web/npm-local', format: 'npm', path: '@team-a/ui/-/ui-1.4.0.tgz' } },

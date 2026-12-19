@@ -2837,7 +2837,10 @@ Content-Type: application/json
 - `dryRun: true` runs the operation's transaction and rolls it back, so it reports exactly the per-item codes a real run would, the
   target format's included, and changes nothing.
 - Per-item codes: `exists`, `type_conflict`, `not_admitted`, `forbidden`, `shadows_remote_package`,
-  `shadow_check_unavailable`, `quota_exceeded`, `source_gone` (the source changed while the operation ran), the target format's own
+  `shadow_check_unavailable`, `quota_exceeded`, `source_gone` (the source changed while the operation ran), `not_described_yet` (a
+  remote's version its description has not read yet, which the same copy takes in a moment,
+  [formats/npm.md](formats/npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own)
+  Q-NPM-133), the target format's own
   codes (NuGet: `nuget_version_exists`, `nuget_version_deleted`) and, for a move, the source format's (`oci_referenced`,
   `ollama_referenced`); at level `info`, `not_in_a_version` for an item no copied version takes, `generated_item` for a file Quader
   builds from the repository's rows, which the target builds itself, and `kept_in_source` for an item a move copied and left.

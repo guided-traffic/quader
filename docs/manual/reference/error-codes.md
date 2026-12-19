@@ -266,7 +266,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>134 codes</summary>
+<summary>135 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -339,6 +339,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `mirror_paused` | **Mirror paused.** The mirror is paused (remote.mirror.paused); resume it with a PATCH of the repository before requesting a pass. |
 | `mirror_rate_limited` | **Mirror rate limited.** The upstream asked the mirror to wait and the wait is not over; the extension until names its end. Request the pass again after it. |
 | `mirror_repository_invalid` | **Mirror repository invalid.** mode repository names a repository that is not a generic local repository; every run fails until the configuration names one. |
+| `not_described_yet` | **Not described yet.** The version is copied out of a remote repository that has not yet read from the cached file what a copy stores of it (an npm package's manifest and README, a Debian package's control data); it reads it in the background. The refusal asked for that read, so the same copy passes in a moment: copy the version again. |
 | `not_retryable` | **Not retryable.** Only a failed or cancelled row of the download queue can be retried; this row is waiting, running or done. |
 | `nothing_to_release` | **Nothing to release.** The blob's verdict is pending or clean: a release is for infected, unscannable and failed content only. |
 | `npm_stale_rev` | **npm revision is stale.** Another write changed the package after the document was read; read it again with ?write=true. |

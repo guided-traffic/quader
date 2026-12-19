@@ -1663,8 +1663,9 @@ regularly carries is shown wherever it is present
   a package page that is open reads it again by itself (R-UI-213). A file whose job failed after its attempts is described by the task
   `describe`, which a starting worker queues while such a file exists, the scheduler runs daily and
   an operator runs at any time, with the bounds of [formats/npm.md](npm.md) R-NPM-050 and Q-NPM-92; it requests nothing of the upstream.
-  A copy of a version with a file without its row is refused with `conflict`, "Copy the version again in a moment", and queues the job
-  itself, in a transaction of its own ([npm.md Q-NPM-132](npm.md#q-npm-132--a-copy-refused-for-a-version-without-its-row-queues-its-description-again)).
+  A copy of a version with a file without its row is refused with `not_described_yet`, "Copy the version again in a moment"
+  ([npm.md Q-NPM-133](npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own)), and queues
+  the job itself, in a transaction of its own ([npm.md Q-NPM-132](npm.md#q-npm-132--a-copy-refused-for-a-version-without-its-row-queues-its-description-again)).
 - **The removal.** The removal of a cached file deletes its row in the removal's transaction (R-API-081), and a restore without remote
   caches erases the cached files through the same path (R-DEB-032).
 

@@ -74,8 +74,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 
 // undescribed refuses a version the source holds no row of. A remote's cached version gets its row from the description in the background
 // (R-NPM-050), whose read of the tarball the copy stores and does not repeat (Q-NPM-131). The refusal queues that description again in a
-// transaction of its own, so that "in a moment" holds also after a job that ended after its attempts (Q-NPM-132). A local version gets
-// its row with its publish: one without it is not copied.
+// transaction of its own, so that "in a moment" holds also after a job that ended after its attempts (Q-NPM-132), and says so with a code
+// of its own, which the copy dialog answers with the copy offered again (Q-NPM-133). A local version gets its row with its publish: one
+// without it is not copied.
 func undescribed(ctx context.Context, st Store, e formats.CopyEvent) error {
 	if e.Source.Class != formats.Remote {
 		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+"@"+e.Version+" is not described in the source; it is not copied.")
@@ -83,8 +84,8 @@ func undescribed(ctx context.Context, st Store, e formats.CopyEvent) error {
 	if err := st.QueueDescribeAgain(ctx, e.Source.ID, e.Package); err != nil {
 		return err
 	}
-	return errs.E(errs.Conflict, errs.CodeConflict, e.Package+"@"+e.Version+" is not described in the source yet: a copy stores what "+
-		"the remote reads of the cached tarball (its package.json and README) in the background. Copy it again in a moment.")
+	return errs.E(errs.Conflict, errs.CodeNotDescribedYet, e.Package+"@"+e.Version+" is not described in the source yet: a copy stores "+
+		"what the remote reads of the cached tarball (its package.json and README) in the background. Copy it again in a moment.")
 }
 
 // copiedVersion is a version the copier stores in the target.

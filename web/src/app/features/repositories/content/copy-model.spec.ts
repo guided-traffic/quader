@@ -1,4 +1,4 @@
-import { CopyReport, copyRefusals, refusalText, refusedAll } from './copy-model';
+import { CopyReport, copyRefusals, passesInAMoment, refusalText, refusedAll } from './copy-model';
 
 // The copy dialog's sentences of a refused item (storage.md R-STOR-019, Q-UI-2090): the record is typed over the API's list CopyCode
 // (generated from api/openapi.yaml), so a missing or an unknown code fails the build; here, that each code says something of its own.
@@ -46,6 +46,20 @@ describe('A report that takes nothing (R-UI-013)', () => {
     expect(refusedAll(report({ versions: [version('refused')] }), false)).toBe(true);
     // What the target holds already is no copy, so a copy of it and a refused version takes nothing.
     expect(refusedAll(report({ unchanged: 1, versions: [version('unchanged'), version('refused')], refused: [refused] }), false)).toBe(true);
+  });
+
+  it('R-UI-013 a version a remote has not described yet passes in a moment: said plainly, and never refused all of it', () => {
+    expect(refusalText('not_described_yet')).toBe('Quader is still reading this version in the source; try again in a moment.');
+    const waiting = { ...version('refused'), code: 'not_described_yet' as const };
+    const item = { level: 'error', path: 'lib/-/lib-1.0.0.tgz', code: 'not_described_yet', text: 'x' } as const;
+    expect(passesInAMoment(report({ versions: [waiting], refused: [item] }))).toBe(true);
+    expect(refusedAll(report({ versions: [waiting], refused: [item] }), false)).toBe(false);
+    // Beside a refusal that repeats it still passes in a moment, by file as by version.
+    expect(refusedAll(report({ refused: [refused, item] }), false)).toBe(false);
+    expect(refusedAll(report({ versions: [version('refused'), waiting] }), false)).toBe(false);
+    // A refusal that waits for an upstream is no such refusal: the copy would only refuse again.
+    expect(passesInAMoment(report({ versions: [{ ...version('refused'), code: 'pypi_page_stale' }] }))).toBe(false);
+    expect(passesInAMoment(report({ refused: [refused] }))).toBe(false);
   });
 
   it('R-UI-013 anything taken, or nothing refused, is not refused all of it', () => {
