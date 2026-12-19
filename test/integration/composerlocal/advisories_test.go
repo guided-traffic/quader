@@ -77,8 +77,10 @@ func TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData(t *testing.T) {
 	t.Run("a POST answers the names asked and withholds the claimed one", func(t *testing.T) {
 		c := e.at(t)
 		// Composer's form: http_build_query numbers the fields.
-		form := url.Values{"packages[0]": {"quader-test/composer-vuln"}, "packages[1]": {"acme/internal"}, "packages[2]": {"drupal/quader_test"},
-			"packages[3]": {"nobody/else"}}.Encode()
+		form := url.Values{
+			"packages[0]": {"quader-test/composer-vuln"}, "packages[1]": {"acme/internal"}, "packages[2]": {"drupal/quader_test"},
+			"packages[3]": {"nobody/else"},
+		}.Encode()
 		a := c.send(http.MethodPost, at+"api/security-advisories", "", basic, []byte(form), "Content-Type", "application/x-www-form-urlencoded")
 		status(t, a, http.StatusOK, "")
 		if a.Header.Get("Content-Type") != "application/json" || a.Header.Get("Cache-Control") != "private, max-age=600" {
