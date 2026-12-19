@@ -194,6 +194,9 @@ func TestR_OLL_018_ARemotesFetchedTagHasTheModelPage(t *testing.T) {
 	if !ok || d.Metadata["kind"] != "model" {
 		t.Fatalf("data = %v %v, want the model's page", ok, d.Metadata)
 	}
+	if d.ContentKey != "manifest "+m.Digest || d.Incomplete {
+		t.Errorf("content key %q, incomplete %v: want the manifest's digest of a tag that holds its blobs", d.ContentKey, d.Incomplete)
+	}
 	if got := asJSON(t, d.Metadata[memberModelFacts]); !strings.Contains(got, `"value":"llama"`) {
 		t.Errorf("modelFacts = %s, want the config's family", got)
 	}
@@ -212,6 +215,42 @@ func TestR_OLL_018_ARemotesFetchedTagHasTheModelPage(t *testing.T) {
 	}
 	if k := (viewAdapter{}).SortKey(tag); string(k) != "\x00"+tag+"\x00\x01" {
 		t.Errorf("SortKey(%q) = %x, want 0x00, the tag and 0x00 0x01 as 00245 writes it", tag, k)
+	}
+}
+
+// TestR_OLL_018_ATagWithoutTheBlobsItsPageReadsIsIncomplete: a remote's tag whose client fetched the manifest without its template, or
+// without its config, names the manifest's content and is incomplete, so the page takes the facts from another copy of the same
+// manifest (api-and-ui.md R-API-029, ADR-805); the model layer, which the page never reads, does not count. Milliseconds; bytes.
+func TestR_OLL_018_ATagWithoutTheBlobsItsPageReadsIsIncomplete(t *testing.T) {
+	cfg, layers := model("135m")
+	for _, c := range []struct {
+		name   string
+		stored []blob
+	}{
+		{"no template", []blob{cfg, layers[0]}},
+		{"no config", []blob{layers[0], layers[1]}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: newTwin(), Resolver: proceedResolver{}})
+			tw := bind(h)
+			const name, tag, id = "library/smollm2", "135m", -7
+			body := manifestOf(cfg, layers)
+			putBlobs(h, name, c.stored...)
+			m, err := Parse(body, TypeModel)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tw.listTag(id, name, tag, body)
+			ref := h.Ref()
+			v := formats.ViewVersion{ID: id, Repo: formats.RepoRef{Name: ref.Name, Class: formats.Remote, Format: ref.Format}, Package: name, Version: tag}
+			got, err := viewAdapter{}.Describe(t.Context(), h, []formats.ViewVersion{v}, formats.ViewDetails|formats.ViewFacts, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d := got[v.ID]; d.ContentKey != "manifest "+m.Digest || !d.Incomplete {
+				t.Errorf("content key %q, incomplete %v: want the manifest's digest of an incomplete copy", d.ContentKey, d.Incomplete)
+			}
+		})
 	}
 }
 

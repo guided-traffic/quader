@@ -131,19 +131,21 @@ func TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent(t *testing.T) 
 		4: {ContentKey: key, HasReadme: true, Readme: " \n"},
 		6: {ContentKey: key, HasReadme: true, Readme: "# card"},
 	}
-	if i, ok := firstWithReadme(rows, got, key, true); !ok || rows[i].VersionID != 6 {
+	// The described copy holds a README the reader may not read.
+	described := Data{ContentKey: key, HasReadme: true}
+	if i, ok := firstLender(rows, got, described, true); !ok || rows[i].VersionID != 6 {
 		t.Errorf("the README's text: row %d %v, want 6", rows[i].VersionID, ok)
 	}
-	if i, ok := firstWithReadme(rows, got, key, false); !ok || rows[i].VersionID != 4 {
+	if i, ok := firstLender(rows, got, described, false); !ok || rows[i].VersionID != 4 {
 		t.Errorf("the details: row %d %v, want 4", rows[i].VersionID, ok)
 	}
-	if _, ok := firstWithReadme(rows, got, "", false); ok {
+	if _, ok := firstLender(rows, got, Data{HasReadme: true}, false); ok {
 		t.Error("a copy that names no content gave its README")
 	}
 
-	described := map[string]any{"refs": []string{"main"}, "task": "kept"}
-	d := VersionDetail{Licenses: []string{}, Keywords: []string{"own"}, Metadata: described}
-	fillFromCopy(&d, Data{Licenses: []string{"mit"}, Keywords: []string{"copy"}},
+	md := map[string]any{"refs": []string{"main"}, "task": "kept"}
+	d := VersionDetail{Licenses: []string{}, Keywords: []string{"own"}, Metadata: md}
+	fillFromCopy(&d, false, Data{HasReadme: true, Licenses: []string{"mit"}, Keywords: []string{"copy"}},
 		map[string]any{"refs": []string{"copy"}, "task": "text-generation", "baseModels": []string{"t/base"}})
 	if !d.HasReadme || !slices.Equal(d.Licenses, []string{"mit"}) || !slices.Equal(d.Keywords, []string{"own"}) {
 		t.Errorf("filled: readme %v licences %v keywords %v", d.HasReadme, d.Licenses, d.Keywords)
@@ -151,7 +153,65 @@ func TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent(t *testing.T) 
 	if want := map[string]any{"refs": []string{"main"}, "task": "kept", "baseModels": []string{"t/base"}}; !reflect.DeepEqual(d.Metadata, want) {
 		t.Errorf("metadata %v, want %v", d.Metadata, want)
 	}
-	if _, ok := described["baseModels"]; ok {
+	if _, ok := md["baseModels"]; ok {
 		t.Error("the described copy's metadata was changed in place")
+	}
+}
+
+// TestR_API_029_AnIncompleteCopyIsDescribedByACompleteCopyOfTheSameContent: a page looks for another copy only where the format names the
+// described copy's content and the copy is incomplete or holds a README the reader may not read; a complete copy without a README looks
+// for none, and the README answer looks where the reader may not read the wiki or the copy has or may lack a README (ADR-805). An
+// incomplete copy takes the oldest complete copy of the same content, with or without a README, never an incomplete one; that copy fills
+// what the details lack, and the members it read from its files' content replace the incomplete copy's, unless the described copy's
+// content is held; a hold of the lender's content is not taken over. Unit tier, microseconds; no data.
+func TestR_API_029_AnIncompleteCopyIsDescribedByACompleteCopyOfTheSameContent(t *testing.T) {
+	const key = "cksum ab12"
+	for _, c := range []struct {
+		described  Data
+		wiki       bool
+		page, text bool
+	}{
+		{Data{ContentKey: key, Incomplete: true}, true, true, true},
+		{Data{ContentKey: key, HasReadme: true}, false, true, true},
+		{Data{ContentKey: key, HasReadme: true}, true, false, true}, // a README text that is blank: another copy's
+		{Data{ContentKey: key}, true, false, false},
+		{Data{ContentKey: key}, false, false, true}, // the format reads the README flag with its text
+		{Data{Incomplete: true, HasReadme: true}, false, false, false},
+	} {
+		if got := lacks(c.described, c.wiki); got != c.page {
+			t.Errorf("lacks(%+v, wiki %v) = %v, want %v", c.described, c.wiki, got, c.page)
+		}
+		if got := lacksReadme(c.described, c.wiki); got != c.text {
+			t.Errorf("lacksReadme(%+v, wiki %v) = %v, want %v", c.described, c.wiki, got, c.text)
+		}
+	}
+
+	rows := []q.PackageViewVersionsRow{{VersionID: 2}, {VersionID: 3}, {VersionID: 4}}
+	got := map[int64]Data{
+		2: {ContentKey: key, Incomplete: true},
+		3: {ContentKey: key, Licenses: []string{"MIT"}},
+		4: {ContentKey: key, HasReadme: true, Readme: "# crate"},
+	}
+	if i, ok := firstLender(rows, got, Data{ContentKey: key, Incomplete: true}, false); !ok || rows[i].VersionID != 3 {
+		t.Errorf("an incomplete copy's details: row %d %v, want the complete 3", rows[i].VersionID, ok)
+	}
+	if i, ok := firstLender(rows, got, Data{ContentKey: key, Incomplete: true}, true); !ok || rows[i].VersionID != 4 {
+		t.Errorf("an incomplete copy's README: row %d %v, want 4", rows[i].VersionID, ok)
+	}
+
+	texts := []string{"license"}
+	d := VersionDetail{Licenses: []string{}, Keywords: []string{}, Metadata: map[string]any{"kind": "model", "texts": texts}}
+	lender := Data{ContentMetadata: []string{"texts", "modelFacts"}}
+	fillFromCopy(&d, true, lender, map[string]any{
+		"kind": "list", "texts": []string{"template", "license"}, "modelFacts": 1, MemberContentHeld: map[string]any{"code": "x"},
+	})
+	want := map[string]any{"kind": "model", "texts": []string{"template", "license"}, "modelFacts": 1}
+	if d.HasReadme || !reflect.DeepEqual(d.Metadata, want) {
+		t.Errorf("an incomplete copy filled: readme %v metadata %v, want %v", d.HasReadme, d.Metadata, want)
+	}
+	held := VersionDetail{Metadata: map[string]any{"kind": "model", MemberContentHeld: map[string]any{"code": "quarantined"}}}
+	fillFromCopy(&held, true, lender, map[string]any{"texts": texts, "layers": 2})
+	if _, ok := held.Metadata["texts"]; ok || held.Metadata["layers"] != 2 {
+		t.Errorf("a held copy filled with content: %v", held.Metadata)
 	}
 }

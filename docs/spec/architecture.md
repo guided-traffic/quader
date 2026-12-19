@@ -3243,7 +3243,8 @@ type (
 		ReadmeHTML  bool // Readme is an upstream's HTML, which the host sanitizes and does not render (an Ansible role's README, R-ANS-039, ADR-285)
 		ReadmeText  bool // Readme is text in a markup Quader does not render, shown escaped as written (a PyPI description of reStructuredText, formats/pypi.md R-PYPI-021)
 		ReadmeBase  string // the canonical path the README's relative images resolve against, among the version's stored files the reader may read (a model card's commit, formats/huggingface.md R-HF-018, Q-ARCH-1261)
-		ContentKey  string // the content of this copy of the version: copies with equal keys hold the same files, so the core reads the README of another where the described copy has none (a Hugging Face commit, api-and-ui.md Q-UI-2411, ADR-803)
+		ContentKey  string // the content of this copy of the version, a digest of its bytes: copies with equal keys hold the same files (a Hugging Face commit, a crate's cksum, an npm tarball's or an Ollama manifest's SHA-256; api-and-ui.md R-API-029, Q-UI-2411, ADR-803)
+		Incomplete  bool   // the copy lacks what its kind of copy shows, so the core takes it from the oldest complete copy of the same ContentKey (a remote's crate, an npm version without its row, an Ollama tag without its blobs; api-and-ui.md Q-UI-2413, ADR-805)
 	}
 	ViewFields uint8
 )

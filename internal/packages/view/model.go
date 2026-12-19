@@ -162,6 +162,9 @@ type Data struct {
 	ReadmeBase string
 	// ContentKey names the content of the copy: copies with equal keys hold the same files (formats.ViewData.ContentKey); "" for none.
 	ContentKey string
+	// Incomplete: the copy lacks what its kind of copy shows, which another copy of the same ContentKey may hold
+	// (formats.ViewData.Incomplete).
+	Incomplete bool
 }
 
 // Deprecation is a version's or a package's deprecation (R-API-085, formats.Deprecation): Package says that the whole package is

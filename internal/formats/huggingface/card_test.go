@@ -149,7 +149,8 @@ func TestR_HF_018_TheCardOfACommitIsBounded(t *testing.T) {
 
 // TestR_HF_018_AStoredCommitsReadmeIsItsCard: a commit that holds its card has a README, its body without the front matter, and with the
 // version's own page the licence, the base model and the task; a commit without one has none; a card that is all front matter has no
-// README and its facts; every commit names its content, with or without a card. Unit tier, milliseconds; the recorded card of 4.9 KB.
+// README and its facts; every commit names its content, with or without a card, and a remote's commit without its stored card is
+// incomplete. Unit tier, milliseconds; the recorded card of 4.9 KB.
 func TestR_HF_018_AStoredCommitsReadmeIsItsCard(t *testing.T) {
 	card := recordedCard(t, "qwen2.5-0.5b-instruct.md")
 	st := &memStore{docs: screenDocs(t), files: map[string][]byte{
@@ -176,12 +177,13 @@ func TestR_HF_018_AStoredCommitsReadmeIsItsCard(t *testing.T) {
 	if d := got[2]; d.HasReadme || d.Readme != "" {
 		t.Errorf("a commit without a card has a README: %+v", d)
 	}
-	// Every copy of a commit names its content, the commit, so the page reads the card of another repository's copy (Q-UI-2411).
-	if d := got[2]; d.ContentKey != "commit "+screenRelease {
-		t.Errorf("a commit's content key %q", d.ContentKey)
+	// Every copy of a commit names its content, the commit, so the page reads the card of another repository's copy (Q-UI-2411); a
+	// remote's copy that did not store the card is incomplete (ADR-805), one that stored it is not, even a card all front matter.
+	if d := got[2]; d.ContentKey != "commit "+screenRelease || !d.Incomplete {
+		t.Errorf("a commit without its card: content key %q, incomplete %v", d.ContentKey, d.Incomplete)
 	}
-	if d := got[3]; d.HasReadme || d.Readme != "" {
-		t.Errorf("a card that is all front matter has a README: %+v", d)
+	if d := got[3]; d.HasReadme || d.Readme != "" || d.Incomplete || got[1].Incomplete {
+		t.Errorf("a card that is all front matter has a README, or a stored card is incomplete: %+v", d)
 	}
 
 	facts, err := a.Describe(ctx, portsOf{st}, vs, formats.ViewSummary|formats.ViewDetails|formats.ViewFacts, nil)

@@ -220,3 +220,13 @@ name. Live since FC-12 built `create_repo`. In Quader the first segment of `{org
 `deploy` on the repository can create `google/{name}`, and the model's page shows the name as created. Only the repository's members
 decide who writes; no rule ties a first segment to a principal. What makes it real: a repository with many writers whose readers choose
 a model by its organisation's name.
+
+### H-4372 · A remote's commit hash is the upstream's word
+
+Component: the content key of a version page (api-and-ui.md [Q-UI-2411](../spec/api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content),
+ADR-803). Subject: a reader of a model or dataset that a remote and another repository hold under one commit hash. Live since CARD-COPY. A
+remote stores a commit under the hash its upstream names and cannot check it against the files, so an upstream that names another
+repository's commit makes the page of its copy, the oldest and without a stored card, show that repository's card, licence and task. The
+card comes only from a repository whose wiki the reader may read, so nothing is shown the reader could not read; what is wrong is which
+files the card describes. Cargo, npm and Ollama name content by a digest Quader computes or checks (Q-UI-2413). What makes it real: an
+upstream other than the Hub that a person configured, which answers a commit hash it does not hold.

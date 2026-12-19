@@ -712,7 +712,10 @@ port's `StoredFile`; the version's size, the model's and not the tag file's, by 
 `cloud` of [view_model.go](../../../internal/formats/ollama/view_model.go), `storedCloud` of [view.go](../../../internal/formats/ollama/view.go),
 `cloudNote` of [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts); unit
 `TestR_OLL_018_ACloudModelsPageNamesWhereItRunsAndNoSize` (milliseconds, the recorded manifest and config), web unit "R-OLL-018 a cloud
-model says where it runs …" of `package-version.spec.ts`; render `package-version-ollama-cloud`.
+model says where it runs …" of `package-version.spec.ts`; render `package-version-ollama-cloud`. A tag stored without the config or a
+text layer its page reads (a client that fetched the manifest alone) is incomplete, and its page takes the facts, the texts and the params
+from the oldest copy of the same manifest digest that holds them (CARD-FOLLOW, [api-and-ui.md Q-UI-2413](../api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content));
+unit `TestR_OLL_018_ATagWithoutTheBlobsItsPageReadsIsIncomplete`.
 
 A model is named by its name and a version by its tag; a digest is a detail with a copy action ([api-and-ui.md](../api-and-ui.md)
 R-UI-283).

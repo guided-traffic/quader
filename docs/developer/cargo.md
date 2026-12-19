@@ -160,7 +160,8 @@ the virtual's URL, so a dependency that names the virtual's index loses its `reg
 
 A publish, a fill and a copy write the version's dependencies in the commit that inserts its package version (`PutVersionFacts`); the
 view reads a version's row by its package version id. A remote's crate is described by its line alone: no `FillInspector` reads its
-`.crate` (Q-CARGO-61, H-4135). On an endpoint with exposure rules the index file, the `.crate` and the search are filtered by the version
+`.crate` (Q-CARGO-61, H-4135); the view names its content by the line's `cksum` and marks it incomplete, so its page takes the README and
+the license of a local copy of the same `.crate` (api-and-ui.md Q-UI-2413). On an endpoint with exposure rules the index file, the `.crate` and the search are filtered by the version
 as published (Q-CARGO-60); a remote's search there answers from its rows.
 
 ## The setup, the guide and the screens

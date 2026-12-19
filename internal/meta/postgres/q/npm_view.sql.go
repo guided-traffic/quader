@@ -50,25 +50,26 @@ func (q *Queries) NPMViewDeprecated(ctx context.Context, arg NPMViewDeprecatedPa
 }
 
 const nPMViewDetails = `-- name: NPMViewDetails :many
-SELECT nv.version_id,
-       nv.manifest::text AS manifest,
+SELECT pv.id AS version_id,
+       (nv.version_id IS NOT NULL)::boolean AS described,
+       COALESCE(nv.manifest, '{}'::jsonb)::text AS manifest,
        COALESCE(nv.deprecated, '')::text AS deprecated,
        (COALESCE(nv.readme, '') <> ''
         OR (r.class = 'remote' AND COALESCE(nv.readme_filename, '') <> ''))::boolean AS has_readme,
        CASE WHEN $1::boolean THEN COALESCE(nv.readme, '') ELSE '' END::text AS readme,
        COALESCE(nv.readme_filename, '')::text AS readme_filename,
-       nv.file_count,
-       nv.unpacked_size,
-       nv.has_install_script,
+       COALESCE(nv.file_count, 0)::int AS file_count,
+       COALESCE(nv.unpacked_size, 0)::bigint AS unpacked_size,
+       COALESCE(nv.has_install_script, false)::boolean AS has_install_script,
        COALESCE(np.dist_tags, '{}'::jsonb)::text AS dist_tags,
        COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256,
        COALESCE(i.size, 0)::bigint AS size,
        COALESCE(d.sha256, ''::bytea)::bytea AS doc_sha256,
        COALESCE(d.size, 0)::bigint AS doc_size
-  FROM npm_versions nv
-  JOIN package_versions pv ON pv.id = nv.version_id
+  FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   JOIN repositories r ON r.id = p.repo_id
+  LEFT JOIN npm_versions nv ON nv.version_id = pv.id
   LEFT JOIN npm_packages np ON np.package_id = pv.package_id
   LEFT JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
   -- A remote's version: the blob of the stored package document, whose dist-tags the screens read (R-NPM-050).
@@ -76,7 +77,7 @@ SELECT nv.version_id,
                        FROM remote_cache_entries e JOIN blobs b ON b.sha256 = e.blob_sha256
                       WHERE r.class = 'remote' AND e.repo_id = p.repo_id AND e.path = p.name COLLATE "C"
                         AND e.variant = 'full' AND e.kind = 'metadata') d ON true
- WHERE nv.version_id = ANY($2::bigint[])
+ WHERE pv.id = ANY($2::bigint[])
 `
 
 type NPMViewDetailsParams struct {
@@ -86,6 +87,7 @@ type NPMViewDetailsParams struct {
 
 type NPMViewDetailsRow struct {
 	VersionID        int64
+	Described        bool
 	Manifest         string
 	Deprecated       string
 	HasReadme        bool
@@ -105,7 +107,10 @@ type NPMViewDetailsRow struct {
 // the tarball (its file count, unpacked size and install script, R-NPM-007) and the
 // dist-tags of the package row of each given version, with the blob of its tarball. A published
 // version has a README when its text is stored; a version a remote cached when the
-// read of its tarball named one, whose text is read from the tarball (R-NPM-051).
+// read of its tarball named one, whose text is read from the tarball (R-NPM-051). A
+// version without its row (a remote's whose describe job has not run or failed,
+// R-NPM-050) answers described false and the blob of its tarball alone, whose digest
+// names its content (api-and-ui.md Q-UI-2411, ADR-805).
 func (q *Queries) NPMViewDetails(ctx context.Context, arg NPMViewDetailsParams) ([]NPMViewDetailsRow, error) {
 	rows, err := q.db.Query(ctx, nPMViewDetails, arg.WithReadme, arg.Ids)
 	if err != nil {
@@ -117,6 +122,7 @@ func (q *Queries) NPMViewDetails(ctx context.Context, arg NPMViewDetailsParams) 
 		var i NPMViewDetailsRow
 		if err := rows.Scan(
 			&i.VersionID,
+			&i.Described,
 			&i.Manifest,
 			&i.Deprecated,
 			&i.HasReadme,

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -303,5 +304,31 @@ func keyOrdersAsCompare(t *testing.T, compare func(a, b string) int, key func(st
 				t.Errorf("Compare(%q, %q) = %d, the keys %x and %x order %d", x, y, c, kx, ky, k)
 			}
 		}
+	}
+}
+
+// TestR_NPM_050_AVersionWithoutItsRowNamesItsTarballsContent: the details name a version's content by its stored tarball's SHA-256, never
+// by its name and version; a remote's version whose row is not written (its describe job has not run or failed) has nothing but that
+// key and is incomplete, so the page takes the README and the manifest's facts from a copy of the identical tarball (api-and-ui.md
+// R-API-029, ADR-805); a version without a stored tarball names no content. Unit tier, microseconds; no data.
+func TestR_NPM_050_AVersionWithoutItsRowNamesItsTarballsContent(t *testing.T) {
+	sum := bytes.Repeat([]byte{0xab}, 32)
+	key := "sha256 " + strings.Repeat("ab", 32)
+	described := detail(`{"license":"MIT"}`, "", nil)
+	described.TarballSHA256 = sum
+	port := &fakeViewPort{details: []rows.ViewDetail{described, {VersionID: 8, Undescribed: true, TarballSHA256: sum}, {VersionID: 9, Manifest: []byte(`{}`)}}}
+	vs := []formats.ViewVersion{{ID: 7}, {ID: 8}, {ID: 9}}
+	got, err := viewAdapter{}.Describe(context.Background(), fakePorts{port}, vs, formats.ViewDetails, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := got[7]; d.ContentKey != key || d.Incomplete || !slices.Equal(d.Licenses, []string{"MIT"}) {
+		t.Errorf("a described version: %+v", d)
+	}
+	if d := got[8]; d.ContentKey != key || !d.Incomplete || d.HasReadme || d.Metadata != nil {
+		t.Errorf("a version without its row: %+v", d)
+	}
+	if d := got[9]; d.ContentKey != "" {
+		t.Errorf("a version without a stored tarball names content %q", d.ContentKey)
 	}
 }

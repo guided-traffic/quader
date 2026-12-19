@@ -868,7 +868,10 @@ metadata, the README with its file's name, the search by description and keyword
 CARGO-9: the screens, [cargo-facts.ts](../../../web/src/app/views/packages/cargo-facts.ts) read by the version's page, the publish line
 of the repository's page (Q-UI-2351), the source RustSec of R-VULN-003 (Q-CARGO-63); web unit `cargo-facts.spec.ts`; the renders
 `new-cargo-*`, `setup-cargo-*`, `package-version-cargo*`, `package-cargo-versions` and `repository-cargo-local` of
-[cargo.ts](../../../web/e2e/renders/cargo.ts)). A remote's crate is described by its line (Q-CARGO-61).
+[cargo.ts](../../../web/e2e/renders/cargo.ts)). A remote's crate is described by its line (Q-CARGO-61). CARD-FOLLOW: a crate names its
+content by the line's `cksum` and a remote's copy is incomplete, so its page takes the README, the license and the keywords of the oldest
+local copy of the same `.crate` the reader may read ([api-and-ui.md Q-UI-2413](../api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content));
+unit `TestR_CARGO_023_AVersionIsDescribedByItsPublishItsLineAndItsReadme`.
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -2127,8 +2130,10 @@ metadata as not canonical, so `versions.include: ["0.1.0+zstd.1.5.6"]` is refuse
 ### H-4135 · A remote's crate shows no description, license or README
 
 Component: the view of a remote repository (R-CARGO-023, Q-CARGO-61). Subject: every crate a remote stores. Live since CARGO-7. The line
-carries none of them, so the version's page shows the dependencies, the features and the checksum without a description, a license or a
-README, and the package search finds such a crate by its name alone. What makes it real: a plain user who browses a crates.io remote.
+carries none of them. Since CARD-FOLLOW the version's page takes the README, the license and the keywords from a local copy of the same
+`.crate` the reader may read (api-and-ui.md Q-UI-2413); a crate no such copy holds, the common case of a crates.io remote, still shows
+none, another remote's copy gives nothing, and the package's description, its lists and the search by description read the remote's own
+copy, so they stay without one. What makes it real: a plain user who browses a crates.io remote.
 
 ### H-4140 · Two repositories of one key in two projects get one registry name
 

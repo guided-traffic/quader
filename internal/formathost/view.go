@@ -249,7 +249,7 @@ func (b viewBridge) Describe(ctx context.Context, vs []view.Version, want view.F
 			Licenses: d.Licenses, HasReadme: d.HasReadme,
 			Metadata: d.Metadata, WikiMetadata: d.WikiMetadata, ContentMetadata: d.ContentMetadata, ContentPaths: d.ContentPaths,
 			Readme: d.Readme, ReadmeFile: d.ReadmeFile, ReadmeHTML: d.ReadmeHTML, ReadmeText: d.ReadmeText, ReadmeBase: d.ReadmeBase,
-			ContentKey: d.ContentKey,
+			ContentKey: d.ContentKey, Incomplete: d.Incomplete,
 		}
 	}
 	return out, nil

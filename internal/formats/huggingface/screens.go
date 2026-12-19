@@ -111,7 +111,9 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 		}
 		d := formats.ViewData{Metadata: md, ContentKey: contentKey(v)}
 		if want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme) {
-			addCard(ctx, st, &d, v, want)
+			// A remote stores the files its clients fetched: a commit whose card it did not store may lack the card another copy holds
+			// (ADR-805). A local commit holds every file of the commit, so it is never incomplete.
+			d.Incomplete = !addCard(ctx, st, &d, v, want)
 		}
 		out[v.ID] = d
 	}
@@ -163,11 +165,12 @@ func contentKey(v formats.ViewVersion) string { return "commit " + v.Version }
 
 // addCard adds what a stored commit's model card gives (R-HF-018, R-HF-019): whether there is a card to show, with ViewReadme its body
 // without the front matter, and with ViewFacts the licence, the base models (baseModels) and the task of its front matter. A commit
-// without a card, or whose card is all front matter, has no README; its front matter's facts stand all the same.
-func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewVersion, want formats.ViewFields) {
+// without a card, or whose card is all front matter, has no README; its front matter's facts stand all the same. stored says that the
+// copy holds a card.
+func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewVersion, want formats.ViewFields) (stored bool) {
 	text, ok := storedCard(ctx, st, int64(v.ID), v.Package, v.Version)
 	if !ok {
-		return
+		return false
 	}
 	front, _, _ := splitCard(text)
 	if body := cardText(text); strings.TrimSpace(body) != "" {
@@ -177,7 +180,7 @@ func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewV
 		}
 	}
 	if !want.Has(formats.ViewFacts) {
-		return
+		return true
 	}
 	f := readCardFacts(front)
 	d.Licenses = f.Licenses
@@ -187,6 +190,7 @@ func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewV
 	if f.Task != "" {
 		d.Metadata["task"] = f.Task
 	}
+	return true
 }
 
 // modelRefs reads the branches and tags of a model from the stored refs and model infos of the remote that holds the version, each name

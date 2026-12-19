@@ -15672,6 +15672,33 @@ that holds the card alone.
 **Spec:** [spec/api-and-ui.md](spec/api-and-ui.md) R-API-029, Q-UI-2411; [spec/formats/huggingface.md](spec/formats/huggingface.md)
 R-HF-018, R-HF-044.
 
+### ADR-805 · A copy says that it is incomplete
+
+**Status:** Decided by the development agent on 2026-12-19, building package CARD-FOLLOW
+([Q-UI-2413](spec/api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content)); it stands until the
+owner objects. An addition: `ContractVersion` stays 28. It widens [ADR-803](#adr-803--a-versions-view-names-the-content-of-its-copy).
+
+**Context.** ADR-803 read the README of another copy of the same content where the described copy had none. A remote's crate lacks its
+README and licence, an npm version a remote cached lacks everything until its row is written, an Ollama tag stored without its blobs
+lacks its facts, and an Ollama model never has a README: "no README" is not the trigger that fits them.
+
+**Decision.** `formats.ViewData` gains `Incomplete`, read with `ViewDetails`: the copy lacks what its kind of copy shows. `Service.Version`
+looks for another copy where the format names the described copy's content and the copy is incomplete or holds a README the reader may
+not read; it takes the oldest complete copy of the same key whose wiki the reader may read (`firstLender`) and fills what the details
+lack, the members read from the files' content replaced where the described copy is incomplete (`fillFromCopy`). Cargo names a crate by
+its `cksum`, npm a version by its tarball's SHA-256, Ollama a tag by its manifest's digest; a Hugging Face remote's commit without its card
+is incomplete, a local commit never.
+
+**Consequences.** One more `Describe` of the version's other rows only where the described copy lacks something. An npm version without
+its row is described (its key alone) where it was absent from `Describe`'s answer before: `NPMViewDetails` joins `npm_versions` from the
+version. `internal/formats/testdata/contract.txt` records the field.
+
+**Alternatives considered.** The core comparing metadata members: a format without READMEs would describe every other copy on every page.
+Each format borrowing itself: it does not know which repositories the reader may read.
+
+**Spec:** [spec/api-and-ui.md](spec/api-and-ui.md) R-API-029, Q-UI-2413; [spec/formats/cargo.md](spec/formats/cargo.md) R-CARGO-023,
+H-4135; [spec/formats/npm.md](spec/formats/npm.md) R-NPM-050; [spec/formats/ollama.md](spec/formats/ollama.md) R-OLL-018.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -21583,10 +21610,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1177 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1178 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1177 questions</summary>
+<summary>Q-UI: 1178 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22767,6 +22794,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2409](spec/api-and-ui.md#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry) | A refusal of the request as it was asked offers no Retry | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | (a) The notice offers no Retry for 400, 405, 406, 413, 414, 415 and 422, on every screen | — |
 | [Q-UI-2410](spec/api-and-ui.md#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence) | What the explanation read, and a refused read's own sentence | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) The explanation's stored path as a line under the path asked, only where it is another document; a sentence of the screen's own where the code's says nothing of what the person can change, and a read's sentence for `malformed_request` | — |
 | [Q-UI-2411](spec/api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content) | A version page reads the README from another copy of the same content | Decided by the development agent on 2026-12-19 | (a) The view reads the README, and what the format reads from it, from the oldest other copy that names the same content (`ViewData.ContentKey`) and whose wiki the reader may read, where the described copy has none; the rest of the page stays the described copy's | [ADR-803](#adr-803--a-versions-view-names-the-content-of-its-copy) |
+| [Q-UI-2413](spec/api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content) | An incomplete copy is described by a complete copy of the same content | Decided by the development agent on 2026-12-19 | (a) The format says that a copy is incomplete (`ViewData.Incomplete`); the page looks for another copy of the same content where the described copy is incomplete or holds a README the reader may not read, and takes the oldest complete one | [ADR-805](#adr-805--a-copy-says-that-it-is-incomplete) |
 
 </details>
 

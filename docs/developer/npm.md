@@ -298,7 +298,9 @@ fails). A version whose job failed after its attempts is queued again by the tas
 ([internal/packages/remotedescribe](../../internal/packages/remotedescribe/remotedescribe.go), Q-NPM-92): `QueueUndescribed` selects a
 batch of packages with a version without its row (`NPMUndescribedPackages`) and queues their jobs at priority 200; `HasUndescribed` is the
 start-up check. The dist-tags of a remote's version are read from the stored document by `storedTags` in
-[formatdata/npm/view.go](../../internal/formatdata/npm/view.go), up to the member `versions`.
+[formatdata/npm/view.go](../../internal/formatdata/npm/view.go), up to the member `versions`. Until its row is written, `NPMViewDetails` answers
+the version `described` false with its tarball's blob, and the view describes it by that digest alone as incomplete, so the page shows a copy of the
+identical tarball (`describeDetail`, api-and-ui.md Q-UI-2413).
 
 | Question | Answer |
 |---|---|

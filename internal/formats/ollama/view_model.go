@@ -137,7 +137,8 @@ func describeTag(ctx context.Context, st Store, v formats.ViewVersion) (formats.
 		return formats.ViewData{}, false, nil
 	}
 	md := map[string]any{"manifest": viewManifest{Digest: m.Digest, MediaType: m.MediaType, Size: m.Size}}
-	d := formats.ViewData{Metadata: md}
+	// The manifest's digest names the tag's content: every copy of it names the same config and layers (ADR-805).
+	d := formats.ViewData{Metadata: md, ContentKey: "manifest " + m.Digest}
 	if m.IsList() {
 		md["kind"] = "list"
 		children := make([]viewChild, 0, len(m.Children))
@@ -169,7 +170,8 @@ func parseStored(body []byte) *Manifest {
 }
 
 // describeContent adds the facts of the config and the text layers, each read as far as its bound, and names their paths as the
-// content the core drops for a caller who may not read them.
+// content the core drops for a caller who may not read them. A copy that does not store one of those blobs (a remote whose client fetched
+// the manifest alone) is incomplete: another copy of the same manifest may give its facts (ADR-805).
 func describeContent(ctx context.Context, st Store, v formats.ViewVersion, m *Manifest, d *formats.ViewData) error {
 	var paths []string
 	if m.Config.Size <= maxConfigBytes {
@@ -178,6 +180,7 @@ func describeContent(ctx context.Context, st Store, v formats.ViewVersion, m *Ma
 		if err != nil {
 			return err
 		}
+		d.Incomplete = !found
 		if facts := factsOf(body); found && len(facts) > 0 {
 			d.Metadata[memberModelFacts] = facts
 			paths = append(paths, path)
@@ -189,10 +192,11 @@ func describeContent(ctx context.Context, st Store, v formats.ViewVersion, m *Ma
 			}
 		}
 	}
-	texts, params, read, err := textsOf(ctx, st, v, m)
+	texts, params, read, missing, err := textsOf(ctx, st, v, m)
 	if err != nil {
 		return err
 	}
+	d.Incomplete = d.Incomplete || missing
 	if len(texts) > 0 {
 		d.Metadata[memberTexts] = texts
 	}
@@ -206,8 +210,11 @@ func describeContent(ctx context.Context, st Store, v formats.ViewVersion, m *Ma
 	return nil
 }
 
-// textsOf reads the template, the system prompt, the licences and the params, each layer once, in the order of the page's sections.
-func textsOf(ctx context.Context, st Store, v formats.ViewVersion, m *Manifest) (texts []viewText, params []viewParam, paths []string, err error) {
+// textsOf reads the template, the system prompt, the licences and the params, each layer once, in the order of the page's sections;
+// missing says that one of those layers is not stored.
+func textsOf(ctx context.Context, st Store, v formats.ViewVersion, m *Manifest) (texts []viewText, params []viewParam, paths []string,
+	missing bool, err error,
+) {
 	seen := map[string]bool{}
 	for _, role := range textRoles() {
 		for _, l := range m.Layers {
@@ -218,9 +225,10 @@ func textsOf(ctx context.Context, st Store, v formats.ViewVersion, m *Manifest) 
 			path := BlobPath(v.Package, l.Digest)
 			body, size, found, err := st.StoredFile(ctx, int64(v.ID), path, maxTextBytes)
 			if err != nil {
-				return nil, nil, nil, err
+				return nil, nil, nil, false, err
 			}
 			if !found {
+				missing = true
 				continue
 			}
 			paths = append(paths, path)
@@ -233,7 +241,7 @@ func textsOf(ctx context.Context, st Store, v formats.ViewVersion, m *Manifest) 
 			texts = append(texts, viewText{Role: role, Text: strings.ToValidUTF8(string(body), "�"), Size: size, Truncated: size > int64(len(body)), Path: path})
 		}
 	}
-	return texts, params, paths, nil
+	return texts, params, paths, missing, nil
 }
 
 // roleOf is a layer's role, the last word of its media type ("model", "template"); a type that is none of Ollama's is "other".

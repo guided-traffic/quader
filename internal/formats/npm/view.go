@@ -2,6 +2,7 @@ package npm
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -165,13 +166,33 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		return nil, err
 	}
 	for _, d := range ds {
-		data, err := describeManifest(d, visible)
+		data, err := describeDetail(d, visible)
 		if err != nil {
 			return nil, fmt.Errorf("npm: version %d: %w", d.VersionID, err)
 		}
 		out[formats.VersionID(d.VersionID)] = data
 	}
 	return out, nil
+}
+
+// describeDetail is the details of one version: its manifest's, or for a version without its row (a remote's whose describe job has not
+// run or failed, R-NPM-050) nothing but its content, which an identical tarball's copy elsewhere describes (ADR-805).
+func describeDetail(d rows.ViewDetail, visible func(string) bool) (formats.ViewData, error) {
+	if d.Undescribed {
+		return formats.ViewData{ContentKey: contentKey(d.TarballSHA256), Incomplete: true}, nil
+	}
+	data, err := describeManifest(d, visible)
+	data.ContentKey = contentKey(d.TarballSHA256)
+	return data, err
+}
+
+// contentKey names a version's content (formats.ViewData.ContentKey): the SHA-256 of its stored tarball, never its name and version, as
+// a local package and the public one of the same name and version are other bytes. "" for a version without a stored tarball.
+func contentKey(sum []byte) string {
+	if len(sum) == 0 {
+		return ""
+	}
+	return "sha256 " + hex.EncodeToString(sum)
 }
 
 // manifestView is the part of a stored manifest the screens read. Every member is

@@ -61,7 +61,8 @@ func nonEmpty(in []string) []string {
 // and their README text when asked: the stored text of a publish, else the file the
 // read of the tarball named, read from the stored tarball outside the transaction
 // (R-NPM-051). The dist-tags of a remote's version are those of the stored package
-// document, read outside the transaction up to its member dist-tags (R-NPM-050).
+// document, read outside the transaction up to its member dist-tags (R-NPM-050). A
+// version without its row is undescribed, with the digest of its tarball alone.
 func (s *Store) ViewDetails(ctx context.Context, ids []int64, withReadme bool) ([]rows.ViewDetail, error) {
 	var out []rows.ViewDetail
 	var blobs, docs []blobRef
@@ -80,8 +81,12 @@ func (s *Store) ViewDetails(ctx context.Context, ids []int64, withReadme bool) (
 			if err != nil {
 				return err
 			}
+			var sum []byte
+			if len(r.Sha256) == 32 {
+				sum = r.Sha256
+			}
 			out = append(out, rows.ViewDetail{
-				VersionID: r.VersionID, Manifest: []byte(r.Manifest), Deprecated: r.Deprecated,
+				VersionID: r.VersionID, Undescribed: !r.Described, TarballSHA256: sum, Manifest: []byte(r.Manifest), Deprecated: r.Deprecated,
 				HasReadme: r.HasReadme, Readme: r.Readme, ReadmeFilename: r.ReadmeFilename, DistTags: tags,
 				FileCount: int64(r.FileCount), UnpackedSize: r.UnpackedSize, HasInstallScript: r.HasInstallScript,
 			})
@@ -95,7 +100,7 @@ func (s *Store) ViewDetails(ctx context.Context, ids []int64, withReadme bool) (
 	}
 	read := map[string]map[string]string{}
 	for i := range out {
-		if d := &out[i]; len(d.DistTags) == 0 && len(docs[i].sha256) == 32 {
+		if d := &out[i]; !d.Undescribed && len(d.DistTags) == 0 && len(docs[i].sha256) == 32 {
 			k := string(docs[i].sha256)
 			if _, ok := read[k]; !ok {
 				read[k] = s.storedTags(ctx, docs[i])

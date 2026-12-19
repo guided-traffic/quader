@@ -15,7 +15,12 @@ type ViewSummary struct {
 // ViewDetail is a version as the details page shows it. Readme and ReadmeFilename
 // are filled only when the read asked for them.
 type ViewDetail struct {
-	VersionID      int64
+	VersionID int64
+	// Undescribed says that the version has no row of npm_versions yet (a remote's whose describe job has not run or failed,
+	// R-NPM-050): only TarballSHA256 is set.
+	Undescribed bool
+	// TarballSHA256 is the SHA-256 of the version's stored tarball, nil when none is stored: it names the version's content.
+	TarballSHA256  []byte
 	Manifest       []byte
 	Deprecated     string
 	HasReadme      bool

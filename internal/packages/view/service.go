@@ -1950,13 +1950,13 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		if data.Metadata != nil {
 			d.Metadata = readableMetadata(ctx, sc, sc.topo.Name(pri.RepoID), name, version, data, wiki)
 		}
-		if !d.HasReadme {
-			src, sd, found, err := s.readmeCopy(ctx, sc, a, g, format, name, data, FieldDetails|FieldFacts, isVisible)
+		if lacks(data, wiki) {
+			src, sd, found, err := s.lenderCopy(ctx, sc, a, g, format, name, data, FieldDetails|FieldFacts, isVisible)
 			if err != nil {
 				return VersionDetail{}, false, err
 			}
 			if found {
-				fillFromCopy(&d, sd, readableMetadata(ctx, sc, sc.topo.Name(src.RepoID), name, version, sd, true))
+				fillFromCopy(&d, data.Incomplete, sd, readableMetadata(ctx, sc, sc.topo.Name(src.RepoID), name, version, sd, true))
 			}
 		}
 	}
@@ -2105,7 +2105,7 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 		return Readme{}, false, err
 	}
 	// A README the caller may not read is one that is not there (R-API-058): the described copy's text is read only when the caller may
-	// read its wiki, and another copy's only from a repository whose wiki the caller may read (readmeCopy).
+	// read its wiki, and another copy's only from a repository whose wiki the caller may read (lenderCopy).
 	never := func(string) bool { return false }
 	src := g.primary()
 	want := FieldDetails
@@ -2119,8 +2119,11 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 	}
 	data, ok := got[src.VersionID]
 	if !wiki || !ok || blankReadme(data.Readme) {
+		if !lacksReadme(data, wiki) {
+			return Readme{}, false, nil
+		}
 		var found bool
-		if src, data, found, err = s.readmeCopy(ctx, sc, a, g, format, name, data, FieldDetails|FieldReadme, never); err != nil || !found {
+		if src, data, found, err = s.lenderCopy(ctx, sc, a, g, format, name, data, FieldDetails|FieldReadme, never); err != nil || !found {
 			return Readme{}, false, err
 		}
 	}
@@ -2146,12 +2149,26 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 	return rd, true, nil
 }
 
-// readmeCopy is the copy of a version whose README a page shows when the copy it describes (described, the data of g's oldest row) has
-// none the caller may read (Q-UI-2411): the oldest other row of g whose copy holds the same content (an equal ContentKey, which a format
-// sets only where every copy of a version holds the same files), whose wiki the caller may read (R-API-058) and whose README the format
-// found, described with want. g holds only rows of the scope, so a repository the caller may not read is never asked. found is false
-// when no copy has one, or the format's copies name no content: the page shows no README.
-func (s *Service) readmeCopy(ctx context.Context, sc Scope, a Adapter, g versionGroup, format, name string, described Data, want Fields,
+// lacks says whether a version page looks for another copy of the version (Q-UI-2411, ADR-805): the format names the described copy's
+// content, and the copy is incomplete (it lacks what its kind of copy shows) or holds a README the caller may not read. A complete copy
+// without a README asks no other: a copy of the same content has none either.
+func lacks(described Data, wiki bool) bool {
+	return described.ContentKey != "" && (described.Incomplete || described.HasReadme && !wiki)
+}
+
+// lacksReadme is lacks for the README answer, whose described copy has no README text the caller may read: the caller may not read its
+// wiki (a format may look for the README only with its text, which is not asked then), its README's text came back blank, or the copy is
+// incomplete. A complete copy without a README asks no other.
+func lacksReadme(described Data, wiki bool) bool {
+	return described.ContentKey != "" && (!wiki || described.HasReadme || described.Incomplete)
+}
+
+// lenderCopy is the copy of a version a page takes what it shows from when the copy it describes (described, the data of g's oldest
+// row) lacks it (lacks, Q-UI-2411): the oldest other row of g whose copy holds the same content (an equal ContentKey, which a format sets
+// only from a digest of the bytes), whose wiki the caller may read (R-API-058) and that gives what is lacking (firstLender), described
+// with want. g holds only rows of the scope, so a repository the caller may not read is never asked. found is false when no copy gives
+// it, or the format names no content: the page shows the described copy alone.
+func (s *Service) lenderCopy(ctx context.Context, sc Scope, a Adapter, g versionGroup, format, name string, described Data, want Fields,
 	visible func(string) bool,
 ) (src q.PackageViewVersionsRow, data Data, found bool, err error) {
 	if described.ContentKey == "" || len(g.rows) < 2 {
@@ -2171,39 +2188,50 @@ func (s *Service) readmeCopy(ctx context.Context, sc Scope, a Adapter, g version
 	if err != nil {
 		return src, data, false, err
 	}
-	i, ok := firstWithReadme(others, got, described.ContentKey, want&FieldReadme != 0)
+	i, ok := firstLender(others, got, described, want&FieldReadme != 0)
 	if !ok {
 		return src, data, false, nil
 	}
 	return others[i], got[others[i].VersionID], true, nil
 }
 
-// firstWithReadme is the index of the first of rows, oldest first, whose described copy names the content key and has a README, its text
-// not blank when text was asked; a row got does not describe (one not asked) is passed over.
-func firstWithReadme(rows []q.PackageViewVersionsRow, got map[int64]Data, key string, text bool) (int, bool) {
+// firstLender is the index of the first of rows, oldest first, whose described copy names the described copy's content and gives what
+// it lacks: for the README's text (text) a README that is not blank; for the details a complete copy with a README, or any complete copy
+// where the described one is incomplete. A row got does not describe (one not asked) is passed over.
+func firstLender(rows []q.PackageViewVersionsRow, got map[int64]Data, described Data, text bool) (int, bool) {
 	for i, r := range rows {
 		d, ok := got[r.VersionID]
-		if ok && key != "" && d.ContentKey == key && d.HasReadme && (!text || !blankReadme(d.Readme)) {
+		if !ok || described.ContentKey == "" || d.ContentKey != described.ContentKey {
+			continue
+		}
+		if text && d.HasReadme && !blankReadme(d.Readme) || !text && !d.Incomplete && (d.HasReadme || described.Incomplete) {
 			return i, true
 		}
 	}
 	return 0, false
 }
 
-// fillFromCopy adds to a version's details what the copy whose README they show gives and the described copy lacks (Q-UI-2411): the
-// README, the licences and the keywords where the details have none, and every member of the metadata they do not hold (a model card's
-// base models and task). md is the copy's metadata as the caller may read it (readableMetadata of the copy's repository).
-func fillFromCopy(d *VersionDetail, src Data, md map[string]any) {
-	d.HasReadme = true
+// fillFromCopy adds to a version's details what the copy they borrow from (src) gives and the described copy lacks (Q-UI-2411,
+// ADR-805): its README, the licences and the keywords where the details have none, and every member of the metadata they do not hold.
+// Where the described copy is incomplete, a member the copy read from its files' content (ContentMetadata) replaces the described one's,
+// which was read from fewer of the same files, unless the described copy's content is held (MemberContentHeld): the page does not show
+// the content the described repository withholds. md is the copy's metadata as the caller may read it (readableMetadata of the copy's
+// repository); a hold of the copy's own content is not taken over.
+func fillFromCopy(d *VersionDetail, incomplete bool, src Data, md map[string]any) {
+	d.HasReadme = d.HasReadme || src.HasReadme
 	if len(d.Licenses) == 0 && len(src.Licenses) > 0 {
 		d.Licenses = src.Licenses
 	}
 	if len(d.Keywords) == 0 && len(src.Keywords) > 0 {
 		d.Keywords = src.Keywords
 	}
+	_, held := d.Metadata[MemberContentHeld]
 	var filled map[string]any
 	for k, v := range md {
-		if _, ok := d.Metadata[k]; ok {
+		content := slices.Contains(src.ContentMetadata, k)
+		_, has := d.Metadata[k]
+		replaces := content && incomplete // a member of the content, read from more of the same files
+		if k == MemberContentHeld || content && held || has && !replaces {
 			continue
 		}
 		if filled == nil {

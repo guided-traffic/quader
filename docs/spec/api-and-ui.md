@@ -1843,14 +1843,26 @@ remain as their owners define them.)
   holds the version longest, and a list entry the one of its `publishedAt`'s row. Built: `arrivalOf` and `holderEntries` of
   [view/service.go](../../internal/packages/view/service.go), unit `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`, integration
   `TestR_API_029_AVersionCopiedOrMovedBetweenLocalRepositoriesReadsCopied` (area `packages`).
-- The details describe the oldest copy (row) of the version the caller may read. Where that copy has no README the caller may read, the
-  README and what the format reads from it (a model card's licence, base models and task) come from the oldest other copy of the same
-  content whose wiki the caller may read; the README answer reads that copy and resolves its images against its files. A format names a
-  copy's content (`ViewData.ContentKey`: a Hugging Face commit); one whose copies of a version may differ names none and shows the
-  described copy's README alone ([Q-UI-2411](#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content)). Built:
-  `readmeCopy`, `firstWithReadme` and `fillFromCopy` of [view/service.go](../../internal/packages/view/service.go), unit
-  `TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent`, integration `TestR_HF_043_ARemoteServesTheHubsDatasets` (its subtest
-  R-HF-044).
+- The details describe the oldest copy (row) of the version the caller may read. Where that copy is incomplete or holds a README the
+  caller may not read, the README, the licences, the keywords and the metadata members it lacks come from the oldest other copy of the
+  same content whose wiki the caller may read and that gives them; the README answer reads that copy and resolves its images against its
+  files ([Q-UI-2411](#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content),
+  [Q-UI-2413](#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content)). The format names a copy's content
+  (`ViewData.ContentKey`, a digest of its bytes) and says when it is incomplete (`ViewData.Incomplete`):
+
+  | Format | Content key | Incomplete |
+  |---|---|---|
+  | Hugging Face | the commit | a remote's commit whose card is not stored |
+  | Cargo | the line's `cksum`, the `.crate`'s SHA-256 | a remote's crate, described by its line alone ([formats/cargo.md](formats/cargo.md) H-4135) |
+  | npm | the stored tarball's SHA-256 | a remote's version whose row is not written ([formats/npm.md](formats/npm.md) R-NPM-050) |
+  | Ollama | the manifest's digest | a tag whose config or text layers are not stored ([formats/ollama.md](formats/ollama.md) R-OLL-018) |
+
+  Every other format names none and shows the described copy alone. A PyPI release fits no key: its copies hold different file sets (a
+  remote stores the wheels its clients fetched), and its README is the core metadata of one file; a key per file (a wheel's `.metadata` by
+  its digest) would fit once a copy can name several. Built: `lacks`, `lenderCopy`, `firstLender` and `fillFromCopy` of
+  [view/service.go](../../internal/packages/view/service.go), unit `TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent`,
+  `TestR_API_029_AnIncompleteCopyIsDescribedByACompleteCopyOfTheSameContent`, integration `TestR_HF_043_ARemoteServesTheHubsDatasets`
+  (its subtest R-HF-044) and `TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument`.
 - The `versions` list entries hold `version`, `prerelease`, `publishedAt`, `arrivedBy`, `sizeBytes`, `sizePartial` (R-API-080), `repositories`
   (the qualified names `<projectKey>/<repoKey>` of the repositories the caller may read), `downloadCount` and `lastDownloadedAt`
   (R-API-065); with `include=digest` also
@@ -44565,9 +44577,38 @@ The same held for a model's commit in a remote and a local repository, two remot
 read not asked at all. The copy fills the README, the licences and keywords where the described copy has none, and each member of the
 metadata it lacks, as the reader may read them there (R-API-058); the images of the README answer are that copy's stored files. Where no
 copy the reader may read holds a README, the page shows none, as before. Hugging Face names a commit's content (its version is the
-commit's hash); the other formats name none yet ([ADR-803](../decisions.md#adr-803--a-versions-view-names-the-content-of-its-copy)).
-**Applied in the spec:** R-API-029;
+commit's hash) ([ADR-803](../decisions.md#adr-803--a-versions-view-names-the-content-of-its-copy)); Cargo, npm and Ollama name theirs
+since [Q-UI-2413](#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content), which also decides when a page
+looks for another copy. **Applied in the spec:** R-API-029;
 [formats/huggingface.md](formats/huggingface.md) R-HF-018, R-HF-044.
+
+### Q-UI-2413 · An incomplete copy is described by a complete copy of the same content
+
+Status: **Decided by the development agent on 2026-12-19** (package CARD-FOLLOW) — selected from the options below; it stands until the
+owner objects. Built: `ViewData.Incomplete` of [formats/view.go](../../internal/formats/view.go); `lacks`, `lacksReadme`, `firstLender` and
+`fillFromCopy` of [view/service.go](../../internal/packages/view/service.go); the keys of [cargo/view.go](../../internal/formats/cargo/view.go),
+[npm/view.go](../../internal/formats/npm/view.go) and [ollama/view_model.go](../../internal/formats/ollama/view_model.go). Tests:
+`TestR_API_029_AnIncompleteCopyIsDescribedByACompleteCopyOfTheSameContent` (unit), the formats' units of R-API-029's table,
+`TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument` (integration).
+
+Context: Q-UI-2411 looked for another copy where the described one had no README. A remote's crate (H-4135), an npm version a remote
+cached before its row is written, and an Ollama tag whose client fetched the manifest without its blobs lack more than a README; an
+Ollama model has no README at all, so "no README" would describe every other copy on every page of a model held twice, reading their
+config and text layers each time.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format says that a copy is incomplete (`ViewData.Incomplete`); the page looks for another copy of the same content where the described copy is incomplete or holds a README the reader may not read, and takes the oldest complete one (chosen) | One rule in the core for every format; no read of another copy where the described one lacks nothing; a complete copy without a README asks nothing, as no copy of the same content has one | One field more in the format contract |
+| (b) The core looks where the described copy has no README, and compares the metadata members | No contract change | Every page of a format without READMEs describes every other copy; a member the format leaves out by its rule reads as missing |
+| (c) Each format borrows from its other copies itself | No core change | The format does not know which repositories the reader may read (Q-UI-2411 (b)) |
+
+**Choice:** (a). The copy lends what the details lack (the README, the licences, the keywords, a metadata member), and where the described
+copy is incomplete the members it read from its files' content replace the described copy's, read from fewer of the same files; the
+described copy's held content (R-API-058) stays held. A lender is a copy whose wiki the reader may read, as for the README. The keys are
+digests of the bytes, never a name and version: Cargo's `cksum`, which the remote checks the `.crate` against before it stores it; npm's
+tarball blob; Ollama's manifest digest ([ADR-805](../decisions.md#adr-805--a-copy-says-that-it-is-incomplete)). **Applied in the spec:**
+R-API-029; [formats/cargo.md](formats/cargo.md) R-CARGO-023, H-4135; [formats/npm.md](formats/npm.md) R-NPM-050;
+[formats/ollama.md](formats/ollama.md) R-OLL-018.
 
 ## What this does not cover
 

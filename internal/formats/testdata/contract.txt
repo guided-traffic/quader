@@ -959,6 +959,7 @@ formats.ViewData: field ContentPaths []string
 formats.ViewData: field Deprecation *Deprecation
 formats.ViewData: field Description string
 formats.ViewData: field HasReadme bool
+formats.ViewData: field Incomplete bool
 formats.ViewData: field Keywords []string
 formats.ViewData: field Licenses []string
 formats.ViewData: field Metadata map[string]any

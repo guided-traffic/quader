@@ -259,11 +259,16 @@ type ViewData struct {
 	// and one it does not find as its alternative text; "" drops every relative image, as for any README.
 	ReadmeBase string
 	// ContentKey names the content of this copy of the version, read with ViewDetails: two repositories' copies whose keys are equal
-	// hold the same files, so a version page whose described copy has no README the reader may read shows the README of another such
-	// copy, with what the format read from it (api-and-ui.md Q-UI-2411: a Hugging Face commit, whose version is its content's hash).
-	// "" for a format whose copies of one version may differ (a local npm package and the public one of its name and version): its
-	// README is the described copy's alone.
+	// hold the same files (api-and-ui.md Q-UI-2411). The key is a digest of the bytes, never the name and version: a Hugging Face
+	// commit, a crate's checksum, an npm tarball's or an Ollama manifest's SHA-256. "" where one key cannot name a copy's content (a
+	// PyPI release, whose copies hold different files): the page is the described copy's alone.
 	ContentKey string
+	// Incomplete says that this copy lacks what its kind of copy shows on the version's page and another copy of the same ContentKey
+	// may hold (ADR-805): a remote's crate, described by its index line alone; an npm version a remote cached whose row is not written;
+	// an Ollama tag whose config or text layers are not stored; a Hugging Face remote's commit whose card is not stored. Read with
+	// ViewDetails, the card's with what reads the card. A page whose described copy is incomplete takes the README, the licences, the
+	// keywords and the members of the metadata it lacks from the oldest complete copy of the same content.
+	Incomplete bool
 }
 
 // ViewFind is a search the adapter answers (ViewAdapter.Find): one of Text and

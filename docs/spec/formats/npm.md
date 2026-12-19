@@ -1757,6 +1757,10 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   packages a batch by id, queues their jobs at priority 200, after the jobs a fill queues (100), and stops after 1,000 jobs, or at once
   while 200 describe jobs wait; the run after it follows in 5 minutes from its cursor. A package whose rows exist is not selected, and the
   jobs coalesce per package, so a run over a described store queues nothing.
+- **Before the row.** A version without its row names its content by its stored tarball's SHA-256 and is incomplete: its page shows
+  the README, the licences and the manifest's facts of the oldest copy of the identical tarball the reader may read (a local publish of
+  the same bytes, another remote), and none where no copy has them ([api-and-ui.md Q-UI-2413](../api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content)).
+  A local package and the public one of its name and version are other bytes and lend nothing.
 - **What does not change.** A cached version stays a cached version: no `npm_packages` row, no dist-tags of the repository's own (the
   served document is the upstream's, R-NPM-025), no tombstone, and the code of the local class (the documents of R-NPM-010, the dist-tag
   writes, the unpublish, the signing of R-SIG-050) reads the rows of local repositories only. The row goes with its version when the
@@ -1768,6 +1772,9 @@ Acceptance criteria:
   dependencies, the deprecation and the dist-tags of its entry and `hasReadme: true`, and its README renders; with its row removed, as
   a job that failed after its attempts leaves it, a run of `describe` writes it again without a request to the upstream, and the
   run after it queues nothing (`TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument`, integration area `npm`).
+- With its row removed and a local publish of the same tarball beside it, the version's details show that copy's README and its facts
+  (the same test); the content key of a version with and without its row (`TestR_NPM_050_AVersionWithoutItsRowNamesItsTarballsContent`,
+  unit).
 - The fallbacks of a version (`TestR_NPM_050_AVersionIsDescribedOnceWhateverIsReadable`), the dist-tags of the stored document
   (`TestR_NPM_050_ARemotesVersionShowsTheTagsOfItsStoredDocument`) and the bounds of the task
   (`TestR_NPM_050_TheTaskQueuesWhatIsLeftInBatchesAndStopsAtItsBounds`), unit.

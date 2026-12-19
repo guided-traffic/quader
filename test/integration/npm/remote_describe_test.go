@@ -3,6 +3,7 @@
 package npm
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -35,7 +36,8 @@ func describedPackage(t testing.TB) (*corpus.Package, corpus.Version) {
 // TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument: a version a remote repository cached has the row of its
 // manifest a published one has, from its entry in the stored package document (R-NPM-050), and its README is read from the cached
 // tarball (R-NPM-051). The package API answers the description, the licence, the dependencies and the deprecation of the entry, the
-// README renders, and a version nobody fetched has no row.
+// README renders, and a version nobody fetched has no row. While its row is missing, the version's page takes the README and the facts of
+// a local publish of the same tarball (api-and-ui.md Q-UI-2413): one publish of the cached tarball and two reads, well under a second.
 func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{Valkey: true})
 	rep := r.start(1)[0]
@@ -46,8 +48,9 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 	if doc.Status != http.StatusOK {
 		t.Fatalf("the package document: %d %.300s", doc.Status, doc.Body)
 	}
-	if a := r.install(rep, tarballsOf(t, doc)[v.Version], r.tokA); a.Status != http.StatusOK {
-		t.Fatalf("the tarball: %d %.300s", a.Status, a.Body)
+	tgz := r.install(rep, tarballsOf(t, doc)[v.Version], r.tokA)
+	if tgz.Status != http.StatusOK {
+		t.Fatalf("the tarball: %d %.300s", tgz.Status, tgz.Body)
 	}
 
 	ops := r.st.Token(r.lead, scope.Default())
@@ -128,10 +131,35 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 		JOIN packages pk ON pk.id = pv.package_id WHERE pk.repo_id = $1`, repoID), int64(len(v.Dependencies)); got != want {
 		t.Errorf("%d rows of the cached version's dependencies, the version answers %d", got, want)
 	}
+	// A local publish of the same tarball, newer than the remote's copy, with a homepage of its own in its manifest.
+	const homepage = "https://local.example.test/"
+	r.publishTo(rep, rLocal2, r.tokA, pkg{Name: p.Name, Version: v.Version, Deps: v.Dependencies, Tarball: tgz.Body, Manifest: func(m map[string]any) {
+		m["license"], m["homepage"] = "MIT", homepage
+	}})
 	// A version whose job failed after its attempts has no row: the task describe, which an operator runs (and a worker queues when it
 	// starts), describes it without a request to the upstream; a second run finds nothing left and queues nothing.
 	r.st.Exec(`DELETE FROM npm_versions WHERE version_id IN (SELECT pv.id FROM package_versions pv JOIN packages pk ON pk.id = pv.package_id
 		WHERE pk.repo_id = $1)`, repoID)
+	// Until then the page describes the remote's copy, the oldest, by the local copy of the identical tarball: its README, its licence
+	// and its manifest's homepage (api-and-ui.md Q-UI-2413). A remote's copy described again since would show the corpus's homepage.
+	borrowed := r.st.Do(rep, http.MethodGet, detail, ops, nil).JSON(t)
+	files, _ := borrowed["files"].([]any)
+	var fileURL any
+	if len(files) == 1 {
+		fileURL = files[0].(map[string]any)["downloadUrl"]
+	}
+	if md, _ := borrowed["metadata"].(map[string]any); borrowed["hasReadme"] != true || md["homepage"] != homepage ||
+		!strings.Contains(fmt.Sprint(fileURL), "/"+rRemote+"/") {
+		t.Errorf("the version without its row: hasReadme %v, homepage %v, file %v, want the local copy's README and facts on the remote's copy",
+			borrowed["hasReadme"], md["homepage"], fileURL)
+	}
+	if l, _ := borrowed["licenses"].([]any); len(l) != 1 || l[0] != "MIT" {
+		t.Errorf("licenses %v, want the local copy's [MIT]", borrowed["licenses"])
+	}
+	if readme := r.st.Do(rep, http.MethodGet, detail+"/readme", ops, nil); readme.Status != http.StatusOK ||
+		!strings.Contains(string(readme.Body), "Version "+v.Version+" of a synthetic package.") {
+		t.Errorf("the README of the version without its row: %d %.300s", readme.Status, readme.Body)
+	}
 	upstream := r.stub.Counts().Total()
 	// The run queues the package, unless a run the scheduler queued (on a new database its latest due slot) queued it already.
 	if res := runTask(t, r.st, rep, r.opsPAT, "describe"); !strings.Contains(res, `"queued": 1`) && !strings.Contains(res, `"queued": 0`) {

@@ -21,7 +21,7 @@ import (
 //	         homepage, documentation, repository); dependencies (each as the line names it: name, package of a renamed one, req, kind,
 //	         optional, defaultFeatures, features, target, registry), normal, build and dev alike; features (each name and what it
 //	         enables, by name); checksum (the line's cksum, a detail by R-UI-283); yankedUpstream (a remote's yank, which its upstream
-//	         made); readmeCut; whether there is a README
+//	         made); readmeCut; whether there is a README; the content key (the checksum) and, for a remote's crate, incomplete
 //	readme   + the README's text and its file's name
 
 // View is the format's part of the package screens.
@@ -176,8 +176,12 @@ func describe(r rows.ViewVersion, class formats.Class, want formats.ViewFields) 
 		md[memberDependencies], md[memberFeatures] = dependenciesOf(l), featuresOf(l)
 		if l.Cksum != "" {
 			md[memberChecksum] = l.Cksum
+			d.ContentKey = contentKey(l.Cksum)
 		}
 	}
+	// A remote's crate is described by its line alone (Q-CARGO-61): the README, the license and the publish's facts are another copy's
+	// of the same checksum to give (H-4135, ADR-805).
+	d.Incomplete = class == formats.Remote
 	if r.Yanked && class == formats.Remote {
 		md[memberYankedUpstream] = true
 	}
@@ -190,6 +194,10 @@ func describe(r rows.ViewVersion, class formats.Class, want formats.ViewFields) 
 	}
 	return d
 }
+
+// contentKey names a crate's content (formats.ViewData.ContentKey, R-CARGO-023): the SHA-256 of its .crate the line names, so a local
+// publish of the same archive lends its README and license to a remote's copy, whatever registry each was read from.
+func contentKey(cksum string) string { return "cksum " + cksum }
 
 // dependenciesOf is the member dependencies: every dependency of the line in its order, a missing kind read as normal.
 func dependenciesOf(l index.Line) []dependencyView {
