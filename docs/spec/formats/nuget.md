@@ -1483,7 +1483,7 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
   R-NUGET-003 says), or a version whose URL form differs from the canonical path, MUST be refused with
   502 `upstream_package_mismatch`. A refused package is not stored. NuGet v3 announces no content
   digest (H-35), so the declared identity is the only check that the upstream served the package that
-  was asked for.
+  was asked for (Q-NUGET-258).
 - **Pass-through** (`catalog.Facts.PassThrough`, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a
   `.nupkg` and a `.nuspec` are answered from the remote engine's answer and never read back from the store, so a remote with
   `cache.storeArtifacts: false` passes them through. The `.nupkg` is spooled and its identity checked as above before its first byte, and
@@ -2522,8 +2522,8 @@ document) at catalog leaves that carry `packageHash` and `packageHashAlgorithm` 
   R-REPO-041 decides (`verify-if-available` accepts, `require` refuses with 502
   `upstream_digest_missing`). With this requirement in place,
   `remote.integrity.checksumPolicy: require` is allowed on NuGet remotes.
-- Whether the leaf hash always matches the repository-signed package that nuget.org serves was
-  not verified; the full run of Test and Release on the commit that closes the phase settles it before the requirement ships.
+- The leaf hash of one re-signed package matches the bytes nuget.org serves (Q-NUGET-258, [V-live 2026-12-19]); the full run of Test and
+  Release on the commit that closes the phase settles it for 50 before the requirement ships.
 
 Acceptance criteria:
 
@@ -8438,6 +8438,27 @@ is recorded only when it is read whole (R-NUGET-045, H-4206).
 **Choice:** (a). The screen names the v3 documents and the first page alike; a remote stores those of its upstream's protocol alone, so the
 core renews the one kind it stores and reads the other from nobody. A next page the remote does not store ends the read, and nothing is
 recorded of a feed not read whole. **Applied in the spec:** R-NUGET-045, Q-NUGET-215.
+
+### Q-NUGET-258 · A v3 upstream's package is fetched without an announced digest
+
+Status: **Decided by the development agent** on 2026-12-19 (package ANNOUNCE-DIGESTS) — selected from the options below; it stands until
+the owner objects. Nothing changed in the code: `BeforeArtifact` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go)
+announces a v2 entry's SHA-512 (Q-NUGET-224) and nothing for a v3 upstream.
+
+Context, read on nuget.org [V-live 2026-12-19, `xunit.abstractions` 2.0.3]: the documents a v3 remote reads before a package (the version
+list, the registration) name no digest; the registration's `catalogEntry` names the catalog leaf, whose `packageHash` (SHA-512, base64) is
+the SHA-512 of the 75,155 bytes the flat container serves, the package re-signed in April 2026 and its leaf with it; the package's own
+answer carries the same value as `x-ms-meta-SHA512`, beside `Content-MD5`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The catalog leaf on every miss (R-NUGET-029): the registration leaf `{id}/{version}.json` for its `catalogEntry`, then the leaf | A digest from a document beside the package; `require` possible | Two requests before every package's fetch, one after the other; a re-signed package whose cached copy lags its leaf would be refused until the copy is renewed (how often was not measured) |
+| (b) The package answer's `x-ms-meta-SHA512` | No request more | It arrives with the bytes, so whoever changes one changes the other; a header of nuget.org's storage, not of the protocol; the engine holds a fill to what the gate announced before the fetch |
+| (c) No digest for a v3 upstream: the declared identity stays the check (chosen) | No request more, nothing refused that a client accepts | H-35 stays for every v3 remote |
+
+**Choice:** (c). A v2 entry without a SHA-512 announces nothing and its package is stored after the identity check; a v2 page older than a
+package the upstream replaced refuses it with `502` until the page's period renews it (Q-NUGET-224). R-NUGET-029 stays the requirement
+that closes H-35, at the cost of (a). **Applied in the spec:** R-NUGET-015, R-NUGET-029.
 
 ## What this does not cover
 
