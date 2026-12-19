@@ -8555,6 +8555,16 @@ with 40 entries and a `$skiptoken` next link, so a page of a Chocolatey remote h
 `$top=30` [V-run] and is not affected. Live from NV2-5 on; real for PSResourceGet against a remote of Chocolatey's repository, or of
 another upstream that pages its search, whose answer holds more than 320 entries; installing by name is not affected.
 
+### H-4283 · A v2 search answer of the PowerShell Gallery may be larger than a remote reads
+
+Stage: the search of a remote of a v2 upstream (R-NUGET-045, `v2UpstreamPage` of
+[search_v2.go](../../../internal/formats/nuget/search_v2.go)). Subject: the remote asks the upstream for as many entries as the client's
+page holds, 6,000 for PSResourceGet's search by tag, and reads at most `maxSearchAnswerBytes` (8 MiB) of the answer [V]. The PowerShell
+Gallery answered such a request with 1,725 entries in 11.9 MB, about 6.9 KB an entry [V-live, 2026-12-19, H-4205]; a larger answer fails the
+forwarded search, and the remote then answers from what it holds (`forwardV2Failed`) [I: read in the code, not run]. Live from NV2-5 on;
+real for `Find-PSResource -Tag` through a remote of the PowerShell Gallery whose answer holds more than about 1,200 entries. The
+Chocolatey community repository answers 40 entries a page and is not affected; installing by name is not affected.
+
 ### H-4266 · A guarded lookup of a v2 ID whose feed the remote holds in part answers nothing held
 
 Stage: the lookup of the tab Upstream on a remote of a v2 upstream (R-NUGET-035, Q-NUGET-255). Subject: an ID the search guard withholds
