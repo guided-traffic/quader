@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,011 specified, 1,197 open. 1,944 spec
-requirements: 1,137 cover catalog features, 807 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,022 specified, 1,186 open. 1,974 spec
+requirements: 1,163 cover catalog features, 811 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -64,7 +64,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Chef cookbook format](#chef-cookbook-format-pkg-chef) | `PKG-CHEF` | 10 | – | 0 | 10 |
 | [CocoaPods package format](#cocoapods-package-format-pkg-pods) | `PKG-PODS` | 15 | – | 0 | 15 |
 | [PHP Composer format](#php-composer-format-pkg-composer) | `PKG-COMPOSER` | 11 | – | 11 | 0 |
-| [Conan (C/C++) format](#conan-cc-format-pkg-conan) | `PKG-CONAN` | 14 | – | 0 | 14 |
+| [Conan (C/C++) format](#conan-cc-format-pkg-conan) | `PKG-CONAN` | 14 | – | 11 | 3 |
 | [Conda package format](#conda-package-format-pkg-conda) | `PKG-CONDA` | 15 | – | 15 | 0 |
 | [CRAN package format](#cran-package-format-pkg-cran) | `PKG-CRAN` | 16 | – | 0 | 16 |
 | [Debian package format](#debian-package-format-pkg-deb) | `PKG-DEB` | 28 | – | 23 | 5 |
@@ -2328,24 +2328,24 @@ Catalog page: [formats/composer.md](../features/formats/composer.md) · specifie
 
 ## Conan (C/C++) format (PKG-CONAN)
 
-Catalog page: [formats/conan.md](../features/formats/conan.md) · specified by priority: P2 0 of 13 · Later 0 of 1
+Catalog page: [formats/conan.md](../features/formats/conan.md) · specified by priority: P2 11 of 13 · Later 0 of 1
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-CONAN-001 | Conan repositories in all three repository classes | P2 | open | – |
-| PKG-CONAN-002 | Conan server protocol of a repository | P2 | open | – |
-| PKG-CONAN-003 | Conan 2 client configuration and login | P2 | open | – |
+| PKG-CONAN-001 | Conan repositories in all three repository classes | P2 | specified | [R-CONAN-001](../spec/formats/conan.md), [R-CONAN-026](../spec/formats/conan.md) |
+| PKG-CONAN-002 | Conan server protocol of a repository | P2 | specified | [R-CONAN-002](../spec/formats/conan.md), [R-CONAN-003](../spec/formats/conan.md), [R-CONAN-006](../spec/formats/conan.md), [R-CONAN-007](../spec/formats/conan.md), [R-CONAN-010](../spec/formats/conan.md), [R-CONAN-015](../spec/formats/conan.md) |
+| PKG-CONAN-003 | Conan 2 client configuration and login | P2 | specified | [R-CONAN-008](../spec/formats/conan.md), [R-CONAN-025](../spec/formats/conan.md) |
 | PKG-CONAN-004 | Conan 1 legacy client | P2 | open | – |
-| PKG-CONAN-005 | Anonymous access and forced authentication | P2 | open | – |
-| PKG-CONAN-006 | Upload recipes and binary packages | P2 | open | – |
-| PKG-CONAN-007 | Install packages | P2 | open | – |
-| PKG-CONAN-008 | Revisions and storage layout | P2 | open | – |
+| PKG-CONAN-005 | Anonymous access and forced authentication | P2 | specified | [R-CONAN-008](../spec/formats/conan.md), [R-CONAN-009](../spec/formats/conan.md) |
+| PKG-CONAN-006 | Upload recipes and binary packages | P2 | specified | [R-CONAN-011](../spec/formats/conan.md), [R-CONAN-012](../spec/formats/conan.md), [R-CONAN-014](../spec/formats/conan.md) |
+| PKG-CONAN-007 | Install packages | P2 | specified | [R-CONAN-004](../spec/formats/conan.md), [R-CONAN-006](../spec/formats/conan.md), [R-CONAN-023](../spec/formats/conan.md), [R-CONAN-024](../spec/formats/conan.md) |
+| PKG-CONAN-008 | Revisions and storage layout | P2 | specified | [R-CONAN-005](../spec/formats/conan.md), [R-CONAN-012](../spec/formats/conan.md), [R-CONAN-013](../spec/formats/conan.md), [R-CONAN-016](../spec/formats/conan.md), [R-CONAN-024](../spec/formats/conan.md) |
 | PKG-CONAN-009 | Migration of revisionless packages | P2 | open | – |
-| PKG-CONAN-010 | Recalculate Conan metadata | P2 | open | – |
-| PKG-CONAN-011 | Remote Conan repositories | P2 | open | – |
-| PKG-CONAN-012 | Virtual Conan repositories | P2 | open | – |
+| PKG-CONAN-010 | Recalculate Conan metadata | P2 | specified | [R-CONAN-016](../spec/formats/conan.md) |
+| PKG-CONAN-011 | Remote Conan repositories | P2 | specified | [R-CONAN-017](../spec/formats/conan.md), [R-CONAN-018](../spec/formats/conan.md), [R-CONAN-019](../spec/formats/conan.md), [R-CONAN-020](../spec/formats/conan.md) |
+| PKG-CONAN-012 | Virtual Conan repositories | P2 | specified | [R-CONAN-021](../spec/formats/conan.md), [R-CONAN-022](../spec/formats/conan.md) |
 | PKG-CONAN-013 | Scanning Conan packages and C/C++ builds | Later | open | – |
-| PKG-CONAN-014 | Companion client for Conan | P2 | open | – |
+| PKG-CONAN-014 | Companion client for Conan | P2 | specified | [R-CONAN-025](../spec/formats/conan.md) |
 
 ## Conda package format (PKG-CONDA)
 
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>807 requirements</summary>
+<summary>811 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3351,6 +3351,10 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-COMPOSER-027 | Endpoint exposure | P2 | [formats/composer.md](../spec/formats/composer.md) |
 | R-COMPOSER-028 | Signatures and the Bastion | P2 | [formats/composer.md](../spec/formats/composer.md) |
 | R-COMPOSER-029 | Test suites and their cost | P2 | [formats/composer.md](../spec/formats/composer.md) |
+| R-CONAN-027 | Recipe facts, dependencies, cleanup, quotas, malware; no advisories and no runtime | P2 | [formats/conan.md](../spec/formats/conan.md) |
+| R-CONAN-028 | Endpoint exposure | P2 | [formats/conan.md](../spec/formats/conan.md) |
+| R-CONAN-029 | Signatures and the Bastion | P2 | [formats/conan.md](../spec/formats/conan.md) |
+| R-CONAN-030 | Test suites and their cost | P2 | [formats/conan.md](../spec/formats/conan.md) |
 | R-CONDA-023 | Advisories, the runtime, dependencies, cleanup, quotas and malware | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-024 | Signatures and the Bastion | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-025 | Test suites and their cost | P2 | [formats/conda.md](../spec/formats/conda.md) |

@@ -3139,6 +3139,7 @@ Priority: **MVP** · Covers: RMT-004
 | `composer` | `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org` and `codeberg.org`, no credential (the archives the version-control hosts serve for Packagist's packages, which the remote fetches itself, [formats/composer.md](formats/composer.md) R-COMPOSER-016, R-COMPOSER-018) | yes |
 | `composer` | `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org`, no credential (every project's archive, [formats/composer.md](formats/composer.md) R-COMPOSER-018) | |
 | `rubygems` | `rubygems` | rubygems.org | `https://rubygems.org/` | `index.rubygems.org`, no credential (the compact index both clients read for the host `rubygems.org`; no terms: rubygems.org's Terms of Service of 25 June 2025 license mirrors and restrict no proxy, [formats/rubygems.md](formats/rubygems.md) R-GEMS-015, Q-GEMS-22) | yes |
+| `conan` | `conancenter` | ConanCenter | `https://center2.conan.io/` | none: every recipe and binary file is served by the same host (no terms: ConanCenter publishes none for its remote, [formats/conan.md](formats/conan.md) R-CONAN-020, Q-CONAN-23) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -3156,6 +3157,8 @@ The probes of the PowerShell Gallery's and Chocolatey's presets, the v2 service 
 and 408 bytes of `application/xml`, one request each before the presets were built, and pass NuGet's hint (`TestR_NUGET_046_ThePresets`
 holds both documents); a package of each redirected to its extra host when the presets were specified
 ([formats/nuget.md](formats/nuget.md) R-NUGET-045, R-NUGET-046).
+The ConanCenter preset's probe, `v1/ping` at `https://center2.conan.io/`, answered 200 on 2026-12-19 with `revisions` among its
+capabilities, one request ([formats/conan.md](formats/conan.md) R-CONAN-020).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a

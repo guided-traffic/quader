@@ -111,11 +111,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// (R-GEMS-001 to R-GEMS-028, block D) lists the 13 P2 entries of PKG-GEMS-* but PKG-GEMS-009 to PKG-GEMS-012 and PKG-GEMS-018. sbt
 	// as a client of formats/maven.md (R-MVN-027 to R-MVN-031, the owner's order of 2026-12-18) lists the P2 entries PKG-JVM-012,
 	// PKG-JVM-014 and PKG-JVM-016. NuGet v2 (formats/nuget.md R-NUGET-040 to R-NUGET-052) lists the P2 entries PKG-NUGET-004,
-	// PKG-NUGET-037 and PKG-NUGET-038.
+	// PKG-NUGET-037 and PKG-NUGET-038. formats/conan.md (R-CONAN-001 to R-CONAN-030, the owner's order of 2026-12-19) lists the 11 P2
+	// entries of PKG-CONAN-* but PKG-CONAN-004 and PKG-CONAN-009.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {853, 191},
+		prioP2:    {853, 202},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -137,11 +138,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2208 {
 			t.Errorf("catalog entries: got %d, want 2208", got)
 		}
-		if got := m.countSpecified(m.Features); got != 1011 {
-			t.Errorf("listed entries: got %d, want 1011", got)
+		if got := m.countSpecified(m.Features); got != 1022 {
+			t.Errorf("listed entries: got %d, want 1022", got)
 		}
-		if got := m.countOpen(m.Features); got != 1197 {
-			t.Errorf("not listed entries: got %d, want 1197", got)
+		if got := m.countOpen(m.Features); got != 1186 {
+			t.Errorf("not listed entries: got %d, want 1186", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -356,9 +357,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// sbt is specified as a client of the Maven format (R-MVN-027 to R-MVN-031, all P2, not built; the owner, 2026-12-18): 1914 + 5.
 		// 1932 since NuGet v2 is specified as a second protocol of the format nuget (R-NUGET-040 to R-NUGET-052, all P2, not built):
 		// 1919 + 13. 1944 since Hugging Face datasets are specified as the format's second repository type (R-HF-040 to R-HF-051, all
-		// P2, not built): 1932 + 12.
-		if len(m.Reqs) != 1944 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 348 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1932 (754, 841, 336)",
+		// P2, not built): 1932 + 12. 1974 since Conan is specified (R-CONAN-001 to R-CONAN-030, all P2, not built; the owner's order of
+		// 2026-12-19): 1944 + 30.
+		if len(m.Reqs) != 1974 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 378 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1974 (754, 841, 378)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})
