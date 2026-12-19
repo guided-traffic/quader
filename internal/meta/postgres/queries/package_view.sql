@@ -46,9 +46,10 @@
 -- the versions the format matched (q_ids), so vis reads the versions of the matching packages only (H-1683); relevance sorts the
 -- highest first, and -relevance the lowest. deprecated keeps the packages whose latest visible version is among deprecated_ids, the
 -- versions the formats call deprecated (R-API-085); signed those whose latest visible version carries a verified signature. Both read
--- one latest (latest_vid) by the rule of latestOf: a release before a pre-release before a version the format does not rank, the
--- highest key first, among equal keys (one version in two repositories) the first stored, and among unranked ones the newest; a row
--- whose key is not filled yet counts as unranked. The aggregate that picks
+-- one latest (latest_vid) by the rule of latestOf: a release before a pre-release before a version the format does not rank before an
+-- image's commit tag (formats/oci.md Q-OCI-357: what OCI's ViewLatest names in place of one, the rule of commit_tag.go), the highest key
+-- first, among equal keys (one version in two repositories) the first stored, and among unranked ones the newest; a row whose key is not
+-- filled yet counts as unranked. The aggregate that picks
 -- it reads nothing while neither filter is asked (FILTER).
 -- depends keeps the packages with a visible version among depends_ids, the versions that depend on the name the filter dependsOn asks
 -- (R-API-086, PackageViewDependentVersions). A list of ids is a constant only in a custom plan, where "= ANY" is hashed and the clause of
@@ -163,13 +164,17 @@ WITH walk AS (
                                    ELSE 0 END)) END)::bigint AS name_rank,
          max(qr.rank)::integer AS q_rank,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
-                                        WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
+                                        WHEN v.sort_key >= '\x01'::bytea THEN 1
+                                        WHEN v.format = 'oci' AND v.version ~ '^[0-9a-f]{7,64}$' AND v.version ~ '[0-9]'
+                                             AND v.version ~ '[a-f]' THEN 3 ELSE 2 END,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                    v.created_at DESC, v.version DESC)
             FILTER (WHERE sqlc.arg(signed)::boolean OR sqlc.arg(deprecated)::boolean))[1]::bigint AS latest_vid,
          (array_agg(v.version ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
-                                            WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
+                                            WHEN v.sort_key >= '\x01'::bytea THEN 1
+                                            WHEN v.format = 'oci' AND v.version ~ '^[0-9a-f]{7,64}$' AND v.version ~ '[0-9]'
+                                                 AND v.version ~ '[a-f]' THEN 3 ELSE 2 END,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                        v.created_at DESC, v.version DESC)

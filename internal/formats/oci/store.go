@@ -85,10 +85,11 @@ type Store interface {
 	// the repository holds, in platform order: the annotations always, the blobs and the configuration with full (R-OCI-039, R-OCI-040).
 	// A version that is not a stored tag of a recorded manifest is absent.
 	TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]rows.TagFacts, error)
-	// BuildCacheLatest names, for each of the tags with the given version ids (stored ones and a remote's) whose manifest is BuildKit's
-	// cache (R-OCI-053), the tags of its package row whose manifest is none, in the order a latest is picked (releases highest first,
-	// then pre-releases, then the tags no order ranks newest first), at most limit each; a tag that is no cache is absent.
-	BuildCacheLatest(ctx context.Context, versionIDs []int64, limit int) (map[int64][]string, error)
+	// NamedLatest names, for each of the tags with the given version ids (stored ones and a remote's) whose manifest is BuildKit's cache
+	// (R-OCI-053) or that is a commit tag (Q-OCI-357), the tags of its package row that are neither, in the order a latest is picked
+	// (releases highest first, then pre-releases, then the tags no order ranks newest first), a cache's commit tags after them, at most
+	// limit each; a tag that is neither is absent.
+	NamedLatest(ctx context.Context, versionIDs []int64, limit int) (map[int64][]string, error)
 	// ViewDeprecated lists, of the repositories (qualified names), the tags whose Helm chart's Chart.yaml says it is deprecated, stored
 	// ones and a remote's (a remote's by its negative id, as the listing names it), at most limit (R-API-085).
 	ViewDeprecated(ctx context.Context, repos []string, limit int) ([]int64, error)

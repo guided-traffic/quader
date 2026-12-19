@@ -19577,10 +19577,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-184 questions on [spec/formats/oci.md](spec/formats/oci.md).
+185 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 184 questions</summary>
+<summary>Q-OCI: 185 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19768,6 +19768,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-354](spec/formats/oci.md#q-oci-354--the-attachments-docker-hubs-pages-tell-flag-their-tags-the-rest-come-from-the-tags-list-without-flags) | The attachments Docker Hub's pages tell flag their tags; the rest come from the tags list without flags | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-OCI-355](spec/formats/oci.md#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica) | An image's tags are read whole in the largest pages the upstream gives and kept per replica | Decided by the development agent on 2026-12-19 | (a), (b) and (c) where a read stops. | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-OCI-356](spec/formats/oci.md#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name) | A tag that is a hash is a commit tag, a detail, never a name | Decided by the development agent on 2026-12-19 | (a). | [ADR-764](#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags) |
+| [Q-OCI-357](spec/formats/oci.md#q-oci-357--a-commit-tag-is-an-images-latest-only-where-the-image-has-no-other-tag) | A commit tag is an image's latest only where the image has no other tag | Decided by the development agent on 2026-12-19 | (a). | — |
 
 </details>
 

@@ -433,16 +433,16 @@ func (s *Store) TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagVie
 	return out, err
 }
 
-// BuildCacheLatest names, for each of the tags with the given version ids whose manifest is BuildKit's cache, the tags of its package row
-// whose manifest is none, the preferred first, at most limit each (OCIBuildCacheLatest): one statement for any number of tags.
-func (s *Store) BuildCacheLatest(ctx context.Context, versionIDs []int64, limit int) (map[int64][]string, error) {
+// NamedLatest names, for each of the tags with the given version ids whose manifest is BuildKit's cache or that is a commit tag, the tags
+// of its package row that are neither, the preferred first, at most limit each (OCINamedLatest): one statement for any number of tags.
+func (s *Store) NamedLatest(ctx context.Context, versionIDs []int64, limit int) (map[int64][]string, error) {
 	if len(versionIDs) == 0 || limit <= 0 {
 		return nil, nil
 	}
 	out := map[int64][]string{}
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
 		clear(out)
-		rs, err := qs.OCIBuildCacheLatest(ctx, q.OCIBuildCacheLatestParams{
+		rs, err := qs.OCINamedLatest(ctx, q.OCINamedLatestParams{
 			VersionIds: versionIDs, CacheType: manifest.MediaTypeBuildCacheConfig, PerPackage: int32(min(limit, 1000)), //nolint:gosec // bounded above
 		})
 		for _, r := range rs {

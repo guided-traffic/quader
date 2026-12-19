@@ -1915,7 +1915,9 @@ remain as their owners define them.)
   latest itself (`formats.ViewLatestNamer`, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version)):
   the list, the search, the package's page and the version the page opens on show the first version it names that the caller may read in
   the package row the order chose, else the order's choice. Hugging Face names the commit its default branch names
-  ([formats/huggingface.md](formats/huggingface.md) Q-HF-53). One question per format and one read of the named rows per page.
+  ([formats/huggingface.md](formats/huggingface.md) Q-HF-53); OCI names an image's other tags in place of a build cache and of a commit
+  tag, which is the latest only of an image without another tag ([formats/oci.md](formats/oci.md) R-OCI-053, Q-OCI-357). One question per
+  format and one read of the named rows per page.
 - **A format says which of its versions is a pre-release where it says its order**, in its view adapter
   ([Q-API-433](#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order)): npm and NuGet a version with a
   SemVer pre-release label, Ansible Galaxy a semantic version with a pre-release part (`1.0.0-beta.1`, [formats/ansible.md](formats/ansible.md)
@@ -15077,7 +15079,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | An audit entry by a digest: a layer's or a manifest's path, a pull by digest, the items' column **SHA-256**, a blob resource | `admin-audit-rows`, `admin-audit-data-keys`, `audit-search*`, `security-audit-search*` | by the image it is part of, "by digest", the button (Q-UI-1970) |
 | A build by its revision; the analyser's image and database by their digests | `admin-system*`, `failure-system-valkey`, `admin-settings-vulnerabilities*` | by version and date (Q-UI-1969) |
 | An event's and a trace's IDs, a CI provider's client ID, a caller certificate's serial | `admin-audit-event`, `ci-providers`, `admin-usage-caller-certificate` | no hash, marked (Q-UI-1961) |
-| An image's tag that is a git commit: a version of the tab Upstream, an image's leading or other tag, a tag's heading and trail, a package's Latest (audit of 2026-12-19, HASH-TAGS) | `repository-oci-upstream-lookup`, `repository-oci-commit-tags`, `package-oci-commit-tags`, `package-version-oci-commit-tag` | a commit tag, behind **Commit tags** or the button, named "Commit tag" and its time where nothing else names it ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)) |
+| An image's tag that is a git commit: a version of the tab Upstream, an image's leading or other tag, a tag's heading and trail, a package's Latest (audit of 2026-12-19, HASH-TAGS, LATEST-COMMIT) | `repository-oci-upstream-lookup`, `repository-oci-commit-tags`, `package-oci-commit-tags`, `package-oci-branch-commit-tags`, `package-version-oci-commit-tag` | a commit tag, behind **Commit tags** or the button, named "Commit tag" and its time where nothing else names it ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)); Latest the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357) |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)
@@ -44265,7 +44267,7 @@ pullable; what changes is how a screen writes it.
 | The tab Upstream | the image's versions by name in the table; its commit tags under the disclosure **Commit tags** with their count, each row "Commit tag" with its switch and cache, the hash behind the button after its size; the disclosure, opened, reads the next pages until its first commit tag (they are the list's last). An image of commit tags alone lists them in the table |
 | An image's row (a package's versions, a repository's opened image, the Bastion's image) | the first tag that is a name leads; the commit tags stand beside the digest in the card of the row's checksums button (Q-UI-1959), which the row's name labels, each whole with its copy action; an image of commit tags alone leads with "Commit tag", its time in the row |
 | A tag's page opened by a commit tag | heading and trail "Commit tag of 19.12.2026 10:00" (pushed or fetched), the trail "Commit tag" where the version cannot be read; the commit tags behind the button after the other tags |
-| Latest of a package's lists and head | "Commit tag", its time under it |
+| Latest of a package's lists and head | the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357); "Commit tag", its time under it, of an image only commit tags name |
 | A cleanup run's unit | as a model's commit: "Commit stored …" (`itemVersion` of [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)) |
 
 | Option | For | Against |

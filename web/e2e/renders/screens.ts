@@ -5686,7 +5686,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-oci-pull', path: `${P}/repositories/images`, kinds: ['plain'], walk: pullPanelWalk, de: true },
   { id: 'repository-oci-signed', path: `${P}/repositories/images`, kinds: ['plain'], walk: imageOpened('portal/web', false), de: true },
   // Images tagged by their commits (formats/oci.md Q-OCI-356): signing/cosign opened, its versions leading and its commit tags behind the
-  // button of each row, a build of commit tags alone named Commit tag; signing/nightly's latest a commit tag, named Commit tag (R-UI-283).
+  // button of each row, a build of commit tags alone named Commit tag; signing/nightly's latest a commit tag, named Commit tag (R-UI-283);
+  // signing/rekor's latest main, older than its builds named by their commit (Q-OCI-357).
   { id: 'repository-oci-commit-tags', path: `${O}/repositories/${commitTagImages.repo}`, kinds: ['plain'], walk: imageOpened(commitTagImages.named, true), de: true },
   // A Hugging Face model opened in its row (formats/huggingface.md Q-HF-55, models.ts): its commits newest first by their date, never by
   // their hash, the commit no branch names any more and the one fetched by its hash below main's.
@@ -5879,6 +5880,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-oci-many', path: pkg(P, { format: 'oci', name: 'portal/worker' }), kinds: ['plain'], walk: imageTagsFiltered, de: true },
   // An image of a pipeline that tags each build with its commit (Q-OCI-356): the rows by their versions, the commit tags behind the button.
   { id: 'package-oci-commit-tags', path: pkg(O, { format: 'oci', name: commitTagImages.named }), kinds: ['plain'], walk: commitTagsOpened('main .size-line'), de: true, tables: versionList },
+  // An image whose builds named by their commit alone are newer than its branch tag (Q-OCI-357): Latest main, never Commit tag.
+  { id: 'package-oci-branch-commit-tags', path: pkg(O, { format: 'oci', name: commitTagImages.branched }), kinds: ['plain'], walk: commitTagsOpened('main .size-line'), de: true, tables: versionList },
   { id: 'package-nuget', path: pkg(O, nugetPackage), kinds: all, walk: versionHead, de: true },
   // The panel Badge of a public package (R-API-087): its three pictures and their snippets, naming the profile's Bastion.
   { id: 'package-nuget-badge', path: pkg(O, nugetPackage), kinds: ['plain'], walk: badgeHead, de: true },

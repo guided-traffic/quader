@@ -1309,7 +1309,8 @@ version (`latest`, `main`, `sha-5ccfd1a`), newest first by push time in a local 
 ([Q-OCI-269](#q-oci-269--a-tag-that-is-no-version-is-no-version-of-the-format-and-the-lists-order-such-tags-by-time); the exposure's
 `Stored` keeps push order; the precedence of two tags, `Compare`, is the tag order, and decides which tag is "latest": the highest tag
 that is no pre-release, the highest pre-release while the image has none, and for an image without a version tag its newest other tag,
-[Q-OCI-270](#q-oci-270--an-image-tag-with-a-pre-release-suffix-is-a-pre-release-on-the-screens-and-is-not-the-latest-while-a-release-is)): per tag the digest, the media type, the summed size, and for an index its
+[Q-OCI-270](#q-oci-270--an-image-tag-with-a-pre-release-suffix-is-a-pre-release-on-the-screens-and-is-not-the-latest-while-a-release-is);
+a commit tag only while the image has no other tag, [Q-OCI-357](#q-oci-357--a-commit-tag-is-an-images-latest-only-where-the-image-has-no-other-tag)): per tag the digest, the media type, the summed size, and for an index its
 platforms with each child's digest and size, from the rows of R-OCI-007. The `sizeBytes` of the version, in the list and in the details, is the same summed size (Q-OCI-130), not the size of the tag item; of an index the sum over the platforms the repository holds, with `sizePartial` while some are missing and `null` while none is (Q-OCI-221, R-API-080). The image's description, licence and links, its configuration, layers and history, the word for its kind and its files are [R-OCI-039 to R-OCI-041](#an-images-facts).
 The version `metadata` of a tag holds `digest`, `mediaType`, `size` (the summed size of the config and the layers; of an index the sum over the platforms held, absent while none is, with `sizePartial` while some are missing, Q-OCI-221;
 at any depth), `artifactType` (the manifest's own, else the media type of its config, so every image shows its config type) and `kind` (R-OCI-041); an index adds `platforms`, one object per child with
@@ -1334,6 +1335,9 @@ Acceptance criteria:
   row with `group=content`, and its `latestVersion` is `1.16.6`, in a local and in a remote repository (Q-OCI-270;
   `TestR_API_029_AnImageTagIsAPrereleaseByTheTagOrder`, unit; the latest tag's candidates of
   `TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit`, area `ociremote`).
+- An image tagged `main`, `edge` and `latest`, then by five newer builds named by their commit alone, has `latest` as its `latestVersion`; an
+  image of commit tags alone its newest commit tag (Q-OCI-357; `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse`, area
+  `postgres`, about 0.2 s, rows of bytes).
 
 ### R-OCI-032 · OCI on n replicas, without Valkey and during a drain
 Priority: **P1** · Covers: quader-only
@@ -2364,7 +2368,7 @@ Status: **Built** for the index form (OC-1): `IsManifestType` and `References` o
 added in the store. **Built** for the kind and its commands (OC-3): `BuildCache` and `RowArtifactType` of
 [manifest/config.go](../../../internal/formats/oci/manifest/config.go), which the row records as the index form's artifact type; `IsImage` of
 [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go); `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go);
-[view_latest.go](../../../internal/formats/oci/view_latest.go) over the data port's `BuildCacheLatest` (`OCIBuildCacheLatest` of
+[view_latest.go](../../../internal/formats/oci/view_latest.go) over the data port's `NamedLatest` (`OCINamedLatest` of
 [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql)); `cacheTemplates` of [setup.go](../../../internal/formats/oci/setup.go)
 and the guide's part "Build caches" ([guide/build-caches.md](../../../internal/formats/oci/guide/build-caches.md)); `clientsOfKind` and
 `installFormLabel` of [clients.ts](../../../web/src/app/features/setup/clients.ts); the list's mark ([kind-mark.ts](../../../web/src/app/views/packages/kind-mark.ts)).
@@ -2394,7 +2398,7 @@ Acceptance criteria:
   blobs are held by its reference rows, which the untagged sweep reads, so a `DELETE` of one is refused while the index exists. A remote's
   fill reads them as blobs through the mirror plan and the probe, shown at the unit tier against a fake upstream
   (`TestR_OCI_053_TheMirrorAndTheProbeReadACacheIndexsEntriesAsBlobs`). An image's `main` and its newer cache `buildcache`: the package
-  list names `main` through the statement `OCIBuildCacheLatest` (`TestR_OCI_053_ABuildCacheIsNeverTheLatestOfItsImage`, about 1 s).
+  list names `main` through the statement `OCINamedLatest` (`TestR_OCI_053_ABuildCacheIsNeverTheLatestOfItsImage`, about 1 s).
 - Web unit (`clients.spec.ts`, `version-command.spec.ts`, `wasm-facts.spec.ts`): the kind offers Buildx's two commands and is marked in a list.
   Render `package-version-oci-build-cache`.
 
@@ -6565,6 +6569,40 @@ an address and an API answer keep the tag (R-UI-283). **Applied:** R-OCI-038, `U
 `UpstreamVersion` in [openapi.yaml](../../../api/openapi.yaml). Tested by `TestR_OCI_038_ATagThatIsAHashIsACommitTagListedAfterTheNamedTags`
 (unit, milliseconds, the cut ghcr.io page of 1 KB) and `commit-tag.spec.ts` (the same table of tags).
 
+### Q-OCI-357 · A commit tag is an image's latest only where the image has no other tag
+
+Status: **Decided by the development agent on 2026-12-19** (package LATEST-COMMIT) — selected from the options below; it stands until the
+owner objects. **Built:** `OCINamedLatest` of [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql) behind the
+format's `ViewLatestNamer` ([view_latest.go](../../../internal/formats/oci/view_latest.go)); the order of `latest_vid` and `latest_version`
+of `PackageViewList` ([package_view.sql](../../../internal/meta/postgres/queries/package_view.sql)).
+
+Context: a commit tag (Q-OCI-356) is no version the tag order ranks, so the order of the versions put the newest of them first among the
+tags without a version (Q-OCI-269), and an image tagged `main` and `latest` whose newer builds are named by their commit alone showed
+"Commit tag" as its **Latest** (R-UI-283). The latest is chosen for the list, the search and the package's page (`latestVersion`), the
+stored grade's version (Q-UI-373) and the list's filters `deprecated` and `signed` and its sort `grade`; the tab **Upstream** has no latest of
+an image and already lists commit tags last.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The format names the image's other tags in place of a commit tag the order chose, as it does for a build cache (R-OCI-053); the list's own latest of its filters and its sort orders commit tags last (chosen)** | No migration, no column, no index; one statement per page, which reads a package's tags only where the order chose a commit tag; every screen and the API take the latest from the same core | The list's filters read the rule a second time, in their aggregate |
+| (b) A stored flag `commit` of each version row and each tag entry, a partial index without commit tags and a fourth candidate of `PackageViewLatest` | Each latest is one index walk, whatever the number of commit tags | A column and two indexes over every version of every format for a rule of one format; a migration that fills them |
+| (c) A commit tag's sort key below every other tag's | Every order agrees with no new walk | The lists order unranked tags by time, not by key: the key orders nothing there, and a change of the key's encoding refills every OCI key |
+
+```mermaid
+flowchart LR
+  O["the order's choice<br/>(R-API-029)"] --> C{"a build cache<br/>or a commit tag?"}
+  C -- no --> L["the latest"]
+  C -- yes --> N["OCINamedLatest: releases, pre-releases,<br/>the other tags newest first"]
+  N --> V{"one the caller<br/>may read?"}
+  V -- yes --> L2["that tag is the latest"]
+  V -- no --> L
+```
+
+**Choice:** (a). A commit tag is the latest of an image that has no other tag the caller may read, named "Commit tag" (Q-UI-2395); a build
+cache's place goes to the other tags first and to its commit tags after them. **Applied:** R-OCI-031,
+[api-and-ui.md](../api-and-ui.md) R-API-029 and Q-UI-2395. Tested by `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse`
+(area `postgres`, about 0.2 s after the database's clone, rows of bytes).
+
 ## What this does not cover
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
@@ -6806,6 +6844,14 @@ A chart's `deprecated` marks its version page, the table of versions, the switch
 filter `deprecated` finds it ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-API-444); the tab Upstream lists a tag a remote has not cached
 without the mark, since the upstream's catalogue does not carry a chart's configuration ([api-and-ui.md](../api-and-ui.md) H-2165). Live
 for every deprecated chart a remote has not pulled.
+
+### H-4285 · The package list's filters and its sort grade still read a build cache as an image's latest
+
+`latestVersion` passes over a build cache through the format's `ViewLatestNamer` (R-OCI-053); the list's own latest of its filters
+`deprecated` and `signed` and of its sort `grade` (`latest_vid` and `latest_version` of `PackageViewList`) is chosen in SQL without the
+manifest's artifact type, which it passes over only for a commit tag ([Q-OCI-357](#q-oci-357--a-commit-tag-is-an-images-latest-only-where-the-image-has-no-other-tag)).
+An image without a version tag whose newest tag is `buildcache` is therefore not found by `signed` when its `main` is signed, and sorts last
+by `grade`, whose stored version is `main`. Live for such images; a version tag or a cache pushed before the other tags hides it.
 
 ### H-3740 · A foreign layer the manifest's row does not record is not seen when the manifest is served
 

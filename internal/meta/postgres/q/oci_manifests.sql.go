@@ -12,68 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const oCIBuildCacheLatest = `-- name: OCIBuildCacheLatest :many
-WITH picked AS (
-  SELECT l.id, l.package_id
-    FROM package_version_listing l
-    JOIN packages p ON p.id = l.package_id
-    JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = l.document_sha256
-   WHERE l.id = ANY($3::bigint[]) AND m.artifact_type = $1::text
-)
-SELECT k.id AS version_id, o.version
-  FROM picked k
-  CROSS JOIN LATERAL (
-    SELECT l.version::text AS version,
-           row_number() OVER (
-             ORDER BY CASE WHEN l.sort_key < '\x01'::bytea THEN 0 WHEN l.prerelease THEN 1 ELSE 2 END DESC,
-                      CASE WHEN l.sort_key >= '\x01'::bytea THEN l.sort_key END DESC NULLS LAST,
-                      l.created_at DESC, l.version DESC) AS n
-      FROM package_version_listing l
-      JOIN packages p ON p.id = l.package_id
-      JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = l.document_sha256
-     WHERE l.package_id = k.package_id AND l.trashed_at IS NULL AND m.artifact_type IS DISTINCT FROM $1::text
-     ORDER BY n
-     LIMIT $2::int
-  ) o
- ORDER BY k.id, o.n
-`
-
-type OCIBuildCacheLatestParams struct {
-	CacheType  string
-	PerPackage int32
-	VersionIds []int64
-}
-
-type OCIBuildCacheLatestRow struct {
-	VersionID int64
-	Version   string
-}
-
-// A build cache is never an image's latest (formats/oci.md R-OCI-053, Q-OCI-311): for each of the given versions whose manifest is
-// BuildKit's cache (the row's artifact type, both forms), the versions of its package row whose manifest is none, in the order the core
-// picks a latest (R-API-029, Q-API-431): releases highest first, then pre-releases highest first, then the tags no order ranks newest
-// first; at most per_package each. A version of a local repository is its row, a remote's tag its cache entry (package_version_listing);
-// the version's document is its manifest. The core reads the named rows again with the caller's visibility.
-func (q *Queries) OCIBuildCacheLatest(ctx context.Context, arg OCIBuildCacheLatestParams) ([]OCIBuildCacheLatestRow, error) {
-	rows, err := q.db.Query(ctx, oCIBuildCacheLatest, arg.CacheType, arg.PerPackage, arg.VersionIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []OCIBuildCacheLatestRow{}
-	for rows.Next() {
-		var i OCIBuildCacheLatestRow
-		if err := rows.Scan(&i.VersionID, &i.Version); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const oCIChartWaiting = `-- name: OCIChartWaiting :many
 SELECT digest FROM oci_manifests
  WHERE repo_id = $1::bigint AND name = $2::text AND chart_layer = $3::bytea
@@ -579,6 +517,75 @@ func (q *Queries) OCILockExistingItems(ctx context.Context, arg OCILockExistingI
 	for rows.Next() {
 		var i OCILockExistingItemsRow
 		if err := rows.Scan(&i.Path, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oCINamedLatest = `-- name: OCINamedLatest :many
+WITH picked AS (
+  SELECT l.id, l.package_id, m.artifact_type IS NOT DISTINCT FROM $1::text AS cache
+    FROM package_version_listing l
+    JOIN packages p ON p.id = l.package_id
+    JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = l.document_sha256
+   WHERE l.id = ANY($3::bigint[])
+     AND (m.artifact_type = $1::text
+          OR (l.version ~ '^[0-9a-f]{7,64}$' AND l.version ~ '[0-9]' AND l.version ~ '[a-f]'))
+)
+SELECT k.id AS version_id, o.version
+  FROM picked k
+  CROSS JOIN LATERAL (
+    SELECT c.version,
+           row_number() OVER (
+             ORDER BY CASE WHEN c.commit THEN 0 WHEN c.sort_key < '\x01'::bytea THEN 1 WHEN c.prerelease THEN 2 ELSE 3 END DESC,
+                      CASE WHEN c.sort_key >= '\x01'::bytea THEN c.sort_key END DESC NULLS LAST,
+                      c.created_at DESC, c.version DESC) AS n
+      FROM (SELECT l.version::text AS version, l.sort_key, l.prerelease, l.created_at,
+                   (l.version ~ '^[0-9a-f]{7,64}$' AND l.version ~ '[0-9]' AND l.version ~ '[a-f]') AS commit
+              FROM package_version_listing l
+              JOIN packages p ON p.id = l.package_id
+              JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = l.document_sha256
+             WHERE l.package_id = k.package_id AND l.trashed_at IS NULL AND m.artifact_type IS DISTINCT FROM $1::text) c
+     WHERE k.cache OR NOT c.commit
+     ORDER BY n
+     LIMIT $2::int
+  ) o
+ ORDER BY k.id, o.n
+`
+
+type OCINamedLatestParams struct {
+	CacheType  string
+	PerPackage int32
+	VersionIds []int64
+}
+
+type OCINamedLatestRow struct {
+	VersionID int64
+	Version   string
+}
+
+// The tags named an image's latest in place of the one the order chose (formats/oci.md R-OCI-053, Q-OCI-311, R-OCI-031, Q-OCI-357): for
+// each of the given versions whose manifest is BuildKit's cache (the row's artifact type, both forms) or whose tag is a commit tag
+// (wholly 7 to 64 lowercase hex digits with a digit and a letter, commitTag of internal/formats/oci/commit_tag.go), the versions of its
+// package row that are neither, in the order the core picks a latest (R-API-029, Q-API-431): releases highest first, then pre-releases
+// highest first, then the tags no order ranks newest first; a cache's commit tags after them, newest first, since a commit tag is still
+// an image. At most per_package each. A version of a local repository is its row, a remote's tag its cache entry
+// (package_version_listing); the version's document is its manifest. The core reads the named rows again with the caller's visibility.
+func (q *Queries) OCINamedLatest(ctx context.Context, arg OCINamedLatestParams) ([]OCINamedLatestRow, error) {
+	rows, err := q.db.Query(ctx, oCINamedLatest, arg.CacheType, arg.PerPackage, arg.VersionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OCINamedLatestRow{}
+	for rows.Next() {
+		var i OCINamedLatestRow
+		if err := rows.Scan(&i.VersionID, &i.Version); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

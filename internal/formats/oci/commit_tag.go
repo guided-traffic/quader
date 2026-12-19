@@ -3,7 +3,8 @@ package oci
 // What the upstream catalogue makes of a tag that is a hash (formats/oci.md Q-OCI-356): a pipeline that tags each build with its git
 // commit (ghcr.io's sigstore/cosign/cosign carries 315 such tags among its first 1,000) gives a tag no person reads as a version (R-UI-283).
 // The catalogue keeps it as a version a client may pull, flags it, lists it after every named tag and counts it, so that the screen shows
-// it as a detail of the list. The web applies the same rule to the stored tags (web/src/app/shared/commit-tag.ts).
+// it as a detail of the list. The web applies the same rule to the stored tags (web/src/app/shared/commit-tag.ts), and the statements
+// OCINamedLatest and PackageViewList state it again to keep a commit tag from an image's latest while another tag is (Q-OCI-357).
 
 // flagCommit is the flag of a version whose tag is a hash (R-CUR-007).
 const flagCommit = "commit"

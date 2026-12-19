@@ -496,11 +496,15 @@ const publicDownloadFiles: readonly { project: string; repo: string; path: strin
 /** Folders created empty: an empty folder's state (R-UI-010). */
 export const genericFolders: readonly { repo: string; path: string }[] = [{ repo: 'assets', path: 'drafts' }];
 
-/** The images tagged by their commits (Q-OCI-356): in the platform team's base images, the commits of sigstore/cosign/cosign's tags. */
+/**
+ * The images tagged by their commits (Q-OCI-356): in the platform team's base images, the commits of sigstore/cosign/cosign's tags; an
+ * image whose branch tag is older than its builds named by their commit alone, whose Latest is the branch (Q-OCI-357).
+ */
 export const commitTagImages = {
   repo: 'base-images',
   named: 'signing/cosign',
   hashesOnly: 'signing/nightly',
+  branched: 'signing/rekor',
   commits: [
     '076e1794aa2de8bde4445d532c7910cebb94ab6a',
     'c2c3a1d992c79775d7f18400e39678e1fbaf98ae',
@@ -510,6 +514,9 @@ export const commitTagImages = {
     '84c94b6361848bfac9e083483b66f41e55c3d613',
     'c85db3a32445a742f7d3632e911e6152e6797c4e',
     'f2b1c4e0a9d38b7766e5a4c3b2d1e0f9a8b7c6d5',
+    '9b1e3d7f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b',
+    'e7a9c1b3d5f7091b2d4f6a8c0e2b4d6f8a0c2e4b',
+    '3c5e7a9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c',
   ],
 } as const;
 
@@ -572,6 +579,13 @@ export const images: readonly { project: string; repo: string; name: string; ima
     ],
   },
   { project: otherProject, repo: commitTagImages.repo, name: commitTagImages.hashesOnly, images: [[commitTagImages.commits[6]], [commitTagImages.commits[7]]] },
+  // A branch's build, then two pull requests' builds named by their commit alone, pushed later: its Latest is main (Q-OCI-357).
+  {
+    project: otherProject,
+    repo: commitTagImages.repo,
+    name: commitTagImages.branched,
+    images: [['main', commitTagImages.commits[8]], [commitTagImages.commits[9]], [commitTagImages.commits[10]]],
+  },
 ];
 
 /** The first package of the main project: the package page the renders open, with every tab. */

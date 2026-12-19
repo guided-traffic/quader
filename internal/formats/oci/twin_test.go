@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -356,10 +357,11 @@ func (t *twin) TagSizes(ctx context.Context, versionIDs []int64) (map[int64]rows
 	return out, err
 }
 
-// BuildCacheLatest is the statement OCIBuildCacheLatest over the twin: for each asked tag whose manifest is a build cache, the other
-// tags of its name that are none, releases highest first, then pre-releases, then the tags no order ranks newest first.
-func (t *twin) BuildCacheLatest(ctx context.Context, versionIDs []int64, limit int) (map[int64][]string, error) {
-	t.note("BuildCacheLatest")
+// NamedLatest is the statement OCINamedLatest over the twin: for each asked tag whose manifest is a build cache or that is a commit tag,
+// the other tags of its name that are neither, releases highest first, then pre-releases, then the tags no order ranks newest first; a
+// cache's commit tags after them, newest first.
+func (t *twin) NamedLatest(ctx context.Context, versionIDs []int64, limit int) (map[int64][]string, error) {
+	t.note("NamedLatest")
 	if t.host == nil {
 		return nil, nil
 	}
@@ -372,6 +374,8 @@ func (t *twin) BuildCacheLatest(ctx context.Context, versionIDs []int64, limit i
 	a := viewAdapter{}
 	class := func(tag string) int {
 		switch {
+		case commitTag(tag):
+			return -1
 		case !isVersion(tag):
 			return 0
 		case a.Prerelease(tag):
@@ -407,12 +411,23 @@ func (t *twin) BuildCacheLatest(ctx context.Context, versionIDs []int64, limit i
 			}
 			return created[x].After(created[y]) || (created[x].Equal(created[y]) && x > y)
 		})
-		if len(others) > limit {
-			others = others[:limit]
-		}
+		named := slices.DeleteFunc(slices.Clone(others), func(v string) bool { return commitTag(v) })
 		for _, v := range vs {
-			if containsID(versionIDs, int64(v.ID)) && cache[v.Version] && len(others) > 0 {
-				out[int64(v.ID)] = others
+			if !containsID(versionIDs, int64(v.ID)) {
+				continue
+			}
+			var got []string
+			switch {
+			case cache[v.Version]:
+				got = others
+			case commitTag(v.Version):
+				got = named
+			}
+			if len(got) > limit {
+				got = got[:limit]
+			}
+			if len(got) > 0 {
+				out[int64(v.ID)] = got
 			}
 		}
 	}
