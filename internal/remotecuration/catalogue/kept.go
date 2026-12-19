@@ -1,0 +1,154 @@
+package catalogue
+
+import (
+	"container/list"
+	"context"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+)
+
+// keptDocuments is the catalogue's per-replica store of the documents formats keep parsed (R-CUR-008, Q-CUR-296), the [discover.Keeper]
+// the engine lends with the upstream of a call the guard does not withhold. A form is answered while it was checked within the settings'
+// period (CacheTTL, 0 checks at every call) and read again after it with its validators; the forms of all repositories together are at
+// most the settings' CacheBytes, a bound of their own beside the pages', the least recently used first out, and a form larger than a
+// quarter of it is answered and not kept. One read at a time per key: a call that finds one running waits for it.
+type keptDocuments struct {
+	now      func() time.Time
+	settings func() Settings
+	mu       sync.Mutex
+	lru      *list.List
+	items    map[string]*list.Element
+	bytes    int64
+	flights  map[string]chan struct{}
+}
+
+var _ discover.Keeper = (*keptDocuments)(nil)
+
+// keptDocument is one kept form.
+type keptDocument struct {
+	key        string
+	v          any
+	size       int64
+	validators discover.Validators
+	checked    time.Time
+}
+
+func newKeptDocuments(now func() time.Time, settings func() Settings) *keptDocuments {
+	return &keptDocuments{now: now, settings: settings, lru: list.New(), items: map[string]*list.Element{}, flights: map[string]chan struct{}{}}
+}
+
+// Keep implements [discover.Keeper].
+func (k *keptDocuments) Keep(ctx context.Context, key string, read discover.KeepRead, parse discover.KeepParse) (any, bool, error) {
+	for {
+		st := k.settings()
+		k.mu.Lock()
+		prev, held := k.get(key)
+		if held && k.now().Sub(prev.checked) < st.CacheTTL {
+			k.mu.Unlock()
+			return prev.v, true, nil
+		}
+		if wait, running := k.flights[key]; running {
+			k.mu.Unlock()
+			select {
+			case <-wait:
+				continue
+			case <-ctx.Done():
+				return nil, false, ctx.Err()
+			}
+		}
+		done := make(chan struct{})
+		k.flights[key] = done
+		k.mu.Unlock()
+		v, found, err := k.read(ctx, key, prev, held, read, parse, st)
+		k.mu.Lock()
+		delete(k.flights, key)
+		close(done)
+		k.mu.Unlock()
+		return v, found, err
+	}
+}
+
+// read reads the document of key with the validators of the form held of it, and keeps what it learned.
+func (k *keptDocuments) read(
+	ctx context.Context, key string, prev keptDocument, held bool, read discover.KeepRead, parse discover.KeepParse, st Settings,
+) (any, bool, error) {
+	var v discover.Validators
+	if held {
+		v = prev.validators
+	}
+	a, err := read(ctx, v)
+	if err != nil {
+		return nil, false, err
+	}
+	switch {
+	case !a.Found:
+		k.drop(key)
+		return nil, false, nil
+	case a.Unchanged && !held:
+		return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream answered 304 Not Modified to a request without validators.")
+	case a.Unchanged:
+		prev.checked = k.now()
+		k.put(prev, st)
+		return prev.v, true, nil
+	}
+	parsed, size, err := parse(a.Doc)
+	if err != nil {
+		k.drop(key)
+		return nil, false, err
+	}
+	k.put(keptDocument{key: key, v: parsed, size: size, validators: a.Validators, checked: k.now()}, st)
+	return parsed, true, nil
+}
+
+// get is the form of key, most recently used now; the caller holds mu.
+func (k *keptDocuments) get(key string) (keptDocument, bool) {
+	el, ok := k.items[key]
+	if !ok {
+		return keptDocument{}, false
+	}
+	k.lru.MoveToFront(el)
+	return *el.Value.(*keptDocument), true //nolint:forcetypeassert // the list holds *keptDocument only
+}
+
+// put keeps d in place of the form of its key, within the settings' bytes.
+func (k *keptDocuments) put(d keptDocument, st Settings) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if el, ok := k.items[d.key]; ok {
+		k.remove(el)
+	}
+	if st.CacheBytes <= 0 || d.cost() > st.CacheBytes/4 {
+		return
+	}
+	k.items[d.key] = k.lru.PushFront(&d)
+	k.bytes += d.cost()
+	for k.bytes > st.CacheBytes {
+		back := k.lru.Back()
+		if back == nil {
+			break
+		}
+		k.remove(back)
+	}
+}
+
+// drop forgets the form of key.
+func (k *keptDocuments) drop(key string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if el, ok := k.items[key]; ok {
+		k.remove(el)
+	}
+}
+
+func (k *keptDocuments) remove(el *list.Element) {
+	d := el.Value.(*keptDocument) //nolint:forcetypeassert // the list holds *keptDocument only
+	k.lru.Remove(el)
+	delete(k.items, d.key)
+	k.bytes -= d.cost()
+}
+
+// cost is what a form counts against the bytes: its size and its key's.
+func (d *keptDocument) cost() int64 { return d.size + int64(len(d.key)) }

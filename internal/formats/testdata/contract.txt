@@ -1556,6 +1556,14 @@ discover.Item: field Pinned bool
 discover.Item: field Prerelease bool
 discover.Item: field Size int64
 discover.Item: field Version string
+discover.KeepAnswer: field Doc []byte
+discover.KeepAnswer: field Found bool
+discover.KeepAnswer: field Unchanged bool
+discover.KeepAnswer: field Validators Validators
+discover.KeepParse: type func([]byte) (any, int64, error)
+discover.KeepRead: type func(context.Context, Validators) (KeepAnswer, error)
+discover.Keeper: method Keep(context.Context, string, KeepRead, KeepParse) (any, bool, error)
+discover.Keeping: method Kept(context.Context, string, string, KeepParse) (any, bool, error)
 discover.LevelPage: field Cursor Cursor
 discover.LevelPage: field Done bool
 discover.LevelPage: field Levels []string
@@ -1665,6 +1673,8 @@ discover.Upstream: method Base() *url.URL
 discover.Upstream: method Document(context.Context, string, string) ([]byte, bool, error)
 discover.Upstream: method Get(context.Context, *url.URL, string, int64) (*Response, error)
 discover.Upstream: method Settings() json.RawMessage
+discover.Validators: field ETag string
+discover.Validators: field LastModified string
 discover.VersionFacts: field Digest string
 discover.VersionFacts: field Flags []string
 discover.VersionFacts: field Platforms []string

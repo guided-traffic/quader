@@ -139,7 +139,7 @@ Maintainer may, and its row reads `blocked`.
 
 | Area | Files |
 |---|---|
-| The engine | `internal/remotecuration/catalogue/` (the lent upstream that stores nothing, the budget on the cluster limiter, the cache, the bounds, the shape fallback) |
+| The engine | `internal/remotecuration/catalogue/` (the lent upstream that stores nothing, the budget on the cluster limiter, the cache, the kept documents, the bounds, the shape fallback) |
 | The lent upstream | `internal/proxy/catalogue_upstream.go` (a `discover.Upstream` over the remote's client that answers `Document` from the store or the network without storing and refuses `Artifact`) |
 | The formats | `internal/formats/{npm,nuget,oci,deb,ansible}/catalogue.go`; the presets' `CatalogueHosts` in `oci/format.go` and `ollama/format.go` (ollama.com's tags pages, [library.go](../../internal/formats/ollama/library.go)); the Debian parse in `internal/formatdata/deb/remote_store.go` (provides, short descriptions, `Description-md5`, and the long descriptions of `i18n/Translation-en` as an index of their own, Q-CUR-16) |
 | The verdicts of unstored versions | a port over `Evaluator.EvaluateMiss` in `internal/vuln/` |
@@ -239,7 +239,6 @@ flowchart LR
 | `catalogue_read.go` of each format but NuGet and Ollama | the format's `lookupTexts` (its clients' commands, its sites' pages) and `ReadLookup`: the name's own forms (a tag or a `==` version, a default namespace, a build file's line), the case it folds, the shape error |
 | `Read`, `Package`, `notIndexed` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go) | the reading before the guard; the asked version as the first page's filter; `Versions` takes a package's name and reads no copied text |
 | `PackageInfo.Indexed`, `IndexesRead`, `ErrDocumentRefused` of [discover/catalogue.go](../../internal/mirror/discover/catalogue.go) | a miss of Debian, RPM and apk (Q-CUR-287); a document refused with 401 or 403 (Q-CUR-294, wrapped by [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go)) |
-| [helm/index/read_chart.go](../../internal/formats/helm/index/read_chart.go) | the chart's part of an index no fill wrote rows of (Q-CUR-289) |
 | [untrusted/xml.go](../../internal/formats/untrusted/xml.go) | a document declared US-ASCII whose bytes are ASCII (Q-CUR-290, ADR-752) |
 | [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) | the not-indexed sentences (Q-UI-2389) and the asked version in the filter's field (Q-UI-2390) |
 
@@ -258,13 +257,46 @@ answered.
 | one `TestR_CUR_029_…Reads…` per format with a reader (14) | unit | under 1 ms each | strings |
 | `TestR_CUR_007_AnNpmLookupOfANameInUpperCaseFindsTheLowerCasePackage` | unit | milliseconds | `left-pad.json`, 4.9 KB, already in the fixture |
 | `TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead` | unit | milliseconds | `gradle-shadow-metadata.xml`, 1.7 KB, captured 2026-12-18 |
-| `TestR_CUR_007_AChartIsReadFromItsPartOfTheIndex`, `TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex` | unit | milliseconds | indexes of a few hundred bytes built in the test |
+| `TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex` | unit | milliseconds | an index of a few hundred bytes built in the test |
 | `TestR_CUR_007_AGoLookupOfAPackagesPathFindsItsModule`, `TestR_CUR_007_ALookupOfARolesNameFindsTheRole`, `TestR_CUR_007_AGatedModelIsLookedUpWithItsHeadCommit` | unit | milliseconds | answers of a few hundred bytes |
 | `TestR_CUR_007_ADebianLookupOfANameNoIndexListsSaysItAnswersFromTheIndexes`, `TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo`, `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo` | unit | milliseconds | the formats' twins, empty or the Debian fixture |
 | the subtest "a US-ASCII document of ASCII bytes" (`internal/formats/untrusted`) | unit | microseconds | a few bytes |
 | "R-CUR-007 a name no index … " and "R-CUR-029 a copied command …" (`remote-upstream.spec.ts`) | Vitest | about 0.2 s each | canned answers |
 
 What a leg gains: the unit job well under a second; no integration or end-to-end case.
+
+### A document the remote does not store is kept parsed (R-CUR-008, Q-CUR-296)
+
+A Helm remote that stores no `index.yaml` answers the lookup and the search from the upstream's index, which the engine's keeper holds
+parsed per replica and revalidates; a remote that stores its index answers from the rows of its fill:
+
+```mermaid
+flowchart LR
+  F["helm source()"] -- "RemoteServesName: known" --> R[storedIndex: rows]
+  F -- none stored --> K["discover.Kept → catalogueUpstream.Kept"]
+  K --> E["keptDocuments.Keep<br/>(period, bound, one read per key)"]
+  E -- "stale or none" --> P["readIf → Peruse<br/>If-None-Match, If-Modified-Since"]
+  E --> I[keptIndex: entries, folded texts]
+```
+
+| File | What |
+|---|---|
+| [discover/kept.go](../../internal/mirror/discover/kept.go) | `Keeping`, `Keeper`, `KeepRead`, `KeepParse`, `Validators`; `Kept`, which parses `Document` at every call where the upstream keeps nothing (the kit's) |
+| [catalogue/kept.go](../../internal/remotecuration/catalogue/kept.go) | the engine's keeper: the period `cache_ttl`, its own bound `cache_bytes` (a form above a quarter not kept), one read at a time per key; lent through `Lend.Keep` to every call but one `stored` runs for the guard |
+| [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go) | `Kept` keyed by repository, upstream and path; `readIf` sends the validators through `proxy.Get` (`IfNoneMatch`, `IfModifiedSince`) and reads a `304` as unchanged |
+| [helm/catalogue_index.go](../../internal/formats/helm/catalogue_index.go) | `source` (stored rows or the kept index), `keptIndex` (each chart's entries with the fields the catalogue answers, the folded texts `HelmRemoteSearch` matches) |
+
+**How another format uses it:** where its catalogue reads one whole document for every call, parse it once with a `KeepParse` that
+returns the form and its size, and read it with `discover.Kept`; answer from the remote's own rows wherever the remote stores the document.
+
+| Test | Tier | Run time | Data |
+|---|---|---|---|
+| `TestR_CUR_008_AKeptDocumentIsReadOnceAndRevalidated`, `TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument` (`internal/remotecuration/catalogue`) | unit | about 20 ms | documents of a few bytes |
+| `TestR_CUR_008_ADiscoveryRequestCarriesTheValidatorsOfAKeptDocument` (`internal/proxy`) | unit | about 10 ms | a loopback listener, a few bytes |
+| `TestR_CUR_008_AHelmRemoteThatStoresNoIndexKeepsTheUpstreamsIndex`; `TestR_HELM_014_TheSearchFindsChartsByTheWordsOfTheIndex` over both sources (`internal/formats/helm`) | unit | milliseconds | `testdata/prometheus-community-index.yaml`, 10 KB captured 2026-12-19; the test's index of 900 bytes |
+| the subtest "R-CUR-008 the lookups and the search …" of `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (area `helmremote`) | integration | about 2.2 s, 2.1 s of it the period | two charts of about 300 bytes; the stub's index now sends an `ETag` and answers `304` |
+
+What a leg gains: the unit job a few tens of milliseconds; the `helmremote` shard about 2.2 s.
 
 ## R4 · Downloads ahead and the queue
 

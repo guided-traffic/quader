@@ -6,7 +6,8 @@
 // `make helm-stub-image`) in the e2e set helm (R-HELM-024), there with the host names of its Services, the charts of [Corpus] and the
 // control API.
 //
-//	GET https://charts.localhost/<dir>/index.yaml          ─▶ the index of the directory's charts; Huge: n bytes with their length, unwritten
+//	GET https://charts.localhost/<dir>/index.yaml          ─▶ the index of the directory's charts with its ETag, 304 to its If-None-Match;
+//	                                                          Huge: n bytes with their length, unwritten
 //	GET https://charts.localhost/<dir>/<name>-<ver>.tgz     ─▶ an archive the index names relative; Throttled: 429 with Retry-After
 //	GET https://<Chart.Host>/<dir>/<name>-<ver>.tgz[.prov]  ─▶ an archive (or its .prov) the index names absolute
 //	GET https://<any host>/-/stub/counts                    ─▶ the counters, with the control token (control.go); never counted
@@ -245,6 +246,14 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request, dirName string) {
 		return
 	}
 	body := Index(dirName, port, charts)
+	// The index's validator, as a web server sends one: a conditional request of an unchanged index is answered 304 without a body.
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	w.Header().Set("ETag", etag)
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(body)

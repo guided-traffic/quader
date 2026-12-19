@@ -15170,6 +15170,32 @@ go.mod line fails the build.
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-035, Q-REPO-680;
 [security/transport-encryption.md](security/transport-encryption.md).
 
+### ADR-754 · The catalogue's upstream keeps a document a format parses for every call
+
+**Status:** Decided by the development agent on 2026-12-19 (package HELM-INDEX), building
+[Q-CUR-296](spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed).
+
+**Context.** The catalogue stores nothing (R-CUR-008, Q-CUR-13), so a Helm remote that stored no index fetched the upstream's whole
+`index.yaml` (7 MB for prometheus-community) for every lookup and could not search at all. The format contract's leaf
+`internal/mirror/discover` offered no way to keep a parsed document across calls, nor a conditional request.
+
+**Decision.** The leaf gains `Keeping` (`Kept(ctx, path, variant, parse)`), an optional interface of the `Upstream` the catalogue lends,
+with `Keeper`, `KeepRead`, `KeepParse`, `KeepAnswer` and `Validators`, and the helper `discover.Kept`, which falls back to `Document`
+parsed at every call. The engine's keeper holds a format's parsed form per replica within `cache_bytes`, answers it within `cache_ttl` and
+then reads the document with `If-None-Match` and `If-Modified-Since` (`proxy.Get` gains both). A call the search guard withholds is lent
+no keeper. It is an addition: `ContractVersion` stays.
+
+**Consequences.** An unchanged document costs one conditional request per period and replica; a format reads it through one call. A
+replica holds up to `cache_bytes` more. Unit tests of the keeper, the discovery request and Helm's catalogue, and one subtest of the area
+`helmremote`, test it.
+
+**Alternatives considered.** Filling the remote's index from the catalogue: a populate through the session cookie, which R-AUTHZ-008
+refuses. A cache inside the Helm format: the conditional request needs the lent upstream either way, and another format with one large
+document would repeat it.
+
+**Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-025; [spec/remote-curation.md](spec/remote-curation.md) R-CUR-008,
+Q-CUR-296.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17456,10 +17482,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-164 questions on [spec/remote-curation.md](spec/remote-curation.md).
+165 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 164 questions</summary>
+<summary>Q-CUR: 165 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17475,7 +17501,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-10](spec/remote-curation.md#q-cur-10--oci-a-tag-is-the-version-content-by-digest-follows-the-image-and-the-stored-tags) | OCI: a tag is the version; content by digest follows the image and the stored tags | Decided by the development agent | (a) A rule's version is a tag; a manifest by digest is delivered when the image is delivered without version rules, or a delivered tag's stored document names it directly or through a stored index; a blob by digest is delivered when some version of the image is | — |
 | [Q-CUR-11](spec/remote-curation.md#q-cur-11--who-the-holders-of-manage-and-the-administrator-allow-the-mode-is-configuration-triage-stays-separate) | Who: the holders of `manage` and the administrator allow; the mode is configuration; triage stays separate | Decided by the development agent | (a) Rules and requests: `manage` or `admin`; the mode: configuration (write-config, Owner); gates' releases stay triage | — |
 | [Q-CUR-12](spec/remote-curation.md#q-cur-12--the-catalogue-is-a-declared-part-of-the-format-contract-the-contract-version-rises-to-11) | The catalogue is a declared part of the format contract; the contract version rises to 11 | Decided by the development agent | (a) Every remote format declares its catalogue or a reason per call, as it declares its probes; version 11 | [ADR-228](#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version) |
-| [Q-CUR-13](spec/remote-curation.md#q-cur-13--the-catalogue-stores-nothing-in-the-cache) | The catalogue stores nothing in the cache | Decided by the development agent | (a) The catalogue reads stored documents and fetches the rest without storing; its own short cache keeps parsed pages | — |
+| [Q-CUR-13](spec/remote-curation.md#q-cur-13--the-catalogue-stores-nothing-in-the-cache) | The catalogue stores nothing in the cache | Decided by the development agent | (a) The catalogue reads stored documents and fetches the rest without storing; its own short cache keeps parsed pages | [ADR-754](#adr-754--the-catalogues-upstream-keeps-a-document-a-format-parses-for-every-call) |
 | [Q-CUR-14](spec/remote-curation.md#q-cur-14--who-browses-what-signed-in-readers-in-mode-onlyallowed-a-reader-sees-what-is-delivered-and-looks-up-by-name) | Who browses what: signed-in readers; in mode `onlyAllowed` a reader sees what is delivered and looks up by name | Decided by the development agent | (a) Signed-in readers; in `onlyAllowed` search and levels show readers the delivered hits with the count of the others, a lookup by exact name shows a reader what the search shows and names the rest, Q-CUR-280 | — |
 | [Q-CUR-15](spec/remote-curation.md#q-cur-15--second-hosts-come-from-the-preset-and-docker-hubs-undocumented-search-is-used-with-a-fallback) | Second hosts come from the preset, and Docker Hub's undocumented search is used with a fallback | Decided by the development agent | (a) `catalogueHosts` of a preset; an undocumented endpoint only where no documented one answers the need, and its failure turns the capability off for the period | — |
 | [Q-CUR-16](spec/remote-curation.md#q-cur-16--debian-quader-searches-the-indexes-it-read-by-words-as-apt-search-does) | Debian: Quader searches the indexes it read, by words, as `apt search` does | Decided by the development agent | (a) Words AND-ed, each a case-insensitive substring of the name, `Provides`, the short description and the long description of `Translation-en` where read; `Names only` | — |
@@ -17627,6 +17653,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-293](spec/remote-curation.md#q-cur-293--a-galaxy-role-is-found-by-its-name) | A Galaxy role is found by its name | Decided by the development agent on 2026-12-18 | (a) A name no collection holds is asked of the role API by owner and name, and the role is answered with its versions under the name a remote stores a role by, `role/<id>`, its description naming `owner.name` | — |
 | [Q-CUR-294](spec/remote-curation.md#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) | A gated model is shown by its head where its refs are refused | Decided by the development agent on 2026-12-18 | (a) The model is answered with the head commit its info names, as its one version, where the refs are refused | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-CUR-295](spec/remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) | A name typed in another case finds the package of the case the ecosystem uses | Decided by the development agent on 2026-12-18 | (a) A name not found is asked once more in lower case where the ecosystem names packages so (npm since 2017, Helm's charts); the Hub's answer names the model in its own case | — |
+| [Q-CUR-296](spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed) | A Helm remote that stores no index reads the upstream's index once and keeps it parsed | Decided by the development agent on 2026-12-19 | (b) The catalogue keeps an upstream's document parsed per replica, revalidated with its `ETag` and `Last-Modified` after the period, shared by the lookup and the search, storing nothing | [ADR-754](#adr-754--the-catalogues-upstream-keeps-a-document-a-format-parses-for-every-call) |
 
 </details>
 

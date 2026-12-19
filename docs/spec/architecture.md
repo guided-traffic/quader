@@ -3950,7 +3950,10 @@ type UploadSession struct {
 // repository's delivery rules deliver, so such a plan counts only those (DeliveredBy reads it; every version for an Upstream without it,
 // a download ahead's; remote-curation.md R-CUR-026, Q-CUR-226, ADR-283). discover.Hosted, ExtraHosts() []string, names the patterns of
 // the repository's extraHosts, so a catalogue lists only the versions whose archive a client may fetch (ExtraHostsOf reads it; none for
-// an Upstream without it; ADR-319).
+// an Upstream without it; ADR-319). discover.Keeping, Kept(ctx, path, variant string, parse KeepParse) (v any, found bool, err error), is
+// implemented by the catalogue's Upstream: an upstream's document the repository does not store, in the form parse makes of it, kept per
+// replica by the engine and revalidated with its validators (discover.Kept reads it; Document parsed at every call for an Upstream without
+// it; remote-curation.md Q-CUR-296).
 //
 // catalog.Facts gains RegistryRoot (the one format whose client address is the root of a host: ProtocolBasePath is
 // catalog.RegistryRootBasePath, "/v2/{project}/{key}/"; the catalog refuses a second format that declares it, Q-OCI-4) and

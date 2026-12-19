@@ -4119,7 +4119,7 @@
           "properties": {
             "cache_bytes": {
               "default": "32MiB",
-              "description": "Per replica: the parsed pages of the catalogue's answers (names and facts, never a document's bytes); 0 turns the cache off (R-CUR-008).",
+              "description": "Per replica: the parsed pages of the catalogue's answers (names and facts, never a document's bytes), and as much again for the whole documents a format keeps parsed, such as a Helm remote's index it does not store; 0 turns both off (R-CUR-008).",
               "type": [
                 "string",
                 "integer"
@@ -4130,7 +4130,7 @@
             },
             "cache_ttl": {
               "default": "5m",
-              "description": "How long a parsed answer of the catalogue is kept; 0s keeps none (R-CUR-008).",
+              "description": "How long a parsed answer of the catalogue is kept, and after which a kept document is checked with the upstream again; 0s keeps no answer and checks at every call (R-CUR-008).",
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_PROXY_CATALOGUE_CACHE_TTL",

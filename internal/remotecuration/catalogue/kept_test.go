@@ -1,0 +1,164 @@
+package catalogue
+
+import (
+	"context"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+)
+
+// TestR_CUR_008_AKeptDocumentIsReadOnceAndRevalidated holds the catalogue's kept documents to Q-CUR-296: the first call reads the document
+// without validators and keeps what the format parsed; a call within the period sends nothing; after it the document is read with the
+// validators of the kept form, a 304 keeps the form without parsing it again and a 200 replaces it; a 404 forgets it; a form above a
+// quarter of cache_bytes, or any with cache_bytes 0, is answered and not kept; calls that find a read running wait for it. A fake read
+// in process; milliseconds, documents of a few bytes.
+func TestR_CUR_008_AKeptDocumentIsReadOnceAndRevalidated(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	type upstream struct {
+		sent    []discover.Validators
+		answer  discover.KeepAnswer
+		parses  int
+		keeper  *keptDocuments
+		now     time.Time
+		setting Settings
+	}
+	newUpstream := func(st Settings) *upstream {
+		u := &upstream{now: t0, setting: st}
+		u.keeper = newKeptDocuments(func() time.Time { return u.now }, func() Settings { return u.setting })
+		return u
+	}
+	keep := func(u *upstream) (any, bool, error) {
+		return u.keeper.Keep(ctx, "7\x00https://charts.example/\x00index.yaml\x00", func(_ context.Context, v discover.Validators) (discover.KeepAnswer, error) {
+			u.sent = append(u.sent, v)
+			return u.answer, nil
+		}, func(doc []byte) (any, int64, error) {
+			u.parses++
+			return string(doc), int64(len(doc)), nil
+		})
+	}
+	first := discover.Validators{ETag: `"1"`, LastModified: "Fri, 18 Dec 2026 22:56:06 GMT"}
+
+	t.Run("R-CUR-008 read once, then within the period from the kept form, then revalidated", func(t *testing.T) {
+		u := newUpstream(defaults())
+		u.answer = discover.KeepAnswer{Doc: []byte("one"), Found: true, Validators: first}
+		for range 2 {
+			if v, found, err := keep(u); err != nil || !found || v != "one" {
+				t.Fatalf("Keep = %v %v %v, want the parsed form", v, found, err)
+			}
+		}
+		if len(u.sent) != 1 || u.sent[0] != (discover.Validators{}) || u.parses != 1 {
+			t.Fatalf("two calls within the period sent %+v and parsed %d times, want one read without validators", u.sent, u.parses)
+		}
+		u.now = t0.Add(301 * time.Second)
+		u.answer = discover.KeepAnswer{Found: true, Unchanged: true}
+		if v, found, err := keep(u); err != nil || !found || v != "one" || len(u.sent) != 2 || u.sent[1] != first || u.parses != 1 {
+			t.Fatalf("after the period: %v %v %v, sent %+v, %d parses; want the kept form, one conditional read and no parse", v, found, err, u.sent, u.parses)
+		}
+		if _, _, _ = keep(u); len(u.sent) != 2 {
+			t.Fatalf("a 304 did not start a new period: sent %+v", u.sent)
+		}
+		u.now = t0.Add(602 * time.Second)
+		second := discover.Validators{ETag: `"2"`}
+		u.answer = discover.KeepAnswer{Doc: []byte("two"), Found: true, Validators: second}
+		if v, _, err := keep(u); err != nil || v != "two" || u.parses != 2 {
+			t.Fatalf("a changed document: %v %v, %d parses; want it parsed again", v, err, u.parses)
+		}
+		u.now = t0.Add(903 * time.Second)
+		u.answer = discover.KeepAnswer{}
+		if v, found, err := keep(u); err != nil || found || v != nil || u.sent[3] != second {
+			t.Fatalf("a document gone: %v %v %v, sent %+v; want not found after a read with the second validators", v, found, err, u.sent)
+		}
+		u.answer = discover.KeepAnswer{Doc: []byte("three"), Found: true}
+		if _, _, err := keep(u); err != nil || u.sent[4] != (discover.Validators{}) {
+			t.Fatalf("after a 404 the read sent %+v, %v; want no validators", u.sent[4], err)
+		}
+	})
+
+	t.Run("R-CUR-008 a form above a quarter of the bytes, or with no bytes, is answered and not kept", func(t *testing.T) {
+		for _, bytes := range []int64{64, 0} {
+			st := defaults()
+			st.CacheBytes = bytes
+			u := newUpstream(st)
+			u.answer = discover.KeepAnswer{Doc: []byte("a form of more than sixteen bytes"), Found: true, Validators: first}
+			for range 2 {
+				if v, found, err := keep(u); err != nil || !found || v != "a form of more than sixteen bytes" {
+					t.Fatalf("cache_bytes %d: %v %v %v", bytes, v, found, err)
+				}
+			}
+			if len(u.sent) != 2 || u.sent[1] != (discover.Validators{}) {
+				t.Errorf("cache_bytes %d: sent %+v, want two reads without validators", bytes, u.sent)
+			}
+		}
+	})
+
+	t.Run("R-CUR-008 calls that find a read running wait for it", func(t *testing.T) {
+		k := newKeptDocuments(func() time.Time { return t0 }, defaults)
+		release := make(chan struct{})
+		var reads atomic.Int32
+		read := func(context.Context, discover.Validators) (discover.KeepAnswer, error) {
+			reads.Add(1)
+			<-release
+			return discover.KeepAnswer{Doc: []byte("one"), Found: true}, nil
+		}
+		parse := func(doc []byte) (any, int64, error) { return string(doc), 3, nil }
+		var wg sync.WaitGroup
+		got := make([]any, 5)
+		for i := range got {
+			wg.Go(func() { got[i], _, _ = k.Keep(ctx, "key", read, parse) })
+		}
+		time.Sleep(20 * time.Millisecond)
+		close(release)
+		wg.Wait()
+		for i, v := range got {
+			if v != "one" {
+				t.Errorf("call %d got %v", i, v)
+			}
+		}
+		if n := reads.Load(); n != 1 {
+			t.Errorf("five calls read %d times, want once", n)
+		}
+	})
+}
+
+// keepLender lends upstreams that record whether the call was lent the keeper.
+type keepLender struct {
+	mu    sync.Mutex
+	keeps []bool
+}
+
+func (l *keepLender) Lend(_ context.Context, _ Target, o Lend) (discover.Upstream, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.keeps = append(l.keeps, o.Keep != nil)
+	return &fakeUpstream{spend: o.Spend}, nil
+}
+
+// TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument: a lookup the search guard withholds answers from what the repository holds,
+// so it is lent no keeper, whose forms are the upstream's answers (Q-CUR-296); a lookup the guard passes is lent the engine's. A fake format
+// and a fake upstream in process; milliseconds, no data.
+func TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument(t *testing.T) {
+	ctx := context.Background()
+	tgt := Target{RepoID: 7, Repo: "it/helm-remote", Format: "helm", Upstream: "https://charts.example/"}
+	l := &keepLender{}
+	e, err := New(Options{
+		Catalogues: func(string) (discover.Catalogue, bool) { return &fakeCatalogue{}, true },
+		Lender:     l, Settings: defaults, Now: time.Now,
+		Withheld: func(_ context.Context, _ int64, term string) (bool, error) { return term == "secret-chart", nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Package(ctx, tgt, "secret-chart", discover.VersionsRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Package(ctx, tgt, "podinfo", discover.VersionsRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(l.keeps) != 2 || l.keeps[0] || !l.keeps[1] {
+		t.Errorf("the calls were lent a keeper %v, want the withheld lookup none and the passed one the engine's", l.keeps)
+	}
+}

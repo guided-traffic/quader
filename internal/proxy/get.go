@@ -28,6 +28,9 @@ type Get struct {
 	Method string
 	// Accept is the Accept header, "" for none.
 	Accept string
+	// IfNoneMatch and IfModifiedSince make the request conditional, "" for none: the validators of a copy the caller keeps, which the
+	// upstream answers 304 Not Modified while it is current (the catalogue's kept documents, remote-curation.md Q-CUR-296).
+	IfNoneMatch, IfModifiedSince string
 	// Max bounds the body; 0 is [DiscoveryDocumentMaxBytes].
 	Max int64
 	// MirrorHosts are the hosts besides the upstream's and the extraHosts entries that the request may reach, and that never
@@ -131,6 +134,12 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	}
 	if g.Accept != "" {
 		req.Header.Set("Accept", g.Accept)
+	}
+	if g.IfNoneMatch != "" {
+		req.Header.Set("If-None-Match", g.IfNoneMatch)
+	}
+	if g.IfModifiedSince != "" {
+		req.Header.Set("If-Modified-Since", g.IfModifiedSince)
 	}
 	req.Header.Set("Accept-Encoding", "identity")
 	f := &fetcher{

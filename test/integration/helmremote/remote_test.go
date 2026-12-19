@@ -75,6 +75,10 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.stub.SetCharts("signed", signed, unsigned)
 	e.repo("helm-signed", "signed")
 	e.st.Repository("helm-release", "local", "helm", "")
+	// R-CUR-008, Q-CUR-296: a remote the catalogue browses before any client read its index.
+	e.stub.SetCharts("browse", helmstub.Chart{Name: "podinfo", Version: "6.7.1", Body: chart(t, "podinfo", "6.7.1", "o")},
+		helmstub.Chart{Name: "redis", Version: "0.1.0", Description: "A key-value store", Body: chart(t, "redis", "0.1.0", "p")})
+	e.repo("helm-browse", "browse")
 	e.start()
 
 	t.Run("the index twice is asked once and rendered from its entries", func(t *testing.T) {
@@ -99,6 +103,46 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		}
 		if n := e.count("helm_remote_entries", "helm-remote"); n != 5 {
 			t.Errorf("%d rows of the upstream's entries, want 5", n)
+		}
+	})
+
+	t.Run("R-CUR-008 the lookups and the search of a remote that stores no index read it once and store nothing", func(t *testing.T) {
+		e := e.at(t)
+		base := "/api/v1/projects/" + project + "/repositories/helm-browse/upstream/"
+		lookup := func(name string) {
+			t.Helper()
+			if a := e.st.Do(e.r, http.MethodGet, base+"package?name="+name, e.admin, nil); a.Status != http.StatusOK {
+				t.Fatalf("the lookup of %s: %d %.300s", name, a.Status, a.Body)
+			}
+		}
+		lookup("podinfo")
+		lookup("redis")
+		a := e.st.Do(e.r, http.MethodGet, base+"search?q=key-value", e.admin, nil)
+		if hits, _ := a.JSON(t)["hits"].([]any); a.Status != http.StatusOK || len(hits) != 1 || hits[0].(map[string]any)["name"] != "redis" {
+			t.Fatalf("the search before any client read the index: %d %.300s, want redis", a.Status, a.Body)
+		}
+		statuses := func() map[string]int {
+			out := map[string]int{}
+			for _, en := range e.stub.Counts().Entries {
+				if en.Kind == helmstub.KindIndex && strings.HasSuffix(en.Path, "/browse/index.yaml") {
+					for k, v := range en.Statuses {
+						out[k] += v
+					}
+				}
+			}
+			return out
+		}
+		if got := statuses(); got["200"] != 1 {
+			t.Errorf("two lookups and a search read the index %v, want one 200", got)
+		}
+		if n, m := e.count("remote_cache_entries", "helm-browse"), e.count("helm_remote_entries", "helm-browse"); n != 0 || m != 0 {
+			t.Errorf("the catalogue stored %d cache entries and %d entry rows, want none", n, m)
+		}
+		// After the catalogue's period of 2 s, a lookup revalidates the kept index: 304, and the index is not read again.
+		time.Sleep(2100 * time.Millisecond)
+		lookup("podinfo")
+		if got := statuses(); got["200"] != 1 || got["304"] < 1 {
+			t.Errorf("after the period the index was asked %v, want still one 200 and a 304", got)
 		}
 	})
 

@@ -90,6 +90,10 @@ who can make Quader download how much, and what is kept of content that no clien
   replica, never a document's bytes, and nothing it keeps is served to a client. A page that found nothing is kept only when the call
   asked the upstream, so the period still spares an upstream's budget; a not-found answered from Quader's own rows (Debian) is asked
   again, against the database and not the upstream (Q-CUR-164).
+- A whole document a format reads for every call (a Helm remote's index while the remote stores none) is kept parsed per replica within
+  another 32 MiB, a form above a quarter of it not kept, and read again after the period only conditionally (Q-CUR-296). The keeper is
+  shared by the people who browse the repository, as the cache is; a call the search guard withholds is lent none, so a guarded lookup
+  never answers from it.
 - A catalogue call stores nothing in the repository's cache, its rows or the negative cache: browsing never populates, so the rule that a
   session cookie never fills a cache (R-AUTHZ-008) holds for it unchanged.
 - A failure's excerpt in the download queue is the first 512 bytes of the upstream's answer as printable text with known secret shapes
@@ -458,12 +462,13 @@ Turning `examineOnRequest` off on such a remote closes it, at the cost of the ve
 registry whose names are confidential to its deciders, and an asker who reads their own usage or a client's error to probe it. The
 owner kept all three channels on 2026-12-15 ("(a) Alle drei lassen").
 
-### H-4261 · A lookup on a fresh Helm remote reads the whole index each time
+### H-4261 · A Helm index the catalogue cannot keep is read whole at each call
 
-Component: Helm's catalogue (R-CUR-008, [Q-CUR-289](../spec/remote-curation.md#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read)).
-Subject: the upstream of a Helm remote no client has read through, and the replica that answers the lookup. Live until a client fills the
-index. The catalogue stores nothing (R-CUR-008), so each lookup of another chart, or of the same one after the engine's short cache,
-fetches the index whole (prometheus-community's was 7,001,678 bytes on 2026-12-18) and parses the chart's part of it (at most 118 ms there,
-measured). The budget bounds it to 30 lookups a minute per person and 120 per repository, so one repository can make Quader fetch about
-840 MB a minute from its upstream; the same read answered `404` before Q-CUR-289. What makes it real: several people trying charts on a
-remote of a large index before any client used it, or a script against the API.
+Component: the catalogue's kept documents (R-CUR-008, [Q-CUR-296](../spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed)).
+Subject: the upstream of a Helm remote that stores no index, and the replica that answers the catalogue. Live in three cases, dormant
+otherwise. The index is read whole once per replica and after each change upstream (prometheus-community's: 7,004,706 bytes, a parse of
+273 ms allocating 137 MB, measured on 2026-12-19), and then only conditionally. It is read whole at every period (300 s) for an upstream
+that sends neither `ETag` nor `Last-Modified`; at every call for an index whose kept form is above a quarter of
+`proxy.catalogue.cache_bytes` (8 MiB by default; prometheus-community's form counts 2,979,520 bytes) or with `cache_bytes: 0`; and once
+more whenever the replica's other kept forms push it out. The budget still bounds each case to 120 reads a minute per repository. What
+makes it real: an index of tens of megabytes, or a chart repository behind a server without validators.

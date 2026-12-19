@@ -644,7 +644,7 @@ Priority: **P1** · Covers: ART-044
   | The version in the text was dropped | the first page shows the versions it matches, as a filter typed in the field | [Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page) |
   | A name in another case (`React`, `Prometheus`, `qwen/qwen2.5-0.5b-instruct`) | the package of the case the ecosystem gives names in, and the upstream's own spelling | [Q-CUR-295](#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) |
   | Debian, RPM and apk said "no package named" for every package before a client read an index | `404 catalogue_not_indexed`, which says whether an index was read | [Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read) |
-  | A format read only what a client had stored (Helm), a reader refused a valid answer (the Gradle Plugin Portal), a gated model's refs answered `401` (Hugging Face) | the format reads the upstream's answer itself | [Q-CUR-289](#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read), [Q-CUR-290](#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii), [Q-CUR-294](#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) |
+  | A format read only what a client had stored (Helm), a reader refused a valid answer (the Gradle Plugin Portal), a gated model's refs answered `401` (Hugging Face) | the format reads the upstream's answer itself | [Q-CUR-289](#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read) and [Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed), [Q-CUR-290](#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii), [Q-CUR-294](#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) |
   | A name the ecosystem completes (a Go package's path, a provider type without a namespace, a Galaxy role) | the format completes it as its client does | [Q-CUR-291](#q-cur-291--a-go-packages-path-finds-its-module), [Q-CUR-292](#q-cur-292--a-terraform-provider-type-alone-is-hashicorps), [Q-CUR-293](#q-cur-293--a-galaxy-role-is-found-by-its-name) |
 
   A format added later implements `discover.LookupReader` with its own clients' commands and its sites' pages; kit check 22 reads a
@@ -691,7 +691,7 @@ Acceptance criteria:
   `TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo`, `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo`; kit check 22 holds
   `Indexed` and `IndexesRead` together once the case's package was found); npm's case
   (`TestR_CUR_007_AnNpmLookupOfANameInUpperCaseFindsTheLowerCasePackage`); Helm's chart on a fresh remote
-  (`TestR_CUR_007_AChartIsReadFromItsPartOfTheIndex`, `TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex`); the
+  (`TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex`, `TestR_CUR_008_AHelmRemoteThatStoresNoIndexKeepsTheUpstreamsIndex`); the
   Gradle Plugin Portal's document (`TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead`); Go's package path
   (`TestR_CUR_007_AGoLookupOfAPackagesPathFindsItsModule`); a Galaxy role (`TestR_CUR_007_ALookupOfARolesNameFindsTheRole`); a gated
   model (`TestR_CUR_007_AGatedModelIsLookedUpWithItsHeadCommit`).
@@ -728,7 +728,23 @@ Priority: **P1** · Covers: ART-044
   `429` with its `Retry-After` and is not retried within the call.
 - **Short caching.** Answers are kept per replica in an in-process cache of `proxy.catalogue.cache_bytes` (32 MiB) for
   `proxy.catalogue.cache_ttl` (300 s; npm's search answers `max-age=300`), keyed by repository, upstream URL, call and arguments. What
-  is kept is the parsed page (names, facts), never a document's bytes; a README of R-CUR-028 is kept as its text, at most 1 MiB. Quader's own state of a row (R-CUR-009) is added at answer time
+  is kept is the parsed page (names, facts), never a document's bytes; a README of R-CUR-028 is kept as its text, at most 1 MiB.
+- **Kept documents.** A whole document a format reads for every call and the repository does not store (a Helm remote's `index.yaml`)
+  is kept per replica in the form the format parsed it into, within another `cache_bytes`, a form above a quarter of it not kept; after
+  `cache_ttl` it is read again with its `ETag` and `Last-Modified`, and a `304` keeps it for another period. The lookup and the search
+  share it; a call the guard withholds is lent none
+  ([Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed)):
+
+  ```mermaid
+  flowchart LR
+    call[lookup, search] --> s{remote stores the document?}
+    s -- yes --> rows[its rows]
+    s -- no --> k{kept, checked within cache_ttl?}
+    k -- yes --> form[the kept form]
+    k -- no --> c["GET with If-None-Match / If-Modified-Since"]
+    c -- 304 --> form
+    c -- 200 --> parse[parse, keep] --> form
+  ``` Quader's own state of a row (R-CUR-009) is added at answer time
   and never cached. A page that found nothing (a package not found, a search without a hit, a level without an entry) is kept only when a
   request of the call reached the upstream: a format that answers from what Quader holds of the upstream (Debian's parsed indexes,
   R-DEB-036) finds a package as soon as its index is parsed, and asking its rows again costs no upstream request (Q-CUR-164).
@@ -768,6 +784,11 @@ Acceptance criteria:
   `foreign_host_denied`; a shape failure of the declared undocumented search turns the capability off for the period; a not-found the
   upstream answered is kept for the period, while a format that answers from its own rows finds within the period what its index's
   parse added (lookup, search and level), and its pages that found something are kept.
+- Unit (`internal/remotecuration/catalogue`, `TestR_CUR_008_AKeptDocumentIsReadOnceAndRevalidated` and
+  `TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument`, milliseconds, a fake read; `internal/proxy`,
+  `TestR_CUR_008_ADiscoveryRequestCarriesTheValidatorsOfAKeptDocument`, a loopback listener): a kept document is read once, sent with its
+  validators after the period, kept on `304`, replaced on `200`, forgotten on `404`, not kept above a quarter of the bytes; calls wait for
+  a running read; a withheld call is lent no keeper; the discovery request carries `If-None-Match` and `If-Modified-Since`.
 - Unit (`internal/repository`, `TestR_CUR_008_TheCatalogueSearchIsGuardedByWhatProtectsANameNotByTheAllowList`, microseconds): in mode
   `onlyAllowed` a term no allow covers is kept from a forwarded search, not from the catalogue's; a blocked term, its stem and a
   globally claimed name are kept from both.
@@ -784,6 +805,9 @@ Acceptance criteria:
 - Integration (area `npm`, `TestR_CUR_008_…`, about 2 s, the counting npm stub with a search route added): a search through the API
   reaches the stub once for two identical calls; the packument of a package no client fetched is read and not stored
   (`remote_cache_entries` unchanged).
+- Integration (area `helmremote`, the subtest "R-CUR-008 the lookups and the search …" of `TestR_HELM_013_ARemoteServesAnUpstreamIndex`,
+  about 2.2 s, two charts of about 300 bytes): two lookups and a search of a remote that stores no index read it once and store nothing;
+  a lookup after the period of 2 s is answered `304`.
 
 ### R-CUR-009 · The catalogue's API and what a row carries
 Priority: **P1** · Covers: ART-044
@@ -5097,9 +5121,9 @@ the lookup dropped it and showed the newest 50 of up to 1,465 tags.
 
 ### Q-CUR-289 · Helm reads a chart's part of an index no client has read
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
-`ReadChart` of [read_chart.go](../../internal/formats/helm/index/read_chart.go), `catalogueRows` of
-[catalogue.go](../../internal/formats/helm/catalogue.go).
+Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT); **replaced on 2026-12-19** by
+[Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed), which keeps the whole
+index parsed for the lookup and the search alike; the text cut (`ReadChart`) is gone.
 
 Context: Helm's catalogue answered from the rows a client's fill writes of `index.yaml`. On a fresh remote of prometheus-community, every
 chart answered `404` though the catalogue had read the index (7,001,678 bytes, 47 charts, 4,594 entries). A full parse of that index
@@ -5111,9 +5135,8 @@ took 268 ms and allocated 124 MB, measured on 2026-12-18.
 | (b) Parse the whole index on each lookup | Simple | 124 MB per lookup |
 | (c) Store the rows from the catalogue's read | Fast afterwards | The catalogue stores nothing (R-CUR-008, Q-CUR-13) |
 
-**Choice:** (a). The search over a fresh remote still finds nothing until a client read the index:
-[H-4259](#h-4259--a-helm-search-on-a-fresh-remote-finds-nothing). **Applied in the spec:** R-CUR-007;
-[formats/helm.md](formats/helm.md) R-HELM-014.
+**Choice:** (a). The search over a fresh remote still found nothing until a client read the index (H-4259, closed by Q-CUR-296).
+**Applied in the spec:** R-CUR-007; [formats/helm.md](formats/helm.md) R-HELM-014.
 
 ### Q-CUR-290 · An XML document declared US-ASCII is read when its bytes are ASCII
 
@@ -5205,6 +5228,31 @@ Context: `React` and `Prometheus` answered `404`; `qwen/qwen2.5-0.5b-instruct` w
 | (b) Lower every name first | One request | Misses npm's old names in capitals |
 
 **Choice:** (a). PyPI, Cargo, OCI, Terraform and the Galaxy fold case as before. **Applied in the spec:** R-CUR-007.
+
+### Q-CUR-296 · A Helm remote that stores no index reads the upstream's index once and keeps it parsed
+
+Status: **Decided by the development agent on 2026-12-19** (package HELM-INDEX) — it stands until the owner objects. Built: the keeper of
+[kept.go](../../internal/remotecuration/catalogue/kept.go), `Kept` of [catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go)
+with the validators of `proxy.Get`, `discover.Keeping` of [kept.go](../../internal/mirror/discover/kept.go), Helm's `source` and
+`keptIndex` of [catalogue_index.go](../../internal/formats/helm/catalogue_index.go).
+
+Context: on a Helm remote no client had read through, each lookup of another chart, or of the same one after the period, fetched the
+whole index ([H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call)), and
+the search found nothing (H-4259): the owner's first try of a remote found nothing he searched for (2026-12-18). prometheus-community's
+index was 7,004,706 bytes on 2026-12-19; its parse took 273 ms and allocated 137 MB, its kept form counts 2,979,520 bytes, a search over
+that form takes 0.6 ms, and the upstream answers `ETag` and `Last-Modified` and a conditional request `304` (measured on 2026-12-19).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The lookup and the search fill the remote's index as a client's `helm repo update` does, and read its rows | One path, the fill's revalidation; the index is what every client reads | A `GET` through the session cookie would populate, which R-AUTHZ-008 refuses ([Q-CUR-13](#q-cur-13--the-catalogue-stores-nothing-in-the-cache)); a reader without the populate check would renew the index every client is served, and a screen's read never fills what the remote does not store (Q-REPO-626) |
+| (b) The catalogue keeps an upstream's document parsed per replica, revalidated with its `ETag` and `Last-Modified` after the period, shared by the lookup and the search, storing nothing (chosen) | Closes both gaps without a populate; an unchanged index costs one request and no body; the keeper is the engine's, so another format whose catalogue reads a whole document can use it | A replica keeps up to `cache_bytes` more; each replica reads the index once |
+| (c) A **Read the index** act, as Debian's ([Q-CUR-270](#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)) | An explicit `POST` may populate | One step more before a first try finds anything |
+
+**Choice:** (b). R-CUR-008's reason holds for the index: the catalogue is a `GET` a link can make a browser send, and a refreshed index
+advertises versions, which counts as populating (R-AUTHZ-008). A remote that stores its index is read from its rows as before, so what
+the catalogue shows equals what clients get. A call the search guard withholds is lent no keeper: it answers from what the repository
+holds, never from a form of the upstream's answer. Closes H-4259; H-4261 narrowed to what cannot be kept or revalidated. **Applied in the
+spec:** R-CUR-007, R-CUR-008; [formats/helm.md](formats/helm.md) R-HELM-014.
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 
@@ -5966,18 +6014,9 @@ more expensively than its plan.
 - The conditions of a curation policy and their wizard (SEC-009 to SEC-011), curation across sites (SEC-040, REPL-061).
 - Rules of a local or a virtual repository.
 - PyPI and every other format that does not exist (R-CUR-023).
-- [H-4259](#h-4259--a-helm-search-on-a-fresh-remote-finds-nothing),
-  [H-4260](#h-4260--an-rpm-or-apk-remote-finds-a-package-only-after-a-client-read-its-index) and
+- [H-4260](#h-4260--an-rpm-or-apk-remote-finds-a-package-only-after-a-client-read-its-index) and
   [H-4262](#h-4262--a-nuget-lookup-does-not-read-a-copied-command): what a first lookup still cannot find (R-CUR-007);
-  [H-4261](../security/remote-curation.md#h-4261--a-lookup-on-a-fresh-helm-remote-reads-the-whole-index-each-time) on the security page.
-
-### H-4259 · A Helm search on a fresh remote finds nothing
-
-Component: Helm's catalogue (R-CUR-007, [formats/helm.md](formats/helm.md) R-HELM-014). Subject: a person who searches a Helm remote no
-client has read through. Live for every new Helm remote. The lookup by name reads the chart's part of the index it reads
-([Q-CUR-289](#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read)), but the search runs over the rows a fill writes, so
-it answers no hit until a client's `helm repo update` filled the index; the lookup by exact name finds the chart meanwhile. What makes
-it real: a remote created and searched before any client used it, the owner's first try.
+  [H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call) on the security page.
 
 ### H-4260 · An RPM or apk remote finds a package only after a client read its index
 

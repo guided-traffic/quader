@@ -20,7 +20,9 @@ import (
 // index (true while the remote holds one) and counts the reads; the format reaches the rows through its bound port.
 type passUpstream struct {
 	stored bool
-	reads  int
+	// doc is the upstream's index, read when the remote stores none.
+	doc   []byte
+	reads int
 }
 
 var (
@@ -37,7 +39,7 @@ func (u *passUpstream) Get(context.Context, *url.URL, string, int64) (*discover.
 
 func (u *passUpstream) Document(_ context.Context, path, _ string) ([]byte, bool, error) {
 	u.reads++
-	return nil, u.stored && path == fileIndex, nil
+	return u.doc, (u.stored || u.doc != nil) && path == fileIndex, nil
 }
 
 func (u *passUpstream) Artifact(context.Context, string, int64) ([]byte, bool, error) {
@@ -135,12 +137,25 @@ func TestR_HELM_014_ThePresetsAreTheWellKnownChartRepositories(t *testing.T) {
 // TestR_HELM_014_TheSearchFindsChartsByTheWordsOfTheIndex: the search over a remote's index finds a chart by a word of its name, its
 // description or its keywords, every word of one version, case-insensitive; with NamesOnly by its name alone; a page holds Limit hits by
 // name and its cursor leads to the next; each hit is the chart's newest version by Helm's order with its description, keywords and
-// deprecation. An index the remote does not hold finds nothing. Milliseconds; the index of about 900 bytes.
+// deprecation. It finds the same over the rows of the index the remote stores and over the upstream's index of a remote that stores none
+// (Q-CUR-296). Milliseconds; the index of about 900 bytes.
 func TestR_HELM_014_TheSearchFindsChartsByTheWordsOfTheIndex(t *testing.T) {
+	for _, stored := range []bool{true, false} {
+		t.Run(map[bool]string{true: "the rows of the stored index", false: "the upstream's index of a remote that stores none"}[stored], func(t *testing.T) {
+			searchTheIndex(t, stored)
+		})
+	}
+}
+
+func searchTheIndex(t *testing.T, stored bool) {
 	h := namesHost(t)
+	twinOf(h).indexStored = stored
 	ra := h.Format().Remote().(remoteAdapter)
 	ctx := context.Background()
-	u := &passUpstream{stored: true}
+	u := &passUpstream{stored: stored}
+	if !stored {
+		u.doc = []byte(namesIndex)
+	}
 	search := func(q discover.SearchQuery) []string {
 		t.Helper()
 		var names []string

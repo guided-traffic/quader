@@ -4,8 +4,9 @@
 // The engine calls a format's browsing calls (discover.Catalogue) through an upstream the composition root lends it for one call, which
 // answers a document from the repository's stored copy or fetches it without storing, and refuses an artifact (R-CUR-008, Q-CUR-13):
 // browsing never fills a cache. Around the call it keeps the catalogue's own budget (upstream requests per repository and per person,
-// on the cluster limiter), a short per-replica cache of parsed pages, the bounds on untrusted answers (a document's size, the call's
-// time, a page's entries, a text's length), and the fallback of a capability whose upstream does not answer as expected (Q-CUR-15).
+// on the cluster limiter), a short per-replica cache of parsed pages, the documents a format keeps parsed and revalidates (kept.go,
+// Q-CUR-296), the bounds on untrusted answers (a document's size, the call's time, a page's entries, a text's length), and the fallback
+// of a capability whose upstream does not answer as expected (Q-CUR-15).
 // Quader's own state of a row (delivery, stored, queued, request) is the API's, added at answer time and never cached.
 package catalogue
 
@@ -90,6 +91,9 @@ type Lend struct {
 	// Spend is called before every request the upstream sends to the network; its error stops the request and is the call's answer.
 	// A document answered from the repository's stored copy costs nothing.
 	Spend func(ctx context.Context) error
+	// Keep is the engine's store of the documents a format keeps parsed (Q-CUR-296); nil for a call the guard withholds, which answers
+	// from what the repository holds alone.
+	Keep discover.Keeper
 }
 
 // Lender lends the upstream of one call (formathost's catalogue upstream, through the composition root).
@@ -128,6 +132,7 @@ type Options struct {
 type Engine struct {
 	o     Options
 	cache *pageCache
+	kept  *keptDocuments
 	mu    sync.Mutex
 	// off are the capabilities turned off by an answer that was not as expected, until their time (R-CUR-008).
 	off map[string]offEntry
@@ -164,7 +169,7 @@ func New(o Options) (*Engine, error) {
 	if o.PersonBudget == nil {
 		o.PersonBudget = NewWindow(func() int { return o.Settings().RequestsPerMinutePerPerson }, time.Minute, o.Now)
 	}
-	return &Engine{o: o, cache: newPageCache(o.Now), off: map[string]offEntry{}}, nil
+	return &Engine{o: o, cache: newPageCache(o.Now), kept: newKeptDocuments(o.Now, o.Settings), off: map[string]offEntry{}}, nil
 }
 
 // Caps answers the repository's capabilities (R-CUR-007), with a capability an unexpected answer turned off for its period.
@@ -380,8 +385,8 @@ func (e *Engine) storedLevel(ctx context.Context, t Target, cat discover.Catalog
 }
 
 // stored runs a call the guard withholds from what the repository holds alone (Q-CUR-278, Q-CUR-280): its upstream refuses every request
-// to the network, and a call that failed because it was refused answers none, the answer of nothing held. The page is kept under a key of
-// its own, apart from one the upstream answered.
+// to the network and is lent no kept document (Q-CUR-296), and a call that failed because it was refused answers none, the answer of
+// nothing held. The page is kept under a key of its own, apart from one the upstream answered.
 func stored[P any](ctx context.Context, e *Engine, t Target, call string, args any, into *P, run func(context.Context, discover.Upstream) (P, error), none P) error {
 	var refused atomic.Bool
 	refuse := func(context.Context) error {
@@ -674,14 +679,15 @@ func (e *Engine) catalogue(t Target) (discover.Catalogue, error) {
 // spender refused reached none). into receives
 // the page.
 func (e *Engine) call(ctx context.Context, t Target, call string, args any, into any, run func(context.Context, discover.Upstream) (any, error)) error {
-	return e.callWith(ctx, t, call, args, into, callHow{spend: e.spender(t), outcome: OutcomeOK}, run)
+	return e.callWith(ctx, t, call, args, into, callHow{spend: e.spender(t), outcome: OutcomeOK, keep: true}, run)
 }
 
-// callHow is how a call is made: the spender of its requests to the network (the budget's, or a withheld level's refusal) and the
-// outcome it counts when it answers.
+// callHow is how a call is made: the spender of its requests to the network (the budget's, or a withheld level's refusal), the
+// outcome it counts when it answers, and whether it reads the documents formats keep (a withheld call does not, Q-CUR-296).
 type callHow struct {
 	spend   func(context.Context) error
 	outcome string
+	keep    bool
 }
 
 // callWith is call made as how says.
@@ -706,13 +712,17 @@ func (e *Engine) callWith(
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var asked atomic.Bool
-	u, err := e.o.Lender.Lend(cctx, t, Lend{MaxBytes: st.MaxDocumentBytes, Spend: func(ctx context.Context) error {
+	lend := Lend{MaxBytes: st.MaxDocumentBytes, Spend: func(ctx context.Context) error {
 		if err := how.spend(ctx); err != nil {
 			return err
 		}
 		asked.Store(true)
 		return nil
-	}})
+	}}
+	if how.keep {
+		lend.Keep = e.kept
+	}
+	u, err := e.o.Lender.Lend(cctx, t, lend)
 	if err != nil {
 		return e.fail(t, call, err, st, cctx)
 	}

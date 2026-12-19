@@ -19,7 +19,8 @@ import (
 type DocumentResolver func(ctx context.Context, path, variant string) (doc []byte, found bool, err error)
 
 // Peruse reads the metadata document rq names from the upstream without storing it. g carries what a discovery request carries (the
-// format's handshake and exchange, the hosts besides the upstream's, the bound of the body); its URL and Accept are the format's request's.
+// format's handshake and exchange, the hosts besides the upstream's, the bound of the body, the validators of a conditional read); its URL
+// and Accept are the format's request's.
 // resolve answers the discovery document of a format that follows one. The answer is the upstream's, whatever its status, for the
 // caller to judge; a rate limit is a *upstream.RateLimitError, an open circuit a *BackgroundWait, the offline mode not_cached_offline.
 func (e *Engine) Peruse(ctx context.Context, rq Request, g Get, resolve DocumentResolver) (*GetResult, error) {

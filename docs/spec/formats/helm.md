@@ -592,7 +592,8 @@ remote's index lists, unit `TestR_REPO_065_WhatAProbeOfHelmIs`; the catalogue's 
 index ([catalogue.go](../../../internal/formats/helm/catalogue.go)), the kit's check 22; HELM-5: the presets
 ([presets.go](../../../internal/formats/helm/presets.go)) and `probePath` ([remote.go](../../../internal/formats/helm/remote.go)), the hint's
 reading of an answer ([probe_hint.go](../../../internal/formats/helm/probe_hint.go)) and the search over the rows (`searchIndex` of
-catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-8: the hint's two codes `helm_index_expected` and
+catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-INDEX: the upstream's index kept by the catalogue for a remote
+that stores none (`source`, `keptIndex` of [catalogue_index.go](../../../internal/formats/helm/catalogue_index.go), Q-CUR-296); HELM-8: the hint's two codes `helm_index_expected` and
 `helm_index_unreadable` in the API's list of a stage's reasons with `ProbeHinter`, and the search's hint `helmIndex` in the API's enum with
 `Search` switched on (ADR-453), each with the screen's sentence in `connection-test-words.ts` and `upstream-words.ts` (Q-HELM-33); the kit's check 22 over
 `Search: "kit"`, `TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`, the render
@@ -613,12 +614,13 @@ catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-8: 
   address are an OCI remote's: the URL's scheme is refused by R-REPO-024, and the creation flow says where they belong (Q-UI-2031).
 - **The probe** (R-REPO-065): `HEAD` of `helm.chart.get`, "a HEAD of a chart archive". The index is no probe: a `HEAD` of it would start a
   fill of up to 32 MiB.
-- **The catalogue** (R-CUR-007, Q-HELM-19): `Lookup` by exact name and `Search` over the names, descriptions and keywords of the rows of
-  the stored index (filled when stale, no other upstream request); `NoLevels` "a chart name has no levels". `VersionProbe` names a
-  version's archive. Where no fill has written the rows yet, the lookup reads the chart's part of the index the catalogue read, which it
-  does not store, and a name in capitals finds the chart of the lower-case name
-  ([Q-CUR-289](../remote-curation.md#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read),
-  [Q-CUR-295](../remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses)); the
+- **The catalogue** (R-CUR-007, Q-HELM-19): `Lookup` by exact name and `Search` over the names, descriptions and keywords of the
+  remote's index, no other upstream request; `NoLevels` "a chart name has no levels". `VersionProbe` names a version's archive. A remote
+  that stores its index is read from the rows of its fill; one that stores none from the upstream's index, which the catalogue reads once
+  and keeps parsed per replica, revalidated after its period and never stored
+  ([Q-CUR-296](../remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed)),
+  so a first try of a remote finds its charts. A name in capitals finds the chart of the lower-case name
+  ([Q-CUR-295](../remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses)); the
   lookup reads `helm install`, `helm pull` and Artifact Hub's page (R-CUR-029).
 
 Acceptance criteria:

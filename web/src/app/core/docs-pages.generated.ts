@@ -174,7 +174,11 @@ export interface DocPages {
     | 'attestations'
     | 'configure-the-client'
     | 'upload-from-the-page';
-  'formats/helm-charts': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
+  'formats/helm-charts':
+    | 'a-versions-page'
+    | 'configure-the-client'
+    | 'search-the-upstream'
+    | 'upload-from-the-page';
   'formats/go-modules': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
   'formats/maven':
     | 'a-file-still-being-scanned'

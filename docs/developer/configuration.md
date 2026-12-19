@@ -287,8 +287,8 @@ proxy:
   catalogue:
     requests_per_minute: 120               # default; 1 to 100000, per repository across replicas (R-CUR-008)
     requests_per_minute_per_person: 30     # default; 1 to 100000
-    cache_bytes: 32MiB                     # default; per replica, 0 turns the cache off
-    cache_ttl: 300s                        # default; 0s to 1h
+    cache_bytes: 32MiB                     # default; per replica, as much again for kept documents (Q-CUR-296), 0 turns both off
+    cache_ttl: 300s                        # default; 0s to 1h, also when a kept document is checked again
     max_document_bytes: 64MiB              # default; at least 1KiB
     timeout: 20s                           # default; 1s to 5m
   downloads:

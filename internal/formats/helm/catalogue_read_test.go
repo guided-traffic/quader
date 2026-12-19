@@ -2,11 +2,63 @@ package helm
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"os"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
+
+// keepingUpstream is the catalogue's upstream of a remote that stores no index: Kept reads the upstream's index once and keeps the
+// form the format parsed, as the engine's keeper does within its period; the stored copy is never read.
+type keepingUpstream struct {
+	doc   []byte
+	reads int
+	kept  any
+}
+
+var (
+	_ discover.Keeping        = (*keepingUpstream)(nil)
+	_ discover.RepositoryIDer = (*keepingUpstream)(nil)
+)
+
+func (u *keepingUpstream) Base() *url.URL {
+	b, _ := url.Parse("https://prometheus-community.github.io/helm-charts/")
+	return b
+}
+func (u *keepingUpstream) Settings() json.RawMessage { return nil }
+func (u *keepingUpstream) RepositoryID() int64       { return 1 }
+func (u *keepingUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+	return nil, errors.New("the catalogue sent a request of its own")
+}
+
+func (u *keepingUpstream) Document(context.Context, string, string) ([]byte, bool, error) {
+	return nil, false, errors.New("the catalogue read the stored copy of an index the remote does not store")
+}
+
+func (u *keepingUpstream) Artifact(context.Context, string, int64) ([]byte, bool, error) {
+	return nil, false, errors.New("the catalogue stores nothing")
+}
+
+func (u *keepingUpstream) Kept(_ context.Context, path, _ string, parse discover.KeepParse) (any, bool, error) {
+	if path != fileIndex {
+		return nil, false, nil
+	}
+	if u.kept == nil {
+		u.reads++
+		v, _, err := parse(u.doc)
+		if err != nil {
+			return nil, false, err
+		}
+		u.kept = v
+	}
+	return u.kept, true, nil
+}
 
 // TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex: a remote no client has read through holds no rows of its
 // upstream's index; the lookup reads the chart's versions from the index the catalogue reads, in any case of the name, and its probe
@@ -33,6 +85,73 @@ func TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex(t
 	probe, ok, err := a.VersionProbe(context.Background(), u, kitChart, kitKept)
 	if err != nil || !ok || len(probe.Files) != 1 || probe.Files[0].Path != ArchivePath(kitChart, kitKept) {
 		t.Errorf("VersionProbe = %+v %v %v", probe, ok, err)
+	}
+}
+
+// TestR_CUR_008_AHelmRemoteThatStoresNoIndexKeepsTheUpstreamsIndex: on a remote no client has read through, the lookups, the probe and the
+// searches read the upstream's index once through the catalogue's kept documents (Q-CUR-296) and store nothing: a chart in any case of its
+// name with its versions and description, a version's archive, a search by a word of the descriptions or keywords with the newest
+// version's deprecation. Once the remote stores its index, the catalogue reads the rows of its fill and not the upstream. Milliseconds; an
+// excerpt of prometheus-community's index (four charts, six versions, about 10 KB).
+func TestR_CUR_008_AHelmRemoteThatStoresNoIndexKeepsTheUpstreamsIndex(t *testing.T) {
+	ctx := context.Background()
+	doc, err := os.ReadFile("testdata/prometheus-community-index.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := remoteHost(&formattest.MemRemote{})
+	f := h.Format().(*Format)
+	f.Bind(h, nil, nil)
+	a := remoteAdapter{f: f}
+	u := &keepingUpstream{doc: doc}
+	for _, name := range []string{"kube-state-metrics", "Prometheus"} {
+		p, err := a.Package(ctx, u, name, discover.VersionsRequest{})
+		if err != nil || !p.Found || p.Total != 2 || p.Description == "" {
+			t.Errorf("Package(%s) = %+v, %v; want the chart with its two versions and its description", name, p, err)
+		}
+	}
+	if p, err := a.Package(ctx, u, "kube-prometheus-stack", discover.VersionsRequest{}); err != nil || p.Found {
+		t.Errorf("a chart the excerpt does not list: %+v %v, want not found", p, err)
+	}
+	probe, ok, err := a.VersionProbe(ctx, u, "prometheus", "31.3.0")
+	if err != nil || !ok || probe.Files[0].Path != ArchivePath("prometheus", "31.3.0") {
+		t.Errorf("VersionProbe = %+v %v %v", probe, ok, err)
+	}
+	names := func(q discover.SearchQuery) []string {
+		t.Helper()
+		p, err := a.Search(ctx, u, q)
+		if err != nil {
+			t.Fatalf("%q: %v", q.Text, err)
+		}
+		var out []string
+		for _, hit := range p.Hits {
+			out = append(out, hit.Name)
+			if hit.Name == "prometheus-operator" && !slices.Equal(hit.Flags, []string{"deprecated"}) {
+				t.Errorf("prometheus-operator: %+v, want its newest version deprecated", hit)
+			}
+		}
+		return out
+	}
+	if got := names(discover.SearchQuery{Text: "Monitoring"}); !slices.Equal(got, []string{"alertmanager", "kube-state-metrics", "prometheus"}) {
+		t.Errorf("monitoring finds %v", got)
+	}
+	if got := names(discover.SearchQuery{Text: "operator prometheus"}); !slices.Equal(got, []string{"prometheus-operator"}) {
+		t.Errorf("operator prometheus finds %v", got)
+	}
+	if got := names(discover.SearchQuery{Text: "alert", NamesOnly: true}); !slices.Equal(got, []string{"alertmanager"}) {
+		t.Errorf("alert by name finds %v", got)
+	}
+	tw := twinOf(h)
+	if u.reads != 1 || len(tw.entries) != 0 || len(tw.versions) != 0 {
+		t.Fatalf("the upstream's index was read %d times, %d entry rows and %d versions written; want one read and nothing stored",
+			u.reads, len(tw.entries), len(tw.versions))
+	}
+	// The remote stores its index now: its fill's rows answer, and the upstream is not read.
+	fill(t, h, doc, time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC), time.Time{})
+	tw.indexStored = true
+	u.kept = nil
+	if p, err := a.Package(ctx, u, "alertmanager", discover.VersionsRequest{}); err != nil || !p.Found || p.Total != 1 || u.reads != 1 {
+		t.Errorf("a remote that stores its index: %+v %v, %d reads; want the chart from the rows and no read", p, err, u.reads)
 	}
 }
 

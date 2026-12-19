@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -24,7 +25,9 @@ import (
 // that answers a document from the repository's stored copy (fresh or stale, never revalidated) or reads it from the upstream without
 // storing it (proxy.Engine.Peruse), refuses an artifact, and reaches only the upstream, its extraHosts, the mirror's hosts of the format
 // and the preset's catalogue hosts, the last two without a credential. Every request to the network first spends a unit of the
-// catalogue's budget (Spend), so a stored document costs nothing; a document read twice within the call is read once.
+// catalogue's budget (Spend), so a stored document costs nothing; a document read twice within the call is read once. A document a
+// format keeps parsed (discover.Keeping, Q-CUR-296) is read through the engine's keeper, conditionally with the validators of the form
+// kept of it.
 
 // catalogueFlow marks the context of a catalogue call: the format host builds the request of a document as a cache view and the delivery
 // rules refuse nothing, since the catalogue shows a blocked package marked (R-CUR-009).
@@ -36,6 +39,8 @@ type CatalogueLend struct {
 	MaxBytes int64
 	// Spend is called before every request to the network; its error is the request's.
 	Spend func(ctx context.Context) error
+	// Keep keeps the documents a format keeps parsed (Q-CUR-296); nil reads such a document at every call.
+	Keep discover.Keeper
 }
 
 // perusor is the remote engine's unstored read of a document; *proxy.Engine implements it.
@@ -68,7 +73,7 @@ func (m *MirrorHost) CatalogueUpstream(ctx context.Context, repoID int64, o Cata
 	if max <= 0 {
 		max = proxy.DiscoveryDocumentMaxBytes
 	}
-	return &catalogueUpstream{pu: pu, max: max, spend: o.Spend, memo: map[string]memoDocument{}}, nil
+	return &catalogueUpstream{pu: pu, max: max, spend: o.Spend, keep: o.Keep, memo: map[string]memoDocument{}}, nil
 }
 
 // catalogueHosts are the hosts besides the upstream's and its extraHosts that a catalogue call reaches, none of which receives the
@@ -96,6 +101,7 @@ type catalogueUpstream struct {
 	pu    *passUpstream
 	max   int64
 	spend func(context.Context) error
+	keep  discover.Keeper
 	mu    sync.Mutex
 	memo  map[string]memoDocument
 }
@@ -109,6 +115,7 @@ var (
 	_ discover.Upstream       = (*catalogueUpstream)(nil)
 	_ discover.Header         = (*catalogueUpstream)(nil)
 	_ discover.RepositoryIDer = (*catalogueUpstream)(nil)
+	_ discover.Keeping        = (*catalogueUpstream)(nil)
 )
 
 // Base implements [discover.Upstream].
@@ -185,39 +192,70 @@ func (c *catalogueUpstream) Document(ctx context.Context, path, variant string) 
 
 // read reads a document from the upstream without storing it.
 func (c *catalogueUpstream) read(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	a, err := c.readIf(ctx, path, variant, discover.Validators{})
+	return a.Doc, a.Found, err
+}
+
+// Kept implements [discover.Keeping]: the upstream's document through the engine's keeper, keyed by the repository, its upstream and
+// the document, read with the validators of the form kept of it; never the stored copy. Without a keeper (a call the guard withholds) it
+// is read and parsed at every call.
+func (c *catalogueUpstream) Kept(ctx context.Context, path, variant string, parse discover.KeepParse) (any, bool, error) {
+	read := func(ctx context.Context, v discover.Validators) (discover.KeepAnswer, error) {
+		return c.readIf(ctx, path, variant, v)
+	}
+	if c.keep == nil {
+		a, err := read(ctx, discover.Validators{})
+		if err != nil || !a.Found {
+			return nil, false, err
+		}
+		v, _, err := parse(a.Doc)
+		return v, err == nil, err
+	}
+	key := strconv.FormatInt(c.pu.RepositoryID(), 10) + "\x00" + c.pu.Base().String() + "\x00" + path + "\x00" + variant
+	return c.keep.Keep(ctx, key, read, parse)
+}
+
+// readIf reads a document from the upstream without storing it, conditionally when v names a validator: a 304 answers Unchanged.
+func (c *catalogueUpstream) readIf(ctx context.Context, path, variant string, v discover.Validators) (discover.KeepAnswer, error) {
 	pe, ok := c.pu.m.e.(perusor)
 	if !ok {
-		return nil, false, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "This process's remote engine cannot read a document without storing it.")
+		return discover.KeepAnswer{}, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "This process's remote engine cannot read a document without storing it.")
 	}
 	p := formats.Path{Path: path}
 	rq := c.pu.m.request(ctx, c.pu.repo, p)
 	preq, err := (&remote{h: c.pu.m.h, e: c.pu.m.e}).request(ctx, rq, p, variant, proxy.Metadata)
 	if err != nil {
-		return nil, false, err
+		return discover.KeepAnswer{}, err
 	}
 	if err := c.pay(ctx); err != nil {
-		return nil, false, err
+		return discover.KeepAnswer{}, err
 	}
 	caps := formats.RemoteCapabilities(formats.ID(c.pu.repo.Format))
 	res, err := pe.Peruse(ctx, preq, proxy.Get{
-		Max: c.max, MirrorHosts: c.pu.hosts, Ceiling: c.pu.pass.Ceiling,
+		Max: c.max, MirrorHosts: c.pu.hosts, Ceiling: c.pu.pass.Ceiling, IfNoneMatch: v.ETag, IfModifiedSince: v.LastModified,
 		Auth:     handshakeOf(caps, &c.pu.repo, c.pu.settings, nil, c.pu.data()),
 		Exchange: exchangerOf(caps, &c.pu.repo, c.pu.settings),
 	}, c.Document)
 	if err != nil {
-		return nil, false, catalogueError(c.pu.repo, err)
+		return discover.KeepAnswer{}, catalogueError(c.pu.repo, err)
 	}
 	switch res.Status {
 	case http.StatusOK:
-		return res.Body, true, nil
+		return discover.KeepAnswer{Doc: res.Body, Found: true, Validators: discover.Validators{
+			ETag: res.Header.Get("ETag"), LastModified: res.Header.Get("Last-Modified"),
+		}}, nil
+	case http.StatusNotModified:
+		if v != (discover.Validators{}) {
+			return discover.KeepAnswer{Found: true, Unchanged: true}, nil
+		}
 	case http.StatusNotFound, http.StatusGone:
-		return nil, false, nil
+		return discover.KeepAnswer{}, nil
 	}
 	var opts []errs.Option
 	if res.Status == http.StatusUnauthorized || res.Status == http.StatusForbidden {
 		opts = append(opts, errs.WithCause(discover.ErrDocumentRefused))
 	}
-	return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+	return discover.KeepAnswer{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
 		fmt.Sprintf("The upstream of %s answered %d to the document %s.", c.pu.repo.Name, res.Status, path), opts...)
 }
 

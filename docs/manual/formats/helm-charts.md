@@ -27,6 +27,17 @@ helm install my-release quader/gateway --version 1.4.0
 
 A remote offers **Prometheus Community** with one click. Its **Test connection** says when the address holds no `index.yaml`: a chart repository's URL is the folder of its index.
 
+## Search the upstream
+
+The tab **Upstream** of a remote finds a chart by every word of its name, description or keywords, as `helm search repo` does; **Names
+only** searches the name. **Look up by name** takes a chart's name, a copied `helm install` or `helm pull`, or its Artifact Hub page.
+Both work before any client used the remote:
+
+| The remote | What the tab reads |
+|---|---|
+| holds its `index.yaml` (a client ran `helm repo update`) | that index, as clients get it |
+| holds none yet | the upstream's `index.yaml`, read once and kept without storing it; after five minutes Quader asks whether it changed and reads it again only then |
+
 ## Upload from the page
 
 **Upload chart** on a local or virtual repository's page takes the `.tgz` that `helm package` writes, and its `.prov` if you signed it. Quader reads the name and the version from the chart's `Chart.yaml` and runs every check of an upload; a chart version is published once.
