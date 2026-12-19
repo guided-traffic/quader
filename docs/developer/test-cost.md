@@ -3104,3 +3104,17 @@ runs) [V, `.out/test-web.xml`] unless marked [I].
 
 No render is added: `package-huggingface-local`, `cleanup-tab` and `bastion-start` show the words already. With 25 formats the cost
 stays the same: the rule is the shared formatter's, and only Hugging Face names a commit by its date.
+
+## 72. What every format's kit test in `make test-kit-bounds` adds (KIT-BOUNDS, 2026-12-20)
+
+`make test-kit-bounds` selected `-run 'TestR_ARCH_010'` and missed the kit tests of eleven formats; it selects
+`-run 'TestR_ARCH_010|_Conformance$'` now (architecture.md [Q-ARCH-1396](../spec/architecture.md#q-arch-1396--every-formats-kit-test-runs-in-make-test-kit-bounds-and-an-architecture-test-holds-the-names-to-its-pattern)).
+Measured on the development machine (`darwin/arm64`, 20 CPUs, beside other builders, load 11 to 36) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit (in the job `build-no-node`) | the kit tests of Alpine, Cargo, Composer, Conda, Go, Helm, Maven, Ollama, PyPI, RPM and RubyGems, without the race detector | `make test-kit-bounds` warm, three runs each: 12.4, 12.3, 11.1 s before, 11.9, 12.0, 12.8 s after (one more after-run 20.3 s at load 23); the two patterns alternated, three rounds: 9.6, 9.8, 9.8 s against 9.7, 10.3, 11.0 s; 40 to 44 user CPU s before, 46 to 50 after [V]. The slowest added check: Conda's check 23, 1.3 s [V] | the formats' kit fixtures, nothing new | `build-no-node` about 3 to 6 CPU s, a few seconds of wall time; its step took 87 to 149 s in the last three runs on `main` [V], so the 60 s the package allowed is far off [I] |
+| Unit (architecture) | `TestR_ARCH_028_EveryFormatsKitTestRunsInTheKitsTimeBounds`: nine fixture files of a few lines, then the Makefile and every test file of the tree that names `formattest` | 0.3 to 0.9 s, three runs [V] | no data | the unit job: under 1 s [I] |
+
+The wall time hardly moves because the added packages run beside `formattest/testformat` (5 to 6 s), which bounds the run. With 25 formats
+the run grows by each new format's kit test, which runs in its own package beside the others.

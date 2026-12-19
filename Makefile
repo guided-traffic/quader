@@ -728,12 +728,13 @@ test: ## Unit tests with the race detector, without the host's AWS configuration
 	  exit $$status
 
 # The time bounds of the conformance kit (R-ARCH-028: a crafted input is rejected within 5 s) hold for the code as it ships: the race
-# run of `make test` stretches them about tenfold, so the kit runs once more without it, with the flags of `make build`
-# (CGO_ENABLED=0, -trimpath), and takes every package the build compiled. The job `build-no-node` runs it after its build; at the
-# end of `make test` it held the unit job, the longest gating job, 47 to 60 s longer (Q-ARCH-1278).
+# run of `make test` stretches them fivefold, so the kit runs once more without it, with the flags of `make build`
+# (CGO_ENABLED=0, -trimpath), and takes every package the build compiled. The job `build-no-node` runs it after its build (Q-ARCH-1278).
+# The pattern selects the kit's own tests and every format's kit test, named TestR_ARCH_010_… or …_Conformance; the architecture
+# test TestR_ARCH_028_EveryFormatsKitTestRunsInTheKitsTimeBounds names a kit test it misses (Q-ARCH-1396).
 .PHONY: test-kit-bounds
 test-kit-bounds: ## The conformance kit without the race detector and with the build's flags, so its time bounds hold for the code as it ships (after make build)
-	$(UNIT_ENV) CGO_ENABLED=0 go test -trimpath -count=1 -run 'TestR_ARCH_010' ./internal/formats/...
+	$(UNIT_ENV) CGO_ENABLED=0 go test -trimpath -count=1 -run 'TestR_ARCH_010|_Conformance$$' ./internal/formats/...
 
 # The unit run before a push: the packages of `make test` with the environment a runner has (UNIT_ENV), without the race
 # detector and the coverage, so it takes minutes, not the unit job's quarter of an hour. A plain `go test` reads the host's

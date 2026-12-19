@@ -4538,7 +4538,8 @@ skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.
 
-A format runs the kit as `formattest.Run(t, format, formattest.Fixture{…})` in its own test; one
+A format runs the kit as `formattest.Run(t, format, formattest.Fixture{…})` in its own test, named
+`TestR_ARCH_010_…` or `…_Conformance` so `make test-kit-bounds` runs it (Q-ARCH-1396); one
 subtest per check is named `R-ARCH-010 check N <name>`. The fixture holds what the format alone can
 state: extra paths for checks 2 and 3, upstream documents for 4, member documents for 5, the crafted
 uploads for 6 (`InspectTarGz`, `InspectZip`, `InspectJSON` and `InspectXML` give the standard ones),
@@ -7491,7 +7492,10 @@ Acceptance criteria:
 - The conformance kit's crafted inputs are rejected within 5 s with `413` or `422`. The replica's
   RSS stays within 512 MiB of its baseline. The inputs are a `.nupkg` that expands to 10 GiB, an npm
   tarball with a 2 GiB `package.json`, a JSON document nested 100,000 deep, and a `.nuspec` with a
-  DOCTYPE.
+  DOCTYPE. The 5 s hold without the race detector: `make test-kit-bounds` runs every format's kit test with the build's flags
+  ([Q-ARCH-1278](#q-arch-1278--the-conformance-kits-time-bounds-run-after-the-plain-build-not-after-the-unit-run)), and the
+  architecture test names a kit test its pattern does not select
+  ([Q-ARCH-1396](#q-arch-1396--every-formats-kit-test-runs-in-make-test-kit-bounds-and-an-architecture-test-holds-the-names-to-its-pattern)).
 - A format adapter that panics under a remote's fetch leaves the process running; the request that
   led the flight and one that joined it both answer the internal error, and the flight is released.
   The same panic in a member slot of a merge, a probe of the shadowing check, a NuGet member search or
@@ -17891,6 +17895,28 @@ samples is the third largest; the helper before returned the maximum, against it
 `CheckTail`, `PerfGate` and `Percentile` of [testenv/latency.go](../../test/integration/testenv/latency.go); `RequestTransactions.Ran`
 keeps a statement's arguments, and `Stack.RowsRead` and `Stack.SubPlanLoops` take them. Tests: the table's, and
 `TestR_ARCH_027_TheChecksOfAPushTellAStallFromABrokenMechanism` (unit, `test/integration/testenv`).
+
+### Q-ARCH-1396 · Every format's kit test runs in `make test-kit-bounds`, and an architecture test holds the names to its pattern
+
+Status: **Decided by the development agent** on 2026-12-20 in building package KIT-BOUNDS — selected from the options below; it stands
+until the owner objects. Built: the pattern of `test-kit-bounds` in the [Makefile](../../Makefile), `KitTests` and `CheckKitBounds` of
+[kitbounds.go](../../internal/archtest/kitbounds.go). Test: `TestR_ARCH_028_EveryFormatsKitTestRunsInTheKitsTimeBounds`.
+
+Context: `make test-kit-bounds` ([Q-ARCH-1278](#q-arch-1278--the-conformance-kits-time-bounds-run-after-the-plain-build-not-after-the-unit-run))
+selected `-run 'TestR_ARCH_010'`. Eleven of the twenty formats name their kit test by their own requirement (`TestR_PYPI_001_R_PYPI_024_Conformance`,
+`TestR_HELM_001_Conformance`), so their 5 s bound of R-ARCH-028 was held only by the race run's 25 s.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One name for every kit test, `TestR_ARCH_010_…`, so the pattern stays one word | One shape of name | Eleven tests and about seventy references in the spec, the developer pages and the plans renamed; Pub's and Conan's planned `TestR_PUB_001_Conformance` and `TestR_CONAN_001_Conformance` fail until renamed |
+| (b) The pattern `TestR_ARCH_010\|_Conformance$`, which selects both names in use (chosen) | No test renamed; the planned names pass as they are | Two shapes of name |
+
+Either way the architecture test reads the `-run` pattern and the package patterns of the target from the Makefile and every test file
+that names `formattest`, and names a call of `formattest.Run` in a test function the pattern does not select, in a helper (it cannot
+follow a helper to its test), or outside the target's packages. A format added later cannot escape the run without failing it.
+
+**Choice:** (b). **Rationale:** the same coverage for the same seconds, at a fraction of the change. **Applied in the spec:** R-ARCH-028,
+R-ARCH-010 (the kit test's name).
 
 ## What this does not cover
 

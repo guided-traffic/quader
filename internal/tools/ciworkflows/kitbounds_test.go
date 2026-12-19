@@ -9,11 +9,12 @@ import (
 // R-ARCH-028: the conformance kit's time bounds (a crafted input is rejected within 5 s) hold for the code as it ships. The unit job
 // runs the kit under the race detector, which stretches them, so a job Semantic Release needs runs it once more through
 // `make test-kit-bounds`: without the race detector and the coverage, with the build's flags, after the job's `make build`, whose
-// packages it takes (Q-ARCH-1278).
+// packages it takes (Q-ARCH-1278). Its pattern selects every format's kit test; the architecture test
+// TestR_ARCH_028_EveryFormatsKitTestRunsInTheKitsTimeBounds holds the names to it (Q-ARCH-1396).
 func TestR_ARCH_028_TheKitsTimeBoundsRunWithoutTheRaceDetectorInAGatingJob(t *testing.T) {
 	t.Parallel()
 	line := goTestLine(makeDryRun(t, "test-kit-bounds"))
-	for _, want := range []string{"CGO_ENABLED=0", "-trimpath", "-count=1", "-run 'TestR_ARCH_010'", "./internal/formats/..."} {
+	for _, want := range []string{"CGO_ENABLED=0", "-trimpath", "-count=1", "-run 'TestR_ARCH_010|_Conformance$'", "./internal/formats/..."} {
 		if !strings.Contains(line, want) {
 			t.Errorf("make test-kit-bounds runs %q; it lacks %q", line, want)
 		}
