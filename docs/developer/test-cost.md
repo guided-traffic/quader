@@ -2986,19 +2986,19 @@ the format's own: one test in its own set, started only by its own files and in 
 
 ## 66. What a copy refused until the remote has described the version adds (COPY-CODE, 2026-12-19)
 
-The refusal of section 63 answers `not_described_yet` (formats/npm.md Q-NPM-133), and the copy dialog offers the copy again for it
+The refusal of section 64 answers `not_described_yet` (formats/npm.md Q-NPM-133), and the copy dialog offers the copy again for it
 (api-and-ui.md Q-UI-2414). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/npm`, `internal/formats/deb` | section 63's tests, which now read the code as well: no case added | unchanged, 20 ms and under 20 ms | as section 63 | nothing |
+| Unit, `internal/formats/npm`, `internal/formats/deb` | section 64's tests, which now read the code as well: no case added | unchanged, 20 ms and under 20 ms | as section 64 | nothing |
 | Web unit, `copy-dialog.spec.ts` | `R-UI-013 a version the remote has not described yet is said plainly, leaves Copy on and offers Copy again, which sends the same copy` | 38 ms alone, 76 ms in the whole run | three answers of the fake API | the job `web`: nothing measurable |
 | Web unit, `copy-model.spec.ts` | `R-UI-013 a version a remote has not described yet passes in a moment: said plainly, and never refused all of it` | under 5 ms | none | nothing measurable |
 | Render | the screen `copy-npm-not-described` (power user, every width, both schemes, also in German): two states of one dialog, both answers given in the browser | 15.8 s in the English pass, 5.8 s in the German one | no copy runs; the seed's cached npm version | one part of the layout legs: about 16 s |
 
 With 25 formats the cost stays the same: the code is one for every format whose remote describes in the background.
 
-## 63. What the screens and the setup of Hugging Face datasets add (HFDS-6, 2026-12-19)
+## 67. What the screens and the setup of Hugging Face datasets add (HFDS-6, 2026-12-19)
 
 A dataset's pages, its commands and the client `datasets`, the upload dialog's choice of kind, and the renders' dataset. Measured on the
 development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -3014,7 +3014,7 @@ The seed's dataset was not timed apart from the run [not measured]; it fetches t
 loopback [I: under a second]. `huggingfacelocal` ran green after the change (26.1 s) [V]. With 25 formats the cost stays the format's own:
 no other format's leg or render runs these.
 
-## 65. What a version refused for a moment said as "not yet" adds (COPY-NOTYET, 2026-12-19)
+## 68. What a version refused for a moment said as "not yet" adds (COPY-NOTYET, 2026-12-19)
 
 The line of a version refused with `not_described_yet` says **not yet** in the text's colour, not **refused** in red (api-and-ui.md
 Q-UI-2415). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
@@ -3022,5 +3022,5 @@ Q-UI-2415). Measured on the development machine (`darwin/arm64`, beside other se
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Web unit, `copy-model.spec.ts` | `R-UI-013 a refusal that passes in a moment is "not yet", any other refusal "refused", …` and `R-UI-013 what was taken says whether the dry run would or the run did, by copy or move` | under 1 ms each | none | the job `web`: nothing measurable |
-| Web unit, `copy-dialog.spec.ts` | section 64's test and the plain refusal's read the line's class and word: no case added | 50 ms and 24 ms, as before | as section 64 | nothing |
+| Web unit, `copy-dialog.spec.ts` | section 66's test and the plain refusal's read the line's class and word: no case added | 50 ms and 24 ms, as before | as section 66 | nothing |
 | Render | `copy-npm-not-described` (its second state now `not-yet`) and `copy-pypi-page-stale`: no screen added | 5.6 s and 6.4 s in the English pass | as before | nothing |
