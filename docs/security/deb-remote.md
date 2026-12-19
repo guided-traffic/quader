@@ -66,7 +66,8 @@ directory for the cluster: a row of `deb_remote_signature_events` is the claim, 
 upload, with the bounds of R-DEB-034, never the data archive. Its ranged reads of the stored blob are not verified against the digest: the
 paragraph is display text, the file was verified against its index when it was stored, and a paragraph the reader refuses leaves the
 version described only by its parsed index row. Nothing it reads decides what is served. The task `describe` queues the job again for
-a file whose job failed, with the bounds of [formats/npm.md](../spec/formats/npm.md) Q-NPM-92 and no request to an upstream.
+a file whose job failed, with the bounds of [formats/npm.md](../spec/formats/npm.md) Q-NPM-92 and no request to an upstream, and so does a
+copy refused for it, coalesced per package as the fill's (Q-NPM-132).
 
 The order of the rules matters in one place: **the anti-rollback**. `floor_date` holds the newest `Date` of any release that was ever
 verified for a directory, rises only, and survives the removal of the key that verified it. While keys are set a received release

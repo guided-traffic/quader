@@ -182,8 +182,8 @@ A copy or a move of a version (`POST …/packages/<name>/versions/<v>/copy`, `/a
 
 | Hook | Reads | Does |
 |---|---|---|
-| `VersionClosure` | `CopyFiles`: the version's live files with their `deb_binaries` row | one closure item per file; a remote's file goes to `PoolPath(source, package, version, arch)`; an undescribed file is refused (`conflict`) |
-| `OnItemsCopied` | `CopySource`: the source's binary row and coordinates (`deb_coordinates`, or `deb_remote_coordinates` for a cache) | per file the upload's checks (`refuseCopied`), `LinkItem` or `InsertVersion`, `RecordUpload` with the source's coordinates (suites and components created, bounds of R-DEB-009, raise, build and contents job queued), `RecordPublished` with `copiedFrom`, the properties |
+| `VersionClosure` | `CopyFiles`: the version's live files with their `deb_binaries` row | one closure item per file; a remote's file goes to `PoolPath(source, package, version, arch)`; an undescribed file is refused (`conflict`) and a remote's queues `deb-remote-describe` again in a transaction of its own (`undescribed`, `RemoteStore.QueueDescribeAgain`, npm.md Q-NPM-132) |
+| `OnItemsCopied` | `CopySource`: the source's binary row and coordinates (`deb_coordinates`, or `deb_remote_coordinates` for a cache) | per file the upload's checks (`refuseCopied`; a file without its row as `VersionClosure`'s), `LinkItem` or `InsertVersion`, `RecordUpload` with the source's coordinates (suites and components created, bounds of R-DEB-009, raise, build and contents job queued), `RecordPublished` with `copiedFrom`, the properties |
 
 The target's `dists/` are generated items and never travel: the target's build lists the copy and signs with the target's key (ADR-496).
 

@@ -90,6 +90,28 @@ func (s remoteStore) QueueDescribe(ctx context.Context, tx meta.Tx, repoID int64
 	return err
 }
 
+// QueueDescribeAgain queues deb-remote-describe of a package of a remote repository in a transaction of its own (npm.md Q-NPM-132): a
+// copy refused for a cached file without its row queues it, outside the refused unit or the copy's plan, so that the copy works once the
+// job ran, also after a job that ended after its attempts. A job that waits takes it (coalesce). A data port whose queue cannot queue
+// outside a transaction queues nothing.
+func (s remoteStore) QueueDescribeAgain(ctx context.Context, repoID int64, pkg string) error {
+	queue, ok := s.o.Jobs.(ownTxJobs)
+	if !ok {
+		return nil
+	}
+	_, err := queue.EnqueueNow(ctx, jobs.EnqueueSpec{
+		Kind: DescribeJobKind, Args: DescribeArgs{RepoID: repoID, Package: pkg}, DedupKey: DescribeKey(repoID, pkg),
+	})
+	return err
+}
+
+// ownTxJobs is the queue that inserts a job in a transaction of its own; *jobs.Queue implements it.
+type ownTxJobs interface {
+	EnqueueNow(ctx context.Context, e jobs.EnqueueSpec) (jobs.Result, error)
+}
+
+var _ ownTxJobs = (*jobs.Queue)(nil)
+
 // RecordCoordinates records the suites and components the parsed indexes list a package file the remote just cached in, with the digest
 // it was stored with, in the fill's transaction (R-DEB-025, Q-DEB-13): where a virtual repository that never listed the file lists it
 // after the upstream dropped it. A parse of an index that lists the file and commits at the same time writes the record instead

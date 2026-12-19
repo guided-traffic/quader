@@ -335,3 +335,22 @@ func TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage
 		}
 	})
 }
+
+// TestR_PYPI_012_AFileTheSourceHoldsNoLiveRowOfIsNotCopied: a distribution file without its row, or with its row in the trash, is refused
+// with 409 conflict and no promise of a retry: the upload and the fill write the row with the file, so nothing writes it later.
+// Microseconds, the twin, no bytes.
+func TestR_PYPI_012_AFileTheSourceHoldsNoLiveRowOfIsNotCopied(t *testing.T) {
+	tw := newTwin()
+	tw.files[fileKey{1, "demo", "demo-1.2.3-py3-none-any.whl"}] = rows.File{State: rows.StateTrashed}
+	for _, file := range []string{"demo-1.2.3.tar.gz", "demo-1.2.3-py3-none-any.whl"} {
+		e := formats.CopyEvent{
+			Source: formats.RepoRef{ID: 1, Class: formats.Remote}, Package: "demo", Version: "1.2.3", TargetPackage: "demo", TargetVersion: "1.2.3",
+			Items: []formats.CopiedItem{{Target: formats.ItemRef{Path: "packages/demo/" + file}}},
+		}
+		_, err := copiedDists(t.Context(), nil, tw, e)
+		want := file + " is not described in the source; it is not copied."
+		if x, ok := errs.As(err); !ok || x.Kind != errs.Conflict || x.Detail != want {
+			t.Errorf("%s: %v, want 409 %q", file, err, want)
+		}
+	}
+}

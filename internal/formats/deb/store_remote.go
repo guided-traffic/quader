@@ -45,6 +45,9 @@ type RemoteStore interface {
 	// QueueDescribe queues, in tx, the job that writes the row of deb_binaries of every package file the remote cached of the package
 	// from the file's control paragraph (R-DEB-037), coalesced per repository and package.
 	QueueDescribe(ctx context.Context, tx formats.Tx, repoID int64, pkg string) error
+	// QueueDescribeAgain queues the same job in a transaction of its own: a copy refused for a cached file without its row asks for it
+	// (npm.md Q-NPM-132).
+	QueueDescribeAgain(ctx context.Context, repoID int64, pkg string) error
 	// RecordCoordinates records, in tx, the suites and components the parsed indexes list a package file the remote just cached in with
 	// the digest it was stored with (R-DEB-025, Q-DEB-13): where a virtual repository lists the file after the upstream dropped it.
 	RecordCoordinates(ctx context.Context, tx formats.Tx, repoID, itemID int64) error

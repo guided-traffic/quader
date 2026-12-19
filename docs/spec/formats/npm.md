@@ -714,7 +714,10 @@ Priority: **MVP** · Covers: PKG-NPM-016
 
   The source is a local or a remote repository: a remote's version is copied with its row of R-NPM-050, its README's text included
   (R-NPM-051); one whose row is not written yet is refused with `conflict`, "Copy it again in a moment"
-  ([Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball)).
+  ([Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball)), and the
+  refusal queues the version's description in a transaction of its own, so that this holds also after a job that failed
+  ([Q-NPM-132](#q-npm-132--a-copy-refused-for-a-version-without-its-row-queues-its-description-again)). A local version without its
+  row is refused, "it is not copied".
 
   `latest` moves to the copied version under the target's `npm.latestGuard`, as a publish's implicit move does
   ([Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)).
@@ -1755,7 +1758,8 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
 - **A job that failed.** The task `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019)
   queues the job for every package of an npm (and Debian, R-DEB-037) remote that holds a version without its row: a version whose job
   failed after its 5 attempts (a blob store away for that whole time) is described without a change at the upstream and without a request
-  to it ([Q-NPM-92](#q-npm-92--a-version-whose-description-job-failed-is-described-by-a-maintenance-task)). A
+  to it ([Q-NPM-92](#q-npm-92--a-version-whose-description-job-failed-is-described-by-a-maintenance-task)); a copy of such a version
+  queues its package's job itself (R-NPM-008, Q-NPM-132). A
   worker that starts queues a run while such a package exists; the scheduler runs it once a day (`23 4 * * *`,
   `maintenance.tasks.describe`); an operator runs it with `POST /api/v1/system/tasks/describe/run`. A run selects 100
   packages a batch by id, queues their jobs at priority 200, after the jobs a fill queues (100), and stops after 1,000 jobs, or at once
@@ -6224,6 +6228,38 @@ row was refused with "try again in a moment", which a description that failed do
 
 **Choice:** (a). **Applied in the spec:** R-NPM-006 (the data model), R-NPM-008 (the copy),
 R-NPM-050, R-NPM-051; Q-NPM-91's README.
+
+### Q-NPM-132 · A copy refused for a version without its row queues its description again
+
+Status: **Decided by the development agent** on 2026-12-19 (package COPY-WORDS) — it stands until the owner objects. Code: `undescribed`
+of [copy.go](../../../internal/formats/npm/copy.go), `QueueDescribeAgain` of [describe.go](../../../internal/formatdata/npm/describe.go);
+for Debian `undescribed` of [deb/copy.go](../../../internal/formats/deb/copy.go). Tests:
+`TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow`, `TestR_NPM_050_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn`,
+`TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths`, `TestR_DEB_037_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn`
+(unit).
+
+Context: Q-NPM-131's refusal says "Copy it again in a moment". After a job that failed its 5 attempts only the task `describe` queues it
+again, at a worker's start or once a day, so the wait could be a day. The refusal rolls back the copy's unit, the job it would queue
+there with it.
+
+```mermaid
+flowchart LR
+  C["copy of a remote's version"] --> R{"row?"}
+  R -- yes --> S["stored in the target"]
+  R -- no --> Q["describe job queued, own transaction"] --> X["409: copy it again in a moment"]
+  Q --> J["job writes the row"] --> C
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The refusal queues the job in a transaction of its own; a waiting job takes it (coalesce) (chosen) | The sentence holds in both cases, a dry run's included; a plain user's second copy works without an administrator | A second connection while the copy's transaction holds one, only for a refused version; a refused copy causes a job |
+| (b) Tell the cases apart (a job waits or runs, or none) and name the task `describe` for a failed one | One read, nothing written | A plain user waits up to a day or asks an administrator |
+| (c) Queue in the copy's transaction outside the unit, from the unit's rollback hook | One connection, commits with the copy | A dry run rolls it back, so its sentence is false after a failed job; a rollback hook that writes |
+
+**Choice:** (a) The refusal queues the job in a transaction of its own, for npm and for Debian, whose remote describes a cached file the
+same way (debian.md R-DEB-037). A local version, and a PyPI or Ansible Galaxy source, whose row is written with the stored file, is
+refused "it is not copied", without a promise.
+**Applied in the spec:** R-NPM-008, R-NPM-050; debian.md R-DEB-037.
 
 ## What this does not cover
 

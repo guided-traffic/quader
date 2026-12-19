@@ -1,13 +1,17 @@
 package deb
 
 import (
+	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -46,5 +50,48 @@ func TestR_DEB_037_ACachedFileIsDescribedOnceWhateverIsReadable(t *testing.T) {
 	down := errors.New("connection reset")
 	if _, err := cachedParagraph(f, nil, down); !errors.Is(err, down) {
 		t.Errorf("a blob store that fails: %v, want it returned", err)
+	}
+}
+
+// txJobs queues only in a caller's transaction, as the restore's queue does.
+type txJobs struct{ specs []jobs.EnqueueSpec }
+
+func (j *txJobs) Enqueue(_ context.Context, _ meta.Tx, e jobs.EnqueueSpec) (jobs.Result, error) {
+	j.specs = append(j.specs, e)
+	return jobs.Result{Created: true}, nil
+}
+
+func (j *txJobs) Running(context.Context, meta.Tx, string) (jobs.Job, bool, error) {
+	return jobs.Job{}, false, nil
+}
+
+// nowJobs also queues in a transaction of its own, as *jobs.Queue does.
+type nowJobs struct{ txJobs }
+
+func (j *nowJobs) EnqueueNow(_ context.Context, e jobs.EnqueueSpec) (jobs.Result, error) {
+	j.specs = append(j.specs, e)
+	return jobs.Result{Created: true}, nil
+}
+
+// TestR_DEB_037_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn: the port queues deb-remote-describe of the package under its
+// coalescing key outside any transaction (npm.md Q-NPM-132), and a queue that inserts only in a caller's transaction queues nothing.
+// Unit, microseconds, no data.
+func TestR_DEB_037_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn(t *testing.T) {
+	now := &nowJobs{}
+	if err := (remoteStore{&group{o: Options{Jobs: now}}}).QueueDescribeAgain(t.Context(), 7, "hello"); err != nil {
+		t.Fatal(err)
+	}
+	want := []jobs.EnqueueSpec{{Kind: DescribeJobKind, Args: DescribeArgs{RepoID: 7, Package: "hello"}, DedupKey: "deb-describe:7:hello"}}
+	if !reflect.DeepEqual(now.specs, want) {
+		t.Errorf("queued %+v, want %+v", now.specs, want)
+	}
+	tx := &txJobs{}
+	for _, st := range []remoteStore{{&group{o: Options{Jobs: tx}}}, {&group{}}} {
+		if err := st.QueueDescribeAgain(t.Context(), 7, "hello"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(tx.specs) != 0 {
+		t.Errorf("a queue without a transaction of its own queued %+v", tx.specs)
 	}
 }

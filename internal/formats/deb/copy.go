@@ -21,7 +21,8 @@ var (
 // at the canonical pool path of Q-DEB-5 in the target. A local repository stores its files there already. A remote stores them at its
 // upstream's path, which names the upstream's component and is no path of the target's layout, so its file lands where an upload of the
 // same bytes would. A remote's file the describe job has not read yet has no source package and so no path: it is refused, and the
-// version with it, until the job has run (R-DEB-037). A version is copied under its own name and version, both of its control data.
+// version with it, until the job has run (R-DEB-037); the refusal queues that job again (undescribed). A version is copied under its own
+// name and version, both of its control data.
 func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
 	if v.TargetPackage != v.Package || v.TargetVersion != v.Version {
 		return nil, errs.E(errs.Unprocessable, errs.CodeRenameNotSupported,
@@ -43,14 +44,29 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		item := formats.ClosureItem{Source: c.Path, Target: c.Path}
 		switch {
 		case !c.Described:
-			item.Refusal = errs.E(errs.Conflict, errs.CodeConflict,
-				c.Path+" was cached a moment ago and its control data is not read yet; copy the version again in a moment.")
+			if item.Refusal, err = undescribed(ctx, st, repo, v.Package, c.Path); err != nil {
+				return nil, err
+			}
 		case repo.Class != formats.Local:
 			item.Target = PoolPath(c.Source, c.Package, c.Version, c.Architecture)
 		}
 		out = append(out, item)
 	}
 	return out, nil
+}
+
+// undescribed refuses a package file of pkg the source holds no row of. A remote's cached file gets its row from the job deb-remote-describe
+// (R-DEB-037); the refusal queues that job again in a transaction of its own, so that "in a moment" holds also after a job that ended
+// after its attempts (npm.md Q-NPM-132). A local file gets its row with its upload: one without it is not copied. err is the queue's.
+func undescribed(ctx context.Context, st Store, repo formats.RepoRef, pkg, path string) (refusal, err error) {
+	if repo.Class != formats.Remote {
+		return errs.E(errs.Conflict, errs.CodeConflict, path+" is not described in the source; it is not copied."), nil
+	}
+	if err := st.QueueDescribeAgain(ctx, repo.ID, pkg); err != nil {
+		return nil, err
+	}
+	return errs.E(errs.Conflict, errs.CodeConflict, path+" is not described in the source yet: the remote reads its control data from the "+
+		"cached file in the background. Copy the version again in a moment."), nil
 }
 
 // copiedFile is a package file of a copied unit with the source's row and coordinates.
@@ -140,7 +156,11 @@ func copiedFiles(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 			return nil, err
 		}
 		if !found {
-			return nil, errs.E(errs.Conflict, errs.CodeConflict, it.Source.Path+" is not described in the source yet; copy the version again in a moment.")
+			refusal, err := undescribed(ctx, st, e.Source, e.Package, it.Source.Path)
+			if err != nil {
+				return nil, err
+			}
+			return nil, refusal
 		}
 		if len(b.Coordinates) == 0 {
 			return nil, errs.E(errs.Invalid, errs.CodeDebDistributionRequired,

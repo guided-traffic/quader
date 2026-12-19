@@ -109,6 +109,28 @@ func (s *Store) QueueDescribe(ctx context.Context, tx meta.Tx, repoID int64, nam
 	return err
 }
 
+// QueueDescribeAgain queues npm-remote-describe of a package of a remote repository in a transaction of its own (Q-NPM-132): a copy
+// refused for a cached version without its row queues it, since the refusal rolls back the copy's unit, so that the copy works once the
+// job ran, also after a job that ended after its attempts, which only the task describe would queue again. A job that waits takes it
+// (coalesce). A data port whose queue cannot queue outside a transaction queues nothing.
+func (s *Store) QueueDescribeAgain(ctx context.Context, repoID int64, name string) error {
+	queue, ok := s.o.Jobs.(ownTxJobs)
+	if !ok {
+		return nil
+	}
+	_, err := queue.EnqueueNow(ctx, jobs.EnqueueSpec{
+		Kind: DescribeJobKind, Args: DescribeArgs{RepoID: repoID, Name: name}, DedupKey: DescribeKey(repoID, name),
+	})
+	return err
+}
+
+// ownTxJobs is the queue that inserts a job in a transaction of its own; *jobs.Queue implements it.
+type ownTxJobs interface {
+	EnqueueNow(ctx context.Context, e jobs.EnqueueSpec) (jobs.Result, error)
+}
+
+var _ ownTxJobs = (*jobs.Queue)(nil)
+
 // DescribeCached writes the row of npm_versions of every live version a remote repository holds of the package (R-NPM-050). A version
 // without a row gets one in this run, whatever is readable (describedRow): the version's entry in the stored document, else the
 // package.json of its cached tarball, else its name and number; and the facts of its tarball when the reader of a publish accepted it. So

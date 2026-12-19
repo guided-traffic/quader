@@ -29,8 +29,8 @@ func copyHosts() (src, dst *formattest.Host, st *ansibletest.Store) {
 
 // copyCollection copies acme.tools at the version from src into dst as the platform does: the archive linked into dst on the same bytes
 // (a target path that holds those bytes already is unchanged, other bytes are replaced as an overwrite replaces them), then OnItemsCopied
-// in dst's transaction on the caller's request.
-func copyCollection(t *testing.T, src, dst *formattest.Host, st *ansibletest.Store, ver string) error {
+// in dst's transaction on the caller's request, the event changed by edits.
+func copyCollection(t *testing.T, src, dst *formattest.Host, st *ansibletest.Store, ver string, edits ...func(*formats.CopyEvent)) error {
 	t.Helper()
 	ctx := t.Context()
 	sp, sv, ok := src.VersionRows("acme.tools", ver)
@@ -58,6 +58,9 @@ func copyCollection(t *testing.T, src, dst *formattest.Host, st *ansibletest.Sto
 	ev := formats.CopyEvent{
 		Source: src.Ref(), Target: dst.Ref(), Items: []formats.CopiedItem{ci}, Package: "acme.tools", Version: ver,
 		TargetPackage: "acme.tools", TargetVersion: ver, SourceVersion: sv, SourcePackage: sp, Actor: copyActor, Data: st,
+	}
+	for _, edit := range edits {
+		edit(&ev)
 	}
 	rq, err := dst.NewRequest(ctx, http.MethodPost, "v3/artifacts/collections/", nil)
 	if err != nil {
@@ -156,8 +159,9 @@ func TestR_ANS_012_ACopyStoresAVersionWithItsRowsDocumentationAndSignatures(t *t
 }
 
 // TestR_ANS_012_ACopyIsRefusedWhatAPublishOfItsArchiveIsRefused: a number the target holds a tombstone of is refused, also with the bytes
-// the tombstone holds (Q-ANS-156), and a number the target stores with other bytes is refused, also as an overwrite. Milliseconds, two
-// archives of a few hundred bytes per case.
+// the tombstone holds (Q-ANS-156), and a number the target stores with other bytes is refused, also as an overwrite; a version the source
+// holds no row of is refused with conflict and no promise of a retry, since its publish or fill writes the row with the archive.
+// Milliseconds, two archives of a few hundred bytes per case.
 func TestR_ANS_012_ACopyIsRefusedWhatAPublishOfItsArchiveIsRefused(t *testing.T) {
 	ctx := context.Background()
 	t.Run("a tombstone in the target, the same bytes", func(t *testing.T) {
@@ -173,6 +177,17 @@ func TestR_ANS_012_ACopyIsRefusedWhatAPublishOfItsArchiveIsRefused(t *testing.T)
 		}
 		if err := copyCollection(t, src, dst, st, "1.0.0"); codeOf(err) != errs.CodeAnsibleVersionTombstoned {
 			t.Errorf("a copy of a tombstoned number: %v, want %s", err, errs.CodeAnsibleVersionTombstoned)
+		}
+	})
+	t.Run("a version the source holds no row of", func(t *testing.T) {
+		src, dst, st := copyHosts()
+		if err := publishVersion("1.0.0")(src); err != nil {
+			t.Fatal(err)
+		}
+		err := copyCollection(t, src, dst, st, "1.0.0", func(ev *formats.CopyEvent) { ev.Source.ID, ev.Source.Class = 9, formats.Remote })
+		const want = "acme.tools 1.0.0 is not described in the source; it is not copied."
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeConflict || e.Detail != want {
+			t.Errorf("a copy of a version without its row: %v, want conflict %q", err, want)
 		}
 	})
 	t.Run("other bytes in the target", func(t *testing.T) {

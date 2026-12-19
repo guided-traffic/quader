@@ -57,7 +57,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		return err
 	}
 	if !found {
-		return errs.E(errs.Conflict, errs.CodeConflict, name+" "+stored+" is not described in the source yet; copy the version again in a moment.")
+		// A publish and a remote's fill write the row in the transaction that stores the archive (R-ANS-008, Q-ANS-76): nothing writes a
+		// missing one later.
+		return errs.E(errs.Conflict, errs.CodeConflict, name+" "+stored+" is not described in the source; it is not copied.")
 	}
 	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Target, name, name)
 	if err != nil {

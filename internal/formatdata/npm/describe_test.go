@@ -12,6 +12,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/npm/tarball"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -166,5 +168,44 @@ func TestR_NPM_050_ARemotesVersionShowsTheTagsOfItsStoredDocument(t *testing.T) 
 	}
 	if got := tagsOf(json.NewDecoder(strings.NewReader(`{"name":"acme","versions":{},"dist-tags":{"latest":"2.0.0"}}`))); got != nil {
 		t.Errorf("tags after the versions %v, want none", got)
+	}
+}
+
+// txJobs queues only in a caller's transaction, as the restore's queue does.
+type txJobs struct{ specs []jobs.EnqueueSpec }
+
+func (j *txJobs) Enqueue(_ context.Context, _ meta.Tx, e jobs.EnqueueSpec) (jobs.Result, error) {
+	j.specs = append(j.specs, e)
+	return jobs.Result{Created: true}, nil
+}
+
+// nowJobs also queues in a transaction of its own, as *jobs.Queue does.
+type nowJobs struct{ txJobs }
+
+func (j *nowJobs) EnqueueNow(_ context.Context, e jobs.EnqueueSpec) (jobs.Result, error) {
+	j.specs = append(j.specs, e)
+	return jobs.Result{Created: true}, nil
+}
+
+// TestR_NPM_050_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn: the port queues npm-remote-describe of the package under its
+// coalescing key outside any transaction (Q-NPM-132), and a queue that inserts only in a caller's transaction queues nothing. Unit,
+// microseconds, no data.
+func TestR_NPM_050_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn(t *testing.T) {
+	now := &nowJobs{}
+	if err := (&Store{o: Options{Jobs: now}}).QueueDescribeAgain(t.Context(), 7, "@acme/ui"); err != nil {
+		t.Fatal(err)
+	}
+	want := []jobs.EnqueueSpec{{Kind: DescribeJobKind, Args: DescribeArgs{RepoID: 7, Name: "@acme/ui"}, DedupKey: "npm-describe:7:@acme/ui"}}
+	if !reflect.DeepEqual(now.specs, want) {
+		t.Errorf("queued %+v, want %+v", now.specs, want)
+	}
+	tx := &txJobs{}
+	for _, st := range []*Store{{o: Options{Jobs: tx}}, {}} {
+		if err := st.QueueDescribeAgain(t.Context(), 7, "@acme/ui"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(tx.specs) != 0 {
+		t.Errorf("a queue without a transaction of its own queued %+v", tx.specs)
 	}
 }

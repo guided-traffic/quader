@@ -19473,10 +19473,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-115 questions on [spec/formats/npm.md](spec/formats/npm.md).
+116 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 115 questions</summary>
+<summary>Q-NPM: 116 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19595,6 +19595,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-129](spec/formats/npm.md#q-npm-129--a-version-document-and-the-dist-tags-read-as-the-package-document) | A version document and the dist-tags read as the package document | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | npm states the mapping as `formats.StoredPather`, the one the kit's check 3 holds to the handler's plan. | — |
 | [Q-NPM-130](spec/formats/npm.md#q-npm-130--an-external-dependencys-file-names-nothing-a-member-stores) | An external dependency's file names nothing a member stores | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) `StoredPath` refuses it: `400 not_applicable`, "answers it without its members"; the kit lists the route in `Fixture.HandedOn` with its reason | — |
 | [Q-NPM-131](spec/formats/npm.md#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball) | A cached version's README is stored, so that a copy of it is a publish of the same tarball | Decided by the development agent on 2026-12-19 (package NPM-COPY) | (a) The description job stores the README's text, as a publish does; the copy repeats the row; a version without its row is refused, saying the remote reads the tarball first | — |
+| [Q-NPM-132](spec/formats/npm.md#q-npm-132--a-copy-refused-for-a-version-without-its-row-queues-its-description-again) | A copy refused for a version without its row queues its description again | Decided by the development agent on 2026-12-19 (package COPY-WORDS) | (a) The refusal queues the job in a transaction of its own, for npm and for Debian, whose remote describes a cached file the same way (debian.md R-DEB-037). | — |
 
 </details>
 

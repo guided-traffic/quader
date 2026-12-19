@@ -240,7 +240,8 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 
 // copiedDists reads the unit's distribution files with the source's rows; the companions among the items set the digests the target's
 // rows name, each its own item's (a core metadata a remote fetched for the copy has no digest on the source's row when the fill could
-// not read the wheel). A unit without a file, and a file the source describes no row of, refuse the copy.
+// not read the wheel). A unit without a file, and a file the source holds no live row of, refuse the copy: the upload and a remote's fill
+// write the row in the transaction that stores the file (R-PYPI-009, R-PYPI-013), so nothing writes a missing one later.
 func copiedDists(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent) ([]copiedDist, error) {
 	brought := map[string]*[32]byte{}
 	for _, it := range e.Items {
@@ -264,7 +265,7 @@ func copiedDists(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 			return nil, err
 		}
 		if !found || src.State != rows.StateLive {
-			return nil, errs.E(errs.Conflict, errs.CodeConflict, name+" is not described in the source yet; try again in a moment.")
+			return nil, errs.E(errs.Conflict, errs.CodeConflict, name+" is not described in the source; it is not copied.")
 		}
 		row := src
 		row.RepoID, row.State, row.SHA256 = e.Target.ID, rows.StateLive, sum32(it.SHA256)

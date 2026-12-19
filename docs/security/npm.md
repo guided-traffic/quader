@@ -278,7 +278,8 @@ nothing that is served, and a tarball the reader refuses is one without those fa
 ([R-NPM-050](../spec/formats/npm.md#r-npm-050--a-version-a-remote-cached-is-described-as-a-published-one),
 [R-NPM-051](../spec/formats/npm.md#r-npm-051--the-readme-of-a-version-is-stored-from-its-tarball)). The README is
 rendered and sanitized as a published one's (R-UI-008). The task `describe` queues those jobs again for a version whose job
-failed; neither it nor the jobs send a request to an upstream, and its bounds (100 packages a batch, 1,000 a run, none while 200 jobs
+failed, and so does a copy refused for it, coalesced per package as the fill's (Q-NPM-132); neither it nor the jobs send a
+request to an upstream, and its bounds (100 packages a batch, 1,000 a run, none while 200 jobs
 wait, Q-NPM-92) keep a store of many cached packages from filling the queue of the fills. Under the
 default policy a version whose document announces neither digest is stored as the upstream sent it; `require` refuses it before a byte is
 fetched, because it asks for a SHA-256 or stronger digest ([internal/proxy/integrity.go](../../internal/proxy/integrity.go) `admitsDigests`).

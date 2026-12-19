@@ -33,8 +33,8 @@ type twinStore struct {
 	Events []string
 	// Published are the package files package.published was recorded for (R-REPO-048).
 	Published []rows.Published
-	// Describes are the packages a remote's fill queued the description of ("<repo>/<package>"), Forgotten the cached files whose rows
-	// a removal deleted (R-DEB-037).
+	// Describes are the packages a remote's fill queued the description of ("<repo>/<package>"), "!" before one a refused copy queued,
+	// Forgotten the cached files whose rows a removal deleted (R-DEB-037).
 	Describes []string
 	Forgotten []int64
 	// Recorded are the cached files whose suites and components a fill recorded (R-DEB-025).
@@ -82,6 +82,14 @@ func (t *twinStore) QueueDescribe(_ context.Context, _ formats.Tx, repoID int64,
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.Describes = append(t.Describes, fmt.Sprintf("%d/%s", repoID, pkg))
+	return nil
+}
+
+// QueueDescribeAgain records the package a refused copy queued the description of, "!" before it (Q-NPM-132).
+func (t *twinStore) QueueDescribeAgain(_ context.Context, repoID int64, pkg string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.Describes = append(t.Describes, fmt.Sprintf("!%d/%s", repoID, pkg))
 	return nil
 }
 

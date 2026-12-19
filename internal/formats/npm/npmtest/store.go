@@ -67,7 +67,7 @@ type Store struct {
 	// Fetches are the targets of the background fetch of signatures the format queued (R-SIG-026), "+" before a refresh.
 	Fetches []string
 	// Describes are the packages ("<repo>/<name>") whose cached versions the format queued the description of (R-NPM-050), "?" before
-	// one queued only while the repository holds a version.
+	// one queued only while the repository holds a version, "!" before one a refused copy queued in a transaction of its own.
 	Describes []string
 	// Keys are the keys of a local repository RegistryKeys answers (signatures.md R-SIG-050); nil answers none.
 	Keys []rows.RegistryKey
@@ -478,6 +478,14 @@ func (s *Store) QueueDescribe(_ context.Context, _ formats.Tx, repoID int64, nam
 		k = "?" + k
 	}
 	s.Describes = append(s.Describes, k)
+	return nil
+}
+
+// QueueDescribeAgain records the package whose description a refused copy queued in a transaction of its own (Q-NPM-132), "!" before it.
+func (s *Store) QueueDescribeAgain(_ context.Context, repoID int64, name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Describes = append(s.Describes, "!"+pkgKey(repoID, name))
 	return nil
 }
 
