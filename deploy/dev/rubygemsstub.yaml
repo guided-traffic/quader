@@ -1,0 +1,111 @@
+# The counting test upstream of the RubyGems e2e set (test/rubygemsstub, formats/rubygems.md R-GEMS-028): a gem server behind one Service on
+# port 443, HTTPS only, with a certificate of the dev CA (pki.yaml). It serves the compact index and the files on its one host, as a gem
+# server other than rubygems.org does, so a remote repository under test names https://rubygemsstub.${NS}.svc/ as its upstream and reads
+# both from there (Q-GEMS-17).
+#
+# It is applied by a wiring step of the e2e harness (deploy/dev/e2e.sh, QUADER_E2E_RUBYGEMSSTUB=1, set rubygems), never by up.sh. The image
+# is built by `make rubygems-stub-image` and must be loaded into kind (tag quader-e2e-rubygemsstub:<DEV_TAG>, deploy/dev/dev-tag.sh), so the
+# pull policy is IfNotPresent. Its one gem is made in code (rubygemsstub.NewE2E) and never moves; it has no control API.
+#
+# quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). The clients reach the stub only through a
+# remote repository: nothing in the set names rubygems.org, and nothing reaches it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: quader-rubygemsstub-tls
+spec:
+  secretName: quader-rubygemsstub-tls
+  commonName: rubygemsstub
+  duration: 2160h           # 90 days
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages: [digital signature, key encipherment, server auth]
+  dnsNames:
+    - rubygemsstub
+    - rubygemsstub.${NS}
+    - rubygemsstub.${NS}.svc
+    - rubygemsstub.${NS}.svc.cluster.local
+  issuerRef:
+    name: quader-dev-ca
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rubygemsstub
+  labels:
+    app.kubernetes.io/name: quader-rubygemsstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  selector:
+    app.kubernetes.io/name: quader-rubygemsstub
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quader-rubygemsstub
+  labels:
+    app.kubernetes.io/name: quader-rubygemsstub
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: quader-rubygemsstub
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: quader-rubygemsstub
+        app.kubernetes.io/part-of: quader-dev
+    spec:
+      automountServiceAccountToken: false
+      # The stub runs on the control-plane node, as the other stubs and the client pods do.
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rubygemsstub
+          image: quader-e2e-rubygemsstub:${DEV_TAG}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -listen=:8443
+            - -tls-cert=/tls/tls.crt
+            - -tls-key=/tls/tls.key
+            - -host=rubygemsstub.${NS}.svc
+          ports:
+            - {name: https, containerPort: 8443}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          # A TCP probe: an HTTP probe would be counted as a request to the upstream.
+          readinessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - name: tls
+          secret: {secretName: quader-rubygemsstub-tls}

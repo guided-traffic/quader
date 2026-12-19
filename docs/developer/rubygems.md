@@ -3,8 +3,8 @@
 Status: the leaves (package GEMS-3 of [rubygems-plan.md](../projektplan/plans/rubygems-plan.md)), the bare token's method `bare_token`
 (GEMS-1), the format with its class `local` (GEMS-4), the delete, the restore, the copy and the signatures (GEMS-5), the class `remote`
 (GEMS-6) with its connection test, search and mirror (GEMS-7), the view data, the dependencies, the advisories, the runtime and the
-exposure (GEMS-8), the class `virtual` with the built index (GEMS-9) and the setup, the guide and the screens (GEMS-10) are built. The
-e2e set comes with GEMS-11. The requirements are in
+exposure (GEMS-8), the class `virtual` with the built index (GEMS-9), the setup, the guide and the screens (GEMS-10) and the e2e set `rubygems`
+(GEMS-11) are built. The requirements are in
 [spec/formats/rubygems.md](../spec/formats/rubygems.md).
 
 ## The local class
@@ -203,5 +203,9 @@ The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migration
 | Web unit | `rubygems-api.spec.ts` (a `.gem` of 3 KB built in the test), `rubygems-upload-dialog.spec.ts`, `rubygems-facts.spec.ts`, the RubyGems cases of `repository-content.spec.ts` and `package-detail.spec.ts` | under 1 each | bytes to 3 KB |
 | Renders | `new-rubygems-*`, `setup-rubygems-*`, `guides-class-rubygems`, `repository-rubygems-*`, `package-rubygems-versions`, `package-version-rubygems*` over the seed of [rubygems.ts](../../web/e2e/renders/rubygems.ts) | the format's budget on a push, every screen at night | gems of a few KB |
 
+| Unit, the test upstream | [stub_test.go](../../test/rubygemsstub/stub_test.go): the e2e stub's one gem on one host, its lines, checksum and `lib/` file | under 1 | one gem of 4 KB |
+| e2e | [rubygems_test.go](../../test/e2e/rubygems_test.go), the set `rubygems` ([e2e.md](e2e.md#the-rubygems-tests)): gem 4.0.20 and Bundler 4.0.20 run the setup snippets as the setup API answers them against a local, a remote of the stub and a virtual | about 8 for the set, 49 for the step | gems of 4 KB |
+
 Run the integration areas with
-`make integration-run ARGS="./test/integration/rubygemslocal/ ./test/integration/rubygemsremote/ ./test/integration/rubygemsvirtual/"`.
+`make integration-run ARGS="./test/integration/rubygemslocal/ ./test/integration/rubygemsremote/ ./test/integration/rubygemsvirtual/"`. Run the e2e set with
+`make image-e2e && make dev-up && make e2e SET=rubygems`.

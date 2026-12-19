@@ -3,7 +3,7 @@
 Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built (GEMS-1, GEMS-3, GEMS-4) with its delete, restore,
 copy and signatures (GEMS-5), its view data, dependencies, advisories, runtime and exposure (GEMS-8), the remote engine's refresh of a
 document by its tail (GEMS-2), the class `remote` (GEMS-6), the class `virtual` with the built index (GEMS-9), the remote's connection
-test, search and mirror (GEMS-7), the setup and the screens (GEMS-10); the clients' cases and the e2e set (GEMS-11) are not. Every requirement names the package of
+test, search and mirror (GEMS-7), the setup and the screens (GEMS-10), the clients' cases and the e2e set `rubygems` (GEMS-11). Every requirement names the package of
 [rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (GEMS-1, the
 bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
 why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).
@@ -833,7 +833,9 @@ Acceptance criteria:
 ### R-GEMS-022 · `gem` and Bundler
 Priority: **P2** · Covers: PKG-GEMS-003, PKG-GEMS-005
 
-Status: **Not built** (package GEMS-11).
+Status: **Built** (GEMS-11): the client image [test/e2e/rubygemsclients](../../../test/e2e/rubygemsclients), pinned as
+`E2E_RUBYGEMSCLIENTS_IMAGE` in [tools/versions.env](../../../tools/versions.env), and the tests of
+[rubygems_test.go](../../../test/e2e/rubygems_test.go); Ruby 4.0.10, gem 4.0.20 and Bundler 4.0.20 asserted on `linux/arm64` [V-run].
 
 The clients are `gem` and `bundle` of RubyGems and Bundler 4.0.20 as the official image `ruby:4.0.10-slim-trixie` ships them, the pin of
 the e2e set (R-GEMS-028). Earlier releases read the same compact index [I] and are not tested. No other client is offered: Quader sends
@@ -1031,23 +1033,32 @@ Acceptance criteria:
 ### R-GEMS-028 · Test suites and their cost
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Not built** (package GEMS-11).
+Status: **Built** (GEMS-11): the set `rubygems` of [rubygems_test.go](../../../test/e2e/rubygems_test.go), the e2e test upstream
+[test/rubygemsstub/e2e.go](../../../test/rubygemsstub/e2e.go) as its own process ([cmd/rubygemsstub](../../../test/rubygemsstub/cmd/rubygemsstub/main.go),
+[rubygemsstub.yaml](../../../deploy/dev/rubygemsstub.yaml)), the leg `e2e (rubygems)` and the nightly's `format-rubygems`; go test 7.7 s,
+the step 49 s on a running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#57-what-the-rubygems-formats-e2e-leg-adds-gems-11-2026-12-19)
+has the measurements. The leg's minutes in CI come with its first runs.
 
 Each behaviour once, at the cheapest tier (Q-GEMS-33): the grammar, the `.gem` reader, the Marshal writer and the index lines in unit
 tests of the leaves; the routes, classes, merges, refusals and bounds in the integration areas `rubygemslocal`, `rubygemsremote` and
 `rubygemsvirtual` with the requests as `gem` and Bundler send them (logged on 2026-12-18 [V-run]); the e2e set `rubygems` only for what
 the clients themselves show.
 
-- **The set `rubygems`**, one leg `e2e (rubygems)`, started by the format's own files alone (`e2e-legs.sh`'s word rule; `rubygems` matches
-  no tracked file below `internal/`, `cmd/`, `test/` or `deploy/` today [V]); the client image `ruby:4.0.10-slim-trixie` by digest
-  `sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df`, 80,865,948 bytes compressed for amd64 and 199,577,124
-  unpacked on arm64 [V-live, V-run], nothing installed; the stub `test/rubygemsstub` with one gem of one file.
-- **Case one**: `gem build` of a gem of one line in the pod; `gem push` to the virtual's deploy target with `GEM_HOST_API_KEY`; a `Gemfile`
-  naming the virtual over the local and the remote of the stub, with the credential in `BUNDLE_<HOST>`; `bundle lock` and `bundle install`;
-  `Gemfile.lock` holds no token and its `CHECKSUMS` equal Quader's SHA-256s; `gem install` from the virtual with the token in the source URL
-  (the `.rz`); `gem yank`; `bundle install` with the lock fails with Bundler's words.
+- **The set `rubygems`**, one leg `e2e (rubygems)`, started by the format's own files alone (`e2e-legs.sh`'s word rule: `rubygems` names
+  only the format's own files below `internal/`, `cmd/`, `test/` and `deploy/` [V]); the client image `ruby:4.0.10-slim-trixie` by digest
+  `sha256:3716e0bb1ca5aff605c7b018f0ecab7b7990fdce96d12f01fcd62968652692c3`, 80,919,864 bytes compressed for amd64 and 204,631,984
+  unpacked on arm64 with the forwarder [V-live, V-run], nothing installed; the stub `test/rubygemsstub` with one gem of one file, its
+  `.rz` written by the format's Marshal writer.
+- **Case one**: every step runs a snippet of client-setup of the virtual, so the set fails when a snippet does. `gem build` of two gems of
+  one line in the pod, a pure one that depends on the stub's gem and a native one of the pod's platform; `gem push` through the virtual to
+  its deploy target with `GEM_HOST_API_KEY`; `gem sources` with the token in the source URL, `gem search -r` names the native gem's
+  platform from the built `specs.4.8.gz`, `gem install` of the native gem loads its `.rz`; a `Gemfile` naming the virtual, the credential
+  in `BUNDLE_<HOST>`, `bundle add` of the pure gem with the stub's through the remote; `Gemfile.lock` holds no token and its `CHECKSUMS`
+  equal the SHA-256s of both `.gem`s; `bundle lock --update` revalidates `versions` with a `304`; the guide's `gem yank`, a reindex of the
+  virtual (H-4236), and `bundle install` with the lock and empty caches fails with Bundler's words for a removed version, exit 7.
 - **Case two**: a revoked token: `bundle install` exits 17 with "Bad username or password", `gem push` prints Quader's sentence.
-- **No size**: gems of one line under 4 KB; the bounds are unit cases of declared sizes.
+- **No size**: gems of one line, 4,096 bytes each, the floor of a gem's tar of three entries [V-run]; the bounds are unit cases of
+  declared sizes.
 
 Acceptance criteria:
 
@@ -1866,7 +1877,11 @@ thousands of gems read directly by many clients; at a few hundred gems the file 
 
 Component: the built index (R-GEMS-020). Subject: a push to a local member, a new version upstream. Live since GEMS-9. The
 virtual's `versions` lists it after the next run, at most `rubygems.virtual_index_interval` (60 s) plus the run's time after the first
-read that follows the change, which is still served the build before it (Q-GEMS-53); a client that resolves in between does not see it. What makes it real: a pipeline that pushes and installs through the virtual in consecutive steps.
+read that follows the change, which is still served the build before it (Q-GEMS-53); a client that resolves in between does not see it.
+A yank of a gem's last version shows the window at its worst: the build still names the gem while its `info` answers `404`, and Bundler
+4.0.20 falls back to the classic index and stops with `Gem::Net::HTTPNotFound` of the version's `.rz`, exit 17, instead of its own words
+for a removed version [V-run, GEMS-11]. A reindex of the virtual (R-REPO-016) runs the build at once. What makes it real: a pipeline that
+pushes and installs through the virtual in consecutive steps.
 
 ### H-4237 · A platform's file of a multi-platform version cannot be yanked alone
 

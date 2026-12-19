@@ -1,7 +1,8 @@
 // Package gemtest builds .gem files and push bodies for the format's tests and its integration tests (formats/rubygems.md R-GEMS-004,
 // R-GEMS-009): a .gem of 4 KB, the blocks of a plain tar of metadata.gz, data.tar.gz and checksums.yaml.gz as `gem build` writes one, the
 // multipart body of `gem push --attestation`, a Sigstore bundle of the shape a push carries, which nothing verifies, and a gem signed as
-// `gem build` signs one with the key of `gem cert` (R-GEMS-027). Nothing of the product imports it.
+// `gem build` signs one with the key of `gem cert` (R-GEMS-027); with Lib, a gem gem and Bundler install, the e2e set's test upstream's
+// (test/rubygemsstub). Nothing of the product imports it.
 package gemtest
 
 import (
@@ -36,6 +37,9 @@ type Spec struct {
 	Deps []Dep
 	// Data is the content of data.tar.gz, which nothing unpacks; "" stands for a line naming the gem.
 	Data string
+	// Lib, when not "", makes data.tar.gz a tar of the one file lib/<name>.rb with this content, as `gem build` writes it, so that gem and
+	// Bundler can install the gem; Data is then unused.
+	Lib string
 	// CertChain is the specification's cert_chain: PEM certificates, root first and signer last.
 	CertChain []string
 }
@@ -153,6 +157,9 @@ func Signed(s Spec, sg Signing) []byte {
 		s.CertChain = sg.Chain
 	}
 	meta, body := gz(Metadata(s)), gz(data)
+	if s.Lib != "" {
+		body = gz(string(tarOf("lib/"+s.Name+".rb", []byte(s.Lib))))
+	}
 	sums := "---\nSHA256:\n  metadata.gz: " + sum256(meta) + "\n  data.tar.gz: " + sum256(body) + "\nSHA512:\n  metadata.gz: " +
 		sum512(meta) + "\n  data.tar.gz: " + sum512(body) + "\n"
 	var b bytes.Buffer
@@ -234,6 +241,16 @@ func Multipart(gem []byte, attestations string) ([]byte, string) {
 	}
 	_ = mw.Close()
 	return b.Bytes(), mw.FormDataContentType()
+}
+
+// tarOf is a tar of one regular file, as the inner tar of data.tar.gz.
+func tarOf(name string, body []byte) []byte {
+	var b bytes.Buffer
+	tw := tar.NewWriter(&b)
+	_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), ModTime: mtime, Typeflag: tar.TypeReg})
+	_, _ = tw.Write(body)
+	_ = tw.Close()
+	return b.Bytes()
 }
 
 func gz(s string) []byte {

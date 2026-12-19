@@ -6,7 +6,7 @@
 #   client-images.sh load <set> <tar> [<note>]   loads the images from <tar>; without a loadable tar fails with a sentence that names
 #                                                the images and, from <note> (the builder's <tar>.failure), the fetch that failed
 #
-# <set> is npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo or composer: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
+# <set> is npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo, composer or rubygems: the images of `make <set>-clients-image`, under the names deploy/dev/e2e.sh loads
 # into kind. In CI the composite .github/actions/client-images runs `key`, then in the job `clients images` of the run (one
 # matrix row per set and runner kind, Q-ARCH-638) a lookup of the cache and on a miss `build` and the save, and in every leg the
 # restore and `load`. No workflow step builds a clients image another way, and no leg builds one (tests of
@@ -42,7 +42,7 @@
 # Writes built=true (`build`) and key=... (`key`) to GITHUB_OUTPUT when that is set.
 set -euo pipefail
 
-usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo, composer)" >&2; exit 2; }
+usage() { echo "usage: client-images.sh key <set> | build <set> <tar> | load <set> <tar> [<note>]   (set: npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi, maven, rpm, apk, conda, cargo, composer, rubygems)" >&2; exit 2; }
 [ "$#" -ge 2 ] || usage
 command="$1" set_name="$2"
 
@@ -166,6 +166,13 @@ case "$set_name" in
     # the image is the official one with the forwarder copied in: the build fetches nothing
     scripts=()
     build() { "$repo_root/test/e2e/composerclients/build.sh" quader-e2e-composerclients-; } ;;
+  rubygems)
+    dir=test/e2e/rubygemsclients
+    images=("quader-e2e-rubygemsclients-ruby:$tag")
+    pins=(E2E_RUBYGEMSCLIENTS_IMAGE)
+    # the image is the official one with the forwarder copied in: the build fetches nothing
+    scripts=()
+    build() { "$repo_root/test/e2e/rubygemsclients/build.sh" quader-e2e-rubygemsclients-; } ;;
   *) usage ;;
 esac
 

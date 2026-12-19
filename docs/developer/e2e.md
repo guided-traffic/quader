@@ -5674,6 +5674,64 @@ make e2e SET=composer                # the stub, the pod and every TestR_COMPOSE
 CI runs `composer` as the job `e2e (composer)` of Test and Release on every change of Composer's own files, and as `format-composer` in
 lane 3 of the nightly; it does not hold Semantic Release back.
 
+## The RubyGems tests
+
+The RubyGems format ([R-GEMS-022](../spec/formats/rubygems.md#r-gems-022--gem-and-bundler),
+[R-GEMS-028](../spec/formats/rubygems.md#r-gems-028--test-suites-and-their-cost)) has a set of its own, `rubygems`, with one client pod of
+the official Ruby image: `gem` and `bundle` of the pin's release. One installation holds `rubygems-local`, `rubygems-remote` (a remote of the
+counting RubyGems test upstream [test/rubygemsstub](../../test/rubygemsstub), its compact index and files on its own host) and
+`rubygems-all`, a virtual one over both whose deploy target is the local one; a service account reads and deploys on `rubygems-*`. Each case
+has a `HOME` and a `GEM_HOME` below `/tmp/quader-rubygems/` in the pod and runs the snippets `client-setup` renders for `rubygems-all` and
+the guide's `gem yank` line unchanged, the token in `QUADER_TOKEN` from standard input and `<token>` in every output the test keeps.
+
+```mermaid
+flowchart LR
+  C["gem, bundle 4.0.20<br/>HOME, GEM_HOME per case"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  E --> V["rubygems-all (virtual)<br/>the build: versions, specs"]
+  V -- "member, deploy target" --> L["rubygems-local<br/>two gems (gem push)"]
+  V -- "member" --> R["rubygems-remote"]
+  R -- "versions, info, gems, .rz" --> S["rubygemsstub<br/>e2e-hello 1.0.0"]
+```
+
+| Part | What it is |
+|---|---|
+| pin | `E2E_RUBYGEMSCLIENTS_IMAGE`, `ruby:<release>-slim-trixie` by digest. Renovate moves tag and digest with Ruby's releases; the smoke test compares `ruby --version` with the tag and `gem --version` with Bundler's |
+| image | `make rubygems-clients-image` runs [build.sh](../../test/e2e/rubygemsclients/build.sh): the forwarder of the npm clients for `linux/<arch>` and the [entrypoint](../../test/e2e/rubygemsclients/entrypoint.sh) on the base, nothing installed. `quader-e2e-rubygemsclients-ruby:<tag>`, 205 MB on `linux/arm64`, a test image, never pushed |
+| reach and trust | `SSL_CERT_FILE` names the dev CA of the ConfigMap `quader-e2e-rubygems-ca` for OpenSSL's default store, which `gem` and Bundler read; the entrypoint refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
+| pod | [deploy/dev/rubygems-clients.yaml](../../deploy/dev/rubygems-clients.yaml), rendered by `e2e.sh` (`named_clients_up rubygems`): `quader-e2e-rubygems-ruby` in the namespace `quader-e2e-rubygems` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp` |
+| stub | [deploy/dev/rubygemsstub.yaml](../../deploy/dev/rubygemsstub.yaml), marker `GEMS-11 rubygems` of `e2e.sh`, switch `QUADER_E2E_RUBYGEMSSTUB=1`: one pod behind the Service `rubygemsstub` on 443; `NewE2E` of [e2e.go](../../test/rubygemsstub/e2e.go) serves `e2e-hello` 1.0.0, a `.gem` of one line that Bundler installs and its `.rz` written by Quader's Marshal writer. No control API |
+| tests | [rubygems_test.go](../../test/e2e/rubygems_test.go): `gemsTry` and `gemsMust` (a script through `kubectl exec`), `gemsCase` (a case's empty `HOME` and `GEM_HOME`), `newGemsEnv` (the account, the three repositories, `info/quader-none` of the virtual answered `404` by every replica, which leaves its build to the first read after the pushes, the snippets of both clients, the guide's yank line), `gemsBuilt` (the build lists the names), `gemsChecksums` (`CHECKSUMS` of `Gemfile.lock`) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_GEMS_022_RubyGemsClients` | Ruby is the release the pin names, `gem` and Bundler of one release; `gem sources --add` reaches the edge with the certificate verified and stops on Quader's `401` |
+| `TestR_GEMS_022_RubyGemsCases`, case 1 | `gem build` of a pure gem that depends on the stub's and of a native gem of the pod's platform, both with the gemspec snippet's `allowed_push_host`, and the push snippet with `GEM_HOST_API_KEY` to `rubygems-all` ("Successfully registered gem"); the first read builds the virtual's index; `gem sources --add` with the token in the URL loads its `specs.4.8.gz`, `gem search --remote` names the native gem's platform from it, and `gem install` of the native gem loads the `.rz` Quader writes and installs the platform's `.gem`; the Gemfile snippet, `BUNDLE_LOCALHOST` and `bundle add` resolve both gems through the virtual; `Gemfile.lock` names the virtual without the token, and its `CHECKSUMS` are the SHA-256 of the `.gem` `gem build` wrote and of the stub's; `bundle lock --update --verbose` gets `304` for `versions`; the guide's `gem yank` ("Successfully deleted gem"), a reindex of the virtual, and `bundle install` of the lock with empty caches exits 7 with "Your bundle is locked to … that version can no longer be found in that source" |
+| case 2 | a revoked token: `bundle install` exits 17 with "Bad username or password for localhost", `gem push` prints Quader's "invalid_token: The token is not valid." |
+
+Measured locally on `linux/arm64` on 2026-12-19 (`make e2e SET=rubygems` on the worktree's own cluster, beside other sessions' runs at a
+load average of about 25) [V]: the go test of the set 7.7 s: `TestR_GEMS_022_RubyGemsClients` 0.7 s, `TestR_GEMS_022_RubyGemsCases` 6.5 s
+(the installation and the grant on every replica about 1.6 s; case 1 3.9 s; case 2 1.0 s). The whole step 49 s with the client image built
+from the cached base and loaded into the running cluster. Data: three gems of one line, about 4 KB each, built by `gem` in the pod, and the
+stub's of the same size.
+
+The virtual's build follows a yank at its next run, at most `rubygems.virtual_index_interval` (60 s) after the last
+([H-4236](../spec/formats/rubygems.md#h-4236--a-gem-new-in-a-member-reaches-a-virtual-a-build-interval-late)); the case asks for a reindex,
+which runs at once, instead of waiting a minute. The versions file comes from the stored build, one `ETag` on every replica, so the `304`
+does not depend on the replica (no effect of Composer's H-4218). What the classes, the merge, the build's appends, the names, the bounds
+and every refusal do is tested once, in process, at the integration tier ([test/integration/rubygemslocal](../../test/integration/rubygemslocal),
+[rubygemsremote](../../test/integration/rubygemsremote), [rubygemsvirtual](../../test/integration/rubygemsvirtual)); the set shows only what
+`gem` and Bundler do with Quader's answers.
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=rubygems-clients        # build the client image, start the pod, run TestR_GEMS_022_RubyGemsClients (the pod stays up)
+make e2e SET=rubygems-clients-down   # remove the pod and its namespace
+make e2e SET=rubygems                # the stub, the pod and every TestR_GEMS_022_...
+```
+
+CI runs `rubygems` as the job `e2e (rubygems)` of Test and Release on every change of RubyGems' own files, and as `format-rubygems` in
+lane 2 of the nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

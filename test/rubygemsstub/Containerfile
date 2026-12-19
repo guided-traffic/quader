@@ -1,0 +1,10 @@
+# The image of the counting RubyGems test upstream (test/rubygemsstub/cmd/rubygemsstub): a static binary on the release image's base, with
+# the gem of the e2e set made in memory at start (rubygemsstub.NewE2E). It is not the release image and is never pushed;
+# `make rubygems-stub-image` builds it. It serves TLS only: a certificate (or -self-signed) must be given at start.
+ARG RUNTIME_BASE_IMAGE
+FROM ${RUNTIME_BASE_IMAGE}
+ARG TARGETARCH
+COPY rubygemsstub-linux-${TARGETARCH} /rubygemsstub
+USER 65532:65532
+EXPOSE 8443
+ENTRYPOINT ["/rubygemsstub"]

@@ -1,20 +1,24 @@
 // Package rubygemsstub is a counting test upstream of rubygems.org (formats/rubygems.md R-GEMS-015 to R-GEMS-017): the compact index on
 // the host index.rubygems.org and the files on the host rubygems.org, as rubygems.org splits them. Every request is counted by host, path,
 // authorization scheme and status (test/stubkit), so a test asserts what the remote asked and what it was answered. It runs on TLS in the
-// test process of the integration area rubygemsremote, where a client reaches its two hosts through DialOverride.
+// test process of the integration areas rubygemsremote and rubygemsvirtual, where a client reaches its two hosts through DialOverride, and
+// as the program cmd/rubygemsstub behind one Service in the e2e set rubygems (NewE2E, deploy/dev/rubygemsstub.yaml), where its two hosts
+// are one, as on a gem server other than rubygems.org.
 //
 //	GET https://index.rubygems.org/versions      ─▶ the append-only file: Range, ETag, Repr-Digest; Publish and Remove append a line,
 //	                                                Rewrite writes it anew as the month's recalculation does
 //	GET https://index.rubygems.org/info/<name>   ─▶ a line per version with its .gem's checksum; Fail: the status set for the gem
 //	GET https://index.rubygems.org/names         ─▶ the names
 //	GET https://rubygems.org/gems/<full>.gem     ─▶ the .gem; Tampered: its last byte flipped; one it does not hold: 403 application/xml
-//	GET https://rubygems.org/quick/Marshal.4.8/<full>.gemspec.rz ─▶ a few deflated bytes; one it does not hold: 403 application/xml
+//	GET https://rubygems.org/quick/Marshal.4.8/<full>.gemspec.rz ─▶ the version's RZ, else a few deflated bytes; one it does not hold:
+//	                                                403 application/xml
 //	GET https://rubygems.org/specs.4.8.gz        ─▶ a few gzipped bytes
 //	GET https://rubygems.org/versions            ─▶ the same versions, as rubygems.org serves it on its own host too [V-live]: the
 //	                                                connection test's probe, counted apart from the remote's reads (KindSourceVersions)
 //	GET https://rubygems.org/api/v1/search.json  ─▶ the gems whose name holds the query, as gem search reads them, 30 at most
 //
-// Any other path of the index on the files host, or of a file on the index host, is 404: a remote that asks the wrong host fails.
+// Any other path of the index on the files host, or of a file on the index host, is 404: a remote that asks the wrong host fails. The two
+// host names are the defaults of [Config].
 package rubygemsstub
 
 import (
@@ -69,6 +73,8 @@ type Version struct {
 	// Tampered serves bytes that differ from Body in their last byte; Missing lists the version and serves no file, as a .gem the
 	// store lost.
 	Tampered, Missing bool
+	// RZ is the version's quick/Marshal.4.8 file; nil serves a few deflated bytes no client loads.
+	RZ []byte
 }
 
 func (v Version) checksum() string {
@@ -76,19 +82,37 @@ func (v Version) checksum() string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Server is the stub. Its zero value is not usable; call [New].
+// Config names the stub's hosts.
+type Config struct {
+	// IndexHost and FilesHost are the host names of the compact index and of the files; empty is IndexHost and FilesHost. The same name
+	// for both serves the whole source on one host, as a gem server other than rubygems.org does.
+	IndexHost, FilesHost string
+}
+
+// Server is the stub. Its zero value is not usable; call [New] or [NewWith].
 type Server struct {
 	mu       sync.Mutex
 	gems     map[string][]Version
 	fail     map[string]int
 	versions []byte
 	port     string
+	index    string
+	files    string
 	counts   stubkit.Counter
 }
 
-// New creates a stub without gems, its versions file of the header alone.
-func New() *Server {
-	s := &Server{gems: map[string][]Version{}, fail: map[string]int{}}
+// New creates a stub of the default hosts without gems, its versions file of the header alone.
+func New() *Server { return NewWith(Config{}) }
+
+// NewWith creates a stub of the configuration's hosts without gems.
+func NewWith(cfg Config) *Server {
+	s := &Server{gems: map[string][]Version{}, fail: map[string]int{}, index: IndexHost, files: FilesHost}
+	if cfg.IndexHost != "" {
+		s.index = strings.ToLower(cfg.IndexHost)
+	}
+	if cfg.FilesHost != "" {
+		s.files = strings.ToLower(cfg.FilesHost)
+	}
 	s.versions = []byte(header(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)))
 	return s
 }
@@ -228,23 +252,24 @@ func (r *Running) HostPort(host string) string { return net.JoinHostPort(host, r
 // Close stops the listener.
 func (r *Running) Close() error { return r.srv.Close() }
 
-func kindOf(host, p string) string {
+// kindOf is the kind of a request by its host and path; on one host for both, versions is the index's.
+func (s *Server) kindOf(host, p string) string {
 	switch {
-	case host == IndexHost && p == "versions":
+	case host == s.index && p == "versions":
 		return KindVersions
-	case host == IndexHost && p == "names":
+	case host == s.index && p == "names":
 		return KindNames
-	case host == IndexHost && strings.HasPrefix(p, "info/"):
+	case host == s.index && strings.HasPrefix(p, "info/"):
 		return KindInfo
-	case host == FilesHost && strings.HasPrefix(p, "gems/") && strings.HasSuffix(p, ".gem"):
+	case host == s.files && strings.HasPrefix(p, "gems/") && strings.HasSuffix(p, ".gem"):
 		return KindGem
-	case host == FilesHost && strings.HasPrefix(p, "quick/Marshal.4.8/") && strings.HasSuffix(p, ".gemspec.rz"):
+	case host == s.files && strings.HasPrefix(p, "quick/Marshal.4.8/") && strings.HasSuffix(p, ".gemspec.rz"):
 		return KindRZ
-	case host == FilesHost && p == "specs.4.8.gz":
+	case host == s.files && p == "specs.4.8.gz":
 		return KindSpecs
-	case host == FilesHost && p == "versions":
+	case host == s.files && p == "versions":
 		return KindSourceVersions
-	case host == FilesHost && p == "api/v1/search.json":
+	case host == s.files && p == "api/v1/search.json":
 		return KindSearch
 	}
 	return "other"
@@ -252,7 +277,7 @@ func kindOf(host, p string) string {
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p := strings.TrimPrefix(r.URL.Path, "/")
-	kind := kindOf(stubkit.HostName(r.Host), p)
+	kind := s.kindOf(stubkit.HostName(r.Host), p)
 	w, done := s.counts.Record(w, r, kind)
 	defer done()
 	s.mu.Lock()
@@ -289,11 +314,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		serveDoc(w, r, "application/octet-stream", body)
 	case KindRZ:
 		full := strings.TrimSuffix(strings.TrimPrefix(p, "quick/Marshal.4.8/"), ".gemspec.rz")
-		if _, ok := s.find(full); !ok {
+		v, ok := s.find(full)
+		if !ok {
 			denied(w)
 			return
 		}
-		serveDoc(w, r, "application/octet-stream", deflate("rz of "+full))
+		rz := v.RZ
+		if rz == nil {
+			rz = deflate("rz of " + full)
+		}
+		serveDoc(w, r, "application/octet-stream", rz)
 	case KindSpecs:
 		serveDoc(w, r, "application/octet-stream", gzipped("specs of the stub"))
 	default:

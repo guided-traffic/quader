@@ -1664,6 +1664,7 @@ jobs:
       conda: ${{ steps.decide.outputs.conda }}
       cargo: ${{ steps.decide.outputs.cargo }}
       composer: ${{ steps.decide.outputs.composer }}
+      rubygems: ${{ steps.decide.outputs.rubygems }}
       bastion: ${{ steps.decide.outputs.bastion }}
       vuln: ${{ steps.decide.outputs.vuln }}
       screens: ${{ steps.decide.outputs.screens }}
@@ -1685,7 +1686,7 @@ jobs:
 
       # The rows of the job client-images (Q-ARCH-638): each set of clients images on each runner kind whose legs run. npm and NuGet
       # on the GitHub-hosted runners always, for e2e-ci, which runs on every push (and e2e-nuget, e2e-bastion and e2e-vuln there);
-      # npm on the self-hosted runners for e2e-npm; OCI, APT, Ansible, Terraform, Hugging Face, Ollama, PyPI, Maven, RPM, apk, conda, Cargo and Composer there for their own legs. A leg runs unless its output says
+      # npm on the self-hosted runners for e2e-npm; OCI, APT, Ansible, Terraform, Hugging Face, Ollama, PyPI, Maven, RPM, apk, conda, Cargo, Composer and RubyGems there for their own legs. A leg runs unless its output says
       # false, and so does its row; without a decision (a failed step) every row runs.
       - name: The clients images the legs need
         id: images
@@ -1705,6 +1706,7 @@ jobs:
           CONDA: ${{ steps.decide.outputs.conda }}
           CARGO: ${{ steps.decide.outputs.cargo }}
           COMPOSER: ${{ steps.decide.outputs.composer }}
+          RUBYGEMS: ${{ steps.decide.outputs.rubygems }}
         run: |
           set -euo pipefail
           rows='{"images":"npm","runner":"ubuntu-24.04"},{"images":"nuget","runner":"ubuntu-24.04"}'
@@ -1722,6 +1724,7 @@ jobs:
           [ "$CONDA" = false ] || rows="$rows"',{"images":"conda","runner":"self-hosted"}'
           [ "$CARGO" = false ] || rows="$rows"',{"images":"cargo","runner":"self-hosted"}'
           [ "$COMPOSER" = false ] || rows="$rows"',{"images":"composer","runner":"self-hosted"}'
+          [ "$RUBYGEMS" = false ] || rows="$rows"',{"images":"rubygems","runner":"self-hosted"}'
           echo "rows=[$rows]" >> "$GITHUB_OUTPUT"
           echo "clients images of this run: [$rows]"
 
@@ -2489,6 +2492,33 @@ jobs:
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< COMPOSER-10 e2e-composer
+
+  # >>> GEMS-11 e2e-rubygems
+  # The RubyGems acceptance suite (formats/rubygems.md R-GEMS-022, R-GEMS-028) on a kind cluster: gem and bundle of the official Ruby image,
+  # one client pod in the namespace quader-e2e-rubygems, against the default profile and a virtual repository over a local one and a remote
+  # of the counting RubyGems test upstream (docs/developer/e2e.md#the-rubygems-tests). The leg rubygems runs every TestR_GEMS_022_... when
+  # the push changed RubyGems' own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-rubygems of
+  # performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8133
+  # is free in both workflows.
+  e2e-rubygems:
+    name: e2e (${{ matrix.set }})
+    needs: [image, client-images, e2e-scope]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.rubygems == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: rubygems
+            port: "8133"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: rubygems
+      clients: rubygems
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< GEMS-11 e2e-rubygems
 
   # The GitLab CI OIDC suite (R-CI-028, roadmap M4 E4.1 and E4.4 to E4.6) on a kind cluster: the steps of the reference pipeline run with
   # the real npm and .NET clients of the client pods against the issuer double (test/oidcstub), in the scatter profile
@@ -3291,7 +3321,7 @@ jobs:
   # failed image skips every leg, and each is then carried like a leg the change did not start.
   coverage-evidence:
     name: coverage evidence (implemented.txt)
-    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-maven, e2e-rpm, e2e-apk, e2e-conda, e2e-cargo, e2e-composer, e2e-ci, e2e-bastion, e2e-vuln]
+    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-maven, e2e-rpm, e2e-apk, e2e-conda, e2e-cargo, e2e-composer, e2e-rubygems, e2e-ci, e2e-bastion, e2e-vuln]
     if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.ui-layout-fixtures.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
     runs-on: self-hosted
     timeout-minutes: 15

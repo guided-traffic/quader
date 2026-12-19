@@ -2839,3 +2839,25 @@ With 25 formats the cost stays a constant of the format's own: one leg started b
 and one job in the nightly's lane that ended first. Every case runs in a `COMPOSER_HOME` and a cache of its own, so no case reads another's
 documents. The updates of case 1 depend on the number of packages replicas: each that has not rendered a document yet answers it once with
 `200` (H-4218), so the case runs at most one update per replica more, about half a second each. Not measured: the leg on an amd64 runner.
+
+## 57. What the RubyGems format's e2e leg adds (GEMS-11, 2026-12-19)
+
+The format's leg with one client image (Ruby with gem and Bundler of the official Ruby image), the RubyGems test upstream in the cluster
+and the nightly's `format-rubygems`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests
+`darwin/arm64`, beside other sessions' runs at a load average of 13 to 21) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/rubygemsstub` | `TestTheE2EStubServesItsGemOnOneHost`: `NewE2E` on one host answers `versions`, `info`, the `.gem` and its `.rz`; the versions line names the info's MD5, the info states the gem's SHA-256, the gem holds `lib/e2e-hello.rb` | the package 0.24 s [V] | one gem of 4,096 bytes | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; three push cases (RubyGems' stub, e2e test, clients and manifests start `rubygems`; its files of the shared packages start `rubygems`; its pin starts `rubygems`) and one screens case; its job and its minutes in the lanes | the package 20.2 s [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| e2e, set `rubygems` | `TestR_GEMS_022_RubyGemsClients` (the pin's release, the edge), `TestR_GEMS_022_RubyGemsCases` (push of a pure and a native gem, `gem search` and `gem install` of the native gem through the virtual, `bundle install` and the lock, `304`, yank and a locked install; a revoked token) | go test 7.7 s (the smoke test 0.65 s; the cases 3.9 and 1.0 s); the step 49 s on a running cluster with the client image built and loaded first [V] | gems of one Ruby line, 4,096 bytes each (the floor of a gem's tar of three entries): three built by gem in the pod, the stub's one | no other leg: `e2e (rubygems)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 2 min 48 s on a new cluster [V]; in CI about 8 runner minutes [I: `e2e (composer)`'s estimate, a client image of the same size] | the client image of 205 MB unpacked | a push that changes the format: about 8 runner minutes [I] |
+| Client image | `quader-e2e-rubygemsclients-ruby`: the official image by digest with the forwarder and the entrypoint, nothing installed | built and loaded by `make e2e SET=rubygems` within its step [V]; in CI only when the key of the set `rubygems` changes [I] | 205 MB on `linux/arm64` [V], 80,919,864 bytes compressed for amd64 [V-live] | the job `clients images`, row `rubygems`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-rubygemsstub`: the stub as its own process | seconds to build and load [V], built by `e2e.sh` in the leg | 10 MB | `e2e (rubygems)` only |
+| Nightly, `format-rubygems` | the same leg in lane 2 after `format-conda`: lane 2 ended at 200 minutes, lane 3 at 206, lane 1 at 260 (Q-ARCH-545) | 8 min [I] in `nightlyMinutes` | as above | lane 2: 200 to 208 minutes, still below lane 1's 260 |
+
+With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
+and one job in the nightly's lane that ended first. Every case runs in a `HOME` and a `GEM_HOME` of its own, so no case reads another's
+caches. The virtual's built index (H-4236) is brought up to date by the reindex call after the yank, which runs the build at once, instead
+of a wait of up to `rubygems.virtual_index_interval`; the compact index answers showed no effect of the replicas (H-4218 is Composer's
+rendered documents). Not measured: the leg on an amd64 runner, its minutes in CI.

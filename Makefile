@@ -1066,7 +1066,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|rpm-clients|rpm|apk-clients|apk|conda-clients|conda|cargo-clients|cargo|composer-clients|composer|rubygems-clients|rubygems|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1444,6 +1444,19 @@ composer-stub-image: ## Build the counting Composer repository test upstream ima
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< COMPOSER-10 composer-stub
 
+# >>> GEMS-11 rubygems-stub
+# The counting RubyGems test upstream (test/rubygemsstub, formats/rubygems.md R-GEMS-028): one gem of one file, the compact index and the
+# files on one host. Edit only between the markers.
+RUBYGEMS_STUB_IMAGE ?= quader-e2e-rubygemsstub:$(DEV_TAG)
+.PHONY: rubygems-stub-image
+rubygems-stub-image: ## Build the counting RubyGems test upstream image (RUBYGEMS_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/rubygemsstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/rubygemsstub/rubygemsstub-linux-$(IMAGE_ARCH) ./test/rubygemsstub/cmd/rubygemsstub
+	$(FETCH) "the build of $(RUBYGEMS_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/rubygemsstub/Containerfile -t $(RUBYGEMS_STUB_IMAGE) .out/rubygemsstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< GEMS-11 rubygems-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1584,6 +1597,14 @@ cargo-clients-image: ## Build the Cargo client image (cargo and rustc of the pin
 composer-clients-image: ## Build the Composer client image (Composer, PHP and curl of the pinned Composer image, with the forwarder) into the local Docker; COMPOSER_CLIENTS_IMAGE_PREFIX, default quader-e2e-composerclients-
 	test/e2e/composerclients/build.sh $(or $(COMPOSER_CLIENTS_IMAGE_PREFIX),quader-e2e-composerclients-)
 # <<< COMPOSER-10 composer-clients-image
+
+# >>> GEMS-11 rubygems-clients-image
+# The client image of the e2e set `rubygems` (formats/rubygems.md R-GEMS-022, R-GEMS-028, Q-GEMS-33: the official Ruby image at its pinned
+# digest, with the forwarder; test/e2e/rubygemsclients, docs/developer/e2e.md#the-rubygems-tests). Edit only between the markers.
+.PHONY: rubygems-clients-image
+rubygems-clients-image: ## Build the RubyGems client image (gem and bundle of the pinned Ruby image, with the forwarder) into the local Docker; RUBYGEMS_CLIENTS_IMAGE_PREFIX, default quader-e2e-rubygemsclients-
+	test/e2e/rubygemsclients/build.sh $(or $(RUBYGEMS_CLIENTS_IMAGE_PREFIX),quader-e2e-rubygemsclients-)
+# <<< GEMS-11 rubygems-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,

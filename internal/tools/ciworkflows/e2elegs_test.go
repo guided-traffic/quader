@@ -19,7 +19,7 @@ import (
 
 // e2eFormats are the formats with a leg of their own; e2eLegs are the legs the script decides, in the order of its outputs.
 var (
-	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven", "rpm", "apk", "conda", "cargo", "composer"}
+	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven", "rpm", "apk", "conda", "cargo", "composer", "rubygems"}
 	e2eLegs    = append(slices.Clone(e2eFormats), "bastion", "vuln")
 )
 
@@ -311,6 +311,14 @@ func TestE2ELegsOfAPush(t *testing.T) {
 			"internal/app/wire_composer_remote.go": "package app\n", "internal/backup/fixup/composer.go": "package fixup\n",
 			"internal/meta/postgres/migrations/00999_composer_x.sql": "-- x\n",
 		}, []string{"composer"}},
+		{"RubyGems' test upstream, its e2e test, its clients and their manifests", map[string]string{
+			"test/rubygemsstub/cmd/rubygemsstub/main.go": "package main\n", "test/e2e/rubygems_test.go": "package e2e\n",
+			"test/e2e/rubygemsclients/Dockerfile": "FROM scratch\n", "deploy/dev/rubygemsstub.yaml": "x: 1\n", "deploy/dev/rubygems-clients.yaml": "x: 1\n",
+		}, []string{"rubygems"}},
+		{"RubyGems' files of the shared packages", map[string]string{
+			"internal/app/wire_rubygems_index.go": "package app\n", "internal/backup/fixup/rubygems.go": "package fixup\n",
+			"internal/meta/postgres/migrations/00999_rubygems_x.sql": "-- x\n", "internal/config/rubygems.go": "package config\n",
+		}, []string{"rubygems"}},
 		{"only the HTTP server, shared code", map[string]string{"internal/httpserver/server.go": "package httpserver\n"}, []string{"npm"}},
 		{"a new directory under internal/ on no list", map[string]string{"internal/brandnew/thing.go": "package brandnew\n"}, []string{"npm"}},
 		{"a path outside every list", map[string]string{"newtopdir/file.txt": "x\n"}, []string{"npm"}},
@@ -385,6 +393,9 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"versions.env: the image of the Composer client", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_COMPOSERCLIENTS_IMAGE=.*$`).ReplaceAllString(pins, "E2E_COMPOSERCLIENTS_IMAGE=composer:0"),
 		}, []string{"composer"}},
+		{"versions.env: the image of the RubyGems clients", map[string]string{
+			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_RUBYGEMSCLIENTS_IMAGE=.*$`).ReplaceAllString(pins, "E2E_RUBYGEMSCLIENTS_IMAGE=ruby:0"),
+		}, []string{"rubygems"}},
 		{"release.yml: a line of the Maven job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-maven:", `port: "8127"`, `port: "8128"`),
 		}, []string{"maven"}},
@@ -531,6 +542,7 @@ func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 		{"conda's package", map[string]string{"internal/formats/conda/upload.go": "package conda\n"}, "conda"},
 		{"Cargo's package", map[string]string{"internal/formats/cargo/publish.go": "package cargo\n"}, "cargo"},
 		{"Composer's package", map[string]string{"internal/formats/composer/upload.go": "package composer\n"}, "composer"},
+		{"RubyGems' package", map[string]string{"internal/formats/rubygems/push.go": "package rubygems\n"}, "rubygems"},
 		{"two formats and a screen", map[string]string{
 			"internal/formats/oci/x.go":                    "package oci\n",
 			"web/src/app/views/packages/ansible-docs.html": "<p></p>\n",
@@ -854,10 +866,10 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
-// database, which no client fetches; rubygems has none until its clients' cases (formats/rubygems.md R-GEMS-028, package GEMS-11).
+// database, which no client fetches.
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "rubygems": true}
+	without := map[string]bool{"generic": true, "clamav": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)
