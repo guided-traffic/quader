@@ -62,16 +62,23 @@ func (d dist) json() json.RawMessage {
 
 // tokenOf is the token of a remote archive's address (R-COMPOSER-006): the upstream's reference where it is a token, else h- and the
 // first 40 hexadecimal digits of the SHA-256 of the upstream's dist URL.
-func tokenOf(reference, distURL string) string {
-	if validToken(reference) {
-		return reference
+func tokenOf(reference, distURL string) string { return tokenOr(reference, distURL) }
+
+// versionSegment is the segment of a remote archive's address that names its version (R-COMPOSER-006, Q-COMPOSER-55): the version as
+// the entry writes it where it is a token, else h- and the first 40 hexadecimal digits of its SHA-256 (a branch with a slash in its name).
+func versionSegment(v string) string { return tokenOr(v, v) }
+
+// tokenOr is s where it is a token, else h- and the first 40 hexadecimal digits of the SHA-256 of hashed.
+func tokenOr(s, hashed string) string {
+	if validToken(s) {
+		return s
 	}
-	sum := sha256.Sum256([]byte(distURL))
+	sum := sha256.Sum256([]byte(hashed))
 	return "h-" + hex.EncodeToString(sum[:])[:40]
 }
 
-// handleDist is GET and HEAD of `dist/<name>/<token>.<type>`, a remote version's archive (R-COMPOSER-006, R-COMPOSER-016): a remote's is
-// handleRemoteDist, a virtual's handleVirtualDist; a local repository stores none at the path and answers 404.
+// handleDist is GET and HEAD of `dist/<name>/<version>/<token>.<type>`, a remote version's archive (R-COMPOSER-006, R-COMPOSER-016): a
+// remote's is handleRemoteDist, a virtual's handleVirtualDist; a local repository stores none at the path and answers 404.
 func (f *Format) handleDist(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	switch rq.Repo.Class {
 	case formats.Remote:

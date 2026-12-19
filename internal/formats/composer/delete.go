@@ -32,16 +32,17 @@ func archivesOf(ctx context.Context, st Store, tx formats.Tx, repo formats.RepoR
 	out := map[string][]removedArchive{}
 	for _, it := range items {
 		if repo.Class == formats.Remote {
-			name, _, _, _, ok := parseDistPath(it.Item.Path)
+			addr, ok := parseDistPath(it.Item.Path)
 			if !ok || len(it.SHA256) != 32 {
 				continue
 			}
-			n, found, err := st.VersionBySHA256(ctx, tx, repo.ID, name, [32]byte(it.SHA256))
+			named, err := st.VersionsBySHA256(ctx, tx, repo.ID, addr.name, [32]byte(it.SHA256))
 			if err != nil {
 				return nil, err
 			}
-			if found {
-				out[name] = append(out[name], removedArchive{normalized: n, versionID: it.Version})
+			// The row of the version the address names: another version of the same upstream archive has the same SHA-256 (Q-COMPOSER-55).
+			if i := slices.IndexFunc(named, func(v rows.Named) bool { return versionSegment(v.Version) == addr.version }); i >= 0 {
+				out[addr.name] = append(out[addr.name], removedArchive{normalized: named[i].Normalized, versionID: it.Version})
 			}
 			continue
 		}
@@ -61,8 +62,8 @@ func archivesOf(ctx context.Context, st Store, tx formats.Tx, repo formats.RepoR
 // archiveName is the package an archive's path names, of a local's or a remote's.
 func archiveName(repo formats.RepoRef, p string) (string, bool) {
 	if repo.Class == formats.Remote {
-		name, _, _, _, ok := parseDistPath(p)
-		return name, ok
+		a, ok := parseDistPath(p)
+		return a.name, ok
 	}
 	name, _, ok := parseArchivePath(p)
 	return name, ok

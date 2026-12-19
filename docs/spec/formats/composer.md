@@ -137,7 +137,7 @@ upload, [virtual.go](../../../internal/formats/composer/virtual.go), integration
 | `packages.json` | `GET`, `HEAD` | The root document (below) |
 | `p2/<name>.json`, `p2/<name>~dev.json` | `GET`, `HEAD` | A package's metadata document of its tagged or its dev versions (R-COMPOSER-005) |
 | `<name>/<version>.zip` | `GET`, `HEAD`; `PUT` | A local version's archive (R-COMPOSER-006); its upload (R-COMPOSER-009) |
-| `dist/<name>/<token>.<type>`, `dist/<name>~dev/<token>.<type>` | `GET`, `HEAD` | A remote version's archive, of a tagged or a dev version (R-COMPOSER-006, R-COMPOSER-016, Q-COMPOSER-36) |
+| `dist/<name>/<version>/<token>.<type>`, `dist/<name>~dev/<version>/<token>.<type>` | `GET`, `HEAD` | A remote version's archive, of a tagged or a dev version (R-COMPOSER-006, R-COMPOSER-016, Q-COMPOSER-36, Q-COMPOSER-55) |
 | `api/security-advisories` | `POST`; `GET` with the same fields in the query | The advisories of the names asked (R-COMPOSER-021, Q-COMPOSER-34) |
 
 - **The root document** (Q-COMPOSER-5) is JSON:
@@ -277,7 +277,8 @@ Status: **Built** (COMPOSER-2: a local's `dist` and its archive, [dist.go](../..
 for a signed link, `ClientDigest` of [routes.go](../../../internal/formats/composer/routes.go), R-STOR-071's row; COMPOSER-4: a remote's
 `dist`, its token (`tokenOf` of [dist.go](../../../internal/formats/composer/dist.go)) and the address of a dev version (Q-COMPOSER-36),
 unit `TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference`, integration `composerremote`; COMPOSER-8: a virtual's `dist`, the
-member's address on the virtual's, [virtual.go](../../../internal/formats/composer/virtual.go), integration `composervirtual`).
+member's address on the virtual's, [virtual.go](../../../internal/formats/composer/virtual.go), integration `composervirtual`;
+COMPOSER-SAMEADDR: the version's segment, `versionSegment` of [dist.go](../../../internal/formats/composer/dist.go), Q-COMPOSER-55).
 
 - **Every `dist` a client reads names Quader** (Q-COMPOSER-6; the owner's rule that no answer sends a client outside Quader for an
   artifact's bytes, [decisions.md](../../projektplan/decisions.md)):
@@ -285,11 +286,13 @@ member's address on the virtual's, [virtual.go](../../../internal/formats/compos
 | Class | `url` | `type` | `reference` | `shasum` |
 |---|---|---|---|---|
 | Local | `<repo>/<name>/<version>.zip` | `zip` | the SHA-1 of the archive, in hexadecimal | the SHA-1 of the archive |
-| Remote | `<repo>/dist/<name>/<token>.<type>`, of a dev version `<repo>/dist/<name>~dev/<token>.<type>` (Q-COMPOSER-36): `<token>` is the upstream's `reference` where it is 1 to 128 characters of `[A-Za-z0-9._-]` starting with a letter or digit, else `h-` and the first 40 hexadecimal digits of the SHA-256 of the upstream's `dist.url` | the upstream's, `zip` or `tar` (H-4220) | the upstream's | the upstream's when it gave one; once Quader stores the archive, the SHA-1 of the stored archive (Q-COMPOSER-21) |
+| Remote | `<repo>/dist/<name>/<version>/<token>.<type>`, of a dev version `<repo>/dist/<name>~dev/<version>/<token>.<type>` (Q-COMPOSER-36): `<version>` is the entry's `version` as written and `<token>` the upstream's `reference`, each where it is 1 to 128 characters of `[A-Za-z0-9._-]` starting with a letter or digit, else `h-` and the first 40 hexadecimal digits of the SHA-256 of the version or of the upstream's `dist.url` (Q-COMPOSER-55) | the upstream's, `zip` or `tar` (H-4220) | the upstream's | the upstream's when it gave one; once Quader stores the archive, the SHA-1 of the stored archive (Q-COMPOSER-21) |
 | Virtual | the member's address with the virtual's `<repo>` | as the member's | as the member's | as the member's |
 
-- **One URL, one content**: Composer keys its cache by the URL [V-doc]; a local version's archive never changes (R-COMPOSER-011), and a
-  remote's token changes with the upstream's `reference`, so a moved dev branch gets a new URL (R-COMPOSER-016).
+- **One URL, one content, one version**: Composer keys its cache by the URL [V-doc]; a local version's archive never changes
+  (R-COMPOSER-011), and a remote's token changes with the upstream's `reference`, so a moved dev branch gets a new URL (R-COMPOSER-016).
+  Two versions of one upstream archive (two tags on one commit) have two addresses, so a request names the version it is decided for
+  (Q-COMPOSER-55).
 - **`composer.lock` keeps the URL** [V-run]: a lock written through the virtual repository installs through it; the repository's address
   is part of every lock, as Packagist's `api.github.com` addresses are part of a lock written against Packagist.
 - `GET` of an archive answers `application/zip` (a `tar` `application/x-tar`) with `Content-Length`, a strong `ETag` of the SHA-256,
@@ -304,7 +307,8 @@ member's address on the virtual's, [virtual.go](../../../internal/formats/compos
 
 Acceptance criteria:
 
-- Unit (`composer`): the token of a 40-hexadecimal reference, of `8.x-1.18`, of `trunk/@123` (hashed), of a reference of 129 characters.
+- Unit (`composer`): the token of a 40-hexadecimal reference, of `8.x-1.18`, of `trunk/@123` (hashed), of a reference of 129 characters;
+  the version's segment of `1.18.0`, `dev-main` and `dev-feature/x` (hashed).
 - Integration (`composerlocal`): the `dist` of an uploaded version names `<repo>/acme/hello/1.0.0.zip` with the archive's SHA-1 as
   `reference` and `shasum`, and the archive answers with those bytes.
 
@@ -545,7 +549,7 @@ sequenceDiagram
 - **Addresses**: a package's documents are the `metadata-url` with `%package%` replaced by `<name>` and by `<name>~dev`; archives are the
   entries' `dist.url` (R-COMPOSER-016).
 - **What a remote stores**: the upstream's documents as fetched (they are the input of every answer, R-COMPOSER-015); each archive as an
-  item at `dist/<name>/<token>.<type>` or `dist/<name>~dev/<token>.<type>` (Q-COMPOSER-36); a version row with the upstream's entry as
+  item at `dist/<name>/<version>/<token>.<type>` or `dist/<name>~dev/<version>/<token>.<type>` (Q-COMPOSER-36); a version row with the upstream's entry as
   it came when its first archive is stored, so the screens and the cleanup see a remote's versions as a local's and a version the
   upstream drops stays served (R-COMPOSER-017). The purge of a
   restore that left the remote caches out removes the items, the stored documents, the version rows and the abandoned marks (R-BAK-008);
@@ -613,7 +617,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-008
 
 Status: **Built** (COMPOSER-4: `BeforeArtifact` and `NamingDocument` of [remote.go](../../../internal/formats/composer/remote.go),
-[hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); HELD-FOLLOW: `namesHeld` on `CommitEvent.Verified`; unit
+[hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); HELD-FOLLOW: `namesHeld` on `CommitEvent.Verified`;
+COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../internal/formats/composer/remote.go); unit
 `TestR_COMPOSER_016_*`, the kit's check 28, integration `composerremote` with the stub's archives behind a `302` to a second host).
 
 - **The address is the entry's** (Q-COMPOSER-20): the remote fetches the upstream `dist.url` the URL map row holds, following redirects by
@@ -631,6 +636,13 @@ Status: **Built** (COMPOSER-4: `BeforeArtifact` and `NamingDocument` of [remote.
   `pass-through` act as R-REPO-041 says.
 - **Immutables**: a stored archive never changes and is never fetched again (R-REPO-041). A dev branch that moved has a new `reference` and
   so a new address; the earlier archive stays stored and answers its own address, which older locks name (H-4216).
+- **One upstream archive, two versions** (two tags on one commit, Q-COMPOSER-55): each version has its own address, its own item, its
+  own row and its own delivery decision; the bytes are fetched once per version and stored once (blobs are deduplicated, R-STOR-001).
+
+  | Asked | `distVersion` decides | The fill records | The removal of its archive |
+  |---|---|---|---|
+  | `dist/<name>/1.0.0/<ref>.zip` | `1.0.0`'s rules | `1.0.0`'s entry and row | `1.0.0`'s row, by its address and SHA-256 |
+  | `dist/<name>/1.0.1/<ref>.zip` | `1.0.1`'s rules | `1.0.1`'s entry and row | `1.0.1`'s row |
 - **The version row** of an archive's first storing holds the upstream's entry as it came (R-COMPOSER-014); a later archive of the same dev
   version updates the row's entry. The entry is the stored document's at the commit, and only one that names what the engine held the
   archive to (`CommitEvent.Verified`): another request may refresh the document while the archive downloads (Q-COMPOSER-54).
@@ -647,7 +659,9 @@ Acceptance criteria:
 - Integration (`composerremote`): an archive whose bytes differ from the stub's `shasum` `502` and no item; an empty `shasum` stored and
   then stated as the stored SHA-1; a remote created with `checksumPolicy: require` `422`; a `302` from the stub's API host to its files host followed without the credential; a `dist` on a host
   outside `extraHosts` `502`; an archive asked first after a purge filled through its documents.
-- Unit: the document refreshed between the gate and the commit records each row of the table above.
+- Unit: the document refreshed between the gate and the commit records each row of the first table above; two tags on one commit, in
+  either order, one held back by a rule: its address `403`, the other's served and recorded as that version, also after a refresh that
+  reorders the entries, and the removal of one archive takes its own version's row.
 
 ### R-COMPOSER-017 · Remote: periods, absences and the upstream's failures
 Priority: **P2** · Covers: PKG-COMPOSER-007
@@ -1181,10 +1195,11 @@ of PKG-COMPOSER-008 (Q-COMPOSER-20: the metadata names every archive), `search`,
 - **Dependency confusion.** A virtual repository merges names; a claim of the local's name keeps every remote away from it
   (R-COMPOSER-019, R-REPO-023), and the first upload of a name a remote serves is a `manage` holder's decision (R-REPO-048). A name nobody
   claimed is merged (H-4221). The setup disables Packagist beside the virtual repository, so Composer asks Quader alone (R-COMPOSER-024).
-- **What a remote stores is what its entry names.** An upstream `shasum` is held (R-COMPOSER-016), and the entry recorded for the archive
-  names the SHA-1 it was held to, never one the upstream wrote for other bytes after the check (Q-COMPOSER-54); archives of
-  version-control hosts announce none, and Quader stores what it fetched first and serves those bytes for ever (H-4210). No record says
-  an archive was checked: every `shasum` Quader states is the stored archive's (Q-COMPOSER-21).
+- **What a remote stores is what its entry names.** An upstream `shasum` is held (R-COMPOSER-016). The entry recorded for the archive is
+  the one of the version its address names, which the delivery rules decided (Q-COMPOSER-55), and names the SHA-1 the archive was held
+  to, never one the upstream wrote for other bytes after the check (Q-COMPOSER-54). Archives of version-control hosts announce none, and
+  Quader stores what it fetched first and serves those bytes for ever (H-4210). No record says an archive was checked: every `shasum`
+  Quader states is the stored archive's (Q-COMPOSER-21).
 - **A version never changes** once uploaded (R-COMPOSER-011): every `composer.lock` that recorded its `shasum` stays true, and a deleted
   version cannot come back with other bytes. A remote's archive an administrator deleted comes back with what its upstream serves at
   the next request, held to the entry's `shasum` where the upstream gives one (R-COMPOSER-013).
@@ -1281,6 +1296,9 @@ Context: the catalogue leaves open which optional fields the system emits (PKG-C
 ### Q-COMPOSER-6 · Archive addresses: a local's by version, a remote's by reference
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+
+Superseded in part by [Q-COMPOSER-55](#q-composer-55--two-versions-of-one-upstream-archive-have-an-address-each) (a remote's address
+names its version before the token).
 
 Context: Composer keys its download cache by the URL [V-doc], so a URL must name one content; a dev branch's archive changes with every
 commit while its version stays `dev-main` [V-live]; a version may contain characters a path segment cannot hold (`dev-feature/x`), and a
@@ -2008,6 +2026,30 @@ archive was held to (`CommitEvent.Verified`, [Q-ARCH-1381](../architecture.md#q-
 **Choice:** (a). An archive held to nothing (an empty `shasum`, or a policy that compares none) is tied to no entry by its bytes, so the
 entry of its address is recorded, as without a refresh. Nothing Composer records says an archive was checked: the row's digests and every
 `shasum` Quader states are the stored archive's, so an unchecked archive cannot read as checked. **Applied in the spec:** R-COMPOSER-016.
+
+### Q-COMPOSER-55 · Two versions of one upstream archive have an address each
+
+Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-SAMEADDR) — selected from the options below; it stands until
+the owner objects.
+
+Context: a remote archive's address was `dist/<name>/<token>.<type>`, the token the upstream's `reference` (Q-COMPOSER-6). Two tags on
+one commit share `reference`, `dist.url` and `shasum`, so both entries named one address. The address told neither the handler nor the
+commit which version was asked: `distVersion` and the commit took the first entry at the address. A unit test showed it before this
+decision: with `1.2.0` held back by a version rule and `1.2.1` on the same commit, `1.2.1`'s archive answered `403` when the upstream listed
+`1.2.0` first; listed second, `1.2.0`'s lock was served and the archive recorded as `1.2.0`, also after a refresh that reordered the entries
+between the gate and the commit.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version's segment in the address, `dist/<name>/<version>/<token>.<type>`: the entry's `version` where it is a token, else its hash (chosen) | A request names its version: one entry, one rule decision, one item, one row; the files tree shows versions before hashes (R-UI-283) | An upstream archive of two versions is fetched once per version (stored once); a branch with a slash is a hash in the address |
+| (b) One address; the version `distVersion` admitted carried to the commit | No second fetch | The stored item is one version's: the other version's request finds it and is decided by the first's rules |
+| (c) One address, served while any of its versions is admitted | No second fetch | A rule on one version stops nothing its sibling admits; an item cannot lead two versions |
+| (d) The first entry at the address (before) | None | The order of the upstream's document decides which version is refused, served and recorded |
+
+**Choice:** (a). A client reads each version's own `dist.url` and its lock keeps it; a held-back version answers `403` at its address before
+the upstream is asked, the other is served at its own. Each stored version has its item, its row (with the upstream's entry) and its
+`shasum` stated from its stored archive; the two items share one blob. The removal of one archive takes the row of the version its address
+names, not the other's of the same SHA-256. **Applied in the spec:** R-COMPOSER-002, R-COMPOSER-006, R-COMPOSER-014, R-COMPOSER-016.
 
 ## What this does not cover
 

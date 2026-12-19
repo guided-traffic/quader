@@ -28,8 +28,8 @@ import (
 //	                                                     └─▶ remote members: the stored upstream document (+ held versions, rules, fill right)
 //	                    Merge: each version from the first member in (tier, position), a remote's stored version in the cached tier
 //	                    the handler: the entries each member lets the caller read, each dist on the virtual, minified ──▶ the document
-//	GET <name>/<v>.zip, dist/<name>/<token>.<t> ──▶ the engine's walk of the tiers in the same order: the member whose entry was served
-//	                    (a remote's archive only where the virtual's document names it: virtualEntry)
+//	GET <name>/<v>.zip, dist/<name>/<v>/<token>.<t> ──▶ the engine's walk of the tiers in the same order: the member whose entry
+//	                    was served (a remote's archive only where the virtual's document names it: virtualEntry)
 //	PUT <name>/<v>.zip ──▶ the deploy target (writeTarget, R-COMPOSER-020)
 //	POST api/security-advisories ──▶ the virtual's own answer (advisories.go, R-COMPOSER-021)
 
@@ -263,14 +263,15 @@ func (a virtualAdapter) memberPart(ctx context.Context, rq *formats.Request, st 
 		}
 		out = append(out, ventry{
 			Member: key, Tier: d.Tier, Position: d.Position, Cached: stored[r.normalized], Version: r.version, Normalized: r.normalized,
-			Path: distPath(name, r.dev, r.token, r.typ), Entry: rewriteEntry(r, "", sums[r.token]).AppendJSON(nil),
+			Path: r.path(), Entry: rewriteEntry(r, "", sums[r.path()]).AppendJSON(nil),
 		})
 	}
 	return part{entries: out, filter: up.filter, cause: cause}, nil
 }
 
 // withHeld are a remote's entries of a stability with the versions it stored that they do not list appended (R-REPO-079), as the remote's
-// own document lists them (renderWithHeld); stored names the normalized versions it stores, sums the stored archive's SHA-1 by token.
+// own document lists them (renderWithHeld); stored names the normalized versions it stores, sums the stored archive's SHA-1 by its
+// address.
 func withHeld(ctx context.Context, st Store, repoID int64, name string, dev bool, listedEntries []remoteEntry, lim untrusted.Limits,
 ) ([]remoteEntry, map[string]bool, map[string]string, error) {
 	listed := make(map[string]bool, len(listedEntries))
@@ -284,7 +285,7 @@ func withHeld(ctx context.Context, st Store, repoID int64, name string, dev bool
 		if !ok {
 			return nil
 		}
-		stored[r.normalized], sums[r.token] = true, hex.EncodeToString(v.SHA1[:])
+		stored[r.normalized], sums[r.path()] = true, hex.EncodeToString(v.SHA1[:])
 		if !listed[r.normalized] {
 			listed[r.normalized] = true
 			entries = append(entries[:len(entries):len(entries)], r)

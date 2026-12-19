@@ -39,9 +39,9 @@ type Store interface {
 	// PutRemoteVersion records a version a remote stored as live in tx (R-COMPOSER-016): a new row, a tombstone the upstream lists again
 	// revived, or the row of a dev version whose later archive it stored updated, each with the upstream's entry as it came.
 	PutRemoteVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
-	// VersionBySHA256 finds the version of a package whose row names the archive of the SHA-256, live or in the trash; found is false for
-	// none (an earlier archive of a dev version, which no row names any more).
-	VersionBySHA256(ctx context.Context, tx formats.Tx, repoID int64, name string, sha256 [32]byte) (normalized string, found bool, err error)
+	// VersionsBySHA256 lists the versions of a package whose rows name the archive of the SHA-256, live or in the trash: none for an
+	// earlier archive of a dev version, which no row names any more, two for two versions of one upstream archive (Q-COMPOSER-55).
+	VersionsBySHA256(ctx context.Context, tx formats.Tx, repoID int64, name string, sha256 [32]byte) ([]rows.Named, error)
 	// StoredDocument reads the upstream's document a remote stores at path, in tx and whole from the blob store, verified against its
 	// digest; none when it is not stored or larger than limit.
 	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)

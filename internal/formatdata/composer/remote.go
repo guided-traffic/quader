@@ -70,17 +70,18 @@ func (s *Store) PutRemoteVersion(ctx context.Context, tx meta.Tx, v rows.Version
 	})
 }
 
-// VersionBySHA256 implements the port.
-func (s *Store) VersionBySHA256(ctx context.Context, tx meta.Tx, repoID int64, name string, sha256 [32]byte) (string, bool, error) {
-	var found []string
+// VersionsBySHA256 implements the port.
+func (s *Store) VersionsBySHA256(ctx context.Context, tx meta.Tx, repoID int64, name string, sha256 [32]byte) ([]rows.Named, error) {
+	var found []q.ComposerVersionsBySHA256Row
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
-		found, err = qs.ComposerVersionBySHA256(ctx, q.ComposerVersionBySHA256Params{RepoID: repoID, Name: name, Sha256: sha256[:]})
+		found, err = qs.ComposerVersionsBySHA256(ctx, q.ComposerVersionsBySHA256Params{RepoID: repoID, Name: name, Sha256: sha256[:]})
 		return err
 	})
-	if err != nil || len(found) == 0 {
-		return "", false, err
+	out := make([]rows.Named, len(found))
+	for i, r := range found {
+		out[i] = rows.Named{Normalized: r.VersionNormalized, Version: r.Version}
 	}
-	return found[0], true, nil
+	return out, err
 }
 
 // MirrorAbandoned implements the port: the mark as the upstream states it, no event.

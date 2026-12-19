@@ -17808,10 +17808,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-53 questions on [spec/formats/composer.md](spec/formats/composer.md).
+54 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 53 questions</summary>
+<summary>Q-COMPOSER: 54 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17868,6 +17868,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-52](spec/formats/composer.md#q-composer-52--the-upload-dialog-reads-composerjson-in-the-browser) | The upload dialog reads `composer.json` in the browser | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) The dialog reads the zip's central directory and `composer.json` (at most 1 MiB, at the root or in the one top folder) in the browser | — |
 | [Q-COMPOSER-53](spec/formats/composer.md#q-composer-53--the-uploads-curl-reads-the-token-from-standard-input) | The upload's `curl` reads the token from standard input | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) `curl --config -` with `user = "quader:${QUADER_TOKEN}"` from a here-document | — |
 | [Q-COMPOSER-54](spec/formats/composer.md#q-composer-54--an-archive-is-recorded-only-with-an-entry-that-names-what-its-fill-was-held-to) | An archive is recorded only with an entry that names what its fill was held to | Decided by the development agent on 2026-12-19 (package HELD-FOLLOW) | (a) Record the stored document's entry only where it names the SHA-1 the archive was held to, else `502` and nothing stored; an archive held to nothing takes its address's entry | — |
+| [Q-COMPOSER-55](spec/formats/composer.md#q-composer-55--two-versions-of-one-upstream-archive-have-an-address-each) | Two versions of one upstream archive have an address each | Decided by the development agent on 2026-12-19 (package COMPOSER-SAMEADDR) | (a) The version's segment in the address, `dist/<name>/<version>/<token>.<type>`: the entry's `version` where it is a token, else its hash | — |
 
 </details>
 

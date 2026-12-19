@@ -98,7 +98,7 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 		}
 		seen[e.normalized] = true
 		plan.Items = append(plan.Items, discover.Item{
-			Version: semver.Display(e.normalized), Path: distPath(lname, e.dev, e.token, e.typ),
+			Version: semver.Display(e.normalized), Path: e.path(),
 			Prerelease: semver.ParseStability(e.normalized) != semver.Stable,
 		})
 	}

@@ -62,7 +62,7 @@ func sha1Of(b []byte) string {
 }
 
 // TestR_COMPOSER_002_To_R_COMPOSER_011_ALocalRepository: packages.json names the repository's own metadata-url and no other member, and
-// the paths p2/acme/dist.json, acme/dist/1.0.0.zip and dist/acme/dist/1.0.0.zip reach three handlers (R-COMPOSER-002); an unknown name
+// the paths p2/acme/dist.json, acme/dist/1.0.0.zip and dist/acme/dist/1.0.0/1.0.0.zip reach three handlers (R-COMPOSER-002); an unknown name
 // 404 without a body for both documents, a held name with tagged versions alone an empty ~dev, gzip where it is asked, 304 at the date
 // and 200 with a later date after an upload (R-COMPOSER-005); the dist names the archive's address with its SHA-1 and the archive answers
 // its bytes (R-COMPOSER-006); no credential 401 with the Basic challenge, Basic with any user and Bearer 200, a wrong token 401, a public
@@ -158,7 +158,7 @@ func TestR_COMPOSER_002_To_R_COMPOSER_011_ALocalRepository(t *testing.T) {
 		if a := e.get(e.tokC, "acme/dist/1.0.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, distZip) {
 			t.Fatalf("acme/dist/1.0.0.zip: %d, %d bytes", a.Status, len(a.Body))
 		}
-		status(t, e.get(e.tokC, "dist/acme/dist/1.0.0.zip"), http.StatusNotFound, "not_found")
+		status(t, e.get(e.tokC, "dist/acme/dist/1.0.0/1.0.0.zip"), http.StatusNotFound, "not_found")
 	})
 
 	t.Run("the raw path, the refusals and a version once", func(t *testing.T) {

@@ -60,6 +60,10 @@ type remoteEntry struct {
 	shasum string
 }
 
+// path is the repository path of the entry's archive (R-COMPOSER-006): one per version, also where two versions name one upstream archive
+// (Q-COMPOSER-55).
+func (r remoteEntry) path() string { return distPath(r.name, r.dev, r.version, r.token, r.typ) }
+
 // upstreamDistFields are the members of an upstream's dist the remote reads.
 type upstreamDistFields struct {
 	Type      string          `json:"type"`
@@ -228,7 +232,7 @@ func distPrefix(repo string) string { return repo + segDist + "/" }
 func remoteDist(r remoteEntry, repo, stored string) json.RawMessage {
 	u := r.url
 	if !strings.HasPrefix(u, distPrefix(repo)) {
-		u = repo + distPath(r.name, r.dev, r.token, r.typ)
+		u = repo + r.path()
 	}
 	sum := r.shasum
 	if stored != "" {
@@ -273,7 +277,7 @@ func rewriteEntry(r remoteEntry, repo, stored string) minify.Entry {
 
 // renderRemote writes a remote's document of name (R-COMPOSER-015): {"minified": "composer/2.0", "packages": {"<name>": [ … ]}}, the
 // entries in their order, each minified against the one before, and the upstream's filter where it wrote one. stored names the stored
-// archive's SHA-1 of a token the remote holds. The document is bounded by maxDocumentBytes.
+// archive's SHA-1 by the address of each archive the remote holds. The document is bounded by maxDocumentBytes.
 func renderRemote(name string, entries []remoteEntry, filter json.RawMessage, repo string, stored map[string]string) ([]byte, error) {
 	buf := append([]byte(`{"minified":"`+minified+`","packages":{`), quote(name)...)
 	buf = append(buf, ":["...)
@@ -282,7 +286,7 @@ func renderRemote(name string, entries []remoteEntry, filter json.RawMessage, re
 		if i > 0 {
 			buf = append(buf, ',')
 		}
-		buf = m.Next(rewriteEntry(r, repo, stored[r.token])).AppendJSON(buf)
+		buf = m.Next(rewriteEntry(r, repo, stored[r.path()])).AppendJSON(buf)
 		if len(buf) > maxDocumentBytes {
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The document of "+name+" is larger than the bound of a rendered document.")
 		}

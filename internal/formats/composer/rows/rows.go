@@ -66,6 +66,9 @@ type Abandoned struct {
 	By string
 }
 
+// Named is the version of a row, normalized and as written.
+type Named struct{ Normalized, Version string }
+
 // PackageKey names a package of a repository.
 type PackageKey struct {
 	RepoID int64

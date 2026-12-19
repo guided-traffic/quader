@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,8 +20,11 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/minify"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
+	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/observability"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // remoteHost is a remote repository over the fake upstream, with the twin as its data port.
@@ -110,7 +115,7 @@ func TestR_COMPOSER_015_ARemotesDocumentServesEveryArchiveOnQuader(t *testing.T)
 	} {
 		e := list[i]
 		d := distOf(t, e)
-		want := "/dist/kit/core/" + kitReference(c.version) + "." + c.typ
+		want := "/dist/kit/core/" + c.version + "/" + kitReference(c.version) + "." + c.typ
 		if !strings.HasSuffix(d.URL, want) || strings.Contains(d.URL, "kit.test") || d.Type != c.typ || d.Shasum != c.shasum ||
 			string(d.Reference) != `"`+kitReference(c.version)+`"` {
 			t.Errorf("%s: dist %+v, want %s on Quader with the upstream's reference and shasum %q", c.version, d, want, c.shasum)
@@ -140,7 +145,7 @@ func TestR_COMPOSER_015_ARemotesDocumentServesEveryArchiveOnQuader(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(prep.Mappings) != 2 || prep.Mappings[0].Path.Path != distPath(kitPackage, false, kitReference("2.0.0"), distZip) ||
+	if len(prep.Mappings) != 2 || prep.Mappings[0].Path.Path != kitDist("2.0.0") ||
 		prep.Mappings[0].Upstream != "https://api.kit.test/repos/kit/core/zipball/"+kitReference("2.0.0") {
 		t.Errorf("URL map %+v, want the two archives at their upstream URLs", prep.Mappings)
 	}
@@ -208,8 +213,9 @@ func TestR_COMPOSER_015_ADocumentWithoutAnEntryQuaderReadsIsNone(t *testing.T) {
 }
 
 // TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference: the token is the upstream's reference where it is 1 to 128 characters of
-// [A-Za-z0-9._-] starting with a letter or a digit, else h- and the first 40 hexadecimal digits of the SHA-256 of the dist URL; a dev
-// version's archive is addressed below <name>~dev (Q-COMPOSER-36), and an address reads back as it was made. Unit, microseconds.
+// [A-Za-z0-9._-] starting with a letter or a digit, else h- and the first 40 hexadecimal digits of the SHA-256 of the dist URL; the
+// version's segment before it is the version as written by the same rule, else the hash of the version (Q-COMPOSER-55); a dev version's
+// archive is addressed below <name>~dev (Q-COMPOSER-36), and an address reads back as it was made. Unit, microseconds.
 func TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference(t *testing.T) {
 	const distURL = "https://ftp.drupal.org/files/projects/token-8.x-1.18.zip"
 	sum := sha256.Sum256([]byte(distURL))
@@ -229,19 +235,28 @@ func TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference(t *testing.T) {
 			t.Errorf("token of %q = %q, want %q", c.ref, got, c.want)
 		}
 	}
+	branch := sha256.Sum256([]byte("dev-feature/x"))
+	branchSegment := "h-" + hex.EncodeToString(branch[:])[:40]
 	for _, c := range []struct {
-		name string
-		dev  bool
-		want string
+		name    string
+		dev     bool
+		version string
+		segment string
+		want    string
 	}{
-		{kitPackage, false, "dist/kit/core/8.x-1.18.zip"},
-		{kitPackage, true, "dist/kit/core~dev/8.x-1.18.zip"},
+		{kitPackage, false, "1.18.0", "1.18.0", "dist/kit/core/1.18.0/8.x-1.18.zip"},
+		{kitPackage, false, "v2.0.0-beta1", "v2.0.0-beta1", "dist/kit/core/v2.0.0-beta1/8.x-1.18.zip"},
+		{kitPackage, true, "dev-main", "dev-main", "dist/kit/core~dev/dev-main/8.x-1.18.zip"},
+		{kitPackage, true, "dev-feature/x", branchSegment, "dist/kit/core~dev/" + branchSegment + "/8.x-1.18.zip"},
 	} {
-		p := distPath(c.name, c.dev, "8.x-1.18", distZip)
-		name, dev, token, typ, ok := parseDistPath(p)
-		if p != c.want || !ok || name != c.name || dev != c.dev || token != "8.x-1.18" || typ != distZip {
-			t.Errorf("%s: %s reads back %s %v %s %s %v", c.want, p, name, dev, token, typ, ok)
+		p := distPath(c.name, c.dev, c.version, "8.x-1.18", distZip)
+		a, ok := parseDistPath(p)
+		if p != c.want || !ok || a != (distAddr{name: c.name, dev: c.dev, version: c.segment, token: "8.x-1.18", typ: distZip}) {
+			t.Errorf("%s: %s reads back %+v %v", c.want, p, a, ok)
 		}
+	}
+	if _, ok := parseDistPath("dist/kit/core/8.x-1.18.zip"); ok {
+		t.Error("an address without the version's segment reads as an archive's")
 	}
 }
 
@@ -250,7 +265,9 @@ func TestR_COMPOSER_006_ARemotesArchiveIsAddressedByItsReference(t *testing.T) {
 func TestR_COMPOSER_003_ARemoteAsksNoDocumentOfANameOutsideTheRule(t *testing.T) {
 	up := kitRemote(kitKept)
 	h := remoteHost(up)
-	for _, p := range []string{"p2/Kit/Core.json", "p2/kit/core~DEV.json", "p2/kit_/core.json", "dist/Kit/core/" + kitReference(kitKept) + ".zip"} {
+	for _, p := range []string{
+		"p2/Kit/Core.json", "p2/kit/core~DEV.json", "p2/kit_/core.json", "dist/Kit/core/" + kitKept + "/" + kitReference(kitKept) + ".zip",
+	} {
 		// No route matches the path: the core's 404.
 		if _, err := send(h, http.MethodGet, p, nil); !isKind(err, errs.NotFound) {
 			t.Errorf("GET %s: %v, want 404", p, err)
@@ -303,8 +320,8 @@ func TestR_COMPOSER_014_ARemoteAsksTheAddressesItsUpstreamNames(t *testing.T) {
 		t.Fatal("the remote adapter names no archive's document")
 	}
 	for p, want := range map[string]string{
-		distPath(kitPackage, false, "abc", distZip): "p2/kit/core.json",
-		distPath(kitPackage, true, "abc", distZip):  "p2/kit/core~dev.json",
+		distPath(kitPackage, false, "1.0.0", "abc", distZip):   "p2/kit/core.json",
+		distPath(kitPackage, true, "dev-main", "abc", distZip): "p2/kit/core~dev.json",
 	} {
 		if doc, ok := nd.NamingDocument(formats.Path{Path: p}); !ok || doc.Path != want {
 			t.Errorf("%s is named by %v %v, want %s", p, doc, ok, want)
@@ -330,7 +347,7 @@ func TestR_COMPOSER_016_AnArchivesShasumIsAnnouncedAndTheStoredOneStated(t *test
 	}{
 		{kitDist(kitRefused), sha1Of(kitArchive(kitRefused)), false},
 		{kitDist(kitKept), nil, false},
-		{distPath(kitPackage, false, kitReference("9.9.9"), distZip), nil, true},
+		{kitDist("9.9.9"), nil, true},
 	} {
 		rq, err := h.NewRequest(ctx, http.MethodGet, c.path, nil)
 		if err != nil {
@@ -410,7 +427,7 @@ func TestR_COMPOSER_016_AFilledArchiveIsAVersionOfTheRemote(t *testing.T) {
 	devDoc := []byte(`{"minified":"composer/2.0","packages":{"kit/core":[` + string(moved) + `]}}`)
 	twinOf(h).storeDocument(h.Ref().ID, documentPath(kitPackage, true), devDoc)
 	second := append(bytes.Clone(first), 0)
-	movedPath := distPath(kitPackage, true, kitReference("moved"), distZip)
+	movedPath := distPath(kitPackage, true, kitDev, kitReference("moved"), distZip)
 	if _, err := h.Fill(ctx, formats.Path{Path: movedPath}, mediaZip, second, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -523,6 +540,111 @@ func TestR_COMPOSER_016_AnArchiveIsRecordedOnlyWithAnEntryThatNamesWhatItWasHeld
 			}
 			if !bytes.Contains(row.Entry, []byte(c.member)) || !bytes.Equal(row.SHA1[:], sha1Of(archive)) {
 				t.Errorf("row %s with SHA-1 %x, want the refreshed entry (%s) and the stored archive's SHA-1", row.Entry, row.SHA1, c.member)
+			}
+		})
+	}
+}
+
+// TestR_COMPOSER_016_TwoVersionsOfOneUpstreamArchiveAreServedAndRecordedEachOnItsOwn: two tags on one commit name the same upstream
+// archive (one dist url, reference and shasum). Each version has an address of its own (Q-COMPOSER-55): a version the delivery rules
+// refuse is refused at its address with 403 before the upstream is asked, the other version is served at its own, and a fill records the
+// version its address names, also when a refresh lists the two entries in the other order between the gate and the commit; the removal
+// of one version's archive takes that version's row, not the other's of the same bytes. Both orders of the upstream's entries. Unit,
+// milliseconds; one archive of a few hundred bytes and a document of two entries.
+func TestR_COMPOSER_016_TwoVersionsOfOneUpstreamArchiveAreServedAndRecordedEachOnItsOwn(t *testing.T) {
+	status := func(r *formattest.Response, err error) string {
+		if err != nil {
+			return err.Error()
+		}
+		return strconv.Itoa(r.Code)
+	}
+	ctx := context.Background()
+	const second = "1.2.1" // a second tag on kitKept's commit
+	archive := kitArchive(kitKept)
+	shared := func(v string) string {
+		n, _ := semver.Normalize(v)
+		return strings.Replace(kitEntry(kitKept), `"version":"`+kitKept+`","version_normalized":"1.2.0.0"`,
+			`"version":"`+v+`","version_normalized":"`+n+`"`, 1)
+	}
+	document := func(vs ...string) []byte {
+		entries := make([]string, len(vs))
+		for i, v := range vs {
+			entries[i] = shared(v)
+		}
+		return []byte(`{"packages":{"` + kitPackage + `":[` + strings.Join(entries, ",") + `]}}`)
+	}
+	tagged := documentPath(kitPackage, false)
+	refused, _ := versionCanon{}.Canonical(kitKept)
+	blocked := &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{
+		Kind: rc.KindVersion, Name: kitPackage, Version: refused, Effect: rc.Block,
+	}}}
+	for _, order := range [][]string{{kitKept, second}, {second, kitKept}} {
+		t.Run("R-COMPOSER-016 the upstream lists "+strings.Join(order, " before "), func(t *testing.T) {
+			listed := document(order...)
+			up := &formattest.MemRemote{Docs: map[string][]byte{UpstreamDiscoveryPath: kitRoot, tagged: listed}, Artifacts: map[string][]byte{}}
+			// The address of each version as a client reads it from a remote that holds back nothing.
+			addr := map[string]string{}
+			for _, e := range listOf(t, served(t, remoteHost(up), tagged), kitPackage) {
+				u := distOf(t, e).URL
+				i := strings.Index(u, "/"+segDist+"/")
+				p, err := url.PathUnescape(u[i+1:])
+				if i < 0 || err != nil {
+					t.Fatalf("dist url %s", u)
+				}
+				addr[strings.Trim(member(e, memberVersion), `"`)] = p
+				up.Artifacts[p] = archive
+			}
+			if addr[kitKept] == addr[second] {
+				t.Errorf("both versions are addressed at %s: a request names neither", addr[kitKept])
+			}
+			o := hostOptions()
+			o.Class, o.RemoteURL, o.Remote, o.Delivery = formats.Remote, kitUpstream, up, blocked
+			h := formattest.NewHost(New(), o)
+			twinOf(h).storeDocument(h.Ref().ID, tagged, listed)
+			if r, err := send(h, http.MethodGet, addr[kitKept], nil); err != nil || r.Code != http.StatusForbidden {
+				t.Errorf("the refused version %s at %s: %s, want 403", kitKept, addr[kitKept], status(r, err))
+			}
+			if asked := up.Asked(); slices.Contains(asked, "artifact "+addr[kitKept]) && addr[kitKept] != addr[second] {
+				t.Errorf("the refused version's archive was asked of the upstream: %v", asked)
+			}
+			if r, err := send(h, http.MethodGet, addr[second], nil); err != nil || r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), archive) {
+				t.Errorf("the delivered version %s at %s: %s, want 200 and the archive", second, addr[second], status(r, err))
+			}
+			reversed := slices.Clone(order)
+			slices.Reverse(reversed)
+			// A refresh lists the entries in the other order after the gate and before the fill commits.
+			twinOf(h).storeDocument(h.Ref().ID, tagged, document(reversed...))
+			c, err := h.FillHeld(ctx, formats.Path{Path: addr[second]}, mediaZip, archive, nil, formats.Digests{SHA1: sha1Of(archive)})
+			if err != nil {
+				t.Fatalf("the fill of %s: %v", second, err)
+			}
+			if v := h.ItemProperties(c.Item.ID)["composer.version"]; v != second {
+				t.Errorf("the archive at %s is recorded as %s, want %s", addr[second], v, second)
+			}
+			if _, found, _ := twinOf(h).Version(ctx, nil, h.Ref().ID, kitPackage, "1.2.0.0"); found {
+				t.Errorf("the refused version %s has a row from the archive of %s", kitKept, second)
+			}
+			row, found, _ := twinOf(h).Version(ctx, nil, h.Ref().ID, kitPackage, "1.2.1.0")
+			if !found || !bytes.Contains(row.Entry, []byte(`"`+second+`"`)) {
+				t.Errorf("the version %s: row %t %s, want its entry", second, found, row.Entry)
+			}
+			// The other version's archive stored too (a fill before the rule), the same bytes: the removal of one takes the row its address
+			// names, not the other's of the same SHA-256.
+			held := formats.Digests{SHA1: sha1Of(archive)}
+			if _, err := h.FillHeld(ctx, formats.Path{Path: addr[kitKept]}, mediaZip, archive, nil, held); err != nil {
+				t.Fatalf("the fill of %s: %v", kitKept, err)
+			}
+			rq, err := h.NewRequest(ctx, http.MethodGet, addr[second], nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := h.Remove(ctx, rq, "delete", addr[second]); err != nil {
+				t.Fatal(err)
+			}
+			kept, _, _ := twinOf(h).Version(ctx, nil, h.Ref().ID, kitPackage, "1.2.0.0")
+			removed, _, _ := twinOf(h).Version(ctx, nil, h.Ref().ID, kitPackage, "1.2.1.0")
+			if kept.State != rows.StateLive || removed.State != rows.StateDeleted {
+				t.Errorf("after the removal of %s: %s is %s, %s is %s; want live and deleted", addr[second], kitKept, kept.State, second, removed.State)
 			}
 		})
 	}

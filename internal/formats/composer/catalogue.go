@@ -386,7 +386,7 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 	for _, e := range entries {
 		if e.normalized == want {
 			return formats.Probe{
-				Name: lname, Version: semver.Display(e.normalized), Files: []formats.Path{{Path: distPath(lname, e.dev, e.token, e.typ)}},
+				Name: lname, Version: semver.Display(e.normalized), Files: []formats.Path{{Path: e.path()}},
 			}, true, nil
 		}
 	}

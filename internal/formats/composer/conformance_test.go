@@ -50,7 +50,8 @@ func conformance() formattest.Fixture {
 		Rejects: []string{
 			"packages.json/x", "p2/acme.json", "p2/acme/hello.txt", "p2/Acme/Hello.json", "p2/acme/hello/x.json", "acme/hello/1.0.0.tar",
 			"acme/hello.zip", "acme/hello/.zip", "acme/he%20llo/1.0.0.zip", "-acme/hello/1.0.0.zip", "acme/hello/x/1.0.0.zip",
-			"dist/acme/hello/1.0.0.rar", "dist/acme/hello/.zip", "dist/acme/hello/-x.zip", "dist/Acme/hello/x.zip", "api/security-advisories/x",
+			"dist/acme/hello/1.0.0/1.0.0.rar", "dist/acme/hello/1.0.0/.zip", "dist/acme/hello/1.0.0/-x.zip", "dist/Acme/hello/1.0.0/x.zip",
+			"dist/acme/hello/-1/x.zip", "dist/acme/hello/x.zip", "api/security-advisories/x",
 		},
 		Paths: []formattest.PathCase{
 			{Path: "acme/hello/1.0.0.zip", Want: formats.PathInfo{Kind: formats.Content, Package: "acme/hello", Version: "1.0.0"}},
@@ -59,7 +60,7 @@ func conformance() formattest.Fixture {
 			{Path: "p2/acme/hello~dev.json", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme/hello"}},
 			{Path: FileRoot, Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: pathAdvisories, Want: formats.PathInfo{Kind: formats.PathVolatile}},
-			{Path: "dist/acme/hello/" + "0a1b.zip", Want: formats.PathInfo{Kind: formats.Content, Package: "acme/hello"}},
+			{Path: "dist/acme/hello/1.0.0/0a1b.zip", Want: formats.PathInfo{Kind: formats.Content, Package: "acme/hello"}},
 			{Path: "notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: UpstreamDiscoveryPath, Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},
@@ -81,7 +82,7 @@ func conformance() formattest.Fixture {
 			{Name: "an archive", Path: "acme/hello/1.0.0.zip", Seed: held, WikiInArtifact: "the README inside the archive is the archive's"},
 			{Name: "an archive, HEAD", Method: http.MethodHead, Path: "acme/hello/1.0.0.zip", Seed: held},
 			{Name: "an archive the repository does not hold", Path: "acme/hello/9.0.0.zip", Seed: held, Status: http.StatusNotFound},
-			{Name: "a remote's archive in a local repository", Path: "dist/acme/hello/0a1b.zip", Seed: held, Status: http.StatusNotFound},
+			{Name: "a remote's archive in a local repository", Path: "dist/acme/hello/1.0.0/0a1b.zip", Seed: held, Status: http.StatusNotFound},
 			{Name: "the advisories", Method: http.MethodPost, Path: pathAdvisories, Body: []byte("packages[]=acme/hello"), Status: http.StatusNotFound},
 			{Name: "the advisories, GET", Path: pathAdvisories + "?packages[]=acme/hello", Status: http.StatusNotFound},
 		},

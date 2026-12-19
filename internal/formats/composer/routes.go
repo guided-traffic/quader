@@ -21,8 +21,8 @@ const (
 	routeAdvisoriesGet  = "composer.advisories.get"
 )
 
-// The params of a matched route: the package's name (the route's package), the version as the path writes it, whether a document is
-// the dev versions', and a remote archive's token and type.
+// The params of a matched route: the package's name (the route's package), the version as the path writes it (of a remote archive its
+// segment), whether a document is the dev versions', and a remote archive's token and type.
 const (
 	paramName    = "name"
 	paramVersion = "version"
@@ -146,9 +146,10 @@ func documentPath(name string, dev bool) string {
 	return segDocuments + "/" + name + ".json"
 }
 
-// matchDist matches `dist/<name>/<token>.<type>` and `dist/<name>~dev/<token>.<type>`, a remote version's archive (R-COMPOSER-006,
-// Q-COMPOSER-36): the name in lower case, ~dev after it for the archive of a dev version, a token of 1 to 128 characters of
-// [A-Za-z0-9._-] starting with a letter or a digit, and the type zip or tar.
+// matchDist matches `dist/<name>/<version>/<token>.<type>` and `dist/<name>~dev/<version>/<token>.<type>`, a remote version's archive
+// (R-COMPOSER-006, Q-COMPOSER-36, Q-COMPOSER-55): the name in lower case, ~dev after it for the archive of a dev version, the version's
+// segment (versionSegment) and a token, each of 1 to 128 characters of [A-Za-z0-9._-] starting with a letter or a digit, and the type zip
+// or tar.
 func matchDist(escaped string) (formats.Params, bool) {
 	p, ok := segments(escaped)
 	if !ok {
@@ -157,9 +158,9 @@ func matchDist(escaped string) (formats.Params, bool) {
 	return distParts(p)
 }
 
-// distParts reads the name, the stability, the token and the type of a remote archive's decoded segments.
+// distParts reads the name, the stability, the version's segment, the token and the type of a remote archive's decoded segments.
 func distParts(p []string) (formats.Params, bool) {
-	if len(p) != 4 || p[0] != segDist {
+	if len(p) != 5 || p[0] != segDist {
 		return nil, false
 	}
 	pkg, dev := p[2], "0"
@@ -167,33 +168,50 @@ func distParts(p []string) (formats.Params, bool) {
 		pkg, dev = b, "1"
 	}
 	name := p[1] + "/" + pkg
-	i := strings.LastIndexByte(p[3], '.')
-	if i < 0 || names.Valid(name) != nil {
+	i := strings.LastIndexByte(p[4], '.')
+	if i < 0 || names.Valid(name) != nil || !validToken(p[3]) {
 		return nil, false
 	}
-	token, typ := p[3][:i], p[3][i+1:]
+	token, typ := p[4][:i], p[4][i+1:]
 	if (typ != distZip && typ != distTar) || !validToken(token) {
 		return nil, false
 	}
-	return formats.Params{paramName: name, paramDev: dev, paramToken: token, paramType: typ}, true
+	return formats.Params{paramName: name, paramDev: dev, paramVersion: p[3], paramToken: token, paramType: typ}, true
 }
 
-// distPath is the repository path of a remote version's archive (R-COMPOSER-006, Q-COMPOSER-36): below dist/, the name, ~dev for a dev
-// version, whose archive the document of the dev versions names, and the token with the type.
-func distPath(name string, dev bool, token, typ string) string {
+// distAddr is what a remote archive's address names (R-COMPOSER-006, Q-COMPOSER-55): the package, the stability, the version's segment
+// (versionSegment), the archive's token and its type. An upstream archive two versions name (two tags on one commit) has an address per
+// version, so a request names the one version whose rules it is decided by and whose row its fill records.
+type distAddr struct {
+	name                string
+	dev                 bool
+	version, token, typ string
+}
+
+// distAddrOf is the address a matched dist route's params name.
+func distAddrOf(ps formats.Params) distAddr {
+	return distAddr{
+		name: ps.Get(paramName), dev: ps.Get(paramDev) == "1", version: ps.Get(paramVersion), token: ps.Get(paramToken), typ: ps.Get(paramType),
+	}
+}
+
+// distPath is the repository path of a remote version's archive (R-COMPOSER-006, Q-COMPOSER-36, Q-COMPOSER-55): below dist/, the name, ~dev
+// for a dev version, whose archive the document of the dev versions names, the segment of the version as written, and the token with
+// the type.
+func distPath(name string, dev bool, version, token, typ string) string {
 	if dev {
 		name += devSuffix
 	}
-	return segDist + "/" + name + "/" + token + "." + typ
+	return segDist + "/" + name + "/" + versionSegment(version) + "/" + token + "." + typ
 }
 
-// parseDistPath reads the name, the stability, the token and the type of a remote archive's repository path.
-func parseDistPath(p string) (name string, dev bool, token, typ string, ok bool) {
+// parseDistPath reads the address of a remote archive's repository path.
+func parseDistPath(p string) (distAddr, bool) {
 	ps, ok := distParts(strings.Split(p, "/"))
 	if !ok {
-		return "", false, "", "", false
+		return distAddr{}, false
 	}
-	return ps.Get(paramName), ps.Get(paramDev) == "1", ps.Get(paramToken), ps.Get(paramType), true
+	return distAddrOf(ps), true
 }
 
 // matchAdvisories matches the advisories' api-url (R-COMPOSER-021).
@@ -238,11 +256,13 @@ func (f *Format) buildRoutes() []formats.Route {
 			Handler: f.handlePut,
 		},
 		{
-			Name: routeDist, Method: http.MethodGet, Template: "/" + segDist + "/{vendor}/{package}/{token}.{type}", Action: read,
+			Name: routeDist, Method: http.MethodGet, Template: "/" + segDist + "/{vendor}/{package}/{version}/{token}.{type}", Action: read,
 			Kind: formats.Download,
 			Examples: []string{
-				"dist/acme/dist/1.0.0.zip", "dist/drupal/token/8.x-1.18.zip", "dist/acme/hello/h-" + strings.Repeat("0a", 20) + ".tar",
-				"dist/acme/hello~dev/" + strings.Repeat("0a", 20) + ".zip",
+				"dist/acme/dist/1.0.0/1.0.0.zip", "dist/drupal/token/1.18.0/8.x-1.18.zip",
+				"dist/acme/hello/v2.0.0/h-" + strings.Repeat("0a", 20) + ".tar",
+				"dist/acme/hello~dev/dev-main/" + strings.Repeat("0a", 20) + ".zip",
+				"dist/acme/hello~dev/h-" + strings.Repeat("0b", 20) + "/" + strings.Repeat("0a", 20) + ".zip",
 			},
 			Match: matchDist, PackageParam: paramName, Handler: f.handleDist,
 		},

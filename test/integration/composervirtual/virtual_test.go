@@ -52,7 +52,7 @@ func TestR_COMPOSER_019_R_COMPOSER_020_AVirtualRepositoryMergesItsMembers(t *tes
 		if a := e.do(http.MethodGet, all, rel(t, doc["1.0.0"].URL), e.admin, nil); a.Status != http.StatusOK || !bytes.Equal(a.Body, first100) {
 			t.Errorf("1.0.0's archive: %d, %d bytes, want the first member's", a.Status, len(a.Body))
 		}
-		if d := doc["2.0.0"]; !strings.HasSuffix(d.URL, at(all, "dist/demo/hello/"+stub200.Reference()+".zip")) {
+		if d := doc["2.0.0"]; !strings.HasSuffix(d.URL, at(all, "dist/demo/hello/2.0.0/"+stub200.Reference()+".zip")) {
 			t.Errorf("2.0.0's dist %+v, want the remote member's address on the virtual repository's", d)
 		}
 		if a := e.do(http.MethodGet, all, rel(t, doc["2.0.0"].URL), e.admin, nil); a.Status != http.StatusOK || !bytes.Equal(a.Body, stub200.Body) {

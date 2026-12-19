@@ -465,41 +465,6 @@ func (q *Queries) ComposerVersion(ctx context.Context, arg ComposerVersionParams
 	return items, nil
 }
 
-const composerVersionBySHA256 = `-- name: ComposerVersionBySHA256 :many
-SELECT version_normalized
-  FROM composer_versions
- WHERE repo_id = $1::bigint AND name = $2::text AND sha256 = $3::bytea AND state <> 'deleted'
- LIMIT 1
-`
-
-type ComposerVersionBySHA256Params struct {
-	RepoID int64
-	Name   string
-	Sha256 []byte
-}
-
-// The version of a package whose row names the archive of the SHA-256 and is no tombstone: the row a remote's removed archive takes
-// with it (R-COMPOSER-013).
-func (q *Queries) ComposerVersionBySHA256(ctx context.Context, arg ComposerVersionBySHA256Params) ([]string, error) {
-	rows, err := q.db.Query(ctx, composerVersionBySHA256, arg.RepoID, arg.Name, arg.Sha256)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var version_normalized string
-		if err := rows.Scan(&version_normalized); err != nil {
-			return nil, err
-		}
-		items = append(items, version_normalized)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const composerVersionEntries = `-- name: ComposerVersionEntries :many
 SELECT pv.id, c.entry
   FROM package_versions pv
@@ -525,6 +490,47 @@ func (q *Queries) ComposerVersionEntries(ctx context.Context, ids []int64) ([]Co
 	for rows.Next() {
 		var i ComposerVersionEntriesRow
 		if err := rows.Scan(&i.ID, &i.Entry); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const composerVersionsBySHA256 = `-- name: ComposerVersionsBySHA256 :many
+SELECT version_normalized, version
+  FROM composer_versions
+ WHERE repo_id = $1::bigint AND name = $2::text AND sha256 = $3::bytea AND state <> 'deleted'
+ ORDER BY version_normalized
+`
+
+type ComposerVersionsBySHA256Params struct {
+	RepoID int64
+	Name   string
+	Sha256 []byte
+}
+
+type ComposerVersionsBySHA256Row struct {
+	VersionNormalized string
+	Version           string
+}
+
+// The versions of a package whose rows name the archive of the SHA-256 and are no tombstones, normalized and as written: the format
+// takes the one a remote's removed archive's address names (R-COMPOSER-013), as two versions of one upstream archive (two tags on one
+// commit) name the same SHA-256 (Q-COMPOSER-55).
+func (q *Queries) ComposerVersionsBySHA256(ctx context.Context, arg ComposerVersionsBySHA256Params) ([]ComposerVersionsBySHA256Row, error) {
+	rows, err := q.db.Query(ctx, composerVersionsBySHA256, arg.RepoID, arg.Name, arg.Sha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ComposerVersionsBySHA256Row{}
+	for rows.Next() {
+		var i ComposerVersionsBySHA256Row
+		if err := rows.Scan(&i.VersionNormalized, &i.Version); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

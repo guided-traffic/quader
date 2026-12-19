@@ -46,7 +46,7 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 	if !ok {
 		return nil, errs.E(errs.Conflict, errs.CodeConflict, v.Package+" "+v.Version+" is not described in the source; it is not copied.")
 	}
-	item := formats.ClosureItem{Source: distPath(v.Package, e.dev, e.token, e.typ), Target: target}
+	item := formats.ClosureItem{Source: e.path(), Target: target}
 	switch {
 	case e.dev:
 		item.Refusal = errs.E(errs.Unprocessable, errs.CodeInvalidVersion,

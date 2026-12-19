@@ -73,13 +73,14 @@ ON CONFLICT (repo_id, name, version_normalized) DO UPDATE
    SET version = EXCLUDED.version, sort_key = EXCLUDED.sort_key, sha1 = EXCLUDED.sha1, sha256 = EXCLUDED.sha256, entry = EXCLUDED.entry,
        published_at = EXCLUDED.published_at, state = 'live', removed_at = NULL, changed_at = now();
 
--- name: ComposerVersionBySHA256 :many
--- The version of a package whose row names the archive of the SHA-256 and is no tombstone: the row a remote's removed archive takes
--- with it (R-COMPOSER-013).
-SELECT version_normalized
+-- name: ComposerVersionsBySHA256 :many
+-- The versions of a package whose rows name the archive of the SHA-256 and are no tombstones, normalized and as written: the format
+-- takes the one a remote's removed archive's address names (R-COMPOSER-013), as two versions of one upstream archive (two tags on one
+-- commit) name the same SHA-256 (Q-COMPOSER-55).
+SELECT version_normalized, version
   FROM composer_versions
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND sha256 = sqlc.arg(sha256)::bytea AND state <> 'deleted'
- LIMIT 1;
+ ORDER BY version_normalized;
 
 -- name: ComposerStoredDocument :one
 -- The upstream's document a remote stores at path (R-COMPOSER-014): the blob of the stored metadata entry and its size, which an

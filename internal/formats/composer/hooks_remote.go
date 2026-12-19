@@ -17,15 +17,16 @@ import (
 // its documents state the stored archive's SHA-1. A later archive of the same dev version (a branch that moved) joins the version and
 // updates the row. No event is recorded and nothing is claimed: no one in Quader published anything.
 //
-//	archive fill (OnCommit) ─▶ the stored document's entry of the token, if it names what the fill was held to
+//	archive fill (OnCommit) ─▶ the stored document's entry of the version the address names, if it names what the fill was held to
 //	                         ─▶ the package, the version, the properties, the facts, the row
 
-// commitFill records an archive a remote stored, with the entry the stored document lists for its address. Another request may have
-// refreshed that document since the gate read the shasum (Q-COMPOSER-54): an entry is recorded only where it names what the engine held
-// the archive to (namesHeld), and a document that no longer lists the archive, or lists it with another shasum than the one it was held
-// to, refuses the fill with 502; nothing is stored, and the next request reads the document again.
+// commitFill records an archive a remote stored, with the entry the stored document lists for its address: the entry of the version the
+// address names, which the request was decided by, never another version's of the same upstream archive (Q-COMPOSER-55). Another request
+// may have refreshed that document since the gate read the shasum (Q-COMPOSER-54): an entry is recorded only where it names what the
+// engine held the archive to (namesHeld), and a document that no longer lists the archive, or lists it with another shasum than the one it
+// was held to, refuses the fill with 502; nothing is stored, and the next request reads the document again.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
-	name, dev, token, typ, ok := parseDistPath(c.Path.Path)
+	addr, ok := parseDistPath(c.Path.Path)
 	if !ok {
 		return errs.E(errs.Conflict, errs.CodeConflict, "A Composer remote stores the archives its documents name only.")
 	}
@@ -33,13 +34,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	doc, found, err := st.StoredDocument(ctx, tx, c.Repo.ID, documentPath(name, dev), MaxDocumentBytes)
+	name := addr.name
+	doc, found, err := st.StoredDocument(ctx, tx, c.Repo.ID, documentPath(name, addr.dev), MaxDocumentBytes)
 	if err != nil {
 		return err
 	}
 	var e remoteEntry
 	if found {
-		e, found = f.entryIn(doc, name, dev, token, typ)
+		e, found = f.entryIn(doc, addr)
 	}
 	switch {
 	case !found:

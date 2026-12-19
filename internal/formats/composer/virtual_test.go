@@ -336,7 +336,7 @@ func TestR_COMPOSER_019_R_COMPOSER_022_TheDocumentIsServedOnTheVirtualsAddress(t
 		t.Errorf("a package no member holds: %d %s, want 404", r.Code, r.Body)
 	}
 	parts[1].Restricted = false
-	if r := serve(parts, distPath(kitPackage, false, strings.Repeat("0a", 20), distZip)); r.Code != http.StatusNotFound {
+	if r := serve(parts, distPath(kitPackage, false, "2.0.0", strings.Repeat("0a", 20), distZip)); r.Code != http.StatusNotFound {
 		t.Errorf("an archive the document does not name: %d %s, want 404", r.Code, r.Body)
 	}
 }

@@ -30,7 +30,8 @@ import (
 //	GET p2/<name>.json, ~dev.json ─▶ a document of the metadata period (600 s) at the upstream's metadata-url
 //	                                PrepareFill: the entries read, each archive's address a row of the URL map; OnFill: abandoned
 //	                                the handler: the entries rewritten, the held versions appended, rules and grants (handlers_remote.go)
-//	GET dist/<name>/<token>.<t>  ─▶ BeforeArtifact: the entry's shasum ─▶ the URL map's address, redirects followed, stored once
+//	GET dist/<name>/<v>/<token>.<t> ─▶ BeforeArtifact: the shasum of the version's entry ─▶ the URL map's address, redirects
+//	                                followed, stored once per version
 //	                                OnCommit: the version's row with the entry as it came (hooks_remote.go)
 
 // The defaults of a remote's periods (R-COMPOSER-017): a document is fresh for 600 s (Packagist states max-age=900 [V-live]), and an
@@ -117,7 +118,7 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 		}
 		u, err = root.documentURL(rc.Upstream, name, dev)
 	} else {
-		switch _, _, _, _, dist := parseDistPath(p.Path); {
+		switch _, dist := parseDistPath(p.Path); {
 		case p.Folder:
 			return nil, notUpstreamPath()
 		case p.Path == UpstreamDiscoveryPath:
@@ -171,13 +172,13 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 		}
 		return false
 	}
-	_, _, _, typ, ok := parseDistPath(p.Path)
+	a, ok := parseDistPath(p.Path)
 	switch {
 	case !ok:
 		return false
 	case t == "application/octet-stream" || t == "binary/octet-stream":
 		return true
-	case typ == distZip:
+	case a.typ == distZip:
 		return t == mediaZip || t == "application/x-zip-compressed" || t == "application/x-zip"
 	}
 	return t == "application/x-tar" || t == "application/gzip" || t == "application/x-gzip" || t == "application/x-gtar" ||
@@ -235,7 +236,7 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 		if i == 0 && !dev {
 			fill.abandoned, _ = r.entry.Get("abandoned")
 		}
-		path := distPath(name, dev, r.token, r.typ)
+		path := r.path()
 		if seen[path] {
 			continue
 		}
@@ -312,7 +313,7 @@ func (a remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p for
 // entry is read from the archive's document, which is filled first under its period when it is not stored. An archive the document does
 // not name is 404 before any request for it. The cache view never contacts the upstream.
 func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
-	name, dev, token, typ, ok := parseDistPath(p.Path)
+	addr, ok := parseDistPath(p.Path)
 	if !ok || rq.CacheView {
 		return formats.Digests{}, nil
 	}
@@ -321,22 +322,22 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 	} else if found {
 		return formats.Digests{SHA256: it.Digests.SHA256}, nil
 	}
-	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: documentPath(name, dev)}, "")
+	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: documentPath(addr.name, addr.dev)}, "")
 	if err != nil {
 		return formats.Digests{}, err
 	}
 	if doc.Status.Negative {
-		return formats.Digests{}, notFound("package " + name)
+		return formats.Digests{}, notFound("package " + addr.name)
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {
 		return formats.Digests{}, err
 	}
-	up, err := readDocument(b, name, dev, a.f.limits())
+	up, err := readDocument(b, addr.name, addr.dev, a.f.limits())
 	if err != nil {
 		return formats.Digests{}, err
 	}
-	e, ok := up.archive(token, typ)
+	e, ok := up.archive(addr)
 	if !ok {
 		return formats.Digests{}, notFound("archive " + p.Path)
 	}
@@ -347,11 +348,11 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 	return formats.Digests{SHA1: sum}, nil
 }
 
-// archive finds the entry whose archive has the token and the type, the first of the document where entries share one (a branch and its
-// alias at the same commit).
-func (d *upstreamDocument) archive(token, typ string) (remoteEntry, bool) {
+// archive finds the entry of the version an archive's address names (Q-COMPOSER-55): its token, its type and its version's segment. Two
+// versions of one upstream archive (two tags on one commit) are two addresses, so no entry is chosen by its place in the document.
+func (d *upstreamDocument) archive(a distAddr) (remoteEntry, bool) {
 	for _, e := range d.entries {
-		if e.token == token && e.typ == typ {
+		if e.token == a.token && e.typ == a.typ && versionSegment(e.version) == a.version {
 			return e, true
 		}
 	}
@@ -361,11 +362,11 @@ func (d *upstreamDocument) archive(token, typ string) (remoteEntry, bool) {
 // NamingDocument implements [formats.DocumentNamedArtifacts]: every archive lives at the address its document names (Q-COMPOSER-20), the
 // document of the tagged versions or, for an archive below ~dev, of the dev versions (Q-COMPOSER-36).
 func (remoteAdapter) NamingDocument(p formats.Path) (formats.Path, bool) {
-	name, dev, _, _, ok := parseDistPath(p.Path)
+	a, ok := parseDistPath(p.Path)
 	if !ok || p.Folder {
 		return formats.Path{}, false
 	}
-	return formats.Path{Path: documentPath(name, dev)}, true
+	return formats.Path{Path: documentPath(a.name, a.dev)}, true
 }
 
 // ProbeContent implements [formats.RemoteAdapter]: a version is its one archive (R-REPO-065).

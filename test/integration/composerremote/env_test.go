@@ -188,7 +188,7 @@ func dist(v composerstub.Version) string {
 	if strings.HasPrefix(v.Version, "dev-") {
 		name += "~dev"
 	}
-	return "dist/" + name + "/" + v.Reference() + ".zip"
+	return "dist/" + name + "/" + v.Version + "/" + v.Reference() + ".zip"
 }
 
 // entry is an entry of a rendered document as the test reads it.

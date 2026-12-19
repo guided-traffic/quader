@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -197,15 +198,17 @@ func (t *twin) PutRemoteVersion(_ context.Context, _ formats.Tx, v rows.Version)
 	return nil
 }
 
-func (t *twin) VersionBySHA256(_ context.Context, _ formats.Tx, repoID int64, name string, sum [32]byte) (string, bool, error) {
+func (t *twin) VersionsBySHA256(_ context.Context, _ formats.Tx, repoID int64, name string, sum [32]byte) ([]rows.Named, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	var out []rows.Named
 	for _, v := range t.versions {
 		if v.RepoID == repoID && v.Name == name && v.SHA256 == sum && v.State != rows.StateDeleted {
-			return v.Normalized, true, nil
+			out = append(out, rows.Named{Normalized: v.Normalized, Version: v.Version})
 		}
 	}
-	return "", false, nil
+	slices.SortFunc(out, func(a, b rows.Named) int { return strings.Compare(a.Normalized, b.Normalized) })
+	return out, nil
 }
 
 // storeDocument stores a remote's document as the engine stores what it fetched: the kit's fake upstream runs no fill of a document.

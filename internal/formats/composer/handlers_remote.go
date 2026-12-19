@@ -18,7 +18,7 @@ import (
 // remote's version rows, and an archive fetched once from the address its document names.
 //
 //	p2/<name>.json ─▶ read scope ─▶ Metadata(the document) ─▶ 404 remembered │ entries + held rows ─▶ rules, grants ─▶ minified, cached
-//	dist/<…>       ─▶ the version: the stored item's, else the stored document's, else the document fetched ─▶ rules ─▶ Artifact
+//	dist/<…>       ─▶ the version the address names, its entry the stored document's, else the fetched one's ─▶ rules ─▶ Artifact
 
 // handleRemoteMetadata is GET and HEAD of a package's document on a remote (R-COMPOSER-015, R-COMPOSER-017): the upstream's document
 // brought up to date through the engine (fresh 600 s, an absence remembered 600 s), its entries rewritten, the versions the remote stored
@@ -152,7 +152,7 @@ func (f *Format) renderWithHeld(ctx context.Context, rq *formats.Request, st Sto
 		return nil, nil, err
 	}
 	kept, err := keepReadable(ctx, rq, name, entries, all, func(e remoteEntry) (string, string) {
-		return e.version, distPath(name, e.dev, e.token, e.typ)
+		return e.version, e.path()
 	})
 	if err != nil {
 		return nil, nil, err
@@ -169,17 +169,17 @@ func (f *Format) renderWithHeld(ctx context.Context, rq *formats.Request, st Sto
 }
 
 // handleRemoteDist is GET and HEAD of a remote's archive (R-COMPOSER-016): the stored item, or one fetch from the address its document
-// names, checked against the entry's shasum (BeforeArtifact). Its version is read before anything is asked of the upstream where the
-// remote knows it (the stored item's version, the stored document's entry), so that a version the delivery rules hold back is refused
-// 403 without an upstream request (R-COMPOSER-015); an archive of no document the remote stored reads its document first. A HEAD names
-// its version without fetching more of it: a probe (R-REPO-065).
+// names, checked against the entry's shasum (BeforeArtifact). The address names its version (Q-COMPOSER-55), whose entry is read before
+// anything is asked of the upstream where the remote knows it (the stored item's version, the stored document's entry), so that a version
+// the delivery rules hold back is refused 403 without an upstream request (R-COMPOSER-015); an archive of no document the remote stored
+// reads its document first. A HEAD names its version without fetching more of it: a probe (R-REPO-065).
 func (f *Format) handleRemoteDist(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	name, dev := rq.Params.Get(paramName), rq.Params.Get(paramDev) == "1"
-	p := formats.Path{Path: rq.Path.Path}
+	addr := distAddrOf(rq.Params)
+	name, p := addr.name, formats.Path{Path: rq.Path.Path}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: p.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	version, normalized, err := f.distVersion(ctx, rq, p, name, dev, rq.Params.Get(paramToken), rq.Params.Get(paramType))
+	version, normalized, err := f.distVersion(ctx, rq, p, addr)
 	if err != nil {
 		return err
 	}
@@ -200,8 +200,11 @@ func (f *Format) handleRemoteDist(ctx context.Context, rq *formats.Request, w ht
 }
 
 // distVersion reads the version of a remote's archive, as written and normalized: the version of the stored item, else of the entry the
-// stored document names it in, else of the entry its document names it in once the engine read it. An archive no document names is 404.
-func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats.Path, name string, dev bool, token, typ string) (string, string, error) {
+// stored document names at the address, else of the entry its document names there once the engine read it. The address names the
+// version (Q-COMPOSER-55): an entry of another version at the same upstream archive is never the one read. An archive no document names
+// is 404.
+func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats.Path, addr distAddr) (string, string, error) {
+	name := addr.name
 	if it, found, err := rq.Host.Remote().Cached(ctx, rq, p); err != nil {
 		return "", "", err
 	} else if found && it.Version != 0 {
@@ -219,16 +222,16 @@ func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats
 	if err != nil {
 		return "", "", err
 	}
-	doc, found, err := st.StoredDocument(ctx, nil, rq.RepoRef().ID, documentPath(name, dev), MaxDocumentBytes)
+	doc, found, err := st.StoredDocument(ctx, nil, rq.RepoRef().ID, documentPath(name, addr.dev), MaxDocumentBytes)
 	if err != nil {
 		return "", "", err
 	}
 	if found {
-		if e, ok := f.entryIn(doc, name, dev, token, typ); ok {
+		if e, ok := f.entryIn(doc, addr); ok {
 			return e.version, e.normalized, nil
 		}
 	}
-	fetched, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: documentPath(name, dev)}, "")
+	fetched, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: documentPath(name, addr.dev)}, "")
 	if err != nil {
 		return "", "", err
 	}
@@ -237,20 +240,21 @@ func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats
 		if err != nil {
 			return "", "", err
 		}
-		if e, ok := f.entryIn(b, name, dev, token, typ); ok {
+		if e, ok := f.entryIn(b, addr); ok {
 			return e.version, e.normalized, nil
 		}
 	}
 	return "", "", notFound("archive " + p.Path)
 }
 
-// entryIn finds the entry of an archive in a document; ok is false where the document does not read or names no such archive.
-func (f *Format) entryIn(doc []byte, name string, dev bool, token, typ string) (remoteEntry, bool) {
-	up, err := readDocument(doc, name, dev, f.limits())
+// entryIn finds the entry of the version an archive's address names in a document; ok is false where the document does not read or
+// names no such archive.
+func (f *Format) entryIn(doc []byte, addr distAddr) (remoteEntry, bool) {
+	up, err := readDocument(doc, addr.name, addr.dev, f.limits())
 	if err != nil {
 		return remoteEntry{}, false
 	}
-	return up.archive(token, typ)
+	return up.archive(addr)
 }
 
 // normalizedOf is a version normalized, the version as written where it does not normalize.

@@ -147,7 +147,7 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 		if a := e.get("composer-remote", dist(h110)); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "not_allowed_in_repository") {
 			t.Errorf("the held-back version: %d %.200s, want 403 not_allowed_in_repository", a.Status, a.Body)
 		}
-		if a := e.get("composer-remote", "dist/acme/hello/"+strings.Repeat("0", 40)+".zip"); a.Status != http.StatusNotFound {
+		if a := e.get("composer-remote", "dist/acme/hello/1.0.0/"+strings.Repeat("0", 40)+".zip"); a.Status != http.StatusNotFound {
 			t.Errorf("an archive no document names: %d %.200s, want 404", a.Status, a.Body)
 		}
 		if n := e.stub.Counts().OfKind(composerstub.KindZipball, ""); n != before {

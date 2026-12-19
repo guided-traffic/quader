@@ -64,7 +64,7 @@ func kitDocument(versions ...string) []byte {
 
 // kitDist is the remote's address of the archive of a version.
 func kitDist(v string) string {
-	return distPath(kitPackage, semver.ParseStability(v) == semver.Dev, kitReference(v), distZip)
+	return distPath(kitPackage, semver.ParseStability(v) == semver.Dev, v, kitReference(v), distZip)
 }
 
 // kitRemote is the fake upstream over the tagged versions, in the order the upstream lists them, and the dev version: both documents
@@ -171,7 +171,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		formattest.ContentCase{Name: "a remote's document, HEAD", Method: http.MethodHead, Path: tagged, Remote: remote},
 		formattest.ContentCase{Name: "a remote's document of dev versions", Path: dev, Remote: remote},
 		formattest.ContentCase{
-			Name: "a remote's archive its documents do not name", Path: distPath(kitPackage, false, kitReference("9.9.9"), distZip),
+			Name: "a remote's archive its documents do not name", Path: kitDist("9.9.9"),
 			Seed: storedDocuments(up), Remote: remote, Status: http.StatusNotFound,
 		},
 	)
