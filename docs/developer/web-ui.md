@@ -94,8 +94,8 @@ make ui-dev-web        # terminal 2: https://localhost:4200/ui/
 make ui-dev-down       # stops the containers, keeps the data; PURGE=1 removes the data and .dev/ui-dev
 ```
 
-Sign in with `admin` and the password `make ui-dev-backend` prints (`.dev/ui-dev/secrets/break-glass-password`,
-random per checkout), or as one of the three kinds of user of R-UI-067 or the auditor through **UI development users**: the
+Sign in with `admin` and the password in the file `make ui-dev-backend` names (`.dev/ui-dev/secrets/break-glass-password`,
+random per checkout; the log names the file and never prints the password, since logs are read and pasted), or as one of the three kinds of user of R-UI-067 or the auditor through **UI development users**: the
 profile's sign-in provider ([test/devidp](../../test/devidp/devidp.go)) lists `sam`, `priya`, `ada` and `noor` and signs the one
 you choose in without a password; Quader creates the user at its first sign-in, and what each may do is granted in Quader (the
 seed of [`make ui-renders`](#renders-of-every-screen) makes them a reader, an Owner, an administrator and an auditor; until a seed

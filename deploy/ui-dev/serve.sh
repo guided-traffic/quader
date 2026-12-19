@@ -107,7 +107,8 @@ fi
 cat <<EOF
 
   UI:        https://localhost:$UI_WEB_PORT/ui/   (make ui-dev-web UI_INSTANCE=$UI_INSTANCE; the certificate is signed by $state/certs/ca.crt)
-  sign in:   admin / $(cat "$state/secrets/break-glass-password"), or as sam, priya, ada or noor (auditor) through "UI development users"
+  sign in:   admin with the password in $state/secrets/break-glass-password, or as sam, priya, ada or noor (auditor) through
+             "UI development users"
   backend:   https://127.0.0.1:$UI_BACKEND_PORT, ops https://127.0.0.1:$UI_OPS_PORT (instance $UI_INSTANCE)
 
 EOF
