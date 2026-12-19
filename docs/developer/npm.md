@@ -21,7 +21,7 @@ internal/formats/npm/
 ├── format.go        the Format: Descriptor (catalog facts, data port, limits), Names, Match, Classify, PackageDocumentPath
 ├── routes.go        the whole endpoint map of R-NPM-001 with the name of every handler; op() wraps each handler
 ├── match.go         the grammar of the escaped paths (names in one or two segments, the markers - and -rev, the deferred families)
-├── paths.go         file names and item paths of a version (TarballPath, SigstorePath, VersionOfFile)
+├── paths.go         file names and item paths of a version (TarballPath, SigstorePath, VersionOfFile); StoredPath (Q-NPM-129)
 ├── errors.go        WriteError: the native error body, the 401 challenge, the access-log fields npm-command and npm-session
 ├── publish.go       the publish handler (F1), publishVersion (the steps after the body), Inspect, the acknowledged retry, the shadow check
 ├── deploy.go        RawDeploy: a .tgz through /files/ is a publish (R-NPM-036); readDeploy, the canonical path

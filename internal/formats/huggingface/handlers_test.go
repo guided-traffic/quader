@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestR_HF_009_WhoamiNamesTheCaller: whoami-v2 names a signed-in caller as a user, so that hf auth login accepts a Quader token, and
@@ -500,12 +501,9 @@ func TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs(t *testing.T) {
 		if !ok || s.id != testDataset && s.id != "datasets/imdb" || s.kind != tc.kind || s.rev != tc.rev || s.commit != tc.commit || s.file != tc.file {
 			t.Errorf("parseStored(%q) = %+v %v", tc.path, s, ok)
 		}
-		if got, ok := canonicalOf(tc.request); tc.kind != kindRevisionInfo || tc.rev == conv {
-			if tc.kind == kindFile || tc.kind == kindListing || tc.kind == kindRevisionInfo || tc.kind == kindModelInfo || tc.kind == kindRefs {
-				if !ok || got != tc.path {
-					t.Errorf("the request %s stands for %q %v, want %s", tc.request, got, ok, tc.path)
-				}
-			}
+		got, ok := (Format{}).StoredPath(tc.request)
+		if clean, err := repository.CleanPath(got); !ok || err != nil || clean.Path != tc.path {
+			t.Errorf("the request %s stands for %q %v, want %s", tc.request, got, ok, tc.path)
 		}
 		u, err := upstreamURL(mustURL(t, hubURL), formats.Path{Path: tc.path}, pageVariant(""))
 		if err != nil || u.String() != hubURL+tc.upstream {

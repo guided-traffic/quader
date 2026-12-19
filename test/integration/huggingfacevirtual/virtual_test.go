@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -15,7 +16,8 @@ import (
 
 // TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers: a model created and committed through the virtual repository lands in
 // its deployment target, the create's url and the commit's commitUrl naming the virtual repository, and its file is read back through it
-// from the local member; a model of the remote member's upstream is read through the same repository from the remote member; the first
+// from the local member; a model of the remote member's upstream is read through the same repository from the remote member; the
+// resolution explanation of each file, named by the branch, says the member that served it holds it (R-REPO-019, Q-HF-182); the first
 // create of a model the remote member serves is refused 403 shadows_remote_package to a writer, nothing stored, and taken from a manager,
 // whose create records repository.remote_package_shadowed with the pair (hf, hf-hub); the model's info is private through the public
 // virtual repository, which a caller without a credential may not read for its private remote member, and not at the public local member
@@ -46,6 +48,7 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 		if a.Status != http.StatusOK || string(a.Body) != "hello" || a.Header.Get("X-Repo-Commit") != c.CommitOID || a.Header.Get("Quader-Resolved-From") != local {
 			t.Fatalf("the file through the virtual repository: %d from %q %v %s", a.Status, a.Header.Get("Quader-Resolved-From"), a.Header, a.Body)
 		}
+		e.explained(model+"/resolve/main/notes.txt", local)
 	})
 
 	t.Run("R-HF-020 the model's info is private through the virtual repository, which a caller without a credential may not read", func(t *testing.T) {
@@ -89,6 +92,7 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, config) || a.Header.Get("Quader-Resolved-From") != hub {
 			t.Fatalf("the remote model's file: %d from %q %s", a.Status, a.Header.Get("Quader-Resolved-From"), a.Body)
 		}
+		e.explained(hfstub.ModelTiny+"/resolve/main/config.json", hub)
 	})
 
 	t.Run("R-REPO-048 the first create of a model the remote serves needs manage and is audited", func(t *testing.T) {
@@ -111,4 +115,23 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 			t.Errorf("repository.remote_package_shadowed of hf-local: %q", details)
 		}
 	})
+}
+
+// explained asks the resolution explanation of a client's path (R-REPO-019) and holds that the member that served the path is a hit: a
+// file named by a branch reads as the branch's model info, the document the request is decided on (Q-HF-182).
+func (e *env) explained(path, member string) {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+models+"/resolution?path="+url.QueryEscape(path), e.alice, nil)
+	var res struct {
+		Members []struct{ Key, Decision string } `json:"members"`
+	}
+	if err := json.Unmarshal(a.Body, &res); a.Status != http.StatusOK || err != nil {
+		e.t.Fatalf("the resolution of %s: %d %s", path, a.Status, a.Body)
+	}
+	for _, m := range res.Members {
+		if m.Key == member && m.Decision == "hit" {
+			return
+		}
+	}
+	e.t.Errorf("the resolution of %s: %s, want %s a hit", path, a.Body, member)
 }

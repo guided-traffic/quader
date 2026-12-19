@@ -162,10 +162,6 @@ func show(s string) string {
 // document is held to what the engine needs of it (documentNamed).
 func (r *run) classify() {
 	n := 0
-	if formats.CapabilitiesOf(r.f).StoredPather != nil && r.fx.Canonical != nil {
-		r.failf("the format states its stored paths (formats.StoredPather) and the fixture maps them again (Fixture.Canonical): " +
-			"the kit would judge the fixture's mapping and not the one the explanation of a virtual repository reads (R-REPO-019)")
-	}
 	named := formats.CapabilitiesOf(r.f).Remote.DocumentNamed
 	for _, rt := range r.f.Routes() {
 		if rt.Identity {

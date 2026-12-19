@@ -230,16 +230,17 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-001 check 3: the canonical path of an example is the one Classify is asked about", func(t *testing.T) {
-		identity := fx
-		identity.Canonical = func(ex string) (string, bool) { return ex, true }
-		if got := checkMessages(testformat.New(), identity, formattest.CheckClassify); got != "" {
+		mapped := func(stored func(string) (string, bool)) storedFormat {
+			return storedFormat{Format: testformat.New(), stored: stored}
+		}
+		identity := mapped(func(ex string) (string, bool) { return ex, true })
+		if got := checkMessages(identity, fx, formattest.CheckClassify); got != "" {
 			t.Fatalf("the identity mapping is refused: %q", got)
 		}
 		// A route that addresses no canonical path is held to its kind by checks 7 and 9; a
 		// download serves a stored item, so only the downloads are refused.
-		skipped := fx
-		skipped.Canonical = func(string) (string, bool) { return "", false }
-		got := checkMessages(testformat.New(), skipped, formattest.CheckClassify)
+		skipped := mapped(func(string) (string, bool) { return "", false })
+		got := checkMessages(skipped, fx, formattest.CheckClassify)
 		if got == "" {
 			t.Fatal("a download whose example addresses no canonical path passes")
 		}
@@ -248,9 +249,8 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 				t.Fatalf("a route without a canonical path that is no download is refused: %q", line)
 			}
 		}
-		wrong := fx
-		wrong.Canonical = func(string) (string, bool) { return "", true }
-		if got := checkMessages(testformat.New(), wrong, formattest.CheckClassify); !strings.Contains(got, "not content") {
+		wrong := mapped(func(string) (string, bool) { return "", true })
+		if got := checkMessages(wrong, fx, formattest.CheckClassify); !strings.Contains(got, "not content") {
 			t.Fatalf("a canonical path of another kind passes: %q", got)
 		}
 	})

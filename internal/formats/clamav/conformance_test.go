@@ -32,8 +32,6 @@ func conformance() formattest.Fixture {
 			{Path: "daily.cld", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: "elsewhere.txt", Want: formats.PathInfo{Kind: formats.Content}},
 		},
-		// The routes address the version in use, which no path names: they serve a stored item of the layout and are no stored path.
-		Canonical:   func(string) (string, bool) { return "", false },
 		Names:       []formattest.NameCase{{Spellings: []string{"daily"}}, {Spellings: []string{"main"}}, {Spellings: []string{"bytecode"}}},
 		OptionNames: []string{"QUADER_TOKEN"},
 

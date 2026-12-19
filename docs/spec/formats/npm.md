@@ -1859,7 +1859,9 @@ Priority: **P1** · Covers: REPO-018, RMT-037
 The npm plug-in declares support for priority members (R-REPO-022) and for pin rules and
 namespace claims (R-REPO-023, catalog member `pinsAndClaims`) in the format catalog (R-REPO-003).
 Both take effect in the merge of R-NPM-030 and in tarball resolution exactly as specified there;
-npm adds nothing to them.
+npm adds nothing to them. The resolution explanation (R-REPO-019) reads a version's document and the dist-tags as the package
+document they are forms of, and refuses a path that names nothing stored
+([Q-NPM-129](#q-npm-129--a-version-document-and-the-dist-tags-read-as-the-package-document)).
 
 Acceptance criteria:
 
@@ -6153,6 +6155,25 @@ does.
 **Choice:** (a). **Rationale:** the full document is what a version's row is written from. A name that is not a valid package name
 starts nothing. The deprecation reaches the screen after the fill and its job, so the screen reads once more after `refreshing` ends
 ([api-and-ui.md](../api-and-ui.md) Q-UI-2206). **Applied in the spec:** R-NPM-050.
+
+### Q-NPM-129 · A version document and the dist-tags read as the package document
+
+Status: **Decided by the development agent** on 2026-12-19 (package STORED-PATH-2) — it stands until the owner objects. Code: `StoredPath`
+of [paths.go](../../../internal/formats/npm/paths.go). Tests: npm's kit, check 3 (`storedPlans`,
+[repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-690); `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`.
+
+Context: through a virtual repository `-/package/lodash/dist-tags` and `lodash/1.2.0` are answered from the package document `lodash`,
+which the handler plans and a remote stores; the explanation read the dist-tags path as no package, so a claim or a pin rule of `lodash`
+narrowed nothing there.
+
+| Client's path | Stored path the explanation reads |
+|---|---|
+| `lodash`, `@acme/ui/-/ui-1.2.0.tgz`, `-/npm/v1/keys`, `-/npm/v1/attestations/lodash@1.0.0`, `-/external/<remote>/…` | the path itself |
+| `lodash/1.2.0`, `lodash/latest`, `-/package/lodash/dist-tags` | `lodash` |
+| the root, `-/ping`, `-/whoami`, `-/v1/search`, the audit, the endpoints Quader does not serve (R-NPM-043) | none: `400 not_applicable` |
+
+**Choice:** npm states the mapping as `formats.StoredPather`, the one the kit's check 3 holds to the handler's plan. **Applied in the
+spec:** R-NPM-028.
 
 ## What this does not cover
 

@@ -440,8 +440,9 @@ type DocumentRewriter interface {
 // StoredPather is the optional hook of a format whose clients ask a path that is not the path it stores (NuGet's
 // "v3/flatcontainer/{id}/…" for "{id}/…", an OCI tag's "<name>/manifests/<tag>" for "<name>/_tags/<tag>"): StoredPath returns the
 // stored path that a route of the format addresses at escaped, the repository-relative path as the client sends it, which is what
-// Classify is asked about (R-REPO-003); ok is false for a path that addresses nothing stored (a service index, a listing, a search, a
-// path of no route). The explanation of a virtual repository's resolution reads a client's path through it (repositories-and-proxy.md
+// Classify is asked about (R-REPO-003); the stored path is escaped as a request path is, since it is cleaned once before Classify reads
+// it (a stored name that holds "%2F" comes back as "%252F"). ok is false for a path that addresses nothing stored (a service index, a
+// listing, a search, a path of no route). The explanation of a virtual repository's resolution reads a client's path through it (repositories-and-proxy.md
 // R-REPO-019), and the conformance kit classifies every route example through it (check 3). A format without it stores what its
 // clients ask. The inverse is [DownloadPather]. [CapabilitiesOf] finds it.
 type StoredPather interface {

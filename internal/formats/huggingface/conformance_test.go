@@ -15,40 +15,6 @@ import (
 
 func ctxBackground() context.Context { return context.Background() }
 
-// canonicalOf maps a route example to the stored path it stands for: a model info, a revision's model info and the refs are stored at
-// their own paths; a listing and a file only by their commit, so an example that names a branch stands for none.
-func canonicalOf(example string) (string, bool) {
-	if example == whoamiPath {
-		return example, true
-	}
-	r, params, err := Format{}.Match(http.MethodGet, example)
-	if err != nil {
-		if _, _, perr := (Format{}).Match(http.MethodPost, example); perr == nil {
-			return "", false
-		}
-		return "", false
-	}
-	id := params.Get(paramModel)
-	commit, isCommit := CommitOf(params.Get(paramRev))
-	switch r.Name {
-	case RouteModel, RouteDataset:
-		return InfoPath(id), true
-	case RouteRevision, RouteDatasetRevision:
-		return RevisionInfoPath(id, params.Get(paramRev)), true
-	case RouteRefs, RouteDatasetRefs:
-		return RefsPath(id), true
-	case RouteTree, RouteDatasetTree:
-		if isCommit && params.Get(paramFile) == "" {
-			return ListingPath(id, commit), true
-		}
-	case RouteFile, RouteDatasetFile:
-		if isCommit {
-			return FilePath(id, commit, params.Get(paramFile)), true
-		}
-	}
-	return "", false
-}
-
 // serveChange is a change case's request through the format's route: it fails unless the route answers 200.
 func serveChange(method, path, body string) func(ctx context.Context, h *formattest.Host) error {
 	return func(ctx context.Context, h *formattest.Host) error {
@@ -253,7 +219,6 @@ func conformance() formattest.Fixture {
 			{Path: ListingPath(testDataset, refusedCommit), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testDataset, Version: refusedCommit}},
 			{Path: testDataset, Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testDataset}},
 		},
-		Canonical: canonicalOf,
 		Names: []formattest.NameCase{
 			{Spellings: []string{testModel}},
 			{Spellings: []string{"gpt2"}},

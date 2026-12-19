@@ -26,7 +26,8 @@ type explainExample struct {
 // TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided: the explanation of a virtual repository reads the example path of
 // every format with the class virtual, the one the screen's hint shows, as the stored path, kind, package and version the format's own
 // request of it is decided on (repositories-and-proxy.md R-REPO-019, Q-REPO-689): NuGet's flat container, an OCI or Ollama tag, a
-// Terraform module's version list and a Galaxy archive through the format's StoredPath, the others as they are sent. A format with the
+// Terraform module's version list, a Galaxy archive and a Hugging Face file named by a branch (Q-HF-182) through the format's
+// StoredPath, the others as they are sent. A format with the
 // class virtual and no row fails, so a new format's example is checked by the server too. A client's path that names nothing stored is
 // refused with 400 not_applicable. Microseconds, no I/O.
 func TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided(t *testing.T) {
@@ -68,6 +69,10 @@ func TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided(t *testin
 		{"ansible", ""},
 		{"ansible", "v1/search/roles"},
 		{"ansible", "v1/roles"},
+		{"npm", "-/v1/search"},
+		{"npm", "-/ping"},
+		{"huggingface", "api/whoami-v2"},
+		{"huggingface", "acme/tiny"},
 	} {
 		t.Run("R-REPO-019 "+c.format+" "+c.path+" names nothing stored", func(t *testing.T) {
 			_, err := resolutionDescriptor(virtualOf(c.format), c.path)

@@ -140,18 +140,9 @@ type Fixture struct {
 	Rejects []string
 	// Paths are further paths and what Classify must say of them (check 3).
 	Paths []PathCase
-	// Canonical maps an escaped route example to the canonical repository path Classify
-	// is asked about (check 3), for a format that does not state the mapping itself. A
-	// format whose clients ask a path that is not the path it stores states it as
-	// [formats.StoredPather] (NuGet: "v3/flatcontainer/{id}/index.json" for the canonical
-	// "{id}/index.json"), which the kit reads instead, and leaves Canonical nil; so does a
-	// format whose protocol paths are its canonical paths (npm, generic). ok is false for a
-	// route that addresses no canonical path (a service index, a search), which the check
-	// then holds to its kind alone.
-	Canonical func(example string) (p string, ok bool)
 	// Protocol maps a canonical package-document path to the escaped path a client
-	// requests it at (check 10), the inverse of Canonical for the package document. nil:
-	// the canonical path is the protocol path.
+	// requests it at (check 10), the inverse of the format's StoredPath for the package
+	// document (formats.StoredPather). nil: the canonical path is the protocol path.
 	Protocol func(canonical string) string
 	// Remote is the fixture of check 4: documents Rewrite renders.
 	Remote *RemoteFixture
@@ -672,18 +663,16 @@ type run struct {
 	lastRead []readDoc
 }
 
-// storedPath maps an escaped request path to the canonical path Classify is asked about: the format's own [formats.StoredPather],
-// else the fixture's Canonical. mapped is false for a format with neither, whose protocol paths are its canonical paths.
+// storedPath maps an escaped request path to the canonical path Classify is asked about through the format's own
+// [formats.StoredPather], the mapping the explanation of a virtual repository reads (R-REPO-019); a format's fixture has no mapping of its
+// own. mapped is false for a format without it, whose clients ask the paths it stores.
 func (r *run) storedPath(escaped string) (p string, ok, mapped bool) {
-	if sp := formats.CapabilitiesOf(r.f).StoredPather; sp != nil {
-		p, ok = sp.StoredPath(escaped)
-		return p, ok, true
+	sp := formats.CapabilitiesOf(r.f).StoredPather
+	if sp == nil {
+		return "", false, false
 	}
-	if r.fx.Canonical != nil {
-		p, ok = r.fx.Canonical(escaped)
-		return p, ok, true
-	}
-	return "", false, false
+	p, ok = sp.StoredPath(escaped)
+	return p, ok, true
 }
 
 func (r *run) failf(format string, a ...any) {

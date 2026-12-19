@@ -1406,10 +1406,11 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   evaluates steps 1 to 6 for the calling principal without transferring content and without
   contacting upstreams, deciding each member as a request of the path does (a path the format classifies `NameFiltered`, such as a
   Conda index, anywhere in the member, [authorization.md](authorization.md) Q-AUTHZ-456, [formats/conda.md](formats/conda.md)
-  Q-CONDA-75). A format whose clients ask other paths than it stores (NuGet, OCI, Ollama, Terraform, Ansible) reads the client's path
-  as its stored path first, the path its handler decides on, and `descriptor.path` is that stored path; a path that names nothing a
-  member stores (a service index, a listing, a search, no route of the format) answers `400 not_applicable`
-  ([Q-REPO-689](#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores)). It returns per member the decision
+  Q-CONDA-75). A format whose clients ask other paths than it stores (NuGet, OCI, Ollama, Terraform, Ansible, npm, Hugging Face) reads
+  the client's path as its stored path first, the path its handler decides on, and `descriptor.path` is that stored path; a path that
+  names nothing a member stores (a service index, a listing, a search, no route of the format) answers `400 not_applicable`
+  ([Q-REPO-689](#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores)). The conformance kit holds every
+  format with the class virtual to it ([Q-REPO-690](#q-repo-690--the-kit-holds-every-virtual-format-to-the-package-its-handler-plans)). It returns per member the decision
   and its reason (`disabled`,
   `not_admitted`, `pinned-out`, `claimed-elsewhere`, `refused-claimed`, `no-read`, `no-cache-fill`,
   `not-allowed` (a remote member's delivery rules refuse the path, [remote-curation.md](remote-curation.md) R-CUR-004),
@@ -14639,6 +14640,31 @@ Terraform and Ansible as no package, so a claim or a pin rule narrowed nothing a
 **Choice:** (a). A path that names nothing a member stores answers `400 not_applicable` with that sentence instead of a line of misses:
 NuGet's service index and search, OCI's referrers, Ansible's API root, role lookup and role search, a path of no route.
 **Applied in the spec:** R-REPO-019; [architecture.md](architecture.md) R-ARCH-008; [api-and-ui.md](api-and-ui.md) R-UI-022.
+
+### Q-REPO-690 · The kit holds every virtual format to the package its handler plans
+
+Status: **Decided by the development agent** on 2026-12-19 (package STORED-PATH-2) — selected from the options below; it stands until the
+owner objects. Built: `storedPlans` of [checks_stored.go](../../internal/formats/formattest/checks_stored.go), `StoredPath` of npm
+([paths.go](../../internal/formats/npm/paths.go), [Q-NPM-129](formats/npm.md#q-npm-129--a-version-document-and-the-dist-tags-read-as-the-package-document))
+and Hugging Face ([stored.go](../../internal/formats/huggingface/stored.go),
+[Q-HF-182](formats/huggingface.md#q-hf-182--a-clients-path-reads-as-the-document-the-request-is-decided-on)). Tests:
+`TestR_REPO_019_KitHoldsTheStoredPathToTheRequestsPackage`, `TestR_REPO_019_KitHoldsAFormatWithoutStoredPathToTheRequestsPackage`
+(unit), every format's kit (check 3), `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers`
+(integration, a local and a remote member each a hit for a file named by a branch).
+
+Context: Q-REPO-689 sent the route examples through the virtual handler only for the five formats with `StoredPath`. Run for all 19
+formats with the class virtual, it found two that the explanation read wrong: npm's `-/package/lodash/dist-tags`, whose handler plans
+the document `lodash` while the explanation read no package, and Hugging Face's `api/models/gpt2/revision/refs%2Fpr%2F1`, whose handler
+plans `api/models/gpt2` while cleaning the path lost the revision's escaped `/`. Hugging Face and ClamAV still mapped their examples in
+the fixture (`Fixture.Canonical`), beside the format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The check runs for every format with the class virtual, an example being its own stored path where the format has no `StoredPath`; `Fixture.Canonical` goes, so `StoredPath` is the one mapping (chosen) | A new format with the class virtual is held without being named; the kit judges the mapping the explanation reads | None found: ClamAV has no virtual class and its examples classify as metadata as sent |
+| (b) Each format opts in | No run for formats without a mapping | npm's and Hugging Face's faults stayed unseen until a builder looked |
+
+**Choice:** (a).
+**Applied in the spec:** R-REPO-019; [formats/npm.md](formats/npm.md) Q-NPM-129; [formats/huggingface.md](formats/huggingface.md) Q-HF-182.
 
 ## What this does not cover
 

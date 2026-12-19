@@ -1,9 +1,12 @@
 package formattest_test
 
 import (
+	"context"
+	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 )
@@ -18,8 +21,8 @@ func (f storedFormat) StoredPath(escaped string) (string, bool) { return f.store
 
 // TestR_REPO_019_KitHoldsTheStoredPathToTheRequestsPackage: check 3 classifies a format's route examples through its own StoredPath, and
 // through a virtual repository the handler of an example plans the package its stored path is in, as the explanation of the path reads it
-// (repositories-and-proxy.md R-REPO-019, Q-REPO-689); a fixture that maps the examples again beside the format is refused. In process, the
-// test format's examples, milliseconds.
+// (repositories-and-proxy.md R-REPO-019, Q-REPO-689, Q-REPO-690); a format without StoredPath is held with the example as its stored path.
+// In process, the test format's examples, milliseconds.
 func TestR_REPO_019_KitHoldsTheStoredPathToTheRequestsPackage(t *testing.T) {
 	fx := sharedFixture()
 	identity := storedFormat{Format: testformat.New(), stored: func(ex string) (string, bool) { return ex, true }}
@@ -39,9 +42,46 @@ func TestR_REPO_019_KitHoldsTheStoredPathToTheRequestsPackage(t *testing.T) {
 		t.Fatalf("a StoredPath of another package than the handler plans passes: %q", got)
 	}
 
-	twice := fx
-	twice.Canonical = func(ex string) (string, bool) { return ex, true }
-	if got := checkMessages(identity, twice, formattest.CheckClassify); !strings.Contains(got, "maps them again") {
-		t.Fatalf("a fixture that maps the examples beside the format's StoredPath passes: %q", got)
+	// Without a StoredPath the example is its own stored path, and the check runs all the same: the test format's virtual handler of
+	// the document plans the document itself.
+	if got := checkMessages(testformat.New(), fx, formattest.CheckClassify); got != "" {
+		t.Fatalf("a format without StoredPath whose handler plans the example's own package is refused: %q", got)
+	}
+}
+
+// plansElsewhere is the test format without StoredPath whose virtual handler of the document left-pad plans the document right-pad: the
+// fault of npm's dist-tags before Q-NPM-129, a client's path the explanation reads as another package than the request is decided on.
+type plansElsewhere struct{ testformat.Format }
+
+func (f plansElsewhere) Routes() []formats.Route {
+	rs := f.Format.Routes()
+	for i := range rs {
+		if rs[i].Name != "tf.doc.get" {
+			continue
+		}
+		own := rs[i].Handler
+		rs[i].Handler = func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+			if rq.Repo == nil || rq.Repo.Class != formats.Virtual || rq.Path.Path != "left-pad" {
+				return own(ctx, rq, w)
+			}
+			other := formats.Path{Path: "right-pad"}
+			_, err := rq.Host.Resolver().Metadata(ctx, rq, other, f.Classify(other), "")
+			return err
+		}
+	}
+	return rs
+}
+
+func (f plansElsewhere) Match(method, escaped string) (*formats.Route, formats.Params, error) {
+	return formats.MatchRoutes(f.Routes(), method, escaped)
+}
+
+// TestR_REPO_019_KitHoldsAFormatWithoutStoredPathToTheRequestsPackage: check 3 sends the examples of a format with the class virtual and
+// no StoredPath through the virtual handler as well, each example being its own stored path, so a format need not be named to be held
+// (repositories-and-proxy.md Q-REPO-690). In process, the test format's examples, milliseconds.
+func TestR_REPO_019_KitHoldsAFormatWithoutStoredPathToTheRequestsPackage(t *testing.T) {
+	got := checkMessages(plansElsewhere{testformat.New()}, sharedFixture(), formattest.CheckClassify)
+	if !strings.Contains(got, `plans the path "right-pad" of the package "right-pad"`) || !strings.Contains(got, `reads it as "left-pad"`) {
+		t.Fatalf("a format without StoredPath whose handler plans another package than its example's passes: %q", got)
 	}
 }

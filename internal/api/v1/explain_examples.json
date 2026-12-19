@@ -8,7 +8,7 @@
   "generic": {"path": "releases/v1.2/tool.tar.gz", "stored": "releases/v1.2/tool.tar.gz", "kind": "artifact", "package": "", "version": ""},
   "go": {"path": "golang.org/x/text/@v/v0.3.0.zip", "stored": "golang.org/x/text/@v/v0.3.0.zip", "kind": "artifact", "package": "golang.org/x/text", "version": "v0.3.0"},
   "helm": {"path": "charts/ingress-gateway/ingress-gateway-1.4.0.tgz", "stored": "charts/ingress-gateway/ingress-gateway-1.4.0.tgz", "kind": "artifact", "package": "ingress-gateway", "version": "1.4.0"},
-  "huggingface": {"path": "gpt2/resolve/main/config.json", "stored": "gpt2/resolve/main/config.json", "kind": "artifact", "package": "gpt2", "version": ""},
+  "huggingface": {"path": "gpt2/resolve/main/config.json", "stored": "api/models/gpt2/revision/main", "kind": "metadata", "package": "gpt2", "version": ""},
   "maven": {"path": "org/acme/lib/1.0/lib-1.0.jar", "stored": "org/acme/lib/1.0/lib-1.0.jar", "kind": "artifact", "package": "org.acme:lib", "version": "1.0"},
   "npm": {"path": "@acme/util/-/util-1.4.0.tgz", "stored": "@acme/util/-/util-1.4.0.tgz", "kind": "artifact", "package": "@acme/util", "version": "1.4.0"},
   "nuget": {"path": "v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", "stored": "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", "kind": "artifact", "package": "acme.widgets", "version": "1.2.3"},

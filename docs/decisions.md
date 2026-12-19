@@ -18964,10 +18964,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-109 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+110 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 109 questions</summary>
+<summary>Q-HF: 110 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19080,6 +19080,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-148](spec/formats/huggingface.md#q-hf-148--the-local-tables-name-the-package-the-column-model-becomes-package-of-202-bytes) | The local tables name the package: the column `model` becomes `package`, of 202 bytes | Decided by the development agent on 2026-12-19 | (a) Rename `model` to `package` in `huggingface_commits` and `huggingface_refs` and widen it to 202 bytes | — |
 | [Q-HF-149](spec/formats/huggingface.md#q-hf-149--the-e2e-set-reads-datasets-with-hf-and-hffilesystem-and-datasets-is-replayed-at-the-integration-tier) | The e2e set reads datasets with `hf` and `HfFileSystem`, and `datasets` is replayed at the integration tier | Decided by the development agent on 2026-12-19 | (a) `hf download` and `hf upload --repo-type dataset` and an `HfFileSystem` range in the image as it is; `load_dataset`'s requests, recorded on 2026-12-19, replayed in `huggingfaceremote` | — |
 | [Q-HF-150](spec/formats/huggingface.md#q-hf-150--the-upload-dialog-asks-for-a-model-or-a-dataset-with-model-chosen) | The upload dialog asks for a model or a dataset, with Model chosen | Decided by the development agent on 2026-12-19 | (a) A choice of **Model** and **Dataset** before the ID, **Model** chosen | — |
+| [Q-HF-182](spec/formats/huggingface.md#q-hf-182--a-clients-path-reads-as-the-document-the-request-is-decided-on) | A client's path reads as the document the request is decided on | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | the format states the mapping as `formats.StoredPather`, and the fixture's `Canonical` goes. | — |
 
 </details>
 
@@ -19418,10 +19419,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-112 questions on [spec/formats/npm.md](spec/formats/npm.md).
+113 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 112 questions</summary>
+<summary>Q-NPM: 113 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19537,6 +19538,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-122](spec/formats/npm.md#q-npm-122--a-key-whose-remote-went-away-is-logged-once-per-process-and-key) | A key whose remote went away is logged once per process and key | Decided by the development agent on 2026-12-15 | (b): level `WARN`, the fields `component` `npm-external` (registered, so an override of R-OPS-012 can raise it), `repo` and `remote`, held in a map of the npm format keyed by the virtual repository's id and the key; the map holds at most the 32 keys of each virtual repository whose remote went away while the process runs. | — |
 | [Q-NPM-124](spec/formats/npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix) | Only the last part of a word the parser cuts is a prefix | Decided by the development agent on 2026-12-16 | (a). | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
 | [Q-NPM-128](spec/formats/npm.md#q-npm-128--a-remotes-screen-renews-the-package-document-its-versions-are-described-from) | A remote's screen renews the package document its versions are described from | Decided by the development agent on 2026-12-16 | (a) The screens renew the stored package document (variant `full`, the only one a remote stores, R-NPM-024) | — |
+| [Q-NPM-129](spec/formats/npm.md#q-npm-129--a-version-document-and-the-dist-tags-read-as-the-package-document) | A version document and the dist-tags read as the package document | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | npm states the mapping as `formats.StoredPather`, the one the kit's check 3 holds to the handler's plan. | — |
 
 </details>
 
@@ -20261,10 +20263,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-345 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+346 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 345 questions</summary>
+<summary>Q-REPO: 346 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20613,6 +20615,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-681](spec/repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own) | A format says which of its repositories keep an index of their own | Decided by the development agent on 2026-12-19 (package GEMS-REINDEX) | (a) The data port answers for the repository, `KeepsIndex(repository)`, by its class and state; a port that does not answer keeps one for a local repository alone | [ADR-775](#adr-775--a-format-says-which-of-its-repositories-keep-an-index-of-their-own) |
 | [Q-REPO-682](spec/repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds) | The index state is read where the reindex rebuilds | Decided by the development agent on 2026-12-19 (package INDEX-PANEL) | (a) The read answers where the format keeps the repository an index of its own (`keepsIndex`, Q-REPO-681), else `400 not_applicable` | — |
 | [Q-REPO-689](spec/repositories-and-proxy.md#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores) | The explanation reads a client's path as the path the format stores | Decided by the development agent on 2026-12-19 (package EXPLAIN-PATH) | (a) An optional interface of the format contract, `StoredPather.StoredPath(clientPath)`, which the explanation and the kit's check 3 read; the kit also sends every `GET` example through the virtual handler and holds the package it plans to the one `StoredPath` reads | [ADR-797](#adr-797--the-format-contract-gains-the-stored-path-a-clients-path-addresses) |
+| [Q-REPO-690](spec/repositories-and-proxy.md#q-repo-690--the-kit-holds-every-virtual-format-to-the-package-its-handler-plans) | The kit holds every virtual format to the package its handler plans | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | (a) The check runs for every format with the class virtual, an example being its own stored path where the format has no `StoredPath`; `Fixture.Canonical` goes, so `StoredPath` is the one mapping | — |
 
 </details>
 

@@ -1577,6 +1577,9 @@ flowchart LR
 - **Xet:** the write token's session belongs to the target; the read token and the links read the resolving member's file, a remote
   member's by R-HF-034.
 - A probe through the virtual reaches the resolving remote member (R-REPO-065).
+- The resolution explanation (R-REPO-019) reads a client's path as the document or file it addresses, a file or a listing named by a
+  branch as the branch's model info
+  ([Q-HF-182](#q-hf-182--a-clients-path-reads-as-the-document-the-request-is-decided-on)).
 
 Acceptance criteria: unit: the resolution over a local and a remote member with one model, a claim that pins it to the remote;
 integration (area `huggingfacevirtual`, new, about 2 s): a model of a local and one of a remote member read through the virtual; a commit
@@ -3891,6 +3894,28 @@ Status: **Decided by the development agent on 2026-12-19** — selected from the
 | (c) A dialog for each kind | — | Two buttons for one act |
 
 **Choice:** (a). **Applied in the spec:** R-HF-049.
+
+### Q-HF-182 · A client's path reads as the document the request is decided on
+
+Status: **Decided by the development agent** on 2026-12-19 (package STORED-PATH-2) — it stands until the owner objects. Code: `StoredPath`
+of [stored.go](../../../internal/formats/huggingface/stored.go). Tests: the format's kit, check 3 (`storedPlans`,
+[repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-690); `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`;
+`TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs` (unit); `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers` (integration).
+
+Context: the explanation read `gpt2/resolve/main/config.json` as it was sent, a path no member stores (a file is stored below its
+commit, `models/gpt2/<commit>/config.json`), so both the local member that served it and the remote whose cache held it read as a miss
+(measured in `huggingfacevirtual`). `api/models/gpt2/revision/refs%2Fpr%2F1` lost its escaped `/` and read as no package. The mapping
+existed only in the kit's fixture.
+
+| Client's path (a model's; a dataset's twin alike) | Stored path the explanation reads |
+|---|---|
+| `api/models/{id}`, `…/refs`, `…/revision/{rev}` | the info, the refs, the revision's info, with the revision escaped as it is stored |
+| `{id}/resolve/{commit}/{file}`, `api/models/{id}/tree/{commit}[/{path}]` | the commit's file, the commit's listing |
+| a file or a tree named by a branch or a tag | the revision's info: only it names the commit, and the member is chosen by it (R-HF-035) |
+| `api/whoami-v2`, a page, a Xet read, a write | none: `400 not_applicable` |
+
+**Choice:** the format states the mapping as `formats.StoredPather`, and the fixture's `Canonical` goes. A path named by a branch could
+also be refused, but a branch is what a client names most often. **Applied in the spec:** R-HF-035.
 
 ## What this does not cover
 

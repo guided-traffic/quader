@@ -2698,7 +2698,8 @@ type DownloadPather interface {
 
 // StoredPather is the optional interface of a Format whose clients ask a path that is not the path it stores (NuGet's
 // v3/flatcontainer/{id}/… for {id}/…, an OCI tag's <name>/manifests/<tag> for <name>/_tags/<tag>): StoredPath answers the stored path a
-// route addresses at a client's path, false for one that addresses nothing stored (a service index, a listing, a search, no route). The
+// route addresses at a client's path, escaped as a request path is, false for one that addresses nothing stored (a service index, a
+// listing, a search, no route). The
 // explanation of a virtual repository reads a client's path through it, and the conformance kit classifies every route example through
 // it (check 3); the inverse is DownloadPather (repositories-and-proxy.md R-REPO-019, ADR-797).
 type StoredPather interface {
@@ -4191,9 +4192,11 @@ own tests:
    traversal inputs, and every route example mutated with them, through `Match`; it runs them for a
    format without routes as well.
 3. `Classify` returns a kind for every route example. No `Content` path is `Metadata`. A format whose protocol paths
-   are not its canonical paths maps each example to the canonical path it stands for (`Fixture.Canonical`); an example
-   that addresses none (a service index, a search, a write) has nothing to classify and is held to its kind by checks 7
-   and 9, and a `Download` route's example must address one (Q-ARCH-281).
+   are not its canonical paths maps each example to the canonical path it stands for through its own `StoredPath`
+   (`formats.StoredPather`); an example that addresses none (a service index, a search, a write) has nothing to classify
+   and is held to its kind by checks 7 and 9, and a `Download` route's example must address one (Q-ARCH-281). For every
+   format with the class virtual, the package each `GET` example's virtual handler plans is the package of its stored path
+   ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-690).
 4. `Rewrite` is deterministic and idempotent. No upstream host remains in a download link of a
    rewritten document.
 5. `Merge` is deterministic and follows the per-version source rule of

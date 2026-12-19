@@ -10,16 +10,16 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// storedPlans is check 3's part of a format that states its stored paths (formats.StoredPather) and has the class virtual
-// (repositories-and-proxy.md R-REPO-019, Q-REPO-689): every GET route example the virtual class serves is sent to a virtual repository
-// whose resolver records each path the handler asks it about (Plan, Metadata, Artifact or Check) and answers that nothing holds it; a
-// path Classify places in a package must be in the package of the example's stored path. The explanation of a virtual repository reads
-// a client's path through StoredPath, and a request goes through the handler: the two decide claims and pin rules on the same package. A
-// path of no package that the handler asks first (an index it merges) decides no name and is not compared; an example whose handler
-// asks nothing (it refuses the request before) has nothing to compare. In process, no member, microseconds per example.
+// storedPlans is check 3's part of every format with the class virtual (repositories-and-proxy.md R-REPO-019, Q-REPO-689, Q-REPO-690):
+// every GET route example the virtual class serves is sent to a virtual repository whose resolver records each path the handler asks it
+// about (Plan, Metadata, Artifact or Check) and answers that nothing holds it; a path Classify places in a package must be in the package
+// of the example's stored path, the format's StoredPath of it (formats.StoredPather) or, for a format without one, the example itself.
+// The explanation of a virtual repository reads a client's path the same way, and a request goes through the handler: the two decide
+// claims and pin rules on the same package. A new format with the class virtual is held to it without being named. A path of no package
+// that the handler asks first (an index it merges) decides no name and is not compared; an example whose handler asks nothing (it refuses
+// the request before) has nothing to compare. In process, no member, microseconds per example.
 func (r *run) storedPlans() {
-	sp := formats.CapabilitiesOf(r.f).StoredPather
-	if sp == nil || !r.supports(formats.Virtual) {
+	if !r.supports(formats.Virtual) {
 		return
 	}
 	for _, rt := range r.f.Routes() {
@@ -27,7 +27,10 @@ func (r *run) storedPlans() {
 			continue
 		}
 		for _, ex := range rt.Examples {
-			stored, ok := sp.StoredPath(ex)
+			stored, ok, mapped := r.storedPath(ex)
+			if !mapped {
+				stored, ok = ex, true
+			}
 			if !ok {
 				continue
 			}
