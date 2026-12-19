@@ -12,6 +12,7 @@ import { FormatName, perFormat } from '../../shared/per-format';
 import { formatTime } from '../../shared/time-format';
 import { formatSize } from '../packages/format-size';
 import { commitName } from '../../views/packages/commit-name';
+import { isCommitTag } from '../../shared/commit-tag';
 
 /*
  * The words and the form of the cleanup rules (storage.md R-STOR-037 to R-STOR-042): which conditions a format offers, a rule as
@@ -440,15 +441,12 @@ export function keptReasonText(r: CleanupKeptReason, unit: CleanupUnit): string 
   }
 }
 
-/** A Hugging Face version: a commit's hash, which names nothing on a screen (R-UI-283). */
-const COMMIT = /^[0-9a-f]{40}$/;
-
 /**
- * The name of a run's unit as a person knows it (R-UI-283): its version, and a Hugging Face commit by the refs that keep it, else by when
- * it was stored; the hash stays in the report.
+ * The name of a run's unit as a person knows it (R-UI-283): its version, and a commit's hash (a Hugging Face commit, an image's commit
+ * tag, formats/oci.md Q-OCI-356) by the refs that keep it, else by when it was stored; the hash stays in the report.
  */
 export function itemVersion(i: { readonly version: string; readonly createdAt: string | null; readonly reasons?: readonly CleanupKeptReason[] }): string {
-  if (!COMMIT.test(i.version)) return i.version;
+  if (!isCommitTag(i.version)) return i.version;
   const refs = (i.reasons ?? []).filter((r) => r.kind === 'ref').map((r) => ({ kind: 'branch' as const, name: r.detail }));
   return commitName(refs, null, i.createdAt);
 }

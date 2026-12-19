@@ -168,3 +168,39 @@ func TestR_OCI_038_DockerHubsPagesFlagTheirTagsAndTheTagsListAddsTheRest(t *test
 			wholeTagPages+1)
 	}
 }
+
+// TestR_OCI_038_ATagThatIsAHashIsACommitTagListedAfterTheNamedTags: an image's tag that is wholly 7 to 64 lowercase hex digits with a
+// digit and a letter (a git commit, short or whole; a SHA-256) is a version flagged commit, listed after every other tag and counted in
+// CommitTags, also on a filtered page; a hash inside a name, a number and a word are not (Q-OCI-356). ghcr.io's first page of
+// sigstore/cosign/cosign cut to eleven tags, 1 KB, and a table of tags; milliseconds.
+func TestR_OCI_038_ATagThatIsAHashIsACommitTagListedAfterTheNamedTags(t *testing.T) {
+	ctx := context.Background()
+	for tag, want := range map[string]bool{
+		"076e1794aa2de8bde4445d532c7910cebb94ab6a": true, "076e179": true, strings.Repeat("ab12", 16): true,
+		"076e17": false, strings.Repeat("ab12", 16) + "a": false, "076E1794AA2DE8BD": false, "20261219": false, "deadbeef": false,
+		"v1.6.0": false, "sha-4f2a9c1": false, "main-1a2b3c4": false, "latest": false,
+	} {
+		if got := commitTag(tag); got != want {
+			t.Errorf("commitTag(%q) = %v, want %v", tag, got, want)
+		}
+	}
+	answers, _ := cosignPages(t)
+	u := &budgetedUpstream{canned: canned{base: "https://ghcr.io/", answers: answers}, budget: 100}
+	all, err := remoteAdapter{}.Package(ctx, u, "sigstore/cosign/cosign", discover.VersionsRequest{Limit: 100})
+	if err != nil || all.Total != 8 || all.CommitTags != 7 || all.Versions[0].Version != "v1.6.0" || slices.Contains(all.Versions[0].Flags, flagCommit) {
+		t.Fatalf("the image: %+v %v, want v1.6.0 first and 7 commit tags of 8 versions", all, err)
+	}
+	for _, v := range all.Versions[1:] {
+		if !slices.Contains(v.Flags, flagCommit) {
+			t.Errorf("%s: flags %v, want commit", v.Version, v.Flags)
+		}
+	}
+	filtered, err := remoteAdapter{}.Package(ctx, u, "sigstore/cosign/cosign", discover.VersionsRequest{Limit: 100, Filter: "C2"})
+	if err != nil || filtered.Total != 2 || filtered.CommitTags != 2 {
+		t.Fatalf("filtered by C2: %+v %v, want the 2 commit tags that hold it, whatever the case", filtered, err)
+	}
+	named := slices.SortedFunc(slices.Values([]discover.VersionFacts{{Version: "5a337316c145c553847662d19cbb92f94d336a6b"}, {Version: "main"}, {Version: "v1.6.0"}}), newestTagFirst)
+	if named[0].Version != "v1.6.0" || named[1].Version != "main" {
+		t.Fatalf("the order: %v, want v1.6.0, main, then the commit tag", named)
+	}
+}

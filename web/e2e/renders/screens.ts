@@ -34,6 +34,7 @@ import {
   npmTarball,
   nugetPackage,
   ociPackage,
+  commitTagImages,
   otherProject,
   projectServiceAccount,
   probedCache,
@@ -521,6 +522,22 @@ function imageOpened(name: string, closed: boolean): (page: Page) => AsyncGenera
     await page.locator('main tbody tr', { has: page.locator('.name-cell a', { hasText: new RegExp(`^${name}$`) }) }).locator('.name-cell button[aria-controls^="versions-"][aria-expanded="false"]').click();
     await expect(page.locator('main .collapse-region.open quader-repository-item-versions quader-image-tags').first()).toBeVisible();
     yield 'opened';
+  };
+}
+
+/**
+ * A page whose image has commit tags (formats/oci.md Q-OCI-356): as it opens, then with the first card of commit tags open, each whole with
+ * its copy action (R-UI-283).
+ */
+function commitTagsOpened(where: string): (page: Page) => AsyncGenerator<string> {
+  return async function* (page: Page): AsyncGenerator<string> {
+    const button = page.locator(`${where} quader-hash-details button`).first();
+    await expect(button).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    yield '';
+    await button.click();
+    await expect(page.locator('.hash-facts').first()).toBeVisible();
+    yield 'commit-tags';
   };
 }
 
@@ -5593,6 +5610,9 @@ export const screens: readonly Screen[] = [
   // The Pull panel opens at its final size: held with its bars, then answered (R-UI-217's exception, the owner, 2026-12-02).
   { id: 'repository-oci-pull', path: `${P}/repositories/images`, kinds: ['plain'], walk: pullPanelWalk, de: true },
   { id: 'repository-oci-signed', path: `${P}/repositories/images`, kinds: ['plain'], walk: imageOpened('portal/web', false), de: true },
+  // Images tagged by their commits (formats/oci.md Q-OCI-356): signing/cosign opened, its versions leading and its commit tags behind the
+  // button of each row, a build of commit tags alone named Commit tag; signing/nightly's latest a commit tag, named Commit tag (R-UI-283).
+  { id: 'repository-oci-commit-tags', path: `${O}/repositories/${commitTagImages.repo}`, kinds: ['plain'], walk: imageOpened(commitTagImages.named, true), de: true },
   // A Hugging Face model opened in its row (formats/huggingface.md Q-HF-55, models.ts): its commits newest first by their date, never by
   // their hash, the commit no branch names any more and the one fetched by its hash below main's.
   { id: 'repository-huggingface', path: `${O}/repositories/${hfModel.key}`, kinds: ['plain'], walk: rowOpened, de: true },
@@ -5780,6 +5800,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-oci-arrivals', path: pkg(P, ociPackage), kinds: ['plain'], walk: imageArrivals, de: true },
   // An image's page of twelve images: every tag in its row, the header's count of tags, the filter by any tag (Q-UI-1130).
   { id: 'package-oci-many', path: pkg(P, { format: 'oci', name: 'portal/worker' }), kinds: ['plain'], walk: imageTagsFiltered, de: true },
+  // An image of a pipeline that tags each build with its commit (Q-OCI-356): the rows by their versions, the commit tags behind the button.
+  { id: 'package-oci-commit-tags', path: pkg(O, { format: 'oci', name: commitTagImages.named }), kinds: ['plain'], walk: commitTagsOpened('main .size-line'), de: true, tables: versionList },
   { id: 'package-nuget', path: pkg(O, nugetPackage), kinds: all, walk: versionHead, de: true },
   // The panel Badge of a public package (R-API-087): its three pictures and their snippets, naming the profile's Bastion.
   { id: 'package-nuget-badge', path: pkg(O, nugetPackage), kinds: ['plain'], walk: badgeHead, de: true },
@@ -6055,6 +6077,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-ansible-thirty', path: pkg(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], walk: manyVersionsHead(), de: true },
   // The head of a version's page per format: the verb's button and its panel (Q-UI-1241).
   { id: 'package-version-oci-head', path: ver(P, ociPackage, '1.4.0'), kinds: ['plain'], walk: versionHead, de: true },
+  // A tag's page opened by a commit tag (Q-OCI-356): named Commit tag and its time, the hash behind the button after the other tags.
+  { id: 'package-version-oci-commit-tag', path: ver(O, { format: 'oci', name: commitTagImages.named }, commitTagImages.commits[4]), kinds: ['plain'], walk: commitTagsOpened('main quader-page-header'), de: true },
   // The details of a grade (R-UI-091, R-VULN-051, R-VULN-052): an image's tags, one under today's database and one under an older one, an
   // image's version page and a package's, each opened by a tap or the keyboard; the answers are made in the browser (grade-details.ts).
   { id: 'grade-details-versions', path: pkg(P, ociPackage), kinds: ['plain'], walk: gradeDetailsVersions, de: true },

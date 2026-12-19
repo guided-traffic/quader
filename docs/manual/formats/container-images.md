@@ -26,7 +26,7 @@ read -rs QUADER_TOKEN && export QUADER_TOKEN
 printf '%s' "${QUADER_TOKEN}" | docker login quader.example.com/web/docker --username quader --password-stdin   # example
 ```
 
-The client exchanges it at `/v2/_token` for a registry token (prefix `qdr_rgt_`) that lives [`oci.token_lifetime`](../reference/configuration.md#oci) and never holds more than your token; revoking your token ends it. Docker keeps one credential per host, so one login covers every repository there; Podman reads Docker's file as a fallback. A **Public** repository pulls without a login. With a certificate of your own authority, put its CA into `/etc/docker/certs.d/<host>/ca.crt` (Podman: `/etc/containers/certs.d/<host>/ca.crt`).
+The client exchanges it at `/v2/_token` for a registry token (prefix `qdr_rgt_`) that lives [`oci.token_lifetime`](../reference/configuration.md#oci) and never holds more than your token; revoking your token ends it. Docker keeps one credential per host, so one login covers every repository there; Podman falls back to Docker's file. A **Public** repository pulls without a login. With a certificate of your own authority, put its CA into `/etc/docker/certs.d/<host>/ca.crt` (Podman: `/etc/containers/certs.d/<host>/ca.crt`).
 
 | Operation | Permission |
 |---|---|
@@ -58,7 +58,7 @@ Signing tools push their signatures, attestations and SBOMs as referrers or cosi
 | Remote | The upstream's images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
 | Virtual | A tag from the first local member that has it, then from the remote members in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. A push goes to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`) |
 
-A remote lists a tag once pulled; a `HEAD` is no pull. Of a multi-platform image the size counts the platforms fetched, marked **≥**. The tab **Upstream** lists no `sha256-…` attachment tag; on Docker Hub (its 500 newest tags) and Quay the tag it belongs to shows **Signature**, **Attestation**, **SBOM** or **Attachment**. Thousands of tags load in place.
+A remote lists a tag once pulled; a `HEAD` is no pull. Of a multi-platform image the size counts the platforms fetched, marked **≥**. The tab **Upstream** lists no `sha256-…` attachment tag; on Docker Hub (its 500 newest tags) and Quay the tag it belongs to shows **Signature**, **Attestation**, **SBOM** or **Attachment**. Thousands of tags load in place. A tag of 7 to 64 hex digits is a commit tag, listed under **Commit tags**; an image only it names reads **Commit tag** and its date.
 
 ## Kubernetes
 
@@ -69,7 +69,7 @@ printf '{"auths":{"%s":{"username":"quader","password":"%s"}}}' quader.example.c
   kubectl create secret generic quader-registry --type=kubernetes.io/dockerconfigjson --from-file=.dockerconfigjson=/dev/stdin   # example
 ```
 
-Name it under `imagePullSecrets`; the kubelet sends it only for images below the prefix. Create it again after the token is rotated.
+Name it under `imagePullSecrets`; the kubelet sends it only for images below the prefix. Create it again after rotating the token.
 
 ## Delete
 
@@ -81,7 +81,7 @@ The Docker CLI cannot delete; `skopeo delete`, `crane delete` or `curl -X DELETE
 | `DELETE …/manifests/sha256:<hex>` | the manifest, its tags, referrers and signature tags, and an index's platform manifests nothing else names |
 | `DELETE …/blobs/sha256:<hex>` | a layer no manifest references |
 
-A manifest an index lists, or a layer still referenced, answers `409 DENIED`. A layer nothing references is swept after [`oci.unreferenced_blob_grace`](../reference/configuration.md#oci). An image that lost its last tag stays pullable by digest for 90 days after it lost the tag or after its last pull by digest, whichever is later, and is then removed with what only it uses. The 90 days are an administrator's setting ([`oci.untagged_manifest_retention`](../reference/configuration.md#oci)), which a repository overrides with **Keep untagged images (days)**. Before the first sweep of many old untagged images, read the result of the task `oci-sweep` with `{"dryRun": true}`.
+A manifest an index lists, or a layer still referenced, answers `409 DENIED`. A layer nothing references is swept after [`oci.unreferenced_blob_grace`](../reference/configuration.md#oci). An image that lost its last tag stays pullable by digest for 90 days after the later of that loss and its last pull by digest, then goes with what only it uses. [`oci.untagged_manifest_retention`](../reference/configuration.md#oci) sets the days; a repository's **Keep untagged images (days)** overrides it. Before the first sweep of many old untagged images, read the result of the task `oci-sweep` with `{"dryRun": true}`.
 
 ## Settings
 
@@ -89,7 +89,7 @@ A manifest an index lists, or a layer still referenced, answers `409 DENIED`. A 
 
 Choose a key that reads well in an image reference (`docker-local`, `docker-hub`). Registry clients sign in with HTTP Basic, so [`auth.clients.basic.enabled`](../reference/configuration.md#auth) stays on. A local or virtual OCI repository has no settings of its format. A remote offers **Docker Hub** (the default), **Quay**, **GitHub (ghcr.io)** and **GitLab**, with a metadata period and a remembered "not found" of 300 seconds each and a **Largest file in bytes** of `161061273600` (150 GiB), room for a model's layer.
 
-- **Docker Hub** gets `auth.docker.io` as a further host that receives the credential. It limits pulls per address, and every client behind Quader shares one: give the remote a Docker Hub account and access token whenever more than a few pulls an hour go through it, always for a mirror. A stale tag is checked with a `HEAD`, which costs no pull.
+- **Docker Hub** gets `auth.docker.io` as a further host that receives the credential. It limits pulls per address, which every client behind Quader shares: give the remote an account and access token beyond a few pulls an hour, always for a mirror. A stale tag is checked with a `HEAD`, which costs no pull.
 - **Another registry** whose token service lives on another host: **Test connection** names that host and offers **Allow**; without it pulls fail with `foreign_host_denied`.
 - **Platforms** (default `linux/amd64`, `linux/arm64`, empty is every platform): what the remote downloads ahead of a multi-platform tag a client asked about, and what a mirror copies. Each platform manifest is a pull at Docker Hub; untick **Start the download when a version is asked for** when the allowance is tight.
 - **Tags to mirror** (`latest`) and **Tags never mirrored**, read in the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)). Docker Hub and ghcr.io offer no catalog, so a mirror reads the exact names of **Mirror only these packages**. A mirror of Docker Hub needs patterns that start with a literal part, or a storage limit.
@@ -120,7 +120,7 @@ The facts are read from the model's config: a person whose access excludes the b
 | KitOps (`kit`) | `kit login <host> --password-stdin` | `kit pull …` and `kit unpack … -d ./model`; `kit pack . -t …` then `kit push …` | ModelKits |
 | ORAS | `oras login <host> --password-stdin` | `oras pull …`; `oras push … ./model.gguf` | any other artifact: ORAS files, signatures, SBOMs, attestations |
 
-Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. Every Model Runner speaks plain HTTP to a registry named `localhost` or `*.local`: name Quader by another host name it is served under. Its mirror of Docker Hub's `ai/` models is a host bound to a Docker Hub remote ([below](#a-docker-engine-mirror-on-a-bound-host)): `export MODEL_RUNNER_REGISTRY_MIRRORS=https://mirror.example.com`.
+Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. Every Model Runner speaks plain HTTP to a registry named `localhost` or `*.local`: serve Quader under another host name. Its mirror of Docker Hub's `ai/` models is a host bound to a Docker Hub remote ([below](#a-docker-engine-mirror-on-a-bound-host)): `export MODEL_RUNNER_REGISTRY_MIRRORS=https://mirror.example.com`.
 
 ## Build caches, WebAssembly
 

@@ -1878,6 +1878,8 @@ search field, a code the screen says in its language ([Q-CUR-166](../remote-cura
   where Docker Hub's or Quay's API tells the digests, the version whose digest (on Docker Hub also a platform's) it names shows **Signature**,
   **Attestation**, **SBOM** or **Attachment**; on an image with more tags than Docker Hub's five pages, the tags of those pages
   ([Q-OCI-354](#q-oci-354--the-attachments-docker-hubs-pages-tell-flag-their-tags-the-rest-come-from-the-tags-list-without-flags)).
+  A tag that is a hash (a git commit, short or whole) is a version flagged `commit`, listed after every other tag and counted in
+  `commitTags`; the tab shows it under **Commit tags** ([Q-OCI-356](#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name)).
 - **The version is the tag** (Q-CUR-10); its canon is the tag as given. A manifest by digest is delivered when the image is delivered with
   no version rule of it and no range of versions of its allow ([remote-curation.md](../remote-curation.md) R-CUR-026, Q-CUR-230), or when a delivered tag's stored
   document names the digest, directly or through a stored index (`oci_references`); otherwise it answers the refusal with the reason an
@@ -6529,6 +6531,38 @@ the whole tags list anew. One request each, with the anonymous token, on 2026-12
 included; every other upstream for 1,000. **Applied:** R-OCI-038 and "Mirror discovery". Tested by
 `TestR_OCI_038_AnImagesTagsAreReadOnceAndPagedFromWhatWasRead` and `TestR_CUR_008_AReadTheBudgetStopsAnswersWhatItReadAndReadsOn` (unit,
 milliseconds, ghcr.io's recorded first page cut to eleven tags, 1 KB).
+
+### Q-OCI-356 · A tag that is a hash is a commit tag, a detail, never a name
+
+Status: **Decided by the development agent on 2026-12-19** (package HASH-TAGS) — selected from the options below; it stands until the
+owner objects. **Built:** `commitTag` of [commit_tag.go](../../../internal/formats/oci/commit_tag.go) with the flag `commit`, the order of
+`newestTagFirst` and `CommitTags` of `discover.PackageInfo` (an addition to the format contract; `ContractVersion` stays);
+[commit-tag.ts](../../../web/src/app/shared/commit-tag.ts) for the screens ([api-and-ui.md](../api-and-ui.md) Q-UI-2395).
+
+Context: a pipeline that tags each build with its git commit gives tags no person reads as a version (R-UI-283). ghcr.io's
+`sigstore/cosign/cosign` carries 315 such tags among its first 1,000 (measured on 2026-12-19), and the tab Upstream listed them as
+version names beside `v3.1.7`; a client pushes or pulls the same tags into a local repository or a remote's cache.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A tag wholly of 7 to 64 lowercase hex digits with at least one digit and one letter (chosen)** | Matches a git commit, short or whole, and a SHA-256, the shapes a pipeline writes; a hash inside a name (`v1.2-abc1234`, `sha-4f2a9c1`), a number (`20261219`) and a word (`deadbeef`) stay names; the same shapes the render check `hash-primary` finds | A 7-digit short hash of digits alone (one in 27) stays a name, and reads as a number |
+| (b) Only 40 or 64 hex digits | No short hash mistaken for a name | `docker/metadata-action`'s `type=sha` short tags (7 digits) stay version names |
+| (c) Any word with a run of 7 hex digits | Also catches `sha-4f2a9c1` | A name a person chose (`main-1a2b3c4`) would vanish behind a button |
+
+```mermaid
+flowchart LR
+  T["an image's tag"] --> D{"sha256-&lt;64 hex&gt;…?"}
+  D -- yes --> A["an attachment (Q-OCI-353)"]
+  D -- no --> H{"7–64 lowercase hex,<br/>a digit and a letter?"}
+  H -- no --> N["a name: the version as written"]
+  H -- yes --> C["a commit tag: flagged commit,<br/>listed last, a detail"]
+```
+
+**Choice:** (a). The catalogue keeps a commit tag as a version a client may pull, flags it `commit`, lists it after every other tag in
+the order of Q-CUR-180 and counts it in `commitTags` of the filtered list; the screens show it as a detail (Q-UI-2395). A pull command,
+an address and an API answer keep the tag (R-UI-283). **Applied:** R-OCI-038, `UpstreamPackage.commitTags` and the flag of
+`UpstreamVersion` in [openapi.yaml](../../../api/openapi.yaml). Tested by `TestR_OCI_038_ATagThatIsAHashIsACommitTagListedAfterTheNamedTags`
+(unit, milliseconds, the cut ghcr.io page of 1 KB) and `commit-tag.spec.ts` (the same table of tags).
 
 ## What this does not cover
 

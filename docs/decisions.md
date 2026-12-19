@@ -19469,10 +19469,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-183 questions on [spec/formats/oci.md](spec/formats/oci.md).
+184 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 183 questions</summary>
+<summary>Q-OCI: 184 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19659,6 +19659,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-353](spec/formats/oci.md#q-oci-353--a-tag-named-by-a-digest-is-no-version-of-the-upstream-catalogue-and-shows-as-a-flag-of-the-version-it-belongs-to) | A tag named by a digest is no version of the upstream catalogue and shows as a flag of the version it belongs to | Decided by the development agent on 2026-12-19 | (a). | — |
 | [Q-OCI-354](spec/formats/oci.md#q-oci-354--the-attachments-docker-hubs-pages-tell-flag-their-tags-the-rest-come-from-the-tags-list-without-flags) | The attachments Docker Hub's pages tell flag their tags; the rest come from the tags list without flags | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-OCI-355](spec/formats/oci.md#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica) | An image's tags are read whole in the largest pages the upstream gives and kept per replica | Decided by the development agent on 2026-12-19 | (a), (b) and (c) where a read stops. | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
+| [Q-OCI-356](spec/formats/oci.md#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name) | A tag that is a hash is a commit tag, a detail, never a name | Decided by the development agent on 2026-12-19 | (a). | — |
 
 </details>
 
@@ -21220,10 +21221,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1167 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1168 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1167 questions</summary>
+<summary>Q-UI: 1168 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22394,6 +22395,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2391](spec/api-and-ui.md#q-ui-2391--a-first-lookup-loads-the-index-it-reads-in-place-and-answers-when-it-is-in) | A first lookup loads the index it reads in place and answers when it is in | Decided by the development agent on 2026-12-19 | (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389; a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-UI-2392](spec/api-and-ui.md#q-ui-2392--a-list-read-in-part-says-what-is-read-so-far-and-is-read-on-in-place) | A list read in part says what is read so far and is read on in place | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-UI-2394](spec/api-and-ui.md#q-ui-2394--the-roots-and-directories-of-an-rpm-or-apk-remote-are-its-levels-each-with-whether-its-index-is-read) | The roots and directories of an RPM or apk remote are its levels, each with whether its index is read | Decided by the development agent on 2026-12-19 | (a) The tab's levels as Debian's: the kind **Root** or **Directory**, the levels the remote names in their order and those it holds, each unread one marked **not read yet** with **Read the index** beside it for whoever may populate; a level opened lists its packages; RPM's `.` reads "The top of the tree" | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
+| [Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag) | An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag" | Decided by the development agent on 2026-12-19 | (a). | — |
 
 </details>
 

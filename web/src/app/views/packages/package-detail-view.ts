@@ -56,7 +56,8 @@ import { versionCommandReads } from './version-command';
 import { MODEL_DOWNLOADING, PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
 import { HeldSize, MODEL_FORMAT, committedColumn } from './model-commit';
 import { commitParts, latestName } from './commit-name';
-import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
+import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
+import { imageHashes, imageTitle } from '../../shared/commit-tag';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
 
 /**
@@ -186,7 +187,8 @@ export class PackageDetailView {
   }
   protected readonly commitParts = commitParts;
   protected readonly checksumsOf = checksumsOf;
-  protected readonly digestFact = digestFact;
+  protected readonly imageHashes = imageHashes;
+  protected readonly imageTitle = imageTitle;
   /**
    * The header's Latest, named as a reader knows it (R-UI-283): the package's latest version, a model's commit by its branches and tags
    * as the lists name it (latestName).
@@ -399,6 +401,8 @@ export class PackageDetailView {
   );
 
   protected readonly neverTitle = $localize`:@@pkg.ver.never-title:No client has downloaded this version through Quader yet.`;
+  /** The page of a tag, for the image's leading tag (quader-image-tags). */
+  protected readonly versionLinkOf = (version: string): string[] => this.versionLink(version);
   protected versionLink(version: string): string[] {
     return versionCommands(this.project(), this.format(), this.name(), version);
   }

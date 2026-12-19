@@ -1,5 +1,6 @@
 import { PackageSummary, PackageVersionRef, PackageVersionSummary } from '../../api/packages-api';
 import { PageFetcher, collectAll } from '../../api/pagination';
+import { commitTagName, isCommitTag } from '../../shared/commit-tag';
 import { formatTime } from '../../shared/time-format';
 
 /*
@@ -111,10 +112,12 @@ export function refsOf(metadata: Readonly<Record<string, unknown>> | null | unde
 
 /**
  * A package's latest version as the lists name it (the cell Latest, the model's page): a model's commit by commitName from the package's
- * `latestRefs` and `latestCommittedAt`, its stored date the row's `updatedAt`; every other format's version as it is written.
+ * `latestRefs` and `latestCommittedAt`, its stored date the row's `updatedAt`; an image's tag that is a hash as "Commit tag", whose time
+ * stands under it (formats/oci.md Q-OCI-356); every other version as it is written.
  */
-export function latestName(p: Pick<PackageSummary, 'latestVersion' | 'latestRefs' | 'latestCommittedAt' | 'updatedAt'>): string {
-  return p.latestRefs === undefined ? p.latestVersion : commitName(p.latestRefs, p.latestCommittedAt, p.updatedAt);
+export function latestName(p: Pick<PackageSummary, 'format' | 'latestVersion' | 'latestRefs' | 'latestCommittedAt' | 'updatedAt'>): string {
+  if (p.latestRefs !== undefined) return commitName(p.latestRefs, p.latestCommittedAt, p.updatedAt);
+  return p.format === 'oci' && isCommitTag(p.latestVersion) ? commitTagName() : p.latestVersion;
 }
 
 /** The summary of a local commit from a version's metadata (`summary`, R-HF-037); null where there is none. */

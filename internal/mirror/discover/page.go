@@ -42,21 +42,7 @@ func PageVersions(all []VersionFacts, rq VersionsRequest) (page []VersionFacts, 
 // PageTaggedVersions is [PageVersions] for a package with tags (tag to version, npm's dist-tags): the filter also keeps a version that a
 // tag whose name holds it points at, so typing a tag's name finds its version on any page (Q-CUR-182).
 func PageTaggedVersions(all []VersionFacts, tags map[string]string, rq VersionsRequest) (page []VersionFacts, total int, next Cursor, done bool) {
-	kept := all
-	if f := strings.ToLower(strings.TrimSpace(rq.Filter)); f != "" {
-		named := map[string]bool{}
-		for tag, version := range tags {
-			if strings.Contains(strings.ToLower(tag), f) {
-				named[version] = true
-			}
-		}
-		kept = make([]VersionFacts, 0, len(all))
-		for _, v := range all {
-			if strings.Contains(strings.ToLower(v.Version), f) || named[v.Version] {
-				kept = append(kept, v)
-			}
-		}
-	}
+	kept := FilterVersions(all, tags, rq.Filter)
 	limit := rq.Limit
 	if limit <= 0 {
 		limit = MaxVersionsOnPage
@@ -68,6 +54,28 @@ func PageTaggedVersions(all []VersionFacts, tags map[string]string, rq VersionsR
 		return page, len(kept), OffsetCursor(to), false
 	}
 	return page, len(kept), nil, true
+}
+
+// FilterVersions keeps the versions whose text holds filter, case-insensitive, and those a tag whose name holds it points at (tag to
+// version, npm's dist-tags, Q-CUR-182); all of them for "". The versions keep their order; all itself is never changed.
+func FilterVersions(all []VersionFacts, tags map[string]string, filter string) []VersionFacts {
+	f := strings.ToLower(strings.TrimSpace(filter))
+	if f == "" {
+		return all
+	}
+	named := map[string]bool{}
+	for tag, version := range tags {
+		if strings.Contains(strings.ToLower(tag), f) {
+			named[version] = true
+		}
+	}
+	kept := make([]VersionFacts, 0, len(all))
+	for _, v := range all {
+		if strings.Contains(strings.ToLower(v.Version), f) || named[v.Version] {
+			kept = append(kept, v)
+		}
+	}
+	return kept
 }
 
 // PageHits is one page of hits the caller holds whole, in their order: from the cursor's offset, at most limit (deflt when it is 0).

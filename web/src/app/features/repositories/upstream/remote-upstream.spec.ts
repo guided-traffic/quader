@@ -1439,6 +1439,53 @@ describe('A list read in part is read on (R-CUR-008)', () => {
   });
 });
 
+describe("An image's tags that are a hash are a detail of the list (R-UI-283, R-OCI-038)", () => {
+  const c1 = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
+  const c2 = '5a337316c145c553847662d19cbb92f94d336a6b';
+  const commit = (version: string) => upstreamVersion({ version, flags: ['commit'], published: null });
+  const tableRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('quader-upstream-package > quader-data-table tbody tr th .version')].map(text);
+  const commitsBox = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-testid="upstream-commit-tags"]');
+
+  it('R-UI-283 the table names the versions; the commit tags stand under Commit tags, read once opened, each "Commit tag" with its hash behind its button', async () => {
+    const { root, fixture, catalogue } = await open({
+      url: '/projects/web/repositories/npmjs/upstream?name=sigstore%2Fcosign%2Fcosign',
+      fake: (c) => {
+        c.packages['sigstore/cosign/cosign'] = upstreamPackage({
+          name: 'sigstore/cosign/cosign', tags: {}, versions: [upstreamVersion({ version: 'v3.1.7' }), upstreamVersion({ version: 'v3.1.6' })],
+          total: 4, commitTags: 2, nextCursor: 'MTAw', done: false,
+        });
+      },
+    });
+    expect(tableRows(root)).toEqual(['v3.1.7', 'v3.1.6']);
+    const box = commitsBox(root)!;
+    expect(text(box.querySelector('button[aria-expanded]')!)).toContain('Commit tags 2');
+    expect(root.textContent).not.toContain(c1.slice(0, 12));
+    // Opened, the disclosure reads the next pages until its commit tags have arrived: they are the list's last.
+    catalogue.packages['sigstore/cosign/cosign'] = upstreamPackage({
+      name: 'sigstore/cosign/cosign', tags: {}, versions: [commit(c1), commit(c2)], total: 4, commitTags: 2, nextCursor: null, done: true,
+    });
+    box.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    await waitUntil(fixture, () => box.querySelectorAll('tbody tr').length === 2, 'the commit tags');
+    const names = [...box.querySelectorAll<HTMLElement>('tbody tr th .version')].map(text);
+    expect(names).toEqual(['Commit tag', 'Commit tag']);
+    expect(box.querySelector('tbody tr th quader-hash-details button')?.getAttribute('aria-label')).toBe('Commit tags of sigstore/cosign/cosign');
+    expect(tableRows(root)).toEqual(['v3.1.7', 'v3.1.6']);
+    expect([...root.querySelectorAll('tbody tr th')].some((th) => (th.textContent ?? '').includes(c1))).toBe(false);
+  });
+
+  it('R-UI-283 an image tagged only by hashes lists its commit tags in the table, each "Commit tag", with no disclosure', async () => {
+    const { root } = await open({
+      url: '/projects/web/repositories/npmjs/upstream?name=acme%2Fnightly',
+      fake: (c) => {
+        c.packages['acme/nightly'] = upstreamPackage({ name: 'acme/nightly', tags: {}, versions: [commit(c1), commit(c2)], total: 2, commitTags: 2 });
+      },
+    });
+    expect(tableRows(root)).toEqual(['Commit tag', 'Commit tag']);
+    expect(commitsBox(root)).toBeNull();
+  });
+});
+
 describe('Read the index of a Debian remote (R-DEB-036)', () => {
   const debCaps = (c: FakeUpstreamCatalogueApi) => {
     c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });

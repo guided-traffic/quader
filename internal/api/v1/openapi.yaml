@@ -32137,6 +32137,7 @@ paths:
                 nextCursor: null
                 done: true
                 partial: false
+                commitTags: 0
                 about:
                   version: 1.3.0
                   license: WTFPL
@@ -57711,7 +57712,7 @@ components:
             deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to
             download); an image's attachments the upstream holds beside the tag, by the tag named by its digest: signature (cosign's
             `.sig`), attestation (`.att`), sbom (`.sbom`), attachment (the referrers tag or another suffix such as `.metadata`), where the
-            upstream tells each tag's digest (formats/oci.md Q-OCI-353).
+            upstream tells each tag's digest (formats/oci.md Q-OCI-353); commit, an image's tag that is a hash (Q-OCI-356).
         platforms:
           type: array
           description: |
@@ -57741,7 +57742,7 @@ components:
       type: object
       additionalProperties: false
       description: A package looked up by its exact name and one page of its versions (R-CUR-007, R-CUR-009).
-      required: [name, displayName, description, tags, delivery, stored, request, versions, total, nextCursor, done, partial, note, askedVersion]
+      required: [name, displayName, description, tags, delivery, stored, request, versions, total, nextCursor, done, partial, commitTags, note, askedVersion]
       properties:
         name:
           type: string
@@ -57815,6 +57816,13 @@ components:
             with more tags than the catalogue's budget, the upstream's rate limit or the call's time let one call read. The part is kept
             and the next call reads on from where the read stopped, so the screen asks again until it is `false`. A page of the part is
             never cached.
+        commitTags:
+          type: integer
+          minimum: 0
+          description: |
+            How many of the versions the filter keeps are an image's tags that are a hash, a git commit's or a SHA-256 (formats/oci.md
+            Q-OCI-356): each is flagged `commit` and listed after every other version, so a page holds them only once the other versions
+            are listed. The screen shows them as a detail of the list (R-UI-283). 0 for a format without them.
         about:
           $ref: "#/components/schemas/UpstreamAbout"
         readme:

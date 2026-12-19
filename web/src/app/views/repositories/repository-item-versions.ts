@@ -24,7 +24,8 @@ import { versionCommands, versionsCommands } from '../../features/packages/packa
 import { ImageTags } from '../packages/image-tags';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { arrivalColumn, arrivalWord, ContentShape } from './content-shape';
-import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
+import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
+import { imageHashes, imageTitle } from '../../shared/commit-tag';
 import { HeldSize, MODEL_FORMAT, committedColumn } from '../packages/model-commit';
 import { commitParts, newestCommitsFirst } from '../packages/commit-name';
 
@@ -74,7 +75,7 @@ export const OPENED_OTHER_TAGS = 4;
               <!-- An image: its leading tag, its other tags and its signatures' badge (Q-UI-1130). -->
               <quader-image-tags
                 [tag]="v.version"
-                [link]="versionLink(v.version)"
+                [linkOf]="versionLinkOf"
                 [prerelease]="v.prerelease"
                 [name]="pkg().name"
                 [aliases]="v.aliases ?? []"
@@ -103,8 +104,8 @@ export const OPENED_OTHER_TAGS = 4;
                   [bytes]="v.sizeBytes ?? null"
                   [partial]="v.sizePartial"
                 />}@if (shape().digest && v.digest; as d) {&ngsp;<quader-hash-details
-                  [hashes]="[digest(d)]"
-                  [label]="checksumsOf(v.version)"
+                  [hashes]="imageHashes(v, d)"
+                  [label]="checksumsOf(imageTitle(v))"
                 />}</span
             >
           </th>
@@ -244,7 +245,8 @@ export class RepositoryItemVersions {
 
   protected readonly caption = computed(() => `${this.shape().versionsLabel}: ${this.pkg().name}`);
   protected readonly checksumsOf = checksumsOf;
-  protected readonly digest = digestFact;
+  protected readonly imageHashes = imageHashes;
+  protected readonly imageTitle = imageTitle;
   protected readonly commitParts = commitParts;
   /** The item is a Hugging Face model: its commits are named by their branches and tags (R-UI-283, formats/huggingface.md R-HF-014). */
   protected readonly model = computed(() => this.pkg().format === MODEL_FORMAT);
@@ -267,6 +269,8 @@ export class RepositoryItemVersions {
   protected packageLink(): string[] {
     return versionsCommands(splitRef(this.repository()).project, this.pkg().format, this.pkg().key ?? this.pkg().name);
   }
+  /** The page of a tag, for the image's leading tag (quader-image-tags). */
+  protected readonly versionLinkOf = (version: string): string[] => this.versionLink(version);
   /** The page of a version (R-UI-111). */
   protected versionLink(version: string): string[] {
     return versionCommands(splitRef(this.repository()).project, this.pkg().format, this.pkg().key ?? this.pkg().name, version);

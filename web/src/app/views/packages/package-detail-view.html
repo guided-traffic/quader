@@ -92,7 +92,7 @@
               <!-- An image: its leading tag, every other tag and its signatures' badge (Q-UI-1130). -->
               <quader-image-tags
                 [tag]="v.version"
-                [link]="versionLink(v.version)"
+                [linkOf]="versionLinkOf"
                 [prerelease]="v.prerelease"
                 [name]="name()"
                 [aliases]="aliases"
@@ -105,8 +105,8 @@
                    with its copy, in the card of the button beside the size. -->
               <span class="secondary size-line"
                 ><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />@if (v.digest; as dg) {&ngsp;<quader-hash-details
-                    [hashes]="[digestFact(dg)]"
-                    [label]="checksumsOf(v.version)"
+                    [hashes]="imageHashes(v, dg)"
+                    [label]="checksumsOf(imageTitle(v))"
                   />}</span
               >
             } @else {

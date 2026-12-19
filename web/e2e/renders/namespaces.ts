@@ -503,7 +503,7 @@ export async function answerGalaxy(page: Page): Promise<void> {
   );
   await page.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
-      askedVersion: null, partial: false, displayName: null,
+      askedVersion: null, partial: false, commitTags: 0, displayName: null,
       name: 'community.docker',
       description: 'Modules and plugins for working with Docker',
       tags: {},
@@ -545,7 +545,7 @@ export async function* galaxyUpstream(page: Page): AsyncGenerator<string> {
   await page.unroute(packageUrl);
   await page.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
-      askedVersion: null, partial: false,
+      askedVersion: null, partial: false, commitTags: 0,
       displayName: 'geerlingguy.docker',
       name: 'role/10923',
       description: 'Docker for Linux.',

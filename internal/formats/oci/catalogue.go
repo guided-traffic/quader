@@ -576,7 +576,8 @@ func gitlabProject(ctx context.Context, u discover.Upstream, project string, rq 
 // so a page of them costs no request once they are read (Q-OCI-355); a read the budget, the upstream's rate limit or the call's time
 // stopped answers the part it read, marked Partial, and the next call reads on (Q-CUR-299). A tag named by a digest (the referrers tag,
 // cosign's .sig, .att, .sbom, a publisher's .metadata) is no version and is left out everywhere, its flag on the version whose digest it
-// names where Docker Hub's or Quay's API told the digests (signatures.md R-SIG-024, Q-OCI-268, Q-OCI-353, Q-OCI-354).
+// names where Docker Hub's or Quay's API told the digests (signatures.md R-SIG-024, Q-OCI-268, Q-OCI-353, Q-OCI-354). A tag that is a hash
+// (a git commit) is a version flagged commit, listed after every other tag and counted in CommitTags (commit_tag.go, Q-OCI-356).
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	name, err := lookupImage(u.Base(), name)
 	if err != nil {
@@ -595,20 +596,35 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 	}
 	all := withoutDigestTags(slices.DeleteFunc(r.versions(), func(f discover.VersionFacts) bool { return !ValidTag(f.Version) }), r.platforms)
 	for i := range all {
-		if tagorder.Prerelease(all[i].Version) {
+		switch v := all[i].Version; {
+		case tagorder.Prerelease(v):
 			all[i].Flags = append(all[i].Flags, "prerelease")
+		case commitTag(v):
+			all[i].Flags = append(all[i].Flags, flagCommit)
 		}
 	}
 	slices.SortStableFunc(all, newestTagFirst)
 	info := discover.PackageInfo{Found: true, Name: name, Partial: !g.Whole}
-	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(all, rq)
+	kept := discover.FilterVersions(all, nil, rq.Filter)
+	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(kept, discover.VersionsRequest{Cursor: rq.Cursor, Limit: rq.Limit})
+	for _, f := range kept {
+		if slices.Contains(f.Flags, flagCommit) {
+			info.CommitTags++
+		}
+	}
 	return info, nil
 }
 
 // newestTagFirst is the order of an image's tags in the catalogue (Q-CUR-180): the versions by the tag order, newest first, then the tags
 // that are no version, newest first by the upstream's time and, at one time or none, by their bytes, as the package screens order them
-// (formats/oci.md Q-OCI-269).
+// (formats/oci.md Q-OCI-269); a tag that is a hash after every other tag, in the same order among themselves (Q-OCI-356).
 func newestTagFirst(x, y discover.VersionFacts) int {
+	if cx, cy := commitTag(x.Version), commitTag(y.Version); cx != cy {
+		if cx {
+			return 1
+		}
+		return -1
+	}
 	_, vx := tagorder.Parse(x.Version)
 	_, vy := tagorder.Parse(y.Version)
 	switch {

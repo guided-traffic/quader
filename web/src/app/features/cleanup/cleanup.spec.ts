@@ -284,7 +284,7 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
   });
 
   it('R-STOR-042 R-UI-283 a kept Hugging Face commit is named by the ref that keeps it, never by its hash', async () => {
-    const hash = 'a'.repeat(40);
+    const hash = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
     const { root, fixture } = await renderScreen(CleanupRulePage, {
       inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' },
       setup: (g) => {

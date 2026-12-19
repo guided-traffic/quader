@@ -493,7 +493,7 @@ func (s *Server) hiddenPackage(c catalogueCall, name string, d rc.Decision) (map
 	return map[string]any{
 		"name": name, "description": "", "tags": map[string]string{}, "delivery": toDeliveryDecision(d, c.repo.Delivery().Mode()),
 		"displayName": nil, "stored": st, "request": requestRow(opened[name]), "versions": []map[string]any{}, "total": nil, "nextCursor": nil, "done": true, "partial": false,
-		"about": nil, "readme": false, "note": noteNotAllowed, "askedVersion": nil,
+		"commitTags": 0, "about": nil, "readme": false, "note": noteNotAllowed, "askedVersion": nil,
 	}, nil
 }
 
@@ -575,6 +575,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 		"delivery": toDeliveryDecision(s.catalogueDecider().Package(c.ctx, repoID, name), mode), "stored": pst,
 		"request": requestRow(openOf(open, "")), "versions": rows, "total": nullTotal(info.Total),
 		"nextCursor": catalogueCursor(info.Cursor, info.Done), "done": info.Done, "partial": info.Partial,
+		"commitTags": info.CommitTags,
 		// The newest version's facts and whether the screen asks for the README (R-CUR-028): the facts are every reader's, the README
 		// the wiki's (R-AUTHZ-034).
 		"about":        aboutRow(info.About),

@@ -38,6 +38,10 @@ import {
   verdictText,
 } from './upstream-words';
 import { Loading } from '../../../shared/ui/loading';
+import { NgTemplateOutlet } from '@angular/common';
+import { Disclosure } from '../../../shared/ui/disclosure';
+import { HashDetails } from '../../../shared/ui/hash-details';
+import { commitTagName, commitTagsOf, imageHashes } from '../../../shared/commit-tag';
 import { TechnicalDetails } from '../../../shared/technical-details';
 import { ValueTextView } from '../../../shared/value-list';
 import { NameGuide, SiteSearch, UpstreamNameShapes, UpstreamSiteLinks } from './name-guide';
@@ -106,6 +110,9 @@ export function groupedCount(n: number): string {
     UpstreamPopularity,
     UpstreamSiteLinks,
     ValueTextView,
+    Disclosure,
+    HashDetails,
+    NgTemplateOutlet,
   ],
   templateUrl: './upstream-package.html',
   styleUrl: './upstream-package.scss',
@@ -147,7 +154,28 @@ export class UpstreamPackageView {
   protected readonly pkg = signal<UpstreamPackage | null>(null);
   protected readonly versions = signal<readonly UpstreamVersion[]>([]);
   /** The versions the list shows, by name: the README switches back through them (R-CUR-028). */
-  protected readonly versionNames = computed(() => this.versions().map((v) => v.version));
+  protected readonly versionNames = computed(() => this.namedVersions().map((v) => v.version));
+  /**
+   * An image's tags that are a hash (flag `commit`, formats/oci.md Q-OCI-356) are a detail of the list, never a version's name (R-UI-283):
+   * where the image has tags that are names, those are the table and the commit tags stand under the disclosure **Commit tags** below it,
+   * each named "Commit tag" with its hash behind the button at the end of its line. The server lists them after every other tag, so they
+   * arrive on the last pages; an image tagged only by hashes lists them in the table.
+   */
+  protected readonly namedVersions = computed(() => this.versions().filter((v) => !isCommit(v)));
+  protected readonly commitVersions = computed(() => this.versions().filter(isCommit));
+  /** The commit tags are apart from the table: the image has tags that are names and tags that are a hash. */
+  protected readonly commitsApart = computed(() => this.namedVersions().length > 0 && (this.pkg()?.commitTags ?? 0) > 0);
+  /** The rows of the table: the names where the commit tags are apart, else every version. */
+  protected readonly tableVersions = computed(() => (this.commitsApart() ? this.namedVersions() : this.versions()));
+  /** **Load more** of the table: the names' pages; once a commit tag has arrived, the disclosure's. */
+  protected readonly tableHasMore = computed(() => this.next() !== null && !(this.commitsApart() && this.commitVersions().length > 0));
+  protected readonly commitsOpen = signal(false);
+  protected readonly commitTagsHeading = $localize`:@@upstream.versions.commit-tags:Commit tags`;
+  protected readonly commitTagsHint = $localize`:@@upstream.versions.commit-tags-hint:Tags named by the hash of a commit. Each hash opens from the button at the end of its line.`;
+  protected readonly commitTag = commitTagName();
+  /** A commit tag's hash, and its digest where the upstream tells it, one array per row (imageHashes). */
+  protected readonly commitFacts = (v: UpstreamVersion) => imageHashes(v, v.digest);
+  protected readonly commitTagsLabel = computed(() => commitTagsOf(this.name()));
   protected readonly next = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
@@ -387,6 +415,12 @@ export class UpstreamPackageView {
   private shownFor = new Set<string>();
 
   constructor() {
+    // The disclosure opened before its first commit tag arrived reads on until one has: the commit tags are the last pages (Q-OCI-356).
+    effect(() => {
+      if (this.commitsOpen() && this.commitsApart() && this.commitVersions().length === 0 && this.next() !== null && !this.loading()) {
+        untracked(() => this.more());
+      }
+    });
     effect(() => {
       const name = this.name();
       const filter = this.appliedFilter();
@@ -772,4 +806,9 @@ function notIndexedHowText(format: string): string {
     default:
       return $localize`:@@upstream.lookup.not-indexed.how:An index is read when a client installs through this repository.`;
   }
+}
+
+/** A version that is an image's tag named by a hash (formats/oci.md Q-OCI-356). */
+function isCommit(v: UpstreamVersion): boolean {
+  return v.flags.includes('commit');
 }

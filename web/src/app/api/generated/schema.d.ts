@@ -29800,7 +29800,7 @@ export interface components {
              * @description deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama model that runs at its provider and has nothing to
              *     download); an image's attachments the upstream holds beside the tag, by the tag named by its digest: signature (cosign's
              *     `.sig`), attestation (`.att`), sbom (`.sbom`), attachment (the referrers tag or another suffix such as `.metadata`), where the
-             *     upstream tells each tag's digest (formats/oci.md Q-OCI-353).
+             *     upstream tells each tag's digest (formats/oci.md Q-OCI-353); commit, an image's tag that is a hash (Q-OCI-356).
              */
             flags: string[];
             /**
@@ -29872,6 +29872,12 @@ export interface components {
              *     never cached.
              */
             partial: boolean;
+            /**
+             * @description How many of the versions the filter keeps are an image's tags that are a hash, a git commit's or a SHA-256 (formats/oci.md
+             *     Q-OCI-356): each is flagged `commit` and listed after every other version, so a page holds them only once the other versions
+             *     are listed. The screen shows them as a detail of the list (R-UI-283). 0 for a format without them.
+             */
+            commitTags: number;
             about?: components["schemas"]["UpstreamAbout"];
             /**
              * @description Whether the screen asks `upstream/readme` for the package (R-CUR-028): the format's upstream serves a README (npm, NuGet,
@@ -56236,6 +56242,7 @@ export interface operations {
                      *       "nextCursor": null,
                      *       "done": true,
                      *       "partial": false,
+                     *       "commitTags": 0,
                      *       "about": {
                      *         "version": "1.3.0",
                      *         "license": "WTFPL",

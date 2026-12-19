@@ -102048,11 +102048,11 @@
     </unit>
     <unit id="repo.content.other-tags">
       <notes>
-        <note category="location">src/app/views/packages/image-tags.ts:108</note>
+        <note category="location">src/app/views/packages/image-tags.ts:124</note>
       </notes>
       <segment>
-        <source>Other tags of <ph id="0" equiv="name" disp="this.name()"/> <ph id="1" equiv="tag" disp="this.tag()"/></source>
-        <target>Weitere Tags von <ph id="0" equiv="name" disp="this.name()"/> <ph id="1" equiv="tag" disp="this.tag()"/></target>
+        <source>Other tags of <ph id="0" equiv="name" disp="this.name()"/> <ph id="1" equiv="tag" disp="this.leadName()"/></source>
+        <target>Weitere Tags von <ph id="0" equiv="name" disp="this.name()"/> <ph id="1" equiv="tag" disp="this.leadName()"/></target>
       </segment>
     </unit>
     <unit id="pkg.ver.more-tags-unnamed">
@@ -110280,6 +110280,78 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.versions.commit-tags-loading">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.html:215,216</note>
+      </notes>
+      <segment>
+        <source>Reading the commit tags from the upstream.</source>
+        <target>Die Commit-Tags werden vom Upstream gelesen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.versions.commit-tags">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:170</note>
+      </notes>
+      <segment>
+        <source>Commit tags</source>
+        <target>Commit-Tags</target>
+      </segment>
+    </unit>
+    <unit id="upstream.versions.commit-tags-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-package.ts:171</note>
+      </notes>
+      <segment>
+        <source>Tags named by the hash of a commit. Each hash opens from the button at the end of its line.</source>
+        <target>Tags, die der Hash eines Commits benennt. Jeder Hash öffnet sich über die Schaltfläche am Ende seiner Zeile.</target>
+      </segment>
+    </unit>
+    <unit id="hash.commit-tag">
+      <notes>
+        <note category="location">src/app/shared/commit-tag.ts:26</note>
+      </notes>
+      <segment>
+        <source>Commit tag</source>
+        <target>Commit-Tag</target>
+      </segment>
+    </unit>
+    <unit id="hash.copy-commit-tag">
+      <notes>
+        <note category="location">src/app/shared/commit-tag.ts:26</note>
+      </notes>
+      <segment>
+        <source>Copy commit tag</source>
+        <target>Commit-Tag kopieren</target>
+      </segment>
+    </unit>
+    <unit id="pkg.commit-tag.of">
+      <notes>
+        <note category="location">src/app/shared/commit-tag.ts:35</note>
+      </notes>
+      <segment>
+        <source>Commit tag of <ph id="0" equiv="date" disp="time"/></source>
+        <target>Commit-Tag vom <ph id="0" equiv="date" disp="time"/></target>
+      </segment>
+    </unit>
+    <unit id="pkg.commit-tag.plain">
+      <notes>
+        <note category="location">src/app/shared/commit-tag.ts:35</note>
+      </notes>
+      <segment>
+        <source>Commit tag</source>
+        <target>Commit-Tag</target>
+      </segment>
+    </unit>
+    <unit id="hash.commit-tags.of">
+      <notes>
+        <note category="location">src/app/shared/commit-tag.ts:40</note>
+      </notes>
+      <segment>
+        <source>Commit tags of <ph id="0" equiv="name" disp="name"/></source>
+        <target>Commit-Tags von <ph id="0" equiv="name" disp="name"/></target>
       </segment>
     </unit>
   </file>

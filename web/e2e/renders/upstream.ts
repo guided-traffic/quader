@@ -129,7 +129,7 @@ function npmVersions(name: string, level: Decision = notAllowed): Schema<'Upstre
 
 function npmPackage(name: string, over: Partial<Schema<'UpstreamPackage'>> = {}): Schema<'UpstreamPackage'> {
   return {
-    askedVersion: null, partial: false, displayName: null,
+    askedVersion: null, partial: false, commitTags: 0, displayName: null,
     name,
     description: 'An AI SDK provider for GitLab Duo and the GitLab language server',
     // Eight npm tags (Q-UI-1190, Q-UI-1191): five on the pre-release, one of them long, so its row shows three and "+2 more"; `latest`
@@ -540,7 +540,7 @@ export async function* upstreamRefusedWalk(p: Page): AsyncGenerator<string> {
 /** A reader's lookup of a package mode onlyAllowed does not deliver: its name and state, no version, nothing asked of the upstream. */
 function hiddenPackage(name: string): Schema<'UpstreamPackage'> {
   return {
-    askedVersion: null, partial: false, displayName: null,
+    askedVersion: null, partial: false, commitTags: 0, displayName: null,
     name, description: '', tags: {}, delivery: notAllowed, stored: 'none', request: null, versions: [], total: null, nextCursor: null,
     done: true, about: null, readme: false, note: 'notAllowed',
   };
@@ -553,7 +553,7 @@ function guardedPackage(name: string): Schema<'UpstreamPackage'> {
     version: '2.14.0', published: at(-60 * 24 * 40), size: 48213, unpackedSize: null, flags: [], platforms: [], digest: null, delivery: blocked, stored: 'whole', queued: null, request: null,
   };
   return {
-    askedVersion: null, partial: false, displayName: null,
+    askedVersion: null, partial: false, commitTags: 0, displayName: null,
     name, description: 'The billing service client of the customer portal', tags: { latest: '2.14.0' }, delivery: blocked, stored: 'partial',
     request: null, versions: [version], total: 1, nextCursor: null, done: true, about: null, readme: false, note: 'guarded',
   };
@@ -636,6 +636,19 @@ function cosignPart(): Schema<'UpstreamVersion'>[] {
 }
 
 /**
+ * sigstore/cosign/cosign's newest versions and five of its commit tags (formats/oci.md Q-OCI-356): the server flags a tag that is a hash
+ * `commit` and lists it after every other tag, and the screen shows those under **Commit tags**, never as a version's name (R-UI-283).
+ */
+function cosignTags(): Schema<'UpstreamVersion'>[] {
+  const named = ['v3.1.7', 'v3.1.6', 'v3.1.5', 'latest'];
+  const commits = ['076e1794aa2de8bde4445d532c7910cebb94ab6a', 'c2c3a1d992c79775d7f18400e39678e1fbaf98ae', '5d866c373cfc983c2ec4455f36bc6388f64e9aaa', '5a337316c145c553847662d19cbb92f94d336a6b', '645ebf09fc555762a0494baa30edc08c38435368'];
+  return [...named, ...commits].map((version) => ({
+    version, published: null, size: null, unpackedSize: null, flags: commits.includes(version) ? ['commit'] : [], platforms: [],
+    digest: null, delivery: allExceptBlocked, stored: 'none', queued: null, request: null,
+  }));
+}
+
+/**
  * An OCI remote of ghcr.io: no search and no listing, so the field is **Look up by name** with the sentence that says why; an image
  * looked up with its tags and their platforms; an image whose tags are read in part and read on; then the upstream assumed offline at
  * the lookup.
@@ -645,7 +658,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, ghcrCaps));
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(packageUrl, (r) =>
-    answer<'UpstreamPackage'>(r, { askedVersion: null, partial: false, displayName: null, name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true, note: null }),
+    answer<'UpstreamPackage'>(r, { askedVersion: null, partial: false, commitTags: 0, displayName: null, name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true, note: null }),
   );
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
   await p.reload();
@@ -666,7 +679,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.unroute(packageUrl);
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
-      askedVersion: null, partial: false, displayName: null,
+      askedVersion: null, partial: false, commitTags: 0, displayName: null,
       name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: level, level, inherited: allExceptBlocked,
       versionRules: { allow: 0, block: 0 }, stored: 'partial', request: null, versions: ranged, total: 5, nextCursor: null, done: true, note: null,
     }),
@@ -688,7 +701,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.unroute(packageUrl);
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
-      askedVersion: null, partial: true, displayName: null,
+      askedVersion: null, partial: true, commitTags: 0, displayName: null,
       name: 'sigstore/cosign/cosign', description: '', tags: {}, delivery: allExceptBlocked, stored: 'none', request: null,
       versions: cosignPart(), total: 3021, nextCursor: 'MTU', done: false, note: null,
     }),
@@ -696,6 +709,23 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?name=sigstore%2Fcosign%2Fcosign');
   await expect(p.locator(`${tab} [data-testid="upstream-reading-on"]`)).toBeVisible();
   yield 'reading-on';
+  // An image whose pipeline tags each build with its commit (Q-OCI-356): its versions by name, its commit tags under Commit tags, then
+  // opened, each "Commit tag" with its hash behind the button after its size.
+  await p.unroute(packageUrl);
+  await p.route(packageUrl, (r) =>
+    answer<'UpstreamPackage'>(r, {
+      askedVersion: null, partial: false, commitTags: 5, displayName: null,
+      name: 'sigstore/cosign/cosign', description: '', tags: {}, delivery: allExceptBlocked, stored: 'none', request: null,
+      versions: cosignTags(), total: 9, nextCursor: null, done: true, note: null,
+    }),
+  );
+  await open(p, '?name=sigstore%2Fcosign%2Fcosign');
+  const commitTags = p.locator(`${tab} [data-testid="upstream-commit-tags"]`);
+  await expect(commitTags).toBeVisible();
+  yield 'commit-tags';
+  await commitTags.locator('button[aria-expanded]').first().click();
+  await expect(commitTags.locator('tbody tr')).toHaveCount(5);
+  yield 'commit-tags-open';
   await p.unroute(packageUrl);
   await p.route(packageUrl, (r) => refuse(r, 503, 'upstream_assumed_offline', 'The upstream is assumed to be offline after repeated failures.', 1320));
   await p.reload();
@@ -745,7 +775,7 @@ export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string>
     const llama = (new URL(r.request().url()).searchParams.get('name') ?? '').endsWith('llama3.2');
     const versions = llama ? llamaTags() : [ollamaTag('cloud', { flags: ['cloud'], digest: `sha256:${'8699a086'.repeat(8)}` })];
     return answer<'UpstreamPackage'>(r, {
-      askedVersion: null, partial: false, displayName: null, name: llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama ? 'partial' : 'none',
+      askedVersion: null, partial: false, commitTags: 0, displayName: null, name: llama ? 'library/llama3.2' : 'library/glm-5.4', description: '', tags: {}, delivery: allExceptBlocked, stored: llama ? 'partial' : 'none',
       request: null, versions, total: versions.length, nextCursor: null, done: true, note: null,
     });
   });
@@ -819,7 +849,7 @@ export async function* upstreamCopiedWalk(p: Page): AsyncGenerator<string> {
     const name = new URL(r.request().url()).searchParams.get('name') ?? '';
     return answer<'UpstreamPackage'>(r, {
       name: 'library/nginx',
-      askedVersion: name === 'library/nginx' ? null : '1.27', partial: false, displayName: null,
+      askedVersion: name === 'library/nginx' ? null : '1.27', partial: false, commitTags: 0, displayName: null,
       description: 'Official build of Nginx.',
       tags: {},
       delivery: allExceptBlocked,
@@ -882,7 +912,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: debHits(), total: 3, nextCursor: null, done: true, truncated: false, note: null, withheld: null }));
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
-      askedVersion: null, partial: false, displayName: null,
+      askedVersion: null, partial: false, commitTags: 0, displayName: null,
       name: 'libssl3t64',
       note: null,
       description: 'Secure Sockets Layer toolkit - shared libraries',
@@ -1082,7 +1112,7 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
     if (name === 'gitlabhq/gitlab' || name === 'registry.terraform.io/gitlabhq/gitlab') {
       const versions = providerVersions();
       return answer<'UpstreamPackage'>(r, {
-        askedVersion: null, partial: false, displayName: null,
+        askedVersion: null, partial: false, commitTags: 0, displayName: null,
         name: 'registry.terraform.io/gitlabhq/gitlab',
         note: null,
         description: '',
@@ -1174,8 +1204,8 @@ export async function* upstreamComposerWalk(p: Page): AsyncGenerator<string> {
     if (name.includes('monolog/monolog')) {
       const versions = monologVersions();
       return answer<'UpstreamPackage'>(r, {
-        askedVersion: null, partial: false, name: 'monolog/monolog', displayName: null, note: null, description: '', tags: {},
-        delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: 112, nextCursor: 'bW9yZQ', done: false,
+        askedVersion: null, partial: false, commitTags: 0, name: 'monolog/monolog', displayName: null, note: null, description: '',
+        tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: 112, nextCursor: 'bW9yZQ', done: false,
       });
     }
     return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/packagist does not have a package named ${name}.`);
@@ -1278,7 +1308,7 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
 /** curl as a lookup finds it once the index of stable is read: its versions of the suite. */
 function curlPackage(): Schema<'UpstreamPackage'> {
   return {
-    askedVersion: null, partial: false, displayName: null,
+    askedVersion: null, partial: false, commitTags: 0, displayName: null,
     name: 'curl',
     note: null,
     description: 'command line tool for transferring data with URL syntax',

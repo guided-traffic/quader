@@ -231,6 +231,35 @@ describe('Repository content page', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-UI-283 a tag that is a hash names no image: a name leads, the commit tags stand beside the digest, an image of hashes alone reads Commit tag', async () => {
+    const c1 = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
+    const c2 = '5a337316c145c553847662d19cbb92f94d336a6b';
+    const r = await open(OCI_REPO, ({ packages }) => {
+      ociImagesFixture(packages, [[c1, 'main', 'sha-4f2a9c1'], [c2]]);
+    });
+    r.root.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
+    await settle(r.fixture);
+    const opened = r.root.querySelector('quader-repository-item-versions')!;
+    const rows = [...opened.querySelectorAll(':scope table > tbody > tr')];
+    const tags = rows.map((tr) => tr.querySelector('th quader-image-tags')!);
+    expect(tags.map((t) => text(t.querySelector('.lead')!)).sort()).toEqual(['Commit tag', 'main']);
+    const named = tags.find((t) => text(t.querySelector('.lead')!) === 'main')!;
+    const hashes = tags.find((t) => t !== named)!;
+    // A name that holds a hash is a name; the commit tags are no "other tag".
+    expect([...named.querySelectorAll('.other [translate="no"]')].map((t) => text(t))).toEqual(['sha-4f2a9c1']);
+    expect(hashes.querySelector('.lead a')?.getAttribute('href')).toBe(`/projects/web/packages/oci/team/app@${c2}`);
+    expect(tags.some((t) => (t.textContent ?? '').includes(c1.slice(0, 7)) || (t.textContent ?? '').includes(c2.slice(0, 7)))).toBe(false);
+    // The commit tags stand beside the digest in the card of the row's checksums button, which the row's name labels.
+    const buttons = rows.map((tr) => tr.querySelector<HTMLButtonElement>('.size-line quader-hash-details button')!);
+    expect(buttons.map((b) => b.getAttribute('aria-label')).sort()).toEqual(['Checksums of Commit tag', 'Checksums of main']);
+    buttons.find((b) => b.getAttribute('aria-label') === 'Checksums of main')!.click();
+    await settle(r.fixture);
+    const card = document.querySelector('.hash-facts')!;
+    expect([...card.querySelectorAll('dt')].map((dt) => text(dt))).toEqual(['Digest', 'Commit tag']);
+    expect(text(card.querySelectorAll('dd code')[1]!)).toBe(c1);
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-215 an opened image whose rows name every tag has no link to all of them, though it has more than ten tags', async () => {
     const r = await open(OCI_REPO, ({ packages }) => {
       ociImagesFixture(packages, [['2.0.0', '2.0', '2', 'sha-0000001'], ['1.9.0', '1.9', 'sha-0000002', 'stable'], ['1.8.0', 'sha-0000003']]);

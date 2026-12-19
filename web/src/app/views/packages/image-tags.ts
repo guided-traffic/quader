@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SignatureStatus } from '../../api/signatures-api';
+import { commitTagName, splitCommitTags } from '../../shared/commit-tag';
 import { SignatureBadge } from '../signatures/signature-badge';
 
 /**
@@ -34,6 +35,10 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
  * signatures are the manifest's whichever tag leads. Tags wrap between tags; a tag breaks inside itself only when it alone is wider than
  * the cell (a tag is up to 128 characters). Where the list stands as blocks (R-UI-174) the leading tag, the other tags and the badge
  * each start a line of their own. Tags are data: never translated.
+ *
+ * A tag that is a hash (a git commit, formats/oci.md Q-OCI-356) names nothing (R-UI-283): the first tag that is a name leads, the commit
+ * tags stand with the digest in the card of the row's checksums button (`imageHashes`), and an image tagged only by hashes leads with
+ * "Commit tag", its time in the row.
  */
 @Component({
   selector: 'quader-image-tags',
@@ -42,8 +47,9 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
   template: `
     <span class="tags dot-separated">
       <span class="lead"
-        ><a [routerLink]="link()" translate="no">{{ tag() }}</a
-        >@if (prerelease()) {&ngsp;<span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>}</span
+        >@if (lead().named) {<a [routerLink]="linkOf()(lead().tag)" translate="no">{{ lead().tag }}</a>} @else {<a [routerLink]="linkOf()(lead().tag)">{{ commitTag }}</a>}@if (
+          prerelease() && lead().tag === tag()
+        ) {&ngsp;<span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>}</span
       >
       @for (t of view().shown; track t; let first = $first) {
         <span class="other"
@@ -91,8 +97,8 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
 export class ImageTags {
   /** The leading tag. */
   readonly tag = input.required<string>();
-  /** The address of the leading tag's page (R-UI-111). */
-  readonly link = input.required<readonly string[]>();
+  /** The address of a tag's page (R-UI-111): the leading tag's, which is another than `tag` where `tag` is a hash. */
+  readonly linkOf = input.required<(tag: string) => readonly string[]>();
   readonly prerelease = input(false);
   /** The image's name, for the words assistive technology reads before its other tags. */
   readonly name = input.required<string>();
@@ -104,8 +110,18 @@ export class ImageTags {
   readonly limit = input<number | null>(null);
   readonly signatures = input<SignatureStatus | null>(null);
 
-  protected readonly view = computed(() => shownTags(this.aliases(), this.more(), this.limit()));
-  protected readonly othersLabel = computed(() => $localize`:@@repo.content.other-tags:Other tags of ${this.name()}:name: ${this.tag()}:tag:`);
+  /** The image's tags split into the names and the commit tags (Q-OCI-356), the order kept. */
+  private readonly split = computed(() => splitCommitTags([this.tag(), ...this.aliases()]));
+  /** The tag that leads: the first name, else the first commit tag, which reads "Commit tag". */
+  protected readonly lead = computed(() => {
+    const { named, commits } = this.split();
+    return named.length > 0 ? { tag: named[0]!, named: true } : { tag: commits[0] ?? this.tag(), named: false };
+  });
+  protected readonly commitTag = commitTagName();
+  protected readonly view = computed(() => shownTags(this.split().named.slice(1), this.more(), this.limit()));
+  /** The leading tag as the row writes it. */
+  protected readonly leadName = computed(() => (this.lead().named ? this.lead().tag : this.commitTag));
+  protected readonly othersLabel = computed(() => $localize`:@@repo.content.other-tags:Other tags of ${this.name()}:name: ${this.leadName()}:tag:`);
   /** "+3 more" for the tags the row leaves out; "+ more" where the answer did not name them all. */
   protected readonly moreText = computed(() => {
     const v = this.view();

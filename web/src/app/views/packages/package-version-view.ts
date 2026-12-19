@@ -116,6 +116,7 @@ import {
 import { MODEL_FORMAT } from './model-commit';
 import { commitName, refsOf, summaryOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact } from '../../shared/ui/hash-details';
+import { commitTagFact, commitTagName, commitTagsOf, isCommitTag, splitCommitTags } from '../../shared/commit-tag';
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
 import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFilesCut, condaLinks } from './conda-facts';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
@@ -654,9 +655,13 @@ export class PackageVersionView {
    * which is a fact of the Details tab (R-UI-283, formats/huggingface.md R-HF-014).
    */
   protected readonly heading = computed(() => `${this.pkg()?.name ?? this.name()} ${this.versionName() ?? ''}`.trimEnd());
-  /** The version as a reader names it: a model's commit by commitName once its details are read, every other version as it is written. */
+  /**
+   * The version as a reader names it: a model's commit by commitName once its details are read, an image's tag that is a hash by the
+   * time it was pushed or fetched (Q-OCI-356), every other version as it is written.
+   */
   readonly versionName = computed(() => {
     const shown = this.shown();
+    if (this.format() === 'oci' && shown && isCommitTag(shown)) return commitTagName(this.detail()?.publishedAt);
     if (this.format() !== MODEL_FORMAT) return shown;
     const d = this.detail();
     return d ? commitName(refsOf(d.metadata), this.committedAt(), d.publishedAt, summaryOf(d.metadata)) : null;
@@ -1107,8 +1112,21 @@ export class PackageVersionView {
     const task = typeof d.metadata['task'] === 'string' ? d.metadata['task'] : '';
     return baseModels.length > 0 || task !== '' ? { baseModels, task } : null;
   });
-  /** The other tags of the image's digest (R-OCI-041), each a link to its page. */
-  protected readonly otherTags = computed(() => this.detail()?.aliases ?? []);
+  /**
+   * The other tags of the image's digest that are names (R-OCI-041), each a link to its page; a tag that is a hash names nothing
+   * (Q-OCI-356) and stands in commitTagFacts.
+   */
+  protected readonly otherTags = computed(() => splitCommitTags(this.detail()?.aliases ?? []).named);
+  /**
+   * The image's tags that are a hash, the page's own first where it is one, each whole with its copy action behind the button after
+   * the other tags (R-UI-283, Q-OCI-356); none for another format.
+   */
+  protected readonly commitTagFacts = computed(() => {
+    const shown = this.shown();
+    if (this.format() !== 'oci' || !shown) return [];
+    return splitCommitTags([shown, ...(this.detail()?.aliases ?? [])]).commits.map(commitTagFact);
+  });
+  protected readonly commitTagsLabel = computed(() => commitTagsOf(this.pkg()?.name ?? this.name()));
   protected readonly otherTagsMore = computed(() => this.detail()?.aliasesMore === true);
   protected tagLink(tag: string): string[] {
     return versionCommands(this.project(), this.format(), this.name(), tag);

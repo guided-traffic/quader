@@ -149,13 +149,14 @@ export class PackageVersionPage {
 
   /**
    * The view shows a version: the page keeps it for the acts, and the trail names it as the heading does, a model's commit by its
-   * branches and tags, never by the hash of the address (R-UI-283, formats/huggingface.md R-HF-014).
+   * branches and tags, an image's commit tag as "Commit tag" also where the version cannot be read, never by the hash of the address
+   * (R-UI-283, formats/huggingface.md R-HF-014, formats/oci.md Q-OCI-356).
    */
   protected shown(d: PackageVersion | null): void {
     this.detail.set(d);
     const version = this.version();
     const named = this.view().versionName();
-    if (d && version && named && named !== version) this.breadcrumbs.name(version, named);
+    if (version && named && named !== version) this.breadcrumbs.name(version, named);
   }
 
   // ---- Deprecating and yanking the version, or deprecating an Ansible collection as a whole (R-API-085, Q-UI-1301, Q-UI-2016) ----

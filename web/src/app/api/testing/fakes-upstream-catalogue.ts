@@ -99,6 +99,7 @@ export function upstreamPackage(over: Partial<UpstreamPackage> = {}): UpstreamPa
     nextCursor: null,
     done: true,
     partial: false,
+    commitTags: 0,
     note: null,
     askedVersion: null,
     ...over,

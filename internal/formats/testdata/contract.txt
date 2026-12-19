@@ -1607,6 +1607,7 @@ discover.NameGuide: type string
 discover.NameRule: type string
 discover.PackageInfo: embedded Popularity
 discover.PackageInfo: field About About
+discover.PackageInfo: field CommitTags int
 discover.PackageInfo: field Cursor Cursor
 discover.PackageInfo: field Description string
 discover.PackageInfo: field DisplayName string

@@ -407,8 +407,8 @@ type VersionFacts struct {
 	// UnpackedSize is the size of the unpacked files where the upstream tells only that (npm's dist.unpackedSize), 0 otherwise; it is
 	// never counted as a download's size.
 	UnpackedSize int64
-	// Flags: deprecated, yanked, unlisted, prerelease, vulnerable, and cloud of an Ollama model that runs at its provider
-	// (formats/ollama.md Q-OLL-66).
+	// Flags: deprecated, yanked, unlisted, prerelease, vulnerable, cloud of an Ollama model that runs at its provider
+	// (formats/ollama.md Q-OLL-66), and commit of an image's tag that is a hash (formats/oci.md Q-OCI-356).
 	Flags     []string
 	Platforms []string
 	Digest    string
@@ -433,6 +433,9 @@ type PackageInfo struct {
 	// Partial says that Versions and Total are those of the part of the upstream's list read so far (Q-CUR-299): the catalogue's budget,
 	// the upstream's rate limit or the call's time stopped the read, the part is kept, and the next call reads on from where it stopped.
 	Partial bool
+	// CommitTags counts the versions of the filtered list whose tag is a hash (formats/oci.md Q-OCI-356): flagged commit and listed after
+	// every other version, so that the screen shows them as a detail of the list; 0 for a format without them.
+	CommitTags int
 	// About is what the answers the lookup read tell of the newest version besides the versions (R-CUR-028); the zero value tells
 	// nothing.
 	About About

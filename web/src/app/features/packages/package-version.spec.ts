@@ -18,6 +18,7 @@ import { expectAccessible, inProject, renderScreen, settle, steppedClock, text }
 import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
 import { PackageMemory } from './package-memory';
 import { Breadcrumbs } from '../../core/breadcrumbs';
+import { formatTime } from '../../shared/time-format';
 import { PackageVersionPage } from './package-version';
 import { relationsOf } from '../../views/packages/used-by';
 import { RepositoriesApi } from '../../api/repositories-api';
@@ -1108,6 +1109,38 @@ describe('The page of a version (R-UI-111)', () => {
       // The format's name, not its key (the renders of 2026-11-21 showed `oci` on every version page).
       expect(spokenText(badge)).toBe('OCI (Docker)');
       await expectAccessible(r.root);
+    });
+
+    it('R-UI-283 a tag that is a hash names its page "Commit tag" and its time; it and the image\'s other commit tags open from the button', async () => {
+      const c1 = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
+      const c2 = '5a33731';
+      const at = '2026-11-01T00:00:00.000Z';
+      const name = vi.spyOn(Breadcrumbs.prototype, 'name');
+      const r = await image({ version: c1 }, (fake) => {
+        const v = fake.versionList.find((x) => x.version === '1.1.0')!;
+        fake.versionList.push({ ...v, version: c1, publishedAt: at, aliases: ['main', c2] });
+      });
+      const stamp = formatTime(at, { part: 'stamp' });
+      expect(text(r.root.querySelector('quader-page-header h1')!)).toBe(`team/app Commit tag of ${stamp}`);
+      expect(name).toHaveBeenCalledWith(c1, `Commit tag of ${stamp}`);
+      expect([...r.root.querySelectorAll('.other-tags a')].map((a) => text(a))).toEqual(['main']);
+      const button = r.root.querySelector<HTMLButtonElement>('.pkg-meta quader-hash-details button')!;
+      expect(button.getAttribute('aria-label')).toBe('Commit tags of team/app');
+      button.click();
+      await settle(r.fixture);
+      const card = document.querySelector('.hash-facts')!;
+      expect([...card.querySelectorAll('dt')].map((dt) => text(dt))).toEqual(['Commit tag', 'Commit tag']);
+      expect([...card.querySelectorAll('dd code')].map((c) => text(c))).toEqual([c1, c2]);
+      await expectAccessible(r.root);
+      name.mockRestore();
+    });
+
+    it('R-UI-283 a tag that is a hash names the trail "Commit tag" also where its version cannot be read', async () => {
+      const c1 = '645ebf09fc555762a0494baa30edc08c38435368';
+      const name = vi.spyOn(Breadcrumbs.prototype, 'name');
+      await image({ version: c1 });
+      expect(name).toHaveBeenCalledWith(c1, 'Commit tag');
+      name.mockRestore();
     });
 
     it("R-STOR-020 R-STOR-041 a remote repository's cached tag shows its manifest's properties and the mark a rule set on it", async () => {

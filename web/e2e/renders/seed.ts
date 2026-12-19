@@ -486,6 +486,23 @@ const publicDownloadFiles: readonly { project: string; repo: string; path: strin
 /** Folders created empty: an empty folder's state (R-UI-010). */
 export const genericFolders: readonly { repo: string; path: string }[] = [{ repo: 'assets', path: 'drafts' }];
 
+/** The images tagged by their commits (Q-OCI-356): in the platform team's base images, the commits of sigstore/cosign/cosign's tags. */
+export const commitTagImages = {
+  repo: 'base-images',
+  named: 'signing/cosign',
+  hashesOnly: 'signing/nightly',
+  commits: [
+    '076e1794aa2de8bde4445d532c7910cebb94ab6a',
+    'c2c3a1d992c79775d7f18400e39678e1fbaf98ae',
+    '5d866c373cfc983c2ec4455f36bc6388f64e9aaa',
+    '5a337316c145c553847662d19cbb92f94d336a6b',
+    '645ebf09fc555762a0494baa30edc08c38435368',
+    '84c94b6361848bfac9e083483b66f41e55c3d613',
+    'c85db3a32445a742f7d3632e911e6152e6797c4e',
+    'f2b1c4e0a9d38b7766e5a4c3b2d1e0f9a8b7c6d5',
+  ],
+} as const;
+
 /**
  * The images the seed pushes, each a list of images (manifests) in the order they are pushed, each image named by its tags. A
  * pipeline tags each version twice, its version and its commit (`sha-…`), as the owner's image of 2026-11-25 was (Q-UI-1130): a list
@@ -529,6 +546,22 @@ export const images: readonly { project: string; repo: string; name: string; ima
       ['2.0.0-rc.1', 'sha-c5d6e7f'],
     ],
   },
+  // A pipeline that tags each build with its git commit, of ghcr.io's sigstore/cosign/cosign's shape (formats/oci.md Q-OCI-356): three
+  // versions with their commit tags, two builds named by their commit alone; and an image of commit tags only. The screens show a tag that
+  // is a hash as a detail, never as a name (R-UI-283): the check hash-primary finds every one shown otherwise.
+  {
+    project: otherProject,
+    repo: commitTagImages.repo,
+    name: commitTagImages.named,
+    images: [
+      ['v3.1.5', commitTagImages.commits[0]],
+      ['v3.1.6', commitTagImages.commits[1]],
+      ['v3.1.7', 'latest', commitTagImages.commits[2]],
+      [commitTagImages.commits[3]],
+      [commitTagImages.commits[4], commitTagImages.commits[5]],
+    ],
+  },
+  { project: otherProject, repo: commitTagImages.repo, name: commitTagImages.hashesOnly, images: [[commitTagImages.commits[6]], [commitTagImages.commits[7]]] },
 ];
 
 /** The first package of the main project: the package page the renders open, with every tab. */
@@ -2022,8 +2055,9 @@ export async function pushImage(ctx: APIRequestContext, edge: string, pat: strin
   await upload(layer);
   for (const [i, tags] of image.images.entries()) {
     const labels: Record<string, string> = { 'org.opencontainers.image.title': image.name };
-    const commit = tags.find((t) => t.startsWith('sha-'));
-    if (i > 0 && commit) labels['org.opencontainers.image.revision'] = commit.slice(4);
+    // The commit of a `sha-` tag, else a tag that is a whole commit's hash (Q-OCI-356).
+    const commit = tags.find((t) => t.startsWith('sha-'))?.slice(4) ?? tags.find((t) => /^[0-9a-f]{40}$/.test(t));
+    if (i > 0 && commit) labels['org.opencontainers.image.revision'] = commit;
     const config = Buffer.from(JSON.stringify({ architecture: 'amd64', os: 'linux', config: { Labels: labels }, rootfs: { type: 'layers', diff_ids: [] } }));
     await upload(config);
     const manifest = Buffer.from(

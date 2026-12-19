@@ -23,6 +23,10 @@
         }
       </span>
     }
+    <!-- The image's tags that are a hash, this page's own among them, behind the quiet button: never a name (R-UI-283, Q-OCI-356). -->
+    @if (commitTagFacts().length > 0) {
+      <quader-hash-details [hashes]="commitTagFacts()" [label]="commitTagsLabel()" />
+    }
     @if (detail()?.prerelease) {
       <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
     }
