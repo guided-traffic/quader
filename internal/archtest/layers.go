@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, formats/indexbuild, servefacts, formats/nuget/{id,version,nupkg,nuspec,odata}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,hclread,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/rpm/{rpmfile,rpmver,repodata,rpmtest,build,keys,advisorykey}, formats/apk/{version,apkfile,adb,apkindex,dirindex,alpinekeys,advisorykey}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/composer/{names,semver,minify,archive,entry}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf layer = iota // every package the table below marks layerLeaf (config, errs, the formats' rules): usable from every layer
 
 	layerInfra  // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
@@ -323,9 +323,10 @@ func layerTable() []layerRule {
 		// format (edge), its data port and its vulnerability adapter read a name, a version and a constraint one way (formats/pub.md R-PUB-003).
 		{"internal/formats/pub/names", layerLeaf},
 		{"internal/formats/pub/pubver", layerLeaf},
-		// The pub readers of a package archive import only errs, workmem (pubspec, for the YAML tree's charge), internal/formats/untrusted
-		// (archive), go.yaml.in/yaml/v3 (pubspec alone, its node API), the standard library and each other: the pubspec as JSON by
-		// yaml 3.1.3's rules (pubspec) and the archive with its paths, links and texts (archive) (formats/pub.md R-PUB-004, Q-PUB-7).
+		// The pub readers of a package archive import only errs, workmem and internal/formats/yamlscan (pubspec, for the YAML tree's
+		// bound and charge), internal/formats/untrusted (archive), go.yaml.in/yaml/v3 (pubspec alone, its node API), the standard library
+		// and each other: the pubspec as JSON by yaml 3.1.3's rules (pubspec) and the archive with its paths, links and texts (archive)
+		// (formats/pub.md R-PUB-004, Q-PUB-7).
 		{"internal/formats/pub/pubspec", layerLeaf},
 		{"internal/formats/pub/archive", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
