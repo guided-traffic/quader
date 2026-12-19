@@ -108,17 +108,23 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Q-COMPOSER-42, H-4225, ADR-761, H-4224 closed; the README counts twenty formats; its release skipped after a timed-out cache restore of the lint, released with chain 33) and chain 33 (HASH-TAGS: an image's tags
   that are commit hashes, such as the hundreds of ghcr.io's `sigstore/cosign/cosign`, stand as a detail and not as version names,
   Q-OCI-356, Q-UI-2395, ADR-764; COMPOSER-6: Composer reads the security advisories of a Quader repository, so an update skips affected
-  versions and `composer audit` lists them, Q-COMPOSER-43, Q-COMPOSER-44, H-4276). The RPM, apk, conda and Cargo plans are built whole.
+  versions and `composer audit` lists them, Q-COMPOSER-43, Q-COMPOSER-44, H-4276; v0.359.0) and chain 34 (GEMS-6 to GEMS-9: a RubyGems
+  remote caches rubygems.org for `gem` and Bundler with its connection test, search and mirror, a gem version shows its dependencies,
+  Ruby, platforms and advisories, and a virtual serves one index a job appends to, Q-GEMS-41–44, Q-GEMS-49–54, ADR-763, H-4279, H-4281,
+  migration 00317; COMPOSER-7 and COMPOSER-8: a Composer version's dependencies, README and PHP grade, and the Composer virtual,
+  Q-COMPOSER-45, Q-COMPOSER-46, Q-COMPOSER-48–50, H-4278; REPO-OFF: a registry switched off in the admin area is shown nowhere in the
+  main area, Q-UI-2396, Q-UI-2397, ADR-770; DOCS-DROP: Terraform state backends, version-control archives and Git LFS leave the
+  documentation; STAMP-FIX: a Composer remote dates a changed document after the one before; a package's name in a repository's list
+  breaks after its slash; v0.360.0). The RPM, apk, conda and Cargo plans are built whole.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** item 10: GEMS-9 (the RubyGems virtual and its built index); REPO-OFF (a registry switched off in the admin
-  area is not shown in the main area, the owner's word of 2026-12-19). **Built, land with chain 34:** GEMS-6 (a RubyGems remote caches
-  rubygems.org for `gem` and Bundler), GEMS-7 (its connection test, its search of rubygems.org and its mirror), GEMS-8 (a gem
-  version's dependencies, Ruby, platforms and RubyGems advisories), COMPOSER-7 (a Composer version's dependencies, platform packages,
-  README and suggestions, graded by its PHP requirement), COMPOSER-8 (the Composer virtual), DOCS-DROP (Terraform state backend,
-  version-control archives and Git LFS leave the documentation, the owner's word of 2026-12-19).
+- **In work (builders):** item 10: SBT-5 (sbt's case in the e2e set `maven`), GEMS-10 (RubyGems' setup and screens); UI-FOLLOW (the
+  list badge says Composer's "Abandoned", the Bastion names PowerShell and Chocolatey). **Built, land with chain 35:** NV2-8 (PowerShell
+  and Chocolatey run their setup snippets against the v2 feed in the e2e set `nuget`), COMPOSER-9 (Composer's setup, the upload with its
+  version field, the abandoned package's banner), LATEST-COMMIT (an image's Latest is its newest named tag, a commit tag only where it
+  has no other).
 - **Next:** item 10, the formats NuGet v2, Composer, RubyGems and sbt: planned, builders from the plans; item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   after every other task, at low priority, the formats Hugging Face datasets, Dart/Flutter pub and Conan, in this order (the owner,
@@ -154,11 +160,12 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   ADR-761; HASH-TAGS (built) Q-OCI-356, Q-UI-2395, ADR-764 (written by the lander from the builder's draft); COMPOSER-6 (built)
   Q-COMPOSER-43, Q-COMPOSER-44, H-4276; GEMS-6 (built) Q-GEMS-41–44, H-4239, H-4241, ADR-763; GEMS-8 (built) none
   (Q-GEMS-28 revised); COMPOSER-7 (built) Q-COMPOSER-45, Q-COMPOSER-46, H-4278; GEMS-7 (built) Q-GEMS-49–51,
-  H-4279; COMPOSER-8 (built) Q-COMPOSER-48–50; DOCS-DROP (built) none; REPO-OFF Q-UI-2396, Q-UI-2397, Q-API-615, H-4282, ADR-770;
-  GEMS-9 Q-GEMS-52–54, H-4281, ADR-769, migration 00317 (renumbered at landing to stay in landing
-  order). Every other number of the planners' and the builders' blocks is free again; a new block starts
-  above ADR-770, Q-ARCH-1380, H-4282, Q-REPO-680, Q-CUR-302, Q-NUGET-256, Q-OLL-70, Q-OCI-356, Q-UI-2397, Q-COMPOSER-50, Q-GEMS-54,
-  Q-RPM-101, Q-APK-77 and the shared numbers named here.
+  H-4279; COMPOSER-8 (built) Q-COMPOSER-48–50; DOCS-DROP (built) none; REPO-OFF (built) Q-UI-2396, Q-UI-2397, ADR-770;
+  GEMS-9 (built) Q-GEMS-52–54, H-4281, migration 00317; NV2-8 (built) H-4283; COMPOSER-9 (built) Q-COMPOSER-51–53, H-4284;
+  LATEST-COMMIT (built) Q-OCI-357, H-4285; SBT-5 Q-MVN-62, Q-MVN-63, H-4286, ADR-774; GEMS-10 Q-GEMS-55–57, Q-UI-2401, Q-UI-2402,
+  H-4287, ADR-775; UI-FOLLOW Q-UI-2403, Q-UI-2404, H-4288, ADR-776. Every other number of the planners' and the builders' blocks is
+  free again; a new block starts above ADR-776, Q-ARCH-1380, H-4288, Q-REPO-680, Q-CUR-302, Q-NUGET-256, Q-OLL-70, Q-OCI-357,
+  Q-UI-2404, Q-COMPOSER-53, Q-GEMS-57, Q-MVN-63, Q-RPM-101, Q-APK-77 and the shared numbers named here.
 - **Open with the owner's word:** the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
   RENOVATE's recommendation (chain 30): Renovate merges its own pull requests only inside its schedule, Monday, so a group
   that gets new versions every week can be pushed again before its checks are green and never merge; a ruleset on `main` that requires
@@ -1154,8 +1161,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    COMPOSER-3, SBT-4, GEMS-5; with chain 28: COMPOSER-4 (the remote; it pulled the lookup, the version probe, the name guide and the
    probe forward from COMPOSER-5, whose search stays); with chain 29: COMPOSER-READ (a pasted command or page; the Drupal preset,
    whose every lookup answered `502`); with chain 32: COMPOSER-5 (search, presets, the connection test's stages, the
-   shadowing check, the mirror's names, versions as `1.2.0`); with chain 33: COMPOSER-6 (the advisories). In work:
-   GEMS-9; built, land with chain 34: GEMS-6, GEMS-7, GEMS-8, COMPOSER-7, COMPOSER-8. The queue: NV2-8, SBT-5, COMPOSER-9, GEMS-10.
+   shadowing check, the mirror's names, versions as `1.2.0`); with chain 33: COMPOSER-6 (the advisories); with chain 34: GEMS-6 to GEMS-9,
+   COMPOSER-7, COMPOSER-8. In work: SBT-5, GEMS-10; built, land with chain 35: NV2-8, COMPOSER-9. The queue: COMPOSER-10, GEMS-11 (the
+   e2e sets; NuGet v2 and sbt are then whole).
    Shared files to schedule: the coverage counts, the R-REPO-062 preset table, `e2e-legs.sh` and the
    nightly lanes (four formats add about 8 minutes each to lanes 2 and 3 at about 199 minutes), `ContractVersion` (SBT-3 raises it; GEMS-2's
    interface is optional and left it at 27), the migration numbers.
@@ -1218,7 +1226,16 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     Quader yet (SBT-5).
   - NV2-7 (chain 24): the Bastion's static client list (`web/src/bastion/data/formats.ts`) names three NuGet clients, without
     PowerShell and Chocolatey, until a Bastion is known to serve the v2 feed (NV2-8 checks it). PowerShell's guide keeps the section
-    title "Restore and install packages" (its ID stays). No snippet has run against a real client yet (NV2-8).
+    title "Restore and install packages" (its ID stays). NV2-8 (chain 35) ran every snippet against PSResourceGet,
+    PowerShellGet and Chocolatey; UI-FOLLOW adds the two clients to the Bastion's list.
+  - GEMS-9 (chain 34): a reindex of a virtual RubyGems repository, or of a remote with rules, answers `400` "merges at each request"
+    (repositories-and-proxy.md), no longer true there: it should enqueue `rubygems-index` with a whole read, as conda's does
+    (queued: GEMS-REINDEX). The platform of the built specs files is checked by GEMS-11's `gem install` of a native gem.
+  - NV2-8 (chain 35): H-4283, a remote's v2 search reads at most 8 MiB, and a PowerShell Gallery tag search with more than about
+    1,200 hits exceeds it (derived from the code, not run). The Chocolatey image is pulled by `e2e.sh`, not by `client-images.sh`, so
+    the legs that load the NuGet clients' tar do not grow by 916 MB.
+  - REPO-OFF (chain 34): the integration stack's stand-in reader now carries the upstream facts, so `presetOn` and Q-AUTHZ-306 see
+    real preset state in every area; the six areas it touched ran locally, the push runs the rest.
 - **The first lookup on a remote** (the owner, 2026-12-18 evening, quoted in §1): an Ollama lookup without a tag asked only for
   `latest`; `glm-5.4` has no `latest`, only `glm-5.4:cloud`, a cloud model whose manifest has no layers and whose config names
   `remote_host` ollama.com (its 60.2K downloads are pulls of that 302-byte stub). OLL-LOOKUP reads the tags from ollama.com and marks a
@@ -1291,9 +1308,12 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - OCI-PAGES: ghcr.io tags hundreds of cosign's images with 40-hex commit hashes, which the lists showed as version names (HASH-TAGS,
     built, chain 33: a tag wholly of 7 to 64 hex characters with a digit and a letter is a commit tag, listed after the named ones under
     "Commit tags (N)", in the checksums card of its image's row, and named "Commit tag of <time>" on its page, Q-OCI-356, Q-UI-2395; a
-    stored list's Latest, a key of the database, can still be a commit tag, named "Commit tag" by the screen: LATEST-COMMIT, queued); a whole list of cosign takes about three lookups' worth of the person's budget (30 a minute), which the screen says; another
+    stored list's Latest, a key of the database, can still be a commit tag, named "Commit tag" by the screen: LATEST-COMMIT, built, chain 35: an image's Latest is its newest named tag,
+    Q-OCI-357; H-4285: the list's filters `deprecated` and `signed` and its sort `grade` still read a build cache as Latest); a whole list of cosign takes about three lookups' worth of the person's budget (30 a minute), which the screen says; another
     replica reads its own (H-4272). The lander's gate 34 met a render answer of chain 29 without the `partial` OCI-PAGES adds, as gate 33
-    did with `displayName`, gate 35 with both and gate 36 with HASH-TAGS's `commitTags`; gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
+    did with `displayName`, gate 35 with both and gate 36 with HASH-TAGS's `commitTags`, gate 37 with a name broken inside itself in the German list of a
+    Composer virtual (mended by the lander: a name breaks after its slash) and gate 38 with the end-of-life count both RubyGems and
+    Composer had raised from 26 to 28, merged without a conflict (30 with both); gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
     check above the complexity bound once LOOKUP-ROOTS and COMPOSER-5 met (mended by the lander): a package that adds a required field
     or a counted interface meets the packages that landed after its base only at landing.
 - **Chain 25's CI** (run 50418944804): `web (Angular)` lost its runner in `make web-test` at 00:42Z, so Semantic Release was skipped
@@ -1886,7 +1906,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   2026-12-12, each at a machine load of about 40** and each passing alone on the same tree: `TestProtocol` of `oci` (the builder of
   OM-5), `TestR_DEB_027_…` of `debvirtual` in the gate of HELM-10 (the replica's readiness checks of the database, the schema and the
   object store timed out together; the area took 575 s against 127 s; alone 34 s) and `TestR_ARCH_024_…` of `files` in the gate of OC-2
-  (its setup's policy; alone 28 s), and once a statement timeout of `OCIBuildCacheLatest` (EXPLAIN about 1 ms) in a render run of
+  (its setup's policy; alone 28 s), and once a statement timeout of `OCIBuildCacheLatest` (since LATEST-COMMIT `OCINamedLatest`) (EXPLAIN about 1 ms) in a render run of
   the builder of OC-3 at load 87: load, not code; watched in CI, where the runners carry no such load.
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
   (the builder estimates a flake under 1 % a run, not seen in CI): watched in CI; if it fails on the restore phase, the seed rises to
@@ -1925,6 +1945,13 @@ No question waits: the owner answered the three of 2026-12-14 the same evening (
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)): none open since his answers
 of 2026-12-12 (the German versions tables stay blocks; promotion is built with M8).
+
+Open since 2026-12-19, told to him the same day:
+
+- **A package's page lists builds named by a commit tag alone above an older named tag** (LATEST-COMMIT, Q-UI-2395's order by time):
+  named tags first there too is a decision of its own.
+- **Q-TF-19's option (d)** stays as a decision record after DOCS-DROP removed the Terraform state backend from the documentation;
+  it is removed too if he says so.
 
 Acts only he can do:
 
