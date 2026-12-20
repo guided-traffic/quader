@@ -191,7 +191,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   README that lists formats names all of them or says "every format"; `TestR_UI_050` fails when a registered format has no manual page;
   the checklist "how to add a format" names the pages a format owes; DOCS-MANUAL and DOCS-DEV; no release of its own: a `docs:` commit
   releases nothing under the conventionalcommits preset) and chain 52 (VULN-PYPI: a remote of pypi.org is matched against public
-  advisories by default, `pypi` in `vulnerabilities.matching.public_upstreams`; its release published chain 51's manual; v0.370.1). The RPM, apk, conda and
+  advisories by default, `pypi` in `vulnerabilities.matching.public_upstreams`; its release published chain 51's manual; v0.370.1) and chain 53 (SYFT-UP: the image scanning's analyser on Grype v0.124.0 and
+  Syft v1.58.0, whose Debian archive reader `anchore/ar` replaces `blakesmith/ar` and its advisory without a fix, GHSA-8r27-mm5g-38ww;
+  H-3314 closed, `govulncheck-accepted.yaml` of `quader-grype` empty; v0.370.2). The RPM, apk, conda and
   Cargo plans are built whole; with chain 35 NuGet v2's plan too, with chain 36 sbt's and Composer's, with chain 37 RubyGems', and item
   10 with it.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
@@ -199,14 +201,14 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
 - **Paused on 2026-12-20 at about 03:30** (the owner: "Lass die Agent die aktuellen Aufgaben noch fertig entwickeln und dann lass
-  uns erstmal eine Pause machen"): no package starts until he writes. On resuming: chain 53 (below), then the next packages.
+  uns erstmal eine Pause machen"): no package starts until he writes. On resuming: chain 54 (below), then the next packages.
 - **In work (builders):** none.
-  **Built, on pushed branches, to land as chain 53:** ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index for
+  **Built, on pushed branches, to land as chain 54:** ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index for
   the advisory lookup by identifier, Q-VULN-394, H-4378); PERFGATE (`perfgate`, `41d9429e2` on it: `test/perfgate`, one switch and one
   nearest-rank percentile for every test, Q-ARCH-1397); PUB-FOLD (`pub-fold`, `bff2f6749`: PUB-7 and PUB-8 folded, ADR-811; its base
   lacks main's `754f6d378`, pick by subject); CONAN-1 and CONAN-2 (`conan-2`, `650014ea9`, `08e07f46b`); VULN-Q (`vuln-q`, `4933251d7` and `b46546ec5` on ADV-SEARCH-2:
   the free-text search reads the records and findings it matches through two `pg_trgm` indexes, migration 00321, Q-VULN-395, H-4379).
-  Chain 53's pages of `docs/developer/` (`vulnerabilities.md`, `build-and-test.md`, `database.md`, `formats.md`) were also changed by
+  Chain 54's pages of `docs/developer/` (`vulnerabilities.md`, `build-and-test.md`, `database.md`, `formats.md`) were also changed by
   chain 51: merge both sides.
   **Next, at low priority:** PUB-9, then PUB-10 (it extends chain 51's manual page for pub, keeps the render id `new-pub-remote` that
   PUB-7 and DOCS-MANUAL both added, takes the shot `new-pub` again) and PUB-11; CONAN-3.
@@ -216,7 +218,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   aktuell gegen dieses."); it is presented on 2026-12-20 with a private page of the renders of both palettes. It lands only on his word;
   open if it does: the severity scale's high step beside the accent, the start page drawn in Quader's palette, the choice not kept
   with the account, the Bastion and the documentation site in Quader's palette.
-- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 to 52, more land with chain 53); item 9 next
+- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 to 53, more land with chain 54); item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   after every other task, at low priority, the formats Hugging Face datasets, Dart/Flutter pub and Conan, in this order (the owner,
   2026-12-19: "Ich folge deiner Empfehlung für die nächsten Pakete. Diese haben aber niedrige Priorität und kommen erst nach allen
@@ -1467,22 +1469,27 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     the manual's pages outside `formats/` beyond their format lists; seven security pages (stored-content-format, upstream-downloads,
     deb-mirror, ui-asset-store, oci-uploads, legal-pages, status-badges). The machine has two Playwright pins (1.64.1 here, a newer one
     elsewhere): the newer goes in place everywhere.
-  - PUB-FOLD (built, chain 53): the copy carried the search attributes already, not the dependencies (fixed); the fill built a row from a
+  - SYFT-UP (landed with chain 53): a new Grype makes every scanner answer `analysis_outdated` to a stored analysis, so each image
+    is analysed again within about a day (Q-VULN-199). Left: the recorded analyser version is Grype's alone, so a bump of Syft alone
+    would not analyse stored images again (record `grype+syft`, ANALYSER-VER; the Renovate group moves both together until then);
+    Grype v0.124.0 against the published database 6.1.11 was first seen on the owner's installation, not in a test; example data
+    still names Grype 0.122.1 (realistic, left). Open with the owner: Renovate's group for Syft and Grype outside the Monday window.
+  - PUB-FOLD (built, chain 54): the copy carried the search attributes already, not the dependencies (fixed); the fill built a row from a
     nil pubspec for an archive Quader does not read (fixed). Left: the upstream lookup says "Yanked" for pub's retraction (PUB-10, a word
     per format); pub reads no pasted `dart pub add`, `flutter pub add` or pub.dev address (PUB-10); a NUL in Composer's dependency names
     (one unit case when Composer is next touched); each integration test starts its own stack (PUB-11).
-  - PERFGATE (built, chain 53): the old percentile copies were not nearest rank; some p99s are one rank stricter now. `e13_failover_test.go`
+  - PERFGATE (built, chain 54): the old percentile copies were not nearest rank; some p99s are one rank stricter now. `e13_failover_test.go`
     asserts the driver's P-13 and P-14 p99 on every push without the switch: watch the next nightly `e13`; if it flakes, that assertion
     goes behind the switch. Hand-written medians and the measurement tools' own percentiles are left (no p99, no test).
-  - ADV-SEARCH-2 (built, chain 53): the lookup by identifier uses migration 00320's index on every supported PostgreSQL; the hash
+  - ADV-SEARCH-2 (built, chain 54): the lookup by identifier uses migration 00320's index on every supported PostgreSQL; the hash
     join is left.
-  - VULN-Q (built, chain 53): a rare text reads 33 to 60 rows in under 1 ms where it read 100,000 findings in 142 to 247 ms; the advisory
+  - VULN-Q (built, chain 54): a rare text reads 33 to 60 rows in under 1 ms where it read 100,000 findings in 142 to 247 ms; the advisory
     import V-1 went from 0.50 to about 0.9 minutes (target 15); pg_trgm under the C classification makes no trigram of the Kelvin sign
     and the long s, so `vuln_trgm_fold` folds them. Left: a text without a trigram (`zz`) tests each finding, 400 ms where it took about
     150 (H-4378, accepted); the findings index costs 55 to 95 µs a written finding (try `fastupdate` on if an evaluation writes
     thousands); a text whose trigrams every record holds reads every such record (H-4379, measure at the run's size first). V-4 on the
     final build not measured.
-  - CONAN-1 and CONAN-2 (built, chain 53): a manifest is bounded at 16 MiB and 100,000 lines (boost's is 1.3 MB); Conan leaves links to
+  - CONAN-1 and CONAN-2 (built, chain 54): a manifest is bounded at 16 MiB and 100,000 lines (boost's is 1.3 MB); Conan leaves links to
     folders and empty folders out of its manifest (Q-CONAN-40). CONAN-3: an integration case with a hard-linked file (H-4354, the refusal
     stays unless a real package trips it), boost's real xz archive read once before the 30 s bound moves (H-4355), and the path
     `name/version/user/_`; CONAN-6 reads search results with `refs.ParseResult`; CONAN-9's `ViewAdapter.Compare` uses
@@ -1632,7 +1639,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     their paths, and failed at its setup (the lander's slip, run again with the paths: green); gate 52 failed in pub's check 6 under the race
     detector (PUB-4 left the chain); gate 53's renders could not start: the UI instance's database held migration 00319 from gate 52, which
     the chain without PUB-4 does not know (instance purged, renders run again); gate 54's `test` stopped on the Hugging Face manual page,
-    1503 words against R-UI-276's 1500, after TODAY-WORDS named today's commit in its table (shortened by the lander); gate 55's `test` stopped on the checksum of migration 00319, whose comment the lander had mended (its line written again: 00319 had not reached main); gate 56's `ui-layout-test` failed on every Firefox case: another project's newer Playwright had removed 1.64.1's Firefox and WebKit from the shared browser cache (installed again with `npx playwright install chromium firefox webkit`, the prerequisite `ui-layout-test` names), and its English renders on `new-pub-remote`: a pub remote's defaults answer 422 before PUB-7's preset (the manual's shot shows the local's form; checked with chain 53); gate 57 green; gate 58's integration step found no stack serving after the machine's restart (started again with `make integration-up`); gate 59 green; chain 39's release stopped on the job `image`: the path explainer's screen imported
+    1503 words against R-UI-276's 1500, after TODAY-WORDS named today's commit in its table (shortened by the lander); gate 55's `test` stopped on the checksum of migration 00319, whose comment the lander had mended (its line written again: 00319 had not reached main); gate 56's `ui-layout-test` failed on every Firefox case: another project's newer Playwright had removed 1.64.1's Firefox and WebKit from the shared browser cache (installed again with `npx playwright install chromium firefox webkit`, the prerequisite `ui-layout-test` names), and its English renders on `new-pub-remote`: a pub remote's defaults answer 422 before PUB-7's preset (the manual's shot shows the local's form; checked with chain 53); gate 57 green; gate 58's integration step found no stack serving after the machine's restart (started again with `make integration-up`); gate 59 green; gate 60 green (no integration area: no integration test runs the analyser's binary; `make test-analysers` ran in the builder's container). chain 39's release stopped on the job `image`: the path explainer's screen imported
     `internal/api/v1/explain_examples.json`, which the Containerfile's web stage did not copy, and every other web build ran in the
     whole checkout (copied by name, a unit test of R-ARCH-003 now reads the UI's imports that leave `web/`); gate 43's English renders stopped on the manual's assistant panel shot, stale after the lander's wording
     of the internal level (renewed); gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
