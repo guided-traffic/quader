@@ -1158,12 +1158,12 @@ export async function syncExploitProbabilities(admin: Api): Promise<void> {
 
 /**
  * The trend over 30 days (G5-54): the seed's findings are all detected within its own minutes, so the chart showed one day. The
- * findings of the many-version package are spread by SQL over the 30 days before, each on a day of its own from its id, so the bands
- * rise over the month. None is resolved by SQL: a status is the triage's, and the grades of the versions table stay as the cycle made
- * them. Only findings detected in the last day are moved, so a second seed moves nothing again.
+ * findings of the many-version package are spread by SQL over the 30 days before, each on a day from its version and advisory, so the
+ * bands rise over the month and are the same in every seed. None is resolved by SQL: a status is the triage's, and the grades of the
+ * versions table stay as the cycle made them. Only findings detected in the last day are moved, so a second seed moves nothing again.
  */
 function spreadDetections(): void {
-  psql(`UPDATE vuln_finding SET detected_at = now() - make_interval(days => 1 + abs(hashtext(id::text)) % 30)
+  psql(`UPDATE vuln_finding SET detected_at = now() - make_interval(days => 1 + abs(hashtext(version || advisory_id)) % 30)
          WHERE package_name = '${manyVersionsPackage.name}' AND detected_at > now() - interval '1 day';`);
 }
 
