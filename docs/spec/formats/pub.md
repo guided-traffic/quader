@@ -1919,14 +1919,14 @@ variable's name, and so do the snippets unless a token is pasted into them (Q-PU
 
 ### H-4323 · A version is published before the client's finalize
 
-Component: publishing (R-PUB-009). Subject: a `dart pub publish` stopped between the upload and the finalize. Live once PUB-5 lands. The
+Component: publishing (R-PUB-009). Subject: a `dart pub publish` stopped between the upload and the finalize. Live. The
 upload commits; the client never prints the success, and the person may think the publish failed. What makes it real: a CI job cancelled
 in that second. A second `dart pub publish` of the same archive succeeds (R-PUB-010) and prints it.
 
 ### H-4324 · The client prints its own credential advice before a refusal's reason
 
 Component: errors (R-PUB-005, R-PUB-023). Subject: every `403` the client receives, a malware refusal and a Bastion's read-only refusal
-included. Live once PUB-4 lands. The client prints "Insufficient permissions to the resource at the … package repository. You can modify
+included. Live. The client prints "Insufficient permissions to the resource at the … package repository. You can modify
 credentials using: dart pub token add …" before Quader's sentence [V-run]; for a refusal that is not about the token the first lines
 mislead. What makes it real: a malware block or a publish to a Bastion. Quader's sentence follows and says what happened; no status other
 than `401` and `403` lets the client print a reason on a read.
