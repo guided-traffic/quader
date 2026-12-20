@@ -244,10 +244,17 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   (branch `landing-chain55`, `913e3c25d`): PUB-9 (`pub-9`, the class virtual; reserved Q-PUB-51 to Q-PUB-54, H-4382, H-4383, ADR-812,
   Q-ARCH-1400), CONAN-3 (`conan-3`, the class local's write path; reserved Q-CONAN-42 to Q-CONAN-45, H-4384 to H-4386, ADR-813,
   Q-ARCH-1401, migration 00323) and ANALYSER-VER (`analyser-ver`, the recorded version names Grype and Syft; reserved Q-VULN-396, H-4387).
-  RENDER-RACE holds Q-ARCH-1398 and Q-UI-2422 in reserve. Next in the queue: PUB-10 (after PUB-9), CONAN-4 (after CONAN-3), DOCS-GEN, PUB-11,
+  RENDER-RACE holds Q-ARCH-1398 and Q-UI-2422 in reserve. Next in the queue: SYNC-EDIT (below, the next free slot), PUB-10 (after PUB-9), CONAN-4 (after CONAN-3), DOCS-GEN, PUB-11,
   SW-14. Built and stacked on chain 55: DOCS-55 (`docs-55`, the cross-format pages against what PUB-7 and PUB-8 built; every one of the 20
   formats with the class remote accepts its creation form's defaults, checked through `repository.validate`, not over HTTP). Left:
   `docs/developer/mirror.md` names only npm and NuGet as formats that list names for a mirror (with DOCS-GEN).
+  **SYNC-EDIT, decided by the owner on 2026-12-20:** a download kept in sync can be edited. He asked: "Warum kann ich bei einer aktuell
+  gehaltenen Version die Regel im Nachhinein nicht noch einmal anpassen (edit) ? Es löschen und neu angelegen zu müssen finde ich nicht
+  gut.", and of the options shown he took the one recommended: "Ja, bitte den Bearbeiten-Dialog mit Vorschau so bauen". It replaces
+  Q-CUR-248's first half (the development agent's). **Edit…** in the row's menu opens the dialog that sets a sync up, filled in, with its
+  preview; the range, the newest so many, the pre-releases and the byte bound change, the package stays; the history, the pause and who set
+  it up stay; after the save a run starts at once, none while the sync is paused, and a run in progress ends with the bounds it started
+  with; narrower bounds remove nothing. Reserved: Q-CUR-303, Q-UI-2423, H-4388, migration 00324 if one is needed.
   **Stacked as chain 55 on `landing-chain55`** (17 commits, migrations renumbered to 00321 and 00322; build, unit tests of the touched
   packages and `generate-check` green on it, the lander's gate not run yet), from: ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index (renumbered 00321 at landing: 00320 is THEME-1's) for
   the advisory lookup by identifier, Q-VULN-394, H-4378); PERFGATE (`perfgate`, `41d9429e2` on it: `test/perfgate`, one switch and one
