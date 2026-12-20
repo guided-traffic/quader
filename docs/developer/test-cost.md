@@ -3152,3 +3152,21 @@ mirror and the row of an archive Quader does not read (formats/pub.md R-PUB-016,
 The manual's shot `upstream-registries` is retaken for the row of pub.dev; it adds no test. With 25 formats the cost stays the same: the
 cases are pub's own and run in pub's area only; the contract's two additions are tested by the hint and kit tests every format already
 has.
+
+## 72. What pub's advisories, view data, dependencies and exposure add (PUB-8, 2026-12-20)
+
+The advisories of the ecosystem `Pub` on every class, a version's view data, the dependencies, the cleanup's lines and the endpoint's
+exposure of the pub format. Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords`, `TestR_PUB_020_NoAdvisoriesWithoutTheDataOrForAnInternalName`, `TestR_PUB_021_ARecordsRangeMeetsVersionsInPubsOrder`, `TestR_PUB_021_AFullQuotaIsA403WithItsSentence`, `TestR_PUB_021_AVersionIsDescribedByItsPubspecAndTheTextsOfItsArchive`, `TestR_PUB_021_TheSearchFindsADescriptionAndATopicNotTheReadme` | 10 ms or less each [V] | records built in the test, `pubtest` archives of about a kilobyte | the job `unit tests`: nothing measurable |
+| Unit, `pubspec`, `formatdata/pub` | `TestR_PUB_021_TheFactsReadTheFourKindsOfDependency`, `TestR_PUB_021_TheDependenciesAreTheHostedOnesOfTheRepository` | under 5 ms each [V] | one pubspec of a few hundred bytes | nothing measurable |
+| Kit, `TestR_PUB_001_Conformance` | checks 11 (view), 15 (wiki), 29 and 35 (exposure) now run for pub; the advisories' cases answer `200` and `404` | the four checks 0.04 s together [V]; the kit 0.91 to 0.93 s, on the base 1.00 to 1.83 s (three runs each; check 6 alone takes 0.7 s of it) [V] | the kit's archives; one record | nothing measurable |
+| Integration, `publocal` | `TestR_PUB_020_To_R_PUB_022_AdvisoriesAndAnEndpointOfALocal` ([advisories_test.go](../../test/integration/publocal/advisories_test.go)): two records of the scanning's test source and a claimed name's seeded, two replicas more (one answering from the data with the endpoint `customers`, one with the OSV source off); the listing and the answer, a claimed name, the data off, a version's page, the search and a dependent, the endpoint's range | 3.5 s, its own stack included; the area 5.9 to 6.3 s [V], about 2.4 s without the case [I] | eight archives of about a kilobyte; bodies below 2 KB | the shard of `publocal`: about 3.5 s [I] |
+| Integration, `pubremote` | `TestR_PUB_020_ARemotesListingNamesQuadersAdvisoriesTime` ([advisories_test.go](../../test/integration/pubremote/advisories_test.go)): one record seeded, the remote's listing and the answer | 2.2 s, its own stack included; the area 5.0 s [V] | two archives of about a kilobyte in the stub, none fetched | the shard of `pubremote`: about 2 s [I] |
+| Integration, `vulnsync` | `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes` fetches `Pub/all.zip` and its change file too | the area 120.9 s [V], the two requests more under a second [I] | the stub's two `Pub` records | nothing measurable |
+
+No e2e leg is added (PUB-11 is the format's). With 25 formats the cost stays the format's own: the cases are in the format's areas, and
+`vulnsync` asks one archive per ecosystem whatever the format count. Each integration test starts a stack of its own, which is most of its
+time; the remote's case could share the area's stack and save about a second and a half [I].
