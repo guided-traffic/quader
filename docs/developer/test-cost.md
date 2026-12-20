@@ -3170,3 +3170,19 @@ exposure of the pub format. Measured on the development machine (`darwin/arm64`,
 No e2e leg is added (PUB-11 is the format's). With 25 formats the cost stays the format's own: the cases are in the format's areas, and
 `vulnsync` asks one archive per ecosystem whatever the format count. Each integration test starts a stack of its own, which is most of its
 time; the remote's case could share the area's stack and save about a second and a half [I].
+
+## 80. What the folding of pub's packages adds (PUB-FOLD, 2026-12-20)
+
+A copy's dependencies, a remote's archive Quader does not read described by its listing, a Composer description with a NUL character,
+and the renders of a pub repository's cleanup rule editor and a pub remote's tab Upstream (formats/pub.md R-PUB-013, R-PUB-016,
+R-PUB-017, R-PUB-021; formats/composer.md R-COMPOSER-025). Measured on the development machine (`darwin/arm64`, beside other sessions'
+runs at a load average of 23 to 37) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit | `TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing` also reads the version's search attributes and its description; `TestR_COMPOSER_025_TheSearchAttributesHoldNoNUL` | under 5 ms each [V] | a listing and an archive of a few hundred bytes; one `composer.json` built in the test | the job running the unit tests: nothing measurable [I] |
+| Integration, area `publocal` | the case `a copy is found by its description and depends on what its source depends on` of `TestR_PUB_010_And_R_PUB_013_DeleteRestoreCopyAndMove`: a publish with a dependency, the copy, the search by the description and by `dependsOn` | 0.16 to 0.23 s in three runs; the area 9.4 and 12.2 s [V] | one archive of about a kilobyte; answers below 2 KB | the shard holding `publocal`: about 0.2 s [I] |
+| Render | `cleanup-editor-pub` (admin: pub's conditions in the rule editor) and `repository-pub-upstream-guide` (power: the tab Upstream while the search is off, the guide opened, `http` looked up), in English and German | 6 and 18 pictures a language, no finding [V]; about 9 s a language in the job `ui-layout` at 0.378 s a picture [I] | the seed's two repositories without packages; the upstream's answers from the route | a push that changes pub's own code and the nightly: about 9 s; every other push nothing, as pub's budget stays `new-pub-remote` [I] |
+
+The areas `pubremote` (9.4 s), `composerlocal` (7.8 s) and `vulnsync` (158.5 s) ran green without a case added [V]. With 25 formats the
+cost stays the same: the cases are pub's and Composer's own and run in their areas only.
