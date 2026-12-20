@@ -16352,10 +16352,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-385 questions on [spec/architecture.md](spec/architecture.md).
+387 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 385 questions</summary>
+<summary>Q-ARCH: 387 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16735,6 +16735,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1361](spec/architecture.md#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row) | The run of every job with a dedup key waits for the enqueues that shared its row | Decided by the development agent on 2026-12-18 (package SIG-WAKE) | (a) The run of every job with a dedup key takes its row `FOR UPDATE` before its handler; (b) The scheduler writes a task's job in its kind's mode | — |
 | [Q-ARCH-1380](spec/architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart) | A setup template can write a package's head and its leaf apart | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-3 of [sbt-plan.md](projektplan/plans/sbt-plan.md)) | (a) A placeholder of the core, `<package-head>`, the package before its last `/` or `:`; `<package-leaf>` becomes the part after it; an install template places the package by `<package>` or by the two together | [ADR-745](#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart) |
 | [Q-ARCH-1381](spec/architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) | The commit of a fill carries the digests the engine held it to | Decided by the development agent on 2026-12-19 in building package GEMS-RACE | (a) `CommitEvent.Verified`: the digests the content was held to, set by the committer that compared them, the engine for a fill, the upload's spool for an upload | [ADR-783](#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) |
+| [Q-ARCH-1384](spec/architecture.md#q-arch-1384--the-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-the-search-hint-pubsearch-as-additions) | The contract gains the repository's host rule in a probe's answer and the search hint `pubSearch`, as additions | Decided by the development agent on 2026-12-20 (package PUB-7) | (a) `ProbeAnswer.MayReach func(*url.URL) bool`, the rule every fetch of the repository applies, and one list value; `ContractVersion` stays 28 | — |
 | [Q-ARCH-1386](spec/architecture.md#q-arch-1386--an-xz-compressed-tar-is-read-with-its-checks-verified-as-liblzma-verifies-them) | An xz-compressed tar is read with its checks verified, as liblzma verifies them | Decided by the development agent on 2026-12-20 in building package CONAN-2 | (a) The blocks reader with every check verified: the CRC32 of the stream header, of each block header and of the index, each block's check (CRC32, CRC64 or SHA-256), the sizes a block header states, the zero padding, each index record against its block, the footer against the header and the index | — |
 | [Q-ARCH-1388](spec/architecture.md#q-arch-1388--check-28-holds-each-planned-file-to-the-digests-its-gate-announced-as-the-engine-does) | Check 28 holds each planned file to the digests its gate announced, as the engine does | Decided by the development agent on 2026-12-19 in building package HELD-FOLLOW | (a) The engine's rule: the gate's SHA-256, SHA-512 and SHA-1 where they bind (`ChecksumAlwaysVerified`, a digest-addressed path, or the remote's policy, `verify-if-available` where the fixture's section names none, as a remote is created), committed with `Host.FillHeld`; the fixtures announce the digests of the bytes they serve | — |
 | [Q-ARCH-1389](spec/architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file) | Check 28 holds a format that admits `require` to a SHA-256 for each planned file | Decided by the development agent on 2026-12-19 in building package ANNOUNCE-DIGESTS | (a) Check 28 fails a planned file without a SHA-256 or stronger from its gate where the format declares neither fact | — |
@@ -20313,10 +20314,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-44 questions on [spec/formats/pub.md](spec/formats/pub.md).
+47 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 44 questions</summary>
+<summary>Q-PUB: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20363,6 +20364,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-41](spec/formats/pub.md#q-pub-41--a-remotes-archive-quader-does-not-read-is-stored-as-it-came-without-a-versions-row) | A remote's archive Quader does not read is stored as it came, without a version's row | Decided by the development agent on 2026-12-19 | (a) Stored as it came, without a version's row; a pubspec that names another package or version than the path stays `502` | — |
 | [Q-PUB-42](spec/formats/pub.md#q-pub-42--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-pub) | A remote's catalogue looks a package up by its name now and names the guide `pub` | Decided by the development agent on 2026-12-19 | (a) The lookup by exact name and `VersionProbe` over the listing now, search `none` with a new guide `pub`; the search with PUB-7 | [ADR-793](#adr-793--the-name-guides-gain-pub) |
 | [Q-PUB-43](spec/formats/pub.md#q-pub-43--a-listings-fill-mirrors-the-upstreams-retraction-and-discontinuation-into-the-remotes-rows) | A listing's fill mirrors the upstream's retraction and discontinuation into the remote's rows | Decided by the development agent on 2026-12-19 | (a) Each fill of a listing, and each archive's fill from the stored listing, writes the retraction of every version the listing names and the package's discontinuation into the rows the remote holds | — |
+| [Q-PUB-44](spec/formats/pub.md#q-pub-44--an-archive-quader-does-not-read-gets-the-minimal-row-of-its-listing-marked-pubunread) | An archive Quader does not read gets the minimal row of its listing, marked `pub.unread` | Decided by the development agent on 2026-12-20 | (a) The row of the stored listing's entry, the item property `pub.unread` with the reader's code; no migration | — |
+| [Q-PUB-45](spec/formats/pub.md#q-pub-45--the-stage-format-reads-the-listing-of-meta-as-far-as-the-probes-64-kib-reach) | The stage Format reads the listing of `meta` as far as the probe's 64 KiB reach | Decided by the development agent on 2026-12-20 | (a) Read the cut listing from its start: `name`, `latest` and each version read whole; `versions` named only for a whole answer | — |
+| [Q-PUB-46](spec/formats/pub.md#q-pub-46--a-mirror-pass-plans-every-version-of-a-name-within-the-engines-bounds) | A mirror pass plans every version of a name, within the engine's bounds | Decided by the development agent on 2026-12-20 | (a) Every version the listing names, newest first, each with its prerelease flag; a retracted one too | — |
 | [Q-PUB-50](spec/formats/pub.md#q-pub-50--an-archives-files-are-bounded-by-pubdevs-256-mib) | An archive's files are bounded by pub.dev's 256 MiB | Decided by the development agent on 2026-12-19 in building package PUB-4-FIX | (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers | — |
 
 </details>

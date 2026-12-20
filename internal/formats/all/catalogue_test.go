@@ -57,9 +57,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name over the gem's info file and the search through the source's search API; a gem name has no levels
 		// (formats/rubygems.md R-GEMS-018).
 		"rubygems": {search: "search", built: true},
-		// A lookup by exact name over the package's listing; the search through the upstream's api comes with the remote's presets, and a
-		// package name has no levels (formats/pub.md R-PUB-017).
-		"pub": {built: true},
+		// A lookup by exact name over the package's listing and the search through the upstream's api/search; a package name has no
+		// levels (formats/pub.md R-PUB-017).
+		"pub": {search: "search", built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

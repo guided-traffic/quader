@@ -57,7 +57,7 @@ reason, a log line and `quader_remote_secret_unresolved{repo} = 1`, before a cli
 
 ## Test connection
 
-**Test connection** sends the section as it stands, with the typed password, never the stored one, and shows each stage as
+**Test connection** sends the section as it stands, typed password included, never the stored one, and shows each stage as
 decided; a failed stage names its reason, **Technical details** the upstream's answer. 60 tests an hour per person.
 
 | Stage | Fails when |
@@ -82,6 +82,7 @@ The reason then names the root the format expects, such as:
 | Maven | `https://repo.maven.apache.org/maven2/` |
 | npm | `https://registry.npmjs.org/` |
 | NuGet | `https://api.nuget.org/v3/index.json` |
+| pub | `https://pub.dev/` |
 | PyPI | `https://pypi.org/simple/` |
 | RPM | `https://dl.rockylinux.org/pub/rocky/` |
 | RubyGems | `https://rubygems.org/` |

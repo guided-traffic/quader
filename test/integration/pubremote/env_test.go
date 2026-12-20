@@ -1,15 +1,17 @@
 //go:build integration
 
 // Package pubremote tests the remote class of the pub format against the integration stack and the counting test upstream of
-// test/pubstub (formats/pub.md R-PUB-014 to R-PUB-016): a listing asked with the API's Accept and fetched once per freshness period, the
+// test/pubstub (formats/pub.md R-PUB-014 to R-PUB-017): a listing asked with the API's Accept and fetched once per freshness period, the
 // served listing on Quader's addresses without the upstream's advisories' time, an archive fetched once from the address its listing
 // names on the stub's second host, a version the listing does not name refused without a request, an archive that differs from its
 // archive_sha256 refused and not stored, an archive without one stored and marked unchecked, an unknown package's 404 remembered, a
-// version the upstream drops kept listed and marked, a stale listing revalidated with one conditional request answered 304, and the
-// purge of a restore (R-BAK-008). The reading of a listing, the rewrite, the gate's checksum, the probe and the catalogue are the unit
-// tests' and the kit's (internal/formats/pub). The stub runs in the test process on TLS as repo.pub.localhost, archives.pub.localhost
-// and foreign.pub.localhost; the replica reaches them through app.Options.DialOverride, and the egress rules admit the loopback address
-// the stub listens on, as an operator would. Archives of about a kilobyte built in the test, listings below two kilobytes.
+// version the upstream drops kept listed and marked, a stale listing revalidated with one conditional request answered 304, the purge
+// of a restore (R-BAK-008), and the catalogue's cases (catalogue_test.go): the search, a mirror pass, the shadowing check, the
+// connection test and the row of an archive Quader does not read. The reading of a listing, the rewrite, the gate's checksum, the hint
+// and the catalogue's answers are the unit tests' and the kit's (internal/formats/pub). The stub runs in the test process on TLS as
+// repo.pub.localhost, archives.pub.localhost and foreign.pub.localhost; the replica reaches them through app.Options.DialOverride, and
+// the egress rules admit the loopback address the stub listens on, as an operator would. Archives of about a kilobyte built in the
+// test, listings below two kilobytes.
 //
 // What these tests do not prove, and who does: that dart pub get resolves through a remote, which is package PUB-11's e2e set.
 package pubremote

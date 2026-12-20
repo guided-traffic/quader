@@ -2,8 +2,9 @@
 
 Status: specified on 2026-12-19, the owner's order of the same day (after every other task, at low priority, the second of three new
 formats); of it, the Bastion's error shape (R-PUB-023, PUB-1), the leaves of names and versions (R-PUB-003, PUB-2), the readers of
-an archive (R-PUB-004, PUB-3) and the class `local` with its listing, archives, errors and credentials and the three requests of a publish
-(PUB-4) are built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that
+an archive (R-PUB-004, PUB-3), the class `local` with its listing, archives, errors and credentials and the three requests of a publish
+(PUB-4), its deploy, retraction, discontinuation and deletion (PUB-5), and the class `remote` with its preset, connection test, catalogue
+and mirror (PUB-6, PUB-7) are built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that
 builds it (`PUB-<n>`); one package changes the platform (PUB-1, a sixth error shape of the Bastion's own answers), and the plan's table
 says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
@@ -88,8 +89,9 @@ and `Probes` join with the remote's and the virtual's adapters, as `Register` re
 PUB-6: the class `remote` with the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified` and `Probes`
 of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class `remote`; PUB-5: `ItemsRestorer`, `RemovalLocker`,
 `Yanker`, `Deprecator`, `DeprecationFinder`, `RawDeployer`, `ScreenPublisher` and `ItemsCopier` (R-PUB-011 to R-PUB-013), `NoCopy`
-gone; the preset and the probe path (PUB-7) and the class `virtual` (PUB-9) join with their packages; the clients with their snippets
-(PUB-10); the capabilities of the list below with their packages).
+gone; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go) and the probe path of
+[probe_hint.go](../../../internal/formats/pub/probe_hint.go); the class `virtual` (PUB-9) joins with its package; the clients with
+their snippets (PUB-10); the capabilities of the list below with their packages).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -119,7 +121,7 @@ The format `pub` is registered in `internal/formats/all` ([all.go](../../../inte
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `ItemsCopier`, `Yanker`, `Deprecator` (subject
   `package`) with `DeprecationFinder`, `RawDeployer`, `ScreenPublisher`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter
   `DocumentNamedArtifacts` (the archive's address comes from the listing), `FillInspector`, `VersionLister` (R-REPO-079), `Catalogue`,
-  `VersionProber`, `MirrorLister` and `ProbeHinter`.
+  `VersionProber`, `MirrorLister`, `ProbeHinter` and `ProbeNamer`.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/pub`, `internal/formatdata/pub` and
   the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's changes of the platform are the
   Bastion's sixth error shape (R-PUB-023, PUB-1) and its two codes in the API's list of a copy's refusals, `pub_name_taken` and
@@ -592,7 +594,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-PUB-017
 
 Status: **Built** (PUB-6: `BeforeArtifact` of [remote.go](../../../internal/formats/pub/remote.go), `InspectFill` and `commitFill` of
-[fill.go](../../../internal/formats/pub/fill.go); unit `TestR_PUB_016_*`, integration `pubremote`).
+[fill.go](../../../internal/formats/pub/fill.go); unit `TestR_PUB_016_*`, integration `pubremote`; PUB-7: the row of an archive Quader
+does not read, `pub.unread` (Q-PUB-44), unit `TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing`).
 
 The remote announces the listing's `archive_sha256` in `BeforeArtifact` and the engine checks every archive it fills against it,
 `ChecksumAlwaysVerified` (Q-PUB-19): a mismatch answers `502 upstream_integrity_mismatch` and stores nothing, as the client itself would
@@ -602,41 +605,63 @@ what it stored.
 
 - **The archive is read as a publish reads it** (R-PUB-004) after the check: an archive whose pubspec names another package or version
   than its path is `502 upstream_package_mismatch` and is not stored; one Quader does not read, past a bound or a rule of R-PUB-004, is
-  stored as it came without a version's row (Q-PUB-41, H-4327).
+  stored as it came (Q-PUB-41) with the minimal row of its listing's entry (Q-PUB-44): the name and version of its path, the listing's
+  pubspec, retraction and publish time, the stored SHA-256, no README, CHANGELOG, license or SDK constraint, and the property
+  `pub.unread` with the reader's code (`pub_invalid_archive`, or `payload_too_large` past a bound of size). The row holds it when the
+  upstream drops the version (R-PUB-015); an archive whose version the stored listing no longer names when it is committed records no
+  row (H-4327).
 
 Acceptance criteria:
 
-- Integration (`pubremote`): the stub serves an archive that differs from its listing: `502`, nothing stored; a matching one stored once.
+- Integration (`pubremote`): the stub serves an archive that differs from its listing: `502`, nothing stored; a matching one stored once;
+  an archive Quader does not read is served, carries `pub.unread` and its row, and stays listed when the upstream drops its version.
 
 ### R-PUB-017 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-PUB-017
 
-Status: **Partly built** (PUB-6: the probe, a `HEAD` of a remote's archive, unit `TestR_REPO_065_WhatAProbeOfPubIs`; the catalogue's
-lookup by exact name and `VersionProbe` over the listing, with no search and the guide `pub` until the search lands (Q-PUB-42),
-[catalogue.go](../../../internal/formats/pub/catalogue.go); the preset, the connection test, the search, the shadowing check and the
-mirror with PUB-7).
+Status: **Built** (PUB-6: the probe, a `HEAD` of a remote's archive, unit `TestR_REPO_065_WhatAProbeOfPubIs`; the lookup and
+`VersionProbe`; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go), the hint and the facts of
+[probe_hint.go](../../../internal/formats/pub/probe_hint.go), the search of [catalogue.go](../../../internal/formats/pub/catalogue.go),
+the mirror of [mirror.go](../../../internal/formats/pub/mirror.go); unit `TestR_PUB_017_*`, the kit's catalogue cases of
+`TestR_PUB_001_Conformance`, integration `pubremote` ([catalogue_test.go](../../../test/integration/pubremote/catalogue_test.go))).
 
 - **The preset** `pub-dev`: "pub.dev", `https://pub.dev/`, no `extraHosts`, no terms (Q-PUB-21; R-REPO-062's row). The repository
   of the project `upstream` keyed `pub-dev` (R-REPO-066).
 - **The connection test** shows R-UI-288's stages: the address and the policy, DNS, TCP or the proxy, TLS with the certificate, HTTP,
-  Credential, then Format: `GET <upstream>api/packages/meta` with the API's `Accept` (Q-PUB-22), whose answer must be a JSON listing of
-  `meta` with at least one version and an absolute `archive_url`; its facts name the versions counted and the archive's host, and a host
-  outside the upstream's origin and `extraHosts` fails the stage with `pub_archive_host_not_allowed` and the host to add. The hint
-  (`ProbeHinter`) names a web page (`pub_hosted_url_expected`: "<url> answers with a web page; a hosted pub repository answers
-  `api/packages/<name>` with JSON") and a `404` (`pub_probe_package_absent`: the upstream holds no package `meta`, H-4320).
+  Credential, then Format: `GET <upstream>api/packages/meta` (Q-PUB-22), asked without an `Accept`, which pub.dev answers with the
+  listing as `application/json` [V-live 2026-12-20] and Quader's own pub repository with its listing (Q-PUB-3). The stage reads the probe's
+  64 KiB from the start of the listing as far as they reach (Q-PUB-45): the listing of `meta` with at least one version and an absolute
+  `archive_url`. Its facts: `latest`, the version of the listing's `latest`, else the highest it read; `versions`, their number, where the
+  answer came whole; `archiveHost`, the host of the first archive it read.
+
+  | Answer | Hint (the stage fails) |
+  |---|---|
+  | a web page with `2xx`, `404` or `410` | `pub_hosted_url_expected`: a hosted pub repository's URL is the one `PUB_HOSTED_URL` takes, such as `https://pub.dev/` |
+  | `404` or `410` that is no web page | `pub_probe_package_absent`: the upstream holds no package `meta` (H-4320) |
+  | `2xx` that is no listing of `meta` with a version and an absolute `archive_url` | `pub_listing_unreadable` |
+  | a listing whose archives are on a host the repository may not reach | `pub_archive_host_not_allowed`, naming the host to add to the extra hosts; or plain http from an https upstream, which no fetch follows (H-4326, [Q-ARCH-1384](../architecture.md#q-arch-1384--the-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-the-search-hint-pubsearch-as-additions)) |
+  | a listing of `meta` on a host the repository reaches, a refusal, a `5xx` | none: the stages' own verdicts |
+
 - **The probe** of a version (R-REPO-065) is a `HEAD` of its archive, which downloads it.
-- **The catalogue** (`Lookup`, `VersionProbe`) reads the listing; `Search` asks `api/search?q=<text>` and lists the first page's names
-  (Q-PUB-23), where the upstream answers it [V-live: pub.dev does]; an upstream that answers it `404` has no search, which the catalogue
-  says. No levels: pub names have none.
-- **The shadowing check** (R-REPO-048) asks the remote members' listings of the name.
+- **The catalogue** (`Lookup`, `VersionProbe`) reads the listing; `Search` asks `api/search?q=<text>` and lists the first page's names,
+  ten on pub.dev [V-live 2026-12-20] (Q-PUB-23); a text that is a package's exact name answers that package first, from the page or
+  from its listing. The search's hint is `pubSearch`. An upstream that answers `api/search` with `404`, `405`, `406`, `410` or `501`, or
+  with JSON that is no page of names, has no search for the engine's cache period, with the hint `noSearch`; another status is
+  `502 upstream_error`. A page names more than ten names only through its `next`, which the search marks as cut (H-4330). No levels:
+  pub names have none.
+- **The shadowing check** (R-REPO-048) asks the remote members' listings of the name: the format's `PackageDocumentPath`, no code of
+  its own. It is dormant until pub's virtual class (PUB-9): the integration test writes the virtual repository as data.
 - **The mirror** (`MirrorLister`) offers `names` alone: the include patterns without a wildcard are the names (Q-PUB-24); each pass fills
-  the listing and the newest version's archive of each.
+  the listing and plans every version's archive, newest first, which the engine bounds by the mirror's versions per package and
+  prereleases (R-REPO-051, R-REPO-052; Q-PUB-46). A retracted version is planned like any other.
 
 Acceptance criteria:
 
-- Unit (`pub`): the hint for an HTML page and a `404`; the stage Format for a listing without versions and for an archive on a foreign
-  host.
-- Integration (`pubremote`): the probe, a catalogue lookup and search, the shadowing check and a mirror pass of two names against the stub.
+- Unit (`pub`): the hint for a web page, a `404`, a listing that is no listing of `meta`, an archive on a host the repository may not
+  reach and one over plain http; the stage's facts for a whole and a cut listing (`TestR_PUB_017_*`).
+- Kit (`TestR_PUB_001_Conformance`): the catalogue's search against an upstream that searches and one that answers no search.
+- Integration (`pubremote`): a search with the exact name first, a mirror pass of the name the include names, the shadowing check, the
+  connection test with and without the archive host and against an upstream without `meta`, all against the stub.
 
 ## The virtual class
 
@@ -892,7 +917,8 @@ Made in this change: the preset's row in R-REPO-062's table ([repositories-and-p
 build the format (the plan's checklist): R-BAS-095's shape table and the interface version, the error shapes of R-BAS-058 (PUB-1, with
 its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-REPO-016's formats, R-STOR-071's row (PUB-4); R-MAL-016's row,
 R-SIG-044's row (PUB-5); R-REPO-079's row, R-REPO-065's probe row, R-OPS-049's row, the guide `pub` and the lookup's row of R-CUR-029
-([remote-curation.md](../remote-curation.md)) (PUB-6, made); R-REPO-066's preset repository (PUB-7);
+([remote-curation.md](../remote-curation.md)) (PUB-6, made); R-REPO-066's preset repository, the hint `pubSearch` in Q-CUR-166's
+table, Q-ARCH-1384 of [architecture.md](../architecture.md) (PUB-7, made);
 R-VULN-003's ecosystems as built and its acceptance list, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010,
 R-EP-018's formats and the runtimes table of api-and-ui.md (PUB-8).
 
@@ -915,7 +941,8 @@ R-EP-018's formats and the runtimes table of api-and-ui.md (PUB-8).
 - **What a remote stores is what its listing names.** Every archive is held to the listing's `archive_sha256`, whatever the policy
   (R-PUB-016), and served through Quader, never by the upstream's own URL (R-PUB-002). An archive whose listing names no SHA-256 is
   stored as its upstream served it and carries `pub.unchecked`; it is fetched only from the address the listing names, on the upstream's
-  origin or an `extraHosts` entry.
+  origin or an `extraHosts` entry, and the connection test names a host outside them before a fill meets it (R-PUB-017). An archive
+  Quader does not read carries `pub.unread`, and its row holds only what the listing says of it (Q-PUB-44, H-4327).
 - **A version never changes** once published (R-PUB-010): every `pubspec.lock` `sha256` stays true, and a deleted version cannot come back
   with other bytes for 90 days.
 - **Credentials.** `401` is answered only to a missing or refused credential, since the client deletes a token on `401` (R-PUB-005). The
@@ -1212,6 +1239,7 @@ Context: the stored listing names the upstream's archive URLs and advisory time;
 ### Q-PUB-21 · One preset, pub.dev; no terms
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-7.
 
 Context: pub.dev's policy restricts no mirror or proxy, keeps a discontinued package available and does not let a package be unpublished
 [V-live]; its footer links Google's Terms of Service and, as "API Terms", the Google APIs Terms of Service, whose section 5e forbids
@@ -1231,6 +1259,7 @@ are those whose providers restrict mirroring (Anaconda, Chocolatey; R-REPO-062).
 ### Q-PUB-22 · The format's probe is the listing of `meta`
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-7.
 
 Context: a pub repository has no root document; the upstream test fails on a `404` (R-REPO-024); `api/packages/versions/new` needs a
 token [V-live]. `meta` is a dependency of Flutter's SDK and of most packages; pub.dev answers its listing with 119 versions [V-live].
@@ -1246,6 +1275,7 @@ token [V-live]. `meta` is a dependency of Flutter's SDK and of most packages; pu
 ### Q-PUB-23 · The catalogue searches through `api/search` where the upstream answers it
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-7.
 
 Context: the repository specification has no search; pub.dev answers `api/search?q=` with ten names and `next` [V-live]; the client has no
 search command [V-doc].
@@ -1260,6 +1290,7 @@ search command [V-doc].
 ### Q-PUB-24 · A mirror takes literal names only
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-7.
 
 Context: the specification lists no names; pub.dev's `api/package-names` is its own and was not read; a mirror's method `names` takes include
 patterns without a wildcard ([discover.go](../../../internal/mirror/discover/discover.go) `MethodNames` [V]).
@@ -1513,7 +1544,7 @@ pubspec past a bound, an entry the reader refuses. RubyGems stores such a `.gem`
 | (a) Stored as it came, without a version's row; a pubspec that names another package or version than the path stays `502` (chosen) | A version the upstream serves and every client installs is installable through Quader; the checksum held it | No row: the version is not held when the upstream drops it, and an unchecked one carries no mark (H-4327) |
 | (b) `502`, nothing stored | Everything a remote stores has a row | A version of a public package fails through Quader for a rule of Quader's publish |
 
-**Choice:** (a). **Applied in the spec:** R-PUB-016.
+**Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-44 (PUB-7): such an archive gets its listing's row.
 
 ### Q-PUB-42 · A remote's catalogue looks a package up by its name now and names the guide `pub`
 
@@ -1548,6 +1579,57 @@ a version after the remote stored it, and may drop it later; a retracted version
 
 **Choice:** (a). **Applied in the spec:** R-PUB-015.
 
+### Q-PUB-44 · An archive Quader does not read gets the minimal row of its listing, marked `pub.unread`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+Built: PUB-7, `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/pub/fill.go).
+
+Context: Q-PUB-41 stored such an archive without a row, so the remote did not hold its version when the upstream dropped it (H-4327). A
+version's row needs a pubspec of 2 B to 1 MiB ([00319_pub.sql](../../../internal/meta/postgres/migrations/00319_pub.sql) [V]); the
+stored listing carries each version's pubspec, within the same bound (`maxPubspecBytes` of
+[rewrite.go](../../../internal/formats/pub/rewrite.go) [V]), and it is the pubspec dart pub reads in a resolution.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row of the stored listing's entry, the item property `pub.unread` with the reader's code; no migration (chosen) | The version is held when dropped and listed on the screens; the mark stands where `pub.unchecked` stands; no schema change | The row's pubspec is the listing's, not checked against the archive's; no README, CHANGELOG, license or SDK constraint (H-4327) |
+| (b) A column `unread` of `pub_versions` | The row says it itself | A migration for a mark the item's properties already carry |
+| (c) Q-PUB-41 as it stands, no row | Nothing new | The version is lost to the remote when the upstream drops it |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-016.
+
+### Q-PUB-45 · The stage Format reads the listing of `meta` as far as the probe's 64 KiB reach
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+Built: PUB-7, `readProbeListing` of [probe_hint.go](../../../internal/formats/pub/probe_hint.go).
+
+Context: the connection test hands a format at most 64 KiB of the probe's answer and whether it held more
+([probe.go](../../../internal/proxy/upstream/probe.go) [V]). pub.dev's listing of `meta` is 76,034 bytes with 119 versions, and it begins
+with `name` and `latest` [V-live 2026-12-20].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the cut listing from its start: `name`, `latest` and each version read whole; `versions` named only for a whole answer (chosen) | No change of the probe every format shares; the name, the newest version and its archive's host stand at the start | The count is missing for pub.dev; an archive named beyond 64 KiB is not checked (H-4331) |
+| (b) A larger bound of the probe for pub | The whole listing | A change of the shared probe and the contract for one format; the listing grows with each release of `meta` |
+| (c) Another package with a short listing | Read whole | No other package is held by every mirror and proxy of pub.dev as `meta` is (Q-PUB-22) |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-017.
+
+### Q-PUB-46 · A mirror pass plans every version of a name, within the engine's bounds
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+Built: PUB-7, `MirrorPlan` of [mirror.go](../../../internal/formats/pub/mirror.go).
+
+Context: the specification said that a pass fills each name's newest archive. The engine bounds a pass by the mirror's versions per
+package and its prereleases (R-REPO-051, R-REPO-052); RubyGems and Composer plan every version for it to bound
+([rubygems mirror.go](../../../internal/formats/rubygems/mirror.go) [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every version the listing names, newest first, each with its prerelease flag; a retracted one too (chosen) | The mirror's settings decide, as for every format; a lockfile's older or retracted version is served when the upstream is away | A name with many versions stores each unless the setting bounds it |
+| (b) The newest version only | The least storage | The mirror's settings decide nothing; a project pinned to an older version is not served offline |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-017.
+
 ## What this does not cover
 
 ### Q-PUB-50 · An archive's files are bounded by pub.dev's 256 MiB
@@ -1573,7 +1655,7 @@ the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
 ### H-4320 · An upstream without the package `meta` fails the connection test
 
 Component: the connection test (R-PUB-017). Subject: a remote whose upstream holds only its own packages (another Quader's local, a
-private pub server). Live once PUB-7 lands. The stage Format asks `api/packages/meta`, which such an upstream answers `404`; the hint says
+private pub server). Live since PUB-7. The stage Format asks `api/packages/meta`, which such an upstream answers `404`; the hint says
 why, and the remote still serves what the upstream holds. What makes it real: a remote of a partner's private repository. A test that
 takes a package to try would need a change of R-REPO-024.
 
@@ -1618,10 +1700,27 @@ CDN). Live since PUB-6. Such an archive is not fetched until the host is an `ext
 names the host (R-PUB-017). What makes it real: a private pub server that redirects archives to its bucket. pub.dev keeps its archives on
 its own origin [V-live].
 
-### H-4327 · A remote's archive Quader does not read has no row
+### H-4327 · A remote's archive Quader does not read has only its listing's row
 
-Component: the remote (R-PUB-016, Q-PUB-41). Subject: an archive the upstream serves that breaks a bound or a rule of R-PUB-004, on any
-remote. Live since PUB-6. Such an archive is stored as it came, without a version's row and without the format's properties: when the
-upstream's listing stops naming the version, the served listing leaves it out and R-REPO-079 marks nothing; one whose listing named no
-SHA-256 carries no `pub.unchecked`; the screens list no version of it. What makes it real: a package on pub.dev whose pubspec is larger
-than the reader's bound or uses YAML the reader refuses. While the upstream lists the version it is served as every other.
+Component: the remote (R-PUB-016, Q-PUB-41, Q-PUB-44). Subject: an archive the upstream serves that breaks a bound or a rule of
+R-PUB-004, on any remote. Live since PUB-6, narrowed by PUB-7. Such an archive is stored as it came with the row of its listing's entry
+and the property `pub.unread`: the row's pubspec is the listing's, which nothing checked against the archive's, and it has no README,
+CHANGELOG, license or SDK constraint, so the version's page shows none. An archive whose version the stored listing stops naming between
+its fetch and its commit records no row and is not held when the upstream drops it. What makes it real: a package on pub.dev whose
+pubspec is larger than the reader's bound or uses YAML the reader refuses. While the upstream lists the version it is served as every
+other.
+
+### H-4330 · A search of pub.dev reaches its first ten names
+
+Component: the catalogue's search (R-PUB-017, Q-PUB-23). Subject: a person who curates a remote of pub.dev and searches a common word.
+Live since PUB-7. The search reads the first page of `api/search`, ten names on pub.dev [V-live 2026-12-20], and marks the list as cut
+where the page names a next one; a package the text names exactly is answered first wherever it ranks. What makes it real: a word
+such as `http` or `flutter`, which hundreds of packages match. The lookup by exact name finds any package.
+
+### H-4331 · The connection test reads the first 64 KiB of the listing of `meta`
+
+Component: the stage Format (R-PUB-017, Q-PUB-45). Subject: an upstream whose listing of `meta` is longer than 64 KiB, pub.dev's
+included (76,034 bytes [V-live 2026-12-20]). Live since PUB-7. The stage names no count of versions for it, and checks the host of the
+archives the first 64 KiB name; an archive named further on, on a host the repository may not reach, passes the test and is refused at
+its first fill (`502 foreign_host_denied`, R-PUB-014). What makes it real: an upstream that keeps the archives of some versions on
+another host. The newest version stands at the start of the listing and its archive's host is checked.

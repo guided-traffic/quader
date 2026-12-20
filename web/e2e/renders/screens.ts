@@ -3304,8 +3304,11 @@ const terraformCreate: Screen[] = [
   { id: 'new-rubygems-local', path: `/ui/projects/${mainProject}/repositories/new/rubygems`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-rubygems-virtual', path: `/ui/projects/${otherProject}/repositories/new/rubygems`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A pub local's creation form as it stands before its screens are built (formats/pub.md R-PUB-026): no class virtual. The manual's
-  // shot of the format (docs/manual/formats/pub.md). The remote's form comes with its preset (PUB-7).
+  // shot of the format (docs/manual/formats/pub.md).
   { id: 'new-pub-local', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: createForm('Local') },
+  // A new pub remote (formats/pub.md R-PUB-017): pub.dev in the field, its connection test, and a server whose archives lie on a host the
+  // repository may not reach.
+  { id: 'new-pub-remote', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: pubRemoteForm, de: true },
   // The remote's settings: its connection test in stages (R-UI-288).
   { id: 'repository-settings-rubygems-remote', path: `/ui/projects/${otherProject}/repositories/${rubygemsRepos.remote}/settings`, kinds: ['admin'], walk: rubygemsRemoteSettings, de: true },
   // A Composer virtual (formats/composer.md R-COMPOSER-019): its members and its deploy target, in the project of the seeded packages.
@@ -3658,6 +3661,45 @@ async function* rubygemsRemoteForm(page: Page): AsyncGenerator<string> {
     'rubygems_web_page',
     "https://rubygems.org/gems/rails/versions answered with a web page, not as a gem source. A gem source's URL is the one a Gemfile's source line names, such as https://rubygems.org/.",
     'versions',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
+  await upstream.locator('.test > button').click();
+  await hintShown(upstream);
+  yield 'test-hint';
+  await page.unroute('**/upstream-tests');
+}
+
+/** A passed test of pub.dev as the server answers it: the listing of meta read as far as the probe's 64 KiB reach, so no count. */
+const pubPassed = passedTest({
+  asked: 'https://pub.dev/api/packages/meta',
+  status: '200 OK',
+  format: { probePath: 'api/packages/meta', contentType: 'application/json; charset="utf-8"', latest: '1.17.0', archiveHost: 'pub.dev' },
+});
+
+/**
+ * A new pub remote (formats/pub.md R-PUB-017): pub.dev in the field, tested in stages (answered by the route, so pub.dev is not
+ * contacted); then a private server whose listing names its archives on another host, whose test fails with the host to add.
+ */
+async function* pubRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://pub.dev/');
+  yield 'presets';
+  await page.route('**/upstream-tests', (route) => testStream(route, pubPassed));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="format"]')).toBeVisible();
+  yield 'test';
+  await page.unroute('**/upstream-tests');
+  await page.locator('#f-remote-url').fill('https://pub.example.com/');
+  const asked = 'https://pub.example.com/api/packages/meta';
+  const listing = '{"name":"meta","latest":{"version":"1.17.0","archive_url":"https://storage.example.com/packages/meta-1.17.0.tar.gz"';
+  const body = failedTest(
+    passedTest({ asked, status: '200 OK', format: { probePath: 'api/packages/meta', contentType: 'application/json' } }),
+    'format',
+    'pub_archive_host_not_allowed',
+    `${asked} names the archives of meta on storage.example.com, which this repository may not reach: add storage.example.com to its extra hosts.`,
+    { exchange: exchange(asked, 200, { 'Content-Type': 'application/json' }, listing) },
   );
   await page.route('**/upstream-tests', (route) => testStream(route, body));
   await upstream.locator('.test > button').click();

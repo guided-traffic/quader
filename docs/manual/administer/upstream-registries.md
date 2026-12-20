@@ -31,6 +31,7 @@ in it, and it has no members, policies or service accounts.
 | Composer | `packagist`, `drupal` |
 | RPM | `rocky`, `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` |
 | RubyGems | `rubygems` |
+| pub | `pub-dev` |
 | Generic | `github` (GitHub releases) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
@@ -58,7 +59,7 @@ Every registry starts **switched off** and **Internal**: nothing reaches a regis
   **Switch all on**.
 - A switched-off registry answers `404 repository_disabled` and is listed only here.
 
-**Size** is the gross size of the registry's cache, also while it is off.
+**Size** is the gross size of the registry's cache, also while off.
 
 On a narrow screen each registry is a card.
 

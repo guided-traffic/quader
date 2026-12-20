@@ -198,6 +198,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.composer-search:Search for a package's name or a word of its description, for example monolog; a package's full name, such as drupal/token, is found first.`;
     case 'rubygemsSearch':
       return $localize`:@@upstream.hint.rubygems-search:Search for a gem's name or a word of its summary, for example nokogiri; a gem's exact name is found first.`;
+    case 'pubSearch':
+      return $localize`:@@upstream.hint.pub-search:Search for a package's name or a word of its description, for example http; a package's exact name is found first.`;
     case 'huggingFace':
       return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's or a dataset's ID, for example Qwen2.5 or imdb; open one by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct or datasets/stanfordnlp/imdb.`;
     case 'condaIndex':

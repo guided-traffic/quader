@@ -87,6 +87,9 @@ const (
 	SearchHintRubyGemsSearch SearchHint = "rubygemsSearch"
 	// SearchHintRpmIndex: words of a package's name, over the roots whose repomd.xml Quader read (RPM).
 	SearchHintRpmIndex SearchHint = "rpmIndex"
+	// SearchHintPubSearch: a package's name or a word of its description, through the repository's api/search, a package's exact name
+	// first (pub).
+	SearchHintPubSearch SearchHint = "pubSearch"
 
 	// SearchHintNoSearch: no search; a package's exact name. The hint of a format without one of its own.
 	SearchHintNoSearch SearchHint = "noSearch"
@@ -98,7 +101,7 @@ func SearchHints() []SearchHint {
 		SearchHintDockerHub, SearchHintDockerHubUnavailable, SearchHintQuay, SearchHintGHCR, SearchHintGitLab, SearchHintOCIRegistry,
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintNuGetV2Search, SearchHintGalaxy,
 		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintCondaIndex, SearchHintApkIndex,
-		SearchHintCargoSearch, SearchHintComposerSearch, SearchHintRubyGemsSearch, SearchHintRpmIndex, SearchHintNoSearch,
+		SearchHintCargoSearch, SearchHintComposerSearch, SearchHintRubyGemsSearch, SearchHintRpmIndex, SearchHintPubSearch, SearchHintNoSearch,
 	}
 }
 

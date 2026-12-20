@@ -3134,3 +3134,21 @@ the copy and the move of a pub package (formats/pub.md R-PUB-009 to R-PUB-013, R
 No render is added: the copy dialog's two new sentences of a refusal (`pub_name_taken`, `pub_version_exists`) show in the screen
 `copy-pypi-page-stale`'s place and were rendered once by hand, not as a new render. With 25 formats the cost stays the same: the cases
 are pub's own and run in pub's areas only.
+
+## 73. What the pub remote's preset, connection test, search and mirror add (PUB-7, 2026-12-20)
+
+The preset `pub-dev`, the connection test's stage Format with its hints and facts, the catalogue's search, the shadowing check, the
+mirror and the row of an archive Quader does not read (formats/pub.md R-PUB-016, R-PUB-017). Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit | `TestR_PUB_017_TheHintNamesAHostedURLAndTheArchiveHost` (15 answers), `TestR_PUB_017_TheStageFormatNamesTheNewestVersionAndTheArchiveHost`, `TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing` | under 5 ms each [V] | listings of `meta` up to 4 KiB built in the test; an archive of a few hundred bytes | the job running the unit tests: nothing measurable [I] |
+| Kit | `TestR_PUB_001_Conformance`: check 22 with the catalogue's two cases, an upstream that searches and one that answers no search | under 5 ms; the whole kit 0.90 s [V] | a search page of three names | nothing measurable [I] |
+| Integration, area `pubremote` | the catalogue's cases of `TestR_PUB_014_To_R_PUB_017_ARemoteReadsAPubRepository` ([catalogue_test.go](../../test/integration/pubremote/catalogue_test.go)): the search 0.04 s, the mirror pass 0.28 s, the shadowing check 0.10 s, three connection tests 0.01 s, the archive not read 0.16 s | 0.59 s together; the area 7.4 s [V] | four remotes, a local and a virtual of the stub's registry; archives of about a kilobyte, listings below 2 KB, a search page of two names | the shard holding `pubremote`: about 1 s (its weight in `test/integration/weights.txt` 6 → 7) [I] |
+| Web unit | the four hints in `R-UI-214 R-UI-288 every reason of the upstream test …` (`server-texts.spec.ts`), `pub-dev` in `R-UI-272 every repository the product declares …` (`upstream-project.spec.ts`), `pubSearch` in `R-CUR-018 R-CUR-007 the hint under the search field …` (`remote-upstream.spec.ts`) | under 4 ms each [V, `.out/test-web.xml`] | none | the job `web`: nothing measurable [I] |
+| Render | `new-pub-remote`: the preset in the field, the passed test and the failed one with the archive's host, in English and German; the one pair of pub's budget (`selection.ts`) | 18 pictures a language (three states, light and dark, at 1440, 1024 and 390 px), no finding [V]; about 7 s a language in the job `ui-layout` at 0.378 s a picture [I] | answers of the route, no upstream | the job `ui-layout` of every push: about 7 s, as pub's budget renders on every push [I] |
+
+The manual's shot `upstream-registries` is retaken for the row of pub.dev; it adds no test. With 25 formats the cost stays the same: the
+cases are pub's own and run in pub's area only; the contract's two additions are tested by the hint and kit tests every format already
+has.

@@ -43,6 +43,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"nuget:nuget-org", "nuget:powershell-gallery", "nuget:chocolatey",
 		"oci:docker-hub", "oci:quay", "oci:ghcr", "oci:gitlab",
 		"ollama:ollama", "ollama:huggingface-gguf",
+		"pub:pub-dev",
 		"pypi:pypi",
 		"rpm:rocky", "rpm:almalinux", "rpm:centos-stream", "rpm:fedora", "rpm:epel", "rpm:opensuse", "rubygems:rubygems",
 		"terraform:terraform-registry", "terraform:opentofu-registry",

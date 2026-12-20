@@ -1,4 +1,4 @@
-- heading "Upstream registries 43" [level=1]
+- heading "Upstream registries 44" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -406,6 +406,19 @@
     - switch "Switch on Hugging Face GGUF"
     - img "Internal": shield
     - combobox "Visibility of Hugging Face GGUF":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: 0 B
+- heading "Dart and Flutter (pub) 0 of 1 on" [level=2]
+- list "Dart and Flutter (pub) 0 of 1 on":
+  - listitem:
+    - link "pub.dev":
+      - /url: /ui/admin/upstream/pub-dev
+    - text: upstream/pub-dev
+    - switch "Switch on pub.dev"
+    - img "Internal": shield
+    - combobox "Visibility of pub.dev":
       - option "Private"
       - option "Internal" [selected]
       - option "Public"

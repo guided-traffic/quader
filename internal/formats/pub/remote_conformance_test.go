@@ -108,8 +108,29 @@ func heldRow(repoID int64, v string) rows.Version {
 	}
 }
 
+// kitSearchAnswer is pub.dev's answer of api/search [V-live] for the kit's text: three names, the kit's package among them, and no next.
+const kitSearchAnswer = `{"packages":[{"package":"kit_extra"},{"package":"kit_core"},{"package":"kit_more"}]}`
+
+// catalogueFixture is check 22's: the lookup over the listing, once with a search through api/search, the search of a text the page
+// names three packages of taking three pages of one, and once against an upstream whose api/search answers 404, which offers no search
+// (R-PUB-017, Q-PUB-23).
+func catalogueFixture() *formattest.CatalogueFixture {
+	lookup := formattest.CatalogueCase{
+		Base: kitUpstream, Limit: 1, Documents: map[string][]byte{listingPath(kitPackage): kitListing("1.0.0", kitKept, kitRefused)},
+		Package: kitPackage, Absent: "kit_absent", Malformed: "kit core", Search: "kit",
+	}
+	searching, absent := lookup, lookup
+	searching.Name = "a hosted pub repository with a search"
+	searching.Answers = map[string]formattest.CannedAnswer{
+		kitUpstream + pathSearch + "?q=kit": {Body: []byte(kitSearchAnswer), Header: http.Header{"Content-Type": {"application/json"}}},
+	}
+	absent.Name, absent.ExpectSearchUnavailable = "a hosted pub repository whose api/search answers 404", true
+	return &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{searching, absent}}
+}
+
 // remoteConformance adds the class remote's fixtures to the kit's: check 4 (the rewrite of a listing's archive_url), 22 (the lookup over
-// the listing), 23 and 24 (the delivery rules and the held version over the listing) and 28 (the version plan: a version's archive).
+// the listing and the search through api/search), 23 and 24 (the delivery rules and the held version over the listing) and 28 (the
+// version plan: a version's archive, by a download ahead and by a mirror pass).
 func remoteConformance(fx *formattest.Fixture) {
 	up := kitRemote(kitKept, kitRefused)
 	listing := listingPath(kitPackage)
@@ -118,11 +139,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		Docs:          []formattest.RemoteDoc{{Name: "a package's listing", Path: listing, Body: up.Docs[listing]}},
 		DownloadLinks: archiveURLs,
 	}
-	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "a hosted pub repository", Base: kitUpstream, Limit: 1,
-		Documents: map[string][]byte{listing: kitListing("1.0.0", kitKept, kitRefused)},
-		Package:   kitPackage, Absent: "kit_absent", Malformed: "kit core",
-	}}}
+	fx.Catalogue = catalogueFixture()
 	fx.Delivery = &formattest.DeliveryFixture{
 		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
 		Upstream: kitUpstream,

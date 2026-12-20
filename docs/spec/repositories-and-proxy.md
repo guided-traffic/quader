@@ -2147,12 +2147,12 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today forty-three: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
+    (Q-REPO-379); today forty-four: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
     `alpine`, `openwrt` (apk), `crates-io` (Cargo), `packagist`, `drupal` (Composer), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
-    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM), `rubygems` (RubyGems). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM), `rubygems` (RubyGems), `pub-dev` (pub). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -3148,7 +3148,7 @@ Priority: **MVP** · Covers: RMT-004
 | `composer` | `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org`, no credential (every project's archive, [formats/composer.md](formats/composer.md) R-COMPOSER-018) | |
 | `rubygems` | `rubygems` | rubygems.org | `https://rubygems.org/` | `index.rubygems.org`, no credential (the compact index both clients read for the host `rubygems.org`; no terms: rubygems.org's Terms of Service of 25 June 2025 license mirrors and restrict no proxy, [formats/rubygems.md](formats/rubygems.md) R-GEMS-015, Q-GEMS-22) | yes |
 | `conan` | `conancenter` | ConanCenter | `https://center2.conan.io/` | none: every recipe and binary file is served by the same host (no terms: ConanCenter publishes none for its remote, [formats/conan.md](formats/conan.md) R-CONAN-020, Q-CONAN-23) | yes |
-| `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | none (the archives its listings name are on its own origin; no terms: pub.dev's policy restricts no mirror and the packages carry their authors' licenses, [formats/pub.md](formats/pub.md) R-PUB-017, Q-PUB-21; not built, PUB-7) | yes |
+| `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | none (the archives its listings name are on its own origin; no terms: pub.dev's policy restricts no mirror and the packages carry their authors' licenses, [formats/pub.md](formats/pub.md) R-PUB-017, Q-PUB-21) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`

@@ -2368,9 +2368,10 @@ func (r PageRefresh) StoredUpstream() discover.Upstream
 func RefreshDocument(ctx context.Context, r PageRefresh) error
 
 // ProbeHinter reads the answer of the upstream test's probe (ProbeAnswer = catalog.ProbeAnswer: the address asked, the status, the media
-// type, at most 64 KiB of the body and whether it held more) and gives a hint (ProbeHint = catalog.ProbeHint: a stable code and an
-// English sentence that names the address and never repeats the body) where its clients' documented root is often mistyped. It runs for
-// every answer, whatever its status, and never changes the verdict; Register derives catalog.Entry.Hint from it (ADR-329).
+// type, at most 64 KiB of the body and whether it held more, and MayReach, the repository's host rule for an address the answer names,
+// Q-ARCH-1384) and gives a hint (ProbeHint = catalog.ProbeHint: a stable code and an English sentence that names the address and never
+// repeats the body) where its clients' documented root is often mistyped. It runs for every answer, whatever its status, and never
+// changes the verdict; Register derives catalog.Entry.Hint from it (ADR-329).
 type ProbeHinter interface {
 	ProbeHint(a ProbeAnswer) (h ProbeHint, ok bool)
 }
@@ -17759,6 +17760,30 @@ Conan archive has no digest of its own before it is read; its members are held t
 
 **Choice:** (a). A reserved check type is passed over, as liblzma does; a filter other than a lone LZMA2 stays refused, as in the blocks
 reader. **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-1384 · The contract gains the repository's host rule in a probe's answer and the search hint `pubSearch`, as additions
+
+Status: **Decided by the development agent** on 2026-12-20 (package PUB-7) — selected from the options below; it stands until the owner
+objects. Built: `ProbeAnswer.MayReach` of [catalog.go](../../internal/formats/catalog/catalog.go), filled by the stage Format of
+[probe.go](../../internal/proxy/upstream/probe.go) with the repository's client's `Allowed`; `SearchHintPubSearch` of
+[catalogue.go](../../internal/mirror/discover/catalogue.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt).
+Tests: `TestR_PUB_017_TheHintNamesAHostedURLAndTheArchiveHost` (`formats/pub`), integration `pubremote`.
+
+Context: a pub listing names each archive's address, which a remote fetches only on the upstream's host or an extra host
+([formats/pub.md](formats/pub.md) R-PUB-014, H-4326); the connection test is where a person learns that the host is missing (R-PUB-017).
+A hint reads the answer alone and does not know the repository's extra hosts. pub's search needs a hint of the closed list
+`discover.SearchHints` (Q-PUB-23). The surface is frozen (R-ARCH-025).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ProbeAnswer.MayReach func(*url.URL) bool`, the rule every fetch of the repository applies, and one list value; `ContractVersion` stays 28 (chosen) | The test and a fill judge a host by one rule, plain http from an https upstream included; a format that ignores the field behaves as before | One field and one value more on the surface |
+| (b) The extra hosts as data in the answer | The hint decides itself | A second reading of the host rule in a format, which drifts from the client's |
+| (c) No host check in the test; the first fill says it | No contract change | The failure surfaces at a client's install, not where the URL is entered |
+| (d) The hint `noSearch` for pub's search | No value added | The screen tells the reader that a searching upstream offers no search |
+
+**Choice:** (a). Both are additions, recorded in the frozen surface's file.
+**Applied in the spec:** R-ARCH-008's contract block; [formats/pub.md](formats/pub.md) R-PUB-017; [remote-curation.md](remote-curation.md)
+Q-CUR-166's table.
 
 ### Q-ARCH-1388 · Check 28 holds each planned file to the digests its gate announced, as the engine does
 

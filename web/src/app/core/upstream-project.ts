@@ -168,6 +168,7 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   opensuse: 'openSUSE',
   openwrt: 'OpenWrt',
   rubygems: 'rubygems.org',
+  'pub-dev': 'pub.dev',
 };
 
 /**

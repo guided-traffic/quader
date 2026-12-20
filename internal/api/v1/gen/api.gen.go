@@ -10086,6 +10086,7 @@ const (
 	UpstreamCatalogueSearchHintNugetSearch          UpstreamCatalogueSearchHint = "nugetSearch"
 	UpstreamCatalogueSearchHintNugetV2Search        UpstreamCatalogueSearchHint = "nugetV2Search"
 	UpstreamCatalogueSearchHintOciRegistry          UpstreamCatalogueSearchHint = "ociRegistry"
+	UpstreamCatalogueSearchHintPubSearch            UpstreamCatalogueSearchHint = "pubSearch"
 	UpstreamCatalogueSearchHintQuay                 UpstreamCatalogueSearchHint = "quay"
 	UpstreamCatalogueSearchHintRpmIndex             UpstreamCatalogueSearchHint = "rpmIndex"
 	UpstreamCatalogueSearchHintRubygemsSearch       UpstreamCatalogueSearchHint = "rubygemsSearch"
@@ -10135,6 +10136,8 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintNugetV2Search:
 		return true
 	case UpstreamCatalogueSearchHintOciRegistry:
+		return true
+	case UpstreamCatalogueSearchHintPubSearch:
 		return true
 	case UpstreamCatalogueSearchHintQuay:
 		return true
@@ -18315,7 +18318,8 @@ type ConnectionTestStage struct {
 	// `go_proxy_private`, `maven_repository_expected`, `maven_probe_absent`, `conda_channel_page`, `conda_subdir_url`,
 	// `conda_anaconda_terms`, `conda_channel_expected`, `cargo_sparse_index_expected`, `cargo_git_index`,
 	// `cargo_config_unreadable`, `composer_web_page`, `composer_v1_only`, `composer_root_unreadable`, `rpm_root_expected`,
-	// `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`.
+	// `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`,
+	// `pub_hosted_url_expected`, `pub_probe_package_absent`, `pub_listing_unreadable`, `pub_archive_host_not_allowed`.
 	Reason *string                  `json:"reason"`
 	State  ConnectionTestStageState `json:"state"`
 }
@@ -30112,7 +30116,8 @@ type UpstreamCatalogue struct {
 	// (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
 	// remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
 	// names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
-	// (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018);
+	// (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018); `pubSearch` the
+	// search API of a hosted pub repository (formats/pub.md R-PUB-017);
 	// `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
 	// upstream without a search and without a hint of its own.
 	// Null where the format names none.
@@ -30147,7 +30152,8 @@ type UpstreamCatalogueSearch string
 // (formats/helm.md R-HELM-014); `condaIndex` a Conda remote's indexes (formats/conda.md R-CONDA-016); `apkIndex` an apk
 // remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
 // names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
-// (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018);
+// (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018); `pubSearch` the
+// search API of a hosted pub repository (formats/pub.md R-PUB-017);
 // `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
 // upstream without a search and without a hint of its own.
 // Null where the format names none.

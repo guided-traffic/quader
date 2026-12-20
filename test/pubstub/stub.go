@@ -1,12 +1,14 @@
-// Package pubstub is a counting test upstream of a hosted pub repository (formats/pub.md R-PUB-014 to R-PUB-016): a repository host
+// Package pubstub is a counting test upstream of a hosted pub repository (formats/pub.md R-PUB-014 to R-PUB-017): a repository host
 // that answers each package's listing of version 2 of the repository specification as pub.dev does, with an ETag, max-age=120 and a 304
-// to a conditional request, and a second host that serves the archives the listings name, as a pub server that keeps its archives in
-// object storage does. Every request is counted by host, path and authorization scheme (test/stubkit), and the Accept of every listing's
-// request is kept, so a test asserts what the remote asked. It runs on TLS in the test process of the integration area pubremote, where
-// a client reaches its hosts through DialOverride.
+// to a conditional request, and the first page of pub.dev's search, and a second host that serves the archives the listings name, as a
+// pub server that keeps its archives in object storage does. Every request is counted by host, path and authorization scheme
+// (test/stubkit), and the Accept of every listing's request is kept, so a test asserts what the remote asked. It runs on TLS in the
+// test process of the integration area pubremote, where a client reaches its hosts through DialOverride.
 //
 //	GET https://repo.pub.localhost/<reg>/api/packages/<name>          ─▶ the listing, an ETag, max-age=120, 304 on If-None-Match;
 //	                                                                     404 application/xml for an unknown package, as pub.dev's store
+//	GET https://repo.pub.localhost/<reg>/api/search?q=<text>          ─▶ pub.dev's first page of a search: the names that hold the text,
+//	                                                                     ten at most, and next where there are more
 //	GET https://archives.pub.localhost/<reg>/archives/<name>-<v>.tar.gz ─▶ the archive; Tampered: its last byte flipped
 //
 // A version's archive_sha256 is the SHA-256 of its archive, unless NoSHA leaves it out (the member is optional in the specification).
@@ -22,6 +24,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -45,7 +48,11 @@ func LoopbackHosts() []string { return []string{RepoHost, ArchiveHost, ForeignHo
 const (
 	KindListing = "listing"
 	KindArchive = "archive"
+	KindSearch  = "search"
 )
+
+// searchPage is the number of names a page of the search names, as pub.dev's.
+const searchPage = 10
 
 // MediaAPI is the media type of version 2 of the repository specification, the listing's Content-Type and the Accept a client sends.
 const MediaAPI = "application/vnd.pub.v2+json"
@@ -180,6 +187,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		kind = KindListing
 	case strings.HasPrefix(rest, "archives/") && strings.HasSuffix(rest, ".tar.gz"):
 		kind = KindArchive
+	case rest == "api/search" && host == RepoHost:
+		kind = KindSearch
 	}
 	w, done := s.counts.Record(w, r, kind)
 	defer done()
@@ -192,6 +201,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.listing(w, r, reg, pkgs, strings.TrimPrefix(rest, "api/packages/"))
 	case kind == KindArchive && ok:
 		s.archive(w, r, pkgs, strings.TrimSuffix(strings.TrimPrefix(rest, "archives/"), ".tar.gz"))
+	case kind == KindSearch && ok:
+		search(w, r, reg, pkgs, r.URL.Query().Get("q"))
 	default:
 		http.NotFound(w, r)
 	}
@@ -236,6 +247,29 @@ func (s *Server) listing(w http.ResponseWriter, r *http.Request, reg string, pkg
 		return
 	}
 	write(w, MediaAPI, b)
+}
+
+// search answers the first page of a search as pub.dev's api/search does: the names of the registry's packages that hold the text, in
+// their order, and the address of the next page where there are more. A registry the stub does not hold answers 404.
+func search(w http.ResponseWriter, r *http.Request, reg string, pkgs map[string]Package, text string) {
+	var found []string
+	for name := range pkgs {
+		if strings.Contains(name, strings.ToLower(text)) {
+			found = append(found, name)
+		}
+	}
+	slices.Sort(found)
+	doc := map[string]any{}
+	hits := []map[string]string{}
+	for _, n := range found[:min(len(found), searchPage)] {
+		hits = append(hits, map[string]string{"package": n})
+	}
+	doc["packages"] = hits
+	if len(found) > searchPage {
+		doc["next"] = "https://" + r.Host + "/" + reg + "/api/search?q=" + url.QueryEscape(text) + "&page=2"
+	}
+	b, _ := json.Marshal(doc)
+	write(w, `application/json; charset="utf-8"`, b)
 }
 
 // entry is a version's object of a listing.

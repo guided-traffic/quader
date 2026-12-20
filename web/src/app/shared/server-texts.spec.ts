@@ -209,6 +209,10 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'rubygems_web_page',
       'rubygems_no_compact_index',
       'rubygems_index_unreadable',
+      'pub_hosted_url_expected',
+      'pub_probe_package_absent',
+      'pub_listing_unreadable',
+      'pub_archive_host_not_allowed',
     ];
     const said = codes.filter((c) => reasonText(c) === general);
     expect(said).toEqual([]);

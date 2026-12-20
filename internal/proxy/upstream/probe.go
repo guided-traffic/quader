@@ -551,7 +551,11 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 	// A Bearer challenge the stage Credential followed to its token service is the registry's API answering, whatever page it
 	// carries: Quay answers /v2/ with 401, the challenge and a text/html body [V-live 2026-12-17]. The hint reads the other answers.
 	if p.hint != nil && !p.challenged {
-		a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: ct, Body: p.body, Cut: p.cut}
+		a := catalog.ProbeAnswer{
+			Address: p.asked, Status: p.status, ContentType: ct, Body: p.body, Cut: p.cut,
+			// The host rule of every fetch of the repository (Q-ARCH-1384): an address the answer names is reached as a fill reaches it.
+			MayReach: func(u *url.URL) bool { return p.cl.Allowed(u) == nil },
+		}
 		if h, ok := p.hint(a); ok {
 			return outbound.Failed(h.Code, h.Message)
 		}

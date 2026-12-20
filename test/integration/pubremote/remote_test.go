@@ -33,10 +33,10 @@ func sha(b []byte) string {
 }
 
 // Integration, area pubremote: one installation, one remote over the stub with its archives on the stub's second host, archives of about
-// a kilobyte (R-PUB-014 to R-PUB-016). The stub's counts show each listing asked once per freshness period and with the API's Accept, an
-// archive once, a stale listing revalidated with a 304; the rows show the fills, the unchecked mark, the held version and the purge leaving
-// nothing.
-func TestR_PUB_014_To_R_PUB_016_ARemoteReadsAPubRepository(t *testing.T) {
+// a kilobyte (R-PUB-014 to R-PUB-016), and the catalogue's cases of R-PUB-017 (catalogue_test.go) over further remotes of the stub. The
+// stub's counts show each listing asked once per freshness period and with the API's Accept, an archive once, a stale listing
+// revalidated with a 304; the rows show the fills, the unchecked mark, the held version and the purge leaving nothing.
+func TestR_PUB_014_To_R_PUB_017_ARemoteReadsAPubRepository(t *testing.T) {
 	e := newEnv(t)
 	c100, c110, c200 := version("acme_core", "1.0.0"), version("acme_core", "1.1.0"), version("acme_core", "2.0.0")
 	c110.NoSHA = true
@@ -50,6 +50,7 @@ func TestR_PUB_014_To_R_PUB_016_ARemoteReadsAPubRepository(t *testing.T) {
 	g100, g110 := version("acme_gone", "1.0.0"), version("acme_gone", "1.1.0")
 	e.stub.SetPackage("hosted", pubstub.Package{Name: "acme_gone", Versions: []pubstub.Version{g100, g110}})
 	e.repo(remote, "hosted")
+	pusher := catalogueRepos(e)
 	e.start()
 
 	t.Run("a listing twice is asked once with the API's Accept and served on Quader's addresses without the upstream's advisories' time", func(t *testing.T) {
@@ -189,6 +190,8 @@ func TestR_PUB_014_To_R_PUB_016_ARemoteReadsAPubRepository(t *testing.T) {
 			t.Errorf("the held archive was asked of the stub %d times, want never", n)
 		}
 	})
+
+	catalogueCases(t, e, pusher)
 
 	t.Run("the purge of a restore leaves nothing and an archive asked first fills its listing", func(t *testing.T) {
 		e := e.at(t)

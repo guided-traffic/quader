@@ -38,19 +38,22 @@ const (
 // MaxDocumentBytes bounds an upstream listing the remote holds in memory (R-PUB-001): http's listing of 131 versions is 75 KB [V-live].
 const MaxDocumentBytes = 16 << 20
 
-// remoteFacts are the descriptor rows of the class remote (R-PUB-001, R-PUB-014 to R-PUB-016). The preset and the probe path of the
-// connection test are R-PUB-017's.
+// remoteFacts are the descriptor rows of the class remote (R-PUB-001, R-PUB-014 to R-PUB-017).
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	d.UpstreamPresets = upstreamPresets()
+	// The connection test reads the listing of meta, which every mirror and proxy of pub.dev holds (Q-PUB-22, probe_hint.go).
+	d.ProbePath = probePath
 	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
 	d.MaxDocumentBytes = MaxDocumentBytes
 	// dart pub checks every archive against the listing's archive_sha256, so the remote does too, whatever its policy (Q-PUB-19).
 	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests = true, true
 	// A HEAD of an archive names one version without its bytes; a listing lists every version and is none (R-PUB-017).
 	d.Probes = []formats.ProbeRoute{{Route: routeArchive, Method: http.MethodHead, What: "a HEAD of a version's archive"}}
-	// The upstream catalogue: the lookup by exact name over the package's listing (catalogue.go).
-	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels}
+	// The upstream catalogue: the lookup by exact name over the package's listing, the search through the upstream's api/search
+	// (catalogue.go).
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{} // the version as written (R-PUB-003): delivery rules and the catalogue
 	// A version is one archive (R-OPS-049).
 	d.DownloadUnit = formats.DownloadUnitVersion
