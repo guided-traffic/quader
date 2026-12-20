@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,040 specified, 1,168 open. 2,003 spec
-requirements: 1,190 cover catalog features, 813 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,043 specified, 1,165 open. 2,029 spec
+requirements: 1,213 cover catalog features, 816 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -82,7 +82,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Terraform and OpenTofu formats](#terraform-and-opentofu-formats-pkg-tf) | `PKG-TF` | 17 | – | 15 | 2 |
 | [Vagrant box format](#vagrant-box-format-pkg-vagrant) | `PKG-VAGRANT` | 4 | – | 0 | 4 |
 | [Machine-learning models and model-serving containers](#machine-learning-models-and-model-serving-containers-pkg-ml) | `PKG-ML` | 19 | – | 0 | 19 |
-| [AI agent assets and IDE extension formats](#ai-agent-assets-and-ide-extension-formats-pkg-ai) | `PKG-AI` | 37 | – | 0 | 37 |
+| [AI agent assets and IDE extension formats](#ai-agent-assets-and-ide-extension-formats-pkg-ai) | `PKG-AI` | 37 | – | 3 | 34 |
 | [Beyond the baseline: further formats and capabilities](#beyond-the-baseline-further-formats-and-capabilities-beyond) | `BEYOND` | 34 | 1 of 1 | 8 | 26 |
 
 </details>
@@ -2823,10 +2823,10 @@ Catalog page: [formats/ml-models.md](../features/formats/ml-models.md) · specif
 
 ## AI agent assets and IDE extension formats (PKG-AI)
 
-Catalog page: [formats/ai-and-ide.md](../features/formats/ai-and-ide.md) · specified by priority: P2 0 of 18 · Later 0 of 16 · Out of scope 0 of 3
+Catalog page: [formats/ai-and-ide.md](../features/formats/ai-and-ide.md) · specified by priority: P2 2 of 18 · Later 1 of 16 · Out of scope 0 of 3
 
 <details>
-<summary>37 features: 0 specified, 37 open</summary>
+<summary>37 features: 3 specified, 34 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -2847,10 +2847,10 @@ Catalog page: [formats/ai-and-ide.md](../features/formats/ai-and-ide.md) · spec
 | PKG-AI-015 | Agent package repositories for APM | P2 | open | – |
 | PKG-AI-016 | APM v1 registry protocol | P2 | open | – |
 | PKG-AI-017 | Build metadata for agent assets | P2 | open | – |
-| PKG-AI-018 | VS Code compatible extension gallery proxy | P2 | open | – |
-| PKG-AI-019 | Read-only reference token in the gallery URL | P2 | open | – |
+| PKG-AI-018 | VS Code compatible extension gallery proxy | P2 | specified | [R-VSX-001](../spec/formats/vsx.md), [R-VSX-002](../spec/formats/vsx.md), [R-VSX-003](../spec/formats/vsx.md), [R-VSX-004](../spec/formats/vsx.md), [R-VSX-005](../spec/formats/vsx.md), [R-VSX-006](../spec/formats/vsx.md), [R-VSX-007](../spec/formats/vsx.md), [R-VSX-008](../spec/formats/vsx.md), [R-VSX-009](../spec/formats/vsx.md), [R-VSX-010](../spec/formats/vsx.md), [R-VSX-012](../spec/formats/vsx.md), [R-VSX-014](../spec/formats/vsx.md), [R-VSX-015](../spec/formats/vsx.md), [R-VSX-016](../spec/formats/vsx.md), [R-VSX-017](../spec/formats/vsx.md), [R-VSX-018](../spec/formats/vsx.md), [R-VSX-024](../spec/formats/vsx.md), [R-VSX-025](../spec/formats/vsx.md) |
+| PKG-AI-019 | Read-only reference token in the gallery URL | P2 | specified | [R-VSX-006](../spec/formats/vsx.md) |
 | PKG-AI-020 | JetBrains plugin marketplace proxy | P2 | open | – |
-| PKG-AI-021 | Curation of IDE extensions and plugins | Later | open | – |
+| PKG-AI-021 | Curation of IDE extensions and plugins | Later | specified | [R-VSX-019](../spec/formats/vsx.md), [R-VSX-020](../spec/formats/vsx.md), [R-VSX-021](../spec/formats/vsx.md), [R-VSX-022](../spec/formats/vsx.md), [R-VSX-023](../spec/formats/vsx.md) |
 | PKG-AI-022 | MCP server registry with project-scoped approval | Later | open | – |
 | PKG-AI-023 | Register a local custom MCP server | Later | open | – |
 | PKG-AI-024 | Register a remote custom MCP server | Later | open | – |
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>813 requirements</summary>
+<summary>816 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3480,6 +3480,9 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-TF-022 | What a module documents: its README, its inputs and outputs, its submodules and examples | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-023 | A provider's documentation, published with it and shown as pages | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-024 | A remote fetches its provider's documentation | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
+| R-VSX-011 | Error answers | P2 | [formats/vsx.md](../spec/formats/vsx.md) |
+| R-VSX-013 | Rows and rendering | P2 | [formats/vsx.md](../spec/formats/vsx.md) |
+| R-VSX-026 | Test suites and their cost | P2 | [formats/vsx.md](../spec/formats/vsx.md) |
 | R-HA-067 | Where the scanner runs outside the chart | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-069 | The updater Deployment `malware-updater-freshclam` | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-071 | The signing identity's Secret, in the worker pods only | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |

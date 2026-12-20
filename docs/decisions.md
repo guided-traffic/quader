@@ -23079,6 +23079,42 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 </details>
 
+### Q-VSX
+
+24 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+
+<details>
+<summary>Q-VSX: 24 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-VSX-1](spec/formats/vsx.md#q-vsx-1--a-format-of-its-own-vsx-named-vs-code-extensions) | A format of its own, `vsx`, named "VS Code extensions" | Decided by the development agent on 2026-12-20 | (a) ID `vsx`, display name "VS Code extensions", "New VS Code extension repository" | — |
+| [Q-VSX-2](spec/formats/vsx.md#q-vsx-2--the-class-remote-alone) | The class remote alone | Decided by the owner on 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen", taking the recommendation: remote only, Open VSX as the upstream) | (a) Remote only (chosen by the owner) | — |
+| [Q-VSX-3](spec/formats/vsx.md#q-vsx-3--the-repository-url-is-an-open-vsx-registry-url) | The repository URL is an Open VSX registry URL | Decided by the development agent on 2026-12-20 | (a) Open VSX's own paths below `<repo>/`: `vscode/gallery`, `vscode/asset`, `vscode/item`, `vscode/unpkg`, `api/…` | — |
+| [Q-VSX-4](spec/formats/vsx.md#q-vsx-4--the-editors-quader-offers) | The editors Quader offers | Decided by the development agent on 2026-12-20 | (a) The editors that take the URL from a setting, a policy or the environment: VSCodium, code-server, Kiro, Devin Desktop, Theia, and ovsx's reads | — |
+| [Q-VSX-5](spec/formats/vsx.md#q-vsx-5--vs-code-is-not-offered) | VS Code is not offered | Decided by the development agent on 2026-12-20 | (a) No VS Code setup; the setup says why in one sentence | — |
+| [Q-VSX-6](spec/formats/vsx.md#q-vsx-6--cursor-grok-build-is-not-offered) | Cursor (Grok Build) is not offered | Decided by the development agent on 2026-12-20 | (a) Not offered | — |
+| [Q-VSX-7](spec/formats/vsx.md#q-vsx-7--the-remote-reads-open-vsxs-rest-api-not-the-gallery-api) | The remote reads Open VSX's REST API, not the gallery API | Decided by the development agent on 2026-12-20 | (a) Open VSX's REST API | — |
+| [Q-VSX-8](spec/formats/vsx.md#q-vsx-8--one-preset-open-vsx-with-its-content-host) | One preset, Open VSX, with its content host | Decided by the development agent on 2026-12-20 | (a) `open-vsx` with the extra host `openvsx.eclipsecontent.org`, no terms mark | — |
+| [Q-VSX-9](spec/formats/vsx.md#q-vsx-9--the-querys-bounds) | The query's bounds | Decided by the development agent on 2026-12-20 | (a) 64 KiB, 10 filters, 100 criteria, pages of 100, values of 256 characters | — |
+| [Q-VSX-10](spec/formats/vsx.md#q-vsx-10--lookups-from-rows-searches-through-the-upstream) | Lookups from rows, searches through the upstream | Decided by the development agent on 2026-12-20 | (a) Name and ID lookups from rows written from the upstream's documents; searches passed to the upstream's search | — |
+| [Q-VSX-11](spec/formats/vsx.md#q-vsx-11--gallery-ids-derived-from-the-name) | Gallery IDs derived from the name | Decided by the development agent on 2026-12-20 | (a) UUID version 5 of the folded ID; a foreign UUID resolved through the upstream once and kept | — |
+| [Q-VSX-12](spec/formats/vsx.md#q-vsx-12--the-item-link-leads-to-quaders-page) | The item link leads to Quader's page | Decided by the development agent on 2026-12-20 | (a) `302` to the extension's page in Quader | — |
+| [Q-VSX-13](spec/formats/vsx.md#q-vsx-13--the-gallerys-answers-carry-no-signature-asset) | The gallery's answers carry no signature asset | Decided by the development agent on 2026-12-20 | (a) Neither `VsixSignature` nor `PublicKey` in the gallery's answers; both in the REST answers | — |
+| [Q-VSX-14](spec/formats/vsx.md#q-vsx-14--a-version-without-a-signature-is-served) | A version without a signature is served | Decided by the development agent on 2026-12-20 | (a) Stored and shown **Not signed**; a key that cannot be read shown **Key unavailable** and checked again later | — |
+| [Q-VSX-15](spec/formats/vsx.md#q-vsx-15--the-fills-checks) | The fill's checks | Decided by the development agent on 2026-12-20 | (a) The `.vsix`'s identity against the request, the upstream's `.sha256`, the signature; nothing stored on a mismatch | — |
+| [Q-VSX-16](spec/formats/vsx.md#q-vsx-16--no-token-in-the-gallery-url) | No token in the gallery URL | Decided by the development agent on 2026-12-20 | (a) Refused: Bearer where the editor sends one, the level `public` where it does not | — |
+| [Q-VSX-17](spec/formats/vsx.md#q-vsx-17--which-osv-records-match) | Which OSV records match | Decided by the development agent on 2026-12-20 | (a) A remote of open-vsx.org matches both spellings; another upstream the plain records | — |
+| [Q-VSX-18](spec/formats/vsx.md#q-vsx-18--the-error-shape) | The error shape | Decided by the development agent on 2026-12-20 | (a) `{"error": <text>}`, the Bastion's `npm` shape | — |
+| [Q-VSX-19](spec/formats/vsx.md#q-vsx-19--a-minimum-release-age-of-7-days) | A minimum release age of 7 days | Decided by the development agent on 2026-12-20 | (a) A setting of the remote, 7 days in the field, in the details | — |
+| [Q-VSX-20](spec/formats/vsx.md#q-vsx-20--the-control-manifest-lists-extensions-and-publishers-never-versions) | The control manifest lists extensions and publishers, never versions | Decided by the development agent on 2026-12-20 | (a) `block` rules of an extension or a publisher, and extensions whose every version carries a malicious finding | — |
+| [Q-VSX-21](spec/formats/vsx.md#q-vsx-21--ids-compared-without-case) | IDs compared without case | Decided by the development agent on 2026-12-20 | (a) Folded to lower case for every comparison, kept in the upstream's spelling | — |
+| [Q-VSX-22](spec/formats/vsx.md#q-vsx-22--no-statistics) | No statistics | Decided by the development agent on 2026-12-20 | (a) No install count, rating or review | — |
+| [Q-VSX-23](spec/formats/vsx.md#q-vsx-23--the-connection-tests-stages) | The connection test's stages | Decided by the development agent on 2026-12-20 | (a) `api/version`, then one extension document with the rate limit read | — |
+| [Q-VSX-24](spec/formats/vsx.md#q-vsx-24--code-servers-cli-in-the-e2e-set) | code-server's CLI in the e2e set | Decided by the development agent on 2026-12-20 | (a) code-server 4.151.0 | — |
+
+</details>
+
 ### Q-VULN
 
 257 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).

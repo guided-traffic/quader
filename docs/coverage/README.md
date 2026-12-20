@@ -20,10 +20,10 @@ regenerated.
 | **Implemented** | in the evidence record on the branch `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)) | measured by the pipeline from passing tests that name requirements (Q-ROAD-4, Q-ARCH-811) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
 | P1 features covered by spec requirements | 81.9% (421 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 48.7% (1,040 of 2,136) | measured from `Covers:` lines |
+| In-scope features covered (MVP, P1, P2, Later) | 48.8% (1,043 of 2,136) | measured from `Covers:` lines |
 | Catalog features | 2,208 on 58 pages | measured from catalog headings |
-| Spec requirements | 2,003 on 42 pages (754 MVP, 843 P1, 405 P2, 1 Out of scope) | measured from spec headings |
-| Requirements covering no catalog feature | 813 (`quader-only`) | measured from `Covers:` lines |
+| Spec requirements | 2,029 on 43 pages (754 MVP, 843 P1, 431 P2, 1 Out of scope) | measured from spec headings |
+| Requirements covering no catalog feature | 816 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
 **What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,
@@ -53,10 +53,10 @@ see [Honesty notes](#honesty-notes).
 |---|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 |
 | **P1** | 514 | 421 | 93 | 81.9% | 70 |
-| **P2** | 853 | 219 | 634 | 25.7% | 13 |
-| **Later** | 374 | 5 | 369 | 1.3% | 0 |
+| **P2** | 853 | 221 | 632 | 25.9% | 13 |
+| **Later** | 374 | 6 | 368 | 1.6% | 0 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 |
-| **Total** | 2,208 | 1,040 | 1,168 | 47.1% | 478 |
+| **Total** | 2,208 | 1,043 | 1,165 | 47.2% | 478 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -97,7 +97,7 @@ Each page name links to that page's section of the checklist.
 | [Package formats: matrix and cross-format behavior](checklist.md#package-formats-matrix-and-cross-format-behavior-fmt) | 14 | 8 | 3 | 1 | 1 | 1 | 9 | 5 |
 | [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 8 | 26 |
 
-Per-format pages (36 pages, 754 features, 424 specified):
+Per-format pages (36 pages, 754 features, 427 specified):
 
 <details>
 <summary>36 format pages</summary>
@@ -139,7 +139,7 @@ Per-format pages (36 pages, 754 features, 424 specified):
 | [Terraform and OpenTofu formats](checklist.md#terraform-and-opentofu-formats-pkg-tf) | 17 | 0 | 0 | 17 | 0 | 0 | 15 | 2 |
 | [Vagrant box format](checklist.md#vagrant-box-format-pkg-vagrant) | 4 | 0 | 0 | 4 | 0 | 0 | 0 | 4 |
 | [Machine-learning models and model-serving containers](checklist.md#machine-learning-models-and-model-serving-containers-pkg-ml) | 19 | 0 | 0 | 15 | 3 | 1 | 0 | 19 |
-| [AI agent assets and IDE extension formats](checklist.md#ai-agent-assets-and-ide-extension-formats-pkg-ai) | 37 | 0 | 0 | 18 | 16 | 3 | 0 | 37 |
+| [AI agent assets and IDE extension formats](checklist.md#ai-agent-assets-and-ide-extension-formats-pkg-ai) | 37 | 0 | 0 | 18 | 16 | 3 | 3 | 34 |
 
 </details>
 <!-- coverage-gen:end pages -->

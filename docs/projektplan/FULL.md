@@ -308,7 +308,7 @@ all four columns green.
 | Alpine Linux and OpenWrt (apk) | 🟢 [formats/alpine.md](../spec/formats/alpine.md), [apk-plan.md](plans/apk-plan.md) | 🟢 local, remote, virtual ([apk.md](../developer/apk.md)) | 🟢 `apklocal`, `apkremote`, `apkvirtual` | 🟢 set `apk`, CI job `e2e-apk` ([e2e.md](../developer/e2e.md#the-apk-tests)) |
 | Opkg (Yocto's ipk feeds; OpenWrt moved to apk with 25.12, so the owner's list of 2026-12-17 took Cargo in its place) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Hugging Face datasets (the Hub API of [block L](#l--local-llm-models-first-after-the-beta-features), the format's second repository type) | 🟡 [formats/huggingface.md](../spec/formats/huggingface.md) R-HF-040 to R-HF-051, [huggingface-datasets-plan.md](plans/huggingface-datasets-plan.md) | ⚪ | ⚪ | ⚪ |
-| VS Code compatible extension galleries: VS Code, Cursor, Kiro, Windsurf / Devin (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
+| VS Code compatible extension galleries (remote; VSCodium, code-server, Kiro, Devin Desktop, Theia; not VS Code itself, not Cursor) | 🟢 [formats/vsx.md](../spec/formats/vsx.md), [vsx-plan.md](plans/vsx-plan.md) | ⚪ | ⚪ | ⚪ |
 | JetBrains IDE plugins (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | AI agent plugins (Claude Code, Cursor, Codex, VS Code) | ⚪ | ⚪ | ⚪ | ⚪ |
 | AI agent packages (APM) | ⚪ | ⚪ | ⚪ | ⚪ |
