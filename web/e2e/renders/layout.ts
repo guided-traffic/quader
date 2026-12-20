@@ -3110,10 +3110,10 @@ export const allowed: readonly {
     // The confirmation of a provider's terms states what is confirmed in the owner's words (R-REPO-062, Q-UI-2329): one line from
     // 1,024 px, on a phone's line it breaks inside the button rather than push the dialog sideways. Matched by its place and its width.
     check: 'broken',
-    screen: /-terms(-chocolatey)?$/,
+    screen: /-terms(-chocolatey|-ollama)?$/,
     what: /quader-terms-dialog > div\.dialog-actions > button\.btn\.btn-confirm$/,
     detail: /^a button in [23] lines, [1-3]\d\d px wide$/,
-    why: "the button that confirms Anaconda's or Chocolatey's terms names the confirmation, longer than a phone's line (terms-dialog.ts)",
+    why: "the button that confirms Anaconda's, Chocolatey's or Ollama's terms names the confirmation, longer than a phone's line (terms-dialog.ts)",
   },
   {
     check: 'sideways',

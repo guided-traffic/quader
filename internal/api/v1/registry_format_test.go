@@ -122,7 +122,7 @@ func TestR_NUGET_046_TheFormatListServesTheV2Presets(t *testing.T) {
 		{
 			ID: "chocolatey", DisplayName: "Chocolatey community", URL: "https://community.chocolatey.org/api/v2/",
 			ExtraHosts: []gen.UpstreamPresetHost{{Pattern: "packages.chocolatey.org"}},
-			Terms:      &gen.UpstreamPresetTerms{Url: "https://chocolatey.org/terms", Note: gen.Chocolatey, Version: "2026-06-03"},
+			Terms:      &gen.UpstreamPresetTerms{Url: "https://chocolatey.org/terms", Note: gen.UpstreamPresetTermsNoteChocolatey, Version: "2026-06-03"},
 		},
 	}
 	if len(nuget) != 3 || nuget[0].ID != "nuget-org" || !nuget[0].Default || nuget[0].Terms != nil || !reflect.DeepEqual(nuget[1:], want) {

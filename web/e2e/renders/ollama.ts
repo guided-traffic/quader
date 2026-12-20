@@ -353,8 +353,9 @@ export async function* ollamaRemoteKey(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * The creation form of an Ollama remote (R-OLL-011): the library preset as it opens, then Hugging Face's Ollama view pressed, then the
- * Advanced settings. Nothing is created; the presets are proper names, so the German pass walks it.
+ * The creation form of an Ollama remote (R-OLL-011): the library preset as it opens, with the mark of Ollama's terms, whose note shows on
+ * focus (R-REPO-062, formats/ollama.md Q-OLL-65); then Hugging Face's Ollama view pressed, which carries none, then the Advanced settings.
+ * Nothing is created; the presets are proper names, so the German pass walks it.
  */
 export function ollamaRemoteForm(chooseProject: (page: Page) => Promise<void>): (page: Page) => AsyncGenerator<string> {
   return async function* (page) {
@@ -362,9 +363,14 @@ export function ollamaRemoteForm(chooseProject: (page: Page) => Promise<void>): 
     await chooseProject(page);
     await page.locator('main #class-remote').check();
     await expect(page.locator('main #f-remote-url')).toHaveValue('https://registry.ollama.ai/');
+    await expect(page.locator('main quader-provider-terms a')).toBeVisible();
     yield 'opened';
+    await page.locator('main quader-provider-terms a').focus();
+    await expect(page.locator('.cdk-overlay-container quader-tooltip')).toContainText('ollama.com');
+    yield 'terms';
     await page.locator('main quader-upstream-settings').getByRole('button', { name: 'Hugging Face GGUF', exact: true }).click();
     await expect(page.locator('main #f-remote-url')).toHaveValue(/huggingface\.co|hf\.co/);
+    await expect(page.locator('main quader-provider-terms a')).toHaveCount(0);
     yield 'huggingface';
     await page.locator('main .advanced-settings button').first().click();
     await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);

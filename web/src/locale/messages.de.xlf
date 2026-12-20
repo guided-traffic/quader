@@ -113443,5 +113443,32 @@
         <target>Neue Tags werden gefunden, wenn jemand das Modell nachschlägt.</target>
       </segment>
     </unit>
+    <unit id="upstream.provider-terms.ollama">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:111</note>
+      </notes>
+      <segment>
+        <source>Quader reads a model&apos;s tags from a page of ollama.com when someone looks the model up. Section 4 of Ollama&apos;s terms of service does not allow automated access without permission; whether your use needs one is yours to check.</source>
+        <target>Quader liest die Tags eines Modells von einer Seite von ollama.com, wenn jemand das Modell nachschlägt. Abschnitt 4 der Nutzungsbedingungen von Ollama erlaubt automatisierten Zugriff nicht ohne Berechtigung; ob Ihre Nutzung eine braucht, prüfen Sie selbst.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.ollama.link">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:125</note>
+      </notes>
+      <segment>
+        <source>Ollama&apos;s terms of service</source>
+        <target>Nutzungsbedingungen von Ollama</target>
+      </segment>
+    </unit>
+    <unit id="upstream.provider-terms.ollama.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:139</note>
+      </notes>
+      <segment>
+        <source>We have checked Ollama&apos;s terms for our use</source>
+        <target>Wir haben die Nutzungsbedingungen von Ollama für unsere Nutzung geprüft</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

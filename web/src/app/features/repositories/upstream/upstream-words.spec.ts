@@ -32,3 +32,28 @@ describe("Chocolatey's terms (R-NUGET-046)", () => {
     }
   });
 });
+
+describe("Ollama's terms (R-REPO-062)", () => {
+  it('R-REPO-062 the note says when Quader reads ollama.com, what section 4 does not allow and that the check is the reader\'s; the link and the confirmation name the terms', () => {
+    expect(words('ollama')).toEqual([
+      "Quader reads a model's tags from a page of ollama.com when someone looks the model up. Section\u00a04 of Ollama's terms of service does not allow automated access without permission; whether your use needs one is yours to check.",
+      "Ollama's terms of service",
+      "We have checked Ollama's terms for our use",
+    ]);
+  });
+
+  it('R-REPO-062 the three texts have their German words', () => {
+    const xml = (s: string): string => s.replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+    const unit = /<unit id="(upstream\.provider-terms\.ollama[^"]*)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
+    loadTranslations(Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(m[2]!)])));
+    try {
+      expect(words('ollama')).toEqual([
+        'Quader liest die Tags eines Modells von einer Seite von ollama.com, wenn jemand das Modell nachschlägt. Abschnitt\u00a04 der Nutzungsbedingungen von Ollama erlaubt automatisierten Zugriff nicht ohne Berechtigung; ob Ihre Nutzung eine braucht, prüfen Sie selbst.',
+        'Nutzungsbedingungen von Ollama',
+        'Wir haben die Nutzungsbedingungen von Ollama für unsere Nutzung geprüft',
+      ]);
+    } finally {
+      clearTranslations();
+    }
+  });
+});

@@ -75,10 +75,17 @@ func upstreamPresets() []catalog.UpstreamPreset {
 	return []catalog.UpstreamPreset{
 		{
 			ID: "ollama", DisplayName: "Ollama", URL: "https://registry.ollama.ai/", Default: true, ProbePath: ollamaProbePath,
-			CatalogueHosts: []catalog.PresetHost{{Pattern: libraryHost}},
+			CatalogueHosts: []catalog.PresetHost{{Pattern: libraryHost}}, Terms: ollamaTerms(),
 		},
 		{ID: "huggingface-gguf", DisplayName: "Hugging Face GGUF", URL: "https://huggingface.co/", ProbePath: huggingFaceProbePath},
 	}
+}
+
+// ollamaTerms are Ollama's terms of service (Q-OLL-65, the owner's decision of 2026-12-20): the page that lists a model's tags is
+// read when a person looks the model up, and section 4 does not allow automated access to Ollama's services without permission. The
+// version is the month the terms name ("Last updated: August 2026" [V-live 2026-12-20]), on its first day.
+func ollamaTerms() *catalog.PresetTerms {
+	return &catalog.PresetTerms{URL: "https://ollama.com/terms", Note: catalog.TermsNoteOllama, Version: "2026-08-01"}
 }
 
 // Descriptor returns the catalog entry of R-OLL-001 with the classes local, remote and virtual.

@@ -91,7 +91,7 @@ pull`, `ollama push`, and every program that asks an Ollama server to pull).
 | Classes | `local`, `remote`, `virtual` |
 | Protocol base path | `/api/ollama/{project}/{key}/`: the routes of R-OLL-003 below `v2/`, for tools and tests |
 | The client's address | `<host>`: `/v2/` on a host bound to the repository (`catalog.Facts.BoundRegistry`, [endpoints.md](../endpoints.md) R-EP-022); a model is `<host>/<namespace>/<model>:<tag>` (Q-OLL-2) |
-| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Ollama (`ollama`, `https://registry.ollama.ai/`, the default); Hugging Face GGUF (`huggingface-gguf`, `https://huggingface.co/`); no extra hosts: R2 and the Hub's CDN, to which a blob is redirected, receive no credential (R-REPO-039); `ollama.com` is the Ollama preset's catalogue host, read for a lookup alone ([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)) |
+| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Ollama (`ollama`, `https://registry.ollama.ai/`, the default); Hugging Face GGUF (`huggingface-gguf`, `https://huggingface.co/`); no extra hosts: R2 and the Hub's CDN, to which a blob is redirected, receive no credential (R-REPO-039); `ollama.com` is the Ollama preset's catalogue host, read for a lookup alone ([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)); the preset `ollama` carries Ollama's terms (the note `ollama`, confirmed when a remote of `registry.ollama.ai` is created or switched on) |
 | Upstream test | probe path `v2/`, the base of the protocol, for a registry of no preset; each preset asks the manifest of a small model's `latest`, the first request of a pull: `v2/library/all-minilm/manifests/latest` at `registry.ollama.ai`, `v2/bartowski/SmolLM2-135M-Instruct-GGUF/manifests/latest` at Hugging Face ([Q-REPO-629](#q-repo-629--the-ollama-presets-test-asks-a-small-models-manifest)); a key is first used at a model that needs it |
 | Artifact limit of a new remote | `limits.maxArtifactBytes` 161,061,273,600, 150 GiB, the session bound's default (`DefaultMaxArtifactBytes`, Q-OLL-11) |
 | Pattern subject, package names | `name`: `<namespace>/<model>` in lower case (R-OLL-002) |
@@ -1463,6 +1463,23 @@ a person's lookup alone ([Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a
 **Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001, H-3114. **Revised on 2026-12-20** (package
 OLL-FACTS): of each row the size, the context window, the inputs, the cut digest and the mark MLX are read too
 ([Q-OLL-73](#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read)).
+
+**The owner's decision on Ollama's terms (2026-12-20, "option a", relayed by the coordinator of the package):** the page stays read when
+a person looks a model up, and the creation of the remote points to the terms. Section 4 of Ollama's terms of service
+(`https://ollama.com/terms`, "Last updated: August 2026" [V-live 2026-12-20]) lists among what a user may not do: "Use automated means to
+access our services without permission". The spec states no legal conclusion; whether an installation's use needs a permission is its
+operator's to check. Built (package OLL-FACTS): the preset `ollama` carries `catalog.PresetTerms` with the note `ollama` and the version
+`2026-08-01` (the terms name a month; its first day stands for it), so the mechanism of
+[R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format) shows the red mark with the note beside the preset, in
+the upstream registries' list and on a registry's page, and asks for the confirmation when a remote of `registry.ollama.ai` is created,
+switched on or moved there (`422 upstream_terms_required` without `termsAccepted`). The note, English: "Quader reads a model's tags from a
+page of ollama.com when someone looks the model up. Section 4 of Ollama's terms of service does not allow automated access without
+permission; whether your use needs one is yours to check." German: "Quader liest die Tags eines Modells von einer Seite von ollama.com,
+wenn jemand das Modell nachschlägt. Abschnitt 4 der Nutzungsbedingungen von Ollama erlaubt automatisierten Zugriff nicht ohne
+Berechtigung; ob Ihre Nutzung eine braucht, prüfen Sie selbst." The confirmation: "We have checked Ollama's terms for our use". The note
+is true with [Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else): no run, push or worker reads the
+page. Hugging Face GGUF, on another host, carries no terms. Tested by "Ollama's terms (R-REPO-062)" of
+[upstream-words.spec.ts](../../../web/src/app/features/repositories/upstream/upstream-words.spec.ts) and the catalog's registration.
 
 ### Q-OLL-66 · A cloud model is marked by its config and has no size
 

@@ -318,8 +318,12 @@ const TermsNoteAnaconda = "anaconda"
 // outgoing address.
 const TermsNoteChocolatey = "chocolatey"
 
+// TermsNoteOllama is the note of Ollama's terms of service (formats/ollama.md Q-OLL-65): Quader reads a model's tags from a page of
+// ollama.com when a person looks the model up, and section 4 of the terms does not allow automated access without permission.
+const TermsNoteOllama = "ollama"
+
 // termsNotes are the kinds of note a preset's terms may name; each is worded by the UI (R-REPO-062).
-var termsNotes = []string{TermsNoteAnaconda, TermsNoteChocolatey}
+var termsNotes = []string{TermsNoteAnaconda, TermsNoteChocolatey, TermsNoteOllama}
 
 // ProbePathFor is the resource the upstream test of a remote with the normalized URL asks (R-REPO-024): the probe path of the preset
 // whose URL it is, where that preset names one, else the format's.

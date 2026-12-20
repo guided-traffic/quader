@@ -404,6 +404,9 @@
   - listitem:
     - link "Ollama":
       - /url: /ui/admin/upstream/ollama
+    - link "Ollama's terms of service":
+      - /url: https://ollama.com/terms
+      - text: priority_high
     - text: upstream/ollama
     - switch "Switch on Ollama"
     - img "Internal": shield

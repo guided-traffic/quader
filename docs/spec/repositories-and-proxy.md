@@ -3073,7 +3073,9 @@ Priority: **MVP** · Covers: RMT-004
   Where the preset is offered or its repository of the project `upstream` is switched on (the creation flow's one-click choice, the
   upstream registries' list and a registry's page), a red mark stands beside it, whose tooltip is the note and which links the terms. Anaconda's three channels carry terms
   ([formats/conda.md](formats/conda.md) Q-CONDA-13, the owner's decision of 2026-12-17), and Chocolatey's community repository
-  (the note `chocolatey`, [formats/nuget.md](formats/nuget.md) Q-NUGET-225). Registration refuses terms without an https URL,
+  (the note `chocolatey`, [formats/nuget.md](formats/nuget.md) Q-NUGET-225), and Ollama's library (the note `ollama`: Quader reads a
+  model's tags from ollama.com at a person's lookup, and section 4 of Ollama's terms does not allow automated access without permission;
+  the owner's decision of 2026-12-20, [formats/ollama.md](formats/ollama.md) Q-OLL-65). Registration refuses terms without an https URL,
   with a note the UI does not word or a version that is no date, and two presets of one host whose terms differ (`checkTerms`,
   [catalog.go](../../internal/formats/catalog/catalog.go)). Built (CONDA-8): `UpstreamPreset.Terms`; the item of the project `upstream`
   carries the terms of its address (`terms`, Q-API-597); `<quader-provider-terms>` of
@@ -3124,7 +3126,7 @@ Priority: **MVP** · Covers: RMT-004
 | `generic` | `github` | GitHub releases | `https://github.com/` | none (a release asset redirects to `release-assets.githubusercontent.com`, followed without the credential; [formats/generic.md](formats/generic.md) Q-GENERIC-41) | yes |
 | `ansible` | `galaxy` | Ansible Galaxy | `https://galaxy.ansible.com/api/` | `github.com`, `codeload.github.com`, no credential | yes |
 | `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | none: the CDN a file is redirected to receives no credential ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | yes |
-| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011) | yes |
+| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011); carries Ollama's terms, `Terms` ([formats/ollama.md](formats/ollama.md) Q-OLL-65) | yes |
 | `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | none, as above ([formats/ollama.md](formats/ollama.md) R-OLL-014) | |
 | `pypi` | `pypi` | PyPI | `https://pypi.org/simple/` | `files.pythonhosted.org`, no credential (the files of every project, [formats/pypi.md](formats/pypi.md) R-PYPI-014) | yes |
 | `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com`, no credential (the archives are release assets, [formats/helm.md](formats/helm.md) R-HELM-014) | yes |

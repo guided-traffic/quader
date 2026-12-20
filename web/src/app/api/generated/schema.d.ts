@@ -19413,14 +19413,14 @@ export interface components {
         UpstreamPresetTerms: {
             /**
              * Format: uri
-             * @description The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`, `https://chocolatey.org/terms`).
+             * @description The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`, `https://chocolatey.org/terms`, `https://ollama.com/terms`).
              */
             url: string;
             /**
              * @description Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
              * @enum {string}
              */
-            note: "anaconda" | "chocolatey";
+            note: "anaconda" | "chocolatey" | "ollama";
             /** @description The date of the terms the product knows; the value `termsAccepted` confirms. */
             version: string;
         };

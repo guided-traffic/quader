@@ -55,6 +55,10 @@ Quader reads that page only when someone looks a model up, or opens the preview 
 read no page: they take the tags the last lookup listed, the tags the repository holds and `latest`
 ([Keep in sync](../administer/remote-downloads.md#keep-in-sync)).
 
+Section 4 of [Ollama's terms of service](https://ollama.com/terms) does not allow automated access without permission; whether your use
+needs one is yours to check. A remote of `registry.ollama.ai` shows a red **!** with this note and asks you to confirm the terms when you
+create or switch it on.
+
 | In a tag's row | What it says |
 |---|---|
 | **Size** | exact, or "about 18 GiB" where only ollama.com's rounded size is known |

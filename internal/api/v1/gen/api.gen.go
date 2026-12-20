@@ -10347,16 +10347,19 @@ func (e UpstreamPackageStored) Valid() bool {
 
 // Defines values for UpstreamPresetTermsNote.
 const (
-	Anaconda   UpstreamPresetTermsNote = "anaconda"
-	Chocolatey UpstreamPresetTermsNote = "chocolatey"
+	UpstreamPresetTermsNoteAnaconda   UpstreamPresetTermsNote = "anaconda"
+	UpstreamPresetTermsNoteChocolatey UpstreamPresetTermsNote = "chocolatey"
+	UpstreamPresetTermsNoteOllama     UpstreamPresetTermsNote = "ollama"
 )
 
 // Valid indicates whether the value is a known member of the UpstreamPresetTermsNote enum.
 func (e UpstreamPresetTermsNote) Valid() bool {
 	switch e {
-	case Anaconda:
+	case UpstreamPresetTermsNoteAnaconda:
 		return true
-	case Chocolatey:
+	case UpstreamPresetTermsNoteChocolatey:
+		return true
+	case UpstreamPresetTermsNoteOllama:
 		return true
 	default:
 		return false
@@ -30663,7 +30666,7 @@ type UpstreamPresetTerms struct {
 	// Note Which sentence the UI shows beside the preset and in the confirming dialog, in the reader's language.
 	Note UpstreamPresetTermsNote `json:"note"`
 
-	// Url The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`, `https://chocolatey.org/terms`).
+	// Url The provider's terms (`https://www.anaconda.com/legal/terms/terms-of-service`, `https://chocolatey.org/terms`, `https://ollama.com/terms`).
 	Url string `json:"url"`
 
 	// Version The date of the terms the product knows; the value `termsAccepted` confirms.

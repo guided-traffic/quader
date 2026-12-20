@@ -72,6 +72,8 @@ export interface RepoSeed {
   readonly vulnerabilities?: { readonly matchPublicAdvisories: 'auto' | 'always' | 'never' };
   /** `remote.downloadOnProbe` of a remote (R-REPO-065); absent is the default, on. Set on an existing repository too. */
   readonly downloadOnProbe?: boolean;
+  /** The version of the provider's terms the create confirms (`termsAccepted`, R-REPO-062): a remote on the host of a preset with terms. */
+  readonly termsAccepted?: string;
   /** The levels of the artifacts and of the wiki (R-AUTHZ-033); absent takes the lower of the installation's default and the project's level. */
   readonly visibility?: { readonly artifacts: 'private' | 'internal' | 'public'; readonly wiki: 'private' | 'internal' | 'public' };
   /** The member `unlisted` of a generic repository (R-GENERIC-018). Set on an existing repository too. */
@@ -312,7 +314,7 @@ export const repositories: readonly RepoSeed[] = [
   // one is bound (setup-ollama shows the snippets of a bound one too).
   { project: otherProject, key: ollamaRepos.local, format: 'ollama', class: 'local', description: 'Language models of the platform team.' },
   // A remote of the Ollama library (formats/ollama.md R-OLL-011): it fetches nothing in the profile; its page shows its own key.
-  { project: otherProject, key: ollamaRepos.remote, format: 'ollama', class: 'remote', description: 'Models of the Ollama library, cached.', url: 'https://registry.ollama.ai/', downloadOnProbe: false },
+  { project: otherProject, key: ollamaRepos.remote, format: 'ollama', class: 'remote', description: 'Models of the Ollama library, cached.', url: 'https://registry.ollama.ai/', downloadOnProbe: false, termsAccepted: '2026-08-01' },
   // The Python packages of the platform team (formats/pypi.md R-PYPI-021, pypi.ts), and a remote of them that fetched one sdist: its
   // version's page reads the README from the PKG-INFO the remote stored (R-PYPI-013).
   { project: otherProject, key: pypiRepos.local, format: 'pypi', class: 'local', description: 'Python packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
@@ -741,7 +743,8 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
       const target = r.members?.find((m) => repositories.find((x) => x.key === m)?.class === 'local');
       body['virtual'] = { members: r.members ?? [], deployTarget: target ?? null };
     }
-    const res = await admin.post(`/api/v1/projects/${r.project}/repositories`, body);
+    const terms = r.termsAccepted ? `?termsAccepted=${r.termsAccepted}` : '';
+    const res = await admin.post(`/api/v1/projects/${r.project}/repositories${terms}`, body);
     await expectStatus(res, [201, 409], `create repository ${r.project}/${r.key}`);
     if (res.status() === 409 && r.downloadOnProbe !== undefined) {
       // A database of an earlier run holds the repository without the setting: it is set, as the seed's pictures need it.

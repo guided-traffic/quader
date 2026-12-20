@@ -7498,6 +7498,15 @@ export const screens: readonly Screen[] = [
     de: true,
     expected: [{ match: /^PUT \/api\/v1\/upstream-repositories\/chocolatey\/state answered 422$/, why: 'the switch the server refuses until the terms are confirmed' }],
   },
+  // Ollama's library (formats/ollama.md Q-OLL-65): the note says when Quader reads ollama.com and what section 4 of the terms does not allow.
+  {
+    id: 'admin-upstream-registry-terms-ollama',
+    path: '/ui/admin/upstream/ollama',
+    kinds: ['admin'],
+    walk: registryTermsWalk,
+    de: true,
+    expected: [{ match: /^PUT \/api\/v1\/upstream-repositories\/ollama\/state answered 422$/, why: 'the switch the server refuses until the terms are confirmed' }],
+  },
   // One registry's switch saving (R-UI-217): its spinner in the word's box, nothing in the row or the column moved; in German too.
   { id: 'admin-upstream-busy', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamSwitchBusy, only: narrowAndWide, de: true },
   // The size of the cache in Details beside Virtual, on and off (R-UI-188), in German too.
