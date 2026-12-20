@@ -254,7 +254,10 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Q-CUR-248's first half (the development agent's). **Edit…** in the row's menu opens the dialog that sets a sync up, filled in, with its
   preview; the range, the newest so many, the pre-releases and the byte bound change, the package stays; the history, the pause and who set
   it up stay; after the save a run starts at once, none while the sync is paused, and a run in progress ends with the bounds it started
-  with; narrower bounds remove nothing. Reserved: Q-CUR-303, Q-UI-2423, H-4388, migration 00324 if one is needed.
+  with; narrower bounds remove nothing. For the same dialog he said the same day, with a picture of the ticked box **Vorabversionen
+  einschließen**: "Soll default aus sein": a new download and a new sync leave pre-releases out unless the box is ticked; the mirror's
+  own setting of that kind, which he did not name, stays on. Reserved: Q-CUR-303, Q-CUR-304, Q-UI-2423, H-4388, migration 00324 if one is
+  needed.
   **Stacked as chain 55 on `landing-chain55`** (17 commits, migrations renumbered to 00321 and 00322; build, unit tests of the touched
   packages and `generate-check` green on it, the lander's gate not run yet), from: ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index (renumbered 00321 at landing: 00320 is THEME-1's) for
   the advisory lookup by identifier, Q-VULN-394, H-4378); PERFGATE (`perfgate`, `41d9429e2` on it: `test/perfgate`, one switch and one
