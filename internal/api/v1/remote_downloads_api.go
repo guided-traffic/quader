@@ -256,6 +256,8 @@ type downloadRequest struct {
 	ToVersion          *string `json:"toVersion,omitempty"`
 	ToInclusive        *bool   `json:"toInclusive,omitempty"`
 	Again              bool    `json:"again,omitempty"`
+	// Sync names the sync whose bounds the caller is about to change, in a preview alone (Q-CUR-303).
+	Sync string `json:"sync,omitempty"`
 }
 
 // downloadBounds are a bulk's bounds: the configuration's, lowered by the request, pre-releases only where the request asks for them
@@ -313,12 +315,9 @@ func (s *Server) parseDownloadRequest(w http.ResponseWriter, r *http.Request) (d
 	if err != nil {
 		return in, downloadBounds{}, nil, err
 	}
-	cfg := s.o.RemoteDownloads.Settings
-	b := downloadBounds{
-		MaxVersions: max(cfg.MaxVersionsPerBulk, 1), MaxBytes: max(int64(cfg.MaxBytesPerBulk), 1), ToInclusive: true,
-	}
+	b := s.bulkLimits()
 	field := func(ptr, detail string) error {
-		return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.FieldError{Pointer: ptr, Code: errs.CodeValidation, Detail: detail}))
+		return rangeField(errs.Invalid, errs.CodeValidation, ptr, errs.CodeValidation, detail)
 	}
 	switch in.Level {
 	case string(queue.LevelVersion):
@@ -347,25 +346,49 @@ func (s *Server) parseDownloadRequest(w http.ResponseWriter, r *http.Request) (d
 	if in.Again && in.Level != levelIndex {
 		return in, b, nil, field("/again", "again belongs to a read of the index: it starts one though the level's read failed within the hour.")
 	}
+	if in.Sync != "" && in.Level != string(queue.LevelPackage) && in.Level != string(queue.LevelSection) {
+		return in, b, nil, field("/sync", "sync belongs to the preview of a package or a sub-section that is kept in sync.")
+	}
+	if err := lowerBounds(in, &b); err != nil {
+		return in, b, nil, err
+	}
+	return in, b, body, nil
+}
+
+// bulkLimits are the installation's limits of a bulk (proxy.downloads.*), the bounds of a request that names none.
+func (s *Server) bulkLimits() downloadBounds {
+	cfg := s.o.RemoteDownloads.Settings
+	return downloadBounds{MaxVersions: max(cfg.MaxVersionsPerBulk, 1), MaxBytes: max(int64(cfg.MaxBytesPerBulk), 1), ToInclusive: true}
+}
+
+// lowerBounds writes the request's bounds into b, the installation's limits, each no higher than it, and the range's syntax.
+func lowerBounds(in downloadRequest, b *downloadBounds) error {
 	if in.MaxVersions != nil {
 		if *in.MaxVersions < 1 || *in.MaxVersions > b.MaxVersions {
-			return in, b, nil, field("/maxVersions", "maxVersions is 1 to "+strconv.Itoa(b.MaxVersions)+" (proxy.downloads.max_versions_per_bulk).")
+			return rangeField(errs.Invalid, errs.CodeValidation, "/maxVersions", errs.CodeValidation,
+				"maxVersions is 1 to "+strconv.Itoa(b.MaxVersions)+" (proxy.downloads.max_versions_per_bulk).")
 		}
 		b.MaxVersions = *in.MaxVersions
 	}
 	if in.MaxBytes != nil {
 		if *in.MaxBytes < 1 || *in.MaxBytes > b.MaxBytes {
-			return in, b, nil, field("/maxBytes", "maxBytes is 1 to "+strconv.FormatInt(b.MaxBytes, 10)+" (proxy.downloads.max_bytes_per_bulk).")
+			return rangeField(errs.Invalid, errs.CodeValidation, "/maxBytes", errs.CodeValidation,
+				"maxBytes is 1 to "+strconv.FormatInt(b.MaxBytes, 10)+" (proxy.downloads.max_bytes_per_bulk).")
 		}
 		b.MaxBytes = *in.MaxBytes
 	}
 	if in.IncludePrereleases != nil {
 		b.IncludePrereleases = *in.IncludePrereleases
 	}
-	if err := rangeSyntax(in, &b); err != nil {
-		return in, b, nil, err
+	return rangeSyntax(in, b)
+}
+
+// startRefusesSync refuses a start that names a sync: only a preview does (Q-CUR-303).
+func startRefusesSync(in downloadRequest) error {
+	if in.Sync == "" {
+		return nil
 	}
-	return in, b, body, nil
+	return rangeField(errs.Invalid, errs.CodeValidation, "/sync", errs.CodeValidation, "Only a preview names a sync: a sync's bounds change with PUT download-syncs/{syncId}.")
 }
 
 // maxVersionBound is the longest bound of a range, the longest version a row of the queue holds (R-CUR-011).
@@ -542,6 +565,9 @@ func (s *Server) StartRemoteDownload(w http.ResponseWriter, r *http.Request, pro
 	var body []byte
 	if err == nil {
 		in, b, body, err = s.parseDownloadRequest(w, r)
+	}
+	if err == nil {
+		err = startRefusesSync(in)
 	}
 	var charged bool
 	if err == nil {

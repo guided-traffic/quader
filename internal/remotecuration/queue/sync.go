@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
@@ -33,8 +34,10 @@ type Sync struct {
 	NextRunAt          time.Time   `json:"next_run_at"`
 	LastRunAt          *time.Time  `json:"last_run_at"`
 	LastOutcome        SyncOutcome `json:"last_outcome"`
-	CreatedBy          string      `json:"created_by"`
-	CreatedAt          time.Time   `json:"created_at"`
+	// Revision is the ETag of R-API-012: it grows with an edit, a pause and a resume, not with a run.
+	Revision  int64     `json:"revision"`
+	CreatedBy string    `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Range is the sync's range of versions.
@@ -245,6 +248,96 @@ func (s *Service) RunSync(ctx context.Context, tx meta.Tx, repoID int64, id, by 
 	return sy, b, err
 }
 
+// SyncEdit is an edit of a sync (Q-CUR-303): the bounds that replace its own, the revision the person read ([errs.AnyRevision] for a
+// deliberate overwrite) and who edits it. What it keeps in sync does not change.
+type SyncEdit struct {
+	RepoID             int64
+	ID                 string
+	Revision           int64
+	MaxVersions        int
+	MaxBytes           int64
+	IncludePrereleases bool
+	Range              remotecuration.Range
+	By                 string
+}
+
+// EditedSync is what an edit did: the sync before and after it, and the run it started, nil for none. Changed is false when the bounds
+// were the sync's own: then nothing is written and no run starts.
+type EditedSync struct {
+	Before, Sync Sync
+	Bulk         *Bulk
+	Changed      bool
+}
+
+// EditSync replaces a sync's bounds and starts a run with them at once, as the person's (R-CUR-027, Q-CUR-303), also while
+// remote.syncs.paused or a limit of the upstream holds, as the set-up's first run and **Run now** start. No run starts for a paused sync,
+// which runs at the next dispatch once it is resumed, and none while the previous run's rows wait or run: that run ends with the bounds
+// it started with, and the dispatch starts the next one once it has. [errs.Stale] for a revision that is not the sync's.
+func (s *Service) EditSync(ctx context.Context, tx meta.Tx, e SyncEdit) (EditedSync, error) {
+	st, err := s.syncState(ctx, e.RepoID)
+	if err != nil {
+		return EditedSync{}, err
+	}
+	var out EditedSync
+	err = s.within(ctx, tx, func(t Tx) error {
+		if found, err := t.LockRepository(ctx, e.RepoID); err != nil || !found {
+			return firstErr(err, ErrNotFound)
+		}
+		cur, found, err := t.LockSync(ctx, e.RepoID, e.ID)
+		if err != nil || !found {
+			return firstErr(err, ErrNotFound)
+		}
+		if e.Revision != errs.AnyRevision && e.Revision != cur.Revision {
+			return errs.Stale("The sync", cur.Revision)
+		}
+		next := cur
+		next.MaxVersions, next.MaxBytes, next.IncludePrereleases = e.MaxVersions, e.MaxBytes, e.IncludePrereleases
+		next.FromVersion, next.ToVersion, next.ToInclusive = e.Range.From, e.Range.To, e.Range.To == "" || e.Range.ToInclusive
+		out = EditedSync{Before: cur, Sync: cur}
+		if next.sameBounds(cur) {
+			return nil
+		}
+		now := s.o.Now()
+		if next, found, err = t.UpdateSync(ctx, next, now); err != nil || !found {
+			return firstErr(err, ErrNotFound)
+		}
+		out.Changed = true
+		out.Sync, out.Bulk, err = s.runEdited(ctx, t, next, st, now, e.By)
+		return err
+	})
+	if err == nil && out.Bulk != nil {
+		s.o.Metrics.syncRan(s.repoName(e.RepoID), SyncStarted)
+	}
+	return out, err
+}
+
+// runEdited starts the run that follows an edit, or leaves it to the dispatch (EditSync).
+func (s *Service) runEdited(ctx context.Context, t Tx, sy Sync, st SyncState, now time.Time, by string) (Sync, *Bulk, error) {
+	if sy.Paused {
+		return sy, nil, nil
+	}
+	last, found, err := t.LastRun(ctx, sy.ID)
+	if err != nil {
+		return sy, nil, err
+	}
+	sy.LastRunAt = &now
+	if found && last.Active() {
+		sy.NextRunAt, sy.LastOutcome = now.Add(overlapAgain), SyncOverlapped
+		return sy, nil, t.SyncRan(ctx, sy.ID, now, sy.NextRunAt, SyncOverlapped)
+	}
+	b, err := t.InsertBulk(ctx, syncBulk(sy, by))
+	if err != nil {
+		return sy, nil, err
+	}
+	sy.NextRunAt, sy.LastOutcome = now.Add(st.Interval), SyncStarted
+	return sy, &b, t.SyncRan(ctx, sy.ID, now, sy.NextRunAt, SyncStarted)
+}
+
+// sameBounds reports whether two syncs fetch the same.
+func (s Sync) sameBounds(o Sync) bool {
+	return s.MaxVersions == o.MaxVersions && s.MaxBytes == o.MaxBytes && s.IncludePrereleases == o.IncludePrereleases && s.Range() == o.Range()
+}
+
 // PauseSync pauses (paused true) or resumes a sync (Q-CUR-248). A resumed sync whose next run passed runs at the next dispatch.
 func (s *Service) PauseSync(ctx context.Context, tx meta.Tx, repoID int64, id string, paused bool) (Sync, error) {
 	var out Sync
@@ -256,13 +349,17 @@ func (s *Service) PauseSync(ctx context.Context, tx meta.Tx, repoID int64, id st
 	return out, err
 }
 
-// DeleteSync removes a sync and answers it as it was; a run in progress goes on as a bulk (R-CUR-027).
-func (s *Service) DeleteSync(ctx context.Context, tx meta.Tx, repoID int64, id string) (Sync, error) {
+// DeleteSync removes a sync and answers it as it was; a run in progress goes on as a bulk (R-CUR-027). revision is the one the person
+// read, [errs.AnyRevision] for none.
+func (s *Service) DeleteSync(ctx context.Context, tx meta.Tx, repoID int64, id string, revision int64) (Sync, error) {
 	var out Sync
 	err := s.within(ctx, tx, func(t Tx) error {
 		sy, found, err := t.LockSync(ctx, repoID, id)
 		if err != nil || !found {
 			return firstErr(err, ErrNotFound)
+		}
+		if revision != errs.AnyRevision && revision != sy.Revision {
+			return errs.Stale("The sync", sy.Revision)
 		}
 		out = sy
 		return t.DeleteSync(ctx, repoID, id)

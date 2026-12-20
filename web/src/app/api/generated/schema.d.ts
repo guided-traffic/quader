@@ -12624,12 +12624,22 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Change the bounds of a sync
+         * @description Replaces the sync's bounds (R-CUR-027, Q-CUR-303): the range, the newest so many, the pre-releases and the bytes, refused as at the
+         *     set-up (`proxy.downloads.*` are the ceiling). What it keeps in sync, its runs, its pause and who set it up stay. `If-Match` is
+         *     required (`428` without, `412` when stale): the sync's `revision` as a strong tag. A run with the new bounds starts at once, as the
+         *     person's, also while `remote.syncs.paused` or a limit of the upstream holds. `bulk` is null where none starts: a paused sync runs
+         *     at the next dispatch once it is resumed, a run in progress ends with the bounds it started with and the next one follows it, and
+         *     bounds equal to the sync's own change nothing (no run, no event, the same `revision`). Narrower bounds remove nothing stored.
+         *     Needs `manage` on the repository or the system role `admin`. Writes `remote.sync.updated` and the run's `remote.download.started`.
+         */
+        put: operations["updateRemoteDownloadSync"];
         post?: never;
         /**
          * Stop keeping a package or a sub-section in sync
-         * @description Removes the sync (R-CUR-027); a run in progress goes on as a bulk, and nothing it stored is removed. A sync is not edited: it is
-         *     removed and set up again (Q-CUR-248). Needs `manage` on the repository or the system role `admin`. Writes `remote.sync.deleted`.
+         * @description Removes the sync (R-CUR-027); a run in progress goes on as a bulk, and nothing it stored is removed. Honours `If-Match`. Needs
+         *     `manage` on the repository or the system role `admin`. Writes `remote.sync.deleted`.
          */
         delete: operations["deleteRemoteDownloadSync"];
         options?: never;
@@ -29539,6 +29549,12 @@ export interface components {
              *     (remote-curation.md Q-CUR-301); absent or false, such a start answers `409 index_read_failed`. Refused with any other level.
              */
             again?: boolean;
+            /**
+             * Format: uuid
+             * @description Only in a preview of a package or a sub-section: the ID of its sync whose bounds the caller is about to change (Q-CUR-303), so
+             *     that the answer's `sync.existing` is null for it. A sync that is gone or keeps something else answers `404`; a start refuses it.
+             */
+            sync?: string;
         };
         RemoteDownloadBounds: {
             maxVersions: number;
@@ -29628,7 +29644,7 @@ export interface components {
             paused: boolean;
             /**
              * Format: uuid
-             * @description The sync of the same subject the repository has; null for none.
+             * @description The sync of the same subject the repository has, other than the one the request's `sync` names; null for none.
              */
             existing: string | null;
         };
@@ -29664,6 +29680,35 @@ export interface components {
             createdBy: components["schemas"]["RemoteDownloadStarter"] | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: int64
+             * @description The sync's revision, the tag a change names in `If-Match` (R-API-012); it grows with a change of the bounds, a pause and a
+             *     resume, not with a run.
+             */
+            revision: number;
+        };
+        /**
+         * @description The bounds that replace a sync's own (R-CUR-027, Q-CUR-303), in the form the sync answers them: no bound left out falls back to the
+         *     standing one, and a range bound that is absent or null is none. A sub-section takes no range (`422` at its pointer).
+         */
+        RemoteDownloadSyncUpdate: {
+            /** @description At most `proxy.downloads.max_versions_per_bulk`. */
+            maxVersions: number;
+            /**
+             * Format: int64
+             * @description At most `proxy.downloads.max_bytes_per_bulk`.
+             */
+            maxBytes: number;
+            includePrereleases: boolean;
+            fromVersion?: string | null;
+            toVersion?: string | null;
+            /** @default true */
+            toInclusive: boolean;
+        };
+        /** @description A sync after a change of its bounds, with the run the change started; null where none started (R-CUR-027). */
+        RemoteDownloadSyncUpdated: {
+            sync: components["schemas"]["RemoteDownloadSync"];
+            bulk: components["schemas"]["RemoteDownloadBulk"] | null;
         };
         RemoteDownloadSyncPage: {
             items: components["schemas"]["RemoteDownloadSync"][];
@@ -29674,6 +29719,12 @@ export interface components {
             paused: boolean;
             /** @description `proxy.downloads.max_syncs_per_repository`. */
             maxSyncs: number;
+            /** @description The installation's limits of a run (`proxy.downloads.max_versions_per_bulk`, `…max_bytes_per_bulk`), the ceiling of a sync's bounds. */
+            limits: {
+                maxVersions: number;
+                /** Format: int64 */
+                maxBytes: number;
+            };
         };
         /** @description A sync with the run that a set-up or a Run now started (R-CUR-027). */
         RemoteDownloadSyncRun: {
@@ -56013,12 +56064,61 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    updateRemoteDownloadSync: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: string;
+                /** @description The sync's ID; any other text names no sync (`404`). */
+                syncId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteDownloadSyncUpdate"];
+            };
+        };
+        responses: {
+            /** @description The sync after the change and the run it started. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteDownloadSyncUpdated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     deleteRemoteDownloadSync: {
         parameters: {
             query?: never;
             header?: {
                 /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
             };
             path: {
                 /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
@@ -56043,6 +56143,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

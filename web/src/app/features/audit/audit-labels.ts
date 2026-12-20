@@ -379,6 +379,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.remote.sync.paused:Download kept in sync paused`;
     case 'remote.sync.resumed':
       return $localize`:@@audit.action.remote.sync.resumed:Download kept in sync resumed`;
+    case 'remote.sync.updated':
+      return $localize`:@@audit.action.remote.sync.updated:Bounds of a download kept in sync changed`;
     case 'remote.rule.created':
       return $localize`:@@audit.action.remote.rule.created:Delivery rule of a remote repository added`;
     case 'remote.rule.deleted':

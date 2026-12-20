@@ -336,7 +336,7 @@ Priority: **P1** · Covers: SEC-035
 | Set the mode and the repository's switches of R-CUR-020 (`remote.delivery`, `remote.syncs`) | configuration: `repositories:write-config` or the project's Owner (R-AUTHZ-006) | `repositories:write-config` |
 | Download one version the rules deliver | the person's populate right: `read` plus the action of `cacheFillAction` (R-AUTHZ-008), asked without the session-cookie refusal (R-CUR-010) | the same |
 | Download one version the rules do not deliver (examination), every version of a package, a sub-section | `manage`, or `admin` | `admin` |
-| Set up, pause, resume, run or remove a sync (R-CUR-027) | `manage`, or `admin` | `admin` |
+| Set up, edit, pause, resume, run or remove a sync (R-CUR-027) | `manage`, or `admin` | `admin` |
 | See the queue and the syncs | `read` | `read` |
 | Retry a row | `manage`, or `admin`; the person who started it, or for a row a probe or a client caused anyone, while they may download that version (a delivered one, with the populate right): the right a start of the row asks, decided at the retry | the same |
 | Cancel a row | the person who started it, `manage`, or `admin`; a row a probe or a client caused: who may download that version | the same |
@@ -1739,7 +1739,7 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     started it, **Cancel bulk** and **Show every download**.
     Over the bulks, once the repository has a sync, a table **Kept in sync** (R-CUR-027, Q-CUR-250) with the sentence of the
     repository's interval, each sync's subject, range, newest so many and who set it up, its last run and its next run or **Paused**,
-    and the menu **Run now**, **Pause** or **Resume**, **Remove…** for those who may; a run of a sync in the table of bulks says "A run
+    and the menu **Run now**, **Edit…**, **Pause** or **Resume**, **Remove…** for those who may; a run of a sync in the table of bulks says "A run
     of a sync".
     Over the head, once the repository has a bulk, a table **Bulk downloads**, newest first, five and **Load more**: what it downloads
     (a link to `?bulk=<id>`, who started it and when under it), its state, "2 of 100 queued" with its rows by state, and where its
@@ -1897,6 +1897,7 @@ Priority: **P1** · Covers: SEC-032
 | `remote.request.created`, `.allowed`, `.declined`, `.withdrawn` | transactional | — | yes | `requestId`, `name`, `version`, `reason` (declined) |
 | `remote.download.started`, `.retried`, `.cancelled` | transactional | — | no | the level, the subject, the bulk, the sync, the count, the row |
 | `remote.sync.created`, `.paused`, `.resumed`, `.deleted` | transactional | — | no | `sync`, `level`, `subject`, `bounds` (R-CUR-027) |
+| `remote.sync.updated` | transactional | — | no | `sync`, `level`, `subject`, `before`, `after`: the bounds before and after the edit (R-CUR-027) |
 | `remote.examination.discarded` | transactional | `revocation` | no | `name`, `version`, `files`, `cause` (`person`, `retention`, `declined`) |
 
 - Every event names the repository by its ID and qualified name; the actor is the person, or a system subject for the task
@@ -2258,25 +2259,36 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
   run (npm: one request of the package document, conditional where the stored one has a validator), and for OCI one `HEAD` of the
   manifest of every tag the run takes, beside the read of the tags; nothing is fetched.
 - **Who** ([Q-CUR-241](#q-cur-241--the-holders-of-manage-set-up-syncs-at-most-100-per-repository)): the holders of `manage` and the system
-  role `admin` set up, pause, resume, run and remove a sync, at most `proxy.downloads.max_syncs_per_repository` (100) per repository; one
-  sync per subject ([Q-CUR-248](#q-cur-248--a-sync-is-not-edited-one-sync-per-subject)). The interval, the pause of every sync and the
-  byte bound are configuration (R-CUR-005). A run is system work (Q-CUR-17), charged to no one; a person's **Run now** names the person
+  role `admin` set up, edit, pause, resume, run and remove a sync, at most `proxy.downloads.max_syncs_per_repository` (100) per
+  repository; one sync per subject ([Q-CUR-248](#q-cur-248--one-sync-per-subject)). The interval, the pause of every sync and the byte
+  bound are configuration (R-CUR-005). A run is system work (Q-CUR-17), charged to no one; a person's **Run now** names the person
   as its starter and the event's actor.
 - **The API** (below `/api/v1/projects/{projectKey}/repositories/{repoKey}`, tag `remote-curation`):
 
   | Method and path | What | Answers |
   |---|---|---|
-  | `GET download-syncs?cursor=&limit=` | the syncs, newest first; `read` | `200`, cursor paging: `{"items", "nextCursor", "intervalSeconds", "paused", "maxSyncs"}`; each item `{"id", "level", "subject", "bounds", "state": "active" \| "paused", "nextRunAt" (null while paused), "lastRunAt", "lastOutcome", "lastBulk": <bulk> \| null, "createdBy", "createdAt"}` |
+  | `GET download-syncs?cursor=&limit=` | the syncs, newest first; `read` | `200`, cursor paging: `{"items", "nextCursor", "intervalSeconds", "paused", "maxSyncs", "limits": {"maxVersions", "maxBytes"}}`; each item `{"id", "revision", "level", "subject", "bounds", "state": "active" \| "paused", "nextRunAt" (null while paused), "lastRunAt", "lastOutcome", "lastBulk": <bulk> \| null, "createdBy", "createdAt"}` |
   | `POST download-syncs` | the body of `POST downloads` with the level `package` or `section`; the first run starts at once | `201` `{"sync", "bulk"}`; `409 already_synced` naming the sync of the same subject (`sync`); `422 too_many_syncs`; `422 validation_failed` at `/level` for the level `version`; the range's refusals of R-CUR-010; `400 catalogue_not_offered` |
   | `POST download-syncs/{syncId}/run` | a run now (**Run now**) | `202` `{"sync", "bulk"}`; `409 sync_running` naming the previous run (`bulk`) while its rows wait or run |
   | `POST download-syncs/{syncId}/pause`, `…/resume` | | `200` with the sync |
-  | `DELETE download-syncs/{syncId}` | removes the sync; a run in progress goes on as a bulk | `204` |
+  | `PUT download-syncs/{syncId}` | `{"maxVersions", "maxBytes", "includePrereleases"}`, for a package `"fromVersion"`, `"toVersion"`, `"toInclusive"`: replaces the sync's bounds (**Edit…**); `If-Match` with the sync's `revision` required (R-API-012) | `200` `{"sync", "bulk"}`, `bulk` null where no run starts; the refusals of the bounds as at the set-up; `404` for a removed sync; `412`, `428` |
+  | `DELETE download-syncs/{syncId}` | removes the sync; a run in progress goes on as a bulk; honours `If-Match` | `204` |
 
   The preview (`POST downloads/preview`) answers `sync`, what keeping the package or the sub-section in sync would do: `versions` (what
   the first run would queue: the counted versions the rules deliver that are not stored as version rows; `null` where nothing is
   counted), `delivered` (the rules deliver the package or a version of it; false means a sync would store nothing), the repository's
-  `intervalSeconds` and `paused`, and `existing`, the sync the subject has already. A sync is not edited: it is removed and set up again
-  (Q-CUR-248).
+  `intervalSeconds` and `paused`, and `existing`, the sync the subject has already. The preview of an edit
+  names the sync in the request's member `sync` and is not told of that one; a sync removed meanwhile answers `404`.
+- **An edit** ([Q-CUR-303](#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up)) changes the range, the newest so many, the
+  pre-releases and the byte bound; the package or the sub-section, the runs, the pause, who set it up and when stay. Nothing stored is
+  removed. What follows it:
+
+  | The sync | What an edit starts |
+  |---|---|
+  | Active, no run in progress | A run with the new bounds at once, the person's as at the set-up, also while the repository's syncs are paused or an upstream's limit holds |
+  | A run in progress | Nothing yet: that run ends with the bounds it started with, the next dispatch after its end starts one with the new bounds |
+  | Paused | Nothing; resumed, it runs at the next dispatch |
+  | Bounds equal to the sync's own | Nothing: no run, no event, the same `revision` |
 - **The screens** ([Q-CUR-250](#q-cur-250--the-tab-downloads-lists-the-syncs-over-the-bulks-the-bulk-dialog-offers-once-and-keep-in-sync)):
   the preview of a bulk offers **Once** and **Keep in sync**; with a sync chosen it says under the choice "Quader downloads what is new
   every 6 hours, the interval of this repository. A sync stores only what the rules deliver and removes nothing." (the interval in the
@@ -2286,15 +2298,17 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
   sub-section, the range, the newest so many, who set it up), its last run (its word, "Downloading 2 new", "Nothing new", or **Waits** and
   **Not run** with why under it: "Its previous run has not ended yet.", "Docker Hub limits how often Quader may ask it."; its time,
   what it left out and **Show the run**), its next run or
-  **Paused**, and the row's menu **Run now**, **Pause** or **Resume**, **Remove…** for those who may (R-UI-163). The section reads itself
+  **Paused**, and the row's menu **Run now**, **Edit…**, **Pause** or **Resume**, **Remove…** for those who may (R-UI-163). **Edit…**
+  opens the preview as "Edit the sync of react" with the sync's bounds in its fields and without **Once** and **Keep in sync**; it saves
+  with **Save and run**, or **Save changes** where no run starts at once, and says which of the two holds. The section reads itself
   again while it is seen (R-UI-213): every 5 s while a run of a sync is in progress, every 30 s otherwise. The settings' closed section
   **Kept in sync** (`#syncs`) holds the interval in minutes, **Pause every sync of this repository** and **Stop at this many GiB stored**.
-- **Audit and metrics** (R-CUR-019): `remote.sync.created`, `.paused`, `.resumed`, `.deleted` (transactional, no webhook, no journal); every
+- **Audit and metrics** (R-CUR-019): `remote.sync.created`, `.updated`, `.paused`, `.resumed`, `.deleted` (transactional, no webhook, no journal); every
   run's `remote.download.started` with the member `sync`, the actor `system:download-sync` for a run the dispatch starts and the person for
   a set-up's first run and **Run now**; `quader_remote_download_sync_runs_total{repo,outcome}` (`started`, `overlapped`, `limited`,
   `bounded`, `disabled`, `paused`), `quader_remote_download_syncs{repo,state}` (`active`, `paused`); the rows count under `origin="sync"`
   in `quader_remote_downloads_total`.
-- **Storage** (migration 00130): `remote_download_syncs` (export class `data`, kept by the purge of a retired repository with its row,
+- **Storage** (migration 00130; `revision` with 00324): `remote_download_syncs` (export class `data`, kept by the purge of a retired repository with its row,
   [Q-CUR-249](#q-cur-249--syncs-are-data-a-retired-repository-keeps-them-and-they-do-not-run)), `remote_download_bulks.sync_id` (null for
   another bulk and once its sync is removed) and `versions_refused`, and the origin `sync` in the checks of the bulks, the rows and the
   top bar's finished downloads.
@@ -2316,7 +2330,8 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
     last_run_at         timestamptz NULL,
     last_outcome        text        NULL CHECK (last_outcome IN ('started', 'overlapped', 'limited', 'bounded', 'disabled', 'paused')),
     created_by          uuid        NULL REFERENCES principal (id) ON DELETE SET NULL,
-    created_at          timestamptz NOT NULL DEFAULT now()
+    created_at          timestamptz NOT NULL DEFAULT now(),
+    revision            bigint      NOT NULL DEFAULT 1 CHECK (revision >= 1)  -- grows with an edit, a pause and a resume; not with a run
   );
   CREATE UNIQUE INDEX remote_download_syncs_subject ON remote_download_syncs (repo_id, level, subject);
   CREATE INDEX remote_download_syncs_due ON remote_download_syncs (next_run_at) WHERE NOT paused;
@@ -2327,13 +2342,15 @@ Acceptance criteria:
 - Unit (`internal/remotecuration/queue`, milliseconds, the store in memory and a fixed clock):
   `TestR_CUR_027_ADueSyncStartsABulkOnceAtATime` (the first run at once, the next an interval later, overlapped, disabled, paused by the
   repository, limited, bounded, a paused sync, Run now while the previous run runs, one sync per subject, `MaxSyncs`, the removal),
-  `TestR_CUR_027_ASyncsExpansionLeavesOutWhatIsStoredAndWhatIsNotDelivered` (and a person's bulk of the same leaves out nothing).
+  `TestR_CUR_027_ASyncsExpansionLeavesOutWhatIsStoredAndWhatIsNotDelivered` (and a person's bulk of the same leaves out nothing),
+  `TestR_CUR_027_ASyncsBoundsAreReplacedAndARunFollows` (an edit's run; equal bounds; a paused sync; a run in progress; a stale
+  revision and a removed sync).
 - Integration (area `npm`, `TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered`, about 4 s, three tarballs and one the stub
   publishes; the test makes the sync due and runs the task through the system tasks' API): the first run stores the newest two; the
   stub publishes two versions and a rule blocks one; the next run, started by the system, queues only the other and counts the blocked
   one as refused, and the event names the actor `system:download-sync`; a run without news reads the package's document once and
   fetches no tarball (measured 2026-11-25: one document request, nothing else); a Reader `403`, the same subject `409 already_synced`, one
-  version `422`, the third of `max_syncs_per_repository: 2` `422 too_many_syncs`, a pause, a removal whose runs stay as bulks; a next run a
+  version `422`, the third of `max_syncs_per_repository: 2` `422 too_many_syncs`, a pause, an edit (its refusals, its preview, its event and the run it starts), a removal whose runs stay as bulks; a next run a
   day ahead moves to ten minutes after the last run when the interval is lowered to 600 s, and stays when it is raised again. The
   permissions live in this case rather than in the area `repository`, since the case's stack is up already.
 - Integration (area `ociremote`, `TestR_CUR_027_ASyncFetchesATagThatMovedAgain`, about 4 s, manifests of a few hundred bytes): a sync of
@@ -2342,7 +2359,8 @@ Acceptance criteria:
   it, and the first manifest stays.
 - Web unit (`remote-downloads.spec.ts`, `remote-upstream.spec.ts`, `download-words.spec.ts`, about 1 s): **Once** and **Keep in sync**,
   the first run, the interval's words, a package not delivered and one kept in sync already; the section's states, its menu, its live
-  reads and a failed read.
+  reads and a failed read; the edit: the sync's bounds in the fields, what is sent, a paused sync and one that runs, a bound refused at
+  its field, a sync changed or removed meanwhile.
 
 ### R-CUR-028 · An opened package of the tab Upstream shows its documentation and the facts of its newest version, read through and not stored
 Priority: **P1** · Covers: quader-only
@@ -4572,14 +4590,13 @@ Status: **Decided by the development agent** (2026-11-25) — selected from the 
 **Choice:** (a). **Applied in the spec:** R-CUR-011, R-CUR-012, R-CUR-018, R-OPS-049, R-UI-211. Code: `OriginSync` in
 [contracts.go](../../internal/remotecuration/contracts.go), `originRank` and `RowOrigin` in [queue.go](../../internal/remotecuration/queue/queue.go).
 
-### Q-CUR-248 · A sync is not edited; one sync per subject
+### Q-CUR-248 · One sync per subject
 
-Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-25) — it stands until the owner objects. Its first half, that a sync is not edited,
+was replaced by the owner on 2026-12-20 ([Q-CUR-303](#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up)).
 
-**Choice:** a sync is paused, resumed, run and removed; to change its bounds it is removed and set up again from the preview, which shows
-what the new one would fetch. One sync per level and subject (`remote_download_syncs_subject`); a second answers `409 already_synced`
-with the first, and the preview says so before. **Rationale:** an edit form would repeat the preview without its counts. The development
-agent would revisit an edit once a person keeps many syncs whose bounds change often.
+**Choice:** one sync per level and subject (`remote_download_syncs_subject`); a second answers `409 already_synced` with the first, and
+the preview says so before.
 
 ### Q-CUR-249 · Syncs are data; a retired repository keeps them and they do not run
 
@@ -5481,6 +5498,35 @@ connection test takes both. An RPM or apk tree lists no roots or directories Qua
 
 **Choice:** (a). An apk URL of no preset names Alpine's `latest-stable/main/x86_64` and `latest-stable/community/x86_64`, the paths an
 Alpine mirror has; `apk.mirror.directories` names others.
+
+### Q-CUR-303 · A sync is edited in the dialog that set it up
+
+Status: **Decided by the owner on 2026-12-20.** Their question: "Warum kann ich bei einer aktuell gehaltenen Version die Regel im
+Nachhinein nicht noch einmal anpassen (edit) ? Es löschen und neu angelegen zu müssen finde ich nicht gut." Their answer to the three
+options: "Ja, bitte den Bearbeiten-Dialog mit Vorschau so bauen". The details under the table are the development agent's and stand until
+the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The dialog that sets a sync up, filled with its values, with its preview (chosen) | One dialog to know; the person sees what the new bounds would fetch before they save | The dialog has two modes |
+| (b) A small form in the sync's row, without a preview | Quick | The bounds are changed without seeing what they fetch |
+| (c) The dialog over a removal and a new sync | No new operation | The sync loses its runs, its pause, who set it up and when |
+
+**Choice:** (a).
+
+- **A `PUT` with `If-Match`.** The sync has a `revision` (migration 00324), so nobody writes over what somebody else changed meanwhile;
+  a pause and a resume raise it, a run does not. Told of a newer one, the dialog says so in a sentence and saves nothing.
+- **Bounds equal to the stored ones change nothing:** no event, no run. The dialog's button stays disabled until a bound differs.
+- **The run that follows is a person's**, as the set-up's first run: the table of R-CUR-027.
+- **The installation's limits are the ceiling, not the stored value:** the list of the syncs answers them (`limits`), since the preview
+  refuses a bound above a limit lowered after the sync was set up. That bound is refused at its field.
+- **The event names the bounds before and after,** `remote.sync.updated` with `before` and `after`, as the catalogue's other changes.
+
+**Applied in the spec:** R-CUR-018, R-CUR-019, R-CUR-027, Q-CUR-248. Code: `EditSync` in
+[sync.go](../../internal/remotecuration/queue/sync.go), `UpdateRemoteDownloadSync` in
+[download_syncs_api.go](../../internal/api/v1/download_syncs_api.go), `SyncEdit` in
+[download-preview-dialog.ts](../../web/src/app/features/repositories/upstream/download-preview-dialog.ts), `change` in
+[download-syncs.ts](../../web/src/app/features/repositories/downloads/download-syncs.ts).
 
 ### Q-CUR-304 · A new download leaves pre-releases out unless the person takes them in
 

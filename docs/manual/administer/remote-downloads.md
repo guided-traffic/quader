@@ -77,11 +77,14 @@ version downloads it, under its own settings.
 | **All**, **Waiting**, **Running**, **Failed**, **Done**; **Failure** | The rows of a state, or of one kind of failure such as **TLS** |
 | A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); state with the attempt; files and bytes; the failure in one line |
 | A row opened | Quader's sentence of what failed and what helps, the step, the code, the address without its query, the upstream's status and the start of its answer. The upstream's own words (its answer, a limit's headers, a host it named) are shown to Maintainers, Owners and whoever started the row; others read a line saying so |
-| **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Pause**, **Remove…** |
+| **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | Each bulk with its state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**); **Start again**, **Cancel** |
 
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
-Maintainers, Owners and administrators, who also get **Retry all failed**. A sync is not edited: remove it and set it up again.
+Maintainers, Owners and administrators, who also get **Retry all failed**.
+
+**Edit…** changes a sync's bounds, with the preview. **Save and run** applies them at once; a run in progress ends first, a paused
+sync waits. What is stored stays.
 
 When an upstream limits requests, a line above the list says who limits and when the downloads go on. Nothing starts before that time,
 and waiting counts as no failed attempt. Where the registry allows more with an account, the line says who can add one. The tab reads

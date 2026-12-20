@@ -34,4 +34,6 @@ func init() {
 	// rules' API: a restore raises it like every client-held revision, so that no document rendered under rules after the restore
 	// point is answered 304 under the restored ones (R-BAK-022).
 	meta.RegisterRevisionColumn("repositories", "delivery_rules_revision")
+	// A sync's revision (00324) is the ETag an edit of it names (R-CUR-027, Q-CUR-303).
+	meta.RegisterRevisionColumn("remote_download_syncs", "revision")
 }

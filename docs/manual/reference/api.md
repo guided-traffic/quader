@@ -765,7 +765,7 @@ The well-known repositories of the built-in project `upstream`: one remote repos
 The curation of a remote repository: its delivery rules, the upstream catalogue, the downloads ahead of a client with their queue, and the requests for an allow.
 
 <details>
-<summary>35 operations</summary>
+<summary>36 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -794,6 +794,7 @@ The curation of a remote repository: its delivery rules, the upstream catalogue,
 | Cancel a bulk download | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/download-bulks/{bulkId}/cancel` | Signed in |
 | List the downloads a remote repository keeps in sync | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs` | Signed in |
 | Keep a package or a sub-section of a remote repository in sync | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs` | Signed in |
+| Change the bounds of a sync | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}` | Signed in |
 | Stop keeping a package or a sub-section in sync | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}` | Signed in |
 | Run a sync now | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}/run` | Signed in |
 | Pause a sync | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}/pause` | Signed in |

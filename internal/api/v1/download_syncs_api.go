@@ -19,10 +19,10 @@ import (
 )
 
 // Downloads kept in sync (remote-curation.md R-CUR-027): the list of a repository's syncs, their set-up, a run now, the pause, the
-// resume and the removal. A sync is the stored definition of a bulk that the task remote-downloads-dispatch starts again; the
+// resume, the change of the bounds and the removal. A sync is the stored definition of a bulk that the task remote-downloads-dispatch starts again; the
 // holders of manage and the system role admin set it up (R-CUR-005, Q-CUR-241), decided here as every write of the queue is.
 
-// mayKeepInSync is R-CUR-005's "set up, pause, resume, run or remove a sync": manage on the repository, or the system role admin.
+// mayKeepInSync is R-CUR-005's "set up, change, pause, resume, run or remove a sync": manage on the repository, or the system role admin.
 func mayKeepInSync(ctx context.Context, acc *edge.Access, key qname.Repo) error {
 	if downloadManager(ctx, acc, key) {
 		return nil
@@ -51,7 +51,7 @@ func (s *Server) syncView(ctx context.Context, acc *edge.Access, t downloadTarge
 	return map[string]any{
 		"id": sy.ID, "level": sy.Level, "subject": sy.Subject, "bounds": SyncBounds(sy), "state": state, "nextRunAt": next,
 		"lastRunAt": nullTime(sy.LastRunAt), "lastOutcome": nullString(string(sy.LastOutcome)), "lastBulk": run,
-		"createdBy": s.starter(ctx, acc, t, sy.CreatedBy), "createdAt": sy.CreatedAt.UTC(),
+		"createdBy": s.starter(ctx, acc, t, sy.CreatedBy), "createdAt": sy.CreatedAt.UTC(), "revision": sy.Revision,
 	}
 }
 
@@ -126,8 +126,10 @@ func (s *Server) ListRemoteDownloadSyncs(w http.ResponseWriter, r *http.Request,
 		}
 		items = append(items, s.syncView(ctx, acc, t, sy, run, counts))
 	}
+	limits := s.bulkLimits()
 	writeJSON(w, r, http.StatusOK, map[string]any{
-		"items": items, "nextCursor": next, "intervalSeconds": t.Syncs.IntervalSeconds, "paused": t.Syncs.Paused,
+		"limits": map[string]any{"maxVersions": limits.MaxVersions, "maxBytes": limits.MaxBytes},
+		"items":  items, "nextCursor": next, "intervalSeconds": t.Syncs.IntervalSeconds, "paused": t.Syncs.Paused,
 		"maxSyncs": max(s.o.RemoteDownloads.Settings.MaxSyncsPerRepository, 1),
 	})
 }
@@ -148,6 +150,9 @@ func (s *Server) CreateRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 	if err == nil && in.Level == string(queue.LevelVersion) {
 		err = rangeField(errs.Invalid, errs.CodeValidation, "/level", errs.CodeValidation,
 			"A sync keeps every version of a package or a sub-section current; one version is downloaded once.")
+	}
+	if err == nil {
+		err = startRefusesSync(in)
 	}
 	if err == nil {
 		err = mayKeepInSync(ctx, acc, key)
@@ -272,11 +277,126 @@ func (s *Server) pauseSync(w http.ResponseWriter, r *http.Request, key qname.Rep
 	})
 }
 
+// syncUpdateRequest is the body of PUT …/download-syncs/{syncId}: the bounds in the form the sync answers them.
+type syncUpdateRequest struct {
+	MaxVersions        *int    `json:"maxVersions"`
+	MaxBytes           *int64  `json:"maxBytes"`
+	IncludePrereleases *bool   `json:"includePrereleases"`
+	FromVersion        *string `json:"fromVersion"`
+	ToVersion          *string `json:"toVersion"`
+	ToInclusive        *bool   `json:"toInclusive"`
+}
+
+// parseSyncUpdate reads the bounds of a change of sy and checks them as the set-up checks them (R-CUR-010, R-CUR-027): the
+// installation's limits are the ceiling, and a sub-section has no range.
+func (s *Server) parseSyncUpdate(w http.ResponseWriter, r *http.Request, format string, level queue.Level) (downloadBounds, error) {
+	var in syncUpdateRequest
+	b := s.bulkLimits()
+	if err := DecodeJSON(w, r, &in, s.bodyLimit()); err != nil {
+		return b, err
+	}
+	for _, f := range []struct {
+		ptr    string
+		absent bool
+	}{{"/maxVersions", in.MaxVersions == nil}, {"/maxBytes", in.MaxBytes == nil}, {"/includePrereleases", in.IncludePrereleases == nil}} {
+		if f.absent {
+			return b, rangeField(errs.Invalid, errs.CodeValidation, f.ptr, errs.CodeValidation, "A change of a sync names every bound but the range's.")
+		}
+	}
+	req := downloadRequest{
+		Level: string(level), MaxVersions: in.MaxVersions, MaxBytes: in.MaxBytes, IncludePrereleases: in.IncludePrereleases,
+		FromVersion: in.FromVersion, ToVersion: in.ToVersion, ToInclusive: in.ToInclusive,
+	}
+	if err := lowerBounds(req, &b); err != nil {
+		return b, err
+	}
+	return b, downloadRange(format, &b)
+}
+
+// UpdateRemoteDownloadSync implements PUT …/download-syncs/{syncId} (R-CUR-027, Q-CUR-303): the bounds are replaced and a run with
+// them starts at once, as the person's, unless the sync is paused or its previous run has not ended.
+func (s *Server) UpdateRemoteDownloadSync(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey, syncID string, _ gen.UpdateRemoteDownloadSyncParams) {
+	key := qname.Repo{Project: projectKey, Key: repoKey}
+	ctx, svc, acc, t, err := s.packageSetup(r.Context(), key, "A sync")
+	if err == nil {
+		err = mayKeepInSync(ctx, acc, key)
+	}
+	var pre Precondition
+	if err == nil {
+		if pre, err = ParseIfMatch(r); err == nil {
+			err = pre.Require()
+		}
+	}
+	var cur queue.Sync
+	if err == nil {
+		cur, err = s.syncOfID(ctx, svc, t, syncID)
+	}
+	var b downloadBounds
+	if err == nil {
+		b, err = s.parseSyncUpdate(w, r, t.Format, cur.Level)
+	}
+	var out queue.EditedSync
+	if err == nil {
+		err = s.o.API.Store.InTx(ctx, func(tx meta.Tx) (err error) {
+			out, err = svc.EditSync(ctx, tx, queue.SyncEdit{
+				RepoID: t.ID, ID: syncID, Revision: expectedRevision(pre), MaxVersions: b.MaxVersions, MaxBytes: b.MaxBytes,
+				IncludePrereleases: b.IncludePrereleases, Range: b.versionRange(), By: callerID(ctx),
+			})
+			if err != nil || !out.Changed {
+				return err
+			}
+			return s.syncUpdated(ctx, r, tx, t, out)
+		})
+	}
+	var last *queue.Bulk
+	var rows map[string]int64
+	if err == nil {
+		_, last, rows, _, err = svc.Reader().GetSync(ctx, t.ID, syncID)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(s.syncError(ctx, acc, t, err), "api.updateRemoteDownloadSync"))
+		return
+	}
+	var bulk any
+	if out.Bulk != nil {
+		bulk = s.bulkView(ctx, acc, t, *out.Bulk, nil)
+	}
+	SetETag(w, out.Sync.Revision, "")
+	writeJSON(w, r, http.StatusOK, map[string]any{"sync": s.syncView(ctx, acc, t, out.Sync, last, rows), "bulk": bulk})
+}
+
+// syncOfID reads one sync of the repository; [queue.ErrNotFound] for none.
+func (s *Server) syncOfID(ctx context.Context, svc *queue.Service, t downloadTarget, id string) (queue.Sync, error) {
+	sy, _, _, found, err := svc.Reader().GetSync(ctx, t.ID, id)
+	if err == nil && !found {
+		err = queue.ErrNotFound
+	}
+	return sy, err
+}
+
+// syncUpdated records a change of a sync's bounds and the run it started (R-CUR-019).
+func (s *Server) syncUpdated(ctx context.Context, r *http.Request, tx meta.Tx, t downloadTarget, out queue.EditedSync) error {
+	err := s.downloadEvent(ctx, r, tx, t, audit.EventRemoteSyncUpdated, map[string]any{
+		"sync": out.Sync.ID, "level": out.Sync.Level, "subject": out.Sync.Subject, "before": SyncBounds(out.Before), "after": SyncBounds(out.Sync),
+	})
+	if err != nil || out.Bulk == nil {
+		return err
+	}
+	return s.downloadEvent(ctx, r, tx, t, audit.EventRemoteDownloadStarted, map[string]any{
+		"level": out.Sync.Level, "subject": out.Sync.Subject, "bounds": SyncBounds(out.Sync), "bulk": out.Bulk.ID, "sync": out.Sync.ID, "count": 0,
+	})
+}
+
 // DeleteRemoteDownloadSync implements DELETE …/download-syncs/{syncId} (R-CUR-027): a run in progress goes on as a bulk.
 func (s *Server) DeleteRemoteDownloadSync(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey, syncID string, _ gen.DeleteRemoteDownloadSyncParams) {
+	pre, err := ParseIfMatch(r)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	s.syncAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, "api.deleteRemoteDownloadSync",
 		func(ctx context.Context, tx meta.Tx, svc *queue.Service, _ *edge.Access, t downloadTarget) (Outcome, error) {
-			sy, err := svc.DeleteSync(ctx, tx, t.ID, syncID)
+			sy, err := svc.DeleteSync(ctx, tx, t.ID, syncID, expectedRevision(pre))
 			if err != nil {
 				return Outcome{}, err
 			}
@@ -289,7 +409,8 @@ func (s *Server) DeleteRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 
 // syncPreview is what keeping the previewed package or sub-section in sync would do (R-CUR-027): whether the rules deliver the
 // package, the repository's interval and pause, and the sync of the same subject; the first run's count is filled in by the
-// preview where it counts the versions (firstRun). nil for one version.
+// preview where it counts the versions (firstRun). The sync the request names is the one the caller is about to change and no other
+// sync of the subject (Q-CUR-303); 404 once it is gone. nil for one version.
 func (s *Server) syncPreview(ctx context.Context, t downloadTarget, in downloadRequest) (map[string]any, error) {
 	if in.Level == string(queue.LevelVersion) {
 		return nil, nil
@@ -306,7 +427,10 @@ func (s *Server) syncPreview(ctx context.Context, t downloadTarget, in downloadR
 		if err != nil {
 			return nil, err
 		}
-		if found {
+		switch {
+		case in.Sync != "" && sy.ID != in.Sync:
+			return nil, s.syncError(ctx, nil, t, queue.ErrNotFound)
+		case found && in.Sync == "":
 			out["existing"] = sy.ID
 		}
 	}

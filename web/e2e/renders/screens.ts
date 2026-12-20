@@ -181,7 +181,7 @@ import {
 } from './bastions';
 import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
-import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk } from './downloads';
+import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { documentationRefused, explainPath } from './explain-path';
@@ -5744,6 +5744,20 @@ export const screens: readonly Screen[] = [
   // a failed row opened to its whole failure, and a bulk's rows (downloads.ts). The OCI remote whose tag a probe downloaded has a
   // row of the server's own.
   { id: 'repository-npm-remote-downloads', path: `${P}/repositories/npmjs/downloads`, kinds: all, walk: downloadsWalk, de: true },
+  // The edit of a download kept in sync (Q-CUR-303), as who manages the repository sees it: overlays, and the saved row under its notice.
+  {
+    id: 'repository-npm-remote-sync-edit',
+    path: `${P}/repositories/npmjs/downloads`,
+    kinds: ['power'],
+    walk: syncEditWalk,
+    states: overlays('menu', 'filled', 'changed', 'refused', 'running', 'paused', 'section', 'saved'),
+    only: narrowAndWide,
+    expected: [
+      ...upstreamExpected,
+      { match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/downloads\/preview answered 422$/, why: 'the walk answers the refusal of a bound to render it at its field' },
+    ],
+    de: true,
+  },
   { id: 'repository-oci-probed-downloads', path: `${O}/repositories/${probedCache.key}/downloads`, kinds: ['power'] },
   // The tab Upstream of a remote (R-CUR-018): as the seed's offline remote opens it, then answered in the browser as an npm remote
   // in mode onlyAllowed with every state (upstream.ts); an OCI remote of ghcr.io that offers only the lookup by name; a Debian remote's

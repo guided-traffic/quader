@@ -18213,10 +18213,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-171 questions on [spec/remote-curation.md](spec/remote-curation.md).
+172 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 171 questions</summary>
+<summary>Q-CUR: 172 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18345,7 +18345,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-245](spec/remote-curation.md#q-cur-245--a-moved-tag-is-fetched-again-the-earlier-image-stays) | A moved tag is fetched again; the earlier image stays | Decided by the development agent in working paper W-28 | the row's run fetches the new image and its layers, and the tag's entry names it; the earlier manifest and its layers stay, since a sync removes nothing. | — |
 | [Q-CUR-246](spec/remote-curation.md#q-cur-246--a-repositorys-syncs-stop-at-a-byte-bound-of-their-own) | A repository's syncs stop at a byte bound of their own | Decided by the development agent | (a) `remote.syncs.maxBytes`, none by default, against the repository's folded counter (R-STOR-003) at each look | — |
 | [Q-CUR-247](spec/remote-curation.md#q-cur-247--a-syncs-bulks-and-rows-carry-the-origin-sync-ranked-with-a-bulks) | A sync's bulks and rows carry the origin sync, ranked with a bulk's | Decided by the development agent | (a) The origin `sync` for the bulk and its rows, run after a person's and a request's rows as a bulk's are | — |
-| [Q-CUR-248](spec/remote-curation.md#q-cur-248--a-sync-is-not-edited-one-sync-per-subject) | A sync is not edited; one sync per subject | Decided by the development agent | a sync is paused, resumed, run and removed; to change its bounds it is removed and set up again from the preview, which shows what the new one would fetch. | — |
+| [Q-CUR-248](spec/remote-curation.md#q-cur-248--one-sync-per-subject) | One sync per subject | Decided by the development agent | one sync per level and subject (`remote_download_syncs_subject`); a second answers `409 already_synced` with the first, and the preview says so before. | — |
 | [Q-CUR-249](spec/remote-curation.md#q-cur-249--syncs-are-data-a-retired-repository-keeps-them-and-they-do-not-run) | Syncs are data; a retired repository keeps them and they do not run | Decided by the development agent | (a) Export class `data`; the purge of a retired well-known repository keeps them with its row, as it keeps the rules (Q-CUR-111); a retired repository's sync looks `disabled` | — |
 | [Q-CUR-250](spec/remote-curation.md#q-cur-250--the-tab-downloads-lists-the-syncs-over-the-bulks-the-bulk-dialog-offers-once-and-keep-in-sync) | The tab Downloads lists the syncs over the bulks; the bulk dialog offers Once and Keep in sync | Decided by the development agent | (a) The preview of a bulk offers **Once** and **Keep in sync**; the tab Downloads shows **Kept in sync** above **Bulk downloads** once the repository has a sync, with a row menu; the interval, the pause and the bound are a closed section of the settings | — |
 | [Q-CUR-260](spec/remote-curation.md#q-cur-260--the-readme-is-a-call-of-its-own-the-facts-ride-on-the-lookup) | The README is a call of its own; the facts ride on the lookup | Decided by the development agent | (a) The facts of the newest version on the lookup's answer, the README a call of its own after the wiki check | [ADR-291](#adr-291--an-upstreams-package-shows-the-facts-its-lookup-read-and-its-readme-read-through-by-one-optional-call-of-the-catalogue) |
@@ -18390,6 +18390,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-299](spec/remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped) | A list the budget stops is answered in part and read on where it stopped | Decided by the development agent on 2026-12-19 | (c). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-CUR-301](spec/remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name) | A lookup reads the remote's levels one after the other until one lists the name | Decided by the development agent on 2026-12-19 | (a) A miss names the next level the remote names whose index is not read; the view reads it and asks again, until a level lists the name or every one is read | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-CUR-302](spec/remote-curation.md#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root) | A URL of no preset names its top as a root | Decided by the development agent on 2026-12-19 | (a) RPM: the URL's top, `.`, is the one level named; its read fails with the upstream's `404` where the top holds no `repodata/`, and says so; a root a client reads through the remote is listed then. apk: Alpine's directories | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
+| [Q-CUR-303](spec/remote-curation.md#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up) | A sync is edited in the dialog that set it up | Decided by the owner on 2026-12-20 | (a) The dialog that sets a sync up, filled with its values, with its preview | — |
 | [Q-CUR-304](spec/remote-curation.md#q-cur-304--a-new-download-leaves-pre-releases-out-unless-the-person-takes-them-in) | A new download leaves pre-releases out unless the person takes them in | Decided by the owner on 2026-12-20 | (a) `includePrereleases` is `false` for a request without it, made by the server for the dialog, the API and every other caller alike; the format's view adapter says what a pre-release is; the preview counts what is left out | — |
 
 </details>

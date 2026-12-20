@@ -594,6 +594,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/download-bulks/{bulkId}/cancel` | `cancelRemoteDownloadBulk` | authenticated; cancel a bulk download |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs` | `listRemoteDownloadSyncs` | authenticated; list the downloads a remote repository keeps in sync |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs` | `createRemoteDownloadSync` | authenticated; keep a package or a sub-section of a remote repository in sync |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}` | `updateRemoteDownloadSync` | authenticated; change the bounds of a sync |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}` | `deleteRemoteDownloadSync` | authenticated; stop keeping a package or a sub-section in sync |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}/run` | `runRemoteDownloadSync` | authenticated; run a sync now |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}/pause` | `pauseRemoteDownloadSync` | authenticated; pause a sync |

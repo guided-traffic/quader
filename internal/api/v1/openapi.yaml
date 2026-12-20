@@ -31668,21 +31668,81 @@ paths:
         description: The sync's ID; any other text names no sync (`404`).
         schema:
           type: string
+    put:
+      operationId: updateRemoteDownloadSync
+      tags: [remote-curation]
+      summary: Change the bounds of a sync
+      description: |
+        Replaces the sync's bounds (R-CUR-027, Q-CUR-303): the range, the newest so many, the pre-releases and the bytes, refused as at the
+        set-up (`proxy.downloads.*` are the ceiling). What it keeps in sync, its runs, its pause and who set it up stay. `If-Match` is
+        required (`428` without, `412` when stale): the sync's `revision` as a strong tag. A run with the new bounds starts at once, as the
+        person's, also while `remote.syncs.paused` or a limit of the upstream holds. `bulk` is null where none starts: a paused sync runs
+        at the next dispatch once it is resumed, a run in progress ends with the bounds it started with and the next one follows it, and
+        bounds equal to the sync's own change nothing (no run, no event, the same `revision`). Narrower bounds remove nothing stored.
+        Needs `manage` on the repository or the system role `admin`. Writes `remote.sync.updated` and the run's `remote.download.started`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-if-match: required
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RemoteDownloadSyncUpdate"
+      responses:
+        "200":
+          description: The sync after the change and the run it started.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoteDownloadSyncUpdated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     delete:
       operationId: deleteRemoteDownloadSync
       tags: [remote-curation]
       summary: Stop keeping a package or a sub-section in sync
       description: |
-        Removes the sync (R-CUR-027); a run in progress goes on as a bulk, and nothing it stored is removed. A sync is not edited: it is
-        removed and set up again (Q-CUR-248). Needs `manage` on the repository or the system role `admin`. Writes `remote.sync.deleted`.
+        Removes the sync (R-CUR-027); a run in progress goes on as a bulk, and nothing it stored is removed. Honours `If-Match`. Needs
+        `manage` on the repository or the system role `admin`. Writes `remote.sync.deleted`.
       x-quader-permission:
         authenticated: true
       x-quader-idempotency-key: optional
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatchOptional"
       responses:
         "204":
           description: The sync is removed.
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -57285,6 +57345,12 @@ components:
           description: |
             With `index`: start the read though a read of the level failed within the hour, the person's explicit **Try again**
             (remote-curation.md Q-CUR-301); absent or false, such a start answers `409 index_read_failed`. Refused with any other level.
+        sync:
+          type: string
+          format: uuid
+          description: |
+            Only in a preview of a package or a sub-section: the ID of its sync whose bounds the caller is about to change (Q-CUR-303), so
+            that the answer's `sync.existing` is null for it. A sync that is gone or keeps something else answers `404`; a start refuses it.
     RemoteDownloadBounds:
       type: object
       additionalProperties: false
@@ -57448,7 +57514,7 @@ components:
         existing:
           type: [string, "null"]
           format: uuid
-          description: The sync of the same subject the repository has; null for none.
+          description: The sync of the same subject the repository has, other than the one the request's `sync` names; null for none.
     RemoteDownloadSyncOutcome:
       type: string
       description: |
@@ -57463,7 +57529,7 @@ components:
       type: object
       additionalProperties: false
       description: A download kept in sync (R-CUR-027), with its newest run.
-      required: [id, level, subject, bounds, state, nextRunAt, lastRunAt, lastOutcome, lastBulk, createdBy, createdAt]
+      required: [id, level, subject, bounds, state, nextRunAt, lastRunAt, lastOutcome, lastBulk, createdBy, createdAt, revision]
       properties:
         id:
           type: string
@@ -57503,10 +57569,58 @@ components:
         createdAt:
           type: string
           format: date-time
+        revision:
+          type: integer
+          format: int64
+          description: |
+            The sync's revision, the tag a change names in `If-Match` (R-API-012); it grows with a change of the bounds, a pause and a
+            resume, not with a run.
+    RemoteDownloadSyncUpdate:
+      type: object
+      additionalProperties: false
+      description: |
+        The bounds that replace a sync's own (R-CUR-027, Q-CUR-303), in the form the sync answers them: no bound left out falls back to the
+        standing one, and a range bound that is absent or null is none. A sub-section takes no range (`422` at its pointer).
+      required: [maxVersions, maxBytes, includePrereleases]
+      properties:
+        maxVersions:
+          type: integer
+          minimum: 1
+          description: At most `proxy.downloads.max_versions_per_bulk`.
+        maxBytes:
+          type: integer
+          format: int64
+          minimum: 1
+          description: At most `proxy.downloads.max_bytes_per_bulk`.
+        includePrereleases:
+          type: boolean
+        fromVersion:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 256
+        toVersion:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 256
+        toInclusive:
+          type: boolean
+          default: true
+    RemoteDownloadSyncUpdated:
+      type: object
+      additionalProperties: false
+      description: A sync after a change of its bounds, with the run the change started; null where none started (R-CUR-027).
+      required: [sync, bulk]
+      properties:
+        sync:
+          $ref: "#/components/schemas/RemoteDownloadSync"
+        bulk:
+          oneOf:
+            - $ref: "#/components/schemas/RemoteDownloadBulk"
+            - type: "null"
     RemoteDownloadSyncPage:
       type: object
       additionalProperties: false
-      required: [items, nextCursor, intervalSeconds, paused, maxSyncs]
+      required: [items, nextCursor, intervalSeconds, paused, maxSyncs, limits]
       properties:
         items:
           type: array
@@ -57523,6 +57637,17 @@ components:
         maxSyncs:
           type: integer
           description: "`proxy.downloads.max_syncs_per_repository`."
+        limits:
+          type: object
+          additionalProperties: false
+          description: The installation's limits of a run (`proxy.downloads.max_versions_per_bulk`, `…max_bytes_per_bulk`), the ceiling of a sync's bounds.
+          required: [maxVersions, maxBytes]
+          properties:
+            maxVersions:
+              type: integer
+            maxBytes:
+              type: integer
+              format: int64
     RemoteDownloadSyncRun:
       type: object
       additionalProperties: false

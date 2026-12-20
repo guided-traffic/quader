@@ -10,7 +10,7 @@ import { FakeSessionApi } from '../../../api/testing/fakes';
 import { FakeRemoteDownloadsApi, downloadBulk, downloadFailure, downloadLimit, downloadRow, downloadSync } from '../../../api/testing/fakes-remote-downloads';
 import { LIVE_SLOW_MS } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
-import { expectAccessible, holdCalls, renderScreen, settle, text } from '../../../testing/screen';
+import { expectAccessible, holdCalls, renderScreen, settle, text, waitUntil } from '../../../testing/screen';
 import { RepositoryContent } from '../content/repository-content';
 import { RemoteDownloads, DOWNLOADS_REFRESH_MS } from './remote-downloads';
 
@@ -663,19 +663,19 @@ describe('The downloads a remote repository keeps in sync', () => {
     expect(menu('lodash').getAttribute('aria-label')).toBe('Actions for lodash');
     menu('lodash').click();
     await settle(fixture);
-    expect([...document.querySelectorAll('.menu .menu-item')].map((e) => text(e))).toEqual(['Run now', 'Pause', 'Remove…']);
+    expect([...document.querySelectorAll('.menu .menu-item')].map((e) => text(e))).toEqual(['Run now', 'Edit…', 'Pause', 'Remove…']);
     [...document.querySelectorAll<HTMLButtonElement>('.menu .menu-item')][0]!.click();
     await settle(fixture);
     expect(fake.calls).toContain('run-sync web/npmjs s-run');
     menu('left-pad').click();
     await settle(fixture);
-    expect([...document.querySelectorAll('.menu .menu-item')].map((e) => text(e))).toEqual(['Run now', 'Resume', 'Remove…']);
-    [...document.querySelectorAll<HTMLButtonElement>('.menu .menu-item')][1]!.click();
+    expect([...document.querySelectorAll('.menu .menu-item')].map((e) => text(e))).toEqual(['Run now', 'Edit…', 'Resume', 'Remove…']);
+    [...document.querySelectorAll<HTMLButtonElement>('.menu .menu-item')][2]!.click();
     await settle(fixture);
     expect(fake.calls).toContain('resume-sync web/npmjs s-pause');
     menu('react').click();
     await settle(fixture);
-    [...document.querySelectorAll<HTMLButtonElement>('.menu .menu-item')][2]!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.menu .menu-item')][3]!.click();
     await settle(fixture);
     const confirm = [...document.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === 'Remove')!;
     expect(text(document.querySelector('.quader-dialog')!)).toContain('Stop keeping react in sync?');
@@ -686,6 +686,122 @@ describe('The downloads a remote repository keeps in sync', () => {
 
     const reader = await open({ rows: syncs });
     expect(reader.root.querySelector('[data-testid="download-syncs"] td.actions')).toBeNull();
+  });
+
+  /** Opens **Edit…** of a sync's row. */
+  async function edit(r: { root: HTMLElement; fixture: Parameters<typeof settle>[0] }, subject: string): Promise<HTMLElement> {
+    syncRow(r.root, subject).querySelector<HTMLButtonElement>('td.actions button[aria-haspopup]')!.click();
+    await settle(r.fixture);
+    [...document.querySelectorAll<HTMLButtonElement>('.menu .menu-item')].find((b) => text(b) === 'Edit…')!.click();
+    await settle(r.fixture);
+    return document.querySelector<HTMLElement>('.quader-dialog')!;
+  }
+  const field = (d: HTMLElement, id: string): HTMLInputElement => d.querySelector<HTMLInputElement>(id)!;
+  const type = (d: HTMLElement, id: string, value: string): void => {
+    field(d, id).value = value;
+    field(d, id).dispatchEvent(new Event('change'));
+  };
+  const save = (d: HTMLElement): HTMLButtonElement => d.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+  it("R-CUR-027 Edit… opens the preview with the sync's bounds, saves them against its revision and shows them in the row at once", async () => {
+    const r = await open({ manage: true, rows: syncs });
+    const d = await edit(r, 'react');
+    expect(text(d.querySelector('h2')!)).toBe('Edit the sync of react');
+    // What it keeps in sync and how often is not asked again.
+    expect(d.querySelector('input[name="download-mode"]')).toBeNull();
+    expect([field(d, '#preview-from-version').value, field(d, '#preview-to-version').value]).toEqual(['19.0.0', '']);
+    expect([field(d, '#preview-max-versions').value, field(d, '#preview-max-gib').value]).toEqual(['5', '100']);
+    expect(d.querySelector<HTMLInputElement>('.bounds input[type="checkbox"]')!.checked).toBe(true);
+    // The preview names the sync, so the server does not say that it stands in its own way (Q-CUR-303).
+    expect(r.fake.previews.at(-1)).toEqual({ level: 'package', name: 'react', maxVersions: 5, maxBytes: 107374182400, includePrereleases: true, fromVersion: '19.0.0', sync: 's-none' });
+    expect(text(d)).toContain('Next run');
+    expect(text(save(d))).toBe('Save and run');
+    expect(save(d).disabled).toBe(true);
+    // More versions: nothing to say about what is stored. A narrower range says that it stays.
+    type(d, '#preview-max-versions', '8');
+    await settle(r.fixture);
+    expect(d.querySelector('[data-testid="sync-edit-narrower"]')).toBeNull();
+    type(d, '#preview-from-version', '19.1.0');
+    await settle(r.fixture);
+    expect(text(d.querySelector('[data-testid="sync-edit-narrower"]')!)).toBe('Narrower bounds remove nothing: what is stored stays.');
+    await expectAccessible(r.root);
+    const status = vi.spyOn(TestBed.inject(Notifier), 'status');
+    save(d).click();
+    await settle(r.fixture);
+    expect(r.fake.updates).toEqual([
+      { id: 's-none', revision: 1, bounds: { maxVersions: 8, maxBytes: 107374182400, includePrereleases: true, fromVersion: '19.1.0', toVersion: null, toInclusive: true } },
+    ]);
+    await waitUntil(r.fixture, () => !document.querySelector('.quader-dialog'), "the dialog to close");
+    await waitUntil(r.fixture, () => status.mock.calls.length > 0, "the notice of the change");
+    expect(status.mock.calls.at(-1)![0]).toBe('The bounds of react are changed, and a run with them has started.');
+    expect(text(syncRow(r.root, 'react'))).toContain('From 19.1.0');
+    expect(text(syncRow(r.root, 'react'))).toContain('The newest 8');
+  });
+
+  it('R-CUR-027 a bound that is no number, or more than the installation allows, is said at its field and is not previewed', async () => {
+    const r = await open({
+      manage: true,
+      // Set up before the installation lowered its limit: the standing bound is over the ceiling.
+      rows: (f) => (syncs(f), (f.syncs = [downloadSync({ id: 's-old', subject: 'vite', bounds: { ...f.syncs[0]!.bounds, maxVersions: 20_000 } })])),
+    });
+    const d = await edit(r, 'vite');
+    expect(text(d.querySelector('#preview-max-versions-error')!)).toBe('Type a whole number from 1 to 10,000.');
+    expect(field(d, '#preview-max-versions').getAttribute('aria-invalid')).toBe('true');
+    expect(r.fake.previews).toEqual([]);
+    type(d, '#preview-max-versions', '2.5');
+    type(d, '#preview-max-gib', '0');
+    await settle(r.fixture);
+    expect(text(d.querySelector('#preview-max-gib-error')!)).toContain('Type a size of more than 0 and at most 100');
+    expect(save(d).disabled).toBe(true);
+    type(d, '#preview-max-versions', '30');
+    type(d, '#preview-max-gib', '2');
+    await settle(r.fixture);
+    expect(d.querySelector('.field-error')).toBeNull();
+    expect(r.fake.previews.at(-1)).toMatchObject({ maxVersions: 30, maxBytes: 2 * 1024 ** 3 });
+    expect(save(d).disabled).toBe(false);
+  });
+
+  it('R-CUR-027 a paused sync and one with a run in progress say when the new bounds apply, and a sub-section has no range', async () => {
+    const status: string[] = [];
+    for (const [subject, hint, words] of [
+      ['left-pad', 'This sync is paused. The new bounds apply once it is resumed.', 'The bounds of left-pad are changed. They apply once the sync is resumed.'],
+      ['lodash', 'A run is in progress and ends with the bounds it started with. The next one starts after it, with the new bounds.', 'The bounds of lodash are changed. A run with them starts once the one in progress has ended.'],
+    ] as const) {
+      const r = await open({ manage: true, rows: syncs });
+      vi.spyOn(TestBed.inject(Notifier), 'status').mockImplementation((s) => status.push(s));
+      const d = await edit(r, subject);
+      expect(text(d)).toContain(hint);
+      expect(text(save(d))).toBe('Save changes');
+      type(d, '#preview-max-versions', '9');
+      await settle(r.fixture);
+      save(d).click();
+      await waitUntil(r.fixture, () => status.length > 0, "the notice of the change");
+      expect(status.splice(0)).toEqual([words]);
+    }
+    const r = await open({ manage: true, rows: syncs });
+    const d = await edit(r, 'The sub-section @acme');
+    expect(text(d.querySelector('h2')!)).toBe('Edit the sync of the sub-section @acme');
+    expect(field(d, '#preview-from-version')).toBeNull();
+    expect(r.fake.previews.at(-1)).toMatchObject({ level: 'section', section: '@acme', sync: 's-lim' });
+  });
+
+  it('R-CUR-027 R-API-012 a sync somebody else changed or removed meanwhile is said in a sentence, and nothing is saved over it', async () => {
+    const r = await open({ manage: true, rows: syncs });
+    const d = await edit(r, 'react');
+    r.fake.syncs = r.fake.syncs.map((s) => (s.id === 's-none' ? { ...s, revision: 2, bounds: { ...s.bounds, maxVersions: 3 } } : s));
+    type(d, '#preview-max-versions', '9');
+    await settle(r.fixture);
+    save(d).click();
+    await settle(r.fixture);
+    expect(text(d.querySelector('[data-testid="sync-edit-overtaken"]')!)).toContain('Somebody else changed this sync meanwhile.');
+    expect(save(d).disabled).toBe(true);
+    // Closed, the list is read again: the dialog opens with the other person's bounds.
+    [...d.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === 'Cancel')!.click();
+    await waitUntil(r.fixture, () => text(syncRow(r.root, 'react')).includes('The newest 3'), "the row to show the other person's bounds");
+    r.fake.previewError = () => new ApiError(404, { code: 'not_found', detail: 'The sync does not exist in this repository.' }, 'rid-404');
+    const gone = await edit(r, 'react');
+    expect(text(gone.querySelector('[data-testid="sync-edit-overtaken"]')!)).toContain('This sync was removed meanwhile.');
+    expect(save(gone).disabled).toBe(true);
   });
 
   it('R-CUR-027 R-UI-213 the syncs are read every five seconds while a run is in progress, every 30 s otherwise; a repository without one shows none', async () => {

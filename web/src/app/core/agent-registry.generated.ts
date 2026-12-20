@@ -395,6 +395,7 @@ export const AGENT_FORMS = [
   'updatePreferences',
   'updateProjectServiceAccount',
   'updateProjectServiceAccountTechnicalToken',
+  'updateRemoteDownloadSync',
   'updateRepository',
   'updateRepositoryServiceAccount',
   'updateRepositoryServiceAccountTechnicalToken',

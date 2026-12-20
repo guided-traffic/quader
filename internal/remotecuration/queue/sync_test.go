@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
@@ -24,7 +25,7 @@ func (t memTx) InsertSync(_ context.Context, s Sync) (Sync, bool, error) {
 	}
 	t.m.seq++
 	s.ID = fmt.Sprintf("sync-%03d", t.m.seq)
-	s.CreatedAt = t.m.now()
+	s.CreatedAt, s.Revision = t.m.now(), 1
 	c := s
 	t.m.syncs[s.ID] = &c
 	return c, true, nil
@@ -75,7 +76,24 @@ func (t memTx) SetSyncPaused(_ context.Context, _ int64, id string, paused bool)
 	if !ok {
 		return Sync{}, false, nil
 	}
+	if x.Paused != paused {
+		x.Revision++
+	}
 	x.Paused = paused
+	return *x, true, nil
+}
+
+func (t memTx) UpdateSync(_ context.Context, s Sync, now time.Time) (Sync, bool, error) {
+	x, ok := t.m.syncs[s.ID]
+	if !ok {
+		return Sync{}, false, nil
+	}
+	x.MaxVersions, x.MaxBytes, x.IncludePrereleases = s.MaxVersions, s.MaxBytes, s.IncludePrereleases
+	x.FromVersion, x.ToVersion, x.ToInclusive = s.FromVersion, s.ToVersion, s.ToInclusive
+	x.Revision++
+	if x.NextRunAt.After(now) {
+		x.NextRunAt = now
+	}
 	return *x, true, nil
 }
 
@@ -363,9 +381,128 @@ func TestR_CUR_027_ADueSyncStartsABulkOnceAtATime(t *testing.T) {
 		if _, _, err := f.svc.CreateSync(ctx, nil, other); !errors.As(err, &tm) || tm.Max != 2 {
 			t.Fatalf("the third sync of MaxSyncs 2: %v", err)
 		}
-		gone, err := f.svc.DeleteSync(ctx, nil, 1, sy.ID)
+		gone, err := f.svc.DeleteSync(ctx, nil, 1, sy.ID, errs.AnyRevision)
 		if err != nil || gone.ID != sy.ID || f.store.bulks[b.ID].SyncID != "" {
 			t.Fatalf("remove: %+v %v; the run %+v stays as a bulk", gone, err, f.store.bulks[b.ID])
+		}
+	})
+}
+
+func TestR_CUR_027_ASyncsBoundsAreReplacedAndARunFollows(t *testing.T) {
+	ctx := context.Background()
+	spec := SyncSpec{RepoID: 1, Level: LevelPackage, Subject: "@acme/a", MaxVersions: 2, MaxBytes: 1 << 30, CreatedBy: "maintainer"}
+	// setUp is a sync whose first run started at f.now; edit replaces its bounds with the newest five from 2.0.0.
+	setUp := func(t *testing.T) (*syncFixture, Sync, Bulk) {
+		t.Helper()
+		f := newSyncFixture(t)
+		sy, b, err := f.svc.CreateSync(ctx, nil, spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f, sy, b
+	}
+	edit := func(sy Sync) SyncEdit {
+		return SyncEdit{
+			RepoID: 1, ID: sy.ID, Revision: sy.Revision, MaxVersions: 5, MaxBytes: 1 << 20, IncludePrereleases: true,
+			Range: remotecuration.Range{From: "2.0.0"}, By: "owner",
+		}
+	}
+
+	t.Run("the run starts at once as the person's, also while the repository's syncs are paused and a limit holds", func(t *testing.T) {
+		f, sy, _ := setUp(t)
+		f.endRuns()
+		f.repos.state.Paused = true
+		f.store.limits[1] = Limit{RepoID: 1, Since: f.now, Until: f.now.Add(time.Hour), Waits: 1}
+		f.now = f.now.Add(10 * time.Minute)
+		got, err := f.svc.EditSync(ctx, nil, edit(sy))
+		if err != nil || !got.Changed || got.Bulk == nil {
+			t.Fatalf("edit %+v %v, want a run", got, err)
+		}
+		b := f.store.bulks[got.Bulk.ID]
+		if b.SyncID != sy.ID || b.StartedBy != "owner" || b.MaxVersions != 5 || b.MaxBytes != 1<<20 || !b.IncludePrereleases || b.FromVersion != "2.0.0" {
+			t.Fatalf("run %+v, want the new bounds, started by the person", b)
+		}
+		now := f.sync(sy.ID)
+		if now.Revision != 2 || now.CreatedBy != "maintainer" || !now.CreatedAt.Equal(sy.CreatedAt) || now.Subject != sy.Subject {
+			t.Fatalf("sync %+v, want the same sync at its second revision", now)
+		}
+		if !now.NextRunAt.Equal(f.now.Add(time.Hour)) || now.LastOutcome != SyncStarted || !got.Sync.NextRunAt.Equal(now.NextRunAt) {
+			t.Fatalf("sync %+v, answered %+v, want the next run an interval after this one", now, got.Sync)
+		}
+		if got.Before.MaxVersions != 2 || got.Before.FromVersion != "" {
+			t.Fatalf("before %+v, want the old bounds", got.Before)
+		}
+	})
+
+	t.Run("a paused sync starts none and runs with the new bounds once it is resumed", func(t *testing.T) {
+		f, sy, _ := setUp(t)
+		f.endRuns()
+		sy, _ = f.svc.PauseSync(ctx, nil, 1, sy.ID, true)
+		got, err := f.svc.EditSync(ctx, nil, edit(sy))
+		if err != nil || !got.Changed || got.Bulk != nil || !got.Sync.Paused {
+			t.Fatalf("edit %+v %v, want the bounds changed and no run", got, err)
+		}
+		if res := f.dispatch(); res.Syncs != 0 {
+			t.Fatalf("dispatch %+v looked at a paused sync", res)
+		}
+		if _, err := f.svc.PauseSync(ctx, nil, 1, sy.ID, false); err != nil {
+			t.Fatal(err)
+		}
+		if res := f.dispatch(); res.SyncRuns != 1 || f.runs[0].Bulk.MaxVersions != 5 {
+			t.Fatalf("dispatch %+v, runs %+v, want the run with the new bounds at the next dispatch", res, f.runs)
+		}
+	})
+
+	t.Run("a run in progress keeps the bounds it started with, and the next one follows it", func(t *testing.T) {
+		f, sy, first := setUp(t)
+		got, err := f.svc.EditSync(ctx, nil, edit(sy))
+		if err != nil || !got.Changed || got.Bulk != nil || got.Sync.LastOutcome != SyncOverlapped {
+			t.Fatalf("edit %+v %v, want the bounds changed and no second run", got, err)
+		}
+		if b := f.store.bulks[first.ID]; b.MaxVersions != 2 || b.FromVersion != "" || b.State != BulkExpanding {
+			t.Fatalf("the run in progress %+v, want it as it started", b)
+		}
+		f.endRuns()
+		f.now = f.now.Add(time.Minute)
+		if res := f.dispatch(); res.SyncRuns != 1 || f.runs[0].Bulk.MaxVersions != 5 || f.runs[0].Bulk.StartedBy != "" {
+			t.Fatalf("dispatch %+v, runs %+v, want the run with the new bounds once the previous one ended", res, f.runs)
+		}
+	})
+
+	t.Run("bounds that are the sync's own change nothing", func(t *testing.T) {
+		f, sy, _ := setUp(t)
+		f.endRuns()
+		got, err := f.svc.EditSync(ctx, nil, SyncEdit{RepoID: 1, ID: sy.ID, Revision: sy.Revision, MaxVersions: 2, MaxBytes: 1 << 30, By: "owner"})
+		if err != nil || got.Changed || got.Bulk != nil || len(f.store.bulks) != 1 || f.sync(sy.ID) != sy {
+			t.Fatalf("edit %+v %v, %d bulks, sync %+v, want nothing written", got, err, len(f.store.bulks), f.sync(sy.ID))
+		}
+	})
+
+	t.Run("a change made meanwhile is not written over; a sync that is gone is not found", func(t *testing.T) {
+		f, sy, _ := setUp(t)
+		f.endRuns()
+		if _, err := f.svc.EditSync(ctx, nil, edit(sy)); err != nil {
+			t.Fatal(err)
+		}
+		f.endRuns()
+		other := edit(sy)
+		other.MaxVersions = 9
+		_, err := f.svc.EditSync(ctx, nil, other)
+		if cur, stale := errs.CurrentRevision(err); !stale || cur != 2 || f.sync(sy.ID).MaxVersions != 5 {
+			t.Fatalf("the second edit of one revision: %v, sync %+v, want it refused naming revision 2", err, f.sync(sy.ID))
+		}
+		if _, err := f.svc.DeleteSync(ctx, nil, 1, sy.ID, sy.Revision); err == nil {
+			t.Fatal("a removal of a stale revision went through")
+		}
+		other.Revision = errs.AnyRevision
+		if got, err := f.svc.EditSync(ctx, nil, other); err != nil || got.Sync.Revision != 3 || got.Sync.MaxVersions != 9 {
+			t.Fatalf("a deliberate overwrite: %+v %v", got, err)
+		}
+		if _, err := f.svc.DeleteSync(ctx, nil, 1, sy.ID, errs.AnyRevision); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.EditSync(ctx, nil, other); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("an edit of a removed sync: %v, want not found", err)
 		}
 	})
 }

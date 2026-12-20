@@ -290,7 +290,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `already_exists` | **Already exists.** A resource with this key or name exists already. |
 | `already_queued` | **Already queued.** A download of this version is waiting or running in the repository's queue; the answer names its row. |
 | `already_released` | **Already released.** A release already passes the blob; withdraw it first to grant another. |
-| `already_synced` | **Already kept in sync.** The repository keeps this package or sub-section in sync already; the answer names the sync. Remove it and set it up again to change it. |
+| `already_synced` | **Already kept in sync.** The repository keeps this package or sub-section in sync already; the answer names the sync. Change its bounds instead. |
 | `anchor_exists` | **Trust anchor exists.** An anchor with this key exists in the scope. Choose another key, or change the existing anchor. |
 | `anchor_managed` | **Trust anchor managed.** The anchor is shipped with Quader or declared in the Helm configuration: its material cannot be changed or removed through the API. A shipped anchor can only be switched off and on; an anchor of the Helm configuration changes there. |
 | `ansible_version_exists` | **Collection version exists.** The version is stored in the repository with other bytes. A version is immutable: publish the changed collection under a new version. |

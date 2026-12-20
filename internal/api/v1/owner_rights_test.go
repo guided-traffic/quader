@@ -130,6 +130,7 @@ var ownerRightsExempt = map[string]string{
 	"runRemoteDownloadSync":    "manage through the decision point with the scope (R-CUR-005, R-CUR-027)",
 	"pauseRemoteDownloadSync":  "manage through the decision point with the scope (R-CUR-005, R-CUR-027)",
 	"resumeRemoteDownloadSync": "manage through the decision point with the scope (R-CUR-005, R-CUR-027)",
+	"updateRemoteDownloadSync": "manage through the decision point with the scope (R-CUR-005, R-CUR-027)",
 	"deleteRemoteDownloadSync": "manage through the decision point with the scope (R-CUR-005, R-CUR-027)",
 	// <<< T-24 downloads
 	// >>> T-24 requests

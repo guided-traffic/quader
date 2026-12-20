@@ -999,6 +999,13 @@ A `q` without three ASCII letters or digits in a row has no trigram and reads no
 ([H-4378](../security/vulnerability-scanning.md#h-4378--a-search-text-without-three-ascii-letters-or-digits-in-a-row-or-matched-by-more-than-1000-advisory-records-tests-each-finding-of-the-scope)).
 `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` bounds the rows each `q` reads.
 
+## The revision of a download kept in sync (00324)
+
+[00324_remote_download_sync_revision](../../internal/meta/postgres/migrations/00324_remote_download_sync_revision.sql) is an expand step
+of R-CUR-027 ([Q-CUR-303](../spec/remote-curation.md#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up)):
+`remote_download_syncs.revision`, the ETag a person's edit names. `RemoteDownloadSyncUpdate` and a `RemoteDownloadSyncSetPaused` that
+changes the state raise it; a run (`RemoteDownloadSyncRan`) does not.
+
 ## The upstream CVEs of an advisory (00309)
 
 [00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006

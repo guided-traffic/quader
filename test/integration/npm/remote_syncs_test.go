@@ -3,7 +3,10 @@
 package npm
 
 import (
+	"fmt"
+	"maps"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,6 +154,86 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 		}
 	})
 
+	// A change of the bounds (Q-CUR-303): who makes it and against which revision, the refusals of the set-up, one run with the new
+	// bounds and one event with the old and the new ones; the preview beside it does not name the sync as one that stands in the way.
+	t.Run("the bounds are changed and a run with them starts at once", func(t *testing.T) {
+		r := r.at(t)
+		page := r.st.Do(rep, http.MethodGet, syncsPath, r.tokL, nil).JSON(t)
+		cur := page["items"].([]any)[0].(map[string]any)
+		tag := fmt.Sprintf(`"%.0f"`, cur["revision"])
+		put := func(tok, id, match string, body map[string]any) testenv.Answer {
+			t.Helper()
+			var h []string
+			if match != "" {
+				h = []string{"If-Match", match}
+			}
+			return r.st.Do(rep, http.MethodPut, syncsPath+"/"+id, tok, body, h...)
+		}
+		bounds := cur["bounds"].(map[string]any)
+		next := maps.Clone(bounds)
+		next["fromVersion"], next["maxVersions"] = "99.0.0", 5
+		over := maps.Clone(bounds)
+		over["maxVersions"] = page["limits"].(map[string]any)["maxVersions"].(float64) + 1
+		empty := maps.Clone(bounds)
+		empty["fromVersion"], empty["toVersion"] = "2.0.0", "1.0.0"
+		gone := "01234567-89ab-7def-8123-456789abcdef"
+		for _, c := range []struct {
+			name, tok, id, match string
+			body                 map[string]any
+			status               int
+			pointer              string
+		}{
+			{"a reader", r.tokA, syncID, tag, next, http.StatusForbidden, ""},
+			{"no revision named", r.tokL, syncID, "", next, http.StatusPreconditionRequired, ""},
+			{"a stale revision", r.tokL, syncID, `"99"`, next, http.StatusPreconditionFailed, ""},
+			{"a sync that is gone", r.tokL, gone, tag, next, http.StatusNotFound, ""},
+			{"more versions than the installation allows", r.tokL, syncID, tag, over, http.StatusUnprocessableEntity, "/maxVersions"},
+			{"a range that holds no version", r.tokL, syncID, tag, empty, http.StatusUnprocessableEntity, "/toVersion"},
+			{"a bound left out", r.tokL, syncID, tag, map[string]any{"maxVersions": 1, "maxBytes": 1}, http.StatusUnprocessableEntity, "/includePrereleases"},
+		} {
+			a := put(c.tok, c.id, c.match, c.body)
+			if a.Status != c.status || (c.pointer != "" && !strings.Contains(string(a.Body), `"`+c.pointer+`"`)) {
+				t.Errorf("%s: %d %s, want %d at %q", c.name, a.Status, a.Body, c.status, c.pointer)
+			}
+		}
+		preview := map[string]any{"level": "package", "name": p.Name, "fromVersion": "99.0.0", "maxVersions": 5, "sync": syncID}
+		a := r.st.Do(rep, http.MethodPost, downloadsPath+"/downloads/preview", r.tokL, preview)
+		if out := a.JSON(t); a.Status != http.StatusOK || out["versions"] != float64(2) || out["sync"].(map[string]any)["existing"] != nil {
+			t.Errorf("the preview of the change: %d %s, want two versions and no sync in the way", a.Status, a.Body)
+		}
+		preview["sync"] = gone
+		if a := r.st.Do(rep, http.MethodPost, downloadsPath+"/downloads/preview", r.tokL, preview); a.Status != http.StatusNotFound {
+			t.Errorf("the preview of a change of a sync that is gone: %d %s, want 404", a.Status, a.Body)
+		}
+		if a := r.st.Do(rep, http.MethodPost, downloadsPath+"/downloads", r.tokL, preview); a.Status != http.StatusUnprocessableEntity {
+			t.Errorf("a start that names a sync: %d %s, want 422", a.Status, a.Body)
+		}
+
+		events := func() int64 {
+			return r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'remote.sync.updated'`)
+		}
+		if a := put(r.tokL, syncID, tag, bounds); a.Status != http.StatusOK || a.JSON(t)["bulk"] != nil || events() != 0 {
+			t.Errorf("the sync's own bounds: %d %s, %d events, want no run and no event", a.Status, a.Body, events())
+		}
+		a = put(r.tokL, syncID, tag, next)
+		if a.Status != http.StatusOK {
+			t.Fatalf("the change: %d %s", a.Status, a.Body)
+		}
+		out := a.JSON(t)
+		changed, bulk := out["sync"].(map[string]any), out["bulk"].(map[string]any)
+		if changed["id"] != syncID || changed["createdAt"] != cur["createdAt"] || a.Header.Get("ETag") != fmt.Sprintf(`"%.0f"`, changed["revision"]) ||
+			a.Header.Get("ETag") == tag || bulk["bounds"].(map[string]any)["fromVersion"] != "99.0.0" || bulk["startedBy"] == nil {
+			t.Fatalf("the change: %s, want the same sync with a new revision and a run of the person with the new bounds", a.Body)
+		}
+		if run := syncRun(t, r, rep, syncID, cur["lastBulk"].(map[string]any)["id"].(string)); run["id"] != bulk["id"] || run["versionsFound"] != float64(2) {
+			t.Fatalf("the run of the change: %v, want the two versions from 99.0.0", run)
+		}
+		if n := r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'remote.sync.updated' AND details->'before'->>'fromVersion' IS NULL
+			AND details->'after'->>'fromVersion' = '99.0.0' AND details->'after'->>'maxVersions' = '5'`); n != 1 {
+			t.Errorf("%d events with the old and the new bounds, want one", n)
+		}
+	})
+
 	// Who and how many (R-CUR-005, Q-CUR-241, Q-CUR-248): a reader is refused, one sync per subject, at most
 	// proxy.downloads.max_syncs_per_repository (2 in this environment).
 	t.Run("who sets up a sync and how many", func(t *testing.T) {
@@ -181,8 +264,8 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 		if a := r.st.Do(rep, http.MethodDelete, syncsPath+"/"+syncID, r.tokL, nil); a.Status != http.StatusNoContent {
 			t.Errorf("lead's removal: %d %s", a.Status, a.Body)
 		}
-		if n := r.st.Number(`SELECT count(*) FROM remote_download_bulks WHERE origin = 'sync' AND sync_id IS NULL`); n != 3 {
-			t.Errorf("%d runs of the removed sync stay as bulks, want 3", n)
+		if n := r.st.Number(`SELECT count(*) FROM remote_download_bulks WHERE origin = 'sync' AND sync_id IS NULL`); n != 4 {
+			t.Errorf("%d runs of the removed sync stay as bulks, want 4", n)
 		}
 	})
 }

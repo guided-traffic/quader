@@ -48,6 +48,10 @@ export type RemoteDownloadSyncOutcome = Schema<'RemoteDownloadSyncOutcome'>;
 export type RemoteDownloadSyncPage = Schema<'RemoteDownloadSyncPage'>;
 /** A sync with the run its set-up or **Run now** started. */
 export type RemoteDownloadSyncRun = Schema<'RemoteDownloadSyncRun'>;
+/** The bounds that replace a sync's own (Q-CUR-303), each named. */
+export type RemoteDownloadSyncUpdate = Schema<'RemoteDownloadSyncUpdate'>;
+/** A sync after a change of its bounds, with the run it started; null where none did. */
+export type RemoteDownloadSyncUpdated = Schema<'RemoteDownloadSyncUpdated'>;
 
 /** The states of a row in the order the tab lists them (R-CUR-018). */
 export const DOWNLOAD_STATES: readonly RemoteDownloadState[] = ['waiting', 'running', 'failed', 'done', 'cancelled'];
@@ -128,6 +132,8 @@ export abstract class RemoteDownloadsApi {
   abstract listSyncs(repository: string, cursor: string | null, limit: number): Promise<RemoteDownloadSyncPage>;
   /** `POST …/download-syncs`: keeps a package or a sub-section in sync; its first run starts at once. */
   abstract createSync(repository: string, request: RemoteDownloadRequest, idempotencyKey: string): Promise<RemoteDownloadSyncRun>;
+  /** `PUT …/download-syncs/{id}`: the bounds replaced, against the sync's `revision`; a run with them starts at once where one may. */
+  abstract updateSync(repository: string, id: string, bounds: RemoteDownloadSyncUpdate, revision: number): Promise<RemoteDownloadSyncUpdated>;
   /** `POST …/download-syncs/{id}/run`: a run now (**Run now**). */
   abstract runSync(repository: string, id: string, idempotencyKey: string): Promise<RemoteDownloadSyncRun>;
   /** `POST …/download-syncs/{id}/pause` or `…/resume`: the sync after it. */
@@ -208,6 +214,10 @@ export class HttpRemoteDownloadsApi extends RemoteDownloadsApi {
 
   async createSync(repository: string, request: RemoteDownloadRequest, idempotencyKey: string): Promise<RemoteDownloadSyncRun> {
     return (await this.client.post<RemoteDownloadSyncRun>(`${base(repository)}/download-syncs`, request, { idempotencyKey })).body;
+  }
+
+  async updateSync(repository: string, id: string, bounds: RemoteDownloadSyncUpdate, revision: number): Promise<RemoteDownloadSyncUpdated> {
+    return (await this.client.put<RemoteDownloadSyncUpdated>(`${base(repository)}/download-syncs/${seg(id)}`, bounds, `"${revision}"`)).body;
   }
 
   async runSync(repository: string, id: string, idempotencyKey: string): Promise<RemoteDownloadSyncRun> {

@@ -83,6 +83,7 @@
               <ng-template #syncMenu>
                 <div class="menu" cdkMenu>
                   <button class="menu-item" type="button" cdkMenuItem (cdkMenuItemTriggered)="run(s)" i18n="@@syncs.run-now">Run now</button>
+                  <button class="menu-item" type="button" cdkMenuItem (cdkMenuItemTriggered)="change(s)" i18n="@@syncs.edit">Edit…</button>
                   @if (s.state === 'paused') {
                     <button class="menu-item" type="button" cdkMenuItem (cdkMenuItemTriggered)="setPaused(s, false)" i18n="@@syncs.resume">Resume</button>
                   } @else {

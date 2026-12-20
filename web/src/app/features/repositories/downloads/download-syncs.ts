@@ -1,11 +1,12 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { AgentForms, rowConfirmation } from '../../../shared/agent-fill';
+import { firstValueFrom } from 'rxjs';
+import { AgentForms, rowConfirmation, rowMenuDialog } from '../../../shared/agent-fill';
 import { RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../../api/client';
 import { MAX_PAGE_LIMIT } from '../../../api/pagination';
 import { ApiError } from '../../../api/problem';
-import { RemoteDownloadBulk, RemoteDownloadSync, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
+import { RemoteDownloadBulk, RemoteDownloadSync, RemoteDownloadSyncPage, RemoteDownloadSyncUpdated, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { LIVE_SLOW_MS, live } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
 import { Confirm } from '../../../shared/confirm-dialog';
@@ -13,8 +14,10 @@ import { FailureToasts } from '../../../shared/failure-dialog';
 import { formatCount } from '../../../shared/format-count';
 import { asApiError } from '../../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
+import { QuaderDialog } from '../../../shared/ui/dialog';
 import { TimeAgo } from '../../../shared/ui/time-ago';
-import { failureSentence, syncIntervalSentence, versionRangeText } from './download-words';
+import { DownloadPreviewData, DownloadPreviewDialog, DownloadPreviewResult } from '../upstream/download-preview-dialog';
+import { failureSentence, syncIntervalSentence, syncRunning, versionRangeText } from './download-words';
 import { DOWNLOADS_REFRESH_MS } from './downloads-refresh';
 import { Busy } from '../../../shared/ui/busy';
 import { ValueTextView } from '../../../shared/value-list';
@@ -79,8 +82,8 @@ export function syncRunWords(s: RemoteDownloadSync, upstream: string | null): Sy
  * The section **Kept in sync** of the tab **Downloads** (remote-curation.md R-CUR-018, R-CUR-027, Q-CUR-250): the repository's syncs
  * above its bulk downloads, once it has one. A row says what is kept in sync (the package or the sub-section, the range, the newest
  * so many, who set it up), its last run (its word, its time and a link to the run's bulk, or why no run started) and its next run, or
- * **Paused**. The holders of `manage` and the administrator get the row's menu (R-UI-163): **Run now**, **Pause** or **Resume**,
- * **Remove…**. The section reads itself again while it is seen (R-UI-213): every five seconds while a run of a sync is in progress,
+ * **Paused**. The holders of `manage` and the administrator get the row's menu (R-UI-163): **Run now**, **Edit…** (the dialog that set
+ * it up, with its preview, Q-CUR-303), **Pause** or **Resume**, **Remove…**. The section reads itself again while it is seen (R-UI-213): every five seconds while a run of a sync is in progress,
  * every 30 s otherwise, and not while the tab's automatic refresh is paused.
  */
 @Component({
@@ -94,6 +97,7 @@ export class DownloadSyncs {
   private readonly notifier = inject(Notifier);
   private readonly failureToasts = inject(FailureToasts);
   private readonly confirm = inject(Confirm);
+  private readonly dialog = inject(QuaderDialog);
 
   /** The qualified name `<project>/<key>` of the remote repository. */
   readonly repository = input.required<string>();
@@ -110,6 +114,8 @@ export class DownloadSyncs {
 
   protected readonly syncs = signal<readonly RemoteDownloadSync[]>([]);
   protected readonly interval = signal(3600);
+  /** The installation's limits of a run, the ceiling of a sync's bounds. */
+  private readonly limits = signal<RemoteDownloadSyncPage['limits'] | null>(null);
   /** `remote.syncs.paused` of the repository. */
   protected readonly allPaused = signal(false);
   protected readonly loaded = signal(false);
@@ -123,7 +129,7 @@ export class DownloadSyncs {
   /** The section stands once the repository has a sync, or its read failed. */
   protected readonly shown = computed(() => this.syncs().length > 0 || this.error() !== null);
   /** A run of a sync is in progress: the section reads fast. */
-  private readonly running = computed(() => this.syncs().some((s) => !!s.lastBulk && bulkInProgress(s.lastBulk)));
+  private readonly running = computed(() => this.syncs().some(syncRunning));
   private readonly liveReads = live({
     reload: () => this.load(this.repository(), false, true),
     every: () => (this.running() ? DOWNLOADS_REFRESH_MS : LIVE_SLOW_MS),
@@ -147,6 +153,7 @@ export class DownloadSyncs {
     const destroyed = inject(DestroyRef);
     // The confirmation of a row is asked from that row's own button (R-AGENT-011).
     forms.registerOpener('deleteRemoteDownloadSync', () => rowConfirmation('download sync'), destroyed);
+    forms.registerOpener('updateRemoteDownloadSync', () => rowMenuDialog('download sync', 'Edit…'), destroyed);
     effect(() => {
       const repository = this.repository();
       untracked(() => void this.load(repository, true));
@@ -171,6 +178,7 @@ export class DownloadSyncs {
       this.cursor.set(page.nextCursor);
       this.interval.set(page.intervalSeconds);
       this.allPaused.set(page.paused);
+      this.limits.set(page.limits);
       this.error.set(null);
       this.loaded.set(true);
     } catch (e) {
@@ -274,6 +282,43 @@ export class DownloadSyncs {
     });
   }
 
+  /**
+   * **Edit…** (Q-CUR-303): the dialog that set the sync up, with its bounds and its preview. What it saved shows in the row at once; the
+   * list is read again whatever came of it, since the dialog may have said that somebody else changed the sync.
+   */
+  protected async change(s: RemoteDownloadSync): Promise<void> {
+    const limits = this.limits();
+    if (this.isBusy(s) || !limits) return;
+    const ref = this.dialog.open<DownloadPreviewDialog, DownloadPreviewData, DownloadPreviewResult>(DownloadPreviewDialog, {
+      data: {
+        repository: this.repository(),
+        request: s.level === 'package' ? { level: 'package', name: s.subject } : { level: 'section', section: s.subject },
+        title:
+          s.level === 'package'
+            ? $localize`:@@syncs.edit.title:Edit the sync of ${s.subject}:subject:`
+            : $localize`:@@syncs.edit.title-section:Edit the sync of the sub-section ${s.subject}:subject:`,
+        edit: { sync: s, limits },
+      },
+      width: '36rem',
+    });
+    const out = (await firstValueFrom(ref.closed))?.edited;
+    if (out) {
+      this.syncs.update((list) => list.map((x) => (x.id === s.id ? out.sync : x)));
+      this.notifier.status(this.changedWords(s, out));
+      if (out.bulk) this.changed.emit();
+    }
+    this.refresh();
+  }
+
+  /** What a change of the bounds did, as the server answered it: a run started, or when the new bounds apply. */
+  private changedWords(s: RemoteDownloadSync, out: RemoteDownloadSyncUpdated): string {
+    if (out.bulk) return $localize`:@@syncs.edited-run:The bounds of ${s.subject}:subject: are changed, and a run with them has started.`;
+    if (out.sync.revision === s.revision) return $localize`:@@syncs.edited-nothing:Nothing is changed: these are the bounds of ${s.subject}:subject: already.`;
+    return out.sync.state === 'paused'
+      ? $localize`:@@syncs.edited-paused:The bounds of ${s.subject}:subject: are changed. They apply once the sync is resumed.`
+      : $localize`:@@syncs.edited-waits:The bounds of ${s.subject}:subject: are changed. A run with them starts once the one in progress has ended.`;
+  }
+
   protected setPaused(s: RemoteDownloadSync, paused: boolean): Promise<void> {
     return this.act(s, async () => {
       const next = await this.api.pauseSync(this.repository(), s.id, paused, newIdempotencyKey());
@@ -319,9 +364,4 @@ export class DownloadSyncs {
       this.refresh();
     }
   }
-}
-
-/** A run that expands or whose rows wait or run. */
-function bulkInProgress(b: RemoteDownloadBulk): boolean {
-  return b.state === 'expanding' || b.state === 'queued';
 }

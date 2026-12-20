@@ -5,8 +5,14 @@ import {
   RemoteDownloadFailureClass,
   RemoteDownloadFailureStep,
   RemoteDownloadState,
+  RemoteDownloadSync,
 } from '../../../api/remote-downloads-api';
 import { ValueText, valueText } from '../../../shared/value-list';
+
+/** Whether a sync's newest run still expands or has rows that wait or run (R-CUR-027). */
+export function syncRunning(s: RemoteDownloadSync): boolean {
+  return s.lastBulk?.state === 'expanding' || s.lastBulk?.state === 'queued';
+}
 
 /** A sentence without a value, as a ValueText. */
 const plain = (s: string): ValueText => valueText(() => s);

@@ -90,6 +90,14 @@ func (t *pgTx) SyncRan(ctx context.Context, id string, now, next time.Time, outc
 	return t.qs.RemoteDownloadSyncRan(ctx, q.RemoteDownloadSyncRanParams{ID: id, NowUs: us(now), NextRunUs: us(next), Outcome: string(outcome)})
 }
 
+func (t *pgTx) UpdateSync(ctx context.Context, s Sync, now time.Time) (Sync, bool, error) {
+	return firstSync(t.qs.RemoteDownloadSyncUpdate(ctx, q.RemoteDownloadSyncUpdateParams{
+		ID: s.ID, RepoID: s.RepoID, MaxVersions: int32(s.MaxVersions), //nolint:gosec // bounded by the configuration
+		MaxBytes: s.MaxBytes, IncludePrereleases: s.IncludePrereleases, FromVersion: s.FromVersion, ToVersion: s.ToVersion,
+		ToInclusive: s.ToInclusive, NowUs: us(now),
+	}))
+}
+
 func (t *pgTx) SetSyncPaused(ctx context.Context, repoID int64, id string, paused bool) (Sync, bool, error) {
 	if !validID(id) {
 		return Sync{}, false, nil

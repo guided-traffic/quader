@@ -32,6 +32,8 @@ const (
 	EventRemoteDownloadCancelled = "remote.download.cancelled"
 	// EventRemoteSyncCreated: a person set up a download kept in sync (R-CUR-027); its first run writes remote.download.started.
 	EventRemoteSyncCreated = "remote.sync.created"
+	// EventRemoteSyncUpdated: a sync's bounds were replaced (Q-CUR-303).
+	EventRemoteSyncUpdated = "remote.sync.updated"
 	// EventRemoteSyncPaused: a sync was paused.
 	EventRemoteSyncPaused = "remote.sync.paused"
 	// EventRemoteSyncResumed: a paused sync was resumed.
@@ -86,6 +88,11 @@ func init() {
 	for _, n := range []string{EventRemoteSyncCreated, EventRemoteSyncPaused, EventRemoteSyncResumed, EventRemoteSyncDeleted} {
 		Register(EventType{Name: n, Category: CategoryRepository, Mode: Transactional, Schema: sync})
 	}
+	Register(EventType{
+		Name: EventRemoteSyncUpdated, Category: CategoryRepository, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"sync":{"type":"string"},"level":{"type":"string","enum":["package","section"]},` + subject +
+			`,"before":{"type":"object"},"after":{"type":"object"}},"required":["sync","level","subject","before","after"],"additionalProperties":false}`,
+	})
 	Register(EventType{
 		Name: EventRemoteExaminationDiscarded, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{` + name + `,` + version + `,"files":{"type":"integer","minimum":0},` +

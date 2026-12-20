@@ -142,7 +142,7 @@ A form without one answers `form_fill` with the reason, and the model tells the 
 | [agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts) | `agentFill(form, map, options)`, the helper; for a hook by hand `fillFields(given, { form, fields, marks, closed, missing })`, `fillDocument(given, { form, doc, apply, marks, closed, refuse, misfit })` and `joinOutcomes`; the fields `text`, `whole`, `flag`, `oneOf`, `texts`, `principals`, `converted` (with `UNITS` or `factorUnit`), `unless`, `guarded`, `lineList`, `refusedField`, or a `FillField` of the form's own |
 | [agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | `AgentForms` (`register`, `registerOpener`), the openers' answers (`openWhen`, `lacks`, `rowConfirmation`, `rowDialog`), `FillOutcome`, `AgentMarks`, `<quader-agent-mark>`, `confirmationFill`, `noteFill` |
 | [agent-view.ts](../../web/src/app/features/agent/agent-view.ts) | Nothing to change: it finds the hook by the form's id, opens a dialog through its opener, waits for the hook's `ready` (at most 5 s), and answers the model |
-| [ui.json](../../internal/agent/tools/ui.json) | The 220 forms of the registry with the files that hold them |
+| [ui.json](../../internal/agent/tools/ui.json) | The 222 forms of the registry with the files that hold them |
 | [forms-without-fill.txt](../../internal/agent/tools/testdata/forms-without-fill.txt) | The forms without a hook yet; a form's line goes in the change that gives it one |
 | `api/openapi.yaml` | The form's input: the operation's request body, or its query where it has no body |
 
@@ -201,7 +201,7 @@ Who holds which kind, by the first source directory of a form in `ui.json`
 
 | Directories | Helper | By hand | Confirmation or note alone |
 |---|---|---|---|
-| `features/repositories/`, `projects/`, `packages/`, `tokens/`, `profile/`, `file-links/`, `properties/`, `property-sets/`, `shared/access/` (65 forms) | 31 | 3 (`createProjectRepository`, `updateRepository`, `patchItemProperties`) | 31 (24 confirmations, 7 with a note alone) |
+| `features/repositories/`, `projects/`, `packages/`, `tokens/`, `profile/`, `file-links/`, `properties/`, `property-sets/`, `shared/access/` (66 forms) | 32 | 3 (`createProjectRepository`, `updateRepository`, `patchItemProperties`) | 31 (24 confirmations, 7 with a note alone) |
 | `features/settings/`, `limits/`, `users/`, `groups/`, `roles/`, `bastions/`, `upstream/`, `usage/`, `cleanup/`, `endpoints/` (95 forms) | 41 | 11 (`updateBastion`, the four forms of a cleanup rule, `createExposureRule`, `replaceExposureRule`, `putStorageSettings`, `updateDownloadLinkSettings`, `updateMalwareSettings`, `setRegistryPresets`) | 43 (40 confirmations and dialogs a row's button opens, 3 with a note alone: `resumeDeletions`, `bindRole`, `allowBastionProject`) |
 | `features/ci/`, `service-accounts/`, `permissions/`, `vulnerabilities/`, `cli-login/`, `shared/signatures/` (60 forms) | 36, 15 of them in five views whose form is known only later (a function as `form`: the CI issuer, delegation and mapping editors, the policy editor, a service account's page) | 0 | 24 confirmations |
 

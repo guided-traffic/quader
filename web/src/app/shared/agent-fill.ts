@@ -94,6 +94,11 @@ export function rowDialog(what: string, button: string): string {
   return `Each ${what} has its own ${button} button in its row, which opens this dialog for it: tell the user which row's button to press.`;
 }
 
+/** The reason of an opener of a dialog that an entry of a row's actions menu opens. */
+export function rowMenuDialog(what: string, entry: string): string {
+  return `The menu of actions in the row of each ${what} has the entry ${entry}, which opens this dialog for it: tell the user which row's menu to open.`;
+}
+
 /** The reason of an opener whose button needs a permission the user lacks. */
 export function lacks(capability: string): string {
   return `The user lacks the permission ${capability}, which this needs, so the view does not offer it: tell the user whom to ask.`;

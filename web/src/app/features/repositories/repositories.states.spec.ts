@@ -9,7 +9,7 @@ import { ShadowingDialog } from './shadowing-dialog';
 import { FilesApi } from '../../api/files-api';
 import { ApiError } from '../../api/problem';
 import { RemoteDownloadsApi } from '../../api/remote-downloads-api';
-import { FakeRemoteDownloadsApi } from '../../api/testing/fakes-remote-downloads';
+import { FakeRemoteDownloadsApi, downloadSync } from '../../api/testing/fakes-remote-downloads';
 import {
   AppOptions,
   REQUEST_ID,
@@ -211,6 +211,34 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
         await until(() => !!panel.querySelector('[data-testid="download-preview"]'), 'the preview');
         panel.querySelector<HTMLInputElement>('input[name="download-mode"][value="sync"]')!.click();
         await until(() => !!panel.querySelector(delivered ? '[data-testid="download-sync-note"]' : '[data-testid="download-sync-undelivered"]'), 'the sync');
+      });
+    });
+  }
+
+  // The edit of a sync (Q-CUR-303): its stored bound is above a limit the installation lowered since, which its field says; and a sync
+  // somebody else changed while the dialog was open.
+  for (const [state, overtaken] of [['download-sync-edit-bound', false], ['download-sync-edit-overtaken', true]] as const) {
+    it(`the edit of a sync${overtaken ? ' somebody else changed meanwhile' : ', its stored bound above the limit of today'}`, async () => {
+      await expectState(state, async () => {
+        const sync = downloadSync({ id: 's-1', level: 'section', subject: '@platform-engineering', bounds: { maxVersions: 2_000, maxBytes: 100 * 1024 ** 3, includePrereleases: false, fromVersion: null, toVersion: null, toInclusive: true } });
+        const { panel } = await openDialog(DownloadPreviewDialog, {
+          width: '36rem',
+          data: {
+            repository: 'platform-engineering/npmjs-remote',
+            request: { level: 'section', section: '@platform-engineering' },
+            title: 'Edit the sync of the sub-section @platform-engineering',
+            edit: { sync, limits: { maxVersions: overtaken ? 10_000 : 1_000, maxBytes: 100 * 1024 ** 3 } },
+          },
+          setup: (get) => void ((get(RemoteDownloadsApi) as FakeRemoteDownloadsApi).syncs = [{ ...sync, revision: 2 }]),
+        });
+        if (!overtaken) return until(() => !!panel.querySelector('.field-error'), 'the refusal at its field');
+        await until(() => !!panel.querySelector('[data-testid="download-preview"]'), 'the preview');
+        const versions = panel.querySelector<HTMLInputElement>('#preview-max-versions')!;
+        versions.value = '300';
+        versions.dispatchEvent(new Event('change'));
+        await until(() => !panel.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled, 'the change to be previewed');
+        await click(panel, 'Save and run');
+        await until(() => !!panel.querySelector('[data-testid="sync-edit-overtaken"]'), 'the sentence');
       });
     });
   }

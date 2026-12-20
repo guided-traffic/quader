@@ -25243,6 +25243,10 @@ type RemoteDownloadRequest struct {
 	Name               *string                    `json:"name,omitempty"`
 	Section            *string                    `json:"section,omitempty"`
 
+	// Sync Only in a preview of a package or a sub-section: the ID of its sync whose bounds the caller is about to change (Q-CUR-303), so
+	// that the answer's `sync.existing` is null for it. A sync that is gone or keeps something else answers `404`; a start refuses it.
+	Sync *openapi_types.UUID `json:"sync,omitempty"`
+
 	// ToInclusive Whether `toVersion` itself is taken; false takes the versions below it.
 	ToInclusive *bool `json:"toInclusive,omitempty"`
 
@@ -25296,9 +25300,13 @@ type RemoteDownloadSync struct {
 	Level       RemoteDownloadSyncLevel    `json:"level"`
 
 	// NextRunAt When the dispatch looks at the sync next; null while it is paused.
-	NextRunAt *time.Time              `json:"nextRunAt"`
-	State     RemoteDownloadSyncState `json:"state"`
-	Subject   string                  `json:"subject"`
+	NextRunAt *time.Time `json:"nextRunAt"`
+
+	// Revision The sync's revision, the tag a change names in `If-Match` (R-API-012); it grows with a change of the bounds, a pause and a
+	// resume, not with a run.
+	Revision int64                   `json:"revision"`
+	State    RemoteDownloadSyncState `json:"state"`
+	Subject  string                  `json:"subject"`
 }
 
 // RemoteDownloadSyncLevel defines model for RemoteDownloadSync.Level.
@@ -25320,6 +25328,12 @@ type RemoteDownloadSyncPage struct {
 	IntervalSeconds int                  `json:"intervalSeconds"`
 	Items           []RemoteDownloadSync `json:"items"`
 
+	// Limits The installation's limits of a run (`proxy.downloads.max_versions_per_bulk`, `…max_bytes_per_bulk`), the ceiling of a sync's bounds.
+	Limits struct {
+		MaxBytes    int64 `json:"maxBytes"`
+		MaxVersions int   `json:"maxVersions"`
+	} `json:"limits"`
+
 	// MaxSyncs `proxy.downloads.max_syncs_per_repository`.
 	MaxSyncs   int     `json:"maxSyncs"`
 	NextCursor *string `json:"nextCursor"`
@@ -25334,7 +25348,7 @@ type RemoteDownloadSyncPreview struct {
 	// Delivered Whether the delivery rules deliver the package or a version of it; false means a sync would store nothing.
 	Delivered bool `json:"delivered"`
 
-	// Existing The sync of the same subject the repository has; null for none.
+	// Existing The sync of the same subject the repository has, other than the one the request's `sync` names; null for none.
 	Existing *openapi_types.UUID `json:"existing"`
 
 	// IntervalSeconds The repository's `remote.syncs.intervalSeconds`, the time from one run to the next.
@@ -25351,6 +25365,29 @@ type RemoteDownloadSyncPreview struct {
 type RemoteDownloadSyncRun struct {
 	// Bulk A bulk download (R-CUR-010, R-CUR-012), expanded into rows within its bounds.
 	Bulk RemoteDownloadBulk `json:"bulk"`
+
+	// Sync A download kept in sync (R-CUR-027), with its newest run.
+	Sync RemoteDownloadSync `json:"sync"`
+}
+
+// RemoteDownloadSyncUpdate The bounds that replace a sync's own (R-CUR-027, Q-CUR-303), in the form the sync answers them: no bound left out falls back to the
+// standing one, and a range bound that is absent or null is none. A sub-section takes no range (`422` at its pointer).
+type RemoteDownloadSyncUpdate struct {
+	FromVersion        *string `json:"fromVersion,omitempty"`
+	IncludePrereleases bool    `json:"includePrereleases"`
+
+	// MaxBytes At most `proxy.downloads.max_bytes_per_bulk`.
+	MaxBytes int64 `json:"maxBytes"`
+
+	// MaxVersions At most `proxy.downloads.max_versions_per_bulk`.
+	MaxVersions int     `json:"maxVersions"`
+	ToInclusive *bool   `json:"toInclusive,omitempty"`
+	ToVersion   *string `json:"toVersion,omitempty"`
+}
+
+// RemoteDownloadSyncUpdated A sync after a change of its bounds, with the run the change started; null where none started (R-CUR-027).
+type RemoteDownloadSyncUpdated struct {
+	Bulk *RemoteDownloadBulk `json:"bulk"`
 
 	// Sync A download kept in sync (R-CUR-027), with its newest run.
 	Sync RemoteDownloadSync `json:"sync"`
@@ -34717,6 +34754,15 @@ type CreateRemoteDownloadSyncParams struct {
 type DeleteRemoteDownloadSyncParams struct {
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// UpdateRemoteDownloadSyncParams defines parameters for UpdateRemoteDownloadSync.
+type UpdateRemoteDownloadSyncParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
 }
 
 // PauseRemoteDownloadSyncParams defines parameters for PauseRemoteDownloadSync.
@@ -36745,6 +36791,9 @@ type SwitchDeliveryRuleJSONRequestBody = DeliverySwitchInput
 
 // CreateRemoteDownloadSyncJSONRequestBody defines body for CreateRemoteDownloadSync for application/json ContentType.
 type CreateRemoteDownloadSyncJSONRequestBody = RemoteDownloadRequest
+
+// UpdateRemoteDownloadSyncJSONRequestBody defines body for UpdateRemoteDownloadSync for application/json ContentType.
+type UpdateRemoteDownloadSyncJSONRequestBody = RemoteDownloadSyncUpdate
 
 // StartRemoteDownloadJSONRequestBody defines body for StartRemoteDownload for application/json ContentType.
 type StartRemoteDownloadJSONRequestBody = RemoteDownloadRequest
@@ -39073,6 +39122,9 @@ type ServerInterface interface {
 	// DeleteRemoteDownloadSync Stop keeping a package or a sub-section in sync
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId})
 	DeleteRemoteDownloadSync(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, syncId string, params DeleteRemoteDownloadSyncParams)
+	// UpdateRemoteDownloadSync Change the bounds of a sync
+	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId})
+	UpdateRemoteDownloadSync(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, syncId string, params UpdateRemoteDownloadSyncParams)
 	// PauseRemoteDownloadSync Pause a sync
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}/pause)
 	PauseRemoteDownloadSync(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, syncId string, params PauseRemoteDownloadSyncParams)
@@ -55091,8 +55143,99 @@ func (siw *ServerInterfaceWrapper) DeleteRemoteDownloadSync(w http.ResponseWrite
 
 	}
 
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteRemoteDownloadSync(w, r, projectKey, repoKey, syncId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRemoteDownloadSync operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRemoteDownloadSync(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "syncId" -------------
+	var syncId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "syncId", r.PathValue("syncId"), &syncId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "syncId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateRemoteDownloadSyncParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRemoteDownloadSync(w, r, projectKey, repoKey, syncId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -70451,6 +70594,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs", wrapper.ListRemoteDownloadSyncs)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs", wrapper.CreateRemoteDownloadSync)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}", wrapper.DeleteRemoteDownloadSync)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}", wrapper.UpdateRemoteDownloadSync)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}/run", wrapper.RunRemoteDownloadSync)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}/pause", wrapper.PauseRemoteDownloadSync)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/download-syncs/{syncId}/resume", wrapper.ResumeRemoteDownloadSync)

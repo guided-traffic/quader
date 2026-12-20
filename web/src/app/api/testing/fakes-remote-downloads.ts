@@ -16,6 +16,8 @@ import {
   RemoteDownloadSync,
   RemoteDownloadSyncPage,
   RemoteDownloadSyncRun,
+  RemoteDownloadSyncUpdate,
+  RemoteDownloadSyncUpdated,
   RemoteDownloadsApi,
 } from '../remote-downloads-api';
 
@@ -139,6 +141,7 @@ export function downloadSync(over: Partial<RemoteDownloadSync> = {}): RemoteDown
     }),
     createdBy: null,
     createdAt: '2026-11-20T08:00:00Z',
+    revision: 1,
     ...over,
   };
 }
@@ -306,6 +309,7 @@ export class FakeRemoteDownloadsApi extends RemoteDownloadsApi {
       intervalSeconds: this.syncInterval,
       paused: this.syncsPaused,
       maxSyncs: 100,
+      limits: { maxVersions: 10000, maxBytes: 107374182400 },
     };
   }
 
@@ -319,6 +323,22 @@ export class FakeRemoteDownloadsApi extends RemoteDownloadsApi {
     this.syncs = [sync, ...this.syncs];
     this.bulks = [...this.bulks, bulk];
     return { sync, bulk };
+  }
+
+  /** The bounds each edit of a sync sent, with the revision it named. */
+  readonly updates: { readonly id: string; readonly bounds: RemoteDownloadSyncUpdate; readonly revision: number }[] = [];
+
+  /** As the server: a stale revision is refused, and a run starts unless the sync is paused or its last run is in progress. */
+  override async updateSync(repository: string, id: string, bounds: RemoteDownloadSyncUpdate, revision: number): Promise<RemoteDownloadSyncUpdated> {
+    this.calls.push(`update-sync ${repository} ${id}`);
+    this.updates.push({ id, bounds, revision });
+    if (this.syncError) throw this.syncError;
+    const was = this.syncOf(id);
+    if (was.revision !== revision) throw new ApiError(412, { code: 'precondition_failed', detail: 'The sync changed since you loaded it; reload it and try again.' }, 'rid-412');
+    const next = { ...was.bounds, ...bounds, fromVersion: bounds.fromVersion ?? null, toVersion: bounds.toVersion ?? null, toInclusive: bounds.toInclusive ?? true };
+    const busy = was.state === 'paused' || was.lastBulk?.state === 'queued' || was.lastBulk?.state === 'expanding';
+    const bulk = busy ? null : downloadBulk({ id: `bulk-edit-${this.updates.length}`, origin: 'sync', sync: id, subject: was.subject, state: 'expanding', bounds: next });
+    return { sync: this.changeSync(id, { bounds: next, revision: revision + 1, ...(bulk ? { lastBulk: bulk, lastOutcome: 'started' as const } : {}) }), bulk };
   }
 
   override async runSync(repository: string, id: string): Promise<RemoteDownloadSyncRun> {

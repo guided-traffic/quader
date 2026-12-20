@@ -1686,7 +1686,7 @@ var registry = []CodeInfo{
 	{CodeAlreadyQueued, Conflict, "Already queued", "A download of this version is waiting or running in the repository's queue; the answer names its row."},
 	{CodeIndexReadFailed, Conflict, "Index read failed", "A read of this level's index failed within the last hour; the answer names that row and why it failed. Fix the cause, or try again explicitly with again set; otherwise a read of the level starts again after retryAt."},
 	{CodeNotRetryable, Conflict, "Not retryable", "Only a failed or cancelled row of the download queue can be retried; this row is waiting, running or done."},
-	{CodeAlreadySynced, Conflict, "Already kept in sync", "The repository keeps this package or sub-section in sync already; the answer names the sync. Remove it and set it up again to change it."},
+	{CodeAlreadySynced, Conflict, "Already kept in sync", "The repository keeps this package or sub-section in sync already; the answer names the sync. Change its bounds instead."},
 	{CodeTooManySyncs, Unprocessable, "Too many syncs", "The repository keeps as many downloads in sync as it may (proxy.downloads.max_syncs_per_repository). Remove a sync first, or keep a sub-section in sync instead of many packages."},
 	{CodeSyncRunning, Conflict, "Sync running", "The sync's previous run still has downloads that wait or run; the answer names it. Run it again once that run has ended."},
 	{CodeAlreadyDelivered, Conflict, "Already delivered", "The repository's delivery rules deliver this package or version; there is nothing to ask for."},

@@ -1576,7 +1576,7 @@ type RemoteDownloadSyncLockParams struct {
 	RepoID int64
 }
 
-// One sync for a run, a pause or a removal, locked so that the dispatch and a person do not start two runs at once.
+// One sync for a run, an edit or a removal, locked so that the dispatch and a person do not start two runs at once.
 func (q *Queries) RemoteDownloadSyncLock(ctx context.Context, arg RemoteDownloadSyncLockParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, remoteDownloadSyncLock, arg.ID, arg.RepoID)
 	if err != nil {
@@ -1690,7 +1690,7 @@ func (q *Queries) RemoteDownloadSyncRan(ctx context.Context, arg RemoteDownloadS
 
 const remoteDownloadSyncSetPaused = `-- name: RemoteDownloadSyncSetPaused :many
 UPDATE remote_download_syncs
-   SET paused = $1::bool
+   SET revision = revision + CASE WHEN paused IS DISTINCT FROM $1::bool THEN 1 ELSE 0 END, paused = $1::bool
  WHERE id = $2::text::uuid AND repo_id = $3::bigint
 RETURNING to_jsonb(remote_download_syncs.*)::text AS doc
 `
@@ -1701,9 +1701,63 @@ type RemoteDownloadSyncSetPausedParams struct {
 	RepoID int64
 }
 
-// A sync is paused or resumed (Q-CUR-248).
+// A sync is paused or resumed (Q-CUR-248); its revision grows when that changes it (R-API-012).
 func (q *Queries) RemoteDownloadSyncSetPaused(ctx context.Context, arg RemoteDownloadSyncSetPausedParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, remoteDownloadSyncSetPaused, arg.Paused, arg.ID, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var doc string
+		if err := rows.Scan(&doc); err != nil {
+			return nil, err
+		}
+		items = append(items, doc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const remoteDownloadSyncUpdate = `-- name: RemoteDownloadSyncUpdate :many
+UPDATE remote_download_syncs
+   SET max_versions = $1::int, max_bytes = $2::bigint,
+       include_prereleases = $3::bool, from_version = NULLIF($4::text, ''),
+       to_version = NULLIF($5::text, ''), to_inclusive = $6::bool, revision = revision + 1,
+       next_run_at = LEAST(next_run_at, to_timestamp($7::bigint / 1000000.0))
+ WHERE id = $8::text::uuid AND repo_id = $9::bigint
+RETURNING to_jsonb(remote_download_syncs.*)::text AS doc
+`
+
+type RemoteDownloadSyncUpdateParams struct {
+	MaxVersions        int32
+	MaxBytes           int64
+	IncludePrereleases bool
+	FromVersion        string
+	ToVersion          string
+	ToInclusive        bool
+	NowUs              int64
+	ID                 string
+	RepoID             int64
+}
+
+// A sync's bounds are replaced (Q-CUR-303), under the lock of RemoteDownloadSyncLock: its revision grows and its next run comes at the
+// latest now, so that a sync whose run could not start with the edit runs at the next dispatch that finds it free and not paused.
+func (q *Queries) RemoteDownloadSyncUpdate(ctx context.Context, arg RemoteDownloadSyncUpdateParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, remoteDownloadSyncUpdate,
+		arg.MaxVersions,
+		arg.MaxBytes,
+		arg.IncludePrereleases,
+		arg.FromVersion,
+		arg.ToVersion,
+		arg.ToInclusive,
+		arg.NowUs,
+		arg.ID,
+		arg.RepoID,
+	)
 	if err != nil {
 		return nil, err
 	}

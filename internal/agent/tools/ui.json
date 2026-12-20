@@ -2435,6 +2435,12 @@
    ]
   },
   {
+   "id": "updateRemoteDownloadSync",
+   "sources": [
+    "web/src/app/features/repositories/upstream/download-preview-dialog.ts"
+   ]
+  },
+  {
    "id": "updateRepository",
    "sources": [
     "web/src/app/features/repositories/delivery-mode-dialog.ts",

@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
-import { Schema, answer } from './answer';
+import { Schema, answer, problem } from './answer';
 import { Api, expectStatus } from './seed';
+import { packageUrl, previewUrl } from './upstream';
 
 /**
  * The tab Downloads of a remote repository (remote-curation.md R-CUR-018) with a queue of every state. The seed's server has a queue
@@ -322,8 +323,14 @@ function sync(id: string, over: Partial<Sync>): Sync {
     lastBulk: null,
     createdBy: { id: null, name: null },
     createdAt: at(-60 * 24 * 9),
+    revision: 1,
     ...over,
   };
+}
+
+/** The syncs' page of the walks: every six hours, the installation's limits of a run as the ceiling of a sync's bounds. */
+function syncPage(items: Sync[]): Schema<'RemoteDownloadSyncPage'> {
+  return { items, nextCursor: null, intervalSeconds: 21_600, paused: false, maxSyncs: 100, limits: { maxVersions: 10_000, maxBytes: 107_374_182_400 } };
 }
 
 /**
@@ -357,6 +364,7 @@ const listUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositorie
 const bulkUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/download-bulks\/[^/]+$/.test(url.pathname);
 const bulksUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/download-bulks$/.test(url.pathname);
 const syncsUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/download-syncs$/.test(url.pathname);
+const syncUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/download-syncs\/[^/]+$/.test(url.pathname);
 const rowsOfTab = 'main quader-remote-downloads [data-testid="download-rows"] tbody tr:not(.expansion)';
 
 /**
@@ -416,7 +424,7 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   yield 'queue';
   // The downloads it keeps in sync above its bulks (R-CUR-027), each row's menu for who may change it.
   await p.route(syncsUrl, (route) =>
-    answer<'RemoteDownloadSyncPage'>(route, { items: syncs({ id: me.id, name: me.name ?? null }), nextCursor: null, intervalSeconds: 21_600, paused: false, maxSyncs: 100 }),
+    answer<'RemoteDownloadSyncPage'>(route, syncPage(syncs({ id: me.id, name: me.name ?? null }))),
   );
   await p.reload();
   await expect(p.locator('main [data-testid="download-syncs"] tbody tr')).toHaveCount(5);
@@ -463,6 +471,106 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   await p.unroute(listUrl);
   await p.unroute(bulkUrl);
   await p.unroute(bulksUrl);
+}
+
+/** What an edit's preview counts (Q-CUR-303): the versions of the sync's range, or of a narrower one; a sub-section is not counted. */
+function editPreview(body: Schema<'RemoteDownloadRequest'>): Schema<'RemoteDownloadPreview'> {
+  const bounds = {
+    maxVersions: body.maxVersions ?? 1, maxBytes: body.maxBytes ?? 1, includePrereleases: body.includePrereleases ?? false,
+    fromVersion: body.fromVersion ?? null, toVersion: body.toVersion ?? null, toInclusive: body.toInclusive !== false,
+  };
+  const of = { sizeUnknown: 0, notVersions: 0, note: null, bounds };
+  const kept = { delivered: true, intervalSeconds: 21_600, paused: false, existing: null };
+  if (body.level === 'section') {
+    return { ...of, versions: null, packages: null, bytes: null, stored: 0, notDelivered: 0, prereleases: 0, note: 'section_uncounted', sync: { ...kept, versions: null } };
+  }
+  const versions = Math.min(bounds.maxVersions, 14);
+  const stored = Math.min(versions - 1, 4);
+  return { ...of, versions, packages: 1, bytes: versions * 23_068_672, stored, notDelivered: 1, prereleases: bounds.includePrereleases ? 0 : 9, sync: { ...kept, versions: versions - 1 - stored } };
+}
+
+/**
+ * The edit of a download kept in sync (R-CUR-027, Q-CUR-303), for who manages the repository: the row's menu, the dialog filled with the
+ * sync's bounds and its preview, narrower bounds, a version the format does not order at its field, the dialog of a sync with a run in
+ * progress, of a paused one and of a sub-section's, and a saved change in the row with its notice. Every call of the syncs, the preview,
+ * the package's versions and the save is answered in the browser: nothing is changed on the server.
+ */
+export async function* syncEditWalk(p: Page): AsyncGenerator<string> {
+  const items = syncs({ id: null, name: null });
+  const rows = p.locator('main [data-testid="download-syncs"] tbody tr');
+  const dialog = p.locator('quader-download-preview-dialog');
+  await p.route(syncsUrl, (route) => answer<'RemoteDownloadSyncPage'>(route, syncPage(items)));
+  await p.route(listUrl, (route) =>
+    answer<'RemoteDownloadPage'>(route, { items: [], nextCursor: null, counts: { waiting: 0, running: 0, failed: 0, done: 0 }, limit: null }),
+  );
+  await p.route(bulksUrl, (route) => answer<'RemoteDownloadBulkPage'>(route, { items: [], nextCursor: null }));
+  await p.route(packageUrl, (route) => problem(route, { type: '/api/v1/problems/catalogue_unavailable', title: 'Unavailable', status: 503, code: 'catalogue_unavailable' }));
+  await p.route(previewUrl, (route) => {
+    const body = route.request().postDataJSON() as Schema<'RemoteDownloadRequest'>;
+    if (body.fromVersion !== 'latest') return answer<'RemoteDownloadPreview'>(route, editPreview(body));
+    const detail = 'fromVersion "latest" is no version the format npm orders: a range is bounded by versions, not by a tag such as latest or by a range expression.';
+    const errors = [{ pointer: '/fromVersion', code: 'invalid_version', detail }];
+    return problem(route, { type: '/api/v1/problems/invalid_version', title: 'Invalid version', status: 422, code: 'invalid_version', detail, requestId: '7f3c9a2e41d84b619c0ea5d2f1e8b7c4', errors });
+  });
+  await p.route(syncUrl, (route) => {
+    const bounds = route.request().postDataJSON() as Schema<'RemoteDownloadBounds'>;
+    const was = items[1]!;
+    const run = syncRun('0193a1b2-0000-7000-8000-0000000000d9', was.id, { state: 'expanding', bounds, versionsFound: 0, versionsQueued: 0, rows: {}, createdAt: at(0) });
+    items[1] = { ...was, bounds, revision: was.revision + 1, lastOutcome: 'started', lastRunAt: at(0), nextRunAt: at(360), lastBulk: run };
+    return answer<'RemoteDownloadSyncUpdated'>(route, { sync: items[1], bulk: run });
+  });
+  await p.reload();
+  await expect(rows).toHaveCount(5);
+  // The entry of the menu by its place: Run now, Edit…, Pause or Resume, Remove….
+  const menu = async (n: number): Promise<void> => {
+    await rows.nth(n).locator('td.actions button').click();
+    await expect(p.locator('.cdk-overlay-container .menu')).toBeVisible();
+  };
+  const edit = async (n: number): Promise<void> => {
+    await menu(n);
+    await p.locator('.cdk-overlay-container .menu .menu-item').nth(1).click();
+    await expect(dialog.locator('[data-testid="download-preview"]')).toBeVisible();
+  };
+  const close = async (): Promise<void> => {
+    await p.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  };
+  const type = async (field: string, value: string): Promise<void> => {
+    await p.locator(field).fill(value);
+    await p.locator(field).press('Tab');
+  };
+  await menu(1);
+  yield 'menu';
+  await p.keyboard.press('Escape');
+  await edit(1);
+  yield 'filled';
+  await type('#preview-from-version', '5.4.0');
+  await type('#preview-to-version', '6.0.0');
+  await dialog.locator('select.to-inclusive').selectOption('below');
+  await type('#preview-max-versions', '10');
+  await expect(dialog.locator('[data-testid="sync-edit-narrower"]')).toBeVisible();
+  await expect(dialog.locator('[data-testid="download-preview"] dd').nth(1)).toHaveText('10');
+  yield 'changed';
+  await type('#preview-from-version', 'latest');
+  await expect(dialog.locator('#preview-from-version-error')).toBeVisible();
+  yield 'refused';
+  await close();
+  await edit(0);
+  yield 'running';
+  await close();
+  await edit(4);
+  yield 'paused';
+  await close();
+  await edit(3);
+  yield 'section';
+  await close();
+  await edit(1);
+  await type('#preview-from-version', '5.4.0');
+  await type('#preview-max-versions', '10');
+  await expect(dialog.locator('[data-testid="download-preview"] dd').nth(1)).toHaveText('10');
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+  yield 'saved';
 }
 
 /**

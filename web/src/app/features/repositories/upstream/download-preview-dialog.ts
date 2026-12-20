@@ -1,16 +1,25 @@
 import { Component, computed, inject, resource, signal, WritableSignal } from '@angular/core';
 import { newIdempotencyKey } from '../../../api/client';
 import { ApiError } from '../../../api/problem';
-import { RemoteDownloadPreview, RemoteDownloadRequest, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
+import {
+  RemoteDownloadPreview,
+  RemoteDownloadRequest,
+  RemoteDownloadSync,
+  RemoteDownloadSyncPage,
+  RemoteDownloadSyncUpdate,
+  RemoteDownloadSyncUpdated,
+  RemoteDownloadsApi,
+} from '../../../api/remote-downloads-api';
 import { UpstreamCatalogueApi } from '../../../api/upstream-catalogue-api';
 import { AgentMark } from '../../../shared/agent-fill';
 import { agentFill, FillField, text, unless } from '../../../shared/agent-fill-map';
+import { Busy } from '../../../shared/ui/busy';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
 import { formatSize } from '../../packages/format-size';
-import { syncIntervalSentence } from '../downloads/download-words';
+import { syncIntervalSentence, syncRunning } from '../downloads/download-words';
 import { Loading } from '../../../shared/ui/loading';
 
 /** The code of what a preview's counts leave open (R-CUR-010). */
@@ -58,18 +67,27 @@ export function rangeErrorText(error: ApiError | null, pointer: RangePointer, at
 /** How a bulk is downloaded: once, or kept in sync (R-CUR-027). */
 export type DownloadMode = 'once' | 'sync';
 
-/** What the dialog closes with: the started bulk, and whether it is the first run of a sync. */
+/** What the dialog closes with: the started bulk, and whether it is the first run of a sync; or the sync whose bounds it changed. */
 export interface DownloadPreviewResult {
   readonly bulk: string;
   readonly sync: boolean;
+  readonly edited?: RemoteDownloadSyncUpdated;
+}
+
+/** The sync whose bounds the dialog changes (R-CUR-027, Q-CUR-303), with the installation's limits, the ceiling of its bounds. */
+export interface SyncEdit {
+  readonly sync: RemoteDownloadSync;
+  readonly limits: RemoteDownloadSyncPage['limits'];
 }
 
 export interface DownloadPreviewData {
   readonly repository: string;
   /** A package's or a sub-section's bulk, without bounds: the preview answers the installation's. */
   readonly request: RemoteDownloadRequest;
-  /** What is downloaded: "Every version of lodash", "The sub-section @acme". */
+  /** What is downloaded: "Every version of lodash", "The sub-section @acme"; of an edit, the sync it changes. */
   readonly title: string;
+  /** Set where the dialog changes a sync instead of starting a download. */
+  readonly edit?: SyncEdit;
 }
 
 const GIB = 1024 ** 3;
@@ -90,49 +108,70 @@ function count(n: number): string {
  * offered the versions the opened package lists (its first page) and open to any version typed. A changed bound is previewed again
  * before the start; a bound the server refuses says so at its field, with the whole answer in the error notice (R-UI-216). Closes with
  * the started bulk's ID, which expands into rows while the tab Downloads shows it (Q-CUR-168).
+ *
+ * With `edit` it changes the bounds of a sync (Q-CUR-303): the fields hold the sync's, the preview counts what its next run would
+ * fetch, there is no **Once** or **Keep in sync**, and the button saves. Narrower bounds say that they remove nothing, a paused sync and
+ * a run in progress say when the new bounds apply, and a sync somebody else changed or removed meanwhile is said instead of being saved.
  */
 @Component({
   selector: 'quader-download-preview-dialog',
-  imports: [AgentMark, Loading, Checkbox, DialogClose, DialogTitle, ErrorNotice],
+  imports: [AgentMark, Busy, Loading, Checkbox, DialogClose, DialogTitle, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle data-agent-form="startRemoteDownload createRemoteDownloadSync">{{ data.title }}</h2>
-    <form data-agent-form="startRemoteDownload createRemoteDownloadSync" (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="startRemoteDownload createRemoteDownloadSync updateRemoteDownloadSync">{{ data.title }}</h2>
+    <form data-agent-form="startRemoteDownload createRemoteDownloadSync updateRemoteDownloadSync" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
-        <fieldset class="plain modes" [disabled]="starting()">
-          <legend class="field-label" i18n="@@upstream.preview.mode">How often</legend>
-          <label class="mode-option">
-            <input type="radio" name="download-mode" value="once" [checked]="mode() === 'once'" (change)="mode.set('once')" />
-            <span class="mode-title" i18n="@@upstream.preview.mode.once">Once</span>
-            <span class="hint" i18n="@@upstream.preview.mode.once-hint">Downloads what the bounds take now.</span>
-          </label>
-          <label class="mode-option">
-            <input type="radio" name="download-mode" value="sync" [checked]="mode() === 'sync'" (change)="mode.set('sync')" />
-            <span class="mode-title" i18n="@@upstream.preview.mode.sync">Keep in sync</span>
-            <span class="hint" i18n="@@upstream.preview.mode.sync-hint">Downloads it now and again at every interval: what is new and delivered here.</span>
-          </label>
-        </fieldset>
+        @if (edit; as e) {
+          <!-- When the new bounds apply, where that is not at once (Q-CUR-303). -->
+          @if (e.sync.state === 'paused') {
+            <p class="hint sync-block" data-testid="sync-edit-paused" i18n="@@upstream.preview.edit-paused">This sync is paused. The new bounds apply once it is resumed.</p>
+          } @else if (running) {
+            <p class="hint sync-block" data-testid="sync-edit-running" i18n="@@upstream.preview.edit-running">A run is in progress and ends with the bounds it started with. The next one starts after it, with the new bounds.</p>
+          }
+        } @else {
+          <fieldset class="plain modes" [disabled]="starting()">
+            <legend class="field-label" i18n="@@upstream.preview.mode">How often</legend>
+            <label class="mode-option">
+              <input type="radio" name="download-mode" value="once" [checked]="mode() === 'once'" (change)="mode.set('once')" />
+              <span class="mode-title" i18n="@@upstream.preview.mode.once">Once</span>
+              <span class="hint" i18n="@@upstream.preview.mode.once-hint">Downloads what the bounds take now.</span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="download-mode" value="sync" [checked]="mode() === 'sync'" (change)="mode.set('sync')" />
+              <span class="mode-title" i18n="@@upstream.preview.mode.sync">Keep in sync</span>
+              <span class="hint" i18n="@@upstream.preview.mode.sync-hint">Downloads it now and again at every interval: what is new and delivered here.</span>
+            </label>
+          </fieldset>
+        }
         @if (syncing() && preview()?.sync; as s) {
           <!-- What a sync does, said where it is chosen (R-CUR-027): or why it is not set up. -->
-          @if (s.existing) {
-            <p class="banner-warning sync-block" role="status" data-testid="download-sync-existing" i18n="@@upstream.preview.sync-existing">This is kept in sync already. The tab Downloads lists it, where it can be run, paused or removed.</p>
+          @if (edit && !s.delivered) {
+            <p class="banner-warning sync-block" role="status" data-testid="sync-edit-undelivered" i18n="@@upstream.preview.edit-undelivered">This repository does not deliver it, so the sync stores nothing until a rule allows it.</p>
+          } @else if (s.existing) {
+            <p class="banner-warning sync-block" role="status" data-testid="download-sync-existing" i18n="@@upstream.preview.sync-existing">This is kept in sync already. The tab Downloads lists it, where it can be changed, run, paused or removed.</p>
           } @else if (!s.delivered) {
             <p class="banner-warning sync-block" role="status" data-testid="download-sync-undelivered" i18n="@@upstream.preview.sync-undelivered">This repository does not deliver it, so a sync would store nothing. Allow it first, or download it once for examination.</p>
           } @else {
             <p class="hint sync-block" data-testid="download-sync-note">
               {{ intervalSentence(s.intervalSeconds) }}&ngsp;<ng-container i18n="@@upstream.preview.sync-rules">A sync stores only what the rules deliver and removes nothing.</ng-container>
             </p>
-            @if (s.paused) {
+            @if (s.paused && runsNow) {
               <p class="hint sync-block" i18n="@@upstream.preview.sync-paused">The syncs of this repository are paused in its settings: this one runs now and then waits until they are resumed.</p>
             }
           }
         }
-        @if (failure(); as f) {
+        @if (overtaken(); as why) {
+          <p class="banner-warning sync-block" role="alert" data-testid="sync-edit-overtaken">{{ why }}</p>
+        } @else if (failure(); as f) {
           <quader-error-notice [error]="f" (retry)="failure.retry()" />
         } @else if (preview(); as p) {
           <dl class="facts" data-testid="download-preview">
             @if (syncing() && !syncRefused() && p.sync; as s) {
               <!-- A sync's first run downloads what is new and delivered here (R-CUR-027): the count the person decides on. -->
-              <dt i18n="@@upstream.preview.first-run">First run</dt>
+              @if (edit) {
+                <dt i18n="@@upstream.preview.next-run">Next run</dt>
+              } @else {
+                <dt i18n="@@upstream.preview.first-run">First run</dt>
+              }
               <dd>
                 @if (s.versions !== null) {
                   {{ number(s.versions) }}
@@ -198,7 +237,7 @@ function count(n: number): string {
             <p class="hint">{{ noteText(code) }}</p>
           }
 
-        } @else {
+        } @else if (!boundRefused()) {
           <quader-loading i18n="@@upstream.preview.loading">Reading what the download would fetch.</quader-loading>
         }
         @if (ceilingBounds(); as top) {
@@ -280,8 +319,13 @@ function count(n: number): string {
                 min="1"
                 [max]="top.maxVersions"
                 [value]="maxVersions() ?? top.maxVersions"
+                [attr.aria-invalid]="versionsRefused() ? 'true' : null"
+                aria-describedby="preview-max-versions-error"
                 (change)="setVersions($any($event.target).value)"
               />
+              @if (versionsRefused()) {
+                <p id="preview-max-versions-error" class="field-error" i18n="@@upstream.preview.max-versions.refused">Type a whole number from 1 to {{ number(top.maxVersions) }}.</p>
+              }
               <quader-agent-mark [on]="marks.has('maxVersions')" />
             </div>
             <div class="bound-row">
@@ -294,8 +338,13 @@ function count(n: number): string {
                 min="0.01"
                 step="any"
                 [value]="gib(maxBytes() ?? top.maxBytes)"
+                [attr.aria-invalid]="bytesRefused() ? 'true' : null"
+                aria-describedby="preview-max-gib-error"
                 (change)="setBytes($any($event.target).value)"
               />
+              @if (bytesRefused()) {
+                <p id="preview-max-gib-error" class="field-error" i18n="@@upstream.preview.max-bytes.refused">Type a size of more than 0 and at most {{ gib(top.maxBytes) }}&nbsp;GiB.</p>
+              }
               <quader-agent-mark [on]="marks.has('maxBytes')" />
             </div>
             <!-- The box and its mark in a row of their own: the mark's bar stands at the box, not at the whole fieldset. -->
@@ -312,16 +361,25 @@ function count(n: number): string {
               }
               <quader-agent-mark [on]="marks.has('includePrereleases')" />
             </div>
+            @if (narrower()) {
+              <p class="hint left-out" data-testid="sync-edit-narrower" i18n="@@upstream.preview.edit-narrower">Narrower bounds remove nothing: what is stored stays.</p>
+            }
           </fieldset>
         }
         @if (startFailure(); as f) {
-          <quader-error-notice [error]="f" />
+          @if (!overtaken()) {
+            <quader-error-notice [error]="f" />
+          }
         }
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@upstream.dialog.cancel">Cancel</button>
-        <button class="btn btn-confirm" type="submit" [disabled]="!preview() || !!failure() || starting() || syncRefused()">
-          @if (syncing()) {
+        <button class="btn btn-confirm" type="submit" [quaderBusy]="starting()" [disabled]="!ready()">
+          @if (edit && runsNow) {
+            <ng-container i18n="@@upstream.preview.save-run">Save and run</ng-container>
+          } @else if (edit) {
+            <ng-container i18n="@@upstream.preview.save">Save changes</ng-container>
+          } @else if (syncing()) {
             <ng-container i18n="@@upstream.preview.start-sync">Keep in sync</ng-container>
           } @else {
             <ng-container i18n="@@upstream.preview.start">Start download</ng-container>
@@ -413,24 +471,34 @@ export class DownloadPreviewDialog {
   protected readonly data = inject<DownloadPreviewData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<DownloadPreviewResult, DownloadPreviewDialog>>(DialogRef);
 
+  /** The sync whose bounds are changed; null where a download is started or a sync set up. */
+  protected readonly edit = this.data.edit ?? null;
+  /** The sync had a run in progress when the dialog opened: the new bounds wait for its end. */
+  protected readonly running = !!this.edit && syncRunning(this.edit.sync);
+  /** Whether what the dialog does starts a run at once. */
+  protected readonly runsNow = !this.edit || (this.edit.sync.state === 'active' && !this.running);
+
   /** Once, or kept in sync (R-CUR-027); the preview answers both, the screen shows the chosen one's counts. */
-  protected readonly mode = signal<DownloadMode>('once');
+  protected readonly mode = signal<DownloadMode>(this.edit ? 'sync' : 'once');
   protected readonly syncing = computed(() => this.mode() === 'sync');
   /** A sync that would store nothing, or one the subject has already: not set up (R-CUR-027). */
   protected readonly syncRefused = computed(() => {
     const s = this.preview()?.sync;
-    return this.syncing() && !!s && (!!s.existing || !s.delivered);
+    return !this.edit && this.syncing() && !!s && (!!s.existing || !s.delivered);
   });
   protected readonly intervalSentence = syncIntervalSentence;
 
-  /** The bounds the person lowered; null keeps the installation's. */
-  protected readonly maxVersions = signal<number | null>(null);
-  protected readonly maxBytes = signal<number | null>(null);
-  protected readonly prereleases = signal<boolean | null>(null);
+  /** The bounds the person lowered, or the edited sync's; null keeps the installation's. */
+  protected readonly maxVersions = signal<number | null>(this.edit?.sync.bounds.maxVersions ?? null);
+  protected readonly maxBytes = signal<number | null>(this.edit?.sync.bounds.maxBytes ?? null);
+  protected readonly prereleases = signal<boolean | null>(this.edit?.sync.bounds.includePrereleases ?? null);
+  /** The field holds no number a bound may be: it stays as typed, says so and is not previewed. */
+  private readonly versionsMistyped = signal(false);
+  private readonly bytesMistyped = signal(false);
   /** The range of a package's versions as typed; '' is no bound on that side (Q-CUR-190). */
-  protected readonly fromVersion = signal('');
-  protected readonly toVersion = signal('');
-  protected readonly toInclusive = signal(true);
+  protected readonly fromVersion = signal(this.edit?.sync.bounds.fromVersion ?? '');
+  protected readonly toVersion = signal(this.edit?.sync.bounds.toVersion ?? '');
+  protected readonly toInclusive = signal(this.edit?.sync.bounds.toInclusive ?? true);
   protected readonly starting = signal(false);
   protected readonly startFailure = signal<ApiError | null>(null);
 
@@ -442,22 +510,22 @@ export class DownloadPreviewDialog {
    * a bound is lowered only, as by hand (R-AGENT-011).
    */
   protected readonly marks = agentFill(
-    ['startRemoteDownload', 'createRemoteDownloadSync'],
+    this.data.edit ? ['updateRemoteDownloadSync'] : ['startRemoteDownload', 'createRemoteDownloadSync'],
     {
       fromVersion: unless(this.onlyPackage, text(this.fromVersion, { max: 256 })),
       toVersion: unless(this.onlyPackage, text(this.toVersion, { max: 256 })),
       toInclusive: unless(this.onlyPackage, { read: () => this.toInclusive(), write: (v) => (typeof v === 'boolean' ? (this.toInclusive.set(v), null) : 'true or false') }),
-      maxVersions: this.bound('maxVersions', this.maxVersions, 'versions'),
-      maxBytes: this.bound('maxBytes', this.maxBytes, 'bytes'),
+      maxVersions: this.bound('maxVersions', this.maxVersions, this.versionsMistyped, 'versions'),
+      maxBytes: this.bound('maxBytes', this.maxBytes, this.bytesMistyped, 'bytes'),
       includePrereleases: {
         read: () => this.prereleases() ?? this.ceilingBounds()?.includePrereleases ?? null,
         write: (v) => (typeof v === 'boolean' ? (this.prereleases.set(v), null) : 'true or false'),
       },
     },
     {
-      values: () => this.request(),
-      chosen: (form) => this.mode.set(form === 'createRemoteDownloadSync' ? 'sync' : 'once'),
-      missing: (m) => `The dialog downloads what it was opened for, ${this.data.title}; it has no field for ${m}.`,
+      values: () => (this.edit ? this.update() : this.request()),
+      chosen: (form) => this.mode.set(form === 'startRemoteDownload' ? 'once' : 'sync'),
+      missing: (m) => `The dialog is open for one subject, ${this.data.title}; it has no field for ${m}.`,
     },
   );
 
@@ -472,16 +540,27 @@ export class DownloadPreviewDialog {
       r['toVersion'] = this.toVersion();
       if (!this.toInclusive()) r['toInclusive'] = false;
     }
+    if (this.edit) r['sync'] = this.edit.sync.id;
     return r as RemoteDownloadRequest;
   });
 
+  /** The bounds the edit saves, each named: the range's as typed, null for none. */
+  private readonly update = computed<RemoteDownloadSyncUpdate>(() => ({
+    maxVersions: this.maxVersions() ?? this.ceilingBounds()?.maxVersions ?? 1,
+    maxBytes: this.maxBytes() ?? this.ceilingBounds()?.maxBytes ?? 1,
+    includePrereleases: this.prereleases() ?? false,
+    fromVersion: this.fromVersion() || null,
+    toVersion: this.toVersion() || null,
+    toInclusive: !this.toVersion() || this.toInclusive(),
+  }));
+
   protected readonly read = resource({
-    params: () => this.request(),
+    params: () => (this.boundRefused() ? undefined : this.request()),
     loader: ({ params }) => this.api.preview(this.data.repository, params),
   });
   /** The last answer stays while a changed bound is previewed again; the first one's bounds are the installation's, the ceiling. */
   private last: RemoteDownloadPreview | undefined;
-  private ceiling: RemoteDownloadPreview['bounds'] | undefined;
+  private ceiling: RemoteDownloadPreview['bounds'] | undefined = this.edit ? { ...this.edit.sync.bounds, ...this.edit.limits } : undefined;
   protected readonly preview = computed(() => {
     const v = valueOf(this.read);
     if (v) {
@@ -491,9 +570,46 @@ export class DownloadPreviewDialog {
     return v ?? this.last;
   });
   /** The installation's bounds, once a preview answered: the fields stay while a refused bound is corrected. */
-  protected readonly ceilingBounds = computed(() => (this.preview() ? (this.ceiling ?? null) : null));
+  protected readonly ceilingBounds = computed(() => (this.preview() || this.edit ? (this.ceiling ?? null) : null));
+  /** A bound that is no number, or more than the installation allows: a sync set up before its limit was lowered opens so. */
+  protected readonly versionsRefused = computed(() => this.versionsMistyped() || (this.maxVersions() ?? 1) > (this.edit?.limits.maxVersions ?? Infinity));
+  protected readonly bytesRefused = computed(() => this.bytesMistyped() || (this.maxBytes() ?? 1) > (this.edit?.limits.maxBytes ?? Infinity));
+  protected readonly boundRefused = computed(() => this.versionsRefused() || this.bytesRefused());
   /** The preview's failure, kept while it reads again (R-UI-216). */
   protected readonly failure = failureOf(this.read);
+  /** The sync was changed or removed by somebody else since the dialog opened (R-API-012): said, and nothing is saved. */
+  protected readonly overtaken = computed(() => {
+    if (!this.edit) return null;
+    const e = this.startFailure() ?? this.failure();
+    if (e?.status === 412) {
+      return $localize`:@@upstream.preview.edit-stale:Somebody else changed this sync meanwhile. Close the dialog and open it again to see its bounds.`;
+    }
+    return e?.status === 404 && e.code === 'not_found' ? $localize`:@@upstream.preview.edit-gone:This sync was removed meanwhile. Close the dialog; there is nothing left to change.` : null;
+  });
+  /** The edited sync's bounds are other ones than it has. */
+  private readonly altered = computed(() => {
+    const was = this.edit?.sync.bounds;
+    const now = this.update();
+    return !was || (Object.keys(now) as (keyof typeof now)[]).some((k) => now[k] !== was[k]);
+  });
+  /** The new bounds take less than the sync's own somewhere: what it stored stays (Q-CUR-303). */
+  protected readonly narrower = computed(() => {
+    const was = this.edit?.sync.bounds;
+    const now = this.update();
+    if (!was) return false;
+    return (
+      now.maxVersions < was.maxVersions ||
+      now.maxBytes < was.maxBytes ||
+      (was.includePrereleases && !now.includePrereleases) ||
+      (!!now.fromVersion && now.fromVersion !== was.fromVersion) ||
+      (!!now.toVersion && (now.toVersion !== was.toVersion || (!now.toInclusive && was.toInclusive)))
+    );
+  });
+  /** The button acts: a preview that answered, every field a bound, and for an edit something to save and a sync to save it to. */
+  protected readonly ready = computed(
+    () =>
+      !!this.preview() && !this.failure() && !this.boundRefused() && !this.starting() && !this.syncRefused() && (!this.edit || (this.altered() && !this.overtaken())),
+  );
   protected readonly fromError = computed(() => rangeErrorText(this.failure(), '/fromVersion'));
   protected readonly toError = computed(() => rangeErrorText(this.failure(), '/toVersion'));
 
@@ -510,7 +626,7 @@ export class DownloadPreviewDialog {
   protected readonly number = count;
 
   /** A bound the fill lowers: a whole number up to the installation's, which the preview answers first. */
-  private bound(member: 'maxVersions' | 'maxBytes', signal: WritableSignal<number | null>, what: string): FillField {
+  private bound(member: 'maxVersions' | 'maxBytes', signal: WritableSignal<number | null>, mistyped: WritableSignal<boolean>, what: string): FillField {
     return {
       read: () => signal() ?? this.ceilingBounds()?.[member] ?? null,
       write: (v) => {
@@ -518,7 +634,8 @@ export class DownloadPreviewDialog {
         if (top === undefined) return 'The preview has not answered yet: the bounds take a value once it shows them.';
         if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) return `a whole number of ${what} of at least 1`;
         if (v > top) return `The installation allows at most ${top} ${what}: a bound is only lowered.`;
-        signal.set(v < top ? v : null);
+        mistyped.set(false);
+        signal.set(v < top || this.edit ? v : null);
         return null;
       },
     };
@@ -539,25 +656,32 @@ export class DownloadPreviewDialog {
     this.toVersion.set(value.trim());
   }
 
-  /** A bound is lowered only: a value above the installation's, or not a number, keeps it. */
+  /** A bound is the installation's or a lower one: another value, or no number, is said at its field. */
   protected setVersions(value: string): void {
-    const top = this.ceiling?.maxVersions ?? Number.MAX_SAFE_INTEGER;
-    const n = Math.floor(Number(value));
-    this.maxVersions.set(Number.isFinite(n) && n >= 1 && n < top ? n : null);
+    this.setBound(this.maxVersions, this.versionsMistyped, Number(value), this.ceiling?.maxVersions);
   }
 
   protected setBytes(value: string): void {
-    const top = this.ceiling?.maxBytes ?? Number.MAX_SAFE_INTEGER;
-    const n = Math.round(Number(value) * GIB);
-    this.maxBytes.set(Number.isFinite(n) && n >= 1 && n < top ? n : null);
+    this.setBound(this.maxBytes, this.bytesMistyped, Math.round(Number(value) * GIB), this.ceiling?.maxBytes);
+  }
+
+  private setBound(bound: WritableSignal<number | null>, mistyped: WritableSignal<boolean>, n: number, top = Number.MAX_SAFE_INTEGER): void {
+    const fits = Number.isInteger(n) && n >= 1 && n <= top;
+    mistyped.set(!fits);
+    if (fits) bound.set(n < top || this.edit ? n : null);
   }
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    if (!this.preview() || this.failure() || this.starting() || this.syncRefused()) return;
+    if (!this.ready()) return;
     this.starting.set(true);
     this.startFailure.set(null);
     try {
+      if (this.edit) {
+        const edited = await this.api.updateSync(this.data.repository, this.edit.sync.id, this.update(), this.edit.sync.revision);
+        this.ref.close({ bulk: edited.bulk?.id ?? '', sync: true, edited });
+        return;
+      }
       if (this.syncing()) {
         const run = await this.api.createSync(this.data.repository, this.request(), newIdempotencyKey());
         this.ref.close({ bulk: run.bulk.id, sync: true });

@@ -373,7 +373,7 @@ SELECT to_jsonb(s.*)::text AS doc
  WHERE s.id = sqlc.arg(id)::text::uuid AND s.repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: RemoteDownloadSyncLock :many
--- One sync for a run, a pause or a removal, locked so that the dispatch and a person do not start two runs at once.
+-- One sync for a run, an edit or a removal, locked so that the dispatch and a person do not start two runs at once.
 SELECT to_jsonb(s.*)::text AS doc
   FROM remote_download_syncs s
  WHERE s.id = sqlc.arg(id)::text::uuid AND s.repo_id = sqlc.arg(repo_id)::bigint
@@ -408,10 +408,21 @@ UPDATE remote_download_syncs
    SET next_run_at = LEAST(next_run_at, COALESCE(last_run_at, now()) + make_interval(secs => sqlc.arg(interval_seconds)::double precision))
  WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
--- name: RemoteDownloadSyncSetPaused :many
--- A sync is paused or resumed (Q-CUR-248).
+-- name: RemoteDownloadSyncUpdate :many
+-- A sync's bounds are replaced (Q-CUR-303), under the lock of RemoteDownloadSyncLock: its revision grows and its next run comes at the
+-- latest now, so that a sync whose run could not start with the edit runs at the next dispatch that finds it free and not paused.
 UPDATE remote_download_syncs
-   SET paused = sqlc.arg(paused)::bool
+   SET max_versions = sqlc.arg(max_versions)::int, max_bytes = sqlc.arg(max_bytes)::bigint,
+       include_prereleases = sqlc.arg(include_prereleases)::bool, from_version = NULLIF(sqlc.arg(from_version)::text, ''),
+       to_version = NULLIF(sqlc.arg(to_version)::text, ''), to_inclusive = sqlc.arg(to_inclusive)::bool, revision = revision + 1,
+       next_run_at = LEAST(next_run_at, to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))
+ WHERE id = sqlc.arg(id)::text::uuid AND repo_id = sqlc.arg(repo_id)::bigint
+RETURNING to_jsonb(remote_download_syncs.*)::text AS doc;
+
+-- name: RemoteDownloadSyncSetPaused :many
+-- A sync is paused or resumed (Q-CUR-248); its revision grows when that changes it (R-API-012).
+UPDATE remote_download_syncs
+   SET revision = revision + CASE WHEN paused IS DISTINCT FROM sqlc.arg(paused)::bool THEN 1 ELSE 0 END, paused = sqlc.arg(paused)::bool
  WHERE id = sqlc.arg(id)::text::uuid AND repo_id = sqlc.arg(repo_id)::bigint
 RETURNING to_jsonb(remote_download_syncs.*)::text AS doc;
 

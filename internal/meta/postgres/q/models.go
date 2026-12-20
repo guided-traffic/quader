@@ -2377,6 +2377,7 @@ type RemoteDownloadSync struct {
 	LastOutcome        pgtype.Text
 	CreatedBy          pgtype.UUID
 	CreatedAt          pgtype.Timestamptz
+	Revision           int64
 }
 
 type RemoteExamination struct {

@@ -105,7 +105,9 @@ type SyncTx interface {
 	LockDueSync(ctx context.Context, id string, now time.Time) (Sync, bool, error)
 	// SyncRan writes what a look at a sync did: now, the next run's time and the outcome.
 	SyncRan(ctx context.Context, id string, now, next time.Time, outcome SyncOutcome) error
-	// SetSyncPaused pauses or resumes a sync; found is false for none.
+	// UpdateSync replaces the bounds of a locked sync with s's, raises its revision and lets its next run come at the latest now.
+	UpdateSync(ctx context.Context, s Sync, now time.Time) (Sync, bool, error)
+	// SetSyncPaused pauses or resumes a sync, raising its revision when that changes it; found is false for none.
 	SetSyncPaused(ctx context.Context, repoID int64, id string, paused bool) (Sync, bool, error)
 	// DeleteSync removes a sync; its runs stay as bulks.
 	DeleteSync(ctx context.Context, repoID int64, id string) error
