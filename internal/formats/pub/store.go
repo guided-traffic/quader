@@ -15,6 +15,7 @@ import (
 // reads in a transaction of its own.
 type Store interface {
 	remoteStore
+	viewStore
 	// Package reads the package of a fold (names.Fold); found is false for a name the repository never took.
 	Package(ctx context.Context, tx formats.Tx, repoID int64, fold string) (p rows.Package, found bool, err error)
 	// LockPackage takes the row of the fold in tx, inserting it with the spelling name when the repository never held the fold, and

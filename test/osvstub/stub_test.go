@@ -132,7 +132,7 @@ func md5b64(b []byte) string {
 func TestR_VULN_029_LayoutAndHeaders(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 
-	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "AlmaLinux\nAlpine\ncrates.io\nDebian\nGo\nMaven\nnpm\nNuGet\nPackagist\nPyPI\nRocky Linux\nRubyGems\n" {
+	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "AlmaLinux\nAlpine\ncrates.io\nDebian\nGo\nMaven\nnpm\nNuGet\nPackagist\nPub\nPyPI\nRocky Linux\nRubyGems\n" {
 		t.Fatalf("ecosystems.txt: %d %q", r.status, r.body)
 	}
 
@@ -900,6 +900,8 @@ func TestR_VULN_029_FixtureContent(t *testing.T) { // R-VULN-006 id rules, R-VUL
 		{"Packagist", IDComposer},
 		{"Packagist", IDDrupal},
 		{"RubyGems", IDGem},
+		{"Pub", IDPub},
+		{"Pub", IDPubListed},
 	} {
 		if !seen[need.eco+need.id] {
 			t.Errorf("fixture lacks %s %s", need.eco, need.id)

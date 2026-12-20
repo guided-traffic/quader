@@ -1,0 +1,231 @@
+package pub
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/vuln/advisory"
+)
+
+// fakeData is the scanning's data as the listing and the advisories' route read it: whether the installation answers from its own data,
+// whether the Pub data is complete, the records by name as ForNames returns them and the names a claim makes internal.
+type fakeData struct {
+	formats.VulnerabilityData
+	byDefault, complete bool
+	records             map[string][]advisory.Advisory
+	internal            map[string]bool
+	counted             []string
+}
+
+func (d *fakeData) Enabled() bool        { return d.byDefault }
+func (d *fakeData) LocalByDefault() bool { return d.byDefault }
+
+func (d *fakeData) State(eco string) advisory.DataState {
+	return advisory.DataState{Complete: d.complete && eco == advisoryEcosystem}
+}
+
+func (d *fakeData) CountAudit(_ formats.ID, mode, outcome string) {
+	d.counted = append(d.counted, mode+"/"+outcome)
+}
+
+func (d *fakeData) InternalNames(_ context.Context, _ formats.ID, _ qname.Repo, names []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, n := range names {
+		out[n] = d.internal[n]
+	}
+	return out, nil
+}
+
+func (d *fakeData) ForNames(_ context.Context, eco string, names []string) (map[string][]advisory.Advisory, error) {
+	out := map[string][]advisory.Advisory{}
+	for _, n := range names {
+		if eco == advisoryEcosystem && d.records[n] != nil {
+			out[n] = d.records[n]
+		}
+	}
+	return out, nil
+}
+
+// at is a time of the records.
+func at(day int) time.Time { return time.Date(2026, 11, day, 8, 0, 0, 0, time.UTC) }
+
+// record is a GHSA record of a name with one affected entry.
+func record(id, name string, modified time.Time, e advisory.Affected) advisory.Advisory {
+	e.Name = name
+	return advisory.Advisory{
+		Ecosystem: advisoryEcosystem, ID: id, CanonicalID: id, Modified: modified, Published: at(1), Summary: id + " of " + name,
+		Details: "Details of " + id + ".", Affected: []advisory.Affected{e},
+	}
+}
+
+// before is an ECOSYSTEM range from "0" to the fixed version.
+func before(fixed string) []advisory.Range {
+	return []advisory.Range{{Type: advisory.RangeEcosystem, Events: []advisory.Event{
+		{Kind: advisory.EventIntroduced, Version: "0"}, {Kind: advisory.EventFixed, Version: fixed},
+	}}}
+}
+
+// kitAdvisories is the scanning's data of the kit's host: one record of acme_core before 2.0.0, so that the listing of every content case
+// names advisoriesUpdated and the advisories' route answers 200.
+func kitAdvisories() *fakeData {
+	return &fakeData{byDefault: true, complete: true, records: map[string][]advisory.Advisory{
+		"acme_core": {record("GHSA-kit0-kit0-0001", "acme_core", at(10), advisory.Affected{Ranges: before("2.0.0")})},
+	}}
+}
+
+// advisoriesHost is a host over the twin and the data, with the versions of acme_core published.
+func advisoriesHost(t *testing.T, d *fakeData, versions ...string) *formattest.Host {
+	t.Helper()
+	o := hostOptions()
+	o.Vulnerabilities = d
+	h := formattest.NewHost(New(), o)
+	for _, v := range versions {
+		if err := published(pubtest.Spec{Name: "acme_core", Version: v})(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return h
+}
+
+// answer is the advisories' answer as dart pub reads it.
+type answer struct {
+	Advisories []struct {
+		ID       string   `json:"id"`
+		Summary  string   `json:"summary"`
+		Details  string   `json:"details"`
+		Aliases  []string `json:"aliases"`
+		Modified string   `json:"modified"`
+		Affected []struct {
+			Package struct {
+				Ecosystem string `json:"ecosystem"`
+				Name      string `json:"name"`
+			} `json:"package"`
+			Ranges   []json.RawMessage `json:"ranges"`
+			Versions []string          `json:"versions"`
+		} `json:"affected"`
+		DatabaseSpecific struct {
+			PubDisplayURL string `json:"pub_display_url"`
+		} `json:"database_specific"`
+	} `json:"advisories"`
+	AdvisoriesUpdated string `json:"advisoriesUpdated"`
+}
+
+// listingUpdated is the advisoriesUpdated of acme_core's listing, "" for none.
+func listingUpdated(t *testing.T, h *formattest.Host) string {
+	t.Helper()
+	r, err := send(h, http.MethodGet, "api/packages/acme_core", nil)
+	if err != nil || r.Code != http.StatusOK {
+		t.Fatalf("listing: %v %d %s", err, r.Code, r.Body)
+	}
+	var l struct {
+		AdvisoriesUpdated string `json:"advisoriesUpdated"`
+	}
+	if err := json.Unmarshal(r.Body.Bytes(), &l); err != nil {
+		t.Fatal(err)
+	}
+	return l.AdvisoriesUpdated
+}
+
+// advisoriesOfCore is the advisories' answer of acme_core and its status.
+func advisoriesOfCore(t *testing.T, h *formattest.Host) (answer, int) {
+	t.Helper()
+	r, err := send(h, http.MethodGet, "api/packages/acme_core/advisories", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a answer
+	if r.Code == http.StatusOK {
+		if err := json.Unmarshal(r.Body.Bytes(), &a); err != nil {
+			t.Fatalf("%v: %s", err, r.Body)
+		}
+	}
+	return a, r.Code
+}
+
+// TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords is R-PUB-020's unit criterion: a record of ranges alone reaches the client
+// through the served versions its range affects, a record of versions alone keeps its list, both joined in pub's order; a withdrawn
+// record is left out of the answer and of the time; an alias group is one advisory; the display URL is GitHub's for a GitHub record and
+// OSV's otherwise; the listing's advisoriesUpdated is the answer's. Five archives of about 400 bytes, milliseconds.
+func TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords(t *testing.T) {
+	ranges := record("GHSA-pub0-pub0-0001", "acme_core", at(10), advisory.Affected{Ranges: before("1.0.1")})
+	listed := record("OSV-2026-77", "acme_core", at(12), advisory.Affected{Versions: []string{"0.9.0", "1.0.0"}})
+	aliased := record("GHSA-pub0-pub0-0003", "acme_core", at(11), advisory.Affected{Versions: []string{"2.0.0"}})
+	cve := record("CVE-2026-5555", "acme_core", at(14), advisory.Affected{Versions: []string{"2.0.0"}})
+	cve.CanonicalID, cve.Aliases = aliased.ID, []string{aliased.ID}
+	withdrawn := record("GHSA-pub0-pub0-0009", "acme_core", at(20), advisory.Affected{Ranges: before("9.0.0")})
+	withdrawn.Withdrawn = at(21)
+	d := &fakeData{byDefault: true, complete: true, records: map[string][]advisory.Advisory{
+		"acme_core": {ranges, listed, aliased, cve, withdrawn},
+	}}
+	h := advisoriesHost(t, d, "1.0.0", "1.0.0-dev.1", "1.0.0+1", "1.0.1", "2.0.0")
+	a, code := advisoriesOfCore(t, h)
+	if code != http.StatusOK {
+		t.Fatalf("advisories: %d", code)
+	}
+	want := timeText(at(14))
+	if a.AdvisoriesUpdated != want || listingUpdated(t, h) != want {
+		t.Errorf("advisoriesUpdated %q, the listing's %q; want %s, the newest modified of the records served", a.AdvisoriesUpdated, listingUpdated(t, h), want)
+	}
+	byID := map[string]int{}
+	for i, x := range a.Advisories {
+		byID[x.ID] = i
+	}
+	if len(a.Advisories) != 3 || a.Advisories[0].ID != aliased.ID {
+		t.Fatalf("advisories %+v; want three, the alias group (modified last) first, the withdrawn record left out", a.Advisories)
+	}
+	r := a.Advisories[byID[ranges.ID]]
+	if v := r.Affected[0].Versions; !slices.Equal(v, []string{"1.0.0-dev.1", "1.0.0", "1.0.0+1"}) || len(r.Affected[0].Ranges) != 1 {
+		t.Errorf("a record of ranges alone names %v with %d ranges; want the served versions before 1.0.1 in pub's order", v, len(r.Affected[0].Ranges))
+	}
+	if r.Affected[0].Package.Ecosystem != "Pub" || r.Affected[0].Package.Name != "acme_core" || r.Summary == "" || r.Details == "" {
+		t.Errorf("the record's members %+v", r)
+	}
+	if r.DatabaseSpecific.PubDisplayURL != "https://github.com/advisories/"+ranges.ID {
+		t.Errorf("a GitHub record's page is %q", r.DatabaseSpecific.PubDisplayURL)
+	}
+	l := a.Advisories[byID[listed.ID]]
+	if v := l.Affected[0].Versions; !slices.Equal(v, []string{"0.9.0", "1.0.0"}) || len(l.Affected[0].Ranges) != 0 {
+		t.Errorf("a record of versions alone names %v; want its own list", v)
+	}
+	if l.DatabaseSpecific.PubDisplayURL != "https://osv.dev/vulnerability/"+listed.ID {
+		t.Errorf("another record's page is %q", l.DatabaseSpecific.PubDisplayURL)
+	}
+	g := a.Advisories[byID[aliased.ID]]
+	if !slices.Equal(g.Aliases, []string{cve.ID}) || len(g.Affected) != 2 || g.Modified != timeText(at(14)) {
+		t.Errorf("the alias group %+v; want one advisory under the canonical id, the CVE as its alias, the newer modified", g)
+	}
+}
+
+// TestR_PUB_020_NoAdvisoriesWithoutTheDataOrForAnInternalName: the listing names no advisoriesUpdated and the route answers 404 while the
+// installation does not answer from its own data, while the Pub data is not complete, and for a name a claim makes internal; each answer
+// is counted. One archive of about 400 bytes per case, milliseconds.
+func TestR_PUB_020_NoAdvisoriesWithoutTheDataOrForAnInternalName(t *testing.T) {
+	recs := map[string][]advisory.Advisory{"acme_core": {record("GHSA-pub0-pub0-0001", "acme_core", at(10), advisory.Affected{Ranges: before("2.0.0")})}}
+	for name, d := range map[string]*fakeData{
+		"the data off":           {complete: true, records: recs},
+		"the data not complete":  {byDefault: true, records: recs},
+		"a claimed name":         {byDefault: true, complete: true, records: recs, internal: map[string]bool{"acme_core": true}},
+		"a name without records": {byDefault: true, complete: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := advisoriesHost(t, d, "1.0.0")
+			if u := listingUpdated(t, h); u != "" {
+				t.Errorf("the listing names advisoriesUpdated %q", u)
+			}
+			if _, code := advisoriesOfCore(t, h); code != http.StatusNotFound {
+				t.Errorf("the advisories answer %d, want 404", code)
+			}
+			if len(d.counted) != 1 || (d.counted[0] != "local/refused" && d.counted[0] != "disabled/refused") {
+				t.Errorf("counted %v", d.counted)
+			}
+		})
+	}
+}

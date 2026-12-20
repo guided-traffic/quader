@@ -78,9 +78,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // A version with a letter is a pre-release (formats/rubygems.md R-GEMS-003); one release line, the first three numbers of the release
   // (formats/rubygems.md R-GEMS-025).
   rubygems: { versioned: true, lines: true, prereleases: true },
-  // A version with a pre-release part is a pre-release (formats/pub.md R-PUB-003); the release line comes with the format's version lines
-  // (formats/pub.md R-PUB-021, package PUB-8).
-  pub: { versioned: true, lines: false, prereleases: true },
+  // A version with a pre-release part is a pre-release (formats/pub.md R-PUB-003); one release line per package, the three numbers of the
+  // version, a pre-release in its release's line (formats/pub.md R-PUB-021).
+  pub: { versioned: true, lines: true, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

@@ -20314,10 +20314,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-47 questions on [spec/formats/pub.md](spec/formats/pub.md).
+49 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 47 questions</summary>
+<summary>Q-PUB: 49 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20367,6 +20367,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-44](spec/formats/pub.md#q-pub-44--an-archive-quader-does-not-read-gets-the-minimal-row-of-its-listing-marked-pubunread) | An archive Quader does not read gets the minimal row of its listing, marked `pub.unread` | Decided by the development agent on 2026-12-20 | (a) The row of the stored listing's entry, the item property `pub.unread` with the reader's code; no migration | — |
 | [Q-PUB-45](spec/formats/pub.md#q-pub-45--the-stage-format-reads-the-listing-of-meta-as-far-as-the-probes-64-kib-reach) | The stage Format reads the listing of `meta` as far as the probe's 64 KiB reach | Decided by the development agent on 2026-12-20 | (a) Read the cut listing from its start: `name`, `latest` and each version read whole; `versions` named only for a whole answer | — |
 | [Q-PUB-46](spec/formats/pub.md#q-pub-46--a-mirror-pass-plans-every-version-of-a-name-within-the-engines-bounds) | A mirror pass plans every version of a name, within the engine's bounds | Decided by the development agent on 2026-12-20 | (a) Every version the listing names, newest first, each with its prerelease flag; a retracted one too | — |
+| [Q-PUB-47](spec/formats/pub.md#q-pub-47--a-full-storage-quota-is-a-403-with-its-sentence-in-the-challenge) | A full storage quota is a `403` with its sentence in the challenge | Decided by the development agent on 2026-12-20 | (a) `403` with the sentence in the challenge and the body, as the malware gate's refusal | — |
+| [Q-PUB-48](spec/formats/pub.md#q-pub-48--the-readme-of-a-version-is-wiki-content) | The README of a version is wiki content | Decided by the development agent on 2026-12-20 | (a) The README is wiki content; the description, the topics, the CHANGELOG and the license are facts of the version | — |
 | [Q-PUB-50](spec/formats/pub.md#q-pub-50--an-archives-files-are-bounded-by-pubdevs-256-mib) | An archive's files are bounded by pub.dev's 256 MiB | Decided by the development agent on 2026-12-19 in building package PUB-4-FIX | (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers | — |
 
 </details>

@@ -29,8 +29,8 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	for _, s := range got.Sources {
 		by[string(s.Source)+"/"+s.Ecosystem] = s
 	}
-	if len(by) != 16 {
-		t.Fatalf("sources = %d, want npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, Alpine, Packagist, RubyGems, Hex, kev, eol, epss: %+v", len(by), got.Sources)
+	if len(by) != 17 {
+		t.Fatalf("sources = %d, want npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, Alpine, Packagist, RubyGems, Pub, Hex, kev, eol, epss: %+v", len(by), got.Sources)
 	}
 	if s := by["epss/"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeOff {
 		t.Errorf("epss (R-VULN-030) = %+v", s)

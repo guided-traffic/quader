@@ -16,7 +16,9 @@
 // restore (delete.go), the copy (copy.go), the signatures (signatures.go), every list's filter (filter.go) and the data port (store.go)
 // that internal/formatdata/pub implements. A remote's adapter
 // is remote.go, its listing rewrite.go, its handlers held.go, the record of its fills fill.go and its upstream catalogue catalogue.go
-// (R-PUB-014 to R-PUB-016).
+// (R-PUB-014 to R-PUB-016). The advisories are advisories.go with the scanning's adapter vulnerability.go (R-PUB-020, R-PUB-021); the
+// package screens view.go, the dependencies' ranges dependencies.go, the cleanup's lines cleanup.go and the endpoint's exposure exposure.go
+// (R-PUB-021, R-PUB-022).
 package pub
 
 import (
@@ -77,6 +79,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// A local package keeps remotes away from its name: a publish passes the ownership check with the name as the package
 			// (R-PUB-018).
 			OwnershipDefault: catalog.OwnershipEnforce,
+			// The README kept of a version's archive is wiki content (R-PUB-026, R-AUTHZ-034); the listing carries the pubspec alone.
+			Wiki: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           pubNames{},

@@ -60,6 +60,11 @@ const (
 
 	// The RubyGems test gem, as an advisory names it: the gem's name as written (formats/rubygems.md R-GEMS-025).
 	GemVuln = "quader-test-gemvuln" // 1.0.0 affected, 1.0.1 fixed
+
+	// The pub test packages, as an advisory names them: the name as written (formats/pub.md R-PUB-021). PubVuln's record names ranges
+	// alone, PubListed's versions alone, so that the answer of the advisories joins the served versions with each (R-PUB-020).
+	PubVuln   = "quader_test_pubvuln"   // before 1.0.1 affected (a range), 1.0.1 fixed
+	PubListed = "quader_test_publisted" // 1.0.0 affected (versions[] only)
 	// Record identifiers.
 	IDVuln        = "GHSA-aaaa-aaaa-0001"
 	IDMal         = "MAL-2026-1234"
@@ -92,6 +97,8 @@ const (
 	IDComposer    = "GHSA-aaaa-aaaa-0601"
 	IDDrupal      = "DRUPAL-CONTRIB-2026-9001"
 	IDGem         = "GHSA-aaaa-aaaa-0701"
+	IDPub         = "GHSA-aaaa-aaaa-0801"
+	IDPubListed   = "GHSA-aaaa-aaaa-0802"
 
 	// Toggles: groups of records that are off at start.
 	ToggleLate        = "late"         // IDLate (npm), IDNuGetLate (NuGet): an advisory that appears after a first sync
@@ -177,6 +184,8 @@ func alpinePkg(name string) Package { return Package{Ecosystem: "Alpine:v3.25", 
 
 func gemPkg(name string) Package { return Package{Ecosystem: "RubyGems", Name: name} }
 
+func pubPkg(name string) Package { return Package{Ecosystem: "Pub", Name: name} }
+
 // debianPkg is a source package in Debian 12, as Debian's records name it.
 func debianPkg(name string) Package { return Package{Ecosystem: "Debian:12", Name: name} }
 
@@ -199,7 +208,7 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package, one Drupal module and one gem. Every call builds the
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package, one Drupal module, one gem and two pub packages. Every call builds the
 // same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -262,6 +271,11 @@ func DefaultFixture() *Fixture {
 	gem := ghsa(IDGem, "quader-test-gemvuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: gemPkg(GemVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0.1"))})
 
+	pubVuln := ghsa(IDPub, "quader_test_pubvuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
+		Affected{Package: pubPkg(PubVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0.1"))})
+	pubListed := ghsa(IDPubListed, "quader_test_publisted 1.0.0", []Severity{{Type: "CVSS_V3", Score: cvssMedium}},
+		Affected{Package: pubPkg(PubListed), Versions: []string{"1.0.0"}})
+
 	late := ghsa(IDLate, "quader-test-late 2.0.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: npmPkg(NPMLate), Ranges: semver(Introduced("2.0.0"), Fixed("2.0.1"))})
 	nugetLate := ghsa(IDNuGetLate, "Contoso.Util 2.1.0", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -297,6 +311,7 @@ func DefaultFixture() *Fixture {
 			"Alpine":      {rec(alpine)},
 			"Packagist":   {rec(composer), rec(drupal)},
 			"RubyGems":    {rec(gem)},
+			"Pub":         {rec(pubVuln), rec(pubListed)},
 		},
 		Toggles: map[string]map[string][]Record{
 			ToggleLate:        {"npm": {rec(late)}, "NuGet": {rec(nugetLate)}},

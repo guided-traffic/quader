@@ -65,25 +65,35 @@ func (f *Format) handleRemoteVersion(ctx context.Context, rq *formats.Request, w
 	return writeDoc(w, rq, entry, rq.Host.ReadableAnonymously(ctx, rq))
 }
 
-// remoteListing renders a remote's listing of a package for the caller of rq (R-PUB-015): the package's read and its delivery decided,
-// the upstream's listing through the engine, the held versions from the rows, every version passed through readable.
+// remoteListing renders a remote's listing of a package for the caller of rq (R-PUB-015) with the time of Quader's own advisories
+// (R-PUB-020).
 func remoteListing(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) ([]byte, error) {
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: listingPath(name), Actions: []formats.Action{formats.ActionRead}}); err != nil {
+	l, err := remoteListingOf(ctx, rq, w, name)
+	if err != nil {
 		return nil, err
+	}
+	return renderServed(ctx, rq, l)
+}
+
+// remoteListingOf is a remote's listing of a package for the caller of rq (R-PUB-015): the package's read and its delivery decided, the
+// upstream's listing through the engine, the held versions from the rows, every version passed through readable.
+func remoteListingOf(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) (Listing, error) {
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: listingPath(name), Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return Listing{}, err
 	}
 	if err := formats.Undelivered(rq, name, "", rules.KindDocument); err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	if view := formats.DocumentView(rq); view != nil && !view.Package(name) {
-		return nil, notFound("package " + name)
+		return Listing{}, notFound("package " + name)
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: listingPath(name)}, "")
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	if doc.Status.Header != "" {
 		w.Header().Set("Cache-Status", doc.Status.Header)
@@ -92,15 +102,15 @@ func remoteListing(ctx context.Context, rq *formats.Request, w http.ResponseWrit
 	if !doc.Status.Negative {
 		b, err := doc.Bytes(ctx)
 		if err != nil {
-			return nil, err
+			return Listing{}, err
 		}
 		if up, err = readUpstreamListing(b, name); err != nil {
-			return nil, err
+			return Listing{}, err
 		}
 	}
 	pkg, stored, err := storedVersions(ctx, rq, st, name)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	var candidates []formats.VersionRow
 	if up != nil {
@@ -115,7 +125,7 @@ func remoteListing(ctx context.Context, rq *formats.Request, w http.ResponseWrit
 	}
 	readOK, err := readable(ctx, rq, name, candidates)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	kept := make(map[string]bool, len(readOK))
 	for _, v := range readOK {
@@ -124,9 +134,9 @@ func remoteListing(ctx context.Context, rq *formats.Request, w http.ResponseWrit
 	links := rq.Host.Links(rq)
 	l := rewriteListing(name, up, pkg, stored, kept, func(v string) string { return links.Path(archivePath(name, v)) })
 	if len(l.Versions) == 0 {
-		return nil, notFound("package " + name)
+		return Listing{}, notFound("package " + name)
 	}
-	return renderListing(l)
+	return l, nil
 }
 
 // hasEntry reports whether the upstream's listing names the version.

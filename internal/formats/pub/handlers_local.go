@@ -44,52 +44,49 @@ func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.
 	return writeDoc(w, rq, entry, rq.Host.ReadableAnonymously(ctx, rq))
 }
 
-// handleAdvisories is GET and HEAD of api/packages/<name>/advisories (R-PUB-020). The listing names no advisoriesUpdated until the
-// advisories of package PUB-8, so the client asks none; whoever asks is answered 404 after the read of the package is decided.
-func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if negotiated(w, rq) {
-		return nil
+// localListing renders the listing of a local repository's package for the caller of rq (R-PUB-007) with the time of its advisories
+// (R-PUB-020).
+func localListing(ctx context.Context, rq *formats.Request, name string) ([]byte, error) {
+	l, err := localListingOf(ctx, rq, name)
+	if err != nil {
+		return nil, err
 	}
-	name := rq.Params.Get(paramName)
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
-		return err
-	}
-	return notFound("advisories of " + name)
+	return renderServed(ctx, rq, l)
 }
 
-// localListing renders the listing of a local repository's package for the caller of rq (R-PUB-007): the package's read decided, the
-// live versions passed through readable and joined with the format's rows, in pub's order.
-func localListing(ctx context.Context, rq *formats.Request, name string) ([]byte, error) {
+// localListingOf is the listing of a local repository's package for the caller of rq (R-PUB-007): the package's read decided, the live
+// versions passed through readable and joined with the format's rows, in pub's order.
+func localListingOf(ctx context.Context, rq *formats.Request, name string) (Listing, error) {
 	read := []formats.Action{formats.ActionRead}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: listingPath(name), Actions: read}); err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	repo := rq.RepoRef()
 	vs, _, err := rq.Host.Packages().Versions(ctx, repo, name)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	kept, err := readable(ctx, rq, name, vs)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	if len(kept) == 0 {
-		return nil, notFound("package " + name)
+		return Listing{}, notFound("package " + name)
 	}
 	pkg, found, err := st.Package(ctx, nil, repo.ID, names.Fold(name))
 	switch {
 	case err != nil:
-		return nil, err
+		return Listing{}, err
 	case !found || pkg.Name != name:
-		return nil, notFound("package " + name)
+		return Listing{}, notFound("package " + name)
 	}
 	rs, err := st.Versions(ctx, nil, repo.ID, pkg.Fold)
 	if err != nil {
-		return nil, err
+		return Listing{}, err
 	}
 	want := make(map[string]bool, len(kept))
 	for _, v := range kept {
@@ -107,7 +104,7 @@ func localListing(ctx context.Context, rq *formats.Request, name string) ([]byte
 		})
 	}
 	if len(l.Versions) == 0 {
-		return nil, notFound("package " + name)
+		return Listing{}, notFound("package " + name)
 	}
-	return renderListing(l)
+	return l, nil
 }

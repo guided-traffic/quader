@@ -17,6 +17,7 @@ import (
 	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
+	pubdata "github.com/guided-traffic/quader/internal/formatdata/pub"
 	pypidata "github.com/guided-traffic/quader/internal/formatdata/pypi"
 	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
@@ -32,6 +33,7 @@ import (
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
+	pubformat "github.com/guided-traffic/quader/internal/formats/pub"
 	pypiformat "github.com/guided-traffic/quader/internal/formats/pypi"
 	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
@@ -243,5 +245,6 @@ func dependencySources() map[string]dependents.Source {
 		string(cargoformat.ID): cargodata.DependencySource, string(condaformat.ID): condadata.DependencySource,
 		string(rubygemsformat.ID): rubygemsdata.DependencySource,
 		string(composerformat.ID): composerdata.DependencySource,
+		string(pubformat.ID):      pubdata.DependencySource,
 	}
 }

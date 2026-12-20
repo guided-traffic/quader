@@ -179,12 +179,11 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// (formats/conda.md Q-CONDA-19); an RPM version of a remote of Rocky Linux or AlmaLinux is matched by
 	// "<major>/<name>" (formats/rpm.md R-RPM-027); a crate is matched by its canonical name (formats/cargo.md R-CARGO-024); a Composer
 	// package by its name in lower case (formats/composer.md R-COMPOSER-026); a gem is matched by its name as written
-	// (formats/rubygems.md R-GEMS-025); a pub version is matched once the format declares its ecosystem (formats/pub.md R-PUB-021,
-	// package PUB-8).
+	// (formats/rubygems.md R-GEMS-025); a pub package by its name as written (formats/pub.md R-PUB-021).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
 		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": true, "apk": true, "conda": false, "rpm": true,
-		"cargo": true, "composer": true, "rubygems": true, "pub": false,
+		"cargo": true, "composer": true, "rubygems": true, "pub": true,
 	}
 	seen := 0
 	for _, f := range body.Formats {

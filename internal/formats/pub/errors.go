@@ -39,9 +39,14 @@ const tokensPage = "user-settings/tokens"
 //	409  pub_name_taken (R-PUB-003), pub_version_exists (R-PUB-010)
 //	422  pub_invalid_archive (R-PUB-004)
 //
-// beside the platform's, whose kind fixes the status in internal/errs.
+// beside the platform's, whose kind fixes the status in internal/errs, but for a full quota: the platform's 507 quota_exceeded is a 403
+// with its sentence in the challenge (R-PUB-021, Q-PUB-47), since dart pub retries every 5xx, an upload's included, up to seven times, and
+// a 403 not.
 func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	p, e := errs.ProblemFor(r, err, "")
+	if e.Kind == errs.InsufficientStorage {
+		p.Status = http.StatusForbidden
+	}
 	text := p.Detail
 	if text == "" {
 		text = p.Title

@@ -90,8 +90,9 @@ PUB-6: the class `remote` with the periods, `MaxDocumentBytes`, `VersionCanon`, 
 of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class `remote`; PUB-5: `ItemsRestorer`, `RemovalLocker`,
 `Yanker`, `Deprecator`, `DeprecationFinder`, `RawDeployer`, `ScreenPublisher` and `ItemsCopier` (R-PUB-011 to R-PUB-013), `NoCopy`
 gone; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go) and the probe path of
-[probe_hint.go](../../../internal/formats/pub/probe_hint.go); the class `virtual` (PUB-9) joins with its package; the clients with
-their snippets (PUB-10); the capabilities of the list below with their packages).
+[probe_hint.go](../../../internal/formats/pub/probe_hint.go); PUB-8: `wiki`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter`
+and `Exposure`, the kit's view, wiki and exposure checks; the class `virtual` (PUB-9) joins with its package; the clients with their
+snippets (PUB-10); the capabilities of the list below with their packages).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -106,7 +107,8 @@ The format `pub` is registered in `internal/formats/all` ([all.go](../../../inte
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `120`, `600` | Q-PUB-18 |
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the package's name (R-PUB-003) |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local package keeps remotes away from its name (R-PUB-018) |
-| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the README comes in the archive; clients read listings; pub has no namespace; the checksum is in the listing |
+| `wiki` | `true` | the README read from a version's archive is wiki content (Q-PUB-48) |
+| `unlistable`, `namespaces`, `checksumSidecars` | `false`, none, `false` | clients read listings; pub has no namespace; the checksum is in the listing |
 | `clients` | `dart`, `flutter`, `curl` | R-PUB-024 |
 | `PropertyPrefix` | `pub.` | `pub.name`, `pub.version`, `pub.sdk` (the Dart SDK constraint), `pub.flutter` (the Flutter constraint, where the pubspec names one) on every archive |
 | `Ecosystem` | `Pub` | OSV's name (R-PUB-021) |
@@ -561,8 +563,8 @@ Priority: **P2** · Covers: PKG-PUB-017
 Status: **Built** (PUB-6: `rewriteListing` of [rewrite.go](../../../internal/formats/pub/rewrite.go), the held versions of
 [held.go](../../../internal/formats/pub/held.go), the mirrored rows of [fill.go](../../../internal/formats/pub/fill.go) and
 [formatdata/pub/remote.go](../../../internal/formatdata/pub/remote.go), the periods of [remote.go](../../../internal/formats/pub/remote.go);
-unit `TestR_PUB_015_*`, integration `pubremote`). Quader's own `advisoriesUpdated` comes with the advisories (R-PUB-020, PUB-8); until
-then the served listing has none.
+unit `TestR_PUB_015_*`, integration `pubremote`; PUB-8: Quader's own `advisoriesUpdated` set after the rewrite by `renderServed` of
+[advisories.go](../../../internal/formats/pub/advisories.go), integration `pubremote` `TestR_PUB_020_*`).
 
 The stored listing is served rewritten (Q-PUB-20):
 
@@ -706,7 +708,10 @@ Acceptance criteria:
 ### R-PUB-020 · The advisories of a package, from Quader's data
 Priority: **P2** · Covers: PKG-PUB-008
 
-Status: **Not built** (package PUB-8).
+Status: **Built** (PUB-8: `renderServed`, `advisoriesOf` and `handleAdvisories` of
+[advisories.go](../../../internal/formats/pub/advisories.go) for the listing and the route of a local and a remote; unit
+`TestR_PUB_020_*` and the kit's advisories cases, integration `publocal` and `pubremote` `TestR_PUB_020_*`). A virtual's answer reads its
+merged listing when the class comes (PUB-9).
 
 Every class answers the advisories the client asks from Quader's own advisory data and sends nothing out (Q-PUB-26), as Composer's
 advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
@@ -715,7 +720,9 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
   `vulnerabilities.enabled` and the OSV source not `off`) and the ecosystem `Pub` is complete
   ([vulnerability.go](../../../internal/formats/vulnerability.go) `VulnerabilityData` [V]), a listing whose name has at least one
   advisory carries `advisoriesUpdated`: the newest `modified` of those advisories. A name internal for the repository (R-VULN-010: a
-  claim of a local the repository reaches) has none: its public advisories are withheld. Otherwise the listing carries no
+  claim of a local the repository reaches) has none: its public advisories are withheld. A local claims every name published to it
+  (R-REPO-023), so its own packages get advisories only where it sets `matchPublicAdvisories: always` and so declares them public packages,
+  vendored copies for example (R-VULN-010); through a remote every name has its public advisories. Otherwise the listing carries no
   `advisoriesUpdated` and the client asks nothing [V-doc].
 - **The answer** of `api/packages/<name>/advisories`: `{"advisories": [...], "advisoriesUpdated": "<the same time>"}`, each advisory the
   OSV record as Quader stores it: `id`, `summary`, `details`, `aliases`, `modified`, `published`, `affected` (the entries of the name, the
@@ -730,13 +737,21 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
 Acceptance criteria:
 
 - Unit (`pub`): the rendering of a record with ranges only, with versions only, a withdrawn record left out, the display URL.
-- Integration (`publocal`, the scanning's test source with two `Pub` records): `advisoriesUpdated` on the listing of an affected name, the
-  answer's versions joined; a claimed name without; the data off: no `advisoriesUpdated` and `404`.
+- Integration (`publocal`, the scanning's test source with two `Pub` records): `advisoriesUpdated` on the listing of an affected name in a
+  local with `matchPublicAdvisories: always`, the answer's versions joined; a name the private local claims by its publish without; the
+  data off (a replica whose OSV source is off): no `advisoriesUpdated` and `404`.
+- Integration (`pubremote`): a remote's listing names Quader's `advisoriesUpdated`, not the upstream's; the answer joins the versions of
+  the upstream's listing.
 
 ### R-PUB-021 · Advisories matched, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: PKG-PUB-001
 
-Status: **Not built** (package PUB-8).
+Status: **Built** (PUB-8: the adapter of [vulnerability.go](../../../internal/formats/pub/vulnerability.go), `Pub` and `pub` in
+[vulnerabilities.go](../../../internal/config/vulnerabilities.go), `RangeHolds` of [dependencies.go](../../../internal/formats/pub/dependencies.go),
+the extractor `Dependencies` of [formatdata/pub/facts.go](../../../internal/formatdata/pub/facts.go) over the facts of
+[pubspec/facts.go](../../../internal/formats/pub/pubspec/facts.go), `VersionLine` of [cleanup.go](../../../internal/formats/pub/cleanup.go),
+the view data of [view.go](../../../internal/formats/pub/view.go), the quota's `403` of [errors.go](../../../internal/formats/pub/errors.go)
+(Q-PUB-47); unit `TestR_PUB_021_*` and the kit's lines and ranges, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`).
 
 - **Advisories** from OSV's ecosystem `Pub` [V-live]: `Pub` joins `vulnerabilityEcosystems()` and `pub` the default of `public_upstreams`
   with `pub.dev` and `pub.dartlang.org` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]); records are matched by
@@ -748,6 +763,12 @@ Status: **Not built** (package PUB-8).
   another hosted URL, a Git or path dependency and an SDK dependency (`sdk: flutter`) are shown as such and matched to no package of the
   repository; `dev_dependencies` are shown apart and not counted as a dependency of the version (R-API-086).
 - **Cleanup** (`VersionLiner`): one line per package name; a pre-release counts in its release's line.
+- **The view data** a version's page shows (R-PUB-026): the description and the topics, the retraction and the discontinuation of pub's
+  rows (R-PUB-012, Q-PUB-43); in the details the homepage, repository, issue tracker and documentation links, the Dart SDK and Flutter
+  constraints, every dependency with its kind (`dependencies`, `dev_dependencies`) and source (hosted, Git, path, SDK, other) in the
+  pubspec's order, the SHA-256 as a detail (R-UI-283); the CHANGELOG and the license file as kept of the archive, each with its file's name
+  and whether it was cut at 512 KiB (Q-PUB-34); the README, which is wiki content (Q-PUB-48). The search finds a version by its
+  description and a keyword by its topics (R-API-062), never by the README.
 - **Quotas and malware**: every archive counts and passes the malware gate as a whole (R-MAL-013); its refusal is `403` with the sentence
   in the challenge (R-PUB-005), which the client prints after its own lines [V-run].
 
@@ -755,19 +776,24 @@ Acceptance criteria:
 
 - Unit (`pub`): a record's range against versions with pre-releases and build metadata; the kit's ranges and lines; the extractor of the
   four kinds of dependency.
-- Integration (`publocal`): an endpoint with a range (R-EP-018).
+- Integration (`publocal`): an endpoint with a range (R-EP-018), the case of R-PUB-022; a version's page with the four kinds of
+  dependency and its README, the search by description and by topic, and a dependent, read from the rows.
 
 ### R-PUB-022 · Endpoint exposure
 Priority: **P2** · Covers: PKG-PUB-018
 
-Status: **Not built** (package PUB-8).
+Status: **Built** (PUB-8: `Exposure()` of [exposure.go](../../../internal/formats/pub/exposure.go); every listing, archive and document of
+every class already passes `readable` of [filter.go](../../../internal/formats/pub/filter.go), which applies the endpoint's view, so the
+filter needs no change; the kit's exposure checks, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`).
 
 `Exposure()` names packages by name, versions by version and a range in pub's constraint grammar (`^1.2.0`, `>=1.0.0 <2.0.0`; Q-PUB-29).
 An endpoint that exposes a part filters the listing while it is sent, and `latest` is computed over what is left (R-EP-018).
 
 Acceptance criteria:
 
-- Integration (`pubvirtual`): an endpoint exposing `acme_core` `^1.0.0` lists only those versions, with `latest` among them.
+- Integration (`publocal`): an endpoint exposing `acme_core` `^1.0.0` lists only those versions, with `latest` among them, and refuses an
+  archive and a package outside the rule. The filter is the same for every class (`readable`), so the case runs on the local the
+  advisories' case already starts; the virtual's own case is PUB-9's.
 
 ### R-PUB-023 · Signatures and the Bastion
 Priority: **P2** · Covers: PKG-PUB-006
@@ -920,7 +946,8 @@ R-SIG-044's row (PUB-5); R-REPO-079's row, R-REPO-065's probe row, R-OPS-049's r
 ([remote-curation.md](../remote-curation.md)) (PUB-6, made); R-REPO-066's preset repository, the hint `pubSearch` in Q-CUR-166's
 table, Q-ARCH-1384 of [architecture.md](../architecture.md) (PUB-7, made);
 R-VULN-003's ecosystems as built and its acceptance list, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010,
-R-EP-018's formats and the runtimes table of api-and-ui.md (PUB-8).
+R-EP-018's formats, R-AUTHZ-034's row ([authorization.md](../authorization.md)), R-API-086's row and the runtimes table of
+api-and-ui.md (PUB-8, made).
 
 ## Deferred
 
@@ -1319,6 +1346,7 @@ Context: a listing's versions are independent entries, each with its archive and
 ### Q-PUB-26 · Advisories are answered from Quader's data in every class; no forward, no setting
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-8.
 
 Context: the client asks a package's advisories only when the listing names `advisoriesUpdated`, reports them and blocks nothing
 [V-doc]; OSV's `Pub` holds the GitHub advisories pub.dev serves [V-live]; Composer answers from Quader's data with no forward mode
@@ -1335,6 +1363,7 @@ Context: the client asks a package's advisories only when the listing names `adv
 ### Q-PUB-27 · `affected[].versions` joins the record's list with the served versions its ranges affect
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-8.
 
 Context: the client reads `versions` and ignores ranges [V-doc]; every `Pub` record of today lists its versions [V-live], but a record of
 ranges alone would affect nothing in the client.
@@ -1349,6 +1378,7 @@ ranges alone would affect nothing in the client.
 ### Q-PUB-28 · The format declares no runtime
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-8.
 
 Context: R-VULN-056 shows the end of life of a runtime a package ships; `environment.sdk` constrains the SDK a consumer builds with.
 
@@ -1362,6 +1392,7 @@ Context: R-VULN-056 shows the end of life of a runtime a package ships; `environ
 ### Q-PUB-29 · Exposure by name, version and pub's constraint grammar
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
+Built: PUB-8.
 
 Context: R-EP-012 lets a format name ranges in its own grammar.
 
@@ -1630,6 +1661,40 @@ package and its prereleases (R-REPO-051, R-REPO-052); RubyGems and Composer plan
 
 **Choice:** (a). **Applied in the spec:** R-PUB-017.
 
+### Q-PUB-47 · A full storage quota is a `403` with its sentence in the challenge
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+Built: PUB-8.
+
+Context: the platform refuses an upload over a storage quota with `507` and the sentence that names the limit (R-STOR-029, Q-STOR-7),
+before the body is read. The client retries every `5xx` up to seven times, an upload's `POST` included, and a `4xx` not; a `403` it
+answers with its own lines and the sentence of the challenge [V-doc, V-run] (the client facts above).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `403` with the sentence in the challenge and the body, as the malware gate's refusal (chosen) | The person reads which quota is full; one request, no retries | The client prints its credential advice first (H-4324); a status other than every other format's |
+| (b) The platform's `507` | One status for every format | Seven uploads of the same archive in about 30 s before the client gives up |
+| (c) `413` | Not retried | Says the archive is too large, which is not the cause |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-021; the table of `TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape`.
+
+### Q-PUB-48 · The README of a version is wiki content
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+Built: PUB-8.
+
+Context: the format keeps a version's README, CHANGELOG and license file beside its row (Q-PUB-34); no route of the client's API serves
+them, the listing carries the pubspec alone. R-AUTHZ-034 makes the documentation Quader shows apart from the files wiki content; Composer
+decided the same for the README it reads from an archive (R-COMPOSER-025).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The README is wiki content; the description, the topics, the CHANGELOG and the license are facts of the version (chosen) | As Composer, Go and Helm: the README operation and `hasReadme` follow the repository's wiki level; a repository can show its packages without their documentation | The `README.md` inside the archive is still read with the artifact (H-880) |
+| (b) No wiki content | No wiki level to offer | The one format among those that read a README from an archive whose README ignores the wiki level |
+| (c) The CHANGELOG and the license too | All the archive's texts alike | The license is what a consumer must read to use the package, and the CHANGELOG is the release notes, which R-AUTHZ-034 keeps out of the wiki |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-001, R-PUB-021; R-AUTHZ-034's row ([authorization.md](../authorization.md)).
+
 ## What this does not cover
 
 ### Q-PUB-50 · An archive's files are bounded by pub.dev's 256 MiB
@@ -1661,7 +1726,7 @@ takes a package to try would need a change of R-REPO-024.
 
 ### H-4321 · A client keeps an advisory withdrawn beside another of the same package
 
-Component: the advisories (R-PUB-020). Subject: a package with two or more advisories, one of them withdrawn. Dormant until PUB-8 lands.
+Component: the advisories (R-PUB-020). Subject: a package with two or more advisories, one of them withdrawn. Live since PUB-8.
 `advisoriesUpdated` is the newest `modified` of the advisories still served; a withdrawal leaves it unchanged when another advisory is
 newer, and the client keeps its cached answer with the withdrawn one until the time moves. What makes it real: OSV withdraws a record of a
 package that has a newer one. The withdrawn record is gone from Quader's screens and its download policy at once.

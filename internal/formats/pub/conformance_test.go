@@ -19,7 +19,7 @@ import (
 // twin of the data port and is read back through the listing, the version's document, the finalize and the download; the remote class's
 // fixtures are remoteConformance's (R-PUB-014 to R-PUB-016). The checks of the virtual class are skipped until its package joins.
 func conformance() formattest.Fixture {
-	core := pubtest.Spec{Name: "acme_core", Version: "1.2.3+4"}
+	core := pubtest.Spec{Name: "acme_core", Version: "1.2.3+4", Readme: "# acme_core\n\n" + readmeSample + "\n"}
 	coreDev := pubtest.Spec{Name: "acme_core", Version: "2.0.0-dev.1"}
 	other := pubtest.Spec{Name: "acme_other", Version: "0.1.0"}
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -48,7 +48,13 @@ func conformance() formattest.Fixture {
 	}
 	versions := []string{"0.1.0", "1.0.0-dev.1", "1.0.0", "1.0.0+1", "1.0.1", "2.0.0-beta", "2.0.0"}
 	fx := formattest.Fixture{
-		Host: hostOptions,
+		// The scanning's data holds a record of acme_core, so that every listing names advisoriesUpdated and the advisories answer
+		// (R-PUB-020).
+		Host: func() formattest.HostOptions {
+			o := hostOptions()
+			o.Vulnerabilities = kitAdvisories()
+			return o
+		},
 		Rejects: []string{
 			"api", "api/packages", "api/packages/Bad-Name", "api/packages/new", "api/packages/1abc", "api/packages/http/score",
 			"api/packages/http/versions", "api/packages/http/versions/1.x", "api/packages/http/advisories/x",
@@ -79,10 +85,11 @@ func conformance() formattest.Fixture {
 			{Name: "a listing the repository does not hold", Path: "api/packages/http", Seed: held, Status: http.StatusNotFound},
 			{Name: "a version's document", Path: "api/packages/acme_core/versions/1.2.3%2B4", Seed: held},
 			{Name: "a version's document the repository does not hold", Path: "api/packages/acme_core/versions/9.0.0", Seed: held, Status: http.StatusNotFound},
-			{Name: "an archive", Path: pubtest.Path(core), Seed: held},
+			{Name: "an archive", Path: pubtest.Path(core), Seed: held, WikiInArtifact: "the README inside the archive is the archive's"},
 			{Name: "an archive, HEAD", Method: http.MethodHead, Path: pubtest.Path(coreDev), Seed: held},
 			{Name: "an archive the repository does not hold", Path: "packages/acme_core/versions/9.0.0.tar.gz", Seed: held, Status: http.StatusNotFound},
-			{Name: "the advisories of a package", Path: "api/packages/acme_core/advisories", Seed: held, Status: http.StatusNotFound},
+			{Name: "the advisories of a package", Path: "api/packages/acme_core/advisories", Seed: held},
+			{Name: "the advisories of a package the repository does not hold", Path: "api/packages/http/advisories", Seed: held, Status: http.StatusNotFound},
 			{Name: "the address of an upload", Path: pathNew},
 			{Name: "the finalize of a published version", Path: pathFinalize + "/acme_core/1.2.3+4", Seed: held},
 			{Name: "the finalize of a version the repository does not hold", Path: pathFinalize + "/acme_core/9.0.0", Seed: held, Status: http.StatusNotFound},
@@ -98,9 +105,6 @@ func conformance() formattest.Fixture {
 				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, pubtest.Path(coreDev)) },
 			},
 		},
-		NoContent: map[string]string{
-			routeAdvisories: "the advisories of a package come with package PUB-8 (formats/pub.md R-PUB-020): until then no listing names advisoriesUpdated and the route answers 404",
-		},
 		Actions: map[string]formattest.RouteAction{
 			routeNew: {Own: formats.ActionDeploy, Why: "versions/new names where a publish uploads and needs deploy on the repository, as the upload does (R-PUB-006)"},
 			routeFinalize: {
@@ -114,8 +118,24 @@ func conformance() formattest.Fixture {
 		Yank: &formattest.YankFixture{Package: "acme_core", Version: "1.2.3+4", Absent: "9.9.9", Seed: held},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme_core", Prereleases: []string{"1.0.0-dev.1", "2.0.0-beta"},
-			NoVersionLine:  "the version lines of pub's constraints come with the view data of package PUB-8 (formats/pub.md R-PUB-021)",
-			NoDependencies: "the dependencies of a package's versions come with the view data of package PUB-8 (formats/pub.md R-PUB-021)",
+			Lines: map[string]formattest.Line{
+				"0.1.0": {Major: "0", Minor: "1", Patch: "0"}, "1.0.0-dev.1": {Major: "1", Minor: "0", Patch: "0"}, "1.0.0": {Major: "1", Minor: "0", Patch: "0"}, "1.0.0+1": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0.1": {Major: "1", Minor: "0", Patch: "1"}, "2.0.0-beta": {Major: "2", Minor: "0", Patch: "0"}, "2.0.0": {Major: "2", Minor: "0", Patch: "0"},
+			},
+			// pub_semver's allows (R-PUB-003): ^ up to the next breaking version's first pre-release, build metadata ordered, "" any.
+			Ranges: []formattest.RangeCase{
+				{Range: "^1.0.0", Version: "1.0.1", Want: formats.RangeHolds},
+				{Range: "^1.0.0", Version: "1.5.0-dev.1", Want: formats.RangeHolds},
+				{Range: "^1.0.0", Version: "2.0.0", Want: formats.RangeOutside},
+				{Range: "^1.0.0", Version: "2.0.0-beta", Want: formats.RangeOutside},
+				{Range: "^0.1.0", Version: "0.2.0", Want: formats.RangeOutside},
+				{Range: ">=1.0.0 <2.0.0", Version: "1.0.0+1", Want: formats.RangeHolds},
+				{Range: "1.0.0", Version: "1.0.0+1", Want: formats.RangeOutside},
+				{Range: "any", Version: "0.1.0", Want: formats.RangeHolds},
+				{Range: "", Version: "2.0.0", Want: formats.RangeHolds},
+				{Range: "^1.x", Version: "1.0.0", Want: formats.RangeUnknown},
+				{Range: "^1.0.0", Version: "1.x", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := published(pubtest.Spec{Name: "acme_core", Version: v})(h); err != nil {
@@ -125,15 +145,27 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		WikiSamples: []string{readmeSample},
+		Exposure: &formattest.ExposureFixture{
+			Ranges: []formattest.ExposureRange{
+				{Range: "^1.0.0", In: []string{"1.0.0", "1.0.0+1", "1.0.1"}, Out: []string{"0.1.0", "1.0.0-dev.1", "2.0.0-beta", "2.0.0"}},
+				{Range: ">=1.0.0-dev.1 <2.0.0", In: []string{"1.0.0-dev.1", "1.0.1"}, Out: []string{"0.1.0", "2.0.0-beta", "2.0.0"}},
+			},
+			Refused:   []string{"", " ", "^1.x", ">=1.0.0 <", "1.0.0 || 2.0.0", strings.Repeat("1", 300)},
+			Documents: []string{"api/packages/acme_core"},
+			Hidden:    "1.0.1",
+		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "no virtual class yet: the virtual class joins with R-PUB-018 (package PUB-9)",
-			formattest.CheckWiki:  "no wiki content: a package's README is a text of its archive (formats/pub.md R-PUB-001)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of pub are R-PUB-025's (package PUB-10)",
 		},
 	}
 	remoteConformance(&fx)
 	return fx
 }
+
+// readmeSample is the wiki text of the kit's README (check 15): the README of acme_core 1.2.3+4.
+const readmeSample = "The README of the kit's acme_core, wiki content."
 
 // inspectArchive are the crafted archives of check 6 (R-PUB-004): each is refused with a client error within the deadline.
 func inspectArchive(path string) []formattest.InspectCase {

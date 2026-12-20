@@ -12,7 +12,8 @@ import (
 
 // TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape: the host refuses an upload over a storage quota before the format's
 // handler reads the body, and the format's WriteError renders the refusal: 507 with the sentence that names the limit on every
-// format, 413 SIZE_INVALID with the same sentence on OCI (R-OCI-008), never a Retry-After (R-STOR-029, Q-STOR-7). A new format adds a
+// format, 413 SIZE_INVALID with the same sentence on OCI (R-OCI-008), 403 on pub, whose client retries a 5xx upload seven times
+// (formats/pub.md R-PUB-021), never a Retry-After (R-STOR-029, Q-STOR-7). A new format adds a
 // row to this table; a format whose client cannot show the sentence comes back as a decision.
 func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 	want := map[formats.ID]int{
@@ -30,9 +31,9 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		"composer": 507,
 		// One line of text; gem push prints the body, Bundler its own words for the status (formats/rubygems.md R-GEMS-007)
 		"rubygems": 507,
-		// {"error": {"code", "message"}}; dart pub prints the message (formats/pub.md R-PUB-005); R-PUB-021 moves the refusal of a
-		// publish to 403 with the sentence in the challenge (package PUB-8)
-		"pub": 507,
+		// {"error": {"code", "message"}} and the sentence in the challenge: dart pub retries a 5xx seven times, a 403 not, and prints
+		// the challenge's sentence (formats/pub.md R-PUB-021, Q-PUB-47)
+		"pub": http.StatusForbidden,
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

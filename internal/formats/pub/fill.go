@@ -130,7 +130,11 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	if err := joinFilled(ctx, c, pkg, live, version); err != nil {
+	id, err := joinFilled(ctx, c, pkg, live, version, fa.a.Pubspec.JSON)
+	if err != nil {
+		return err
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), fa.a.Pubspec.JSON); err != nil {
 		return err
 	}
 	_, at, err := c.Packages.BumpRevision(ctx, pkg)
@@ -169,15 +173,17 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	return st.MirrorListing(ctx, tx, c.Repo.ID, names.Fold(name), name, up.listed())
 }
 
-// joinFilled links the archive to the live version of its string, or creates the version with the archive as its lead.
-func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string) error {
+// joinFilled links the archive to the live version of its string, or creates the version with the archive as its lead and the search's
+// attributes of its pubspec; it returns the version.
+func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string, spec []byte) (formats.VersionID, error) {
 	for _, v := range live {
 		if v.Version == version {
-			return c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+			return v.ID, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
 		}
 	}
-	_, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item, CreatedBy: c.Actor})
-	return err
+	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: version, DisplayVersion: version, LeadItem: &c.Item, Attributes: versionAttributes(spec), CreatedBy: c.Actor,
+	})
 }
 
 // heldToListing says that the engine held this fill to the archive_sha256 its listing announced (BeforeArtifact, ChecksumAlwaysVerified):

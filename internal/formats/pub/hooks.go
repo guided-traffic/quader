@@ -22,9 +22,10 @@ type upload struct {
 // OnCommit runs in the transaction that wrote an item (R-PUB-009, R-PUB-010). The archive of a publish takes the package's row lock and its
 // fold's row, so that the checks after them run alone among the commits that could break them: the name's spelling and the version once
 // (another publish may have taken either meanwhile). It creates the version with the archive as its lead (claiming the package for its
-// first version), sets the archive's properties, records the version's row with its pubspec and the texts kept of the archive, and records
-// package.published. A remote's fill records the archive it stored (fill.go). Anything else is refused: an archive enters a pub repository
-// through its publish or a remote's fill; a file that reached it any other way would be one no listing names.
+// first version), sets the archive's properties, records the version's row with its pubspec and the texts kept of the archive, the
+// version's dependencies from its pubspec (R-PUB-021) and package.published. A remote's fill records the archive it stored (fill.go).
+// Anything else is refused: an archive enters a pub repository through its publish or a remote's fill; a file that reached it any other
+// way would be one no listing names.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
 		return f.commitFill(ctx, tx, c)
@@ -69,8 +70,11 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 			return err
 		}
 	}
-	claim, first, err := createVersion(ctx, c, p, pkg, len(live) == 0)
+	claim, first, id, err := createVersion(ctx, c, p, pkg, len(live) == 0)
 	if err != nil {
+		return err
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), in.a.Pubspec.JSON); err != nil {
 		return err
 	}
 	_, at, err := c.Packages.BumpRevision(ctx, pkg)
@@ -98,30 +102,31 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 	return st.RecordPublished(ctx, tx, pub)
 }
 
-// createVersion creates the version with the archive as its lead: a version holds one archive (R-PUB-007). For the package's first
-// version the claim and the namespace auto claim run (R-REPO-023).
-func createVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, first bool) (claim string, _ bool, err error) {
+// createVersion creates the version with the archive as its lead and the search's attributes of its pubspec: a version holds one archive
+// (R-PUB-007). For the package's first version the claim and the namespace auto claim run (R-REPO-023).
+func createVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, first bool) (claim string, _ bool, _ formats.VersionID, err error) {
 	in := p.in
 	if first && p.shadowSkipped {
 		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
-		return "", false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+		return "", false, 0, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			in.name()+" lost its last version while this publish ran; try again.", errs.WithRetryAfter(time.Second))
 	}
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
-		return "", false, err
+		return "", false, 0, err
 	}
 	if first {
 		res, err := c.Packages.AutoClaim(ctx, in.name())
 		if err != nil {
-			return "", false, err
+			return "", false, 0, err
 		}
 		claim = res.String()
 	}
-	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-		Version: in.version(), DisplayVersion: in.version(), LeadItem: &c.Item, CreatedBy: c.Actor,
+	id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: in.version(), DisplayVersion: in.version(), LeadItem: &c.Item, Attributes: versionAttributes(in.a.Pubspec.JSON),
+		CreatedBy: c.Actor,
 	})
-	return claim, first, err
+	return claim, first, id, err
 }
 
 // text is a text kept of the archive as the rows keep it.
