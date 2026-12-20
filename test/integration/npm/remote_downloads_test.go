@@ -4,6 +4,7 @@ package npm
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -179,7 +180,7 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 			}
 			return got["versionsQueued"] == float64(2) && rows["done"] == float64(2) && (got["state"] == "done" || got["state"] == "bounded")
 		})
-		newest := p.Versions[len(p.Versions)-1].Version
+		newest := newestReleases(p, 1)[0]
 		if n := r.itemCount(rRemote, p.Name+"/-/"+p.Name+"-"+newest+".tgz"); n != 1 {
 			t.Errorf("the newest version %s is not stored by the bulk", newest)
 		}
@@ -244,6 +245,41 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 		}
 	})
 
+	// Pre-releases are left out unless asked for (R-CUR-010, Q-CUR-304): the default is the server's, the preview reads past the newest
+	// maxVersions, which are pre-releases here, and counts them; a bulk without the member keeps it false. Data: three tarballs the stub
+	// publishes, none fetched.
+	t.Run("R-CUR-010 a new download leaves pre-releases out and says how many", func(t *testing.T) {
+		r := r.at(t)
+		for _, v := range []string{"1.0.0", "2.0.0-rc.1", "2.0.0-rc.2"} {
+			if err := r.stub.Publish("acme-next", v, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, tc := range []struct {
+			name                  string
+			more                  map[string]any
+			versions, prereleases float64
+		}{
+			{"by default", map[string]any{"maxVersions": 1}, 1, 2},
+			{"asked for", map[string]any{"includePrereleases": true}, 3, 0},
+			{"a range of pre-releases alone", map[string]any{"fromVersion": "2.0.0-rc.1"}, 0, 2},
+		} {
+			body := map[string]any{"level": "package", "name": "acme-next"}
+			maps.Copy(body, tc.more)
+			pv := r.st.Do(rep, http.MethodPost, downloadsPath+"/downloads/preview", r.tokL, body)
+			if m := pv.JSON(t); pv.Status != http.StatusOK || m["versions"] != tc.versions || m["prereleases"] != tc.prereleases {
+				t.Errorf("%s: %d %s, want %v versions and %v pre-releases left out", tc.name, pv.Status, pv.Body, tc.versions, tc.prereleases)
+			}
+		}
+		a := r.startDownload(rep, r.tokL, map[string]any{"level": "package", "name": "acme-next"})
+		if a.Status != http.StatusAccepted {
+			t.Fatalf("lead's bulk: %d %s", a.Status, a.Body)
+		}
+		if b, _ := a.JSON(t)["bulk"].(map[string]any)["bounds"].(map[string]any); b["includePrereleases"] != false {
+			t.Errorf("the bulk's bounds: %v", b)
+		}
+	})
+
 	// A sub-section of the upstream (R-CUR-010, R-CUR-007): a scope of the public registry. A registry that lists no levels refuses it with
 	// its reason; the preview counts no versions (section_uncounted, the scope's listing tells no count); the bulk is expanded through the
 	// catalogue's level and lookup, bounded by maxVersions, into rows that end done. Data: three packages of one version each, a tarball of
@@ -284,6 +320,17 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 			t.Errorf("the bulk queued %d rows of @acme, want 2: %v", n, got)
 		}
 	})
+}
+
+// newestReleases are the newest n versions of p that are no pre-releases, which a download leaves out by default (Q-CUR-304).
+func newestReleases(p *corpus.Package, n int) []string {
+	var out []string
+	for i := len(p.Versions) - 1; i >= 0 && len(out) < n; i-- {
+		if v := p.Versions[i].Version; !corpus.IsPrerelease(v) {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // rangePackage is a package of the stub's corpus other than not with at least four versions and no pre-release, ascending by SemVer.

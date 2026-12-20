@@ -26,11 +26,15 @@ type Picker struct {
 	// NotVersions counts the strings a set range left out because the format does not rank them (an OCI tag such as `latest`):
 	// the preview says how many (R-CUR-010, Q-CUR-192).
 	NotVersions int
+	// Prereleases counts the pre-releases of the range that were left out because IncludePrereleases is false: the preview says how
+	// many (R-CUR-010, Q-CUR-304).
+	Prereleases int
 }
 
 // Take reports whether the next version is taken. full is true once Max versions are taken: the version is not taken and no later one
-// will be.
-func (p *Picker) Take(version string, prerelease bool) (take, full bool) {
+// will be. Whether a version is a pre-release is the format's answer (Order.Prerelease), so a string that is no version, such as the tag
+// `latest`, is never left out as one.
+func (p *Picker) Take(version string) (take, full bool) {
 	if p.Max > 0 && p.Taken >= p.Max {
 		return false, true
 	}
@@ -43,7 +47,8 @@ func (p *Picker) Take(version string, prerelease bool) (take, full bool) {
 			return false, false
 		}
 	}
-	if prerelease && !p.IncludePrereleases {
+	if !p.IncludePrereleases && p.Order.Prerelease != nil && p.Order.Prerelease(version) {
+		p.Prereleases++
 		return false, false
 	}
 	p.Taken++

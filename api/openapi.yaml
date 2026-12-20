@@ -30970,7 +30970,8 @@ paths:
         how many are stored already and how many the delivery rules do not deliver, and the bounds that apply. Where the upstream
         catalogue cannot count a level, `versions` and `bytes` are `null` and `note` says that the bounds cut while the bulk runs. Nothing
         is queued and nothing is fetched. A package's range of versions is counted as the bulk takes it, and `notVersions` says how many
-        strings of the package it left out because the format does not rank them (Q-CUR-192). `sync` says what keeping the package or the
+        strings of the package it left out because the format does not rank them (Q-CUR-192), `prereleases` how many pre-releases it
+        left out because `includePrereleases` is false, its default (Q-CUR-304). `sync` says what keeping the package or the
         sub-section in sync would do (R-CUR-027): what its first run would queue, whether the rules deliver the package at all, the
         repository's interval and the sync the subject has already. Needs what the start of the same download
         needs (R-CUR-005); a local or virtual repository answers `400 not_applicable`, a sub-section of an upstream that lists no levels
@@ -31004,7 +31005,8 @@ paths:
                 stored: 0
                 notDelivered: 0
                 notVersions: 0
-                bounds: {maxVersions: 100, maxBytes: 107374182400, includePrereleases: true, fromVersion: "5.0.0", toVersion: "5.4.7", toInclusive: true}
+                prereleases: 1
+                bounds: {maxVersions: 100, maxBytes: 107374182400, includePrereleases: false, fromVersion: "5.0.0", toVersion: "5.4.7", toInclusive: true}
                 note: null
                 sync: {versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null}
         "400":
@@ -57262,7 +57264,8 @@ components:
           minimum: 1
         includePrereleases:
           type: boolean
-          default: true
+          default: false
+          description: Whether pre-releases are taken, by the format's own rule (Q-CUR-304); a tag that names no version is none.
         fromVersion:
           type: string
           minLength: 1
@@ -57306,7 +57309,7 @@ components:
     RemoteDownloadPreview:
       type: object
       additionalProperties: false
-      required: [versions, packages, bytes, sizeUnknown, stored, notDelivered, notVersions, bounds, note, sync]
+      required: [versions, packages, bytes, sizeUnknown, stored, notDelivered, notVersions, prereleases, bounds, note, sync]
       properties:
         sync:
           description: What keeping the package or the sub-section in sync would do (R-CUR-027); null for one version.
@@ -57331,6 +57334,11 @@ components:
           description: >-
             The strings of the package the range left out because the format does not rank them, such as an OCI tag `latest` or
             `main` (Q-CUR-192); 0 without a range, where they are taken as before.
+        prereleases:
+          type: integer
+          description: >-
+            The pre-releases of the package within the range that are left out because `includePrereleases` is false (Q-CUR-304),
+            counted down to the last version taken; 0 where they are taken and for a sub-section, whose versions are not counted.
         bounds:
           $ref: "#/components/schemas/RemoteDownloadBounds"
         note:

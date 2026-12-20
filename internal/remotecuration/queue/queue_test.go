@@ -254,7 +254,7 @@ func (p fakePlanner) Versions(_ context.Context, _ int64, _ string, sel Selectio
 	pick := Picker{Selection: sel, Order: testOrder}
 	var out []PlannedVersion
 	for _, v := range p.versions {
-		take, full := pick.Take(v.Version, strings.Contains(v.Version, "-"))
+		take, full := pick.Take(v.Version)
 		if full {
 			break
 		}
@@ -351,7 +351,7 @@ func TestR_CUR_010_ABulkIsExpandedWithinItsBounds(t *testing.T) {
 // testOrder is a format's order as a range reads it: MAJOR.MINOR.PATCH with an optional pre-release after a "-", which sorts below its
 // release; a missing part is 0 for the canon, so that "5.4" and "5.4.0" meet as NuGet's "1.0" and "1.0.0" do; anything else is a tag
 // the canon accepts that is no version (the class NotVersion, as OCI's "latest").
-var testOrder = remotecuration.Order{View: testView{}, Canon: testCanon{}}
+var testOrder = remotecuration.Order{View: testView{}, Canon: testCanon{}, Prerelease: func(v string) bool { return strings.Contains(v, "-") }}
 
 type (
 	testView  struct{}
@@ -495,10 +495,30 @@ func TestR_CUR_010_ABulkTakesARangeOfVersionsInTheFormatsOrder(t *testing.T) {
 		}{{remotecuration.Range{}, 0}, {remotecuration.Range{From: "1.0.0"}, 2}} {
 			p := Picker{Selection: Selection{Range: tc.rng, IncludePrereleases: true}, Order: testOrder}
 			for _, v := range listed {
-				p.Take(v.Version, false)
+				p.Take(v.Version)
 			}
 			if p.NotVersions != tc.want {
 				t.Errorf("range %+v: %d strings that are no version, want %d", tc.rng, p.NotVersions, tc.want)
+			}
+		}
+	})
+	t.Run("R-CUR-010 the pre-releases left out are counted, within the range alone", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			sel  Selection
+			want int
+		}{
+			{"left out by default", Selection{}, 1},
+			{"asked for", Selection{IncludePrereleases: true}, 0},
+			{"outside the range", Selection{Range: remotecuration.Range{To: "5.4.7", ToInclusive: true}}, 0},
+			{"a range that starts at one", Selection{Range: remotecuration.Range{From: "6.0.0-rc.1"}}, 1},
+		} {
+			p := Picker{Selection: tc.sel, Order: testOrder}
+			for _, v := range listed {
+				p.Take(v.Version)
+			}
+			if p.Prereleases != tc.want {
+				t.Errorf("%s: %d pre-releases left out, want %d", tc.name, p.Prereleases, tc.want)
 			}
 		}
 	})

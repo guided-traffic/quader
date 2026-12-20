@@ -108,7 +108,7 @@ export function downloadBulk(over: Partial<RemoteDownloadBulk> = {}): RemoteDown
     subject: 'lodash',
     origin: 'person',
     state: 'queued',
-    bounds: { maxVersions: 100, maxBytes: 107374182400, includePrereleases: true, fromVersion: null, toVersion: null, toInclusive: true },
+    bounds: { maxVersions: 100, maxBytes: 107374182400, includePrereleases: false, fromVersion: null, toVersion: null, toInclusive: true },
     sync: null,
     versionsFound: 3,
     versionsQueued: 3,
@@ -240,7 +240,8 @@ export class FakeRemoteDownloadsApi extends RemoteDownloadsApi {
     stored: 1,
     notDelivered: 0,
     notVersions: 0,
-    bounds: { maxVersions: 10000, maxBytes: 107374182400, includePrereleases: true, fromVersion: null, toVersion: null, toInclusive: true },
+    prereleases: 0,
+    bounds: { maxVersions: 10000, maxBytes: 107374182400, includePrereleases: false, fromVersion: null, toVersion: null, toInclusive: true },
     note: null,
     sync: { versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null },
   };

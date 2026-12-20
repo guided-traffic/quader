@@ -907,7 +907,7 @@ Priority: **P1** · Covers: RMT-027
 
   | Method and path | Body | Answer |
   |---|---|---|
-  | `POST downloads/preview` | `{"level": "version" \| "package" \| "section", "name"?, "version"?, "section"?, "maxVersions"?, "maxBytes"?, "includePrereleases"?, "fromVersion"?, "toVersion"?, "toInclusive"?}` | `200` `{"versions": <n> \| null, "packages": <n> \| null, "bytes": <n> \| null, "sizeUnknown": <n>, "stored": <n>, "notDelivered": <n>, "notVersions": <n>, "bounds": {…}, "note"}`; for a section whose size the upstream does not tell, `versions` and `bytes` are `null` and `note` says that the bound cuts while it runs (D10); `notVersions` counts the strings a range left out because the format does not rank them (Q-CUR-192) |
+  | `POST downloads/preview` | `{"level": "version" \| "package" \| "section", "name"?, "version"?, "section"?, "maxVersions"?, "maxBytes"?, "includePrereleases"?, "fromVersion"?, "toVersion"?, "toInclusive"?}` | `200` `{"versions": <n> \| null, "packages": <n> \| null, "bytes": <n> \| null, "sizeUnknown": <n>, "stored": <n>, "notDelivered": <n>, "notVersions": <n>, "prereleases": <n>, "bounds": {…}, "note"}`; for a section whose size the upstream does not tell, `versions` and `bytes` are `null` and `note` says that the bound cuts while it runs (D10); `notVersions` counts the strings a range left out because the format does not rank them (Q-CUR-192), `prereleases` the pre-releases left out (Q-CUR-304) |
   | `POST downloads` | the same | `202` with the queue row of a version, or the bulk `{"id", "state": "expanding", …}` and `Location` of `download-bulks/{id}`; `409 already_queued` names the row of a version that is waiting or running; `409 index_read_failed` the row of a read of the index whose level failed within the hour, with `retryAt` (Q-CUR-301) |
 
   The preview of a version or a package is one catalogue call (`Package`); of a section the level's count where the upstream tells it
@@ -926,7 +926,10 @@ Priority: **P1** · Covers: RMT-027
   which replaces the mirror plan's expansion of [Q-CUR-80](#q-cur-80--a-download-of-one-version-runs-before-the-catalogue-the-call-that-names-its-files-is-a-contract-interface-of-its-own)).
 - **Bounds of a bulk**, each a value in the form that the person may lower: `maxVersions` (`proxy.downloads.max_versions_per_bulk`,
   10,000 by default; a package's bulk takes the newest so many), `maxBytes` (`proxy.downloads.max_bytes_per_bulk`, 100 GiB),
-  `includePrereleases` (true). A size the upstream does not announce counts when the file is stored: the bulk stops adding rows when the
+  `includePrereleases` (false, [Q-CUR-304](#q-cur-304--a-new-download-leaves-pre-releases-out-unless-the-person-takes-them-in)): what
+  counts as a pre-release is the format's own rule, its view adapter's `Prerelease` (Q-API-433), so a string that is no version (an OCI tag
+  such as `latest`) and a version of a format without pre-releases (Debian, RPM, apk, conda, Hugging Face, Ollama) are never left out as one;
+  the preview's `prereleases` counts what is left out. A size the upstream does not announce counts when the file is stored: the bulk stops adding rows when the
   stored bytes of its rows reach `maxBytes`, and ends `bounded`. Every step of the expansion also stops at the storage bounds of
   [storage.md](storage.md) R-STOR-029: the repository's project at its storage quota (code `bulk_quota`) or the installation at its
   capacity guard's warning level (code `bulk_capacity`); the versions queued before still download
@@ -957,8 +960,8 @@ Priority: **P1** · Covers: RMT-027
   - **Composition:** the range first, then `includePrereleases`, then the newest `maxVersions`, then `maxBytes` (`queue.Picker` in the
     worker's planner and in the preview,
     [Q-CUR-191](#q-cur-191--the-range-is-applied-first-then-the-pre-releases-then-the-newest-maxversions-then-maxbytes)). A preview with a
-    range reads on past the first page, at least 1,000 versions a page and at most ten pages, since the range's versions may lie past the
-    newest `maxVersions`.
+    range, or one that leaves pre-releases out, reads on past the first page, at least 1,000 versions a page and at most ten pages, since the range's versions may lie past the
+    newest `maxVersions`, and the newest may be pre-releases alone.
   - **The bulk keeps its range** (`remote_download_bulks.from_version`, `to_version`, `to_inclusive`, migration 00129), which every step
     of its expansion reads; the bulk's `bounds` carry it, the event `remote.download.started` names it, and the tab Downloads says what
     the bulk was asked for ("From 5.0.0 up to 5.4.7",
@@ -1005,6 +1008,11 @@ Acceptance criteria:
   `fromVersion: "latest"` (`422 invalid_version` at `/fromVersion`), a range that holds no version (`out_of_range` at `/toVersion`) and a
   bound of a version's download; it counts a range from one version below another (two versions, the bounds kept) and up to a version the
   upstream does not list; the bulk of that range queues exactly the two versions and answers its bounds.
+- Unit (`internal/api/v1`, `TestR_CUR_010_WhatCountsAsAPreReleaseIsTheFormatsOwnRule`, microseconds, version strings of twelve formats):
+  each format's pre-releases are left out, `latest`, a variant and a Debian `~rc1` are not.
+- Integration (area `npm`, inside `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage`, about 0.1 s, three versions, none fetched): the
+  preview without the member takes the release behind two newer pre-releases with `maxVersions: 1` and counts the two, takes all three
+  when asked, and answers a range of pre-releases alone with 0 versions and 2 left out; the bulk's bounds hold `false`.
 - Integration (area `npm`, the sub-section of `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage`, three packages of one version the
   stub publishes): a scope of a remote of the public registry (`npm-public`, whose names the replica connects to the stub) is previewed
   without a count (`packages` and `versions` `null`, note `section_uncounted`) and its bulk with `maxVersions: 2` is expanded through the
@@ -2223,7 +2231,7 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
 
 - **A sync** ([Q-CUR-240](#q-cur-240--a-sync-is-a-stored-bulk-the-dispatch-starts-again)) is the stored definition of a bulk of R-CUR-010
   (the level `package` or `section`, the subject, `fromVersion`, `toVersion`, `toInclusive`, `maxVersions` as "the newest so many",
-  `maxBytes`, `includePrereleases`) that the task `remote-downloads-dispatch` starts again as a bulk of the origin `sync` every
+  `maxBytes`, `includePrereleases`, false unless the person takes them in, Q-CUR-304) that the task `remote-downloads-dispatch` starts again as a bulk of the origin `sync` every
   `remote.syncs.intervalSeconds` of its repository (one interval per repository, 3,600 s by default,
   [Q-CUR-242](#q-cur-242--one-interval-per-repository-a-run-starts-at-its-time-or-once-its-previous-run-ended)). There is no second engine
   beside the bulk's: a run is a bulk, expanded and run as every bulk is, and the mirror stays as it is (R-CUR-017).
@@ -4367,7 +4375,7 @@ named a bound `newest (all)` that the API never had as a member: it is `maxVersi
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One `queue.Picker` takes the versions in the catalogue's order: outside the range, out; a pre-release without `includePrereleases`, out; at `maxVersions`, full; the planner and the preview use it alike; a preview with a range reads on, at least 1,000 versions a page and at most ten pages (chosen) | `Planner.Versions` takes a `Selection`; the preview pages | "The newest 3 from 5.0.0" is what it says; the preview counts what the bulk takes | A preview of a range in an old part of a long list costs more catalogue calls (cached per replica, charged to the person's catalogue budget) |
+| (a) One `queue.Picker` takes the versions in the catalogue's order: outside the range, out; a pre-release without `includePrereleases`, out; at `maxVersions`, full; the planner and the preview use it alike; a preview that leaves versions out reads on, at least 1,000 versions a page and at most ten pages (chosen) | `Planner.Versions` takes a `Selection`; the preview pages | "The newest 3 from 5.0.0" is what it says; the preview counts what the bulk takes | A preview of a range in an old part of a long list costs more catalogue calls (cached per replica, charged to the person's catalogue budget) |
 | (b) `maxVersions` first, then the range | No change of the paging | Cheap | "From 1.0.0, at most 10" takes nothing when the newest ten are above 1.0.0's range end, which surprises |
 | (c) The queue filters the planner's whole list | The planner lists everything | One place | A package of thousands of versions is read whole at every step of the expansion |
 
@@ -5473,6 +5481,29 @@ connection test takes both. An RPM or apk tree lists no roots or directories Qua
 
 **Choice:** (a). An apk URL of no preset names Alpine's `latest-stable/main/x86_64` and `latest-stable/community/x86_64`, the paths an
 Alpine mirror has; `apk.mirror.directories` names others.
+
+### Q-CUR-304 · A new download leaves pre-releases out unless the person takes them in
+
+Status: **Decided by the owner on 2026-12-20**, with a picture of the ticked box **Include pre-releases** of the preview: "Soll default aus
+sein".
+
+Context: a bulk download and a sync took pre-releases by default (R-CUR-010). What counted as one was the flag of the upstream
+catalogue's versions, which npm, NuGet, OCI, Ansible Galaxy, RubyGems and Dart set; a Maven, PyPI, Cargo, Composer, Helm, Go or Terraform
+remote's pre-releases were downloaded whatever the box said.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `includePrereleases` is `false` for a request without it, made by the server for the dialog, the API and every other caller alike; the format's view adapter says what a pre-release is; the preview counts what is left out (chosen) | One default, one rule per format, the one its lists and exposure rules follow; a zero explains itself | A package that has published only pre-releases downloads nothing until the box is ticked |
+| (b) The dialog alone sends `false` | No change of the API | Two defaults that differ |
+
+**Choice:** (a). The screen says under the box how many it leaves out ("Leaves out 12 pre-releases."), and under a count of 0 that only
+pre-releases lie within the bounds. It is the default of a new download alone: a stored sync keeps its value, and **Start again** its
+bulk's. Two neighbours stay as they are: the mirror's **Include prerelease versions** (`remote.mirror.includePrereleases`, true), a
+setting of its own the owner did not name, and an allow with **Download every version into the cache now**, whose words name every
+version and which offers no box. **Applied in the spec:** R-CUR-010, R-CUR-027. Code: `parseDownloadRequest`, `versionOrder` and
+`previewPackage` in [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `Picker` in
+[range.go](../../internal/remotecuration/queue/range.go), `rangeOrder` in
+[background_download.go](../../internal/formathost/background_download.go).
 
 ### Q-CUR-299 · A list the budget stops is answered in part and read on where it stopped
 

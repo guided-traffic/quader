@@ -73,9 +73,9 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 		if run["id"] != first["id"] || run["versionsQueued"] != float64(2) {
 			t.Fatalf("the first run: %v", run)
 		}
-		for _, v := range p.Versions[len(p.Versions)-2:] {
-			if n := r.itemCount(rRemote, tarball(v.Version)); n != 1 {
-				t.Errorf("%s is stored %d times, want once", v.Version, n)
+		for _, v := range newestReleases(p, 2) {
+			if n := r.itemCount(rRemote, tarball(v)); n != 1 {
+				t.Errorf("%s is stored %d times, want once", v, n)
 			}
 		}
 		if n := r.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'sync' AND bulk_id = $1::uuid`, run["id"]); n != 2 {

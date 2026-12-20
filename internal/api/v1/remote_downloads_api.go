@@ -258,8 +258,8 @@ type downloadRequest struct {
 	Again              bool    `json:"again,omitempty"`
 }
 
-// downloadBounds are a bulk's bounds: the configuration's, lowered by the request, and a package's range of versions (R-CUR-010,
-// Q-CUR-190): fromVersion and toVersion null for no bound on that side, in the format's canonical form once checked.
+// downloadBounds are a bulk's bounds: the configuration's, lowered by the request, pre-releases only where the request asks for them
+// (Q-CUR-304), and a package's range of versions (R-CUR-010, Q-CUR-190): fromVersion and toVersion null for no bound on that side, in the format's canonical form once checked.
 type downloadBounds struct {
 	MaxVersions        int     `json:"maxVersions"`
 	MaxBytes           int64   `json:"maxBytes"`
@@ -315,7 +315,7 @@ func (s *Server) parseDownloadRequest(w http.ResponseWriter, r *http.Request) (d
 	}
 	cfg := s.o.RemoteDownloads.Settings
 	b := downloadBounds{
-		MaxVersions: max(cfg.MaxVersionsPerBulk, 1), MaxBytes: max(int64(cfg.MaxBytesPerBulk), 1), IncludePrereleases: true, ToInclusive: true,
+		MaxVersions: max(cfg.MaxVersionsPerBulk, 1), MaxBytes: max(int64(cfg.MaxBytesPerBulk), 1), ToInclusive: true,
 	}
 	field := func(ptr, detail string) error {
 		return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.FieldError{Pointer: ptr, Code: errs.CodeValidation, Detail: detail}))
@@ -415,7 +415,7 @@ func versionOrder(format string) (remotecuration.Order, bool) {
 	if !ok || f.View() == nil {
 		return remotecuration.Order{}, false
 	}
-	o := remotecuration.Order{View: f.View()}
+	o := remotecuration.Order{View: f.View(), Prerelease: f.View().Prerelease}
 	if c := f.Descriptor().VersionCanon; c != nil {
 		o.Canon = c
 	}
@@ -1280,7 +1280,7 @@ func sectionPreview(out map[string]any, page discover.LevelPage) map[string]any 
 // the bulk's maxVersions, a sub-section by its level's count where the upstream tells it. Without the catalogue a version is one version
 // of unknown size and a package is not counted.
 func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadRequest, b downloadBounds) (map[string]any, error) {
-	out := map[string]any{"bounds": b, "stored": 0, "notDelivered": 0, "sizeUnknown": 0, "notVersions": 0, "note": nil, "sync": nil}
+	out := map[string]any{"bounds": b, "stored": 0, "notDelivered": 0, "sizeUnknown": 0, "notVersions": 0, "prereleases": 0, "note": nil, "sync": nil}
 	repoID := strconv.FormatInt(t.ID, 10)
 	eng := s.o.RemoteDownloads.Catalogue
 	sync, err := s.syncPreview(ctx, t, in)
@@ -1312,16 +1312,16 @@ func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadReque
 	}
 	var info discover.PackageInfo
 	var picked []discover.VersionFacts
-	notVersions := 0
+	var left leftOut
 	if in.Level == string(queue.LevelVersion) {
 		info, picked, err = previewVersion(ctx, eng, ct, t.Format, in, b.MaxVersions)
 	} else {
-		info, picked, notVersions, err = previewPackage(ctx, eng, ct, t.Format, in.Name, b)
+		info, picked, left, err = previewPackage(ctx, eng, ct, t.Format, in.Name, b)
 	}
 	if err != nil {
 		return nil, err
 	}
-	out["notVersions"] = notVersions
+	out["notVersions"], out["prereleases"] = left.notVersions, left.prereleases
 	var stored map[string]map[string]int64
 	if s.o.RemoteDownloads.Stored != nil {
 		if stored, err = s.o.RemoteDownloads.Stored.Versions(ctx, t.ID, []string{info.Name}); err != nil {
@@ -1350,7 +1350,7 @@ func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadReque
 		}
 	}
 	switch {
-	case unknown == len(picked):
+	case unknown > 0 && unknown == len(picked): // no version at all is no byte, not an unknown size
 		out["bytes"] = nil
 		out["note"] = previewNoteSizesUnannounced
 	default:
@@ -1384,36 +1384,40 @@ func previewVersion(ctx context.Context, eng *catalogue.Engine, ct catalogue.Tar
 	return info, picked, nil
 }
 
-// The pages a preview of a package with a range reads (Q-CUR-191): the versions of a range may lie past the newest maxVersions, so the
-// preview pages on, at least previewRangePage versions a page and at most previewRangePages pages; without a range it reads the one
-// page of the bulk's maxVersions (Q-CUR-65).
+// The pages a preview of a package reads that leaves versions out, by a range or as pre-releases (Q-CUR-191, Q-CUR-304): the versions it
+// takes may lie past the newest maxVersions, so the preview pages on, at least previewRangePage versions a page and at most
+// previewRangePages pages; a preview that leaves nothing out reads the one page of the bulk's maxVersions (Q-CUR-65).
 const (
 	previewRangePage  = 1000
 	previewRangePages = 10
 )
 
+// leftOut counts what a package's bounds left out of a preview: the strings a range left out because the format does not rank them
+// (Q-CUR-192), and the pre-releases left out because includePrereleases is false (Q-CUR-304).
+type leftOut struct{ notVersions, prereleases int }
+
 // previewPackage counts the versions a package's bulk takes, as its planner takes them (queue.Picker, Q-CUR-191): the range, then the
 // pre-releases, then the newest maxVersions. info is the last page read; Done says whether the preview read to the list's end.
-// notVersions counts the strings the range left out because the format does not rank them (Q-CUR-192).
+// left counts what the bounds left out without a word of the upstream's.
 func previewPackage(ctx context.Context, eng *catalogue.Engine, ct catalogue.Target, format, name string, b downloadBounds) (
-	info discover.PackageInfo, picked []discover.VersionFacts, notVersions int, err error,
+	info discover.PackageInfo, picked []discover.VersionFacts, left leftOut, err error,
 ) {
 	pick := queue.Picker{Selection: queue.Selection{Range: b.versionRange(), IncludePrereleases: b.IncludePrereleases, Max: b.MaxVersions}}
+	pick.Order, _ = versionOrder(format) // a range without an order was refused by downloadRange
 	rq := discover.VersionsRequest{Limit: b.MaxVersions}
 	pages := 1
-	if pick.Range.Set() {
-		pick.Order, _ = versionOrder(format) // downloadRange found it
+	if pick.Range.Set() || !pick.IncludePrereleases {
 		rq.Limit, pages = max(b.MaxVersions, previewRangePage), previewRangePages
 	}
 	for range pages {
 		if info, err = eng.Versions(ctx, ct, name, rq); err != nil {
-			return info, nil, 0, err
+			return info, nil, left, err
 		}
 		for _, v := range info.Versions {
-			take, full := pick.Take(v.Version, slices.Contains(v.Flags, "prerelease"))
+			take, full := pick.Take(v.Version)
 			if full {
 				info.Done = true // the bound is reached: what follows is not the bulk's
-				return info, picked, pick.NotVersions, nil
+				return info, picked, leftOut{pick.NotVersions, pick.Prereleases}, nil
 			}
 			if take {
 				picked = append(picked, v)
@@ -1424,7 +1428,7 @@ func previewPackage(ctx context.Context, eng *catalogue.Engine, ct catalogue.Tar
 		}
 		rq.Cursor = info.Cursor
 	}
-	return info, picked, pick.NotVersions, nil
+	return info, picked, leftOut{pick.NotVersions, pick.Prereleases}, nil
 }
 
 // previewWithoutCatalogue is the preview of a process without the catalogue: a version of unknown size, a package not counted.

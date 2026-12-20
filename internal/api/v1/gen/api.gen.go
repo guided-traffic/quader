@@ -25197,10 +25197,13 @@ type RemoteDownloadPreview struct {
 	NotVersions int `json:"notVersions"`
 
 	// Note The code of what the counts leave open, which the screen says in its own words (R-UI-214): `section_uncounted` (the upstream does not tell a sub-section's versions and sizes; the bounds cut while the bulk runs), `sizes_unannounced` (no size is announced; a size counts once the file is stored), `more_versions` (the upstream lists more versions than one answer holds; the bulk counts the rest while it runs), `size_once_stored` and `counted_on_expand` (without the catalogue: a version's size is known once it is stored; a package's versions are counted when the bulk is expanded); `null` when the counts are complete.
-	Note        *RemoteDownloadPreviewNote `json:"note"`
-	Packages    *int                       `json:"packages"`
-	SizeUnknown int                        `json:"sizeUnknown"`
-	Stored      int                        `json:"stored"`
+	Note     *RemoteDownloadPreviewNote `json:"note"`
+	Packages *int                       `json:"packages"`
+
+	// Prereleases The pre-releases of the package within the range that are left out because `includePrereleases` is false (Q-CUR-304), counted down to the last version taken; 0 where they are taken and for a sub-section, whose versions are not counted.
+	Prereleases int `json:"prereleases"`
+	SizeUnknown int `json:"sizeUnknown"`
+	Stored      int `json:"stored"`
 
 	// Sync What keeping the package or the sub-section in sync would do (R-CUR-027); null for one version.
 	Sync     *RemoteDownloadSyncPreview `json:"sync"`
@@ -25230,7 +25233,9 @@ type RemoteDownloadRequest struct {
 	Again *bool `json:"again,omitempty"`
 
 	// FromVersion The lowest version of a package's bulk, included (Q-CUR-190); absent for no lower bound.
-	FromVersion        *string                    `json:"fromVersion,omitempty"`
+	FromVersion *string `json:"fromVersion,omitempty"`
+
+	// IncludePrereleases Whether pre-releases are taken, by the format's own rule (Q-CUR-304); a tag that names no version is none.
 	IncludePrereleases *bool                      `json:"includePrereleases,omitempty"`
 	Level              RemoteDownloadRequestLevel `json:"level"`
 	MaxBytes           *int64                     `json:"maxBytes,omitempty"`

@@ -303,20 +303,26 @@ const preview: Schema<'RemoteDownloadPreview'> = {
   stored: 2,
   notDelivered: 210,
   notVersions: 0,
-  bounds: { maxVersions: 10000, maxBytes: 107374182400, includePrereleases: true, fromVersion: null, toVersion: null, toInclusive: true },
+  prereleases: 48,
+  bounds: { maxVersions: 10000, maxBytes: 107374182400, includePrereleases: false, fromVersion: null, toVersion: null, toInclusive: true },
   note: 'sizes_unannounced',
   // What keeping the package in sync would do (R-CUR-027): the two delivered versions it has not stored.
   sync: { versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null },
 };
 
 /** The preview of what the dialog asks: a range of versions (Q-CUR-190) counts the 37 versions between its bounds and keeps them. */
-function previewOf(body: { readonly fromVersion?: string | null; readonly toVersion?: string | null; readonly toInclusive?: boolean } | null): Schema<'RemoteDownloadPreview'> {
+function previewOf(
+  body: { readonly fromVersion?: string | null; readonly toVersion?: string | null; readonly toInclusive?: boolean; readonly includePrereleases?: boolean } | null,
+): Schema<'RemoteDownloadPreview'> {
   const from = body?.fromVersion ?? null;
   const to = body?.toVersion ?? null;
+  // The pre-releases the default leaves out are said under the box that takes them in (Q-CUR-304).
+  if (body?.includePrereleases) return { ...preview, versions: 260, sizeUnknown: 260, prereleases: 0, bounds: { ...preview.bounds, includePrereleases: true } };
   if (!from && !to) return preview;
   return {
     ...preview,
     versions: 37,
+    prereleases: 6,
     sizeUnknown: 37,
     stored: 2,
     notDelivered: 35,

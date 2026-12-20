@@ -146,6 +146,10 @@ function count(n: number): string {
             <dd>
               @if (p.versions !== null) {
                 {{ number(p.versions) }}
+                @if (p.versions === 0 && p.prereleases > 0) {
+                  <!-- A zero that the default makes is explained where it stands (Q-CUR-304). -->
+                  <span class="secondary" data-testid="download-only-prereleases" i18n="@@upstream.preview.only-prereleases">Only pre-releases lie within these bounds. Tick Include pre-releases to download them.</span>
+                }
               } @else {
                 <span i18n="@@upstream.preview.versions-unknown">Not told by the upstream</span>
               }
@@ -162,7 +166,7 @@ function count(n: number): string {
             }
             <dt i18n="@@upstream.preview.size">Size</dt>
             <dd>
-              @if (p.bytes !== null && p.bytes > 0) {
+              @if (p.bytes !== null && (p.bytes > 0 || p.versions === 0)) {
                 {{ size(p.bytes) }}
               } @else if (p.sizeUnknown === 0) {
                 <span i18n="@@upstream.preview.size-unknown">Not told by the upstream</span>
@@ -296,9 +300,16 @@ function count(n: number): string {
             </div>
             <!-- The box and its mark in a row of their own: the mark's bar stands at the box, not at the whole fieldset. -->
             <div class="bound-row">
-              <quader-checkbox [checked]="prereleases() ?? top.includePrereleases" (checkedChange)="prereleases.set($event)">
+              <quader-checkbox
+                [checked]="prereleases() ?? top.includePrereleases"
+                [describedBy]="leftOutPrereleases() ? 'preview-prereleases-left-out' : null"
+                (checkedChange)="prereleases.set($event)"
+              >
                 <ng-container i18n="@@upstream.preview.prereleases">Include pre-releases</ng-container>
               </quader-checkbox>
+              @if (leftOutPrereleases(); as n) {
+                <p id="preview-prereleases-left-out" class="hint left-out" data-testid="download-prereleases-left-out" i18n="@@upstream.preview.prereleases-left-out">{n, plural, =1 {Leaves out 1&nbsp;pre-release.} other {Leaves out {{ number(n) }}&nbsp;pre-releases.}}</p>
+              }
               <quader-agent-mark [on]="marks.has('includePrereleases')" />
             </div>
           </fieldset>
@@ -390,7 +401,8 @@ function count(n: number): string {
       inline-size: auto;
       max-inline-size: 100%;
     }
-    .field-error {
+    .field-error,
+    .left-out {
       margin: 0;
     }
   `,
@@ -484,6 +496,9 @@ export class DownloadPreviewDialog {
   protected readonly failure = failureOf(this.read);
   protected readonly fromError = computed(() => rangeErrorText(this.failure(), '/fromVersion'));
   protected readonly toError = computed(() => rangeErrorText(this.failure(), '/toVersion'));
+
+  /** The pre-releases the bounds leave out, said under the box that takes them in (Q-CUR-304); 0 says nothing. */
+  protected readonly leftOutPrereleases = computed(() => this.preview()?.prereleases ?? 0);
 
   /** The versions the opened package lists on its first page, offered in both fields; a failed read offers none. */
   private readonly listed = resource({

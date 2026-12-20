@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -374,20 +373,17 @@ func (m *MirrorHost) planner(ctx context.Context, repoID int64) (cat formats.Cat
 
 // Versions implements [queue.Planner] over the format's catalogue (Package): the versions the selection takes, newest first by the
 // catalogue's order, each with the size the upstream announces. The selection's range is read in the format's order of the view adapter
-// (rangeOrder, Q-CUR-190), the order the catalogue lists the versions in.
+// (rangeOrder, Q-CUR-190), the order the catalogue lists the versions in, and its pre-releases are the view adapter's (Q-CUR-304).
 func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, sel queue.Selection) ([]queue.PlannedVersion, error) {
 	cat, u, format, err := m.planner(ctx, repoID)
 	if err != nil {
 		return nil, err
 	}
-	pick := queue.Picker{Selection: sel}
-	if sel.Range.Set() {
-		o, ok := rangeOrder(format)
-		if !ok {
-			return nil, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The format "+format+" has no order of versions to bound a download by.")
-		}
-		pick.Order = o
+	o, ok := rangeOrder(format)
+	if !ok && sel.Range.Set() {
+		return nil, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The format "+format+" has no order of versions to bound a download by.")
 	}
+	pick := queue.Picker{Selection: sel, Order: o}
 	var out []queue.PlannedVersion
 	var cursor discover.Cursor
 	for {
@@ -399,7 +395,7 @@ func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, se
 			return nil, nil
 		}
 		for _, v := range info.Versions {
-			take, full := pick.Take(v.Version, slices.Contains(v.Flags, "prerelease"))
+			take, full := pick.Take(v.Version)
 			if full {
 				return out, nil
 			}
@@ -421,7 +417,7 @@ func rangeOrder(format string) (remotecuration.Order, bool) {
 	if !ok || f.View() == nil {
 		return remotecuration.Order{}, false
 	}
-	o := remotecuration.Order{View: f.View()}
+	o := remotecuration.Order{View: f.View(), Prerelease: f.View().Prerelease}
 	if c := f.Descriptor().VersionCanon; c != nil {
 		o.Canon = c
 	}

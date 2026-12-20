@@ -55,6 +55,9 @@ type Order struct {
 	View VersionOrder
 	// Canon is nil for a format without a canon, and for versions that are canonical already: they are compared as they are spelled.
 	Canon VersionCanon
+	// Prerelease is the view adapter's answer whether a version is a pre-release (Q-API-433), which a bulk's includePrereleases reads;
+	// nil where the order compares alone (the rules, which know no pre-releases) and for a format without pre-releases.
+	Prerelease func(version string) bool
 }
 
 // Rank returns the canonical form of v and whether the format ranks it: a version by the format's canon whose sort key has the class

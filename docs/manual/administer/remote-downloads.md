@@ -21,6 +21,7 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 
 Both bulk downloads open a preview of versions and bytes, what is stored already and what is not delivered, with bounds you may lower.
 Versions compare in the format's own order; a tag that names no version, such as `latest`, lies outside every range.
+Pre-releases are left out unless you tick **Include pre-releases**; the preview says how many it leaves out.
 
 Every download is a row of the repository's queue. One you start of a delivered version is charged to you; the rest is system work.
 What the rules do not deliver is kept for examination and removed after the repository's days (30 unless changed), or at once on a

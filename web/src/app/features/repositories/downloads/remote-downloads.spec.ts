@@ -99,6 +99,8 @@ function refusedBulk() {
   return downloadBulk({
     id: 'b-hub',
     subject: 'guidedtraffic/valkey-operator',
+    // Started with pre-releases, which **Start again** keeps whatever a new download takes by default (Q-CUR-304).
+    bounds: { maxVersions: 100, maxBytes: 107374182400, includePrereleases: true, fromVersion: null, toVersion: null, toInclusive: true },
     state: 'failed',
     versionsFound: 0,
     versionsQueued: 0,
@@ -261,7 +263,7 @@ describe('The tab Downloads of a remote repository', () => {
     const bulk = root.querySelector<HTMLElement>('[data-testid="download-bulk"]')!;
     expect(text(bulk)).toContain('Every version of @acme/a');
     expect(text(bulk)).toContain('3 of 3 versions found are queued');
-    expect(text(bulk)).toContain('At most 100 versions and 100.0 GiB, pre-releases included');
+    expect(text(bulk)).toContain('At most 100 versions and 100.0 GiB, without pre-releases');
     [...bulk.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Cancel bulk'))!.click();
     await settle(fixture);
     expect(fake.calls).toContain('cancel-bulk web/npmjs b-1');

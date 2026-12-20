@@ -586,6 +586,29 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-CUR-010 a new download leaves pre-releases out by the server\'s default and says how many; a zero of pre-releases alone is explained, and the box takes them in', async () => {
+    const { root, fixture, downloads } = await open({ manage: true, url: '/projects/web/repositories/npmjs/upstream?name=lodash' });
+    downloads.previewAnswer = { ...downloads.previewAnswer, versions: 0, bytes: 0, sizeUnknown: 0, stored: 0, prereleases: 12 };
+    button(root.querySelector('quader-upstream-package')!, 'Download every version').click();
+    await settle(fixture);
+    const d = dialog();
+    const box = d.querySelector<HTMLInputElement>('.bounds input[type="checkbox"]')!;
+    expect(box.checked).toBe(false);
+    // The default is the server's alone: the request names none.
+    expect(downloads.previews.at(-1)).toEqual({ level: 'package', name: 'lodash' });
+    const left = d.querySelector('[data-testid="download-prereleases-left-out"]')!;
+    expect(text(left)).toBe('Leaves out 12 pre-releases.');
+    expect(box.getAttribute('aria-describedby')).toBe(left.id);
+    expect(text(d.querySelector('[data-testid="download-only-prereleases"]')!)).toBe('Only pre-releases lie within these bounds. Tick Include pre-releases to download them.');
+    await expectAccessible(root);
+    downloads.previewAnswer = { ...downloads.previewAnswer, versions: 12, sizeUnknown: 12, bytes: null, prereleases: 0 };
+    box.click();
+    await settle(fixture);
+    expect(downloads.previews.at(-1)).toEqual({ level: 'package', name: 'lodash', includePrereleases: true });
+    expect(d.querySelector('[data-testid="download-prereleases-left-out"]')).toBeNull();
+    expect(d.querySelector('[data-testid="download-only-prereleases"]')).toBeNull();
+  });
+
   it('R-CUR-027 the preview offers Once and Keep in sync: a sync counts its first run, says the interval and that it stores only what is delivered', async () => {
     const { root, fixture, downloads } = await open({ manage: true, url: '/projects/web/repositories/npmjs/upstream?name=lodash' });
     downloads.previewAnswer = { ...downloads.previewAnswer, notDelivered: 1, sync: { versions: 2, delivered: true, intervalSeconds: 21_600, paused: false, existing: null } };

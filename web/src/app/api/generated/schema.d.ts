@@ -12315,7 +12315,8 @@ export interface paths {
          *     how many are stored already and how many the delivery rules do not deliver, and the bounds that apply. Where the upstream
          *     catalogue cannot count a level, `versions` and `bytes` are `null` and `note` says that the bounds cut while the bulk runs. Nothing
          *     is queued and nothing is fetched. A package's range of versions is counted as the bulk takes it, and `notVersions` says how many
-         *     strings of the package it left out because the format does not rank them (Q-CUR-192). `sync` says what keeping the package or the
+         *     strings of the package it left out because the format does not rank them (Q-CUR-192), `prereleases` how many pre-releases it
+         *     left out because `includePrereleases` is false, its default (Q-CUR-304). `sync` says what keeping the package or the
          *     sub-section in sync would do (R-CUR-027): what its first run would queue, whether the rules deliver the package at all, the
          *     repository's interval and the sync the subject has already. Needs what the start of the same download
          *     needs (R-CUR-005); a local or virtual repository answers `400 not_applicable`, a sub-section of an upstream that lists no levels
@@ -29519,7 +29520,10 @@ export interface components {
             maxVersions?: number;
             /** Format: int64 */
             maxBytes?: number;
-            /** @default true */
+            /**
+             * @description Whether pre-releases are taken, by the format's own rule (Q-CUR-304); a tag that names no version is none.
+             * @default false
+             */
             includePrereleases: boolean;
             /** @description The lowest version of a package's bulk, included (Q-CUR-190); absent for no lower bound. */
             fromVersion?: string;
@@ -29560,6 +29564,8 @@ export interface components {
             notDelivered: number;
             /** @description The strings of the package the range left out because the format does not rank them, such as an OCI tag `latest` or `main` (Q-CUR-192); 0 without a range, where they are taken as before. */
             notVersions: number;
+            /** @description The pre-releases of the package within the range that are left out because `includePrereleases` is false (Q-CUR-304), counted down to the last version taken; 0 where they are taken and for a sub-section, whose versions are not counted. */
+            prereleases: number;
             bounds: components["schemas"]["RemoteDownloadBounds"];
             /**
              * @description The code of what the counts leave open, which the screen says in its own words (R-UI-214): `section_uncounted` (the upstream does not tell a sub-section's versions and sizes; the bounds cut while the bulk runs), `sizes_unannounced` (no size is announced; a size counts once the file is stored), `more_versions` (the upstream lists more versions than one answer holds; the bulk counts the rest while it runs), `size_once_stored` and `counted_on_expand` (without the catalogue: a version's size is known once it is stored; a package's versions are counted when the bulk is expanded); `null` when the counts are complete.
@@ -55534,10 +55540,11 @@ export interface operations {
                      *       "stored": 0,
                      *       "notDelivered": 0,
                      *       "notVersions": 0,
+                     *       "prereleases": 1,
                      *       "bounds": {
                      *         "maxVersions": 100,
                      *         "maxBytes": 107374182400,
-                     *         "includePrereleases": true,
+                     *         "includePrereleases": false,
                      *         "fromVersion": "5.0.0",
                      *         "toVersion": "5.4.7",
                      *         "toInclusive": true
