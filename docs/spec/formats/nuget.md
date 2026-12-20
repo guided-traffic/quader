@@ -3646,6 +3646,16 @@ stays the default:
   [catalog.go](../../../internal/formats/catalog/catalog.go) and its words `providerTermsNote`, `providerTermsLink` and
   `providerTermsConfirm` of [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts).
 - nuget.org still answers v2 (`https://www.nuget.org/api/v2/`, [V-live]) and is no second preset: its v3 preset holds the same packages.
+- **nuget.org's terms** are the "Microsoft Visual Studio Marketplace and NuGet.org Terms of Use" (<https://www.nuget.org/policies/Terms>,
+  last updated December 2026, read on 2026-12-20 [V-live]); nuget.org has been under these combined terms since January 2025 (an archived
+  copy of that version read the same day). No clause names caching or a proxy, and none sets a rate limit. What binds NuGet as well as the
+  Marketplace: no use that overburdens a Microsoft server, which the bounded mirror answers (R-REPO-052); Offerings only "directly from
+  Microsoft's publicly supported interfaces", which the v3 resources the preset reads are; and one sentence whose reach is open
+  ([H-4475](#h-4475--nugetorgs-terms-name-microsofts-own-offerings-for-microsofts-products-only)). The feed and mirror ban of December 2026
+  is a condition of an exception for security research, which Quader does not use, and the Marketplace-only clauses bind the VS Code
+  format ([vsx.md](vsx.md)), not this one. Microsoft's own documentation recommends a feed with upstreams for supply-chain protection and
+  names replicating nuget.org as a use of its catalog. No terms on the preset: R-REPO-062 asks for a note only where terms restrict a proxy
+  or an organisation.
 - Each preset's repository of the project `upstream` follows (R-REPO-066), switched off until a person switches it on, Chocolatey's with
   the confirmation of its terms.
 
@@ -8674,3 +8684,16 @@ upstream by its next link, the guard refuses that request, and a refused call an
 version list reads the whole feed and stores every page, so a remote holds a part only where a read broke off between pages. Not built:
 an answer of the held pages' versions marked as a part of the feed. Live from NUGET-READ on; real for a withheld ID of many versions on
 the PowerShell Gallery or Chocolatey whose stored feed is incomplete.
+
+### H-4475 · nuget.org's terms name Microsoft's own Offerings for Microsoft's products only
+
+Stage: the nuget.org preset of a remote, its mirror, and the Bastion that serves a remote's content. Subject: §3 of the Marketplace and
+NuGet.org Terms of Use (December 2026, the same sentence since January 2025): "You may not import, install, or use Offerings published by
+Microsoft or GitHub, or Microsoft affiliates in any products or services except for the In-Scope Products and Services", where Offerings
+include NuGet's packages and the In-Scope list names Visual Studio, Visual Studio Code, GitHub Codespaces and Azure DevOps. Read
+literally, it would bar Microsoft's packages on nuget.org (Microsoft.Extensions.\*, System.\*) from every product outside that list, the
+.NET SDK's `dotnet` included; the likely intent is the Marketplace's extensions [I], and §1 leaves an offering's use to its own terms, a
+package's licence. Not settled: whether the sentence reaches a repository that stores those packages and serves them to an organisation's
+builds, or anonymously through a Bastion. Exposure by case [I]: the Bastion, which serves them to anyone, most; a mirror less; an
+organisation's own builds through the remote least. Only Microsoft's NuGet team (support@nuget.org, the address the terms name) or a
+lawyer can settle it. Live since the nuget.org preset; real only if Microsoft reads the sentence that way.

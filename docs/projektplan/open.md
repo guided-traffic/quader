@@ -250,8 +250,10 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   virtual over a local and a remote; left: a deploy-only user's first upload of a name a remote member serves needs CONAN-7's
   `ShadowProber`, one subtest after both land; the files tab names files by hash paths, R-UI-283, for CONAN-10; test-cost §89 collides
   with CONAN-7's). CONAN-8's slot is not refilled: README-1 ran as the fifth. Planners: CRAN (`plan-cran`) still writing; editor
-  extensions and Hex landed in the plan (below). Research: whether the Marketplace and NuGet.org terms of December 2026 restrict the
-  nuget.org remote, its mirror or the Bastion (the editor extensions planner found that the terms now cover NuGet.org).
+  extensions and Hex landed in the plan (below). Research done: nuget.org has been under the combined Marketplace and NuGet.org terms since January 2025, not since
+  December 2026; the December change binds nothing Quader does; one sentence of §3 (Microsoft's own Offerings only in Microsoft's products)
+  is open, H-4475 in [nuget.md](../spec/formats/nuget.md#h-4475--nugetorgs-terms-name-microsofts-own-offerings-for-microsofts-products-only);
+  whether to ask support@nuget.org is the owner's call, asked after the open questions of editor extensions.
   Next in the queue: CONAN-10, CONAN-11, SW-14.
 - **Editor extensions planned** ([vsx-plan.md](plans/vsx-plan.md), [vsx.md](../spec/formats/vsx.md); R-VSX-001–026, Q-VSX-1–24,
   H-4430–4445; VSX-1 to VSX-10, 25 builder-days, longest chain about 15 days): a remote of Open VSX only; an unmodified VS Code cannot be
