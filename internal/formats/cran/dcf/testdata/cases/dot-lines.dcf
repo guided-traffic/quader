@@ -1,0 +1,4 @@
+Package: dotted
+Description: One
+ .x is not an empty line
+  ..

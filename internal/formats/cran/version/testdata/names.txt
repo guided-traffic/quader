@@ -1,0 +1,14 @@
+Matrix
+matrix
+data.table
+R6
+ab
+a.b
+A3
+a
+1abc
+abc.
+.abc
+a_b
+a-b
+café

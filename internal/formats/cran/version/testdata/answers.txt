@@ -1,0 +1,85 @@
+# R version 4.6.2 (2026-10-29), make.R
+version	1.0	TRUE	1.0
+version	1-0	TRUE	1.0
+version	1.0-2	TRUE	1.0.2
+version	01.2	TRUE	1.2
+version	1.0.10	TRUE	1.0.10
+version	1.0.2.9000	TRUE	1.0.2.9000
+version	0.0	TRUE	0.0
+version	4.6.2	TRUE	4.6.2
+version	1.0.0.0.0.0.0	TRUE	1.0.0.0.0.0.0
+version	1.123456789	TRUE	1.123456789
+version	1	FALSE	-
+version	1..2	FALSE	-
+version	1.	FALSE	-
+version	.1	FALSE	-
+version	1.0a	FALSE	-
+version	1.0-	FALSE	-
+version	v1.0	FALSE	-
+version	1_0	FALSE	-
+version	a.b	FALSE	-
+version	1.0~rc1	FALSE	-
+version	1.-2	FALSE	-
+version	1-.2	FALSE	-
+version	1.1234567890	TRUE	1.1234567890
+version	1.99999999999	TRUE	1.NA
+version	١.٢	FALSE	-
+pair	1.0-2	1.0.2	0	FALSE TRUE TRUE FALSE TRUE FALSE
+pair	01.2	1.2	0	FALSE TRUE TRUE FALSE TRUE FALSE
+pair	1.2	1.2.0	0	FALSE TRUE TRUE FALSE TRUE FALSE
+pair	1.0.10	1.0.2.9000	1	FALSE FALSE FALSE TRUE TRUE TRUE
+pair	1.0	1.0.0.0	0	FALSE TRUE TRUE FALSE TRUE FALSE
+pair	1.0.0.1	1.0	1	FALSE FALSE FALSE TRUE TRUE TRUE
+pair	0.9	0.10	-1	TRUE TRUE FALSE TRUE FALSE FALSE
+pair	1.2-3	1.2.3	0	FALSE TRUE TRUE FALSE TRUE FALSE
+pair	2.0	10.0	-1	TRUE TRUE FALSE TRUE FALSE FALSE
+pair	1.0.2.9000	1.0.3	-1	TRUE TRUE FALSE TRUE FALSE FALSE
+pair	3.0-1	3.0	1	FALSE FALSE FALSE TRUE TRUE TRUE
+pair	1.10-1	1.9-10	1	FALSE FALSE FALSE TRUE TRUE TRUE
+pair	0.0.1	0.0.0.9	1	FALSE FALSE FALSE TRUE TRUE TRUE
+pair	4.6.2	4.6	1	FALSE FALSE FALSE TRUE TRUE TRUE
+pair	4.6	4.6.0.1	-1	TRUE TRUE FALSE TRUE FALSE FALSE
+pair	1-0	1.0	0	FALSE TRUE TRUE FALSE TRUE FALSE
+pair	0001.0002	1.2	0	FALSE TRUE TRUE FALSE TRUE FALSE
+pair	1.0.0	1.0.0	0	FALSE TRUE TRUE FALSE TRUE FALSE
+pair	2.10	2.9	1	FALSE FALSE FALSE TRUE TRUE TRUE
+pair	1.2.3.4.5.6	1.2.3.4.5.7	-1	TRUE TRUE FALSE TRUE FALSE FALSE
+pair	123456789.1	123456788.9	1	FALSE FALSE FALSE TRUE TRUE TRUE
+pair	0.1	0.0.9999	1	FALSE FALSE FALSE TRUE TRUE TRUE
+name	Matrix	TRUE
+name	matrix	TRUE
+name	data.table	TRUE
+name	R6	TRUE
+name	ab	TRUE
+name	a.b	TRUE
+name	A3	TRUE
+name	a	FALSE
+name	1abc	FALSE
+name	abc.	FALSE
+name	.abc	FALSE
+name	a_b	FALSE
+name	a-b	FALSE
+name	café	TRUE
+dep	1	1	R	>=	4.1.0
+dep	2	1	R	>=	4.0
+dep	2	2	methods	-	-
+dep	2	3	stats	>=	4.0.0
+dep	3	1	Rcpp	>=	1.0.10
+dep	3	2	RcppArmadillo	-	-
+dep	4	1	aa	==	1.0
+dep	4	2	bb	!=	2.0.1
+dep	4	3	cc	<	3.0
+dep	4	4	dd	<=	4.0.1
+dep	4	5	ee	>	0.9
+dep	5	1	R	>=	4.0
+dep	5	2	data.table	>=	1.14.2
+dep	5	3	ggplot2	-	-
+dep	6	1	utils	-	-
+dep	6	2	tools	-	-
+dep	7	1	R	>=	4.0
+dep	7	2	R	<	5.0
+dep	8	1	aa	-	-
+dep	8	2	bb	-	-
+dep	8	3	cc	-	-
+dep	9	1	pkg	>=	1.0
+dep	10	1	xy	>=	1.0.3

@@ -18476,10 +18476,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-37 questions on [spec/formats/cran.md](spec/formats/cran.md).
+39 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 37 questions</summary>
+<summary>Q-CRAN: 39 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18520,6 +18520,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-35](spec/formats/cran.md#q-cran-35--the-setup-names-one-repository-cran-keeps-the-token-in-the-netrc-file-and-sets-three-options-of-pak) | The setup names one repository `CRAN`, keeps the token in the netrc file and sets three options of pak | Decided by the development agent on 2026-12-20 | (a) `repos = c(CRAN = "<repo>")`; the netrc file; pak's `pkg.use_bioconductor = FALSE`, `pkg.cran_metadata_url = "<repo>"`, `pkg.sysreqs_db_update = FALSE` | — |
 | [Q-CRAN-36](spec/formats/cran.md#q-cran-36--the-e2e-set-three-cases-in-the-official-r-base-462-image-with-renv-remotes-and-pak-pinned) | The e2e set: three cases in the official `r-base` 4.6.2 image with renv, remotes and pak pinned | Decided by the development agent on 2026-12-20 | (a) `r-base` by digest with renv 1.3.1, remotes 2.5.0 and pak 0.11.2, each pinned with its SHA-256; three cases: R, remotes with renv, pak | — |
 | [Q-CRAN-37](spec/formats/cran.md#q-cran-37--the-integration-tier-uses-a-counting-stub-testcranstub) | The integration tier uses a counting stub, `test/cranstub` | Decided by the development agent on 2026-12-20 | (a) A stub on `test/stubkit` with two names, one archived version, one binary and `archive.rds`, counting requests | — |
+| [Q-CRAN-38](spec/formats/cran.md#q-cran-38--rs-dcf-read-as-r-reads-it-refused-where-rs-reading-cannot-be-said-back) | R's DCF read as R reads it, refused where R's reading cannot be said back | Decided by the development agent on 2026-12-21 in building package CRAN-1 | (a) R's rules where they are unambiguous: CR, comments, folding and keep-white as R; refused with the field and the line: a field repeated, a name that is not 1 to 128 bytes of printable ASCII without `:`, a field that ends with " .", a control character but a tab. The renderer writes for R's default reading of an index, " ." after an empty first line | — |
+| [Q-CRAN-39](spec/formats/cran.md#q-cran-39--a-dependency-field-read-leniently-where-r-is-lenient-and-refused-where-r-is-silent) | A dependency field read leniently where R is lenient and refused where R is silent | Decided by the development agent on 2026-12-21 in building package CRAN-1 | (a) White space free, also between operator and version; empty entries passed over; refused with entry and byte: text after an entry, a name that is not a package name or `R`, an operator other than the six, a version `package_version` refuses, a revision of R; at most 1,000 entries | — |
 
 </details>
 

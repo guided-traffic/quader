@@ -1,0 +1,57 @@
+# The CRAN format
+
+Status: the leaves of R's rules are built (package CRAN-1 of [cran-plan.md](../projektplan/plans/cran-plan.md)): R's DCF, and names,
+versions and dependencies. No route, class or screen exists yet; the format itself starts with CRAN-4. The requirements are in
+[spec/formats/cran.md](../spec/formats/cran.md).
+
+Three facts to have in your head first:
+
+- **R's code is the protocol.** Each leaf follows R 4.6.2's source (`src/main/dcf.c`, `base/R/version.R`, `tools:::.split_dependencies`)
+  and is held to R's own answers, a table `testdata/make.R` wrote once with the pinned `r-base` image. No test runs R.
+- **Read as R reads, or refuse.** The DCF reader gives the value R gives, folded or kept white; where R's reading could not be written
+  back (a repeated field, a name outside printable ASCII, a " ." that ends a field) it refuses with the field and the line (Q-CRAN-38).
+- **Render only what reads back.** `Record.Check` refuses every value R would read otherwise; every index Quader serves passes it
+  (R-CRAN-005).
+
+## A DESCRIPTION through the leaves
+
+```mermaid
+flowchart LR
+  d["DESCRIPTION bytes<br/>at most 1 MiB"] --> p["dcf.Parse<br/>KeepWhite: DescriptionKeepWhite()"]
+  p --> r["dcf.Record<br/>fields as R reads them"]
+  r --> v["version.Parse(Version)<br/>version.ValidName(Package)"]
+  r --> dep["version.ParseDependencies<br/>Depends, Imports, LinkingTo, …"]
+  r --> w["dcf.Writer<br/>an index's records"]
+  w --> o["PACKAGES<br/>R reads back every field"]
+```
+
+| R's rule | What the leaf does |
+|---|---|
+| CR and CRLF end a line; CR CR is two | `crReader` maps them as `Rconn_fgetc` does |
+| `#` at the start of a line is a comment | skipped, also inside a value |
+| a folded continuation line loses its blanks; " ." is an empty line before the next line | the same; a " ." that ends a field is refused |
+| `keep.white` fields keep their lines whole | `Options.KeepWhite`; `DescriptionKeepWhite()` is R's list |
+| a repeated field keeps the last value | refused (Q-CRAN-3) |
+| any bytes before `:` name a field | 1 to 128 bytes of printable ASCII without `:` |
+| `1.0-2` = `1.0.2`, `1.2` = `1.2.0` | `Compare` part by part, missing parts 0; `SortKey` drops trailing zero parts |
+
+## The files
+
+| File | Responsibility |
+|---|---|
+| [dcf/dcf.go](../../internal/formats/cran/dcf/dcf.go) | `Reader` and `Parse`: R's DCF with the bounds of R-DEB-034 (512 fields, 1 MiB a field) and 1 MiB a DESCRIPTION; `*Error` names the line and the field |
+| [dcf/render.go](../../internal/formats/cran/dcf/render.go) | `Record.Check`, `Append`, `Bytes` and `Writer`: continuation lines of one space, " ." for an empty line, a blank line between records |
+| [version/version.go](../../internal/formats/cran/version/version.go) | `ValidName`, `Parse`, `Compare`, `Canonical` (as R prints a version), `SortKey` for `versionkey` |
+| [version/deps.go](../../internal/formats/cran/version/deps.go) | `ParseDependencies`, `Condition.Holds` for the six operators, `Holds` over a name's conditions (Q-CRAN-39) |
+
+Both are leaves (`internal/archtest/layers.go`, with `cran/rds` of CRAN-2): they import `versionkey` and the standard library.
+
+## Tests
+
+| Tier | Where | Data |
+|---|---|---|
+| Unit, `cran/dcf` | `TestR_CRAN_004_*`: the 29 cases of `testdata/cases/` against R's `read.dcf` in both modes, Parse's one record, the bounds by declared sizes, each refusal with its line. `TestR_CRAN_005_*`: the renderer's bytes R read back (`cases/rendered.dcf`), every case's records read back, each refusal, the writer | cases of a few hundred bytes; the bounds as strings of 1 MiB built in the test |
+| Unit, `cran/version` | `TestR_CRAN_003_*`: R's answers for 25 versions, 22 pairs with all six operators, 14 names and 10 dependency fields; the keys' order; each refusal with its entry and byte | `testdata/*.txt`, under 3 KB |
+
+To renew R's answers after an R release, raise the image in both `testdata/make.R` and run them as their header says; a changed line of
+`answers.txt` is a change of R's rules to read before the leaf follows it.

@@ -3395,3 +3395,16 @@ the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless
 | Render | `package-version-conan`, `-details`, `-deprecated`, `-unchecked` (plain) and `trash-conan` (power), in English and German, in Conan's budget of 12 pairs; the seed's repository `native-libraries` and its recipes (`web/e2e/renders/conan.ts`) | 5 screens, 48 pictures a language (6 to 18 each), no finding [V] | recipes and binaries under 1 KB | a push that changes Conan's own code and the nightly: about 18 s a language at 0.378 s a picture [I] |
 
 No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, area or screen.
+
+## 89. What the leaves of R's rules add (CRAN-1, 2026-12-21)
+
+R's DCF and R's names, versions and dependencies, held to R 4.6.2's answers (formats/cran.md R-CRAN-003 to R-CRAN-005). Measured on the
+development machine (`darwin/arm64`, at a load average of about 25 from other sessions) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran/dcf` | `TestR_CRAN_004_*` (five), `TestR_CRAN_005_*` (four) | the tests 0.07 s, `TestR_CRAN_004_DCFBounds` the most; the package with race and coverage 1.6 to 3.7 s [V] | 29 case files of a few hundred bytes and their answers (9 KB); the bounds as strings of 1 MiB built in the test | the job `unit tests`: about 1 s [I] |
+| Unit, `internal/formats/cran/version` | `TestR_CRAN_003_*` (six) | under 0.01 s each; the package with race and coverage 1.2 s [V] | four tables and their answers, about 3 KB | under a second [I] |
+
+No R runs in a test: `testdata/make.R` wrote each table once in the pinned image. No integration case, no e2e leg and no render. With 25
+formats the cost stays CRAN's own.

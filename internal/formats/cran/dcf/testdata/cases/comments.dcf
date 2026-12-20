@@ -1,0 +1,8 @@
+# a comment before the record
+Package: commented
+# a comment between fields
+Description: one
+# a comment inside a value
+  two
+#no space
+Version: 1.0

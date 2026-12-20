@@ -1,0 +1,8 @@
+Package: tinydep
+Version: 0.1.0
+Authors@R: c(
+    person("Ada", "Lovelace", , "ada@example.com", role = c("aut", "cre")),
+    person("Alan", "Turing", role = "ctb")
+  )
+Config/testthat/edition: 3
+Config/Needs/website: pkgdown

@@ -1,0 +1,15 @@
+Package: rendered
+Version: 1.0-2
+Description: First paragraph.
+ .
+ Second, with	a tab.
+ #not a comment
+ .x is a line
+ .
+ .
+ End: of it.
+Depends: R (>= 4.1),
+ methods
+URL:
+Authors@R: person("Ada", "Lovelace")
+Title: Café über Ångström

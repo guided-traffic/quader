@@ -495,6 +495,9 @@ Normative rules:
      `formats/conan/archive` and `formats/conan/recipe` (the manifest and its hash, `conaninfo.txt` and the package ID, the archives'
      members held to the manifest, the recipe's facts read as written, [formats/conan.md](formats/conan.md) R-CONAN-012, R-CONAN-027), and
      `formats/conan/pkgsign` (what a package signing plugin's file names, R-CONAN-029).
+     The CRAN rule libraries `formats/cran/dcf`, `formats/cran/version` and `formats/cran/rds` are leaves by list entry (R's DCF read as
+     R 4.6.2 reads it and written only as it reads back, names, versions and dependencies after `package_version`, and R's serialization,
+     [formats/cran.md](formats/cran.md) R-CRAN-003 to R-CRAN-005, R-CRAN-018).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.

@@ -1,7 +1,8 @@
 # CRAN repositories
 
 Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"), to be built after
-Conan and after the open security gaps of the following week; nothing of it is built. Every requirement names the package of
+Conan and after the open security gaps of the following week. Built: the leaves of R's DCF, names, versions and dependencies (CRAN-1, in
+part R-CRAN-003 to R-CRAN-005); nothing a client reaches yet. Every requirement names the package of
 [cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes the platform's contract, and the
 plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
 
@@ -150,18 +151,25 @@ Acceptance criteria:
 ### R-CRAN-003 · Names and versions
 Priority: **P2** · Covers: PKG-CRAN-002
 
-Status: **Not built** (package CRAN-1).
+Status: **Built in part** (2026-12-21, package CRAN-1): [version.go](../../../internal/formats/cran/version/version.go) (the name rule,
+the grammar, R's order, the sort key) and [deps.go](../../../internal/formats/cran/version/deps.go) (the dependency syntax, Q-CRAN-39),
+held to R 4.6.2's answers of [testdata/make.R](../../../internal/formats/cran/version/testdata/make.R). Not built: one spelling per name in
+a local repository, one version for two R holds equal, the key stored through the view adapter (CRAN-4).
 
 - **A name** matches R's `[[:alpha:]][[:alnum:].]*[[:alnum:]]` in ASCII, at most 128 bytes [I]; names are case-sensitive, as R reads
-  them (`Matrix` and `matrix` are two packages) [V-doc]. A local repository takes one spelling per name ignoring case, so that two
+  them (`Matrix` and `matrix` are two packages) [V-doc]. R's classes take letters outside ASCII in a UTF-8 locale (`café` in R 4.6.2);
+  Quader does not. A local repository takes one spelling per name ignoring case, so that two
   packages that differ only by case never meet in one directory of a case-insensitive file system.
-- **A version** matches R's `([0-9]+[.-]){1,}[0-9]+`, at most 64 bytes, each part at most 9 digits [I]; versions compare as R 4.6.2's
+- **A version** matches R's `([0-9]+[.-]){1,}[0-9]+`, at most 64 bytes, each part at most 9 digits [I] (R takes a part up to 2^31-1 and
+  prints a longer one as `NA`); versions compare as R 4.6.2's
   `package_version` does (Q-CRAN-4): part by part as numbers, `-` and `.` alike, missing parts as `0` [V-run: `1.2` equals `1.2.0`].
   Two versions R holds equal are one version (Q-CRAN-15). R has no pre-release: a development version is a fourth part by convention
   (`1.0.2.9000`), ordered as any other.
 - **A dependency** is R's form: `<pkg>` or `<pkg> (<op> <ver>)` with `<op>` one of `>=`, `>`, `==`, `<=`, `<` and `!=`, entries
-  separated by `,`, whitespace and line breaks free; `R (>= <ver>)` names the R version; a repeated name is a second condition that must
-  hold as well [V-doc `tools:::.split_dependencies`, I: `!=`].
+  separated by `,`, whitespace and line breaks free, also between an operator and its version as R's `R_version` filter reads it;
+  `R (>= <ver>)` names the R version; a repeated name is a second condition that must hold as well; an empty entry is passed over
+  [V-doc `tools:::.split_dependencies`; every operator in R 4.6.2's answers of the leaf's table]. Anything else is refused with its entry
+  and byte (Q-CRAN-39, H-4491).
 - **The stored sort key** of a version (R-API-029) is `versionkey`'s encoding of R's order.
 
 Acceptance criteria:
@@ -173,7 +181,10 @@ Acceptance criteria:
 ### R-CRAN-004 · A package file and its DESCRIPTION
 Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005, PKG-CRAN-011
 
-Status: **Not built** (packages CRAN-1 and CRAN-3).
+Status: **Built in part** (2026-12-21, package CRAN-1): the DESCRIPTION's DCF, [dcf.go](../../../internal/formats/cran/dcf/dcf.go) (R's
+rules of `dcf.c`, the bounds and the refusals of Q-CRAN-3 and Q-CRAN-38), held to R 4.6.2's `read.dcf` over the cases of
+[testdata/make.R](../../../internal/formats/cran/dcf/testdata/make.R). Not built: the package file, its encodings, `Built` and `SHA256`
+(CRAN-3).
 
 A package file is read through the untrusted readers within R-ARCH-028's bounds, never extracted (Q-CRAN-5):
 
@@ -187,8 +198,10 @@ A package file is read through the untrusted readers within R-ARCH-028's bounds,
 - **The top directory** is the package's name, the one directory every member lies below; another member at the top, a link that
   leaves the archive, or two `DESCRIPTION`s refuse the file.
 - **The DESCRIPTION** is read by R's DCF rules (Q-CRAN-3) within the bounds Debian's paragraphs have ([debian.md](debian.md)
-  R-DEB-034: at most 512 fields, 1 MiB a field), and 1 MiB in all; a field repeated, a name with whitespace, a line neither a field nor a
-  continuation refuse it with the field's name.
+  R-DEB-034: at most 512 fields, 1 MiB a field), and 1 MiB in all; a field repeated, a name outside printable ASCII or with white space
+  or `:`, a line neither a field nor a continuation, a field that ends with " .", a control character refuse it with the field's name and
+  line (Q-CRAN-38, H-4490). R's comments, CR line ends and folding are read as R reads them; `Description`, `Authors@R`, `Author`,
+  `Built` and `Packaged` keep their white space, as `tools:::.read_description` keeps it.
   `Encoding:` `UTF-8`, `latin1` and `latin2` are read and kept as UTF-8, any other refuses the file (Q-CRAN-17).
 - **What must hold**: `Package` is a name and `Version` a version of R-CRAN-003, both matching the file's name and path (R-CRAN-010);
   a binary carries `Built` of R's form (Q-CRAN-14); a source package carries none.
@@ -209,7 +222,8 @@ Acceptance criteria:
 ### R-CRAN-005 · The index in three forms
 Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-016
 
-Status: **Not built** (packages CRAN-1, CRAN-2 and CRAN-5).
+Status: **Built in part** (2026-12-21, package CRAN-1): the leaf's renderer, [render.go](../../../internal/formats/cran/dcf/render.go),
+whose bytes R 4.6.2 read back field for field. Not built: the RDS writer (CRAN-2), the three forms of an index (CRAN-5).
 
 Each contrib directory's index is rendered from one parsed form into three files that never disagree (Q-CRAN-6):
 
@@ -223,7 +237,7 @@ Each contrib directory's index is rendered from one parsed form into three files
   read from the DESCRIPTION, and `MD5sum`, `SHA256` and `Published` (the commit's time in UTC, `YYYY-MM-DD hh:mm:ss UTC`, as CRAN
   writes it [V-live]); `File` where the file's name is not `<pkg>_<ver>` with the type's extension (R 4.6's binaries).
 - **Rendered from parsed fields**: no byte of a DESCRIPTION or an upstream index reaches an index but through the leaf's renderer, which
-  writes a value's lines as continuation lines and refuses a field name it would not read back.
+  writes a value's lines as continuation lines and refuses a field name or a value it would not read back (Q-CRAN-38).
 - **The headers**: an `ETag` of the index's revision (R-CRAN-008) or of the stored document and the caller's view (R-CRAN-016), `304` to
   `If-None-Match` (pak sends it [V-doc]); `Cache-Control: no-cache` for a repository that needs a credential, `public, max-age=60` for a
   public one.
@@ -1416,6 +1430,43 @@ against the network.
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-015 to R-CRAN-021, R-CRAN-028.
 
+### Q-CRAN-38 · R's DCF read as R reads it, refused where R's reading cannot be said back
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-1 — selected from the options below; it stands until
+the owner objects. Built: [dcf.go](../../../internal/formats/cran/dcf/dcf.go), [render.go](../../../internal/formats/cran/dcf/render.go).
+
+Context: R 4.6.2's `read.dcf` (`dcf.c`) maps CR and CRLF to a line feed, skips a line that starts with `#` wherever it stands, folds a
+value (each continuation line without its blanks, " ." an empty line joined only before a next line of the field) unless the caller keeps
+it white, and takes any bytes before the first `:` as a name. A " ." that ends a folded field is carried into the next field's first
+continuation line, and a repeated field keeps the last value [V-run, the leaf's table]. Quader renders every index from parsed fields
+(R-CRAN-005).
+
+| Option | For | Against |
+|---|---|---|
+| (a) R's rules where they are unambiguous: CR, comments, folding and keep-white as R; refused with the field and the line: a field repeated, a name that is not 1 to 128 bytes of printable ASCII without `:`, a field that ends with " .", a control character but a tab. The renderer writes for R's default reading of an index, " ." after an empty first line (chosen) | Every value read is the value R reads, every rendered byte reads back in R [V-run]; a DESCRIPTION cannot carry a name or a value into a screen or an index that R would read otherwise | A hand-made DESCRIPTION R accepts can be refused (H-4490) |
+| (b) Debian's syntax: no comments, a CR refused, names `[A-Za-z][A-Za-z0-9-]` | The rules of a built leaf | Refuses `Authors@R`, `Config/testthat/edition` and comments R ignores |
+| (c) R's reading byte for byte, nothing refused | Accepts what R accepts | A repeated field, a name with spaces and a carried " ." would reach an index that R reads differently from what Quader stored |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-004, R-CRAN-005.
+
+### Q-CRAN-39 · A dependency field read leniently where R is lenient and refused where R is silent
+
+Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-1 — selected from the options below; it stands until
+the owner objects. Built: [deps.go](../../../internal/formats/cran/version/deps.go).
+
+Context: `tools:::.split_dependencies` splits at `,`, takes the leading `[[:alnum:].]+` as the name and needs white space after the
+operator; whatever follows `)` is dropped. R's `R_version` filter removes all white space first, so `R (>=4.1)` is read there
+[V-doc `tools/R/utils.R`, `utils/R/packages.R`]. `install.packages` passes over empty entries; Writing R Extensions also allows
+`R (>= r56550)`, a revision of R's sources.
+
+| Option | For | Against |
+|---|---|---|
+| (a) White space free, also between operator and version; empty entries passed over; refused with entry and byte: text after an entry, a name that is not a package name or `R`, an operator other than the six, a version `package_version` refuses, a revision of R; at most 1,000 entries (chosen) | Reads every field R installs from; a malformed field is named where it breaks | `R (>= r56550)` is not read (H-4491) |
+| (b) `.split_dependencies`'s expressions as they are | R's own code | Refuses `(>=4.1)` that R's filter reads, accepts `pkg (>= 1.0) junk` |
+| (c) Writing R Extensions' form strictly (a space after the operator, no empty entry) | One form | Refuses packages R installs, as `Imports: a, b,` |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-003.
+
 ## What this does not cover
 
 ### H-4410 · An older R does not see a package whose newest version needs a newer R
@@ -1517,3 +1568,15 @@ first asks, not ahead.
 Component: the upload (R-CRAN-004, R-CRAN-011, Q-CRAN-14, Q-CRAN-17). Subject: a binary whose `Built` names no platform, and a DESCRIPTION
 in an encoding other than UTF-8, latin1 and latin2. **Live**: the first is taken in any binary directory of its R and OS type; the second
 is refused with a sentence that names the encoding.
+
+### H-4490 · A DESCRIPTION R reads with a repeated field or an unusual field name is refused
+
+Component: the DCF reader (R-CRAN-004, Q-CRAN-3, Q-CRAN-38). Subject: a package file made by hand whose DESCRIPTION repeats a field, names
+a field with white space, a byte outside ASCII or more than 128 bytes, ends a field with " .", or holds a control character. **Dormant**
+until such a file is uploaded or a remote's index holds such an entry: R reads it, Quader refuses it with the field and the line. A package
+`R CMD build` wrote from a regular DESCRIPTION has none of these [I].
+
+### H-4491 · A dependency on a revision of R's sources is not read
+
+Component: the dependencies (R-CRAN-003, Q-CRAN-39). Subject: `Depends: R (>= r56550)`, which Writing R Extensions allows for R-devel
+and R-patched. **Dormant** until such a package arrives: the leaf refuses the field with the entry (`TestR_CRAN_003_DependencyRefusals`).

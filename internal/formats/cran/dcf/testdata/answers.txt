@@ -1,0 +1,217 @@
+# R version 4.6.2 (2026-10-29), read.dcf of every file of cases/ (make.R)
+authors-at-r	folded	records	1
+authors-at-r	folded	1	Package	tinydep
+authors-at-r	folded	1	Version	0.1.0
+authors-at-r	folded	1	Authors@R	c(\nperson("Ada", "Lovelace", , "ada@example.com", role = c("aut", "cre")),\nperson("Alan", "Turing", role = "ctb")\n)
+authors-at-r	folded	1	Config/testthat/edition	3
+authors-at-r	folded	1	Config/Needs/website	pkgdown
+authors-at-r	kept	records	1
+authors-at-r	kept	1	Package	tinydep
+authors-at-r	kept	1	Version	0.1.0
+authors-at-r	kept	1	Authors@R	c(\n    person("Ada", "Lovelace", , "ada@example.com", role = c("aut", "cre")),\n    person("Alan", "Turing", role = "ctb")\n  )
+authors-at-r	kept	1	Config/testthat/edition	3
+authors-at-r	kept	1	Config/Needs/website	pkgdown
+basic	folded	records	1
+basic	folded	1	Package	acmehello
+basic	folded	1	Version	1.0.0
+basic	folded	1	Title	Say Hello
+basic	folded	1	License	MIT + file LICENSE
+basic	kept	records	1
+basic	kept	1	Package	acmehello
+basic	kept	1	Version	1.0.0
+basic	kept	1	Title	Say Hello
+basic	kept	1	License	MIT + file LICENSE
+blank-lines-around	folded	records	1
+blank-lines-around	folded	1	Package	around
+blank-lines-around	folded	1	Version	1.0
+blank-lines-around	kept	records	1
+blank-lines-around	kept	1	Package	around
+blank-lines-around	kept	1	Version	1.0
+case-sensitive-names	folded	records	1
+case-sensitive-names	folded	1	Package	casing
+case-sensitive-names	folded	1	package	lower
+case-sensitive-names	folded	1	Version	1.0
+case-sensitive-names	kept	records	1
+case-sensitive-names	kept	1	Package	casing
+case-sensitive-names	kept	1	package	lower
+case-sensitive-names	kept	1	Version	1.0
+colon-in-value	folded	records	1
+colon-in-value	folded	1	Package	colon
+colon-in-value	folded	1	URL	https://example.com:8080/a:b
+colon-in-value	folded	1	Date/Publication	2026-12-20 10:00:00 UTC
+colon-in-value	kept	records	1
+colon-in-value	kept	1	Package	colon
+colon-in-value	kept	1	URL	https://example.com:8080/a:b
+colon-in-value	kept	1	Date/Publication	2026-12-20 10:00:00 UTC
+comments	folded	records	1
+comments	folded	1	Package	commented
+comments	folded	1	Description	one\ntwo
+comments	folded	1	Version	1.0
+comments	kept	records	1
+comments	kept	1	Package	commented
+comments	kept	1	Description	one\n  two
+comments	kept	1	Version	1.0
+continuation-at-start	folded	error
+continuation-at-start	kept	error
+continuation	folded	records	1
+continuation	folded	1	Package	folded
+continuation	folded	1	Description	First line\nsecond line\nthird line
+continuation	folded	1	Title	Spaces after the colon
+continuation	folded	1	Author	A. Person [aut],\nB. Person [ctb]
+continuation	kept	records	1
+continuation	kept	1	Package	folded
+continuation	kept	1	Description	First line  \n    second line\t \n\t  third line
+continuation	kept	1	Title	Spaces after the colon
+continuation	kept	1	Author	A. Person [aut],\n  B. Person [ctb]
+control-character	folded	records	1
+control-character	folded	1	Package	control
+control-character	folded	1	Title	bell \x07 here
+control-character	kept	records	1
+control-character	kept	1	Package	control
+control-character	kept	1	Title	bell \x07 here
+cr-cr-lf	folded	records	2
+cr-cr-lf	folded	1	Package	crcr
+cr-cr-lf	folded	2	Version	1.0
+cr-cr-lf	kept	records	2
+cr-cr-lf	kept	1	Package	crcr
+cr-cr-lf	kept	2	Version	1.0
+cr	folded	records	1
+cr	folded	1	Package	cr
+cr	folded	1	Version	1.0
+cr	folded	1	Description	one\ntwo
+cr	kept	records	1
+cr	kept	1	Package	cr
+cr	kept	1	Version	1.0
+cr	kept	1	Description	one\n  two
+crlf	folded	records	1
+crlf	folded	1	Package	crlf
+crlf	folded	1	Version	1.0
+crlf	folded	1	Description	one\ntwo
+crlf	kept	records	1
+crlf	kept	1	Package	crlf
+crlf	kept	1	Version	1.0
+crlf	kept	1	Description	one\n  two
+dot-lines	folded	records	1
+dot-lines	folded	1	Package	dotted
+dot-lines	folded	1	Description	One\n.x is not an empty line\n..
+dot-lines	kept	records	1
+dot-lines	kept	1	Package	dotted
+dot-lines	kept	1	Description	One\n .x is not an empty line\n  ..
+empty-first-line	folded	records	1
+empty-first-line	folded	1	Package	emptyfirst
+empty-first-line	folded	1	Description	Text on the next line.\nAnd more.
+empty-first-line	kept	records	1
+empty-first-line	kept	1	Package	emptyfirst
+empty-first-line	kept	1	Description	\n  Text on the next line.\n  And more.
+empty-value	folded	records	1
+empty-value	folded	1	Package	empty
+empty-value	folded	1	URL	
+empty-value	folded	1	BugReports	
+empty-value	folded	1	Version	1.0
+empty-value	kept	records	1
+empty-value	kept	1	Package	empty
+empty-value	kept	1	URL	
+empty-value	kept	1	BugReports	
+empty-value	kept	1	Version	1.0
+escaped-blank-ends-field	folded	records	1
+escaped-blank-ends-field	folded	1	Package	trailingdot
+escaped-blank-ends-field	folded	1	Description	Text
+escaped-blank-ends-field	folded	1	Version	1.0
+escaped-blank-ends-field	kept	records	1
+escaped-blank-ends-field	kept	1	Package	trailingdot
+escaped-blank-ends-field	kept	1	Description	Text\n
+escaped-blank-ends-field	kept	1	Version	1.0
+escaped-blank-leading	folded	records	1
+escaped-blank-leading	folded	1	Package	leading
+escaped-blank-leading	folded	1	Description	\nText after an empty first line.
+escaped-blank-leading	kept	records	1
+escaped-blank-leading	kept	1	Package	leading
+escaped-blank-leading	kept	1	Description	\n\n Text after an empty first line.
+escaped-blank	folded	records	1
+escaped-blank	folded	1	Package	paragraphs
+escaped-blank	folded	1	Description	First paragraph.\n\nSecond paragraph,\nindented.\n\n\nThird.
+escaped-blank	kept	records	1
+escaped-blank	kept	1	Package	paragraphs
+escaped-blank	kept	1	Description	First paragraph.\n\n Second paragraph,\n   indented.\n\n\n Third.
+hash-name	folded	records	1
+hash-name	folded	1	Package	hash
+hash-name	folded	1	Title	value
+hash-name	kept	records	1
+hash-name	kept	1	Package	hash
+hash-name	kept	1	Title	value
+latin1-value	folded	records	1
+latin1-value	folded	1	Package	latin
+latin1-value	folded	1	Encoding	latin1
+latin1-value	folded	1	Title	Caf�
+latin1-value	kept	records	1
+latin1-value	kept	1	Package	latin
+latin1-value	kept	1	Encoding	latin1
+latin1-value	kept	1	Title	Caf�
+leading-colon	folded	error
+leading-colon	kept	error
+malformed-line	folded	error
+malformed-line	kept	error
+multi-record	folded	records	3
+multi-record	folded	1	Package	one
+multi-record	folded	1	Version	1.0
+multi-record	folded	2	Package	two
+multi-record	folded	2	Version	2.0
+multi-record	folded	2	Path	4.7.0/Recommended
+multi-record	folded	3	Package	three
+multi-record	folded	3	Version	3.0-1
+multi-record	folded	3	Depends	R (>= 4.1),\nmethods
+multi-record	kept	records	3
+multi-record	kept	1	Package	one
+multi-record	kept	1	Version	1.0
+multi-record	kept	2	Package	two
+multi-record	kept	2	Version	2.0
+multi-record	kept	2	Path	4.7.0/Recommended
+multi-record	kept	3	Package	three
+multi-record	kept	3	Version	3.0-1
+multi-record	kept	3	Depends	R (>= 4.1),\nmethods
+name-not-ascii	folded	records	1
+name-not-ascii	folded	1	Package	nonascii
+name-not-ascii	folded	1	Titlé	value
+name-not-ascii	kept	records	1
+name-not-ascii	kept	1	Package	nonascii
+name-not-ascii	kept	1	Titlé	value
+name-with-space	folded	records	1
+name-with-space	folded	1	Package	spaced
+name-with-space	folded	1	Field Name	value
+name-with-space	kept	records	1
+name-with-space	kept	1	Package	spaced
+name-with-space	kept	1	Field Name	value
+no-final-newline	folded	records	1
+no-final-newline	folded	1	Package	nofinal
+no-final-newline	folded	1	Version	1.0
+no-final-newline	kept	records	1
+no-final-newline	kept	1	Package	nofinal
+no-final-newline	kept	1	Version	1.0
+rendered	folded	records	1
+rendered	folded	1	Package	rendered
+rendered	folded	1	Version	1.0-2
+rendered	folded	1	Description	First paragraph.\n\nSecond, with\ta tab.\n#not a comment\n.x is a line\n\n\nEnd: of it.
+rendered	folded	1	Depends	R (>= 4.1),\nmethods
+rendered	folded	1	URL	
+rendered	folded	1	Authors@R	person("Ada", "Lovelace")
+rendered	folded	1	Title	Café über Ångström
+rendered	kept	records	1
+rendered	kept	1	Package	rendered
+rendered	kept	1	Version	1.0-2
+rendered	kept	1	Description	First paragraph.\n\n Second, with\ta tab.\n #not a comment\n .x is a line\n\n\n End: of it.
+rendered	kept	1	Depends	R (>= 4.1),\nmethods
+rendered	kept	1	URL	
+rendered	kept	1	Authors@R	person("Ada", "Lovelace")
+rendered	kept	1	Title	Café über Ångström
+repeated-field	folded	records	1
+repeated-field	folded	1	Package	repeated
+repeated-field	folded	1	Version	2.0
+repeated-field	kept	records	1
+repeated-field	kept	1	Package	repeated
+repeated-field	kept	1	Version	2.0
+tabs	folded	records	1
+tabs	folded	1	Package	tabs
+tabs	folded	1	Title	Tabbed\ttitle
+tabs	kept	records	1
+tabs	kept	1	Package	tabs
+tabs	kept	1	Title	Tabbed\ttitle
