@@ -329,16 +329,16 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"rubygems.owners.remove": formats.Admin,
 		},
 		// An archive never changes under its path (R-PUB-010); the listing is a document of every class, the advisories and a version's
-		// document are rendered from the repository's rows, and the upload's three requests answer at the request (formats/pub.md
-		// R-PUB-002).
+		// document are rendered from the repository's rows, and the upload's three requests are writes, its two GETs too (formats/pub.md
+		// R-PUB-002, Q-PUB-52).
 		"pub": {
 			"pub.listing.get":      formats.Metadata,
 			"pub.advisories.get":   formats.Computed,
 			"pub.version.get":      formats.Computed,
 			"pub.archive.get":      formats.Download,
-			"pub.publish.new":      formats.Computed,
+			"pub.publish.new":      formats.Upload,
 			"pub.publish.upload":   formats.Upload,
-			"pub.publish.finalize": formats.Computed,
+			"pub.publish.finalize": formats.Upload,
 		},
 	}
 	seen := map[formats.ID]bool{}

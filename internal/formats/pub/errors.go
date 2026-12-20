@@ -61,6 +61,8 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		text = signIn(r, text)
 	case p.Status == http.StatusForbidden && e.Code == errs.CodeForbidden:
 		text = lacking(r, text)
+	case e.Code == errs.CodeNoDeployTarget:
+		text = noTarget(r, text)
 	}
 	text = oneLine(text)
 	if p.Status == http.StatusUnauthorized || p.Status == http.StatusForbidden {
@@ -146,6 +148,15 @@ func lacking(r *http.Request, text string) string {
 			"repository for the role Developer."
 	}
 	return "This token may not read " + rf.Name.String() + ": it lacks the permission read. Ask a manager of the repository for it."
+}
+
+// noTarget is the sentence of a publish to a virtual repository without a deploy target (R-PUB-019, Q-PUB-51).
+func noTarget(r *http.Request, text string) string {
+	rf, ok := formats.RefusalFrom(r)
+	if !ok || rf.Name.Key == "" {
+		return text
+	}
+	return rf.Name.String() + " has no deploy target; publish to a local repository."
 }
 
 // oneLine keeps a sentence to one line.

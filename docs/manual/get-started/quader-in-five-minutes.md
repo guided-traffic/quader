@@ -61,8 +61,7 @@ flowchart TD
 | [Dart and Flutter (pub)](../formats/pub.md) | dart pub, flutter pub |
 | [Generic files](../formats/files.md) | curl, wget, the browser |
 
-Every format has local, remote and virtual repositories, but pub, which has no virtual ones. [Known limitations](../operate/limitations.md)
-lists what is not built yet.
+Every format has local, remote and virtual repositories. [Known limitations](../operate/limitations.md) lists what is not built yet.
 
 ## Who sees what
 

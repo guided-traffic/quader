@@ -166,17 +166,16 @@ var archiveClientDigest = formats.ClientDigest{
 		"3.14.4 run on 2026-12-19, formats/pub.md R-PUB-002)",
 }
 
-// buildRoutes declares the routes of R-PUB-002. The read routes serve every class; a remote's listing, version document and archive are
-// held.go's (byClass).
+// buildRoutes declares the routes of R-PUB-002. The read routes serve every class: servedListing and handleArchive choose by it.
 func (f *Format) buildRoutes() []formats.Route {
 	const read, deploy = formats.ActionRead, formats.ActionDeploy
-	// The three requests of a publish write to a local repository; the virtual class adds itself with its deploy target (R-PUB-019).
-	writable := []formats.Class{formats.Local}
+	// The three requests of a publish write to a local repository, a virtual one's to its deploy target (R-PUB-019).
+	writable := []formats.Class{formats.Local, formats.Virtual}
 	return []formats.Route{
 		{
 			Name: routeListing, Method: http.MethodGet, Template: "/" + pathAPIPackages + "/{name}", Action: read, Kind: formats.Metadata,
 			Examples: []string{pathAPIPackages + "/http", pathAPIPackages + "/Acme_Core", pathAPIPackages + "/versions"},
-			Match:    matchListing, PackageParam: paramName, Handler: byClass(f.handleListing, f.handleRemoteListing),
+			Match:    matchListing, PackageParam: paramName, Handler: f.handleListing,
 		},
 		{
 			Name: routeAdvisories, Method: http.MethodGet, Template: "/" + pathAPIPackages + "/{name}/" + segAdvisories, Action: read,
@@ -190,7 +189,7 @@ func (f *Format) buildRoutes() []formats.Route {
 				pathAPIPackages + "/http/versions/1.7.0", pathAPIPackages + "/acme_core/versions/1.2.3%2B4",
 				pathAPIPackages + "/versions/versions/2.0.0-dev.3",
 			},
-			Match: matchVersion, PackageParam: paramName, Handler: byClass(f.handleVersion, f.handleRemoteVersion),
+			Match: matchVersion, PackageParam: paramName, Handler: f.handleVersion,
 		},
 		{
 			Name: routeArchive, Method: http.MethodGet, Template: "/packages/{name}/versions/{version}.tar.gz", Action: read,
@@ -199,13 +198,14 @@ func (f *Format) buildRoutes() []formats.Route {
 				"packages/http/versions/1.7.0.tar.gz", "packages/acme_core/versions/1.2.3+4.tar.gz",
 				"packages/acme_plugin/versions/0.3.0-dev.1.tar.gz",
 			},
-			Match: matchArchive, PackageParam: paramName, Handler: byClass(f.handleArchive, f.handleRemoteArchive),
+			Match: matchArchive, PackageParam: paramName, Handler: f.handleArchive,
 			ClientDigest: archiveClientDigest,
 		},
 		// The three requests of dart pub publish each need deploy on the repository (R-PUB-006); the upload decides deploy on the
-		// package's name again after its archive is read.
+		// package's name again after its archive is read. The two GETs are of the kind of a write, as the upload is, so that the decision
+		// point decides all three on the deploy target of a virtual repository (R-AUTHZ-009 rule 5, Q-PUB-52).
 		{
-			Name: routeNew, Method: http.MethodGet, Template: "/" + pathNew, Action: deploy, Kind: formats.Computed, Classes: writable,
+			Name: routeNew, Method: http.MethodGet, Template: "/" + pathNew, Action: deploy, Kind: formats.Upload, Classes: writable,
 			Examples: []string{pathNew}, Handler: f.handleNew,
 		},
 		{
@@ -214,7 +214,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeFinalize, Method: http.MethodGet, Template: "/" + pathFinalize + "/{name}/{version}", Action: deploy,
-			Kind: formats.Computed, Classes: writable,
+			Kind: formats.Upload, Classes: writable,
 			Examples: []string{pathFinalize + "/acme_core/1.2.3+4", pathFinalize + "/http/1.7.0"},
 			Match:    matchFinalize, PackageParam: paramName, Handler: f.handleFinalize,
 		},

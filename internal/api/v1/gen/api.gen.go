@@ -11061,6 +11061,7 @@ const (
 	VirtualFormatNameNuget       VirtualFormatName = "nuget"
 	VirtualFormatNameOci         VirtualFormatName = "oci"
 	VirtualFormatNameOllama      VirtualFormatName = "ollama"
+	VirtualFormatNamePub         VirtualFormatName = "pub"
 	VirtualFormatNamePypi        VirtualFormatName = "pypi"
 	VirtualFormatNameRpm         VirtualFormatName = "rpm"
 	VirtualFormatNameRubygems    VirtualFormatName = "rubygems"
@@ -11099,6 +11100,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameOci:
 		return true
 	case VirtualFormatNameOllama:
+		return true
+	case VirtualFormatNamePub:
 		return true
 	case VirtualFormatNamePypi:
 		return true

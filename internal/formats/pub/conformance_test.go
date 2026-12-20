@@ -17,7 +17,7 @@ import (
 
 // conformance is the fixture of the kit over the local class (R-PUB-001, R-PUB-002): a publish goes through the upload into the in-memory
 // twin of the data port and is read back through the listing, the version's document, the finalize and the download; the remote class's
-// fixtures are remoteConformance's (R-PUB-014 to R-PUB-016). The checks of the virtual class are skipped until its package joins.
+// fixtures are remoteConformance's (R-PUB-014 to R-PUB-016), the class virtual's mergeFixture's (R-PUB-018).
 func conformance() formattest.Fixture {
 	core := pubtest.Spec{Name: "acme_core", Version: "1.2.3+4", Readme: "# acme_core\n\n" + readmeSample + "\n"}
 	coreDev := pubtest.Spec{Name: "acme_core", Version: "2.0.0-dev.1"}
@@ -106,11 +106,14 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Actions: map[string]formattest.RouteAction{
-			routeNew: {Own: formats.ActionDeploy, Why: "versions/new names where a publish uploads and needs deploy on the repository, as the upload does (R-PUB-006)"},
 			routeFinalize: {
-				Own: formats.ActionDeploy, Extra: []formats.Action{formats.ActionRead},
-				Why: "the finalize confirms a publish and needs deploy on the package, as the upload does (R-PUB-006), and the read of the version it names (R-PUB-009)",
+				Extra: []formats.Action{formats.ActionRead},
+				Why:   "the finalize confirms a publish, so it reads the version it names besides deploy (R-PUB-006, R-PUB-009)",
 			},
+		},
+		NoRevision: map[string]string{
+			routeNew:      "versions/new names the upload's address and stores nothing (R-PUB-009)",
+			routeFinalize: "the finalize confirms a version the upload committed and stores nothing (R-PUB-009)",
 		},
 		GateCases: []formattest.GateCase{
 			{Name: "an archive is attested and judged by no gate", Seed: held, Path: pubtest.Path(core), Want: formats.GateNone, Attested: true},
@@ -156,11 +159,11 @@ func conformance() formattest.Fixture {
 			Hidden:    "1.0.1",
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: the virtual class joins with R-PUB-018 (package PUB-9)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of pub are R-PUB-025's (package PUB-10)",
 		},
 	}
 	remoteConformance(&fx)
+	fx.Merge = mergeFixture()
 	return fx
 }
 

@@ -45,6 +45,9 @@ type Listing struct {
 	AdvisoriesUpdated *time.Time
 	// Versions are the versions the caller may read, in pub's order, the oldest first; at least one.
 	Versions []Entry
+	// Partial says that a member of a virtual repository could not be asked (R-REPO-019 step 7): the listing is not kept by a shared
+	// cache.
+	Partial bool
 }
 
 // renderListing renders a listing in the members' order of the repository specification v2 (R-PUB-007): name, isDiscontinued and

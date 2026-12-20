@@ -90,12 +90,7 @@ func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w ht
 	}
 	defer func() { d.CountAudit(ID, mode, advisoriesOutcome(err)) }()
 	name := rq.Params.Get(paramName)
-	var l Listing
-	if rq.Repo != nil && rq.Repo.Class == formats.Remote {
-		l, err = remoteListingOf(ctx, rq, w, name)
-	} else {
-		l, err = localListingOf(ctx, rq, name)
-	}
+	l, err := f.servedListing(ctx, rq, w, name)
 	if err != nil {
 		return err
 	}
@@ -114,7 +109,7 @@ func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
-	return writeDoc(w, rq, body, rq.Host.ReadableAnonymously(ctx, rq))
+	return writeDoc(w, rq, body, keptPublic(ctx, rq, l))
 }
 
 // advisoriesOutcome is the outcome label of an answer: ok, refused (no advisories for the caller) or error.

@@ -199,8 +199,13 @@ func send(h *formattest.Host, method, p string, body []byte, opts ...func(*http.
 
 // uploadArchive sends an archive as dart pub publish uploads it.
 func uploadArchive(h *formattest.Host, archive []byte) (*formattest.Response, error) {
+	return uploadArchiveWith(h, archive)
+}
+
+// uploadArchiveWith is uploadArchive with further changes of the request.
+func uploadArchiveWith(h *formattest.Host, archive []byte, opts ...func(*http.Request)) (*formattest.Response, error) {
 	body, ct := pubtest.Form(archive)
-	return send(h, http.MethodPost, pathUpload, body, func(r *http.Request) { r.Header.Set("Content-Type", ct) })
+	return send(h, http.MethodPost, pathUpload, body, append(opts, func(r *http.Request) { r.Header.Set("Content-Type", ct) })...)
 }
 
 // published is a seed step: the upload of a package that must store it.

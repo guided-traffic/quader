@@ -3,8 +3,8 @@
 Status: specified on 2026-12-19, the owner's order of the same day (after every other task, at low priority, the second of three new
 formats); of it, the Bastion's error shape (R-PUB-023, PUB-1), the leaves of names and versions (R-PUB-003, PUB-2), the readers of
 an archive (R-PUB-004, PUB-3), the class `local` with its listing, archives, errors and credentials and the three requests of a publish
-(PUB-4), its deploy, retraction, discontinuation and deletion (PUB-5), and the class `remote` with its preset, connection test, catalogue
-and mirror (PUB-6, PUB-7) are built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that
+(PUB-4), its deploy, retraction, discontinuation and deletion (PUB-5), the class `remote` with its preset, connection test, catalogue
+and mirror (PUB-6, PUB-7), the advisories, the view data and the exposure (PUB-8) and the class `virtual` (PUB-9) are built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that
 builds it (`PUB-<n>`); one package changes the platform (PUB-1, a sixth error shape of the Bastion's own answers), and the plan's table
 says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
@@ -91,8 +91,9 @@ of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class 
 `Yanker`, `Deprecator`, `DeprecationFinder`, `RawDeployer`, `ScreenPublisher` and `ItemsCopier` (R-PUB-011 to R-PUB-013), `NoCopy`
 gone; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go) and the probe path of
 [probe_hint.go](../../../internal/formats/pub/probe_hint.go); PUB-8: `wiki`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter`
-and `Exposure`, the kit's view, wiki and exposure checks; the class `virtual` (PUB-9) joins with its package; the clients with their
-snippets (PUB-10); the capabilities of the list below with their packages).
+and `Exposure`, the kit's view, wiki and exposure checks; PUB-9: the class `virtual` with its adapter, `virtualFacts` of
+[virtual.go](../../../internal/formats/pub/virtual.go), `pub` among `VirtualFormatName` of the API, the kit's check 5 over a local and a
+remote member and over two remotes; the clients with their snippets join with PUB-10).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -137,10 +138,11 @@ Acceptance criteria:
 ### R-PUB-002 · The hosted URL and the routes below it
 Priority: **P2** · Covers: PKG-PUB-002
 
-Status: **Partly built** (PUB-4: every route of the table, [routes.go](../../../internal/formats/pub/routes.go), each with its own matcher,
+Status: **Built** (PUB-4: every route of the table, [routes.go](../../../internal/formats/pub/routes.go), each with its own matcher,
 the read routes on every class the descriptor lists and the three of a publish on the class `local`; `pub.archive.get` declares
-`ClientDigest.Checks` (R-STOR-071); integration `publocal`; PUB-8: the advisories; PUB-9: the class `virtual` on the three of a publish).
-*Changed on 2026-12-19 by PUB-4: the listing is one route of the kind `Metadata` for every class (Q-PUB-39).*
+`ClientDigest.Checks` (R-STOR-071); integration `publocal`; PUB-8: the advisories; PUB-9: the class `virtual` on the three of a publish,
+integration `pubvirtual`). *Changed on 2026-12-19 by PUB-4: the listing is one route of the kind `Metadata` for every class (Q-PUB-39).
+Changed on 2026-12-20 by PUB-9: the two `GET`s of a publish are of the kind `Upload` (Q-PUB-52).*
 
 A repository's hosted URL is `<repo>` = `<base>/api/pub/<p>/<r>/`, one URL for reads and publishing in every class (Q-PUB-2). The
 routes below it, mounted by the dispatcher as every format's (R-ARCH-005):
@@ -151,9 +153,9 @@ routes below it, mounted by the dispatcher as every format's (R-ARCH-005):
 | `GET`, `HEAD` `api/packages/<name>/advisories` | `pub.advisories.get` | all | `Computed` | R-PUB-020 |
 | `GET`, `HEAD` `api/packages/<name>/versions/<version>` | `pub.version.get` | all | `Computed` from the listing | R-PUB-008 |
 | `GET`, `HEAD` `packages/<name>/versions/<version>.tar.gz` | `pub.archive.get` | all | `Download` | R-PUB-008 |
-| `GET` `api/packages/versions/new` | `pub.publish.new` | local, virtual | `Computed`, authenticated | R-PUB-009 |
+| `GET` `api/packages/versions/new` | `pub.publish.new` | local, virtual | `Upload` (Q-PUB-52) | R-PUB-009 |
 | `POST` `api/packages/versions/upload` | `pub.publish.upload` | local, virtual | `Upload` | R-PUB-009 |
-| `GET` `api/packages/versions/finalize/<name>/<version>` | `pub.publish.finalize` | local, virtual | `Computed`, authenticated | R-PUB-009 |
+| `GET` `api/packages/versions/finalize/<name>/<version>` | `pub.publish.finalize` | local, virtual | `Upload` (Q-PUB-52) | R-PUB-009 |
 
 - **No path collides.** `api/packages/versions/new` and `…/upload` have four segments like a package's advisories, and differ from them in
   the last one; a package named `versions` has its advisories at `api/packages/versions/advisories`. `new` is a reserved word and no
@@ -673,38 +675,63 @@ Acceptance criteria:
 ### R-PUB-018 · Virtual: the union of versions, the first member wins a version
 Priority: **P2** · Covers: PKG-PUB-018
 
-Status: **Not built** (package PUB-9).
+Status: **Built** (PUB-9: the adapter, the merge and `virtualListingOf` of [virtual.go](../../../internal/formats/pub/virtual.go); unit
+`TestR_PUB_018_*`, the kit's check 5 and its exposure check over the listing, a version's document and the advisories; integration
+`pubvirtual`).
 
 A virtual repository's listing of a name is the union of its members' versions by version (pub's equality), after claims and pins; the
 first member in resolution order that serves a version wins it, its entry (`retracted`, `archive_sha256`, `pubspec`, `published`) and its
 archive (R-REPO-019 to R-REPO-023; Q-PUB-25):
 
+```mermaid
+flowchart LR
+  ask["api/packages/&lt;name&gt;"] --> plan["claims and pins:<br/>which members are asked"]
+  plan --> l["1 local members<br/>their rows"]
+  plan --> c["2 versions a remote<br/>member stores"]
+  plan --> u["3 a remote member's<br/>other versions"]
+  l --> m["each version from the<br/>first tier, then position"]
+  c --> m
+  u --> m
+  m --> f["less what the caller may<br/>not read in the member"] --> out["listing on the virtual's addresses,<br/>latest over the union"]
+```
+
 - `archive_url` is the virtual's own address of the archive, which the virtual serves from the member that won the version, so the
-  SHA-256 in `pubspec.lock` is that member's.
-- `isDiscontinued` and `replacedBy` come from the first member that holds the name; `latest` is computed over the union;
-  `advisoriesUpdated` is the virtual's own (R-PUB-020).
-- A remote member whose upstream fails answers from what it stored, and the listing is a partial merge (R-REPO-020).
-- The `ETag` combines the members' listings' `ETag`s and the advisory state.
+  SHA-256 in `pubspec.lock` is that member's (H-4382).
+- `isDiscontinued` and `replacedBy` come from the first member that holds the name and of which the caller reads a version; `latest` is
+  computed over the union as R-PUB-003 orders it, a retracted version skipped; `advisoriesUpdated` is the virtual's own (R-PUB-020).
+- A caller reads the versions each member lets them read (R-AUTHZ-009); a caller who may not fill a remote member reads of it what it
+  stored (R-AUTHZ-008). A remote member's delivery rules hold for its part of the union (R-CUR-003).
+- A remote member whose upstream fails answers from what it stored; with nothing stored the listing is a partial merge (R-REPO-020):
+  `Cache-Status: quader; detail=partial` and `Cache-Control: no-cache`. A partial merge that lists no version is `502`, not `404`.
+- The `ETag` is the SHA-256 of the bytes served (Q-PUB-40), so it covers every member's part, the advisory state and the caller's view;
+  `If-None-Match` answers `304`.
 
 Acceptance criteria:
 
-- Integration (`pubvirtual`): a name in a local and a remote: the union, the local's version wins a version both hold; a claim keeps the
-  remote's versions of the name out; an archive comes from the member whose entry is served; a remote member that fails.
+- Unit (`pub`): the merge's order with equal versions written differently, a stored version, a member the caller may not fill and one whose
+  listing does not read; the served listing's addresses, `latest`, discontinuation, `304`, the partial merge and the `502`.
+- Integration (`pubvirtual`): a name in two locals and a remote: the union, the first local's version wins a version all hold; an archive
+  comes from the member whose entry is served; a claim keeps the remote from being asked; what each of three callers reads; a remote
+  member that fails.
 
-### R-PUB-019 · Virtual: publish and retract go to the deploy target
+### R-PUB-019 · Virtual: a publish goes to the deploy target
 Priority: **P2** · Covers: PKG-PUB-018, PKG-PUB-006
 
-Status: **Not built** (package PUB-9).
+Status: **Built** (PUB-9: `writeTarget` of [virtual.go](../../../internal/formats/pub/virtual.go) in the three requests of
+[publish.go](../../../internal/formats/pub/publish.go); unit `TestR_PUB_019_*`, integration `pubvirtual`). *Changed on 2026-12-20 by
+PUB-9: a virtual without a deploy target answers `405`, not `403` (Q-PUB-51); a version is retracted and a package discontinued in the
+local that holds it, not through the virtual (Q-PUB-53).*
 
-The three publish requests through a virtual act on its deploy target (R-PUB-009); the `url` and the `Location` the virtual answers are its
-own addresses, below the hosted URL the client publishes to, so the token goes with them [V-doc]. A virtual without a deploy target
-answers `versions/new` with `403` and the sentence "<p>/<r> has no deploy target; publish to a local repository." Retraction and
-discontinuation through a virtual act on the deploy target too.
+The three publish requests through a virtual act on its deploy target (R-PUB-009) and need `deploy` there (R-AUTHZ-009, Q-PUB-52); the
+`url` and the `Location` the virtual answers are its own addresses, below the hosted URL the client publishes to, so the token goes with
+them [V-doc], and the finalize's sentence names the virtual. A virtual without a deploy target answers all three with `405`
+`no_deploy_target`, `Allow: GET, HEAD` and the sentence "<p>/<r> has no deploy target; publish to a local repository.", which the client
+prints as the server's message (R-PUB-005).
 
 Acceptance criteria:
 
-- Integration (`pubvirtual`): a publish through the virtual lands in the deploy target and is listed by the virtual at once; a virtual
-  without a target refuses.
+- Integration (`pubvirtual`): a publish through the virtual by a caller who may deploy to the target alone lands in the target and is
+  listed by the virtual at once; a caller without `deploy` there is refused; a virtual without a target refuses.
 
 ## Advisories
 
@@ -713,8 +740,8 @@ Priority: **P2** · Covers: PKG-PUB-008
 
 Status: **Built** (PUB-8: `renderServed`, `advisoriesOf` and `handleAdvisories` of
 [advisories.go](../../../internal/formats/pub/advisories.go) for the listing and the route of a local and a remote; unit
-`TestR_PUB_020_*` and the kit's advisories cases, integration `publocal` and `pubremote` `TestR_PUB_020_*`). A virtual's answer reads its
-merged listing when the class comes (PUB-9).
+`TestR_PUB_020_*` and the kit's advisories cases, integration `publocal` and `pubremote` `TestR_PUB_020_*`; PUB-9: a virtual's answer over
+its merged listing, integration `pubvirtual`).
 
 Every class answers the advisories the client asks from Quader's own advisory data and sends nothing out (Q-PUB-26), as Composer's
 advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
@@ -745,6 +772,7 @@ Acceptance criteria:
   data off (a replica whose OSV source is off): no `advisoriesUpdated` and `404`.
 - Integration (`pubremote`): a remote's listing names Quader's `advisoriesUpdated`, not the upstream's; the answer joins the versions of
   the upstream's listing.
+- Integration (`pubvirtual`): the answer joins the versions of the union; a name a member claims has none.
 
 ### R-PUB-021 · Advisories matched, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: PKG-PUB-001
@@ -789,7 +817,8 @@ Priority: **P2** · Covers: PKG-PUB-018
 
 Status: **Built** (PUB-8: `Exposure()` of [exposure.go](../../../internal/formats/pub/exposure.go); every listing, archive and document of
 every class already passes `readable` of [filter.go](../../../internal/formats/pub/filter.go), which applies the endpoint's view, so the
-filter needs no change; the kit's exposure checks, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`).
+filter needs no change; the kit's exposure checks, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`; PUB-9: the kit's check over
+a merged listing, integration `pubvirtual`).
 
 `Exposure()` names packages by name, versions by version and a range in pub's constraint grammar (`^1.2.0`, `>=1.0.0 <2.0.0`; Q-PUB-29).
 An endpoint that exposes a part filters the listing while it is sent, and `latest` is computed over what is left (R-EP-018).
@@ -798,7 +827,9 @@ Acceptance criteria:
 
 - Integration (`publocal`): an endpoint exposing `acme_core` `^1.0.0` lists only those versions, with `latest` among them, and refuses an
   archive and a package outside the rule. The filter is the same for every class (`readable`), so the case runs on the local the
-  advisories' case already starts; the virtual's own case is PUB-9's.
+  advisories' case already starts.
+- Integration (`pubvirtual`): an endpoint with a range over a virtual lists the versions of the union inside it, names no member, and
+  refuses an archive outside it without asking the upstream.
 
 ### R-PUB-023 · Signatures and the Bastion
 Priority: **P2** · Covers: PKG-PUB-006
@@ -1720,6 +1751,49 @@ the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
 
 **Choice:** (a). **Applied in the spec:** R-PUB-004.
 
+### Q-PUB-51 · A publish to a virtual without a deploy target is the platform's `405`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-PUB-019 named `403`. The decision point refuses a write to such a virtual before the format runs, for every format alike:
+`405 no_deploy_target` with `Allow` (R-REPO-021).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `405` with pub's sentence, as JSON at `versions/new` and as XML at the upload (chosen) | One rule for every format; the client prints the sentence as the server's message | — |
+| (b) `403` with the sentence in the challenge | The status the specification had | The client first advises another token (H-4324), which changes nothing here |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-019.
+
+### Q-PUB-52 · The two `GET`s of a publish are write requests
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `versions/new` and the finalize were of the kind `Computed`, a read. On a virtual repository the decision point moves a write to
+the deploy target and decides a read on the virtual itself (R-AUTHZ-009 rule 5), so a caller who may deploy to the target alone was
+refused `versions/new` while the upload would have passed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both are of the kind `Upload` (chosen) | The three requests are decided alike, on the repository that stores the package; Hugging Face's write token is the precedent | While Quader refuses writes, `versions/new` is refused too, before the archive is sent |
+| (b) Both stay `Computed` and the caller needs `deploy` on the virtual too | No change | `deploy` on a virtual means nothing anywhere else |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-002, R-PUB-019.
+
+### Q-PUB-53 · A retraction and a discontinuation are set in the local, not through a virtual
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-PUB-019 let both act on the deploy target. pub has no request for either, so the only way in is the platform's operation
+(R-API-085), which answers `409 not_applicable` for a virtual of every format (Q-API-442), and R-PUB-012 says so.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's rule (chosen) | One rule for every format; the version a virtual shows may be another member's than the deploy target's, and the operation names the repository it changes | A script needs the local's key |
+| (b) The operation follows the deploy target, for every format | One address for publishing and for both states | A change of R-API-085 for every format; it would miss a version another member holds |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-019.
+
 ## What this does not cover
 
 ### H-4320 · An upstream without the package `meta` fails the connection test
@@ -1794,3 +1868,12 @@ included (76,034 bytes [V-live 2026-12-20]). Live since PUB-7. The stage names n
 archives the first 64 KiB name; an archive named further on, on a host the repository may not reach, passes the test and is refused at
 its first fill (`502 foreign_host_denied`, R-PUB-014). What makes it real: an upstream that keeps the archives of some versions on
 another host. The newest version stands at the start of the listing and its archive's host is checked.
+
+### H-4382 · Two remote members with different archives of one version
+
+Component: the virtual (R-PUB-018). Subject: a virtual with two remote members whose upstreams serve different bytes for the same version
+of a name, with no local holding or claiming it. Live since PUB-9. The member that stores the version first wins it, whatever its position
+(R-REPO-019), so the SHA-256 the virtual lists can change when the later member stores its archive first, and a merged listing cached before
+names the earlier member's until it expires (two minutes for pub.dev): the client refuses that download with "wrong content-hash", and a
+lockfile written before names the other archive. What makes it real: a mirror that rebuilds packages beside pub.dev. A claim or a pin of
+the name to one member closes it.

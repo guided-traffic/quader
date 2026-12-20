@@ -3,7 +3,7 @@
 // to a conditional request, and the first page of pub.dev's search, and a second host that serves the archives the listings name, as a
 // pub server that keeps its archives in object storage does. Every request is counted by host, path and authorization scheme
 // (test/stubkit), and the Accept of every listing's request is kept, so a test asserts what the remote asked. It runs on TLS in the
-// test process of the integration area pubremote, where a client reaches its hosts through DialOverride.
+// test process of the integration areas pubremote and pubvirtual, where a client reaches its hosts through DialOverride.
 //
 //	GET https://repo.pub.localhost/<reg>/api/packages/<name>          ─▶ the listing, an ETag, max-age=120, 304 on If-None-Match;
 //	                                                                     404 application/xml for an unknown package, as pub.dev's store

@@ -48,10 +48,14 @@ func (in *incoming) name() string    { return in.a.Pubspec.Name }
 func (in *incoming) version() string { return in.a.Pubspec.Version }
 
 // handleNew is GET api/packages/versions/new (R-PUB-009): the address the client sends its archive to, with no fields of its own, as a
-// document with its ETag. The coarse check decided deploy on the repository.
-func (f *Format) handleNew(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
+// document with its ETag. The coarse check decided deploy on the repository; a virtual repository names its own address and needs a
+// deploy target (R-PUB-019).
+func (f *Format) handleNew(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if negotiated(w, rq) {
 		return nil
+	}
+	if _, err := writeTarget(ctx, rq); err != nil {
+		return err
 	}
 	body := append(append([]byte(`{"url":`), jsonString(rq.Host.Links(rq).Path(pathUpload))...), `,"fields":{}}`...)
 	return writeDoc(w, rq, body, false)
@@ -59,13 +63,18 @@ func (f *Format) handleNew(_ context.Context, rq *formats.Request, w http.Respon
 
 // handleUpload is POST api/packages/versions/upload (R-PUB-009): the archive of the form's part file spooled while the request streams,
 // read, checked and committed. 204 with the finalize's Location for a stored version and for a repeat of the same bytes (R-PUB-010); the
-// version is in the listing when the answer is sent. A refusal is the XML the client prints (WriteError).
+// version is in the listing when the answer is sent. An upload to a virtual repository is stored in its deploy target and answered with
+// the virtual's address (R-PUB-019). A refusal is the XML the client prints (WriteError).
 func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	in, err := f.readUpload(ctx, rq)
+	to, err := writeTarget(ctx, rq)
 	if err != nil {
 		return err
 	}
-	if _, err := f.publish(ctx, rq, in); err != nil {
+	in, err := f.readUpload(ctx, to)
+	if err != nil {
+		return err
+	}
+	if _, err := f.publish(ctx, to, in); err != nil {
 		return err
 	}
 	w.Header().Set("Location", rq.Host.Links(rq).Path(finalizePath(in.name(), in.version())))
@@ -74,18 +83,23 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 }
 
 // handleFinalize is GET api/packages/versions/finalize/<name>/<version> (R-PUB-009): 200 with the sentence the client prints when the
-// version is published and the caller may publish and read it, else 404 with the JSON body.
+// version is published and the caller may publish and read it, else 404 with the JSON body. Through a virtual repository the version is its
+// deploy target's, and the sentence names the repository the client published to.
 func (f *Format) handleFinalize(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if negotiated(w, rq) {
 		return nil
 	}
+	to, err := writeTarget(ctx, rq)
+	if err != nil {
+		return err
+	}
 	name, v := rq.Params.Get(paramName), rq.Params.Get(paramVersion)
 	p := archivePath(name, v)
 	target := formats.Target{Package: name, Version: v, Path: p, Actions: []formats.Action{formats.ActionDeploy, formats.ActionRead}}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+	if err := to.Host.Authorize(ctx, to, target); err != nil {
 		return err
 	}
-	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: p})
+	it, found, err := to.Host.Items().Stat(ctx, to.RepoRef(), formats.Path{Path: p})
 	if err != nil {
 		return err
 	}

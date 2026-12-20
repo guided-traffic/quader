@@ -19,62 +19,6 @@ import (
 //	                                              404 remembered 600 s     ─▶ none ────────┘
 //	packages/<name>/versions/<v>.tar.gz ─▶ read, rules, exposure ─▶ Artifact (BeforeArtifact: the listing's archive_sha256); HEAD a probe
 
-// byClass routes a read to the handler of the repository's class: a remote's answers are this file's, every other class's local's.
-func byClass(local, remote formats.HandlerFunc) formats.HandlerFunc {
-	return func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-		if rq.Repo != nil && rq.Repo.Class == formats.Remote {
-			return remote(ctx, rq, w)
-		}
-		return local(ctx, rq, w)
-	}
-}
-
-// handleRemoteListing is GET and HEAD of api/packages/<name> on a remote (R-PUB-014, R-PUB-015): the upstream's listing brought up to
-// date through the engine (fresh 120 s, an absence remembered 600 s), rewritten, with the held versions appended, less what the
-// repository's delivery rules hold back and what the caller may not read. A package the upstream does not have and the remote holds no
-// version of, or of which the caller reads no version, is 404.
-func (f *Format) handleRemoteListing(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if negotiated(w, rq) {
-		return nil
-	}
-	body, err := remoteListing(ctx, rq, w, rq.Params.Get(paramName))
-	if err != nil {
-		return err
-	}
-	return writeDoc(w, rq, body, rq.Host.ReadableAnonymously(ctx, rq))
-}
-
-// handleRemoteVersion is GET and HEAD of api/packages/<name>/versions/<version> on a remote (R-PUB-014, Q-PUB-16): the version's object of
-// the remote's listing the caller reads, never asked of the upstream.
-func (f *Format) handleRemoteVersion(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if negotiated(w, rq) {
-		return nil
-	}
-	name, v := rq.Params.Get(paramName), rq.Params.Get(paramVersion)
-	listing, err := remoteListing(ctx, rq, w, name)
-	if err != nil {
-		return err
-	}
-	entry, found, err := versionEntry(listing, v)
-	switch {
-	case err != nil:
-		return err
-	case !found:
-		return notFound("version " + v + " of " + name)
-	}
-	return writeDoc(w, rq, entry, rq.Host.ReadableAnonymously(ctx, rq))
-}
-
-// remoteListing renders a remote's listing of a package for the caller of rq (R-PUB-015) with the time of Quader's own advisories
-// (R-PUB-020).
-func remoteListing(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) ([]byte, error) {
-	l, err := remoteListingOf(ctx, rq, w, name)
-	if err != nil {
-		return nil, err
-	}
-	return renderServed(ctx, rq, l)
-}
-
 // remoteListingOf is a remote's listing of a package for the caller of rq (R-PUB-015): the package's read and its delivery decided, the
 // upstream's listing through the engine, the held versions from the rows, every version passed through readable.
 func remoteListingOf(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) (Listing, error) {
@@ -108,7 +52,7 @@ func remoteListingOf(ctx context.Context, rq *formats.Request, w http.ResponseWr
 			return Listing{}, err
 		}
 	}
-	pkg, stored, err := storedVersions(ctx, rq, st, name)
+	pkg, stored, err := storedVersions(ctx, rq.Host, st, rq.RepoRef(), name)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -145,15 +89,14 @@ func hasEntry(up *upstreamListing, version string) bool {
 	return ok
 }
 
-// storedVersions reads the rows of the versions a remote holds of name: those of its live versions whose archive it stored and read
-// (commitFill), with the package's row. A name the remote holds in another spelling holds none.
-func storedVersions(ctx context.Context, rq *formats.Request, st Store, name string) (rows.Package, []rows.Version, error) {
-	repo := rq.RepoRef()
+// storedVersions reads the rows of the live versions a repository holds of name, with the package's row: a local's published ones, and a
+// remote's whose archive it stored (commitFill). A name the repository holds in another spelling holds none.
+func storedVersions(ctx context.Context, h formats.Host, st Store, repo formats.RepoRef, name string) (rows.Package, []rows.Version, error) {
 	pkg, found, err := st.Package(ctx, nil, repo.ID, names.Fold(name))
 	if err != nil || !found || pkg.Name != name {
 		return rows.Package{}, nil, err
 	}
-	live, _, err := rq.Host.Packages().Versions(ctx, repo, name)
+	live, _, err := h.Packages().Versions(ctx, repo, name)
 	if err != nil || len(live) == 0 {
 		return pkg, nil, err
 	}

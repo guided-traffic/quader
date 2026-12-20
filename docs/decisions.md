@@ -20347,10 +20347,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-49 questions on [spec/formats/pub.md](spec/formats/pub.md).
+52 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 49 questions</summary>
+<summary>Q-PUB: 52 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20403,6 +20403,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-47](spec/formats/pub.md#q-pub-47--a-full-storage-quota-is-a-403-with-its-sentence-in-the-challenge) | A full storage quota is a `403` with its sentence in the challenge | Decided by the development agent on 2026-12-20 | (a) `403` with the sentence in the challenge and the body, as the malware gate's refusal | — |
 | [Q-PUB-48](spec/formats/pub.md#q-pub-48--the-readme-of-a-version-is-wiki-content) | The README of a version is wiki content | Decided by the development agent on 2026-12-20 | (a) The README is wiki content; the description, the topics, the CHANGELOG and the license are facts of the version | — |
 | [Q-PUB-50](spec/formats/pub.md#q-pub-50--an-archives-files-are-bounded-by-pubdevs-256-mib) | An archive's files are bounded by pub.dev's 256 MiB | Decided by the development agent on 2026-12-19 in building package PUB-4-FIX | (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers | — |
+| [Q-PUB-51](spec/formats/pub.md#q-pub-51--a-publish-to-a-virtual-without-a-deploy-target-is-the-platforms-405) | A publish to a virtual without a deploy target is the platform's `405` | Decided by the development agent on 2026-12-20 | (a) `405` with pub's sentence, as JSON at `versions/new` and as XML at the upload | — |
+| [Q-PUB-52](spec/formats/pub.md#q-pub-52--the-two-gets-of-a-publish-are-write-requests) | The two `GET`s of a publish are write requests | Decided by the development agent on 2026-12-20 | (a) Both are of the kind `Upload` | — |
+| [Q-PUB-53](spec/formats/pub.md#q-pub-53--a-retraction-and-a-discontinuation-are-set-in-the-local-not-through-a-virtual) | A retraction and a discontinuation are set in the local, not through a virtual | Decided by the development agent on 2026-12-20 | (a) The platform's rule | — |
 
 </details>
 

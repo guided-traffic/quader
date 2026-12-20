@@ -9,28 +9,36 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 )
 
-// handleListing is GET and HEAD of api/packages/<name> (R-PUB-007): the listing of the versions the caller may read, rendered from the
-// rows at the request. A name the repository does not hold, in that spelling, and a package of which the caller reads no version answer
-// 404 with the JSON body.
+// handleListing is GET and HEAD of api/packages/<name> (R-PUB-007) on every class: the listing of the versions the caller may read,
+// rendered at the request. A name the repository does not hold, in that spelling, and a package of which the caller reads no version
+// answer 404 with the JSON body.
 func (f *Format) handleListing(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if negotiated(w, rq) {
 		return nil
 	}
-	body, err := localListing(ctx, rq, rq.Params.Get(paramName))
+	l, err := f.servedListing(ctx, rq, w, rq.Params.Get(paramName))
 	if err != nil {
 		return err
 	}
-	return writeDoc(w, rq, body, rq.Host.ReadableAnonymously(ctx, rq))
+	body, err := renderServed(ctx, rq, l)
+	if err != nil {
+		return err
+	}
+	return writeDoc(w, rq, body, keptPublic(ctx, rq, l))
 }
 
-// handleVersion is GET and HEAD of api/packages/<name>/versions/<version> (R-PUB-008, Q-PUB-16): the version's object of the listing
-// the caller reads, 404 where the listing does not hold it.
+// handleVersion is GET and HEAD of api/packages/<name>/versions/<version> (R-PUB-008, Q-PUB-16) on every class: the version's object of
+// the listing the caller reads, 404 where the listing does not hold it.
 func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if negotiated(w, rq) {
 		return nil
 	}
 	name, v := rq.Params.Get(paramName), rq.Params.Get(paramVersion)
-	listing, err := localListing(ctx, rq, name)
+	l, err := f.servedListing(ctx, rq, w, name)
+	if err != nil {
+		return err
+	}
+	listing, err := renderServed(ctx, rq, l)
 	if err != nil {
 		return err
 	}
@@ -41,17 +49,34 @@ func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.
 	case !found:
 		return notFound("version " + v + " of " + name)
 	}
-	return writeDoc(w, rq, entry, rq.Host.ReadableAnonymously(ctx, rq))
+	return writeDoc(w, rq, entry, keptPublic(ctx, rq, l))
 }
 
-// localListing renders the listing of a local repository's package for the caller of rq (R-PUB-007) with the time of its advisories
-// (R-PUB-020).
-func localListing(ctx context.Context, rq *formats.Request, name string) ([]byte, error) {
-	l, err := localListingOf(ctx, rq, name)
-	if err != nil {
-		return nil, err
+// servedListing is the listing of a package for the caller of rq by the class of the repository: what the listing, a version's document
+// and the advisories are made of.
+func (f *Format) servedListing(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) (Listing, error) {
+	switch classOf(rq) {
+	case formats.Remote:
+		return remoteListingOf(ctx, rq, w, name)
+	case formats.Virtual:
+		return f.virtualListingOf(ctx, rq, w, name)
+	default:
+		return localListingOf(ctx, rq, name)
 	}
-	return renderServed(ctx, rq, l)
+}
+
+// classOf is the class of the request's repository; local where the request names none, as in a unit test of one handler.
+func classOf(rq *formats.Request) formats.Class {
+	if rq.Repo == nil {
+		return formats.Local
+	}
+	return rq.Repo.Class
+}
+
+// keptPublic reports whether a shared cache may keep a document made of the listing: a repository everyone reads, and a listing no member
+// is missing from, which the next request may complete (R-REPO-019 step 7).
+func keptPublic(ctx context.Context, rq *formats.Request, l Listing) bool {
+	return !l.Partial && rq.Host.ReadableAnonymously(ctx, rq)
 }
 
 // localListingOf is the listing of a local repository's package for the caller of rq (R-PUB-007): the package's read decided, the live

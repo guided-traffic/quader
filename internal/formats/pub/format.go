@@ -16,7 +16,7 @@
 // restore (delete.go), the copy (copy.go), the signatures (signatures.go), every list's filter (filter.go) and the data port (store.go)
 // that internal/formatdata/pub implements. A remote's adapter
 // is remote.go, its listing rewrite.go, its handlers held.go, the record of its fills fill.go and its upstream catalogue catalogue.go
-// (R-PUB-014 to R-PUB-016). The advisories are advisories.go with the scanning's adapter vulnerability.go (R-PUB-020, R-PUB-021); the
+// (R-PUB-014 to R-PUB-016). A virtual's merge, its handlers and its deploy target are virtual.go (R-PUB-018, R-PUB-019). The advisories are advisories.go with the scanning's adapter vulnerability.go (R-PUB-020, R-PUB-021); the
 // package screens view.go, the dependencies' ranges dependencies.go, the cleanup's lines cleanup.go and the endpoint's exposure exposure.go
 // (R-PUB-021, R-PUB-022).
 package pub
@@ -59,9 +59,8 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-PUB-001 for the classes local and remote (remoteFacts). The facts of the class virtual and
-// the remote's preset and probe path join with their packages: Register refuses a class whose adapter the format does not return. The
-// read routes name no class, so they serve every class the descriptor lists.
+// Descriptor returns the catalog entry of R-PUB-001: the facts of the class local here, those of remote and virtual in remoteFacts and
+// virtualFacts. The read routes name no class, so they serve every class the descriptor lists.
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -90,6 +89,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
+	virtualFacts(&d)
 	return d
 }
 

@@ -73,11 +73,12 @@ func before(fixed string) []advisory.Range {
 	}}}
 }
 
-// kitAdvisories is the scanning's data of the kit's host: one record of acme_core before 2.0.0, so that the listing of every content case
-// names advisoriesUpdated and the advisories' route answers 200.
+// kitAdvisories is the scanning's data of the kit's host: one record of acme_core and one of the remote's package, each before 2.0.0, so that
+// the listing of every content case names advisoriesUpdated and the advisories' route answers 200.
 func kitAdvisories() *fakeData {
 	return &fakeData{byDefault: true, complete: true, records: map[string][]advisory.Advisory{
 		"acme_core": {record("GHSA-kit0-kit0-0001", "acme_core", at(10), advisory.Affected{Ranges: before("2.0.0")})},
+		kitPackage:  {record("GHSA-kit0-kit0-0002", kitPackage, at(10), advisory.Affected{Ranges: before("2.0.0")})},
 	}}
 }
 

@@ -6,8 +6,9 @@ Get and publish Dart and Flutter packages with dart pub and flutter pub, and cac
 |---|---|---|
 | Local | the packages you publish | `PUB_HOSTED_URL`, or `hosted:` of one dependency; `publish_to` in `pubspec.yaml` names it for a publish |
 | Remote | the packages of an upstream such as pub.dev, fetched when a build first asks | `PUB_HOSTED_URL`, or `hosted:` of one dependency |
+| Virtual | its members behind one URL: each version from the first member that has it, local members before remote ones | `PUB_HOSTED_URL`; a publish goes to its deployment target |
 
-pub has no virtual repositories. A package's name is letters, digits and `_`, at most 64 characters, kept as written; a local
+A package's name is letters, digits and `_`, at most 64 characters, kept as written; a local
 repository holds one spelling of a name, ignoring case. A version is published once and never changes, so the SHA-256 every
 `pubspec.lock` records stays true.
 
@@ -70,9 +71,10 @@ Any other path is refused with the right one in the detail.
 
 **New Dart and Flutter (pub) repository** asks the class and the key. A remote's **Upstream URL** starts at
 `https://pub.dev/`; type another hosted URL in its place. **Test connection** reads the package `meta`, so an upstream that holds only
-its own packages fails the stage Format and still works.
+its own packages fails the stage Format and still works. A virtual asks its **Members** and its **Deployment target**, the local
+repository that takes its publishes.
 
-![New Dart and Flutter (pub) repository with the class Local: Virtual unavailable, and the key](../shots/new-pub.light.png)
+![New Dart and Flutter (pub) repository with the class Local and the key](../shots/new-pub.light.png)
 
 A remote reads each package's listing again after 120 seconds and remembers an absence for 600. It checks every archive against the
 listing's `archive_sha256`, whatever the checksum policy: a mismatch answers `502 upstream_integrity_mismatch` and stores nothing. An
@@ -91,7 +93,8 @@ names in full, and of those it already holds; a pattern such as `flutter_*` adds
 | Discontinue a package | A `PUT` of the package's `deprecation` in the [API](../reference/api.md), with `alternatePackage` for its replacement; `DELETE` undoes it. The client warns of `isDiscontinued` and `replacedBy` |
 | Delete a version | Delete its archive among the repository's files; the [trash can](../use/trash-can.md) restores it. It is gone from the listing; for 90 days the same version takes only the same bytes |
 
-A remote's retraction and discontinuation are its upstream's. pub packages carry no signature.
+A remote's retraction and discontinuation are its upstream's. A virtual shows its members'; change them in the local that holds the
+package. pub packages carry no signature.
 
 ## Advisories
 
@@ -112,6 +115,7 @@ The client prints Quader's sentence for a refused publish, a `401` and a `403`.
 |---|---|
 | `credentials_required`, `invalid_token` | no token, or one that is unknown, expired or revoked: run `dart pub token add` again |
 | `pub_version_exists` | this version is published with other bytes, is in the trash or was deleted less than 90 days ago: publish a new version |
+| `no_deploy_target` | the virtual repository takes no publish: publish to a local repository |
 | `pub_name_taken` | the repository holds the name in another spelling of case |
 | `pub_invalid_archive` | the archive cannot be read, or its `pubspec.yaml` is missing or invalid |
 | `pub_invalid_name`, `pub_invalid_version` | the name or the version breaks pub's rules |

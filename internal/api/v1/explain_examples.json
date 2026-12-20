@@ -14,6 +14,7 @@
   "nuget": {"path": "v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", "stored": "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", "kind": "artifact", "package": "acme.widgets", "version": "1.2.3"},
   "oci": {"path": "library/nginx/manifests/latest", "stored": "library/nginx/_tags/latest", "kind": "metadata", "package": "library/nginx", "version": "latest"},
   "ollama": {"path": "v2/library/llama3.2/manifests/3b", "stored": "library/llama3.2/_tags/3b", "kind": "metadata", "package": "library/llama3.2", "version": "3b"},
+  "pub": {"path": "packages/path/versions/1.9.1.tar.gz", "stored": "packages/path/versions/1.9.1.tar.gz", "kind": "artifact", "package": "path", "version": "1.9.1"},
   "pypi": {"path": "simple/six/", "stored": "simple/six", "kind": "metadata", "package": "six", "version": ""},
   "rpm": {"path": "el10/x86_64/hello-1.0-1.el10.x86_64.rpm", "stored": "el10/x86_64/hello-1.0-1.el10.x86_64.rpm", "kind": "artifact", "package": "hello", "version": "1.0-1.el10"},
   "rubygems": {"path": "gems/rack-3.2.9.gem", "stored": "gems/rack-3.2.9.gem", "kind": "artifact", "package": "rack", "version": "3.2.9"},
