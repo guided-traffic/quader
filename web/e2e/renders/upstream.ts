@@ -1440,6 +1440,62 @@ export const upstreamGoGuideWalk = guideWalk(guideCaps('goModule', [{ kind: 'pac
 /** Maven Central: its site's search and the guide of groupId:artifactId. */
 export const upstreamMavenGuideWalk = guideWalk(guideCaps('maven', [{ kind: 'packages', url: 'https://central.sonatype.com/search', query: 'q' }]));
 
+// ---- pub: a package's name as pub.dev shows it (formats/pub.md R-PUB-017, Q-PUB-42) ----
+
+/**
+ * A pub remote while the engine has its search off: pub.dev's api/search is no documented API, and an answer of another shape turns the
+ * search off for the cache period (R-CUR-008), so the tab offers the lookup by exact name with the hint noSearch and the guide pub. pub.dev
+ * has no search of its own a link could take the field's text to: no site.
+ */
+const pubGuideCaps: Schema<'UpstreamCatalogue'> = { ...guideCaps('pub', []), levelsReason: 'A package name has no levels.' };
+
+/** http's newest versions as the lookup answers them: as pub writes them, a pre-release and a retracted one flagged, without a size. */
+function httpVersions(): Schema<'UpstreamVersion'>[] {
+  const flags: Record<string, string[]> = { '1.5.0-beta.2': ['prerelease'], '1.2.1': ['yanked'] };
+  return ['1.5.0', '1.5.0-beta.2', '1.4.0', '1.3.0', '1.2.2', '1.2.1', '1.2.0'].map((version, i) => ({
+    version,
+    published: at(-60 * 24 * (i * 40 + 9)),
+    size: null,
+    unpackedSize: null,
+    flags: flags[version] ?? [],
+    platforms: [],
+    digest: null,
+    delivery: allExceptBlocked,
+    stored: i === 2 ? 'whole' : 'none',
+    queued: null,
+    request: null,
+  }));
+}
+
+/**
+ * A pub remote of pub.dev (the seed's, answered in the browser as the server answers while the search is off): the field with the sentence
+ * of an upstream without a search; the guide opened, which sends the reader to the package's page on pub.dev; and http looked up by its
+ * exact name, its versions as pub writes them.
+ */
+export async function* upstreamPubGuideWalk(p: Page): AsyncGenerator<string> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, pubGuideCaps));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(packageUrl, (r) => {
+    const versions = httpVersions();
+    return answer<'UpstreamPackage'>(r, {
+      askedVersion: null, partial: false, commitTags: 0, displayName: null, name: 'http', note: null,
+      description: 'A composable, multi-platform, Future-based API for HTTP requests.', tags: {}, delivery: allExceptBlocked,
+      stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
+    });
+  });
+  await p.reload();
+  await expect(p.locator(`${tab} [data-testid="upstream-search-hint"]`)).toBeVisible();
+  yield '';
+  await openGuide(p);
+  yield 'guide';
+  await open(p, '?name=http');
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  yield 'lookup';
+  await leaveRoutes(p);
+}
+
 // ---- RPM and apk: the levels a lookup reads one after the other (Q-CUR-301, Q-UI-2394) ----
 
 /** What an RPM and an apk remote answer of their levels: the kind, the levels in the remote's order, and a package of a later level. */

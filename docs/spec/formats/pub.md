@@ -626,7 +626,9 @@ Status: **Built** (PUB-6: the probe, a `HEAD` of a remote's archive, unit `TestR
 `VersionProbe`; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go), the hint and the facts of
 [probe_hint.go](../../../internal/formats/pub/probe_hint.go), the search of [catalogue.go](../../../internal/formats/pub/catalogue.go),
 the mirror of [mirror.go](../../../internal/formats/pub/mirror.go); unit `TestR_PUB_017_*`, the kit's catalogue cases of
-`TestR_PUB_001_Conformance`, integration `pubremote` ([catalogue_test.go](../../../test/integration/pubremote/catalogue_test.go))).
+`TestR_PUB_001_Conformance`, integration `pubremote` ([catalogue_test.go](../../../test/integration/pubremote/catalogue_test.go)),
+the render `new-pub-remote`; PUB-FOLD: the render `repository-pub-upstream-guide`, the tab Upstream while the search is off with the
+guide `pub` and a package looked up).
 
 - **The preset** `pub-dev`: "pub.dev", `https://pub.dev/`, no `extraHosts`, no terms (Q-PUB-21; R-REPO-062's row). The repository
   of the project `upstream` keyed `pub-dev` (R-REPO-066).
@@ -752,7 +754,8 @@ Status: **Built** (PUB-8: the adapter of [vulnerability.go](../../../internal/fo
 the extractor `Dependencies` of [formatdata/pub/facts.go](../../../internal/formatdata/pub/facts.go) over the facts of
 [pubspec/facts.go](../../../internal/formats/pub/pubspec/facts.go), `VersionLine` of [cleanup.go](../../../internal/formats/pub/cleanup.go),
 the view data of [view.go](../../../internal/formats/pub/view.go), the quota's `403` of [errors.go](../../../internal/formats/pub/errors.go)
-(Q-PUB-47); unit `TestR_PUB_021_*` and the kit's lines and ranges, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`).
+(Q-PUB-47); unit `TestR_PUB_021_*` and the kit's lines and ranges, integration `publocal` `TestR_PUB_020_To_R_PUB_022_*`; PUB-FOLD:
+the dependencies and the search of a copy and of a remote's archive Quader does not read, the render `cleanup-editor-pub`).
 
 - **Advisories** from OSV's ecosystem `Pub` [V-live]: `Pub` joins `vulnerabilityEcosystems()` and `pub` the default of `public_upstreams`
   with `pub.dev` and `pub.dartlang.org` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]); records are matched by
@@ -763,7 +766,8 @@ the view data of [view.go](../../../internal/formats/pub/view.go), the quota's `
 - **Dependencies** (`DependencyRanges`): a version's `dependencies` with their constraints, from the pubspec (every class); a dependency on
   another hosted URL, a Git or path dependency and an SDK dependency (`sdk: flutter`) are shown as such and matched to no package of the
   repository; `dev_dependencies` are shown apart and not counted as a dependency of the version (R-API-086).
-- **Cleanup** (`VersionLiner`): one line per package name; a pre-release counts in its release's line.
+- **Cleanup** (`VersionLiner`): one line per package name; a pre-release counts in its release's line. The rule editor offers the two
+  release-line conditions and Pre-releases only.
 - **The view data** a version's page shows (R-PUB-026): the description and the topics, the retraction and the discontinuation of pub's
   rows (R-PUB-012, Q-PUB-43); in the details the homepage, repository, issue tracker and documentation links, the Dart SDK and Flutter
   constraints, every dependency with its kind (`dependencies`, `dev_dependencies`) and source (hosted, Git, path, SDK, other) in the

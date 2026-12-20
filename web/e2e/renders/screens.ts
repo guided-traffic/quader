@@ -141,6 +141,7 @@ import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
+import { pubRepos } from './pub';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
@@ -296,6 +297,7 @@ import {
   upstreamLookupWalk,
   upstreamOllamaLookupWalk,
   upstreamMavenGuideWalk,
+  upstreamPubGuideWalk,
   upstreamNotIndexedWalk,
   upstreamIndexLevelsExpected,
   upstreamApkDirectoriesWalk,
@@ -5790,6 +5792,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-terraform-upstream-guide', path: `${O}/repositories/terraform-registry/upstream`, kinds: ['power'], walk: upstreamTerraformGuideWalk, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-go-upstream-guide', path: `${O}/repositories/${goRepos.mirror}/upstream`, kinds: ['power'], walk: upstreamGoGuideWalk, expected: upstreamExpected, de: true },
   { id: 'repository-maven-upstream-guide', path: `${O}/repositories/${mavenRepos.central}/upstream`, kinds: ['power'], walk: upstreamMavenGuideWalk, expected: upstreamExpected, de: true },
+  // A pub remote of pub.dev while its search is off (formats/pub.md R-PUB-017, Q-PUB-42): the guide pub, and a package looked up by its name.
+  { id: 'repository-pub-upstream-guide', path: `${O}/repositories/${pubRepos.remote}/upstream`, kinds: ['power'], walk: upstreamPubGuideWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-upstream-not-indexed', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamNotIndexedWalk, expected: upstreamGuideExpected, de: true },
@@ -6162,6 +6166,8 @@ export const screens: readonly Screen[] = [
   { id: 'cleanup-editor-npm', path: `${cleanupTab(mainProject, npmRule.repository)}/new`, kinds: ['power'], walk: editorWalk, states: refusedStates, de: true },
   { id: 'cleanup-editor-deb', path: `${cleanupTab(otherProject, debRule.repository)}/new`, kinds: admins },
   { id: 'cleanup-editor-remote', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'] },
+  // A new rule of a pub repository (formats/pub.md R-PUB-021): beside the common conditions both release lines and Pre-releases only.
+  { id: 'cleanup-editor-pub', path: `${cleanupTab(otherProject, pubRepos.local)}/new`, kinds: admins, de: true },
   // A new rule on a remote in mode mirror (R-UI-282, R-REPO-050): the note says the mirror's next pass fetches a removed version again.
   { id: 'cleanup-editor-mirror', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'], walk: cleanupMirror, de: true },
   { id: 'cleanup-editor-edit', path: `${cleanupTab(mainProject, npmRule.repository)}/${npmRule.key}/edit`, kinds: ['power'] },

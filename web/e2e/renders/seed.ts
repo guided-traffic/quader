@@ -29,6 +29,7 @@ import { apkRepos, seedApk } from './apk';
 import { composerRepos, seedComposer } from './composer';
 import { condaRepos, seedConda } from './conda';
 import { rubygemsRepos, seedRubygems } from './rubygems';
+import { pubRepos } from './pub';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
@@ -53,7 +54,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer' | 'rubygems';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven' | 'rpm' | 'cargo' | 'apk' | 'conda' | 'composer' | 'rubygems' | 'pub';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -361,6 +362,10 @@ export const repositories: readonly RepoSeed[] = [
   // the mirror of rubygems.org and the push to the deploy target; its build of the index is its own (R-GEMS-020), so its section Indexes
   // offers the rebuild.
   { project: otherProject, key: rubygemsRepos.virtual, format: 'rubygems', class: 'virtual', members: [rubygemsRepos.local, rubygemsRepos.remote], description: 'Ruby gems of the platform team and rubygems.org in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
+  // The Dart and Flutter packages of the platform team (formats/pub.md R-PUB-021, pub.ts): its cleanup rule editor offers the release lines.
+  // A remote of pub.dev (formats/pub.md R-PUB-017): it fetches nothing in the profile; its tab Upstream is answered in the browser.
+  { project: otherProject, key: pubRepos.local, format: 'pub', class: 'local', description: 'Dart and Flutter packages of the platform team.' },
+  { project: otherProject, key: pubRepos.remote, format: 'pub', class: 'remote', description: 'pub.dev, cached.', downloadOnProbe: false },
   // The Alpine packages of the platform team (formats/alpine.md R-APK-022, apk.ts) in two architecture directories, a remote of Alpine's
   // mirror (the preset, offline in the profile), one of OpenWrt's downloads that fetches nothing, and the one address of the local
   // repository and Alpine's, the local one its deploy target (R-APK-018).

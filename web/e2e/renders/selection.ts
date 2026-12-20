@@ -119,7 +119,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
   ollama: ['new-ollama-remote', 'setup-ollama-local', 'repository-ollama-remote-details', 'package-ollama-versions', 'package-version-ollama', 'profile-ollama-keys'],
-  // A local's form, and the remote's with its connection test (formats/pub.md R-PUB-017); the other screens come with R-PUB-026.
+  // A local's form, and the remote's with its connection test (formats/pub.md R-PUB-017); the cleanup rule editor and the tab Upstream render
+  // when pub's code changed, the other screens come with R-PUB-026.
   pub: ['new-pub-local', 'new-pub-remote'],
   pypi: [
     'new-pypi-local',
