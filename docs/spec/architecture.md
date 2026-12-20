@@ -17781,7 +17781,8 @@ A hint reads the answer alone and does not know the repository's extra hosts. pu
 | (c) No host check in the test; the first fill says it | No contract change | The failure surfaces at a client's install, not where the URL is entered |
 | (d) The hint `noSearch` for pub's search | No value added | The screen tells the reader that a searching upstream offers no search |
 
-**Choice:** (a). Both are additions, recorded in the frozen surface's file.
+**Choice:** (a). Both are additions, recorded in the frozen surface's file
+([ADR-811](../decisions.md#adr-811--the-format-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-pubs-search-hint)).
 **Applied in the spec:** R-ARCH-008's contract block; [formats/pub.md](formats/pub.md) R-PUB-017; [remote-curation.md](remote-curation.md)
 Q-CUR-166's table.
 

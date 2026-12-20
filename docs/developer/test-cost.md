@@ -3135,7 +3135,7 @@ No render is added: the copy dialog's two new sentences of a refusal (`pub_name_
 `copy-pypi-page-stale`'s place and were rendered once by hand, not as a new render. With 25 formats the cost stays the same: the cases
 are pub's own and run in pub's areas only.
 
-## 73. What the pub remote's preset, connection test, search and mirror add (PUB-7, 2026-12-20)
+## 78. What the pub remote's preset, connection test, search and mirror add (PUB-7, 2026-12-20)
 
 The preset `pub-dev`, the connection test's stage Format with its hints and facts, the catalogue's search, the shadowing check, the
 mirror and the row of an archive Quader does not read (formats/pub.md R-PUB-016, R-PUB-017). Measured on the development machine
@@ -3153,7 +3153,7 @@ The manual's shot `upstream-registries` is retaken for the row of pub.dev; it ad
 cases are pub's own and run in pub's area only; the contract's two additions are tested by the hint and kit tests every format already
 has.
 
-## 72. What pub's advisories, view data, dependencies and exposure add (PUB-8, 2026-12-20)
+## 79. What pub's advisories, view data, dependencies and exposure add (PUB-8, 2026-12-20)
 
 The advisories of the ecosystem `Pub` on every class, a version's view data, the dependencies, the cleanup's lines and the endpoint's
 exposure of the pub format. Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].

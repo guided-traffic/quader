@@ -1696,8 +1696,6 @@ decided the same for the README it reads from an archive (R-COMPOSER-025).
 
 **Choice:** (a). **Applied in the spec:** R-PUB-001, R-PUB-021; R-AUTHZ-034's row ([authorization.md](../authorization.md)).
 
-## What this does not cover
-
 ### Q-PUB-50 · An archive's files are bounded by pub.dev's 256 MiB
 
 Status: **Decided by the development agent** on 2026-12-19 in building package PUB-4-FIX — selected from the options below; it stands
@@ -1717,6 +1715,8 @@ the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
 | (c) The inflated stream at most 256 MiB, counted as pub.dev counts it | pub.dev's rule to the byte | A cap of its own in the shared reader beside `StreamBytes`, for the headers of a package |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-004.
+
+## What this does not cover
 
 ### H-4320 · An upstream without the package `meta` fails the connection test
 
