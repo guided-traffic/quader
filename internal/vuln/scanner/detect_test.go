@@ -217,6 +217,30 @@ func TestR_VULN_048_TheScannerRefusesADetectionBeforeItReadsTheBody(t *testing.T
 	})
 }
 
+// R-VULN-048, R-VULN-057, Q-VULN-396: with the tool grype an analysis made with another Syft or another Grype is outdated, and one made
+// with both as they are is taken. The version travels in the query, so its plus sign must survive it.
+func TestR_VULN_057_AnotherSyftOrAnotherGrypeOutdatesAStoredAnalysis(t *testing.T) {
+	r := newRig(t, 1)
+	const own = "0.124.0+syft.1.58.0"
+	r.svc.o.Analyser = &imagescan.Grype{AnalyserVersion: own}
+	good := gz(t, testAnalysis)
+	for made, want := range map[string]string{
+		"0.124.0+syft.1.57.2": imagescan.CodeAnalysisOutdated,
+		"0.123.0+syft.1.58.0": imagescan.CodeAnalysisOutdated,
+		"0.124.0":             imagescan.CodeAnalysisOutdated,
+		own:                   imagescan.CodeDatabaseLoading, // past the version: this pod holds no database
+	} {
+		res, p, _ := r.detect(t.Context(), detectQuery(testDB, made, testImage), bytes.NewReader(good), int64(len(good)))
+		if res == nil || p.Code != want {
+			t.Errorf("an analysis made by %s: %v %+v, want %s", made, res, p, want)
+			continue
+		}
+		if want == imagescan.CodeAnalysisOutdated && res.Header.Get(imagescan.AnalyserVersionHeader) != own {
+			t.Errorf("the refusal names %q, want %s", res.Header.Get(imagescan.AnalyserVersionHeader), own)
+		}
+	}
+}
+
 // zeros is an endless reader of zero bytes.
 type zeros struct{}
 

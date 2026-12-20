@@ -10,6 +10,7 @@ import { aFile, aFileChecksums } from '../blob-name';
 import { NoValue } from '../ui/no-value';
 import { TimeAgo } from '../ui/time-ago';
 import { isImageScannerKind, podDatabase, scannerGroup } from './scanner-model';
+import { toolVersions } from './tool-version';
 
 /** What a scanner's reason code means (R-OPS-048): the readiness check that fails; a code this screen does not know is shown as it is. */
 export function scannerReasonText(reason: string): string | null {
@@ -79,13 +80,7 @@ export function scannerReasonText(reason: string): string | null {
                 <!-- The tool, and under it the database an image scanner's pod detects with (Q-UI-915): the tool and its data in one cell,
                      so that the table keeps its columns at 1440 px. -->
                 <td class="tool-cell">
-                  <span class="tool" translate="no">
-                    @if (r.toolVersion; as v) {
-                      {{ g.tool }} {{ v }}
-                    } @else {
-                      <quader-no-value />
-                    }
-                  </span>
+                  <ng-container *ngTemplateOutlet="toolCell; context: { $implicit: r, tool: g.tool }" />
                   @if (podDatabases()) {
                     <ng-container *ngTemplateOutlet="podDatabaseCell; context: { $implicit: r }" />
                   }
@@ -139,12 +134,8 @@ export function scannerReasonText(reason: string): string | null {
             <td class="state-cell">
               <ng-container *ngTemplateOutlet="state; context: { $implicit: r }" />
             </td>
-            <td translate="no">
-              @if (r.toolVersion; as v) {
-                {{ g.tool }} {{ v }}
-              } @else {
-                <quader-no-value />
-              }
+            <td>
+              <ng-container *ngTemplateOutlet="toolCell; context: { $implicit: r, tool: g.tool }" />
             </td>
             @if (podDatabases()) {
               <td class="database-cell">
@@ -199,6 +190,19 @@ export function scannerReasonText(reason: string): string | null {
           </tr>
         }
       </quader-data-table>
+    </ng-template>
+
+    <!-- The tool with its version, one line per program: Grype's scanner names its Syft under it (Q-VULN-396). -->
+    <ng-template #toolCell let-r let-tool="tool">
+      <span class="tool" translate="no">
+        @if (r.toolVersion; as v) {
+          @for (line of toolVersions(tool, v); track line) {
+            <span class="tool-line">{{ line }}</span>
+          }
+        } @else {
+          <quader-no-value />
+        }
+      </span>
     </ng-template>
 
     <!-- The database an image scanner's pod holds (R-VULN-049, Q-OPS-225, Q-UI-915): a badge that says which, and beside it, for the
@@ -313,6 +317,14 @@ export function scannerReasonText(reason: string): string | null {
     .built {
       white-space: nowrap;
     }
+    // A box of its own beside the column's name where the row stands as a block, so that the second line starts under the first.
+    .tool {
+      display: inline-block;
+      vertical-align: top;
+    }
+    .tool-line {
+      display: block;
+    }
     .secondary {
       display: block;
       color: var(--quader-text-muted);
@@ -354,6 +366,7 @@ export class ScannerReplicas {
 
   protected readonly group = computed(() => scannerGroup(this.list(), this.kind()));
   protected readonly reasonText = scannerReasonText;
+  protected readonly toolVersions = toolVersions;
   /** The malware scanning's updater (`freshclam`, R-MAL-032): no calls, so no slots; its database is the set its directory holds. */
   protected readonly updater = computed(() => this.kind() === 'freshclam');
   /** A kind that runs calls has the column of its slots; the updater has none (Q-UI-913). */

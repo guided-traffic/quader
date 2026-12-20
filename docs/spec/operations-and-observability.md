@@ -659,7 +659,7 @@ already reaches with the certificate of its kind ([ha-and-helm.md](ha-and-helm.m
   (`QUADER_NODE_NAME`), its build of Quader, its state in the vocabulary of R-OPS-003 (`starting`, `ready`, `unready`, `draining`) with the
   reason of the readiness check that fails (`database` for a malware scanner that has no signature database loaded yet, `clamd`, `analyser`,
   `certificate`, `spool`, `starting`, `seed` for the updater before its seed ended, or the check's name where it gave none), the version of
-  its tool (the analyser's version that Trivy answered at the start; `clamd`'s from its answer to `VERSION`, asked until it answered once;
+  its tool (the analyser's version that Trivy or Grype answered at the start, Grype's with its Syft's, `0.124.0+syft.1.58.0`; `clamd`'s from its answer to `VERSION`, asked until it answered once;
   `freshclam`'s from the first line of `freshclam --version` that its container wrote, [malware-scanning.md](malware-scanning.md)
   R-MAL-032), its slots in use and in all (none for the updater), and for ClamAV the signature database `clamd` scans with, for the updater
   the set its directory holds and the build time of its newest daily (the member `databaseBuiltAt`, kept in the column `db_built_at`,
@@ -732,7 +732,7 @@ R-UI-038 (the System page), [malware-scanning.md](malware-scanning.md) R-MAL-023
 
 - With the defaults of the chart, `GET /api/v1/system/scanners` lists every running pod of `quader-vuln-scanner-grype` as a row of the
   kind `grype` and every pod of `quader-malware-scanner-clamav` as one of the kind `clamav`, by its pod name; an image scanner that
-  analysed an image is `ready` and names its Grype's version (the end-to-end set `vuln`). An installation that scans with Trivy lists
+  analysed an image is `ready` and names its Grype's and Syft's version (the end-to-end set `vuln`). An installation that scans with Trivy lists
   the pods of `quader-vuln-scanner-trivy` as rows of the kind `trivy` the same way.
 - A malware scanner before its first database is listed `starting` with the reason `database`, its row names `clamd`'s version, and once a
   database is loaded the row is `ready` with that version and its build time. Stopped cleanly, its row is gone at once (integration,

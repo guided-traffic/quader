@@ -467,3 +467,14 @@ queues none of its manifests and each image is served without a finding of its o
 so the advisory data does not stand in. The save refuses pass-through beside `vulnerabilities.onMissingData: block`, which would refuse
 every image. What makes it real: an operator who turns pass-through on for a remote of images with a known vulnerability, as
 [H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned) for malware.
+
+### H-4387 · An analysis stays when only a library of the analyser changed
+
+Component: the stored analyses of the tool `grype` and the version they are compared by
+([Q-VULN-396](../spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis)).
+Subject: the findings of every image analysed before such a release. Live with Grype, the default. The version names Grype and Syft. It does
+not change when a release raises only another library of `quader-grype` that reads layers or package databases (`stereoscope`, the RPM
+database's reader), or changes Quader's own settings of the analysis ([analyse.go](../../cmd/quader-grype/analyse.go)): an image analysed
+before keeps its package list, and a rescan compares that list again without reading the image. What makes it real: a fix in such a library
+that finds packages the old one missed; the images stored before show no finding for them until the next Grype or Syft, about every two
+weeks by their releases of 2026, or a change of the tool and back.

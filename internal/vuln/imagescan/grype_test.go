@@ -2,6 +2,7 @@ package imagescan
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +13,37 @@ import (
 // Alpine 3.12 fixture image (Syft v1.57.2), alpine-3.12.report.json the report its detector wrote of that analysis with the hint
 // alpine:3.12.0, against Grype's database v6.1.10 built 2026-12-11 (Grype v0.122.1). The repository's word scan took two reference links
 // and one CNA's CWE entries out of ten busybox matches; nothing a test reads changed.
+
+// R-VULN-057, Q-VULN-396: the analyser's version names the Grype and the Syft the program reports; a pair without one of them, or one
+// longer than the grammar allows, stops the analyser at its start and is never cut.
+func TestR_VULN_057_GrypesAnalyserVersionNamesGrypeAndSyft(t *testing.T) {
+	for name, tc := range map[string]struct{ answer, want, refused string }{
+		"two releases":        {answer: `{"grype":"0.124.0","syft":"1.58.0","schema":"v6.1.10"}`, want: "0.124.0+syft.1.58.0"},
+		"two pre-releases":    {answer: `{"grype":"0.124.0-rc.1","syft":"1.58.0-rc.1"}`, want: "0.124.0-rc.1+syft.1.58.0-rc.1"},
+		"a pseudo-version":    {answer: `{"grype":"0.124.0","syft":"1.58.1-0.20261216101112-abcdef123456"}`, refused: "0.124.0+syft.1.58.1-0.20261216101112-abcdef123456"},
+		"no Syft":             {answer: `{"grype":"0.124.0"}`, refused: `Syft ""`},
+		"no Grype":            {answer: `{"syft":"1.58.0"}`, refused: `Grype ""`},
+		"a directory's build": {answer: `{"grype":"0.124.0","syft":"(devel)"}`, refused: "(devel)"},
+		"no JSON":             {answer: `grype 0.124.0`, refused: "reports no versions"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bin := filepath.Join(t.TempDir(), "quader-grype")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\necho '"+tc.answer+"'\n"), 0o700); err != nil { //nolint:gosec // an executable of the test
+				t.Fatal(err)
+			}
+			g, err := NewGrype(t.Context(), bin, t.TempDir())
+			if tc.refused != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.refused) {
+					t.Fatalf("%v, want a refusal that names %s", err, tc.refused)
+				}
+				return
+			}
+			if err != nil || g.Version() != tc.want {
+				t.Fatalf("%v %v, want %s", g, err, tc.want)
+			}
+		})
+	}
+}
 
 func readGrypeFixture(t *testing.T) Detection {
 	t.Helper()

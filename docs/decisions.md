@@ -22965,10 +22965,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-256 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+257 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 256 questions</summary>
+<summary>Q-VULN: 257 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23228,6 +23228,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-393](spec/vulnerability-scanning.md#q-vuln-393--a-search-by-advisory-reads-the-ids-of-the-advisorys-findings-first-and-the-list-reads-them-by-the-primary-key) | A search by advisory reads the IDs of the advisory's findings first, and the list reads them by the primary key | Decided by the development agent on 2026-12-20 | (a), in both statements of [vuln_api.sql](../internal/meta/postgres/queries/vuln_api.sql); the result set is Q-VULN-111's. | — |
 | [Q-VULN-394](spec/vulnerability-scanning.md#q-vuln-394--the-free-text-search-q-keeps-its-walk-over-the-scope-an-index-for-it-needs-trigram-indexes-and-a-choice-in-go) | The free-text search `q` keeps its walk over the scope; an index for it needs trigram indexes and a choice in Go | Superseded by [Q-VULN-395](spec/vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes) | (a) The walk (chosen, as before) | — |
 | [Q-VULN-395](spec/vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes) | The free-text search `q` reads the records and then the findings it matches, through trigram indexes | Decided by the development agent on 2026-12-20 | Q-VULN-394's (d), with the findings read first as well. | — |
+| [Q-VULN-396](spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis) | The analyser's version of Grype names its Syft, and a new one of either outdates an analysis | Decided by the development agent on 2026-12-20 | (a) One version that names both, compared whole: `0.124.0+syft.1.58.0` | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

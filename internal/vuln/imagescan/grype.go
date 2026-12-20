@@ -25,7 +25,7 @@ import (
 type Grype struct {
 	// Binary is the path of quader-grype.
 	Binary string
-	// AnalyserVersion is Grype's version, read once by [NewGrype]: Grype's module pins the Syft it matches with.
+	// AnalyserVersion names Grype's and Syft's version, "0.124.0+syft.1.58.0", read once by [NewGrype] (Q-VULN-396).
 	AnalyserVersion string
 	// Scratch is the directory the detectors' working directories are made in (vulnerabilities.images.scan_dir).
 	Scratch string
@@ -55,12 +55,29 @@ func NewGrype(ctx context.Context, binary, scratch string) (*Grype, error) {
 	}
 	var v struct {
 		Grype string `json:"grype"`
+		Syft  string `json:"syft"`
 	}
-	if err := json.Unmarshal(out, &v); err != nil || !ValidAnalyserVersion(v.Grype) {
-		return nil, fmt.Errorf("the analyser %s reports no version", binary)
+	if err := json.Unmarshal(out, &v); err != nil {
+		return nil, fmt.Errorf("the analyser %s reports no versions: %w", binary, err)
 	}
-	g.AnalyserVersion = v.Grype
+	if g.AnalyserVersion, err = grypeVersion(v.Grype, v.Syft); err != nil {
+		return nil, fmt.Errorf("the analyser %s: %w", binary, err)
+	}
 	return g, nil
+}
+
+// grypeVersion is the analyser's version of the tool grype (Q-VULN-396): Grype's, which matches, with the Syft that makes the analysis as
+// the build metadata of a semantic version, so that a new one of either makes a stored analysis outdated. A pair that does not fit the
+// grammar of an analyser version, two pseudo-versions for one, is refused whole: a cut version could equal another's.
+func grypeVersion(grype, syft string) (string, error) {
+	if grype == "" || syft == "" {
+		return "", fmt.Errorf("it names Grype %q and Syft %q, and both must have a version", grype, syft)
+	}
+	v := grype + "+syft." + syft
+	if !ValidAnalyserVersion(v) {
+		return "", fmt.Errorf("the version %q (%d characters) is no analyser version of at most 32 letters, digits and . + _ ~ -", v, len(v))
+	}
+	return v, nil
 }
 
 // Version implements [Analyser].

@@ -172,6 +172,13 @@ describe('The scanner replicas (R-OPS-048)', () => {
     expect([unnamed.deployment, databaseLag(unnamed)]).toEqual(['vuln-scanner-grype', { ready: 1, lagging: 1 }]);
   });
 
+  it('R-VULN-057 R-OPS-048 a scanner of Grype names Grype\'s version and Syft\'s, each on its line with its name', async () => {
+    for (const view of ['system', 'settings'] as const) {
+      const { root } = await render({ list: sampleGrypeScanners(null), kind: 'grype', view });
+      expect([...root.querySelectorAll('tbody .tool-line')].map(text), view).toEqual(['Grype 0.122.1', 'Syft 1.57.2']);
+    }
+  });
+
   it('R-OPS-048 a kind without a replica says why, in a sentence, for each way it can have none', async () => {
     for (const [replicas, words] of [
       ['reporting', 'No replica of malware-scanner-clamav has reported itself'],

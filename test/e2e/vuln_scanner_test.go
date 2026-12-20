@@ -177,9 +177,9 @@ func TestVuln_R_VULN_041_R_VULN_046_AnImagePushedToALocalRepositoryIsAnalysedAnd
 	}
 
 	// R-OPS-048, Q-OPS-223, Q-OPS-225: every scanner pod of both kinds reports itself to the scan listener with the certificate of its kind,
-	// and the API lists it by its pod name under that kind; an image scanner that detected the image is ready, names its Grype's version
+	// and the API lists it by its pod name under that kind; an image scanner that detected the image is ready, names its Grype's and Syft's version
 	// and the database its pod holds, with its build time. The malware scanners are listed whatever their state: they wait for a database
-	// until the malware case deployed one. The version is Grype's of cmd/quader-grype/go.mod, which the release image's quader-grype was
+	// until the malware case deployed one. The versions are those of cmd/quader-grype/go.mod, which the release image's quader-grype was
 	// built with (ADR-373).
 	tag := grypeVersion(t)
 	want := map[string]string{}
@@ -204,7 +204,7 @@ func TestVuln_R_VULN_041_R_VULN_046_AnImagePushedToALocalRepositoryIsAnalysedAnd
 		listed := 0
 		for _, r := range list.Items {
 			kind, ok := want[r.Name]
-			grypeOK := r.State == "ready" && r.ToolVersion != nil && strings.TrimPrefix(*r.ToolVersion, "v") == tag && r.Database != nil &&
+			grypeOK := r.State == "ready" && r.ToolVersion != nil && *r.ToolVersion == tag && r.Database != nil &&
 				"sha256:"+r.Database.Version == database && r.Database.BuiltAt != nil
 			if ok && r.Kind == kind && (kind != "grype" || grypeOK) {
 				listed++
@@ -269,20 +269,24 @@ func (e *vulnEnv) scannerDatabase(t *testing.T) string {
 	return digest
 }
 
-// grypeVersion is the version of Grype that cmd/quader-grype/go.mod requires, without its v.
+// grypeVersion is the analyser's version of the Grype and the Syft that cmd/quader-grype/go.mod requires (Q-VULN-396).
 func grypeVersion(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(cfg.repo, "cmd", "quader-grype", "go.mod")) //nolint:gosec // the repository's module file
 	if err != nil {
 		t.Fatal(err)
 	}
+	versions := map[string]string{}
 	for _, line := range strings.Split(string(b), "\n") {
-		if f := strings.Fields(line); len(f) >= 2 && f[0] == "github.com/anchore/grype" {
-			return strings.TrimPrefix(f[1], "v")
+		if f := strings.Fields(line); len(f) >= 2 {
+			versions[f[0]] = strings.TrimPrefix(f[1], "v")
 		}
 	}
-	t.Fatal("cmd/quader-grype/go.mod requires no github.com/anchore/grype")
-	return ""
+	grype, syft := versions["github.com/anchore/grype"], versions["github.com/anchore/syft"]
+	if grype == "" || syft == "" {
+		t.Fatalf("cmd/quader-grype/go.mod requires Grype %q and Syft %q", grype, syft)
+	}
+	return grype + "+syft." + syft
 }
 
 // scannerImage is the fixture image of the case: Alpine 3.12 with four packages in its package database, two of which the fixture database

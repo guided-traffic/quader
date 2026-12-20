@@ -27,7 +27,7 @@ func TestR_VULN_057_AGrypeScannersDatabaseIsInUseByTheSourceGrype(t *testing.T) 
 		"sha256:"+held, "sha256:"+other)
 	uid := uuidV4()
 	if ok, err := store.Record(ctx, "grype", uid, cluster.ScannerRecord{
-		Name: "quader-vuln-scanner-grype-7d9f-abcde", Version: "0.42.0", State: "ready", ToolVersion: "0.122.1", Slots: 1,
+		Name: "quader-vuln-scanner-grype-7d9f-abcde", Version: "0.42.0", State: "ready", ToolVersion: "0.122.1+syft.1.57.2", Slots: 1,
 		Database: held, DatabaseBuiltAt: built,
 	}); err != nil || !ok {
 		t.Fatalf("the report: %v %v", ok, err)

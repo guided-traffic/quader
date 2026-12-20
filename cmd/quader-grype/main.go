@@ -49,8 +49,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// Versions are the versions of the libraries the program was built with: the analyser's version Quader records is Grype's, because
-// Grype's module pins the Syft it matches with.
+// Versions are the versions of the libraries the program was built with, read from the program itself. Quader records Grype's and Syft's
+// together as the analyser's version, so that a new one of either has every stored image analysed again (Q-VULN-396).
 type Versions struct {
 	Grype  string `json:"grype"`
 	Syft   string `json:"syft"`
@@ -60,16 +60,27 @@ type Versions struct {
 func versions() Versions {
 	v := Versions{Schema: schemaVersion()}
 	if bi, ok := debug.ReadBuildInfo(); ok {
-		for _, d := range bi.Deps {
-			switch d.Path {
-			case "github.com/anchore/grype":
-				v.Grype = strings.TrimPrefix(d.Version, "v")
-			case "github.com/anchore/syft":
-				v.Syft = strings.TrimPrefix(d.Version, "v")
-			}
-		}
+		v.Grype, v.Syft = libraryVersions(bi.Deps)
 	}
 	return v
+}
+
+// libraryVersions are the versions of the Grype and the Syft that were linked: a replaced module's is its replacement's, which is what
+// runs, and "" for one replaced by a directory, which has none.
+func libraryVersions(deps []*debug.Module) (grype, syft string) {
+	for _, d := range deps {
+		linked := d
+		if d.Replace != nil {
+			linked = d.Replace
+		}
+		switch d.Path {
+		case "github.com/anchore/grype":
+			grype = strings.TrimPrefix(linked.Version, "v")
+		case "github.com/anchore/syft":
+			syft = strings.TrimPrefix(linked.Version, "v")
+		}
+	}
+	return grype, syft
 }
 
 // flagValue reads --name <value> pairs; every flag is required and none may repeat.

@@ -25,7 +25,7 @@ import (
 
 const (
 	testDB       = "sha256:" + "db0000000000000000000000000000000000000000000000000000000000beef"
-	testAnalyser = "0.77.0"
+	testAnalyser = "0.124.0+syft.1.58.0" // its plus sign must survive the query
 )
 
 func gzipOf(t *testing.T, b []byte) []byte {

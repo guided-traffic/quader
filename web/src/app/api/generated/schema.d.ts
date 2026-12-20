@@ -14465,7 +14465,7 @@ export interface components {
              * @description The last report, by the database's clock.
              */
             heartbeatAt: string;
-            /** @description The version of the tool (Trivy's, clamd's, freshclam's); `null` while the scanner does not know it. */
+            /** @description The version of the tool (Trivy's, clamd's, freshclam's; of the tool `grype` Grype's with the Syft that makes the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396); `null` while the scanner does not know it. */
             toolVersion: string | null;
             slots: {
                 /** @description Calls the replica runs now. */
@@ -26111,7 +26111,7 @@ export interface components {
             javaArchives?: boolean;
             /** @description The packages the analysis found. None for an image without a known distribution and language packages. */
             packages?: number;
-            /** @description The analyser's version (Trivy's) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was. */
+            /** @description The analyser's version (Trivy's, or Grype's with the Syft that made the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was. */
             scannerVersion?: string;
             /** @description The vulnerability database of the last detection (R-VULN-051); absent before the first detection. */
             database?: components["schemas"]["VulnerabilityDatabaseRef"];
@@ -26445,7 +26445,7 @@ export interface components {
             repository: string;
             /** @description An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-grype` or `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290, R-VULN-057). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A. */
             scanner?: string;
-            /** @description An image: the analyser's version (Trivy's) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was. */
+            /** @description An image: the analyser's version (Trivy's, or Grype's with the Syft that made the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was. */
             scannerVersion?: string;
             /** @description An image: the database that scan ran with (R-VULN-051), the database then; `GET /api/v1/vulnerabilities/database` answers today's. Absent for every other format, whose grade is computed from today's advisory data at every read, and for N/A. */
             database?: components["schemas"]["VulnerabilityDatabaseRef"];

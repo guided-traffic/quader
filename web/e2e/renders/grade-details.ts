@@ -46,7 +46,7 @@ function scannedImage(g: Grade, letter: Grade['grade'], open: Partial<typeof zer
     stateSince: null,
     stateCode: null,
     scanner: 'vuln-scanner-grype',
-    scannerVersion: '0.122.1',
+    scannerVersion: '0.122.1+syft.1.57.2',
     database,
   };
 }

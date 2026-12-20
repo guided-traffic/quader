@@ -26737,7 +26737,7 @@ type ScannerReplica struct {
 	// StateSince When the replica's state or its reason last changed, by the database's clock.
 	StateSince time.Time `json:"stateSince"`
 
-	// ToolVersion The version of the tool (Trivy's, clamd's, freshclam's); `null` while the scanner does not know it.
+	// ToolVersion The version of the tool (Trivy's, clamd's, freshclam's; of the tool `grype` Grype's with the Syft that makes the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396); `null` while the scanner does not know it.
 	ToolVersion *string `json:"toolVersion"`
 
 	// Version The scanner's build of Quader.
@@ -32074,7 +32074,7 @@ type VulnerabilityGrade struct {
 	// Scanner An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-grype` or `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290, R-VULN-057). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A.
 	Scanner *string `json:"scanner,omitempty"`
 
-	// ScannerVersion An image: the analyser's version (Trivy's) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was.
+	// ScannerVersion An image: the analyser's version (Trivy's, or Grype's with the Syft that made the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was.
 	ScannerVersion *string `json:"scannerVersion,omitempty"`
 
 	// State Whether a version is checked for vulnerabilities and, when it is not, why and what comes (R-VULN-039, Q-VULN-274): the one state
@@ -32217,7 +32217,7 @@ type VulnerabilityImageState struct {
 	Platform  *string    `json:"platform,omitempty"`
 	ScannedAt *time.Time `json:"scannedAt,omitempty"`
 
-	// ScannerVersion The analyser's version (Trivy's) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was.
+	// ScannerVersion The analyser's version (Trivy's, or Grype's with the Syft that made the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was.
 	ScannerVersion *string                      `json:"scannerVersion,omitempty"`
 	State          VulnerabilityImageStateState `json:"state"`
 }

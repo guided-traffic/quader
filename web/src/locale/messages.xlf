@@ -83849,7 +83849,7 @@
     </unit>
     <unit id="scanners.reason.database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:18</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:19</note>
       </notes>
       <segment>
         <source>No database loaded yet</source>
@@ -83857,7 +83857,7 @@
     </unit>
     <unit id="scanners.reason.clamd">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:20</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:21</note>
       </notes>
       <segment>
         <source>clamd does not answer</source>
@@ -83865,7 +83865,7 @@
     </unit>
     <unit id="scanners.reason.analyser">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:22</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:23</note>
       </notes>
       <segment>
         <source>Analyser does not run</source>
@@ -83873,7 +83873,7 @@
     </unit>
     <unit id="scanners.reason.certificate">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:24</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:25</note>
       </notes>
       <segment>
         <source>Certificate not loaded</source>
@@ -83881,7 +83881,7 @@
     </unit>
     <unit id="scanners.reason.spool">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:26</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:27</note>
       </notes>
       <segment>
         <source>Spool not writable</source>
@@ -83889,7 +83889,7 @@
     </unit>
     <unit id="scanners.reason.starting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:28</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:29</note>
       </notes>
       <segment>
         <source>Still starting</source>
@@ -83897,7 +83897,7 @@
     </unit>
     <unit id="scanners.reason.seed">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:30</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:31</note>
       </notes>
       <segment>
         <source>Seed not finished yet</source>
@@ -83905,7 +83905,7 @@
     </unit>
     <unit id="scanners.none.reporting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:108,109</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:103,104</note>
       </notes>
       <segment>
         <source>No replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> has reported itself, so no <ph id="2" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> scanner is known to run.</source>
@@ -83913,7 +83913,7 @@
     </unit>
     <unit id="scanners.none.unverified">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:112,113</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:107,108</note>
       </notes>
       <segment>
         <source>The replicas of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> are not listed: without TLS, or without the name of their certificate, the scan listener cannot tell their kind.</source>
@@ -83921,7 +83921,7 @@
     </unit>
     <unit id="scanners.none.updater">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:120,121</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:115,116</note>
       </notes>
       <segment>
         <source>This installation runs no <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc></pc> pod: no <ph id="3" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> updater is configured (<pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_2" disp="{{ urlKey() }}"/></pc> is empty).</source>
@@ -83929,7 +83929,7 @@
     </unit>
     <unit id="scanners.none.none">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:122,123</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:117,118</note>
       </notes>
       <segment>
         <source>This installation runs no <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc></pc> pod: no <ph id="3" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> scanner is configured (<pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_2" disp="{{ urlKey() }}"/></pc> is empty).</source>
@@ -83937,7 +83937,7 @@
     </unit>
     <unit id="scanners.none.off">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:127,128</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:122,123</note>
       </notes>
       <segment>
         <source>No replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> is listed.</source>
@@ -83945,7 +83945,7 @@
     </unit>
     <unit id="scanners.updater.daily">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:163</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:154</note>
       </notes>
       <segment>
         <source>daily built</source>
@@ -83953,7 +83953,7 @@
     </unit>
     <unit id="scanners.slots-value">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:176,177</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:167,168</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.slots.inUse }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ r.slots.total }}"/></source>
@@ -83961,7 +83961,7 @@
     </unit>
     <unit id="scanners.db.current">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:212,213</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:216,217</note>
       </notes>
       <segment>
         <source>Database in use</source>
@@ -83969,7 +83969,7 @@
     </unit>
     <unit id="scanners.db.built">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:214</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:218</note>
       </notes>
       <segment>
         <source>built</source>
@@ -83977,7 +83977,7 @@
     </unit>
     <unit id="scanners.db.older">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:218,219</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:222,223</note>
       </notes>
       <segment>
         <source>Older database</source>
@@ -83985,7 +83985,7 @@
     </unit>
     <unit id="scanners.db.none">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:221,222</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:225,226</note>
       </notes>
       <segment>
         <source>No database yet</source>
@@ -83993,7 +83993,7 @@
     </unit>
     <unit id="scanners.state.lost">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:230,231</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:234,235</note>
       </notes>
       <segment>
         <source>Lost</source>
@@ -84001,7 +84001,7 @@
     </unit>
     <unit id="scanners.state.ready">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:234,235</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:238,239</note>
       </notes>
       <segment>
         <source>Ready</source>
@@ -84009,7 +84009,7 @@
     </unit>
     <unit id="scanners.state.starting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:237,239</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:241,243</note>
       </notes>
       <segment>
         <source>Starting</source>
@@ -84017,7 +84017,7 @@
     </unit>
     <unit id="scanners.state.draining">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:240,242</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:244,246</note>
       </notes>
       <segment>
         <source>Draining</source>
@@ -84025,7 +84025,7 @@
     </unit>
     <unit id="scanners.state.unready">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:243,245</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:247,249</note>
       </notes>
       <segment>
         <source>Unready</source>
@@ -84033,7 +84033,7 @@
     </unit>
     <unit id="scanners.col.pod-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:388</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:401</note>
       </notes>
       <segment>
         <source>Database</source>
@@ -84041,7 +84041,7 @@
     </unit>
     <unit id="scanners.col.pod-database-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:389</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:402</note>
       </notes>
       <segment>
         <source>The advisory database the pod detects with. Database in use: the one Quader uses now, with how long ago it was built. Older database: the pod is still loading the one in use, which takes under a minute, or its container database cannot load it; that container&apos;s log says why. No database yet: the pod&apos;s first load has not finished.</source>
@@ -84049,7 +84049,7 @@
     </unit>
     <unit id="scanners.caption">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:393</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:406</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="deployment" disp="d"/></source>
@@ -84057,7 +84057,7 @@
     </unit>
     <unit id="scanners.fold">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:399</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:412</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="deployment" disp="d"/> (<ph id="1" equiv="count" disp="n"/>)</source>
@@ -84065,8 +84065,8 @@
     </unit>
     <unit id="scanners.col.name">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:411</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:428</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:424</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:441</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -84074,7 +84074,7 @@
     </unit>
     <unit id="scanners.col.node">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:412</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:425</note>
       </notes>
       <segment>
         <source>Node</source>
@@ -84082,7 +84082,7 @@
     </unit>
     <unit id="scanners.col.version">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:413</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:426</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -84090,8 +84090,8 @@
     </unit>
     <unit id="scanners.col.state">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:414</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:429</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:427</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:442</note>
       </notes>
       <segment>
         <source>State</source>
@@ -84099,7 +84099,7 @@
     </unit>
     <unit id="scanners.col.since">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:417</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:430</note>
       </notes>
       <segment>
         <source>State changed</source>
@@ -84107,7 +84107,7 @@
     </unit>
     <unit id="scanners.col.since-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:418</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:431</note>
       </notes>
       <segment>
         <source>When the replica entered the state it shows, or the reason beside it changed.</source>
@@ -84115,7 +84115,7 @@
     </unit>
     <unit id="scanners.col.heartbeat">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:420</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:433</note>
       </notes>
       <segment>
         <source>Heartbeat</source>
@@ -84123,9 +84123,9 @@
     </unit>
     <unit id="scanners.col.tool">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:422</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:423</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:430</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:435</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:436</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:443</note>
       </notes>
       <segment>
         <source>Tool</source>
@@ -84133,7 +84133,7 @@
     </unit>
     <unit id="scanners.col.updater-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:436</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:449</note>
       </notes>
       <segment>
         <source>Definitions it holds</source>
@@ -84141,7 +84141,7 @@
     </unit>
     <unit id="scanners.col.database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:437</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:450</note>
       </notes>
       <segment>
         <source>Signature database</source>
@@ -84149,7 +84149,7 @@
     </unit>
     <unit id="scanners.col.slots">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:444</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:457</note>
       </notes>
       <segment>
         <source>Slots</source>
@@ -84157,7 +84157,7 @@
     </unit>
     <unit id="scanners.col.slots-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:446</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:459</note>
       </notes>
       <segment>
         <source>The scans the replica runs now, of the scans it runs at a time.</source>
@@ -84165,7 +84165,7 @@
     </unit>
     <unit id="scanners.col.calls">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:454</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:467</note>
       </notes>
       <segment>
         <source>Working on</source>
@@ -84173,7 +84173,7 @@
     </unit>
     <unit id="scanners.col.calls-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:455</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:468</note>
       </notes>
       <segment>
         <source>What the replica checks now, by its own report, and for how long.</source>
@@ -87998,7 +87998,7 @@
     </unit>
     <unit id="vuln.details.java-archives">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:66,67</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:67,68</note>
       </notes>
       <segment>
         <source>Java archives not analysed.</source>
@@ -88006,7 +88006,7 @@
     </unit>
     <unit id="vuln.details.java-archives-reason">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:68,71</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:69,72</note>
       </notes>
       <segment>
         <source>Vulnerabilities of the Java libraries in the image are not reported.</source>
@@ -88014,7 +88014,7 @@
     </unit>
     <unit id="vuln.details.scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:76,77</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:77,78</note>
       </notes>
       <segment>
         <source>Scanned</source>
@@ -88022,7 +88022,7 @@
     </unit>
     <unit id="vuln.details.scanner">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:79,81</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:80,82</note>
       </notes>
       <segment>
         <source>Scanner</source>
@@ -88030,7 +88030,7 @@
     </unit>
     <unit id="vuln.details.then">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:88,90</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:95,97</note>
       </notes>
       <segment>
         <source>Database then</source>
@@ -88038,8 +88038,8 @@
     </unit>
     <unit id="vuln.details.built">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:91,92</note>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:103,104</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:98,99</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:110,111</note>
       </notes>
       <segment>
         <source>built <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;b&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ b | time: &apos;date&apos; }}"/></pc></source>
@@ -88047,7 +88047,7 @@
     </unit>
     <unit id="vuln.details.today">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:100,102</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:107,109</note>
       </notes>
       <segment>
         <source>Database today</source>
@@ -88055,7 +88055,7 @@
     </unit>
     <unit id="vuln.details.fetched">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:106,107</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:113,114</note>
       </notes>
       <segment>
         <source>, fetched <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;s&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ s | time }}"/></pc></source>
@@ -88063,7 +88063,7 @@
     </unit>
     <unit id="vuln.details.stale">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:108,110</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:115,117</note>
       </notes>
       <segment>
         <source>No newer database has arrived for a while.</source>
@@ -88071,7 +88071,7 @@
     </unit>
     <unit id="vuln.details.current">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:114,116</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:121,123</note>
       </notes>
       <segment>
         <source>How current</source>
@@ -88079,7 +88079,7 @@
     </unit>
     <unit id="vuln.details.age.current">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:117,118</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:124,125</note>
       </notes>
       <segment>
         <source>Under today&apos;s database</source>
@@ -88087,7 +88087,7 @@
     </unit>
     <unit id="vuln.details.age.older-days">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:119,121</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:126,128</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Under a database 1 day older} other {Under a database <ph id="0" equiv="INTERPOLATION"/> days older}}</source>
@@ -88095,7 +88095,7 @@
     </unit>
     <unit id="vuln.details.age.older">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:121,123</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:128,130</note>
       </notes>
       <segment>
         <source>Under an older database</source>
@@ -88103,7 +88103,7 @@
     </unit>
     <unit id="vuln.details.tech.then">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:130,131</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:137,138</note>
       </notes>
       <segment>
         <source>Database then</source>
@@ -88111,7 +88111,7 @@
     </unit>
     <unit id="vuln.details.tech.today">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:134,135</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:141,142</note>
       </notes>
       <segment>
         <source>Database today</source>
@@ -88119,7 +88119,7 @@
     </unit>
     <unit id="vuln.details.advisories">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:141,142</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:148,149</note>
       </notes>
       <segment>
         <source>Checked against the advisories of <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time }}"/></pc>.</source>
@@ -88127,7 +88127,7 @@
     </unit>
     <unit id="vuln.details.sources">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:144,145</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:151,152</note>
       </notes>
       <segment>
         <source>Sources</source>
@@ -88135,7 +88135,7 @@
     </unit>
     <unit id="vuln.details.sources.osv-pypi">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:147,148</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:154,155</note>
       </notes>
       <segment>
         <source>GitHub Advisory Database, PyPA Advisory Database and OpenSSF malicious-packages, through osv.dev</source>
@@ -88143,7 +88143,7 @@
     </unit>
     <unit id="vuln.details.sources.osv-cargo">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:150,152</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:157,159</note>
       </notes>
       <segment>
         <source>RustSec Advisory Database, GitHub Advisory Database and OpenSSF malicious-packages, through osv.dev</source>
@@ -88151,7 +88151,7 @@
     </unit>
     <unit id="vuln.details.sources.osv">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:152,154</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:159,161</note>
       </notes>
       <segment>
         <source>GitHub Advisory Database and OpenSSF malicious-packages, through osv.dev</source>
@@ -88159,7 +88159,7 @@
     </unit>
     <unit id="vuln.details.runtimes">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:167,168</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:174,175</note>
       </notes>
       <segment>
         <source>Runtimes</source>
@@ -88167,7 +88167,7 @@
     </unit>
     <unit id="vuln.details.end-of-life">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:175,177</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:182,184</note>
       </notes>
       <segment>
         <source>End of life</source>
@@ -88175,7 +88175,7 @@
     </unit>
     <unit id="vuln.details.end-of-life-source">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:177,178</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:184,185</note>
       </notes>
       <segment>
         <source>Data of</source>
@@ -88183,7 +88183,7 @@
     </unit>
     <unit id="vuln.details.findings">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:191,194</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:198,201</note>
       </notes>
       <segment>
         <source>Show the findings</source>
@@ -88191,7 +88191,7 @@
     </unit>
     <unit id="vuln.details.scanning-page">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:198,202</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:205,209</note>
       </notes>
       <segment>
         <source>Vulnerability scanning in the admin area</source>
@@ -88199,7 +88199,7 @@
     </unit>
     <unit id="vuln.details.copy-then">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:294</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:303</note>
       </notes>
       <segment>
         <source>Copy digest of the database then</source>
@@ -88207,7 +88207,7 @@
     </unit>
     <unit id="vuln.details.copy-today">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-details.ts:295</note>
+        <note category="location">src/app/shared/vulnerability/grade-details.ts:304</note>
       </notes>
       <segment>
         <source>Copy digest of the database today</source>

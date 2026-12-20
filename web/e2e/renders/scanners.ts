@@ -30,8 +30,8 @@ interface Row {
 }
 
 export const scannerRows: readonly Row[] = [
-  { uid: '5c0f8a52-1d4e-4b7a-9f3c-2e6d7a8b9c01', kind: 'grype', name: 'quader-vuln-scanner-grype-6b8d4f7c9-abcde', node: 'pool-a-7x2k', state: 'ready', since: 190, tool: '0.122.1', inUse: 1, slots: 1 },
-  { uid: '5c0f8a52-1d4e-4b7a-9f3c-2e6d7a8b9c02', kind: 'grype', name: 'quader-vuln-scanner-grype-6b8d4f7c9-fghij', node: 'pool-b-3m9q', state: 'ready', since: 188, tool: '0.122.1', inUse: 0, slots: 1 },
+  { uid: '5c0f8a52-1d4e-4b7a-9f3c-2e6d7a8b9c01', kind: 'grype', name: 'quader-vuln-scanner-grype-6b8d4f7c9-abcde', node: 'pool-a-7x2k', state: 'ready', since: 190, tool: '0.122.1+syft.1.57.2', inUse: 1, slots: 1 },
+  { uid: '5c0f8a52-1d4e-4b7a-9f3c-2e6d7a8b9c02', kind: 'grype', name: 'quader-vuln-scanner-grype-6b8d4f7c9-fghij', node: 'pool-b-3m9q', state: 'ready', since: 188, tool: '0.122.1+syft.1.57.2', inUse: 0, slots: 1 },
   { uid: '5c0f8a52-1d4e-4b7a-9f3c-2e6d7a8b9c03', kind: 'clamav', name: 'quader-malware-scanner-clamav-6d9c7b5f4-x2v4q', node: 'pool-a-7x2k', state: 'ready', since: 300, tool: '1.5.5', database: malwareDatabase, inUse: 1, slots: 2 },
   { uid: '5c0f8a52-1d4e-4b7a-9f3c-2e6d7a8b9c04', kind: 'clamav', name: 'quader-malware-scanner-clamav-6d9c7b5f4-k8m2p', node: 'pool-b-3m9q', state: 'ready', since: 298, tool: '1.5.5', database: malwareDatabase, inUse: 0, slots: 2 },
   {
@@ -58,7 +58,7 @@ export function imageScannerDatabases(mode: 'mixed' | 'current'): (body: Schema<
   const pod = (suffix: string, node: string, over: Partial<Schema<'ScannerReplica'>>): Schema<'ScannerReplica'> => ({
     kind: 'grype', instanceUid: `5c0f8a52-1d4e-4b7a-9f3c-2e6d7a8b9d${suffix}`, name: `quader-vuln-scanner-grype-6b8d4f7c9-${suffix}xyz`, node,
     version: 'dev', revision: 'renders', state: 'ready', reason: null, stateSince: at(190), lost: false, startedAt: at(190),
-    heartbeatAt: new Date().toISOString(), toolVersion: '0.122.1', slots: { inUse: 0, total: 1 }, database: inUse, calls: null, ...over,
+    heartbeatAt: new Date().toISOString(), toolVersion: '0.122.1+syft.1.57.2', slots: { inUse: 0, total: 1 }, database: inUse, calls: null, ...over,
   });
   const pods =
     mode === 'current'

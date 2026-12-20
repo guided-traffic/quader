@@ -898,7 +898,7 @@ gap H-494. Nothing in `internal` changed for it; what it found about the product
 A scan is two steps, and both run in a replica of the role `scanner`, the unit `vuln-scanner-<tool>` of the installation's one tool,
 Grype by default or Trivy ([the role scanner](#the-role-scanner) and [Grype, the default tool](#grype-the-default-tool-r-vuln-057-r-vuln-058)
 below; ADR-212, ADR-229, R-VULN-057): the analysis of the layers once per digest (kept in `vuln_image_sbom`, one row per digest with the analyser version
-that made it, Q-VULN-199, and whether the layers hold Java archives the analysis skipped, which `checkLayer` notes on its walk, Q-VULN-303),
+that made it, Q-VULN-199, Q-VULN-396, and whether the layers hold Java archives the analysis skipped, which `checkLayer` notes on its walk, Q-VULN-303),
 and a detection per database of that stored analysis, against the copy of the database the scanner's pod holds
 read-only ([the detection in the scanner](#the-detection-in-the-scanner-and-the-loader-r-vuln-048-r-vuln-049) below). The worker runs no
 tool: [internal/vuln/imagescan](../../internal/vuln/imagescan) calls the scanner for both steps, checks the analysis in Go and keeps it as
@@ -1167,15 +1167,29 @@ loader (container database, kind grype-db)
 | Piece | File | What |
 |---|---|---|
 | The program | [cmd/quader-grype](../../cmd/quader-grype/main.go) | `version`, `analyse`, `detect`, `import`; an empty environment, no network, not dumpable on Linux |
-| The analyser in Quader | [grype.go](../../internal/vuln/imagescan/grype.go) | the process per analysis, the detector kept open (opening the database costs 7 to 13 s, R-VULN-046), killed with its process group on an overrun, a cancel, a removed directory and the scanner's stop |
+| The analyser in Quader | [grype.go](../../internal/vuln/imagescan/grype.go) | the version (below), the process per analysis, the detector kept open (opening the database costs 7 to 13 s, R-VULN-046), killed with its process group on an overrun, a cancel, a removed directory and the scanner's stop |
 | The report | [report_grype.go](../../internal/vuln/imagescan/report_grype.go) | Grype's JSON read as Trivy's: untrusted, bounded, into the same detection |
 | The database format | [database_grype.go](../../internal/vuln/imagescan/database_grype.go) | the import into `<dir>/<64 hex of the archive>`; the room held before it, `GrypeExpansion` (20) times the archive |
 | The task | [grypedb.go](../../internal/vuln/sync/grypedb.go) | fetch, check, write, record; the older archives pruned after a fetch; without `url` it reads what an operator uploaded into their own repository |
 | The wiring | [wire_vuln_grype.go](../../internal/app/wire_vuln_grype.go), [wire_vuln_tool.go](../../internal/app/wire_vuln_tool.go) | the repository port over the item store, the archive in use for the scan listener; the unit's, check's and tool's names |
 | The fixture database | [dbfixture](../../cmd/quader-grype/dbfixture/main.go), [testdata/grype/db](../../internal/vuln/imagescan/testdata/grype/db) | written by Grype's own build package: two advisories for Alpine 3.12, 4,594 bytes; `cd cmd/quader-grype && go run ./dbfixture -out ../../internal/vuln/imagescan/testdata/grype/db` writes it again |
 
+**The analyser's version names both libraries**, `0.124.0+syft.1.58.0` (`grypeVersion`,
+[Q-VULN-396](../spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis)).
+`quader-grype version` reads them from its own build information; `NewGrype` joins them once, at the scanner's start.
+
+| A release brings | Stored analyses | Findings |
+|---|---|---|
+| another Syft, another Grype, or both | each refused `409 analysis_outdated` at the image's next detection, which the next database starts; the image is analysed again | stay until that detection |
+| a library of `quader-grype` alone | stay ([H-4387](../security/image-scanning.md#h-4387--an-analysis-stays-when-only-a-library-of-the-analyser-changed)) | compared with each new database |
+| a version that does not fit (a pseudo-version, over 32 characters) | — | the scanner stays not ready, reason `analyser`; `make test-analysers` fails first |
+
+The value stands as one in `Quader-Analyser-Version`, `vuln_image_sbom.analyser`, `vuln_image_scan.tool_version`, the scanner's report
+(`toolVersion`) and the grade (`scannerVersion`); the screens split it
+([tool-version.ts](../../web/src/app/shared/scanner/tool-version.ts)) into "Grype 0.124.0" and "Syft 1.58.0". No metric carries it.
+
 Tests: [grype_test.go](../../internal/vuln/imagescan/grype_test.go) reads the analysis and the report the real tools wrote of the Alpine
-fixture image; [grypedb_test.go](../../internal/vuln/sync/grypedb_test.go) the listing and the fetch against a test server;
+fixture image, and what the version is made of; [grypedb_test.go](../../internal/vuln/sync/grypedb_test.go) the listing and the fetch against a test server;
 [real_test.go](../../internal/vuln/imagescan/real_test.go) the pinned `quader-grype` and the pinned Trivy each analyse the Alpine image the
 test builds and detect its two vulnerabilities (`make test-analysers`, a few seconds; the container scan job runs it);
 [analyse_test.go](../../cmd/quader-grype/analyse_test.go) that Syft's archive reader refuses a `.deb` with a negative member size and that

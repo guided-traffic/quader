@@ -1173,9 +1173,9 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   review, because it makes the scanners analyse every stored image again and may read another database schema
   ([Q-HA-381](../spec/ha-and-helm.md#q-ha-381--one-pin-by-digest-the-charts-value-held-equal-by-a-chart-test-and-one-renovate-group-that-reviews-a-new-version)).
 - Syft and Grype (`SYFT_VERSION`, `SYFT_IMAGE` and the two requirements of [cmd/quader-grype/go.mod](../../cmd/quader-grype/go.mod)) are
-  the group `syft and grype`, one pull request, labelled `grype-version` to review, for the same reasons: the analyser's version is
-  Grype's, so after a new Grype every stored image is analysed again at its next detection, which the next database starts for all
-  ([Q-VULN-199](../spec/vulnerability-scanning.md#q-vuln-199--one-analysis-per-digest-with-the-version-that-made-it-a-scanner-of-another-version-refuses-it)),
+  the group `syft and grype`, one pull request, labelled `grype-version` to review, for the same reasons: the analyser's version names
+  both, so after a new one of either every stored image is analysed again at its next detection, which the next database starts for all
+  ([Q-VULN-396](../spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis)),
   and a Grype of another database schema than v6 needs the loader's change
   ([Q-HA-552](../spec/ha-and-helm.md#q-ha-552--syft-and-grype-are-pinned-in-the-programs-module-one-renovate-group-a-new-version-reviewed)).
 
