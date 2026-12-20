@@ -24,8 +24,9 @@ fi
 # The generator takes the image as a build argument without a default; no other file names a syft image.
 grep -qE '^ARG SYFT_IMAGE$' "$cf" || bad "$cf must declare 'ARG SYFT_IMAGE' without a default"
 grep -qE '^FROM \$\{SYFT_IMAGE\} AS syft$' "$cf" || bad "$cf must take syft from 'FROM \${SYFT_IMAGE}'"
+# The quoted path of the Go module is no image: a test reads its version from cmd/quader-grype/go.mod.
 if grep -rnE '^[^#]*anchore/syft' "$root/Containerfile" "$root/Makefile" "$root/.github" "$root/deploy" "$root/test" "$root/tools" \
-    --include='*' --exclude=versions.env --exclude=check-pins.sh --exclude-dir=node_modules; then
+    --include='*' --exclude=versions.env --exclude=check-pins.sh --exclude-dir=node_modules | grep -vF '"github.com/anchore/syft"'; then
   bad "the files above name a syft image of their own: take SYFT_IMAGE from tools/versions.env"
 fi
 
