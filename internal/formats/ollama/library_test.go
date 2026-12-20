@@ -99,8 +99,9 @@ func TestR_OLL_016_ATagsPageListsTheModelsOwnTags(t *testing.T) {
 
 // TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists: at the preset `ollama`, a name without a tag lists the tags of its page on
 // ollama.com; latest is read for its size where the page lists it, a tag the page names as a cloud model is read with its config and
-// flagged without a size, every other listed tag is read within the budget or has the page's rounded size. A page that cannot be read, or lists nothing, leaves the lookup of latest;
-// a typed tag reads its manifest alone; Hugging Face's preset reads no page. Microseconds; the recorded answers above, no network.
+// flagged without a size, every other listed tag is read within the budget or has the page's rounded size. A page that cannot be read, or
+// lists nothing, leaves the tags the lookup before kept (Q-OLL-76), and without them the lookup of latest; a typed tag reads its manifest
+// alone; Hugging Face's preset reads no page. Microseconds; the recorded answers above, no network.
 func TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists(t *testing.T) {
 	cloudManifest, cloudConfig := readTestdata(t, "registry-ollama-glm-5.4-cloud.json"), readTestdata(t, "registry-ollama-glm-5.4-cloud-config.json")
 	cfg, layers := model("1b")
@@ -131,7 +132,7 @@ func TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists(t *testing.T) {
 		if u.pages == nil {
 			u.pages, u.docs = pages, docs
 		}
-		p, err := cat.Package(context.Background(), u, name, discover.VersionsRequest{Limit: 100, Filter: filter})
+		p, err := cat.Package(context.Background(), u, name, discover.VersionsRequest{Limit: 100, Filter: filter, Lookup: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,12 +178,21 @@ func TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists(t *testing.T) {
 			t.Errorf("asked %v: latest is not read for a filter", asked)
 		}
 	})
+	unreadable := []siteUpstream{
+		{pages: map[string]*discover.Response{llamaPage: {Status: http.StatusServiceUnavailable}}, docs: docs},
+		{pages: map[string]*discover.Response{llamaPage: html([]byte("<html>no tags</html>"))}, docs: docs},
+		{getErr: errors.New("connection refused"), pages: pages, docs: docs},
+	}
+	t.Run("a page that cannot be read leaves what the last lookup kept", func(t *testing.T) {
+		for _, u := range unreadable {
+			if p, _ := lookup(t, u, "llama3.2", ""); len(p.Versions) != 4 || p.Unlisted {
+				t.Errorf("versions = %+v, unlisted %v; want the four tags the lookup before kept", p.Versions, p.Unlisted)
+			}
+		}
+	})
 	t.Run("a page that cannot be read leaves the lookup of latest", func(t *testing.T) {
-		for _, u := range []siteUpstream{
-			{pages: map[string]*discover.Response{llamaPage: {Status: http.StatusServiceUnavailable}}, docs: docs},
-			{pages: map[string]*discover.Response{llamaPage: html([]byte("<html>no tags</html>"))}, docs: docs},
-			{getErr: errors.New("connection refused"), pages: pages, docs: docs},
-		} {
+		for _, u := range unreadable {
+			_ = tw.ForgetListedTags(t.Context(), 1, "library/llama3.2")
 			p, asked := lookup(t, u, "llama3.2", "")
 			if len(p.Versions) != 1 || p.Versions[0].Version != "latest" || p.Versions[0].Size != latestSize {
 				t.Errorf("versions = %+v, want latest", p.Versions)

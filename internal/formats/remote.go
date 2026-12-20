@@ -475,26 +475,6 @@ type ShadowProber interface {
 	ReadShadowProbe(rc RemoteContext, probe Path, status int, body []byte, cut bool) ShadowVerdict
 }
 
-// ShadowLister is an optional interface of a [RemoteAdapter] whose upstream's registry lists no versions of a name while a catalogue
-// host of its preset does (Ollama: registry.ollama.ai answers no tags list, ollama.com's page of a model lists its tags,
-// formats/ollama.md Q-OLL-69). Where the probe of the package document (repositories-and-proxy.md R-REPO-048 step 5) found the name not
-// served, the probe reads the page ShadowList names: one GET through the remote's client, on a catalogue host of the remote's preset
-// without the repository's credential (or on the upstream's own hosts), its body bounded by MaxBody (ADR-758). ok is false where no page
-// lists the name's versions, and the document's answer stands. ReadShadowList decides by the page's status and body; every doubt is
-// ShadowUndetermined, and a page that cannot be read (a transport failure, a body past the bound, a host outside those) is undetermined
-// without it.
-type ShadowLister interface {
-	ShadowList(ctx context.Context, rc RemoteContext, doc Path) (page ListPage, ok bool)
-	ReadShadowList(rc RemoteContext, doc Path, status int, body []byte) ShadowVerdict
-}
-
-// ListPage is the page a [ShadowLister] reads: its address, the Accept of its request and the most bytes of its body.
-type ListPage struct {
-	URL     *url.URL
-	Accept  string
-	MaxBody int64
-}
-
 // ShadowVerdict is a [ShadowProber]'s reading of the probe's answer; the zero value is undetermined.
 type ShadowVerdict int
 
@@ -561,9 +541,6 @@ type RemoteCaps struct {
 	// ShadowProbe asks and reads the shadowing probe of a package document whose status says nothing (ADR-731); nil for an adapter
 	// whose package document's status decides.
 	ShadowProbe ShadowProber
-	// ShadowList reads the page of a catalogue host that lists a name's versions where the probe of its package document found it not
-	// served (ADR-758); nil for an adapter whose upstream lists nothing beside the document.
-	ShadowList ShadowLister
 	// Signatures fetches a remote's signatures in the background (signatures.md R-SIG-026); nil for a format whose signatures come with
 	// what a client fetches anyway.
 	Signatures SignatureFetcher

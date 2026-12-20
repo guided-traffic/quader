@@ -142,7 +142,7 @@ func TestR_OLL_016_ALookupSaysTheSizeAndTheFormatsOfEachTag(t *testing.T) {
 		for u, r := range blobs {
 			pages[u] = r
 		}
-		p, err := f.Remote().(formats.Catalogue).Package(context.Background(), holdingUpstream{siteUpstream{base: ollamaBase, pages: pages, docs: docs, asked: &asked}}, name, discover.VersionsRequest{Limit: 100})
+		p, err := f.Remote().(formats.Catalogue).Package(context.Background(), holdingUpstream{siteUpstream{base: ollamaBase, pages: pages, docs: docs, asked: &asked}}, name, discover.VersionsRequest{Limit: 100, Lookup: true})
 		if err != nil {
 			t.Fatal(err)
 		}

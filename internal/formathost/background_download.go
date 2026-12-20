@@ -373,15 +373,17 @@ func (m *MirrorHost) planner(ctx context.Context, repoID int64) (cat formats.Cat
 
 // Versions implements [queue.Planner] over the format's catalogue (Package): the versions the selection takes, newest first by the
 // catalogue's order, each with the size the upstream announces. The selection's range is read in the format's order of the view adapter
-// (rangeOrder, Q-CUR-190), the order the catalogue lists the versions in, and its pre-releases are the view adapter's (Q-CUR-304).
-func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, sel queue.Selection) ([]queue.PlannedVersion, error) {
+// (rangeOrder, Q-CUR-190), the order the catalogue lists the versions in, and its pre-releases are the view adapter's (Q-CUR-304). The
+// call is no person's lookup: a list the format reads only at one is not read, and unlisted says that the catalogue answered without it
+// (formats/ollama.md Q-OLL-75).
+func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, sel queue.Selection) ([]queue.PlannedVersion, bool, error) {
 	cat, u, format, err := m.planner(ctx, repoID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	o, ok := rangeOrder(format)
 	if !ok && sel.Range.Set() {
-		return nil, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The format "+format+" has no order of versions to bound a download by.")
+		return nil, false, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The format "+format+" has no order of versions to bound a download by.")
 	}
 	pick := queue.Picker{Selection: sel, Order: o}
 	var out []queue.PlannedVersion
@@ -389,22 +391,22 @@ func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, se
 	for {
 		info, err := cat.Package(ctx, u, name, discover.VersionsRequest{Cursor: cursor, Limit: plannerPage})
 		if err != nil {
-			return nil, mapBackground(err)
+			return nil, false, mapBackground(err)
 		}
 		if !info.Found {
-			return nil, nil
+			return nil, info.Unlisted, nil
 		}
 		for _, v := range info.Versions {
 			take, full := pick.Take(v.Version)
 			if full {
-				return out, nil
+				return out, info.Unlisted, nil
 			}
 			if take {
 				out = append(out, queue.PlannedVersion{Version: v.Version, Size: v.Size})
 			}
 		}
 		if info.Done || len(info.Cursor) == 0 {
-			return out, nil
+			return out, info.Unlisted, nil
 		}
 		cursor = info.Cursor
 	}

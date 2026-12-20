@@ -147,8 +147,8 @@ export class FakeUpstreamCatalogueApi extends UpstreamCatalogueApi {
     return this.levels[key] ?? { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, unknown: null };
   }
 
-  override async package(repository: string, name: string, cursor: string | null, filter: string): Promise<UpstreamPackage> {
-    this.calls.push(`package ${name}${filter ? ' ' + filter : ''}`);
+  override async package(repository: string, name: string, cursor: string | null, filter: string, refresh = false): Promise<UpstreamPackage> {
+    this.calls.push(`package ${name}${filter ? ' ' + filter : ''}${refresh ? ' (refresh)' : ''}`);
     if (this.packageError) throw this.packageError;
     const p = this.packages[name];
     if (!p) throw new ApiError(404, { code: 'catalogue_not_found', detail: 'not found' }, 'rid-404');

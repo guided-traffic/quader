@@ -29376,8 +29376,10 @@ export interface components {
             /**
              * @description The engine's error code (`internal/errs/codes.go`), or a code of the queue's own: `download_timeout`, `circuit_open`,
              *     `spool_busy`, `preempted`, and for a bulk `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`,
-             *     `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota) and `bulk_capacity` (the
-             *     installation's storage reached its warning level) (R-CUR-011, Q-CUR-169, storage.md R-STOR-029).
+             *     `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota), `bulk_capacity` (the
+             *     installation's storage reached its warning level) and `bulk_tags_unlisted` (nobody has looked the Ollama model up yet, so the
+             *     run took only the tags the repository holds and `latest`, formats/ollama.md Q-OLL-75) (R-CUR-011, Q-CUR-169, storage.md
+             *     R-STOR-029).
              */
             code: string;
             file?: string | null;
@@ -29663,6 +29665,8 @@ export interface components {
              * @description The sync of the same subject the repository has, other than the one the request's `sync` names; null for none.
              */
             existing: string | null;
+            /** @description Whether the upstream lists the package's versions on a page Quader reads only when a person looks the package up (an Ollama model at ollama.com, formats/ollama.md Q-OLL-75): a run finds the versions the last lookup listed and those the repository holds, and new ones after the next lookup. */
+            listedAtLookup: boolean;
         };
         /**
          * @description What the last look at a sync did (R-CUR-027): `started` a run; or why none started: `overlapped` (the previous run's rows had
@@ -55667,7 +55671,8 @@ export interface operations {
                      *         "delivered": true,
                      *         "intervalSeconds": 3600,
                      *         "paused": false,
-                     *         "existing": null
+                     *         "existing": null,
+                     *         "listedAtLookup": false
                      *       }
                      *     }
                      */
@@ -56538,6 +56543,8 @@ export interface operations {
                 cursor?: string;
                 /** @description Versions on the page, at most 100. */
                 limit?: number;
+                /** @description true where the screen reads a lookup it shows again in place (R-UI-213): it is no new lookup, so a list a format reads only at a person's lookup is not read, and what the last lookup kept answers (ollama.com's tags page of an Ollama model, formats/ollama.md Q-OLL-75). */
+                refresh?: boolean;
             };
             header?: never;
             path: {

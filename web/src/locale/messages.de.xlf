@@ -113425,5 +113425,23 @@
         <target>Video</target>
       </segment>
     </unit>
+    <unit id="downloads.why.bulk-unlisted">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:340</note>
+      </notes>
+      <segment>
+        <source>Nobody has looked this model up yet, so the bulk download took only the tags the repository holds and latest. Look the model up to list its other tags.</source>
+        <target>Dieses Modell hat noch niemand nachgeschlagen, daher hat der Sammeldownload nur die Tags eingereiht, die das Repository hält, und latest. Schlagen Sie das Modell nach, um seine anderen Tags aufzulisten.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.preview.sync-lookup">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:123,125</note>
+      </notes>
+      <segment>
+        <source>New tags are found when someone looks the model up.</source>
+        <target>Neue Tags werden gefunden, wenn jemand das Modell nachschlägt.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

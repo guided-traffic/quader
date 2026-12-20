@@ -480,7 +480,8 @@ export class UpstreamPackageView {
     let cursor: string | null = null;
     let page: UpstreamPackage;
     do {
-      page = await this.api.package(this.actions.repository(), name, cursor, filter);
+      // A read again is no new lookup: a list the upstream answers only a person's lookup is not read (formats/ollama.md Q-OLL-75).
+      page = await this.api.package(this.actions.repository(), name, cursor, filter, true);
       if (generation !== this.generation || this.loading()) return;
       versions.push(...page.versions.filter((v) => !versions.some((x) => x.version === v.version)));
       cursor = page.done ? null : page.nextCursor;

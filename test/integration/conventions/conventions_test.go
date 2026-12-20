@@ -85,6 +85,8 @@ var (
 		"pub_packages",
 		// The revisions of a Conan repository; their files cascade from them (formats/conan.md R-CONAN-011, migration 00323).
 		"conan_revisions",
+		// The tags an Ollama remote's lookups listed of each model (formats/ollama.md Q-OLL-76, migration 00326).
+		"ollama_listed_tags",
 	}
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).

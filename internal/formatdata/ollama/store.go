@@ -28,9 +28,9 @@ import (
 
 // The tables are data (R-BAK-004): a restore brings back the rows of the stored manifests with their items, so that a removal after it
 // knows what each manifest names, a remote's own key, which an upstream may hold as a user's key, and the marks of the manifests a replay
-// withheld before the backup (R-OLL-020).
+// withheld before the backup (R-OLL-020), and the tags the last lookup read of a model's page, from which a run plans (Q-OLL-76).
 func init() {
-	for _, t := range []string{"ollama_manifests", "ollama_references", "ollama_remote_keys", "ollama_tombstones"} {
+	for _, t := range []string{"ollama_manifests", "ollama_references", "ollama_remote_keys", "ollama_tombstones", "ollama_listed_tags"} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}
 }

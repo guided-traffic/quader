@@ -294,7 +294,8 @@ func (s *Server) hidden(c catalogueCall, name string) (rc.Decision, bool) {
 // GetUpstreamPackage implements GET …/upstream/package (R-CUR-007, R-CUR-009).
 func (s *Server) GetUpstreamPackage(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, p gen.GetUpstreamPackageParams) {
 	c, err := s.catalogueSetup(r, projectKey, repoKey)
-	rq := discover.VersionsRequest{Limit: intOr(p.Limit, 0)}
+	// A screen's read of the lookup it shows again is no person's lookup (formats/ollama.md Q-OLL-75).
+	rq := discover.VersionsRequest{Limit: intOr(p.Limit, 0), Lookup: p.Refresh == nil || !*p.Refresh}
 	if p.Filter != nil {
 		rq.Filter = *p.Filter
 	}

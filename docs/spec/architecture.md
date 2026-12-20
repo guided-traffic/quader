@@ -1590,9 +1590,11 @@ package formats
 // protections of a page (ADR-681, storage.md Q-STOR-829): CleanupProtector.CleanupProtected takes the packages of a page and answers by
 // package. Version 27 is the route's authorization scheme (ADR-693, identity-and-authentication.md R-AUTH-001): Route.AuthScheme
 // replaces the flag TokenScheme and names the form a route reads besides Bearer and Basic. Version 28 is the next index a miss names
-// (ADR-760, remote-curation.md Q-CUR-301): discover.PackageInfo.NextIndex replaces FirstIndex.
+// (ADR-760, remote-curation.md Q-CUR-301): discover.PackageInfo.NextIndex replaces FirstIndex. Version 29 is the tags page read at a
+// person's lookup alone (ADR-816, formats/ollama.md Q-OLL-75): the optional ShadowLister and its ListPage go, and
+// discover.VersionsRequest.Lookup says which call is a person's lookup.
 // A format declares the literal it was written against.
-const ContractVersion = 28
+const ContractVersion = 29
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -2214,23 +2216,6 @@ type ShadowProber interface {
 	ReadShadowProbe(rc RemoteContext, probe Path, status int, body []byte, cut bool) ShadowVerdict
 }
 
-// ShadowLister: an optional interface of a RemoteAdapter whose upstream's registry lists no versions of a name while a catalogue host of
-// its preset does (Ollama: ollama.com's tags page of a model, formats/ollama.md Q-OLL-69). Where step 5 of the shadowing check found the
-// package document not served, the probe reads the page ShadowList names: one GET through the remote's client, on a catalogue host of the
-// remote's preset without the credential, its body bounded by MaxBody, outside the circuit (ADR-758). ok false leaves the document's
-// answer. ReadShadowList decides by the page's status and body; every doubt, and a page that cannot be read, is ShadowUndetermined.
-type ShadowLister interface {
-	ShadowList(ctx context.Context, rc RemoteContext, doc Path) (page ListPage, ok bool)
-	ReadShadowList(rc RemoteContext, doc Path, status int, body []byte) ShadowVerdict
-}
-
-// ListPage: the page a ShadowLister reads, the Accept of its request and the most bytes of its body.
-type ListPage struct {
-	URL     *url.URL
-	Accept  string
-	MaxBody int64
-}
-
 type ShadowVerdict int
 
 const (
@@ -2264,7 +2249,6 @@ type RemoteCaps struct {
 	Folder     FolderDocument // the package documents that are folders, whose stored entries count as the document in the shadowing check; nil for none
 	Spellings  DocumentSpeller // the further paths of a package document under the name's other spellings, read and probed by the shadowing check; nil for none
 	ShadowProbe ShadowProber   // the shadowing probe asked and read by the format where the package document's status says nothing (ADR-731); nil: the status decides
-	ShadowList ShadowLister    // the page of a catalogue host that lists a name's versions, read where the package document was not served (ADR-758); nil: the document's answer stands
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
@@ -3675,7 +3659,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 73: 37 on the format and 36 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 72: 37 on the format and 35 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from ten of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3744,7 +3728,6 @@ tables and the three numbers to `CapabilitiesOf`.
 | `FolderDocument` | `Folder` | a package document that is the folder of its versions' entries, stored when one of them is, for the shadowing check | R-REPO-048, [ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 | `DocumentSpeller` | `Spellings` | the paths of a package document under the name's other spellings, which the upstream may hold it at, for the shadowing check | R-REPO-048, [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | `ShadowProber` | `ShadowProbe` | the shadowing check's probe asked at a document the format names and decided by the answer's body, where the package document's status says nothing (a NuGet v2 feed) | R-REPO-048, R-NUGET-045, [ADR-731](../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
-| `ShadowLister` | `ShadowList` | the page of the preset's catalogue host that lists a name's versions, read by the shadowing probe where the package document was not served (ollama.com's tags page) | R-REPO-048, R-OLL-015, [ADR-758](../decisions.md#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
 | `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
 | `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
 | `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |

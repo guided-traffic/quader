@@ -1,4 +1,4 @@
-contract version 28
+contract version 29
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -423,9 +423,6 @@ formats.LinkBuilder: method Page(string) string
 formats.LinkBuilder: method Path(string) string
 formats.LinkBuilder: method Registry(qname.Repo) string
 formats.LinkBuilder: method Repository() string
-formats.ListPage: field Accept string
-formats.ListPage: field MaxBody int64
-formats.ListPage: field URL *url.URL
 formats.ListedPackage: field Covers func(string) bool
 formats.ListedPackage: field Name string
 formats.ListedPackage: field Versions []string
@@ -618,7 +615,6 @@ formats.RemoteCaps: field Refresh ViewRefresher
 formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
 formats.RemoteCaps: field Rows DocumentRowsDropper
-formats.RemoteCaps: field ShadowList ShadowLister
 formats.RemoteCaps: field ShadowProbe ShadowProber
 formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field SignatureFile ProbeSignatureFile
@@ -803,8 +799,6 @@ formats.SetupTemplate: field Section string
 formats.SetupTemplate: field Template string
 formats.SetupTemplate: field VersionSpec string
 formats.SetupTemplate: field WildcardNameTemplate string
-formats.ShadowLister: method ReadShadowList(RemoteContext, Path, int, []byte) ShadowVerdict
-formats.ShadowLister: method ShadowList(context.Context, RemoteContext, Path) (ListPage, bool)
 formats.ShadowOutcome: field Code string
 formats.ShadowOutcome: field Proceed bool
 formats.ShadowOutcome: field Refusal error
@@ -1095,7 +1089,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 28
+formats.ContractVersion: value = 29
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1546,6 +1540,7 @@ discover.CatalogueCaps: field Guide NameGuide
 discover.CatalogueCaps: field Hosts []string
 discover.CatalogueCaps: field Levels []string
 discover.CatalogueCaps: field LevelsReason string
+discover.CatalogueCaps: field ListedAtLookup bool
 discover.CatalogueCaps: field Search SearchKind
 discover.CatalogueCaps: field SearchHint SearchHint
 discover.CatalogueCaps: field SearchWindow int
@@ -1637,6 +1632,7 @@ discover.PackageInfo: field Partial bool
 discover.PackageInfo: field Readme *Readme
 discover.PackageInfo: field Tags map[string]string
 discover.PackageInfo: field Total int
+discover.PackageInfo: field Unlisted bool
 discover.PackageInfo: field Versions []VersionFacts
 discover.Page: field Cursor Cursor
 discover.Page: field Done bool
@@ -1728,6 +1724,7 @@ discover.VersionFacts: method StoredApprox() int64
 discover.VersionsRequest: field Cursor Cursor
 discover.VersionsRequest: field Filter string
 discover.VersionsRequest: field Limit int
+discover.VersionsRequest: field Lookup bool
 discover.ErrBadLevel: value = errors.New("discover: the level is its path joined by /, each part URL-encoded and not empty")
 discover.ErrDocumentRefused: value = errors.New("discover: the upstream refused the document to the repository's account")
 discover.ErrMethodUnavailable: value = errors.New("discover: the upstream does not offer the discovery method")

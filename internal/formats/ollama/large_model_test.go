@@ -110,7 +110,7 @@ func TestR_OLL_016_ALookupSaysWhyATagIsNotTaken(t *testing.T) {
 		t.Errorf("the download: found %t, %v; want the reason %q", found, err, why)
 	}
 	u.pages = map[string]*discover.Response{llamaPage: {Status: http.StatusOK, Body: readTestdata(t, "ollama-com-llama3.2-tags.html")}}
-	p, err := cat.Package(t.Context(), u, name, discover.VersionsRequest{Limit: 10})
+	p, err := cat.Package(t.Context(), u, name, discover.VersionsRequest{Limit: 10, Lookup: true})
 	if err != nil || len(p.Versions) != 4 {
 		t.Fatalf("the list: %v, %+v", err, p.Versions)
 	}

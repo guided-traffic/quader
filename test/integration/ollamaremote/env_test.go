@@ -14,6 +14,7 @@
 package ollamaremote
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -21,7 +22,11 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/config"
+	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/ollamastub"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -176,4 +181,23 @@ func (e *tenv) repoID(t *testing.T, proj, key string) int64 {
 		t.Fatal(err)
 	}
 	return id
+}
+
+// store is the Ollama data port on the stack's database, as a replica opens it, for what no request reaches directly.
+func (e *tenv) store(t *testing.T) *ollamadata.Store {
+	t.Helper()
+	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := postgres.Open(context.Background(), loaded.Config.Database, "ollamaremote", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	st, err := ollamadata.New(ollamadata.Options{DB: db})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
 }

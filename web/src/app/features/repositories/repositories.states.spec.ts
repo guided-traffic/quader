@@ -230,7 +230,7 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
             fake.previewAnswer = {
               ...fake.previewAnswer,
               notDelivered: delivered ? 1 : 3,
-              sync: { versions: delivered ? 2 : 0, delivered, intervalSeconds: 21_600, paused: false, existing: null },
+              sync: { versions: delivered ? 2 : 0, delivered, intervalSeconds: 21_600, paused: false, existing: null, listedAtLookup: false },
             };
           },
         });

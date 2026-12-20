@@ -201,11 +201,8 @@ func shadowing(f formatFacts) string {
 		return "the rows of the remote's indexes"
 	}
 	out := "the status of the package document"
-	switch {
-	case r.ShadowProbe != nil:
+	if r.ShadowProbe != nil {
 		out = "a probe document of its own (`ShadowProber`)"
-	case r.ShadowList != nil:
-		out += ", then the catalogue host's list (`ShadowLister`)"
 	}
 	if r.Folder != nil {
 		out += "; the document is a folder"

@@ -3359,3 +3359,22 @@ marked [I].
 No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, area or screen. The run of
 Conan 2.35.0 through a virtual repository is a measurement, written down in [conan.md](conan.md#the-client-through-a-virtual-repository),
 not a test.
+
+## 90. What large Ollama models, a lookup's facts, the size column and the lookup-only tags page add (OLL-FACTS, 2026-12-20)
+
+A model of a layer per tensor, a tag's size and formats in the lookup, the tab Upstream's size column and download button, and the tags page
+read at a person's lookup alone (formats/ollama.md Q-OLL-71 to Q-OLL-76, remote-curation.md Q-CUR-305, Q-CUR-306). Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ollama` | `TestR_OLL_004_AModelOfALayerPerTensorIsTakenWhole` (push, fill, lookup, page and download ahead of a model of 1,531 layers) | 0.05 s [V] | 1,531 layers of about 10 bytes, a manifest of 250 KB, in memory | the job `unit tests`: nothing measurable [I] |
+| Unit, `internal/formats/ollama` | `TestR_OLL_016_ATagsPagesRowTellsItsFacts`, `…_ALookupSaysTheSizeAndTheFormatsOfEachTag`, `…_TheFormatOfAModel`, `…_ALookupSaysWhyATagIsNotTaken`, `…_ARunAndAPushSendNoRequestToOllamaCom` | under 0.01 s each [V] | three tags pages cut to 2 to 4 KB, the 6 KB page of llama3.2, models of bytes | nothing measurable [I] |
+| Unit, `internal/remotecuration/queue`, `internal/api/v1`, `internal/formats` | a bulk planned without the upstream's list is not called complete; a preview keeps a rounded size apart; a content above the bound is listed one file longer | milliseconds each [V] | fakes | nothing measurable [I] |
+| Integration, `ollamaremote` | a held list tells its formats and the size of both (`manifests_test.go`); `ollama_listed_tags` keeps, bounds, replaces and forgets a model's tags (`versions_test.go`) | the area 12.6 to 15.7 s with its stack's start; the second subtest under 1 s [V] | the stub's models; 1,001 rows of one tag, written by one statement | the shard of `ollamaremote`: about 1 s [I] |
+| Integration, `npm` | `TestR_CUR_024_AFailedDownloadIsToldForADay` (the list of versions names a failed download and its code) | 9.2 s for the area run alone with its stack's start [V] | one tarball of bytes | under a second in its shard [I] |
+| Web unit | five tests of the tab Upstream (rounded size, a refused tag, a model's formats, a failed download, a preview's "about"), one of a sync's note | milliseconds each [V] | the fakes' versions | nothing measurable [I] |
+| Render | the tab Upstream's walks (npm, OCI, PyPI, Ollama), and the state `sync` of `repository-ollama-upstream-lookup` | one state more of one screen [V] | the walk's answers | the job `ui-layout`: about 2 s [I] |
+
+No e2e leg is added. With 25 formats the cost stays the same: every case but the size column's is Ollama's own, and the column is tested
+once on npm's tab.

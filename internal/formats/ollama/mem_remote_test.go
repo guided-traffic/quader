@@ -16,6 +16,8 @@ type remoteTwin struct {
 	key      ed25519.PrivateKey
 	held     map[string][]rows.HeldTag
 	versions map[int64]remoteVersion
+	// listed are the tags the lookups kept of a name's page (ollama_listed_tags, Q-OLL-76), by name.
+	listed map[string][]byte
 }
 
 // remoteVersion is a tag a remote fetched as the screens list it: the entry `<name>/_tags/<tag>` whose document is the manifest. The
@@ -69,6 +71,30 @@ func (t *twin) HeldTags(_ context.Context, _ int64, name string, limit int) ([]r
 	out := slices.Clone(t.remote.held[name])
 	slices.SortFunc(out, func(a, b rows.HeldTag) int { return b.FetchedAt.Compare(a.FetchedAt) })
 	return out[:min(len(out), limit)], nil
+}
+
+func (t *twin) ListedTags(_ context.Context, _ int64, name string) ([]byte, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	b, ok := t.remote.listed[name]
+	return b, ok, nil
+}
+
+func (t *twin) KeepListedTags(_ context.Context, _ int64, name string, tags []byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.remote.listed == nil {
+		t.remote.listed = map[string][]byte{}
+	}
+	t.remote.listed[name] = tags
+	return nil
+}
+
+func (t *twin) ForgetListedTags(_ context.Context, _ int64, name string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.remote.listed, name)
+	return nil
 }
 
 func (t *twin) IsChild(_ context.Context, _ int64, name string, target [32]byte) (bool, error) {

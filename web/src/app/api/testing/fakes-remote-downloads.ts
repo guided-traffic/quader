@@ -246,7 +246,7 @@ export class FakeRemoteDownloadsApi extends RemoteDownloadsApi {
     prereleases: 0,
     bounds: { maxVersions: 10000, maxBytes: 107374182400, includePrereleases: false, fromVersion: null, toVersion: null, toInclusive: true },
     note: null,
-    sync: { versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null },
+    sync: { versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null, listedAtLookup: false },
   };
   readonly previews: RemoteDownloadRequest[] = [];
   readonly starts: RemoteDownloadRequest[] = [];

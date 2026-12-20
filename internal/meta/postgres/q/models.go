@@ -1909,6 +1909,13 @@ type OciTombstone struct {
 	DeletedBy  pgtype.UUID
 }
 
+type OllamaListedTag struct {
+	RepoID int64
+	Name   string
+	Tags   json.RawMessage
+	ReadAt pgtype.Timestamptz
+}
+
 type OllamaManifest struct {
 	RepoID      int64
 	Name        string

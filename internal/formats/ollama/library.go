@@ -3,32 +3,33 @@ package ollama
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
-// The tags ollama.com lists of a model (formats/ollama.md R-OLL-016, Q-OLL-65). registry.ollama.ai answers no tags list, but the site the
-// library lives on shows a model's tags on one page, /<namespace>/<model>/tags (/library/<model>/tags for a model of the library). The
-// catalogue of a remote of the preset `ollama` reads that page for a lookup by a name without a tag: one request of at most
-// maxTagsPageBytes, sent to the preset's catalogue host without a credential, and of the page only the rows of the model itself: the
-// links href="/<namespace>/<model>:<tag>" and the facts each row shows beside its tag (pageTag, Q-OLL-73). A page that answers another
-// status, is larger, or names no such link lists nothing, and the lookup asks the registry for latest as it does at every other upstream
-// (Q-OLL-30).
+// The tags ollama.com lists of a model (formats/ollama.md R-OLL-016, Q-OLL-65, Q-OLL-75). registry.ollama.ai answers no tags list, but the
+// site the library lives on shows a model's tags on one page, /<namespace>/<model>/tags (/library/<model>/tags for a model of the
+// library). The catalogue of a remote of the preset `ollama` reads that page when a person looks a model up by a name without a tag
+// (discover.VersionsRequest.Lookup: the lookup of the tab Upstream and the preview of a download or a sync), and nowhere else: one request
+// of at most maxTagsPageBytes, sent to the preset's catalogue host without a credential, and of the page only the rows of the model
+// itself: the links href="/<namespace>/<model>:<tag>" and the facts each row shows beside its tag (pageTag, Q-OLL-73). A page that
+// answers another status, is larger, or names no such link lists nothing, and the lookup asks the registry for latest as it does at every
+// other upstream (Q-OLL-30).
 //
-// The page is read for three callers, each through a function of its own, and parsed by tagsOfPage alone:
+// What a lookup read is kept in ollama_listed_tags (Q-OLL-76), and a run that plans without a lookup, a download's or a sync's, lists
+// those tags with the held ones; a 404 forgets them. Nothing else reads the page: no worker, no push, no copy.
 //
-//	a person's lookup, and a download's preview  ─▶ listedTags, through Package
-//	the planner of a package's download          ─▶ listedTags, through Package (formathost's MirrorHost.Versions)
-//	the shadowing check                          ─▶ ShadowList and ReadShadowList (Q-OLL-69)
-//
-//	GET https://ollama.com/library/glm-5.4/tags ─▶ … <a href="/library/glm-5.4:cloud" …> … ─▶ [{cloud, 128K, text}]
+//	a person's lookup, a preview ─▶ GET https://ollama.com/library/glm-5.4/tags ─▶ … <a href="/library/glm-5.4:cloud" …> … ─▶ [{cloud, 128K, text}] ─▶ kept
+//	a planner's run              ─▶ the kept rows; none kept: Unlisted
 
 // libraryHost is the site of the preset `ollama`: its search (R-CUR-029) and its tags pages, the preset's catalogue host.
 const libraryHost = "ollama.com"
@@ -44,31 +45,101 @@ func tagsPageURL(name string) *url.URL {
 	return &url.URL{Scheme: "https", Host: libraryHost, Path: "/" + name + "/tags"}
 }
 
-// listedTags are the rows of the tags ollama.com lists of a name, in the page's order; none where the page cannot be read or names none. A failure is
-// no failure of the lookup, which then asks the registry for latest.
-func listedTags(ctx context.Context, u discover.Upstream, name string) []pageTag {
-	res, err := u.Get(ctx, tagsPageURL(name), "text/html", maxTagsPageBytes)
-	if err != nil || res == nil || res.Status != http.StatusOK {
+// pageList is what the lookup knows of the tags the page lists: rows, in the page's order; fresh where this call read the page; known
+// where the page was read now or a lookup before kept what it listed.
+type pageList struct {
+	rows         []pageTag
+	fresh, known bool
+}
+
+// listKeeper keeps what a lookup read of a name's page for one repository (RemoteStore's listed tags).
+type listKeeper struct {
+	st     RemoteStore
+	repoID int64
+}
+
+// keptLists is the keeper of the repository an upstream is lent for; nil without the data port or a repository.
+func keptLists(st Store, ider discover.RepositoryIDer) *listKeeper {
+	if st == nil || ider == nil {
 		return nil
 	}
-	return tagsOfPage(res.Body, name)
+	return &listKeeper{st: st, repoID: ider.RepositoryID()}
+}
+
+// listedTags are the tags the page lists of a name (Q-OLL-75): read from ollama.com at a person's lookup of the first page and kept,
+// otherwise the rows a lookup kept before. A page that answers 404 forgets them; a page that cannot be read, or names no tag, is no
+// failure of the lookup, which then takes what was kept.
+func listedTags(ctx context.Context, u discover.Upstream, keep *listKeeper, name string, rq discover.VersionsRequest) (pageList, error) {
+	if rq.Lookup && len(rq.Cursor) == 0 {
+		res, err := u.Get(ctx, tagsPageURL(name), "text/html", maxTagsPageBytes)
+		switch {
+		case err != nil || res == nil:
+		case res.Status == http.StatusOK:
+			if rows := tagsOfPage(res.Body, name); len(rows) > 0 {
+				return pageList{rows: rows, fresh: true, known: true}, keep.keep(ctx, name, rows)
+			}
+		case res.Status == http.StatusNotFound:
+			return pageList{fresh: true, known: true}, keep.forget(ctx, name)
+		}
+	}
+	rows, found, err := keep.kept(ctx, name)
+	return pageList{rows: rows, known: found}, err
+}
+
+func (k *listKeeper) keep(ctx context.Context, name string, rows []pageTag) error {
+	if k == nil {
+		return nil
+	}
+	b, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+	return k.st.KeepListedTags(ctx, k.repoID, name, b)
+}
+
+func (k *listKeeper) forget(ctx context.Context, name string) error {
+	if k == nil {
+		return nil
+	}
+	return k.st.ForgetListedTags(ctx, k.repoID, name)
+}
+
+// kept are the rows a lookup kept; a row whose tag does not fold is left out, as the page's reader leaves it out.
+func (k *listKeeper) kept(ctx context.Context, name string) ([]pageTag, bool, error) {
+	if k == nil {
+		return nil, false, nil
+	}
+	b, found, err := k.st.ListedTags(ctx, k.repoID, name)
+	if err != nil || !found {
+		return nil, false, err
+	}
+	var rows []pageTag
+	if err := json.Unmarshal(b, &rows); err != nil {
+		return nil, false, fmt.Errorf("ollama: the kept tags of %s: %w", name, err)
+	}
+	rows = slices.DeleteFunc(rows, func(r pageTag) bool {
+		tag, ok := FoldTag(r.Tag)
+		return !ok || tag != r.Tag
+	})
+	return rows[:min(len(rows), maxListedTags)], true, nil
 }
 
 // pageTag is what a row of the tags page tells of a tag (Q-OLL-73). A value the row does not show in the form the reader knows is its zero
 // value, and the tag stays.
+// The JSON names are those of the rows kept in ollama_listed_tags (Q-OLL-76).
 type pageTag struct {
-	Tag string
+	Tag string `json:"tag"`
 	// Cut is the manifest's digest as the page cuts it: the first 12 hexadecimal digits, in lower case.
-	Cut string
+	Cut string `json:"cut,omitempty"`
 	// Size is the size the page shows, two or three digits and a decimal unit ("19GB"), in bytes; a cloud model's row shows none.
-	Size int64
+	Size int64 `json:"size,omitempty"`
 	// MLX is the page's mark of a model for Ollama's mlx runner. A row without it is not a GGUF: a tag of both formats and an image model
 	// in safetensors carry none.
-	MLX bool
+	MLX bool `json:"mlx,omitempty"`
 	// Context is the context window as the page writes it, "1M" or "128K"; "" where it shows a dash.
-	Context string
+	Context string `json:"context,omitempty"`
 	// Inputs are what the model takes, in lower case: text, image.
-	Inputs []string
+	Inputs []string `json:"inputs,omitempty"`
 }
 
 // The bounds and the forms of a row. A row is about 4 KB of markup, its link twice in it; maxRowBytes ends the last one before the
@@ -179,42 +250,6 @@ func decimalBytes(m []string) int64 {
 	}
 	unit := map[string]float64{"k": 1e3, "m": 1e6, "g": 1e9, "t": 1e12}[m[2]]
 	return int64(math.Round(n * unit))
-}
-
-var _ formats.ShadowLister = remoteAdapter{}
-
-// ShadowList implements [formats.ShadowLister] (Q-OLL-69): at the preset `ollama`, the shadowing check whose probes of the manifests
-// found the name not served reads the model's tags page, the request and the bound of listedTags. The page is named only in the round
-// of `latest`, the check's last (documentTarget): a push's round of its own tag or digest is followed by that round, and a configuration
-// change's check has no other. Another upstream lists no tags (H-3114).
-//
-//	push of glm-5.4:mytag ─▶ GET …/manifests/mytag 404 ─▶ GET …/manifests/latest 404 ─▶ GET ollama.com/library/glm-5.4/tags ─▶ cloud: served
-func (remoteAdapter) ShadowList(ctx context.Context, rc formats.RemoteContext, doc formats.Path) (formats.ListPage, bool) {
-	name, kind, tail, ok := splitLayout(doc.Path)
-	if !ok || kind != dirTags || tail != "" || rc.Upstream == nil || presetOf(rc.Upstream) != presetOllama {
-		return formats.ListPage{}, false
-	}
-	if t := documentTarget(ctx, name); t.kind != dirTags || t.tail != lookedUpTag {
-		return formats.ListPage{}, false
-	}
-	return formats.ListPage{URL: tagsPageURL(name), Accept: "text/html", MaxBody: maxTagsPageBytes}, true
-}
-
-// ReadShadowList implements [formats.ShadowLister]: a page that links a tag of the name serves it; a 404, ollama.com's answer for a
-// model it does not have, and a page that links none do not (Q-OLL-70); any other status is undetermined.
-func (remoteAdapter) ReadShadowList(_ formats.RemoteContext, doc formats.Path, status int, body []byte) formats.ShadowVerdict {
-	name, _, _, ok := splitLayout(doc.Path)
-	switch {
-	case !ok:
-		return formats.ShadowUndetermined
-	case status == http.StatusNotFound:
-		return formats.ShadowNotServed
-	case status != http.StatusOK:
-		return formats.ShadowUndetermined
-	case len(tagsOfPage(body, name)) > 0:
-		return formats.ShadowServed
-	}
-	return formats.ShadowNotServed
 }
 
 // cloudNamed reports whether ollama.com names a tag as a cloud model's: the tag `cloud` or one ending in `-cloud` (glm-5.4:cloud,

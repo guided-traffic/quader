@@ -25129,8 +25129,10 @@ type RemoteDownloadFailure struct {
 
 	// Code The engine's error code (`internal/errs/codes.go`), or a code of the queue's own: `download_timeout`, `circuit_open`,
 	// `spool_busy`, `preempted`, and for a bulk `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`,
-	// `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota) and `bulk_capacity` (the
-	// installation's storage reached its warning level) (R-CUR-011, Q-CUR-169, storage.md R-STOR-029).
+	// `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota), `bulk_capacity` (the
+	// installation's storage reached its warning level) and `bulk_tags_unlisted` (nobody has looked the Ollama model up yet, so the
+	// run took only the tags the repository holds and `latest`, formats/ollama.md Q-OLL-75) (R-CUR-011, Q-CUR-169, storage.md
+	// R-STOR-029).
 	Code    string  `json:"code"`
 	Detail  string  `json:"detail"`
 	Excerpt *string `json:"excerpt,omitempty"`
@@ -25377,6 +25379,9 @@ type RemoteDownloadSyncPreview struct {
 
 	// IntervalSeconds The repository's `remote.syncs.intervalSeconds`, the time from one run to the next.
 	IntervalSeconds int `json:"intervalSeconds"`
+
+	// ListedAtLookup Whether the upstream lists the package's versions on a page Quader reads only when a person looks the package up (an Ollama model at ollama.com, formats/ollama.md Q-OLL-75): a run finds the versions the last lookup listed and those the repository holds, and new ones after the next lookup.
+	ListedAtLookup bool `json:"listedAtLookup"`
 
 	// Paused The repository's `remote.syncs.paused`; while it holds, a sync starts no run after its first.
 	Paused bool `json:"paused"`
@@ -35162,6 +35167,9 @@ type GetUpstreamPackageParams struct {
 
 	// Limit Versions on the page, at most 100.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Refresh true where the screen reads a lookup it shows again in place (R-UI-213): it is no new lookup, so a list a format reads only at a person's lookup is not read, and what the last lookup kept answers (ollama.com's tags page of an Ollama model, formats/ollama.md Q-OLL-75).
+	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
 // GetUpstreamReadmeParams defines parameters for GetUpstreamReadme.
@@ -59805,6 +59813,19 @@ func (siw *ServerInterfaceWrapper) GetUpstreamPackage(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "refresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "refresh", r.URL.Query(), &params.Refresh, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "refresh"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "refresh", Err: err})
 		}
 		return
 	}

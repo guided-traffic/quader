@@ -16,8 +16,10 @@ import (
 type Planner interface {
 	// Versions lists the versions of a package the selection takes, newest first by the format's order, each with the size the
 	// upstream announces (0 when it does not): the versions of the selection's range, without prereleases unless asked, at most its
-	// Max, applied by a [Picker] over the format's [Order] (Q-CUR-191). A package the upstream does not have is an empty list.
-	Versions(ctx context.Context, repoID int64, name string, sel Selection) ([]PlannedVersion, error)
+	// Max, applied by a [Picker] over the format's [Order] (Q-CUR-191). A package the upstream does not have is an empty list. unlisted
+	// says that the list was planned without the upstream's list of the package, which the format reads only at a person's lookup: of
+	// an Ollama model nobody has looked up, the tags the repository holds and latest (formats/ollama.md Q-OLL-75).
+	Versions(ctx context.Context, repoID int64, name string, sel Selection) (versions []PlannedVersion, unlisted bool, err error)
 	// Packages lists one page of the packages of a sub-section, from cursor ("" for the first page); done is true on the last page.
 	// A repository whose upstream lists no levels answers [discover.ErrNotOffered].
 	Packages(ctx context.Context, repoID int64, section, cursor string) (names []string, next string, done bool, err error)
@@ -121,32 +123,22 @@ func (s *Service) expand(ctx context.Context, b Bulk, describe func(error) remot
 	if err != nil {
 		return s.bulkFailure(ctx, b, err, describe)
 	}
-	if stored, err := s.storedBytes(ctx, b); err != nil {
+	if code, err := s.boundBeforeStep(ctx, b); err != nil {
 		return err
-	} else if stored >= b.MaxBytes {
-		return s.endBulk(ctx, b, BulkQueued, boundFailure(s.o.Now(), CodeBulkStoredBytes))
-	}
-	if s.o.Bounds != nil {
-		bound, err := s.o.Bounds(ctx, b.RepoID, 0)
-		if err != nil {
-			return err
-		}
-		switch bound {
-		case BoundQuota:
-			return s.endBulk(ctx, b, BulkQueued, boundFailure(s.o.Now(), CodeBulkQuota))
-		case BoundCapacity:
-			return s.endBulk(ctx, b, BulkQueued, boundFailure(s.o.Now(), CodeBulkCapacity))
-		}
+	} else if code != "" {
+		return s.endBulk(ctx, b, BulkQueued, boundFailure(s.o.Now(), code))
 	}
 	var add []NewRow
 	bounded := ""
 	refused := 0
+	unlisted := false
 	for cur.Index < len(names) && len(add) < room {
 		name := names[cur.Index]
-		vs, err := s.o.Planner.Versions(ctx, b.RepoID, name, Selection{Range: b.Range(), IncludePrereleases: b.IncludePrereleases, Max: b.MaxVersions})
+		vs, notListed, err := s.o.Planner.Versions(ctx, b.RepoID, name, Selection{Range: b.Range(), IncludePrereleases: b.IncludePrereleases, Max: b.MaxVersions})
 		if err != nil {
 			return s.bulkFailure(ctx, b, err, describe)
 		}
+		unlisted = unlisted || (notListed && b.Level == LevelPackage)
 		if b.Level == LevelPackage {
 			b.VersionsFound = len(vs)
 		} else if cur.Next == 0 {
@@ -167,6 +159,7 @@ func (s *Service) expand(ctx context.Context, b Bulk, describe func(error) remot
 			break
 		}
 	}
+	ended := cur.Index >= len(names) && done
 	return s.o.Store.InTx(ctx, func(t Tx) error {
 		locked, ok, err := t.LockBulk(ctx, b.ID)
 		if err != nil || !ok {
@@ -194,7 +187,11 @@ func (s *Service) expand(ctx context.Context, b Bulk, describe func(error) remot
 		case bounded != "":
 			locked.State, locked.Failure = BulkQueued, boundFailure(s.o.Now(), bounded)
 			locked.Cursor = nil
-		case cur.Index >= len(names) && done:
+		case ended && unlisted:
+			// What the run took is all Quader knows of the package, not the upstream's list: the bulk says so (Q-OLL-75).
+			locked.State, locked.Failure = BulkQueued, boundFailure(s.o.Now(), CodeBulkTagsUnlisted)
+			locked.Cursor = nil
+		case ended:
 			locked.State, locked.Cursor = BulkQueued, nil
 		default:
 			if cur.Index >= len(names) {
@@ -208,6 +205,32 @@ func (s *Service) expand(ctx context.Context, b Bulk, describe func(error) remot
 		}
 		return t.UpdateBulk(ctx, locked)
 	})
+}
+
+// boundBeforeStep answers the code of a bound that holds before a step queues anything: the bytes the bulk's rows stored, the project's
+// storage quota or the installation's capacity (storage.md R-STOR-029); "" for none.
+func (s *Service) boundBeforeStep(ctx context.Context, b Bulk) (string, error) {
+	stored, err := s.storedBytes(ctx, b)
+	if err != nil {
+		return "", err
+	}
+	if stored >= b.MaxBytes {
+		return CodeBulkStoredBytes, nil
+	}
+	if s.o.Bounds == nil {
+		return "", nil
+	}
+	bound, err := s.o.Bounds(ctx, b.RepoID, 0)
+	if err != nil {
+		return "", err
+	}
+	switch bound {
+	case BoundQuota:
+		return CodeBulkQuota, nil
+	case BoundCapacity:
+		return CodeBulkCapacity, nil
+	}
+	return "", nil
 }
 
 // take queues the versions of one package from the cursor's next one, until the step's room, the bulk's maxVersions or the announced
@@ -304,6 +327,9 @@ const (
 	CodeBulkQuota = "bulk_quota"
 	// CodeBulkCapacity: the installation's stored bytes reached the capacity guard's warning level (storage.md R-STOR-029).
 	CodeBulkCapacity = "bulk_capacity"
+	// CodeBulkTagsUnlisted: the upstream's list of the package is read only at a person's lookup and nobody has looked it up, so the
+	// bulk took what Quader knows: of an Ollama model the tags the repository holds and latest (formats/ollama.md Q-OLL-75).
+	CodeBulkTagsUnlisted = "bulk_tags_unlisted"
 )
 
 // The storage bounds [Options.Bounds] answers.
@@ -323,6 +349,8 @@ func boundDetail(code string) string {
 		return "The repository's project holds its storage quota; the bulk adds no more."
 	case CodeBulkCapacity:
 		return "The installation's storage reached its warning level; the bulk adds no more."
+	case CodeBulkTagsUnlisted:
+		return "Nobody has looked this model up yet, so the bulk took only the tags the repository holds and latest; a lookup lists the others."
 	default:
 		return "The rows of the bulk stored its maxBytes; it adds no more."
 	}

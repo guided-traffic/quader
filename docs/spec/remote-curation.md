@@ -1193,7 +1193,7 @@ Priority: **P1** · Covers: RMT-027
   |---|---|
   | `class` | closed list: `upstream_not_found`, `upstream_auth`, `upstream_rate_limited`, `upstream_error`, `upstream_unexpected`, `network`, `tls`, `egress_denied`, `integrity`, `content_refused`, `gate_refused`, `circuit_open`, `bound`, `storage`, `internal` |
   | `step` | closed list: `plan` (reading the documents that name the files), `resolve` (the host's name), `connect`, `tls` (the handshake or the certificate's verification), `request`, `status` (an answer whose status is no success), `body` (reading the body), `verify` (digest, size, media type), `gate` (the vulnerability miss gate), `store` (the object store or the database) |
-  | `code` | the error code of the engine (`upstream_unreachable`, `tls_untrusted`, `upstream_integrity_mismatch`, `vulnerability_blocked`, …; `internal/errs/codes.go`), or one of the queue's own: `download_timeout`, `circuit_open`, `spool_busy`, `preempted`, and a bulk's `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`, `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota`, `bulk_capacity` ([Q-CUR-169](#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it)) |
+  | `code` | the error code of the engine (`upstream_unreachable`, `tls_untrusted`, `upstream_integrity_mismatch`, `vulnerability_blocked`, …; `internal/errs/codes.go`), or one of the queue's own: `download_timeout`, `circuit_open`, `spool_busy`, `preempted`, and a bulk's `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`, `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota`, `bulk_capacity`, `bulk_tags_unlisted` ([Q-CUR-169](#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it)) |
   | `file` | the repository path of the file that failed |
   | `address` | the address asked: scheme, host, port and path; the query is dropped (a signed address of a CDN carries a credential in it) and the sentence says so |
   | `target` | the address the upstream named and Quader refused to ask, without its query: the host of `foreign_host_denied` (neither the upstream nor one of `extraHosts`) or the cleartext address of `insecure_redirect` (Q-CUR-169) |
@@ -1289,7 +1289,8 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   Q-CUR-193); `origin` is `person`, `request` (a request's examination), `allow` (Q-CUR-141) or `sync` (a run of the sync `sync`,
   R-CUR-027, whose `versionsRefused` counts the versions it left out as not delivered);
   `failure` is the expansion's, in a row's form, or the note of the bound that stopped it (class `bound`, codes `bulk_max_versions`,
-  `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota`, `bulk_capacity`); `rows` counts its rows by state.
+  `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota`, `bulk_capacity`, and `bulk_tags_unlisted` for an Ollama model nobody looked up,
+  [formats/ollama.md](formats/ollama.md) Q-OLL-75); `rows` counts its rows by state.
 - A failure's `code` and its members are what a client says the failure from; `detail` is an English sentence for a script and an
   administrator, and `target` names the address Quader refused to ask (R-CUR-011, Q-CUR-169).
 - The list's `limit` ([Q-CUR-175](#q-cur-175--the-list-answers-the-limit-beside-its-counts-for-every-reader)): `{"since", "until",
@@ -2287,6 +2288,13 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
 - **What a run without news costs the upstream** (measured by the counting stubs, below): one read of the package's versions per sync and
   run (npm: one request of the package document, conditional where the stored one has a validator), and for OCI one `HEAD` of the
   manifest of every tag the run takes, beside the read of the tags; nothing is fetched.
+- **What a run of an Ollama model lists** ([formats/ollama.md](formats/ollama.md)
+  [Q-OLL-75](formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else)): no read of ollama.com's
+  tags page. The run takes the tags the model's last lookup or preview listed (kept per model,
+  [Q-OLL-76](formats/ollama.md#q-oll-76--a-lookups-tags-are-kept-per-model-in-a-table-of-the-formats-own)), the tags the repository holds
+  and `latest`, and asks the registry for each one's manifest; a tag the upstream added is found after the next lookup. A model
+  nobody looked up gets the held tags and `latest`, and its bulk ends as stopped at a bound with the code `bulk_tags_unlisted`, never
+  as done.
 - **Who** ([Q-CUR-241](#q-cur-241--the-holders-of-manage-set-up-syncs-at-most-100-per-repository)): the holders of `manage` and the system
   role `admin` set up, edit, pause, resume, run and remove a sync, at most `proxy.downloads.max_syncs_per_repository` (100) per
   repository; one sync per subject ([Q-CUR-248](#q-cur-248--one-sync-per-subject)). The interval, the pause of every sync and the byte
@@ -2306,7 +2314,8 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
   The preview (`POST downloads/preview`) answers `sync`, what keeping the package or the sub-section in sync would do: `versions` (what
   the first run would queue: the counted versions the rules deliver that are not stored as version rows; `null` where nothing is
   counted), `delivered` (the rules deliver the package or a version of it; false means a sync would store nothing), the repository's
-  `intervalSeconds` and `paused`, and `existing`, the sync the subject has already. The preview of an edit
+  `intervalSeconds` and `paused`, `existing`, the sync the subject has already, and `listedAtLookup`, true for a package whose upstream
+  lists its versions only at a person's lookup (an Ollama model of ollama.com's library, Q-OLL-75). The preview of an edit
   names the sync in the request's member `sync` and is not told of that one; a sync removed meanwhile answers `404`.
 - **An edit** ([Q-CUR-303](#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up)) changes the range, the newest so many, the
   pre-releases and the byte bound; the package or the sub-section, the runs, the pause, who set it up and when stay. Nothing stored is
@@ -2321,7 +2330,8 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
 - **The screens** ([Q-CUR-250](#q-cur-250--the-tab-downloads-lists-the-syncs-over-the-bulks-the-bulk-dialog-offers-once-and-keep-in-sync)):
   the preview of a bulk offers **Once** and **Keep in sync**; with a sync chosen it says under the choice "Quader downloads what is new
   every 6 hours, the interval of this repository. A sync stores only what the rules deliver and removes nothing." (the interval in the
-  words a person reads: "every hour", "every 6 hours", "every day"), counts the **First run**, and says instead of setting one up that the
+  words a person reads: "every hour", "every 6 hours", "every day"), where `listedAtLookup` holds "New tags are found when someone looks
+  the model up." after it ([api-and-ui.md](api-and-ui.md) Q-UI-2428), counts the **First run**, and says instead of setting one up that the
   repository does not deliver the package or that it is kept in sync already; the start button reads **Keep in sync**. The tab
   **Downloads** shows **Kept in sync** above **Bulk downloads** once the repository has a sync: what it keeps (the package or the
   sub-section, the range, the newest so many, who set it up), its last run (its word, "Downloading 2 new", "Nothing new", or **Waits** and
@@ -4292,6 +4302,7 @@ an opened bulk, as the list's dash. The codes and their sentences:
 | `bulk_stored_bytes` | The versions of the bulk download stored as much as its size limit allows; it adds no more. | Die Versionen des Sammeldownloads haben so viel gespeichert, wie seine Größengrenze erlaubt; er reiht keine weiteren ein. |
 | `bulk_quota` | The project holds its storage quota; the bulk download adds no more. | Das Projekt hat seine Speicher-Quota erreicht; der Sammeldownload reiht keine weiteren ein. |
 | `bulk_capacity` | The installation's storage reached its warning level; the bulk download adds no more. | Der Speicher der Installation hat seine Warnstufe erreicht; der Sammeldownload reiht keine weiteren ein. |
+| `bulk_tags_unlisted` | Nobody has looked this model up yet, so the bulk download took only the tags the repository holds and latest. Look the model up to list its other tags. | Dieses Modell hat noch niemand nachgeschlagen, daher hat der Sammeldownload nur die Tags eingereiht, die das Repository hält, und latest. Schlagen Sie das Modell nach, um seine anderen Tags aufzulisten. |
 | class `upstream_not_found` (`not_found`) | The upstream does not have this file. Check the package's name and version. | Der Upstream hat diese Datei nicht. Prüfen Sie Namen und Version des Pakets. |
 | class `upstream_auth` (`upstream_auth_failed`) | The upstream refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings. | Der Upstream hat die Zugangsdaten des Repositorys abgelehnt. Ein Maintainer oder Eigentümer prüft sie in den Einstellungen des Repositorys. |
 | class `upstream_rate_limited` (`upstream_rate_limited`; with a Retry-After / without) | The upstream limits how often Quader may ask it and asked to wait {seconds} s; the next attempt waits that long. | Der Upstream begrenzt, wie oft Quader ihn fragen darf, und bat, {seconds} s zu warten; der nächste Versuch wartet so lange. |

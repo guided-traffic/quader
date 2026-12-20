@@ -1,5 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
-import { Schema, answer, problem } from './answer';
+import { Schema, amend, answer, problem } from './answer';
 import { leaveRoutes, replaceRoutes } from './routes';
 
 /**
@@ -307,7 +307,7 @@ const preview: Schema<'RemoteDownloadPreview'> = {
   bounds: { maxVersions: 10000, maxBytes: 107374182400, includePrereleases: false, fromVersion: null, toVersion: null, toInclusive: true },
   note: 'sizes_unannounced',
   // What keeping the package in sync would do (R-CUR-027): the two delivered versions it has not stored.
-  sync: { versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null },
+  sync: { versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null, listedAtLookup: false },
 };
 
 /** The preview of what the dialog asks: a range of versions (Q-CUR-190) counts the 37 versions between its bounds and keeps them. */
@@ -817,6 +817,23 @@ export async function* upstreamOllamaLookupWalk(p: Page): AsyncGenerator<string>
   await open(p, '?name=muse-glimmer-1.5');
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).nth(7)).toBeVisible();
   yield 'formats';
+  // A sync of a model whose tags only a lookup lists says that new tags come with the next lookup (formats/ollama.md Q-OLL-75, Q-UI-2428):
+  // the permission check answers manage, as it does for a Maintainer, and the preview is answered in the browser.
+  await p.route('**/api/v1/authz/check', (r) => {
+    const { checks } = r.request().postDataJSON() as { checks: { action: string }[] };
+    return amend<'PermissionCheckResponse'>(r, (body) => ({ ...body, results: body.results.map((x, n) => (checks[n]?.action === 'manage' ? { ...x, allowed: true } : x)) }));
+  });
+  await p.route(previewUrl, (r) => answer<'RemoteDownloadPreview'>(r, {
+    ...preview, versions: 8, sizeUnknown: 0, stored: 2, notDelivered: 0, bytes: 41_875_931_136, note: null,
+    sync: { versions: 6, delivered: true, intervalSeconds: 3600, paused: false, existing: null, listedAtLookup: true },
+  }));
+  await open(p, '?name=muse-glimmer-1.5');
+  await p.locator(`${tab} [data-testid="upstream-download-every"]`).first().click();
+  await p.locator('quader-download-preview-dialog input[name="download-mode"][value="sync"]').check();
+  await expect(p.locator('quader-download-preview-dialog [data-testid="download-sync-note"]')).toContainText(/looks the model up|Modell nachschlägt/);
+  yield 'sync';
+  await p.keyboard.press('Escape');
+  await expect(p.locator('quader-download-preview-dialog')).toBeHidden();
   await leaveRoutes(p);
 }
 

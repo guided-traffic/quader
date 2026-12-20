@@ -708,7 +708,7 @@ describe('The tab Upstream of a remote repository', () => {
 
   it('R-CUR-027 the preview offers Once and Keep in sync: a sync counts its first run, says the interval and that it stores only what is delivered', async () => {
     const { root, fixture, downloads } = await open({ manage: true, url: '/projects/web/repositories/npmjs/upstream?name=lodash' });
-    downloads.previewAnswer = { ...downloads.previewAnswer, notDelivered: 1, sync: { versions: 2, delivered: true, intervalSeconds: 21_600, paused: false, existing: null } };
+    downloads.previewAnswer = { ...downloads.previewAnswer, notDelivered: 1, sync: { versions: 2, delivered: true, intervalSeconds: 21_600, paused: false, existing: null, listedAtLookup: false } };
     button(root.querySelector('quader-upstream-package')!, 'Download every version').click();
     await settle(fixture);
     const d = dialog();
@@ -734,9 +734,23 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-OLL-016 the sync of a model whose tags only a lookup lists says that new tags are found when someone looks it up', async () => {
+    const { root, fixture, downloads } = await open({ manage: true, url: '/projects/web/repositories/npmjs/upstream?name=lodash' });
+    downloads.previewAnswer = { ...downloads.previewAnswer, sync: { versions: 2, delivered: true, intervalSeconds: 21_600, paused: false, existing: null, listedAtLookup: true } };
+    button(root.querySelector('quader-upstream-package')!, 'Download every version').click();
+    await settle(fixture);
+    const d = dialog();
+    d.querySelector<HTMLInputElement>('input[name="download-mode"][value="sync"]')!.click();
+    await settle(fixture);
+    expect(text(d.querySelector('[data-testid="download-sync-note"]')!)).toBe(
+      'Quader downloads what is new every 6 hours, the interval of this repository. A sync stores only what the rules deliver and removes nothing. ' +
+        'New tags are found when someone looks the model up.',
+    );
+  });
+
   it('R-CUR-027 a package the rules do not deliver, or one kept in sync already, is said instead of being set up', async () => {
     const { root, fixture, downloads } = await open({ manage: true, url: '/projects/web/repositories/npmjs/upstream?name=lodash' });
-    downloads.previewAnswer = { ...downloads.previewAnswer, sync: { versions: 0, delivered: false, intervalSeconds: 3600, paused: false, existing: null } };
+    downloads.previewAnswer = { ...downloads.previewAnswer, sync: { versions: 0, delivered: false, intervalSeconds: 3600, paused: false, existing: null, listedAtLookup: false } };
     button(root.querySelector('quader-upstream-package')!, 'Download every version').click();
     await settle(fixture);
     let d = dialog();
@@ -750,7 +764,7 @@ describe('The tab Upstream of a remote repository', () => {
     expect(button(d, 'Start download').disabled).toBe(false);
     button(d, 'Cancel').click();
     await waitUntil(fixture, () => !document.querySelector('.quader-dialog'), 'the preview to close');
-    downloads.previewAnswer = { ...downloads.previewAnswer, sync: { versions: 0, delivered: true, intervalSeconds: 3600, paused: false, existing: 'sync-1' } };
+    downloads.previewAnswer = { ...downloads.previewAnswer, sync: { versions: 0, delivered: true, intervalSeconds: 3600, paused: false, existing: 'sync-1', listedAtLookup: false } };
     button(root.querySelector('quader-upstream-package')!, 'Download every version').click();
     await settle(fixture);
     d = dialog();
@@ -1524,13 +1538,15 @@ describe('The tab Upstream reads itself again (R-UI-213)', () => {
           c.packages['lodash'] = upstreamPackage({ versions: [upstreamVersion({ version: '4.17.21', queued }), upstreamVersion({ version: '4.17.20' })] });
         },
       });
-      const reads = () => catalogue.calls.filter((c) => c === 'package lodash').length;
+      const reads = () => catalogue.calls.filter((c) => c.startsWith('package lodash')).length;
       const row = versionRow(root, '4.17.21');
       expect(text(row)).toContain('Running');
       const first = reads();
       vi.advanceTimersByTime(3_000);
       await settle(fixture);
       expect(reads()).toBe(first + 1);
+      // A read again is no new lookup: the server reads no list it reads only at a person's lookup (formats/ollama.md Q-OLL-75).
+      expect(catalogue.calls.at(-1)).toBe('package lodash (refresh)');
       // The download ended: the cache holds the version, and the row says so in place.
       catalogue.packages['lodash'] = upstreamPackage({ versions: [upstreamVersion({ version: '4.17.21', stored: 'whole' }), upstreamVersion({ version: '4.17.20' })] });
       vi.advanceTimersByTime(3_000);
@@ -1564,7 +1580,7 @@ describe('A list read in part is read on (R-CUR-008)', () => {
       const line = () => root.querySelector<HTMLElement>('[data-testid="upstream-reading-on"]');
       expect(text(line()!)).toBe('Showing 2 of 2,316 read so far; the upstream lists more versions, which are read on.');
       expect(line()!.querySelector('quader-loading quader-spinner')).toBeTruthy();
-      const reads = () => catalogue.calls.filter((c) => c === 'package lodash').length;
+      const reads = () => catalogue.calls.filter((c) => c.startsWith('package lodash')).length;
       const first = reads();
       catalogue.packages['lodash'] = upstreamPackage({ versions: part, total: 2, partial: false });
       vi.advanceTimersByTime(3_000);

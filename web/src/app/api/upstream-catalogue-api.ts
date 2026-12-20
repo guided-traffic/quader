@@ -69,8 +69,11 @@ export abstract class UpstreamCatalogueApi {
   abstract search(repository: string, query: UpstreamSearch): Promise<UpstreamSearchPage>;
   /** `GET …/upstream/levels`: the root for an empty path. */
   abstract level(repository: string, path: readonly string[], cursor: string | null): Promise<UpstreamLevelPage>;
-  /** `GET …/upstream/package`: the package and one page of its versions, newest first; `filter` a substring of the version. */
-  abstract package(repository: string, name: string, cursor: string | null, filter: string): Promise<UpstreamPackage>;
+  /**
+   * `GET …/upstream/package`: the package and one page of its versions, newest first; `filter` a substring of the version; `refresh` a
+   * screen's read of the lookup it shows again, which is no new lookup.
+   */
+  abstract package(repository: string, name: string, cursor: string | null, filter: string, refresh?: boolean): Promise<UpstreamPackage>;
   /** `POST …/upstream/vulnerabilities`: at most {@link VERDICTS_PER_CALL} versions. */
   abstract vulnerabilities(repository: string, name: string, versions: readonly string[]): Promise<UpstreamVulnerabilities>;
   /** `GET …/upstream/readme`: the README of the version `about.version` names, read through (R-CUR-028); a caller without the wiki 404. */
@@ -99,10 +102,11 @@ export class HttpUpstreamCatalogueApi extends UpstreamCatalogueApi {
     return (await this.client.getJson<UpstreamLevelPage>(`${repositoryBase(repository)}/upstream/levels`, { params, noRetry: true })).body;
   }
 
-  async package(repository: string, name: string, cursor: string | null, filter: string): Promise<UpstreamPackage> {
+  async package(repository: string, name: string, cursor: string | null, filter: string, refresh = false): Promise<UpstreamPackage> {
     const params: Record<string, string | number> = { name, limit: VERSIONS_PAGE };
     if (cursor) params['cursor'] = cursor;
     if (filter) params['filter'] = filter;
+    if (refresh) params['refresh'] = 'true';
     return (await this.client.getJson<UpstreamPackage>(`${repositoryBase(repository)}/upstream/package`, { params, noRetry: true })).body;
   }
 

@@ -153,6 +153,7 @@ function count(n: number): string {
           } @else {
             <p class="hint sync-block" data-testid="download-sync-note">
               {{ intervalSentence(s.intervalSeconds) }}&ngsp;<ng-container i18n="@@upstream.preview.sync-rules">A sync stores only what the rules deliver and removes nothing.</ng-container>
+              @if (s.listedAtLookup) {&ngsp;<ng-container i18n="@@upstream.preview.sync-lookup">New tags are found when someone looks the model up.</ng-container>}
             </p>
             @if (s.paused && runsNow) {
               <p class="hint sync-block" i18n="@@upstream.preview.sync-paused">The syncs of this repository are paused in its settings: this one runs now and then waits until they are resumed.</p>

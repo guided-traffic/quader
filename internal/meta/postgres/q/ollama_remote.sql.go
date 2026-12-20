@@ -77,6 +77,21 @@ func (q *Queries) OllamaDownloadVersions(ctx context.Context, queries string) ([
 	return items, nil
 }
 
+const ollamaForgetListedTags = `-- name: OllamaForgetListedTags :exec
+DELETE FROM ollama_listed_tags WHERE repo_id = $1::bigint AND name = $2::text
+`
+
+type OllamaForgetListedTagsParams struct {
+	RepoID int64
+	Name   string
+}
+
+// Forgets the list of a name whose page answered that ollama.com does not have the model.
+func (q *Queries) OllamaForgetListedTags(ctx context.Context, arg OllamaForgetListedTagsParams) error {
+	_, err := q.db.Exec(ctx, ollamaForgetListedTags, arg.RepoID, arg.Name)
+	return err
+}
+
 const ollamaHeldTags = `-- name: OllamaHeldTags :many
 SELECT e.tag::text AS tag, e.blob_sha256::bytea AS digest, m.content_size, e.fetched_at,
        (CASE WHEN m.content_size = 0 THEN COALESCE((
@@ -160,6 +175,24 @@ func (q *Queries) OllamaInsertRemoteKey(ctx context.Context, arg OllamaInsertRem
 	return err
 }
 
+const ollamaKeepListedTags = `-- name: OllamaKeepListedTags :exec
+INSERT INTO ollama_listed_tags (repo_id, name, tags, read_at)
+VALUES ($1::bigint, $2::text, $3::jsonb, now())
+ON CONFLICT (repo_id, name) DO UPDATE SET tags = EXCLUDED.tags, read_at = EXCLUDED.read_at
+`
+
+type OllamaKeepListedTagsParams struct {
+	RepoID int64
+	Name   string
+	Tags   json.RawMessage
+}
+
+// Keeps what a lookup read of the page, in place of what an earlier one read.
+func (q *Queries) OllamaKeepListedTags(ctx context.Context, arg OllamaKeepListedTagsParams) error {
+	_, err := q.db.Exec(ctx, ollamaKeepListedTags, arg.RepoID, arg.Name, arg.Tags)
+	return err
+}
+
 const ollamaListSealedRemoteKeysAfter = `-- name: OllamaListSealedRemoteKeysAfter :many
 SELECT repo_id, private_key::text AS private_key
   FROM ollama_remote_keys
@@ -201,6 +234,30 @@ func (q *Queries) OllamaListSealedRemoteKeysAfter(ctx context.Context, arg Ollam
 	return items, nil
 }
 
+const ollamaListedTags = `-- name: OllamaListedTags :one
+SELECT tags::jsonb AS tags, read_at
+  FROM ollama_listed_tags
+ WHERE repo_id = $1::bigint AND name = $2::text
+`
+
+type OllamaListedTagsParams struct {
+	RepoID int64
+	Name   string
+}
+
+type OllamaListedTagsRow struct {
+	Tags   json.RawMessage
+	ReadAt pgtype.Timestamptz
+}
+
+// The tags ollama.com's page listed of a name at the last lookup (formats/ollama.md Q-OLL-75), as the catalogue wrote them.
+func (q *Queries) OllamaListedTags(ctx context.Context, arg OllamaListedTagsParams) (OllamaListedTagsRow, error) {
+	row := q.db.QueryRow(ctx, ollamaListedTags, arg.RepoID, arg.Name)
+	var i OllamaListedTagsRow
+	err := row.Scan(&i.Tags, &i.ReadAt)
+	return i, err
+}
+
 const ollamaPurgeRemote = `-- name: OllamaPurgeRemote :execrows
 DELETE FROM ollama_manifests WHERE repo_id = $1::bigint
 `
@@ -231,6 +288,26 @@ func (q *Queries) OllamaRemoteKey(ctx context.Context, repoID int64) (OllamaRemo
 	var i OllamaRemoteKeyRow
 	err := row.Scan(&i.PublicKey, &i.PrivateKey, &i.CreatedAt)
 	return i, err
+}
+
+const ollamaTrimListedTags = `-- name: OllamaTrimListedTags :exec
+DELETE FROM ollama_listed_tags
+ WHERE repo_id = $1::bigint
+   AND name IN (SELECT l.name FROM ollama_listed_tags l
+                 WHERE l.repo_id = $1::bigint
+                 ORDER BY l.read_at DESC, l.name
+                OFFSET $2::int)
+`
+
+type OllamaTrimListedTagsParams struct {
+	RepoID  int64
+	MaxRows int32
+}
+
+// Bounds the models a repository keeps a list of: the most recently read max_rows stay.
+func (q *Queries) OllamaTrimListedTags(ctx context.Context, arg OllamaTrimListedTagsParams) error {
+	_, err := q.db.Exec(ctx, ollamaTrimListedTags, arg.RepoID, arg.MaxRows)
+	return err
 }
 
 const ollamaUpdateSealedRemoteKey = `-- name: OllamaUpdateSealedRemoteKey :exec

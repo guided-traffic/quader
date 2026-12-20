@@ -31011,7 +31011,7 @@ paths:
                 prereleases: 1
                 bounds: {maxVersions: 100, maxBytes: 107374182400, includePrereleases: false, fromVersion: "5.0.0", toVersion: "5.4.7", toInclusive: true}
                 note: null
-                sync: {versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null}
+                sync: {versions: 2, delivered: true, intervalSeconds: 3600, paused: false, existing: null, listedAtLookup: false}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -32256,6 +32256,15 @@ paths:
             minimum: 1
             maximum: 100
             default: 100
+        - name: refresh
+          in: query
+          description: >-
+            true where the screen reads a lookup it shows again in place (R-UI-213): it is no new lookup, so a list a format reads only at
+            a person's lookup is not read, and what the last lookup kept answers (ollama.com's tags page of an Ollama model,
+            formats/ollama.md Q-OLL-75).
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: The package and one page of its versions.
@@ -57083,8 +57092,10 @@ components:
           description: |
             The engine's error code (`internal/errs/codes.go`), or a code of the queue's own: `download_timeout`, `circuit_open`,
             `spool_busy`, `preempted`, and for a bulk `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`,
-            `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota) and `bulk_capacity` (the
-            installation's storage reached its warning level) (R-CUR-011, Q-CUR-169, storage.md R-STOR-029).
+            `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota), `bulk_capacity` (the
+            installation's storage reached its warning level) and `bulk_tags_unlisted` (nobody has looked the Ollama model up yet, so the
+            run took only the tags the repository holds and `latest`, formats/ollama.md Q-OLL-75) (R-CUR-011, Q-CUR-169, storage.md
+            R-STOR-029).
         file:
           type: [string, "null"]
         address:
@@ -57515,7 +57526,7 @@ components:
       description: |
         What a sync of the previewed package or sub-section would do (R-CUR-027): its first run's count, whether the rules deliver the
         package at all (a sync stores only what they deliver), the repository's interval and pause, and the sync of the same subject.
-      required: [versions, delivered, intervalSeconds, paused, existing]
+      required: [versions, delivered, intervalSeconds, paused, existing, listedAtLookup]
       properties:
         versions:
           type: [integer, "null"]
@@ -57535,6 +57546,12 @@ components:
           type: [string, "null"]
           format: uuid
           description: The sync of the same subject the repository has, other than the one the request's `sync` names; null for none.
+        listedAtLookup:
+          type: boolean
+          description: >-
+            Whether the upstream lists the package's versions on a page Quader reads only when a person looks the package up (an Ollama
+            model at ollama.com, formats/ollama.md Q-OLL-75): a run finds the versions the last lookup listed and those the repository
+            holds, and new ones after the next lookup.
     RemoteDownloadSyncOutcome:
       type: string
       description: |

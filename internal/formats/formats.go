@@ -80,8 +80,10 @@ import (
 // the flag TokenScheme and names the form a route reads besides Bearer and Basic, the Galaxy clients' Token or Cargo's bare token.
 // Version 28 is the next index a miss names (remote-curation.md Q-CUR-301, ADR-760): discover.PackageInfo.NextIndex replaces
 // FirstIndex and is named after a read too, the next level of the remote whose index Quader has not read.
+// Version 29 is the tags page read at a person's lookup alone (formats/ollama.md Q-OLL-75, ADR-816): the optional ShadowLister and its
+// ListPage go, and discover.VersionsRequest.Lookup says which call of a catalogue is a person's lookup.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 28
+const ContractVersion = 29
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -696,7 +698,6 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Folder, _ = ra.(FolderDocument)
 		c.Remote.Spellings, _ = ra.(DocumentSpeller)
 		c.Remote.ShadowProbe, _ = ra.(ShadowProber)
-		c.Remote.ShadowList, _ = ra.(ShadowLister)
 		c.Remote.Signatures, _ = ra.(SignatureFetcher)
 		c.Remote.Catalogue, _ = ra.(Catalogue)
 		c.Remote.VersionProbe, _ = ra.(VersionProber)

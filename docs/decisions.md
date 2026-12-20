@@ -15330,9 +15330,11 @@ decided by. A display name computed by the web interface: it would have to know 
 
 ### ADR-758 · The format contract gains the list page the shadowing probe reads
 
-**Status:** Decided by the development agent on 2026-12-19 (package OLL-SHADOW), building
+**Status:** Superseded by [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone)
+(2026-12-20, the owner's decision Q-OLL-75: the shadowing check reads no page; `ShadowLister`, `ListPage` and the engine's
+`ShadowListReader` are gone). It was decided by the development agent on 2026-12-19 (package OLL-SHADOW), building
 [Q-OLL-69](spec/formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests). An addition:
-`ContractVersion` stays where it stands.
+`ContractVersion` stayed where it stood.
 
 **Context.** Step 5 of the shadowing check (R-REPO-048) asks one document of a remote's upstream. Ollama's registry lists no tags, so the
 check asked for the pushed tag and `latest` and missed a model without `latest`, such as glm-5.4, whose one tag is `cloud` (H-3226). The
@@ -15985,6 +15987,42 @@ content as whole. No bound: a document of 4 MiB would decide how many requests o
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065,
 Q-REPO-363; [formats/ollama.md](spec/formats/ollama.md) R-OLL-004, R-OLL-016.
+
+### ADR-816 · The format contract loses the list page: ollama.com is read at a person's lookup alone
+
+**Status:** Decided by the development agent on 2026-12-20 (package OLL-FACTS), building the owner's decision
+[Q-OLL-75](spec/formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else) ("Dann Option 2") and
+[Q-OLL-76](spec/formats/ollama.md#q-oll-76--a-lookups-tags-are-kept-per-model-in-a-table-of-the-formats-own). Supersedes
+[ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads). A removal: `ContractVersion` 29.
+
+**Context.** ollama.com's tags page was read by a person's lookup, by every run that planned a download or a sync, by the check of a
+request and by a first push's shadowing check (ADR-758). Ollama's terms (section 4) do not allow automated access without permission;
+the owner decided that the page is read when a person looks a model up and nowhere else.
+
+**Decision.**
+
+- `discover.VersionsRequest.Lookup` says that a person looks the package up now. The API sets it for the lookup of the tab Upstream
+  (not for `refresh=true`, the screen's read again) and for a download's or a sync's preview; a planner, the check of a request and every
+  other caller leave it false.
+- `discover.PackageInfo.Unlisted` says that the catalogue answered without a list it reads only at a lookup; the planner passes it to the
+  queue (`queue.Planner.Versions` answers it), and a package's bulk ends with the note `bulk_tags_unlisted`.
+- `discover.CatalogueCaps.ListedAtLookup` says that a package's versions come from such a list; a sync's preview says it (`listedAtLookup`).
+- `formats.ShadowLister`, `formats.ListPage`, `RemoteCaps.ShadowList`, `proxy.ShadowListReader`, `proxy.ListPage`, the engine's
+  `probeList` and the bridge in `internal/formathost/shadow_probe.go` are removed with their tests: Ollama was the only implementer.
+  `Engine.Probe` ends with the document's answer again. The shadowing checks of every other format do not change.
+
+**Consequences.** A run plans from the tags the last lookup kept in `ollama_listed_tags` and the tags the remote holds, and asks the
+registry for each tag's manifest. A model nobody has looked up runs with its held tags and `latest`, and its bulk says so. A first push of
+a public model without `latest` under another tag is not seen
+([H-4397](security/repository-model.md#h-4397--a-public-ollama-model-without-latest-is-claimed-by-the-first-push-of-another-tag)), and
+a push no longer waits on ollama.com (H-4271 is gone).
+
+**Alternatives considered.** Keeping the push's read of the page (option 1 of the three put to the owner): he chose option 2. Keeping
+`ShadowLister` unused for a later format: an interface no format implements is surface without a test.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-048; [formats/ollama.md](spec/formats/ollama.md) R-OLL-015, R-OLL-016, Q-OLL-51, Q-OLL-69, Q-OLL-70;
+[remote-curation.md](spec/remote-curation.md) R-CUR-010, R-CUR-027.
 
 ### ADR-845 · A failure of a download says whose it is, keeps what its attempt saw, and is retried only where another attempt can end otherwise
 
@@ -20491,10 +20529,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-41 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+43 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 41 questions</summary>
+<summary>Q-OLL: 43 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20522,7 +20560,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-35](spec/formats/ollama.md#q-oll-35--a-withheld-model-takes-its-own-blobs-with-it-and-a-replica-keeps-the-names-with-a-mark-in-memory) | A withheld model takes its own blobs with it, and a replica keeps the names with a mark in memory | Decided by the development agent on 2026-12-12, building OL-7 | (a) The manifest, its tags and each blob of the name that no manifest without a mark names; the serve check asks the rows only for a name the replica's set `ollama_withheld_names` holds, or while the set is not read | — |
 | [Q-OLL-36](spec/formats/ollama.md#q-oll-36--a-manifest-is-journaled-when-its-row-goes) | A manifest is journaled when its row goes | Decided by the development agent on 2026-12-12, building OL-7 | (a) Journal every manifest whose row a removal drops, a child included; a manifest that stays as a stored child is not journaled | — |
 | [Q-OLL-45](spec/formats/ollama.md#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks) | The server resolves a bound host only for a format whose text asks | Decided by the development agent on 2026-12-12 | (a) The setup and the guide resolve the bound host on the server when a template or a section of the format names `.BoundHostPrivate`, within 2 s | [ADR-404](#adr-404--the-setup-data-says-whether-the-bound-host-resolves-to-an-address-that-is-not-public) |
-| [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-pushed-tag-then-for-latest) | The shadowing check asks a remote for the pushed tag, then for `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The tag or digest the push names, then `latest` while that is not served | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
+| [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-pushed-tag-then-for-latest) | The shadowing check asks a remote for the pushed tag, then for `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The tag or digest the push names, then `latest` while that is not served | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads), [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone) |
 | [Q-OLL-59](spec/formats/ollama.md#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank) | A remote's tag is listed with the key of a tag the format does not rank | Decided by the development agent on 2026-12-12, building LF-3 | (a) A view `ollama_remote_tags` beside OCI's, its key computed from the tag as the format's `SortKey` writes it, a tag read by the walk of the unranked part on the index of the fetch time | — |
 | [Q-OLL-60](spec/formats/ollama.md#q-oll-60--a-restore-from-the-trash-journals-the-models-it-brings-back) | A restore from the trash journals the models it brings back | Decided by the development agent on 2026-12-14, building M8-P2 | (a) `ollama.manifest.restored`, journaled, per manifest the restore brings back (a list's child that comes back with its blob included); its replay lifts the mark while the row and an item with the digest are stored | — |
 | [Q-OLL-61](spec/formats/ollama.md#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed) | A copied tag takes its manifest, a list's children and their blobs, and may be renamed | Decided by the development agent on 2026-12-14 (package M8-12) | (a) A `VersionCopier` that walks the source's rows from the tag: the manifest, a list's children as blobs, every config and layer, bounded at 4096 manifests; the target's rows copied by SQL; renames allowed | — |
@@ -20533,12 +20571,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-66](spec/formats/ollama.md#q-oll-66--a-cloud-model-is-marked-by-its-config-and-has-no-size) | A cloud model is marked by its config and has no size | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) A model whose config names a `remote_host` is a cloud model: flagged `cloud` in the catalogue, the member `cloud` on its page, no size anywhere; a model of no layer has no size | — |
 | [Q-OLL-67](spec/formats/ollama.md#q-oll-67--of-the-listed-tags-the-lookup-reads-latest-and-the-ones-ollamacom-names-as-cloud-models) | Of the listed tags, the lookup reads latest and the ones ollama.com names as cloud models | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The manifest of `latest` where listed (of a listed filter tag instead), and of at most four tags that are either named as cloud models by the page (`cloud`, `*-cloud`) or held and no larger than a config | — |
 | [Q-OLL-68](spec/formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models) | A pull of a cloud model through a remote passes as any model's | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The stub is fetched, stored and served like every model; the mark says what it is | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
-| [Q-OLL-69](spec/formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests) | The shadowing check reads the tags page ollama.com lists, after the manifests | Decided by the development agent on 2026-12-19 (package OLL-SHADOW, revising Q-OLL-51 for the preset `ollama`, H-3226 narrowed) | (a) After the two manifest probes found nothing, read the page once, in the round of `latest`, through the engine at the preset's catalogue host | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
-| [Q-OLL-70](spec/formats/ollama.md#q-oll-70--a-tags-page-that-links-no-tag-of-the-name-does-not-serve-it) | A tags page that links no tag of the name does not serve it | Decided by the development agent on 2026-12-19 (package OLL-SHADOW) | (a) Not served | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
+| [Q-OLL-69](spec/formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests) | The shadowing check reads the tags page ollama.com lists, after the manifests | Decided by the development agent on 2026-12-19 (package OLL-SHADOW, revising Q-OLL-51 for the preset `ollama`, H-3226 narrowed) | (a) After the two manifest probes found nothing, read the page once, in the round of `latest`, through the engine at the preset's catalogue host | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads), [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone) |
+| [Q-OLL-70](spec/formats/ollama.md#q-oll-70--a-tags-page-that-links-no-tag-of-the-name-does-not-serve-it) | A tags page that links no tag of the name does not serve it | Decided by the development agent on 2026-12-19 (package OLL-SHADOW) | (a) Not served | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads), [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone) |
 | [Q-OLL-71](spec/formats/ollama.md#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all) | A model names up to 10,000 layers, and a download stores them all | Decided by the development agent on 2026-12-20 (package OLL-FACTS) | (a) 10,000 descriptors, what an OCI image may name, and as many files of one download ([Q-REPO-363](spec/repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download)) | [ADR-815](#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds) |
 | [Q-OLL-72](spec/formats/ollama.md#q-oll-72--a-manifest-the-reader-refuses-is-said-not-hidden) | A manifest the reader refuses is said, not hidden | Decided by the development agent on 2026-12-20 (package OLL-FACTS) | (a) The asked tag's refusal is the lookup's answer; in a list it stands at the tag | [ADR-815](#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds) |
 | [Q-OLL-73](spec/formats/ollama.md#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read) | A lookup says each tag's size and formats from the most exact place it read | Decided by the development agent on 2026-12-20 (package OLL-FACTS), after the owner asked the same day for the size and for MLX or GGUF in the list ("wichtige Informationen mit denen wir die Darstellung deutlich verbessern könnten"), revising Q-OLL-65 and Q-OLL-67, which read nothing of the page but its links | (a) Exact facts from manifests, the page's rounded size in a member of its own, the mark MLX taken and its absence not | [ADR-815](#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds) |
 | [Q-OLL-74](spec/formats/ollama.md#q-oll-74--the-four-further-reads-of-a-lookup-go-to-cloud-tags-then-lists-then-tags-without-a-mark) | The four further reads of a lookup go to cloud tags, then lists, then tags without a mark | Decided by the development agent on 2026-12-20 (package OLL-FACTS, revising Q-OLL-67) | (a) The bound of four stays; what it buys is ordered by what a person would miss most, and a filter leaves out the tags it hides | — |
+| [Q-OLL-75](spec/formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else) | ollama.com's tags page is read at a person's lookup and nowhere else | Decided by the owner on 2026-12-20, option 2 of the three the development agent put to him (1: no reading on a schedule, the push's check stays; 2: literally only at a lookup, the push's check goes too; 3: as before) | — | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads), [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone) |
+| [Q-OLL-76](spec/formats/ollama.md#q-oll-76--a-lookups-tags-are-kept-per-model-in-a-table-of-the-formats-own) | A lookup's tags are kept per model in a table of the format's own | Decided by the development agent on 2026-12-20 (package OLL-FACTS), building Q-OLL-75 | (a) A table of the format: one row per model, the page's rows as JSON, at most 1,000 tags and 1,000 models per repository, a 404 forgets the row | [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone) |
 
 </details>
 
@@ -22130,10 +22170,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1196 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1197 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1196 questions</summary>
+<summary>Q-UI: 1197 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23328,6 +23368,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2425](spec/api-and-ui.md#q-ui-2425--a-version-of-a-virtual-repository-says-where-it-is-retracted) | A version of a virtual repository says where it is retracted | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2426](spec/api-and-ui.md#q-ui-2426--the-download-into-the-cache-is-a-framed-icon-button-at-the-rows-end) | The download into the cache is a framed icon button at the row's end | Decided by the owner on 2026-12-20 | (a). | — |
 | [Q-UI-2427](spec/api-and-ui.md#q-ui-2427--a-models-formats-are-badges-of-its-tag-what-every-tag-shares-is-said-once) | A model's formats are badges of its tag, what every tag shares is said once | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-UI-2428](spec/api-and-ui.md#q-ui-2428--a-sync-of-an-ollama-model-says-in-its-note-that-new-tags-come-with-a-lookup) | A sync of an Ollama model says in its note that new tags come with a lookup | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2429](spec/api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches) | A search cut by an upstream that counts no hits says how far it reaches | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2430](spec/api-and-ui.md#q-ui-2430--the-manual-says-what-works-with-which-format-generated-from-the-formats-code) | The manual says what works with which format, generated from the format's code | Decided by the development agent on 2026-12-20 | (a) One page of the reference, generated with the developer page from the same facts, in the reader's words, a row per format a person can create; a mechanism's page links its section | — |
 | [Q-UI-2432](spec/api-and-ui.md#q-ui-2432--a-deleted-conan-revision-is-named-by-its-time) | A deleted Conan revision is named by its time | Decided by the development agent on 2026-12-20 | (a). | — |

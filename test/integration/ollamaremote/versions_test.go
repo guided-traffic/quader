@@ -3,6 +3,7 @@
 package ollamaremote
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -73,4 +74,50 @@ func TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage(t *testing.T) 
 	if md["kind"] != "model" || manifest["digest"] != m.Digest || !strings.Contains(string(facts), `"134.52M"`) || !strings.Contains(string(texts), "named SmolLM") {
 		t.Fatalf("the model's page: kind %v, manifest %v, modelFacts %s, texts %s", md["kind"], manifest, facts, texts)
 	}
+	// formats/ollama.md Q-OLL-76: the tags a lookup read of ollama.com's page are kept per model in ollama_listed_tags, replaced by the
+	// next lookup, forgotten at a 404, and a repository keeps the lists of at most 1,000 models, the most recently read. The rows are a
+	// few bytes each; the bound is filled by one INSERT.
+	t.Run("R-OLL-016 the tags a lookup listed are kept per model, bounded and forgotten", func(t *testing.T) {
+		e := e.at(t)
+		st := e.store(t)
+		id := e.repoID(t, project, "reg")
+		ctx := context.Background()
+		kept := func(name string) string {
+			t.Helper()
+			b, found, err := st.ListedTags(ctx, id, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !found {
+				return ""
+			}
+			return string(b)
+		}
+		if err := st.KeepListedTags(ctx, id, "library/m", []byte(`[{"tag":"latest"}]`)); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.KeepListedTags(ctx, id, "library/m", []byte(`[{"tag":"1b","size":800000000}]`)); err != nil {
+			t.Fatal(err)
+		}
+		if got := kept("library/m"); got != `[{"tag": "1b", "size": 800000000}]` {
+			t.Fatalf("kept %s, want the second lookup's", got)
+		}
+		e.st.Exec(`INSERT INTO ollama_listed_tags (repo_id, name, tags, read_at)
+		           SELECT $1, 'old/m' || g, '[]'::jsonb, now() - interval '1 day' - g * interval '1 second' FROM generate_series(1, 1000) g`, id)
+		if err := st.KeepListedTags(ctx, id, "library/n", []byte(`[]`)); err != nil {
+			t.Fatal(err)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM ollama_listed_tags WHERE repo_id = $1`, id); n != 1000 {
+			t.Errorf("the repository keeps %d lists, want 1,000", n)
+		}
+		if kept("library/m") == "" || kept("library/n") == "" || kept("old/m1") == "" || kept("old/m1000") != "" || kept("old/m999") != "" {
+			t.Error("the bound removed other lists than the two read longest ago")
+		}
+		if err := st.ForgetListedTags(ctx, id, "library/m"); err != nil {
+			t.Fatal(err)
+		}
+		if kept("library/m") != "" {
+			t.Error("a forgotten list is still kept")
+		}
+	})
 }

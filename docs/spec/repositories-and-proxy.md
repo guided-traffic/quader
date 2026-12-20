@@ -1931,11 +1931,12 @@ body read up to the format's bound; the format answers served, not served or und
 the bound and every answer it cannot read are undetermined, never not served
 ([formats/nuget.md](formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed) Q-NUGET-239).
 
-A format whose registry lists no versions of a name while a catalogue host of its preset does names that page (`ShadowLister`,
-[ADR-758](../decisions.md#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads)): where step 5's answer was not
-served, the probe reads it with one `GET` through R's client under the same slot and timeouts, at the preset's catalogue hosts without R's
-credential, outside R's circuit; the format answers served, not served or undetermined, and a page that cannot be read is undetermined
-(Ollama: ollama.com's tags page of a model, [formats/ollama.md](formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests) Q-OLL-69).
+Step 5 reads no page of a catalogue host. Ollama's registry lists no versions of a name, and ollama.com's tags page, which does, is
+read at a person's lookup alone by the owner's decision
+([formats/ollama.md](formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else) Q-OLL-75,
+[ADR-816](../decisions.md#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone)), so a public
+model that serves neither the pushed tag nor `latest` is not seen
+([H-4397](../security/repository-model.md#h-4397--a-public-ollama-model-without-latest-is-claimed-by-the-first-push-of-another-tag)).
 
 A format whose upstream holds a package document under one of several spellings of the name names the further paths
 (`DocumentSpeller`, [Q-REPO-660](#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names)): steps 1

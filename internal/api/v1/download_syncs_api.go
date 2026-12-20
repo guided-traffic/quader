@@ -421,7 +421,10 @@ func (s *Server) syncPreview(ctx context.Context, t downloadTarget, in downloadR
 	} else {
 		delivered = s.downloadDecider().Package(ctx, strconv.FormatInt(t.ID, 10), in.Name).Delivered
 	}
-	out := map[string]any{"versions": nil, "delivered": delivered, "intervalSeconds": t.Syncs.IntervalSeconds, "paused": t.Syncs.Paused, "existing": nil}
+	out := map[string]any{
+		"versions": nil, "delivered": delivered, "intervalSeconds": t.Syncs.IntervalSeconds, "paused": t.Syncs.Paused, "existing": nil,
+		"listedAtLookup": level == queue.LevelPackage && s.listedAtLookup(ctx, t),
+	}
 	if svc := s.o.RemoteDownloads.Queue; svc != nil {
 		sy, found, err := svc.SyncOf(ctx, t.ID, level, subject)
 		if err != nil {
@@ -435,6 +438,22 @@ func (s *Server) syncPreview(ctx context.Context, t downloadTarget, in downloadR
 		}
 	}
 	return out, nil
+}
+
+// listedAtLookup says whether the repository's catalogue lists a package's versions on a page it reads only at a person's lookup
+// (formats/ollama.md Q-OLL-75), so that a sync's runs find new ones after the next lookup. A catalogue that cannot answer says no: the
+// preview's read of the package says why.
+func (s *Server) listedAtLookup(ctx context.Context, t downloadTarget) bool {
+	eng := s.o.RemoteDownloads.Catalogue
+	if eng == nil {
+		return false
+	}
+	ct, err := s.downloadCatalogueTarget(ctx, t)
+	if err != nil {
+		return false
+	}
+	caps, err := eng.Caps(ctx, ct)
+	return err == nil && caps.ListedAtLookup
 }
 
 // firstRun counts the versions a sync's first run would queue of the versions the preview picked (Q-CUR-243, Q-CUR-244): those the

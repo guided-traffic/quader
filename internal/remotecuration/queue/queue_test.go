@@ -248,9 +248,11 @@ func TestR_CUR_011_ARepositorysClientFailuresWriteAtMostSixtyRowsAMinute(t *test
 type fakePlanner struct {
 	versions []PlannedVersion
 	packages []string
+	// unlisted answers that the upstream's list was not read (an Ollama model nobody has looked up).
+	unlisted bool
 }
 
-func (p fakePlanner) Versions(_ context.Context, _ int64, _ string, sel Selection) ([]PlannedVersion, error) {
+func (p fakePlanner) Versions(_ context.Context, _ int64, _ string, sel Selection) ([]PlannedVersion, bool, error) {
 	pick := Picker{Selection: sel, Order: testOrder}
 	var out []PlannedVersion
 	for _, v := range p.versions {
@@ -262,7 +264,7 @@ func (p fakePlanner) Versions(_ context.Context, _ int64, _ string, sel Selectio
 			out = append(out, v)
 		}
 	}
-	return out, nil
+	return out, p.unlisted, nil
 }
 
 func (p fakePlanner) Packages(context.Context, int64, string, string) ([]string, string, bool, error) {
@@ -338,6 +340,16 @@ func TestR_CUR_010_ABulkIsExpandedWithinItsBounds(t *testing.T) {
 			fakePlanner{versions: vs[:2], packages: []string{"@acme/a", "@acme/b"}})
 		if b.State != BulkQueued || b.VersionsQueued != 4 || len(f.store.rows) != 4 {
 			t.Fatalf("bulk %+v with %d rows, want four", b, len(f.store.rows))
+		}
+	})
+	// formats/ollama.md Q-OLL-75: a planner that answered without the upstream's list (an Ollama model nobody has looked up) queues what
+	// it named, and the bulk notes that this is not the whole list instead of ending as if it were.
+	t.Run("a package planned without the upstream's list is not called complete", func(t *testing.T) {
+		_, b := run(t, big, BulkSpec{RepoID: 1, Level: LevelPackage, Subject: "library/m", MaxVersions: 100, MaxBytes: 1 << 30},
+			fakePlanner{versions: vs[:2], unlisted: true})
+		if b.State != BulkQueued || b.VersionsQueued != 2 || b.Failure == nil || b.Failure.Class != remotecuration.ClassBound ||
+			b.Failure.Code != CodeBulkTagsUnlisted {
+			t.Fatalf("bulk %+v, want both versions queued and the note %s", b, CodeBulkTagsUnlisted)
 		}
 	})
 	t.Run("without a planner the bulk fails in words", func(t *testing.T) {

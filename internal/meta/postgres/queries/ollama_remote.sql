@@ -88,3 +88,28 @@ SELECT t.ord::bigint AS ord,
 -- name: OllamaPurgeRemote :execrows
 -- The manifest rows of a remote after its cache was emptied (R-BAK-008): a fill records them anew. The references go with them.
 DELETE FROM ollama_manifests WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: OllamaListedTags :one
+-- The tags ollama.com's page listed of a name at the last lookup (formats/ollama.md Q-OLL-75), as the catalogue wrote them.
+SELECT tags::jsonb AS tags, read_at
+  FROM ollama_listed_tags
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;
+
+-- name: OllamaKeepListedTags :exec
+-- Keeps what a lookup read of the page, in place of what an earlier one read.
+INSERT INTO ollama_listed_tags (repo_id, name, tags, read_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(tags)::jsonb, now())
+ON CONFLICT (repo_id, name) DO UPDATE SET tags = EXCLUDED.tags, read_at = EXCLUDED.read_at;
+
+-- name: OllamaTrimListedTags :exec
+-- Bounds the models a repository keeps a list of: the most recently read max_rows stay.
+DELETE FROM ollama_listed_tags
+ WHERE repo_id = sqlc.arg(repo_id)::bigint
+   AND name IN (SELECT l.name FROM ollama_listed_tags l
+                 WHERE l.repo_id = sqlc.arg(repo_id)::bigint
+                 ORDER BY l.read_at DESC, l.name
+                OFFSET sqlc.arg(max_rows)::int);
+
+-- name: OllamaForgetListedTags :exec
+-- Forgets the list of a name whose page answered that ollama.com does not have the model.
+DELETE FROM ollama_listed_tags WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;

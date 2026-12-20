@@ -47,8 +47,13 @@ A remote signs its requests to the upstream with a key of its own, as Ollama doe
 ## Finding a model of the library
 
 The registry lists no model's tags, so on a remote of the library **Look up by name** on the tab **Upstream** reads the model's tags
-page on ollama.com instead: `glm-5.4` or `llama3.2` lists every tag that page shows. Where that page cannot be read, the lookup finds
-the tag `latest`; Hugging Face's GGUF repositories are found by their name the same way, with their default quantisation.
+page on ollama.com instead: `glm-5.4` or `llama3.2` lists every tag that page shows. Where that page cannot be read, the lookup shows
+what the last lookup listed, else the tag `latest`; Hugging Face's GGUF repositories are found by their name the same way, with their
+default quantisation.
+
+Quader reads that page only when someone looks a model up, or opens the preview of a download. A bulk download, a sync's run and a push
+read no page: they take the tags the last lookup listed, the tags the repository holds and `latest`
+([Keep in sync](../administer/remote-downloads.md#keep-in-sync)).
 
 | In a tag's row | What it says |
 |---|---|

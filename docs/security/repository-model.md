@@ -345,3 +345,18 @@ and U+200D, the zero-width space U+200B and the byte order mark U+FEFF, which ca
 | User display name sent by the identity provider | taken out |
 | Keys, user, group and account names, OCI names and tags, npm dist-tags, NuGet IDs, Ansible and Debian names | cannot hold them (ASCII or letter-only grammars) |
 | Descriptions, administrator notes, package metadata and documentation | admitted: prose in a right-to-left script uses the marks; the screen shows it as text |
+
+### H-4397 · A public Ollama model without `latest` is claimed by the first push of another tag
+
+Component: the shadowing check's probe of an Ollama remote member at the preset `ollama` (R-REPO-048, formats/ollama.md R-OLL-015,
+Q-OLL-51). Subject: a writer without `manage` who pushes the first version of a name through a local repository that a virtual
+repository holds beside such a remote; an administrator whose configuration change the check reads (Q-REPO-502).
+
+- **Live since 2026-12-20, by the owner's decision.** The check asks registry.ollama.ai for the pushed tag and `latest` and reads no page
+  of ollama.com ([Q-OLL-75](../spec/formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else)).
+  A public model that has neither, such as `glm-5.4`, whose one tag is `cloud`, is not served to the check: the push passes, the auto
+  claim keeps the name local, and the virtual repository serves the team's model under the public name.
+- **What protects**: a tag of the name the remote stores serves it (Q-OLL-63), so a model a client pulled through the remote is seen;
+  claims and pin rules hold as for every format.
+- What makes it real: a team that pushes a model under a public name of ollama.com's library without `latest`, before anyone pulled it
+  through the remote.

@@ -126,8 +126,8 @@ func withShadowRef(ctx context.Context, ref string) context.Context {
 
 // documentTarget is the upstream resource the package document "<name>/_tags" stands for in the shadowing check's probe (R-REPO-048,
 // Q-OLL-51): the manifest of the tag or the digest the push's check names (withShadowRef), and of `latest`, the tag Ollama pulls when
-// none is named, for a check that names none (a configuration change's, Q-REPO-502). No registry lists a name's tags; the round of
-// `latest` reads ollama.com's page at the preset `ollama` (ShadowList, Q-OLL-69).
+// none is named, for a check that names none (a configuration change's, Q-REPO-502). No registry lists a name's tags, and the check
+// reads no page of ollama.com either (Q-OLL-75): a model the upstream serves under neither is not seen (H-4397).
 func documentTarget(ctx context.Context, name string) target {
 	ref, _ := ctx.Value(shadowRefKey{}).(string)
 	if ValidDigest(ref) {

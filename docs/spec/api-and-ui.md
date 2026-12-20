@@ -45153,6 +45153,27 @@ objects. **Built:** `formatWords` and `modelFacts` of
 **Choice:** (a). **MLX** stands only for safetensors that Ollama's mlx runner runs; other safetensors read **Safetensors**
 ([formats/ollama.md](formats/ollama.md) Q-OLL-74). What nothing told is left out. A stored tag's page uses the same words.
 
+### Q-UI-2428 · A sync of an Ollama model says in its note that new tags come with a lookup
+
+Status: **Decided by the development agent on 2026-12-20** (package OLL-FACTS) — selected from the options below; it stands until the owner
+objects. **Built:** the sentence `@@upstream.preview.sync-lookup` of
+[download-preview-dialog.ts](../../web/src/app/features/repositories/upstream/download-preview-dialog.ts) over the preview's
+`sync.listedAtLookup` ([remote-curation.md](remote-curation.md) R-CUR-027). Tested by "R-OLL-016 the sync of a model whose tags only a
+lookup lists says that new tags are found when someone looks it up" of
+[remote-upstream.spec.ts](../../web/src/app/features/repositories/upstream/remote-upstream.spec.ts).
+
+Since the owner's decision of [formats/ollama.md](formats/ollama.md) Q-OLL-75 a sync's run reads no tags page, so it finds a model's new
+tags only after a person's next lookup. Where a person sets the sync up has to say so.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One sentence after the interval's in the sync's note: "New tags are found when someone looks the model up." (chosen)** | Read where the sync is chosen, in the note that already says what a run does; nothing new on the screen of any other format | A sentence more for Ollama |
+| (b) A warning line in the dialog | Hard to miss | Reads as an error; nothing is wrong |
+| (c) Only in the manual | No word more on the screen | The person who sets the sync up expects every new tag |
+
+**Choice:** (a). The flag comes from the catalogue's `CatalogueCaps.ListedAtLookup`, so a later format whose list is read only at a
+lookup gets the sentence by its capability. German: "Neue Tags werden gefunden, wenn jemand das Modell nachschlägt."
+
 ## What this does not cover
 
 ### H-4189 · Why a call a walk routes went unanswered and reached the server is not known

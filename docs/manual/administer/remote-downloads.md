@@ -35,6 +35,8 @@ The preview also offers **Keep in sync** beside **Once**: Quader downloads what 
 of the repository. **Keep this many of the newest versions** and **At most this many GiB** bound it. A sync stores only delivered
 versions and removes nothing. An image's tag the publisher moved is downloaded again; the earlier image stays.
 
+An Ollama model's sync finds new tags after the next lookup ([Ollama](../formats/ollama.md#finding-a-model-of-the-library)).
+
 The closed section **Kept in sync** of the settings (`#syncs`) holds what applies to every sync of the repository:
 
 | Setting | Default |

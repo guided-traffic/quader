@@ -69,8 +69,8 @@ const (
 
 // upstreamPresets are the format's two public registries (R-OLL-001, R-REPO-062), registry.ollama.ai the default. Neither has an extra
 // host: a token realm is followed only on the upstream's own host (R-OLL-011), and R2 and the Hub's CDN, to which a blob is redirected,
-// receive no credential (R-REPO-039). ollama.com is the Ollama preset's catalogue host: the lookup reads a model's tags page there
-// (Q-OLL-65), without a credential, and a client's pull never reaches it.
+// receive no credential (R-REPO-039). ollama.com is the Ollama preset's catalogue host: a person's lookup reads a model's tags page
+// there (Q-OLL-65, Q-OLL-75), without a credential; a run, a push and a client's pull never reach it.
 func upstreamPresets() []catalog.UpstreamPreset {
 	return []catalog.UpstreamPreset{
 		{

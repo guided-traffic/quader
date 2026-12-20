@@ -20,7 +20,8 @@ import (
 )
 
 // The remote class's part of the data port (formats/ollama.md R-OLL-011, R-OLL-016): the remote's own key in ollama_remote_keys
-// (migration 00242), the tags a remote holds, the version of a client's pull, and the purge of the remote caches after a restore.
+// (migration 00242), the tags a remote holds, the tags the last lookup read of ollama.com's page in ollama_listed_tags (Q-OLL-76), the
+// version of a client's pull, and the purge of the remote caches after a restore.
 //
 //	create remote ─▶ CreateRemoteKey (ed25519, the seed sealed under repo_id) ─▶ ollama_remote_keys
 //	401 Bearer    ─▶ SignTokenRequest (opened for the one signature, never returned) ─▶ Authorization of the token request
@@ -175,6 +176,47 @@ func (s *Store) HeldTags(ctx context.Context, repoID int64, name string, limit i
 		out = append(out, h)
 	}
 	return out, nil
+}
+
+// maxListedModels bounds the models a repository keeps the listed tags of (formats/ollama.md Q-OLL-76): the most recently read stay.
+const maxListedModels = 1000
+
+// ListedTags implements the port (OllamaListedTags): found is false where no lookup kept a list of the name.
+func (s *Store) ListedTags(ctx context.Context, repoID int64, name string) (tags []byte, found bool, err error) {
+	var r q.OllamaListedTagsRow
+	err = s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		r, err = qs.OllamaListedTags(ctx, q.OllamaListedTagsParams{RepoID: repoID, Name: name})
+		return err
+	})
+	switch {
+	case postgres.IsNoRows(err):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
+	}
+	return r.Tags, true, nil
+}
+
+// KeepListedTags implements the port: the list in place of the one before, and the repository's oldest lists beyond
+// maxListedModels removed in the same transaction.
+func (s *Store) KeepListedTags(ctx context.Context, repoID int64, name string, tags []byte) error {
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		if err := qs.OllamaKeepListedTags(ctx, q.OllamaKeepListedTagsParams{RepoID: repoID, Name: name, Tags: tags}); err != nil {
+			return err
+		}
+		return qs.OllamaTrimListedTags(ctx, q.OllamaTrimListedTagsParams{RepoID: repoID, MaxRows: maxListedModels})
+	})
+}
+
+// ForgetListedTags implements the port.
+func (s *Store) ForgetListedTags(ctx context.Context, repoID int64, name string) error {
+	return s.read(ctx, nil, func(qs *q.Queries) error {
+		return qs.OllamaForgetListedTags(ctx, q.OllamaForgetListedTagsParams{RepoID: repoID, Name: name})
+	})
 }
 
 // heldChildren reads the children of a held list as OllamaHeldTags answers them.

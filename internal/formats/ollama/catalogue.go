@@ -16,13 +16,15 @@ import (
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/ollama.md R-OLL-016, Q-OLL-13). No Ollama registry answers a
-// search, a catalogue or a name's tags. A name without a tag is looked up at the preset `ollama` on ollama.com's tags page of the model
-// (library.go, Q-OLL-65), and elsewhere, or where that page lists nothing, by the manifest of latest (Q-OLL-30); a name with a tag by that
-// tag's manifest alone. Its versions are the tags the remote holds (held.go), the tags the page lists and the tag asked for; what is said
-// of each, its size, its formats and the rest, is facts.go's. A cloud model is flagged and has no size (cloud.go, Q-OLL-66).
+// search, a catalogue or a name's tags. A name without a tag is looked up at the preset `ollama` on ollama.com's tags page of the model,
+// read only when a person looks the model up and kept for the runs that plan without a lookup (library.go, Q-OLL-65, Q-OLL-75), and
+// elsewhere, or where no page lists anything, by the manifest of latest (Q-OLL-30); a name with a tag by that tag's manifest alone. Its
+// versions are the tags the remote holds (held.go), the tags the page lists and the tag asked for; what is said of each, its size, its
+// formats and the rest, is facts.go's. A cloud model is flagged and has no size (cloud.go, Q-OLL-66).
 //
-//	Package(name)          ─▶ held tags ∪ GET ollama.com/<name>/tags ─▶ the listed tags; latest read, and at most four more (facts.go)
-//	                          └▶ no page, or no tag on it: GET <name>/manifests/latest (u.Document, nothing stored)
+//	Package(name), a lookup ─▶ held tags ∪ GET ollama.com/<name>/tags (kept) ─▶ the listed tags; latest read, and at most four more
+//	Package(name), a run    ─▶ held tags ∪ the tags the last lookup kept; none kept: Unlisted, held tags and latest
+//	                           └▶ no page, or no tag on it: GET <name>/manifests/latest (u.Document, nothing stored)
 //	Package(name:tag)      ─▶ held tags ∪ GET <name>/manifests/<tag>
 //	a model of no layer    ─▶ GET <name>/blobs/<config> ─▶ remote_host: the flag cloud, no size
 //	VersionProbe(name, tag) ─▶ GET <name>/manifests/<tag> ─▶ the probe of the tag (probe.go)
@@ -67,8 +69,9 @@ func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (disc
 	switch presetOf(u.Base()) {
 	case presetOllama:
 		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://" + libraryHost + "/search", Query: "q"}}
-		// The tags page of a model is read there (Q-OLL-65): the preset's catalogue host, which receives no credential.
-		caps.Hosts = []string{libraryHost}
+		// The tags page of a model is read there at a person's lookup alone (Q-OLL-65, Q-OLL-75): the preset's catalogue host, which
+		// receives no credential.
+		caps.Hosts, caps.ListedAtLookup = []string{libraryHost}, true
 	case presetHuggingFace:
 		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://huggingface.co/models?library=gguf", Query: "search"}}
 	}
@@ -159,44 +162,48 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 		return discover.PackageInfo{}, err
 	}
 	l := newTagLookup(u, n)
-	if st, ider := a.f.boundPort(), repositoryOf(u); st != nil && ider != nil {
+	st, ider := a.f.boundPort(), repositoryOf(u)
+	if st != nil && ider != nil {
 		if err := l.held(ctx, st, ider.RepositoryID()); err != nil {
 			return discover.PackageInfo{}, err
 		}
 	}
-	var listed []pageTag
+	var list pageList
 	if named == "" && presetOf(u.Base()) == presetOllama {
-		listed = listedTags(ctx, u, n)
+		if list, err = listedTags(ctx, u, keptLists(st, ider), n, rq); err != nil {
+			return discover.PackageInfo{}, err
+		}
 	}
-	if look, ok := askedTag(named, rq.Filter, listed); ok && l.tags[look] == nil {
+	if look, ok := askedTag(named, rq.Filter, list); ok && l.tags[look] == nil {
 		_, err := l.readTag(ctx, look)
-		if why, ok := refusedWhy(err); ok && named == "" && len(l.tags)+len(listed) > 0 {
+		if why, ok := refusedWhy(err); ok && named == "" && len(l.tags)+len(list.rows) > 0 {
 			l.tag(look).refused, err = why, nil // one tag of a list: its row says so, and the others stay
 		}
 		if err != nil {
 			return discover.PackageInfo{}, err
 		}
 	}
-	l.listed(listed)
+	l.listed(list.rows)
 	l.complete(ctx, rq.Filter)
 	if len(l.tags) == 0 {
 		return discover.PackageInfo{}, nil
 	}
-	info := discover.PackageInfo{Found: true, Name: n}
+	info := discover.PackageInfo{Found: true, Name: n, Unlisted: named == "" && presetOf(u.Base()) == presetOllama && !list.known}
 	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(l.versions(), rq)
 	return info, nil
 }
 
 // askedTag is the tag whose manifest the lookup reads for its size: the tag typed after the name, else the filter where it is a tag, else
-// latest. Where ollama.com listed the name's tags, only a tag it lists is asked: the page answers already that another is not there.
-func askedTag(named, filter string, listed []pageTag) (string, bool) {
+// latest. Where the lookup read ollama.com's list of the name's tags just now, only a tag it lists is asked: the page answers already that
+// another is not there. A list a lookup kept before does not: a tag may have come since.
+func askedTag(named, filter string, list pageList) (string, bool) {
 	look := lookedUpTag
 	if named != "" {
 		look = named
 	} else if tag, ok := FoldTag(strings.TrimSpace(filter)); ok {
 		look = tag
 	}
-	return look, len(listed) == 0 || slices.ContainsFunc(listed, func(t pageTag) bool { return t.Tag == look })
+	return look, !list.fresh || len(list.rows) == 0 || slices.ContainsFunc(list.rows, func(t pageTag) bool { return t.Tag == look })
 }
 
 // refusedWhy is the reason of an error that says the reader refuses a tag's manifest; ok is false for any other error, and for none

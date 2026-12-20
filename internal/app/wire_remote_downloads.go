@@ -269,10 +269,10 @@ func (p downloadPlanner) host() (*formathost.MirrorHost, error) {
 	return area.b.get()
 }
 
-func (p downloadPlanner) Versions(ctx context.Context, repoID int64, name string, sel queue.Selection) ([]queue.PlannedVersion, error) {
+func (p downloadPlanner) Versions(ctx context.Context, repoID int64, name string, sel queue.Selection) ([]queue.PlannedVersion, bool, error) {
 	h, err := p.host()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	return h.Versions(ctx, repoID, name, sel)
 }

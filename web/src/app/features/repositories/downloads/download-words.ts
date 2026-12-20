@@ -325,7 +325,7 @@ export function serviceSentence(code: string): string | null {
   }
 }
 
-/** A bulk's own ends: an upstream without sub-sections, a server without the lists, the bulk's bounds. */
+/** A bulk's own ends: an upstream without sub-sections, a server without the lists, the bulk's bounds, a model nobody looked up. */
 export function bulkSentence(code: string): string | null {
   switch (code) {
     case 'catalogue_not_offered':
@@ -342,6 +342,8 @@ export function bulkSentence(code: string): string | null {
       return $localize`:@@downloads.why.bulk-quota:The project holds its storage quota; the bulk download adds no more.`;
     case 'bulk_capacity':
       return $localize`:@@downloads.why.bulk-capacity:The installation's storage reached its warning level; the bulk download adds no more.`;
+    case 'bulk_tags_unlisted':
+      return $localize`:@@downloads.why.bulk-unlisted:Nobody has looked this model up yet, so the bulk download took only the tags the repository holds and latest. Look the model up to list its other tags.`;
     default:
       return null;
   }

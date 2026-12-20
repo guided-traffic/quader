@@ -232,6 +232,9 @@ type CatalogueCaps struct {
 	// Sites are the searches of the provider's own site where the upstream's protocol offers none (R-CUR-029); none for an upstream
 	// without a known site.
 	Sites []SiteSearch
+	// ListedAtLookup says that a package's versions are listed by a page the catalogue reads only at a person's lookup
+	// (VersionsRequest.Lookup): a run finds new ones after the next lookup (formats/ollama.md Q-OLL-75).
+	ListedAtLookup bool
 }
 
 // SearchQuery asks for one page of a text query.
@@ -410,6 +413,10 @@ type VersionsRequest struct {
 	// Filter is a substring of the version, applied by Quader; a format with tags also finds a version by a tag's name
 	// ([PageTaggedVersions], Q-CUR-182).
 	Filter string
+	// Lookup says that a person looks the package up now: the lookup of the tab Upstream, or the preview of a download or a sync. A
+	// format reads a list its upstream answers only a person's lookup at it alone (ollama.com's tags page, formats/ollama.md Q-OLL-75):
+	// never a planner's run, a check of a request or a screen's read of the same lookup again.
+	Lookup bool
 }
 
 // Build is one of the builds a version holds (VersionFacts.Builds).
@@ -492,6 +499,10 @@ type PackageInfo struct {
 	// levels (remote-curation.md Q-CUR-297, Q-CUR-301): its path as the levels API names it, the subject of a queue row the format's
 	// IndexReader reads. nil once every level the remote names is read, and where the format knows no level of this upstream to read.
 	NextIndex []string
+	// Unlisted says that the versions are only those Quader knows without the list a format reads at a person's lookup alone
+	// (VersionsRequest.Lookup): nobody has looked the package up yet, so a run that plans from the answer is not complete
+	// (formats/ollama.md Q-OLL-75).
+	Unlisted bool
 }
 
 // Catalogue is the part of a format's upstream catalogue that browses (R-CUR-007): a remote adapter that has a catalogue implements it

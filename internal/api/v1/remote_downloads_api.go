@@ -1412,7 +1412,7 @@ func previewVersion(ctx context.Context, eng *catalogue.Engine, ct catalogue.Tar
 	discover.PackageInfo, []discover.VersionFacts, error,
 ) {
 	// The filter is a substring: the exact version is picked below.
-	info, err := eng.Versions(ctx, ct, in.Name, discover.VersionsRequest{Limit: limit, Filter: in.Version})
+	info, err := eng.Versions(ctx, ct, in.Name, discover.VersionsRequest{Limit: limit, Filter: in.Version, Lookup: true})
 	if err != nil {
 		return info, nil, err
 	}
@@ -1448,8 +1448,8 @@ func previewPackage(ctx context.Context, eng *catalogue.Engine, ct catalogue.Tar
 	info discover.PackageInfo, picked []discover.VersionFacts, left leftOut, err error,
 ) {
 	pick := queue.Picker{Selection: queue.Selection{Range: b.versionRange(), IncludePrereleases: b.IncludePrereleases, Max: b.MaxVersions}}
-	pick.Order, _ = versionOrder(format) // a range without an order was refused by downloadRange
-	rq := discover.VersionsRequest{Limit: b.MaxVersions}
+	pick.Order, _ = versionOrder(format)                               // a range without an order was refused by downloadRange
+	rq := discover.VersionsRequest{Limit: b.MaxVersions, Lookup: true} // a preview is a person's lookup (formats/ollama.md Q-OLL-75)
 	pages := 1
 	if pick.Range.Set() || !pick.IncludePrereleases {
 		rq.Limit, pages = max(b.MaxVersions, previewRangePage), previewRangePages

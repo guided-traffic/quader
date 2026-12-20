@@ -1896,8 +1896,23 @@ The counts of `GET /api/v1/system/overview` are five static statements in
 what it costs is in [http-api.md](http-api.md#system-overview-r-ops-004-q-ops-175); `TestR_OPS_004_OverviewStatements`
 runs them against a migrated schema.
 
-## The files of an examination (00326)
+## The files of an examination and the tags a lookup listed (00326)
 
 [00326_examination_files](../../internal/meta/postgres/migrations/00326_examination_files.sql) is an expand step: the check of
 `remote_examinations.files` admits 20,000 paths instead of 2,000, two whole downloads of a version
 ([Q-REPO-363](../spec/repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download)).
+
+The same file adds `ollama_listed_tags`, the tags ollama.com's page listed of a model at its last lookup
+([Q-OLL-76](../spec/formats/ollama.md#q-oll-76--a-lookups-tags-are-kept-per-model-in-a-table-of-the-formats-own)):
+
+| Column | What |
+|---|---|
+| `repo_id`, `name` | the remote and the model's folded name, the key; the rows go with the repository |
+| `tags` | the page's rows as JSON (`tag`, `cut`, `size`, `mlx`, `context`, `inputs`), at most 1,000 |
+| `read_at` | the lookup's time; `OllamaTrimListedTags` keeps the newest 1,000 models of a repository, in the transaction of the write |
+
+A lookup writes the row (`OllamaKeepListedTags`), a lookup that finds no model removes it (`OllamaForgetListedTags`), and the planner of a
+bulk or a sync reads it (`OllamaListedTags`); nothing else reads the table. The purge of a retired well-known remote removes its rows
+(`upstream_repository_purge`, replaced in the same file), and a backup holds the table as data
+([internal/formatdata/ollama/store.go](../../internal/formatdata/ollama/store.go)). Tested by the subtest R-OLL-016 of
+`TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage` ([versions_test.go](../../test/integration/ollamaremote/versions_test.go)).
