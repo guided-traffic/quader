@@ -338,7 +338,7 @@
       "groupSlug": "kind-node-134"
     },
     {
-      "description": "Syft and Grype: SYFT_VERSION and SYFT_IMAGE are one version twice in tools/versions.env, and the module of quader-grype (cmd/quader-grype/go.mod, R-VULN-057, ADR-373) pins Grype and the Syft it embeds; make versions-check fails when the tags or the module's Syft differ from SYFT_VERSION, so one pull request carries all four",
+      "description": "Syft and Grype: SYFT_VERSION and SYFT_IMAGE are one version twice in tools/versions.env, and the module of quader-grype (cmd/quader-grype/go.mod, R-VULN-057, ADR-373) pins Grype and the Syft it embeds; make versions-check fails when the tags or the module's Syft differ from SYFT_VERSION, so one pull request carries all four. It is created and updated on any day, after the release image's base and held by no limit of branches or pull requests (owner, 2026-12-20): a new analyser reaches its review the day it is released, not the next Monday; a new version still waits for review (the rule below), and only a new digest of the same Syft image merges on green CI, as it would on Monday",
       "matchDepNames": [
         "anchore/syft",
         "docker.io/anchore/syft",
@@ -346,7 +346,14 @@
         "github.com/anchore/grype"
       ],
       "groupName": "syft and grype",
-      "groupSlug": "syft-grype"
+      "groupSlug": "syft-grype",
+      "schedule": [
+        "at any time"
+      ],
+      "prPriority": 5,
+      "prConcurrentLimit": 0,
+      "branchConcurrentLimit": 0,
+      "prHourlyLimit": 0
     },
     {
       "description": "Syft and Grype: a new version of the image scanning's analyser is reviewed by hand, as Trivy's is (Q-HA-381): it makes the scanners analyse every stored image again, and a Grype that reads another database schema than v6 needs the task's and the loader's change",

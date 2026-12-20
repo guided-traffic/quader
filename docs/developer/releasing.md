@@ -1138,6 +1138,7 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
 | Branches and pull requests | created and updated (`schedule`) | none changed (`updateNotScheduled: false`); pull requests whose update is gone are closed |
 | Automerge by Renovate | a pull request whose CI is green | none (`updateNotScheduled: false` ends the work on a branch before its automerge) |
 | The release image's base | created, updated, merged on green CI | the same |
+| Syft and Grype | created and updated; a new version reviewed, a new digest merged on green CI | the same |
 | Security updates (`vulnerabilityAlerts`, `osvVulnerabilityAlerts`) | created, updated, merged on green CI where a rule automerges them | the same |
 
 - The window is the whole Monday because the run starts late: the earlier window, before 6:00 on Mondays, held none of the
@@ -1183,6 +1184,9 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   ([Q-VULN-396](../spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis)),
   and a Grype of another database schema than v6 needs the loader's change
   ([Q-HA-552](../spec/ha-and-helm.md#q-ha-552--syft-and-grype-are-pinned-in-the-programs-module-one-renovate-group-a-new-version-reviewed)).
+  The group is proposed on any day, after the release image's base and outside the limits of branches and pull requests
+  (owner, 2026-12-20): a new analyser reaches its review the day it is released. A new version still waits for review; only a
+  new digest of the same Syft image merges on green CI, as it would on Monday.
 
 ## Release flow
 
