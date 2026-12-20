@@ -68,8 +68,9 @@ Any other path is refused with the right one in the detail.
 
 ## Create a repository
 
-**New Dart and Flutter (pub) repository** asks the class and the key. A remote asks its **Upstream URL**: type the hosted URL, such as
-`https://pub.dev/`. **Test connection** shows its stages.
+**New Dart and Flutter (pub) repository** asks the class and the key. A remote's **Upstream URL** starts at
+`https://pub.dev/`; type another hosted URL in its place. **Test connection** reads the package `meta`, so an upstream that holds only
+its own packages fails the stage Format and still works.
 
 ![New Dart and Flutter (pub) repository with the class Local: Virtual unavailable, and the key](../shots/new-pub.light.png)
 
@@ -77,6 +78,10 @@ A remote reads each package's listing again after 120 seconds and remembers an a
 listing's `archive_sha256`, whatever the checksum policy: a mismatch answers `502 upstream_integrity_mismatch` and stores nothing. An
 upstream that keeps its archives on another host needs that host under **Upstream details › Further hosts**. A version the upstream
 drops stays listed while the remote holds it.
+
+The tab **Upstream** [searches pub.dev](../security/remote-curation.md#the-tab-upstream). In the mode
+[**Mirror**](../administer/remote-repositories.md#mirror) a remote stores every version of the packages that **Mirror only these packages**
+names in full, and of those it already holds; a pattern such as `flutter_*` adds no name.
 
 ## Retract, discontinue and delete
 
@@ -86,7 +91,18 @@ drops stays listed while the remote holds it.
 | Discontinue a package | A `PUT` of the package's `deprecation` in the [API](../reference/api.md), with `alternatePackage` for its replacement; `DELETE` undoes it. The client warns of `isDiscontinued` and `replacedBy` |
 | Delete a version | Delete its archive among the repository's files; the [trash can](../use/trash-can.md) restores it. It is gone from the listing; for 90 days the same version takes only the same bytes |
 
-A remote's retraction and discontinuation are its upstream's. pub packages carry no signature and are not matched against advisories.
+A remote's retraction and discontinuation are its upstream's. pub packages carry no signature.
+
+## Advisories
+
+Quader checks every stored version against the advisories of osv.dev ([Vulnerabilities](../security/vulnerabilities.md)). `dart pub get`,
+`upgrade` and `outdated` print a package's advisories from Quader's data, never the upstream's, and block nothing. A package published
+to a local repository counts as internal and gets none, unless the repository's settings match **Every package**.
+
+## On a customer endpoint
+
+An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, versions and a range as a pubspec writes it: `^1.2.0` or
+`>=1.0.0 <2.0.0`. The listing names only what the rules expose.
 
 ## Refusals
 

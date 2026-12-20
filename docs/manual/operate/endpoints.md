@@ -5,7 +5,7 @@ Open a further listener with its own hosts, certificates and credentials, and li
 ## What an endpoint is
 
 The default endpoint is the client listener on port 8080: the UI, the management API, the package clients and `/files/`. A further
-endpoint is another listener of the same processes, or of a pool of its own. A request belongs to the endpoint whose port it arrived on.
+endpoint is another listener of the same processes, or of its own pool. A request belongs to the endpoint whose port it arrived on.
 
 | Property | Decides | A further endpoint by default |
 |---|---|---|
@@ -119,7 +119,7 @@ In mode `rules` the rules cap what anyone may read there; they never grant a rea
 |---|---|
 | Generic | paths |
 | npm | names, versions, a range, pre-releases, dist-tags |
-| NuGet, Go, OCI, Maven, Cargo, Composer, RubyGems | names, versions, a range, pre-releases; Go also relays its checksum database |
+| NuGet, Go, OCI, Maven, Cargo, Composer, RubyGems, pub | names, versions, a range, pre-releases; Go also relays its checksum database |
 | RPM | names, versions, a range ([RPM](../formats/rpm.md#on-a-customer-endpoint)) |
 | Alpine | names, versions, a range ([Alpine](../formats/apk-packages.md#on-a-customer-endpoint)) |
 | ClamAV definitions | nothing: one rule for `upstream/clamav` serves all |

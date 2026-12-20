@@ -211,8 +211,10 @@ export interface DocPages {
   'formats/conda': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/rubygems': 'a-gems-and-a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/pub':
+    | 'advisories'
     | 'configure-the-client'
     | 'create-a-repository'
+    | 'on-a-customer-endpoint'
     | 'publish-a-version'
     | 'refusals'
     | 'retract-discontinue-and-delete';

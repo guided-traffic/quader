@@ -6,12 +6,12 @@ See which stored versions a known advisory or a malicious-package report affects
 
 | What | Checked how | Against |
 |---|---|---|
-| npm, NuGet, PyPI, Go, Maven, Cargo, Composer and RubyGems versions | By name and version, files unopened, on storing and whenever advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, RustSec, Drupal), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
+| npm, NuGet, PyPI, Go, Maven, Cargo, Composer, RubyGems and pub versions | By name and version, files unopened, on storing and whenever advisory data changes | The advisories of osv.dev (GitHub, OpenSSF malicious-packages, RustSec, Drupal), the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
 | Debian packages | By source package and version in the suite's release, at the same times ([Debian](../formats/apt-packages.md#vulnerabilities)) | Debian's advisories through osv.dev, the CISA list |
 | Alpine packages | By origin and version in the release the directory names ([apk](../formats/apk-packages.md#vulnerabilities)) | Alpine's SecDB through osv.dev, the CISA list |
 | RPM packages of a remote of Rocky Linux or AlmaLinux | By name and version in the major release ([RPM](../formats/rpm.md#vulnerabilities-and-cleanup)) | The distribution's errata through osv.dev, the CISA list |
 | Container images | Its content, analysed by `vuln-scanner-grype` or `vuln-scanner-trivy`, again after each new database, about every six hours | Grype's or Trivy's database |
-| Ansible collections, Conda, Helm charts, Hugging Face, Ollama, pub, Terraform, OpenWrt, generic files | Not checked: no public source lists them by name and version, or a file has neither | — |
+| Ansible collections, Conda, Helm charts, Hugging Face, Ollama, Terraform, OpenWrt, generic files | Not checked: no public source lists them by name and version, or a file has neither | — |
 
 A match is a **finding**: one advisory affecting one stored version in one repository. You see the findings of the repositories you
 may read; auditors see every project's on the [Security dashboard](security-dashboard.md).

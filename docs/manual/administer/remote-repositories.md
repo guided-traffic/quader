@@ -91,7 +91,7 @@ Allow a token service's host only if it is the registry's.
 
 ## Mirror
 
-A remote has the closed section **Mirror** unless its format cannot mirror (generic, Terraform, Hugging Face, Ollama, Conda, RPM, pub).
+A remote has the closed section **Mirror** unless its format cannot mirror (generic, Terraform, Hugging Face, Ollama, Conda, RPM).
 **Pull-through**, the default, stores what clients ask for; **Mirror** also stores, in background passes, every package the delivery
 rules and these bounds admit:
 

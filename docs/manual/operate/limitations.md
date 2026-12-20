@@ -20,7 +20,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Not done | Instead |
 |---|---|
 | CI issuers other than GitLab (`422 kind_not_available`), the `CI_JOB_TOKEN` fallback, webhooks | A narrow service-account token in a masked CI variable |
-| Checking Ansible collections, Conda, Helm charts, Hugging Face, Ollama, pub, Terraform, OpenWrt and generic files for vulnerabilities; the other formats match advisories by name and version, their content is not analysed | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
+| Checking Ansible collections, Conda, Helm charts, Hugging Face, Ollama, Terraform, OpenWrt and generic files for vulnerabilities; the other formats match advisories by name and version, their content is not analysed | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
 | Telling ClamAV's false alarm on Go programs from content made to pass a scan limit: both are **Not checkable** | Release it with a reason ([Malware scanning](../security/malware-scanning.md#could-not-be-checked)) |
 | Advisories for internal names: an audit through the claiming repository, or a virtual repository that holds it, reports the names its claims cover as clean | Watch `quader_npm_audit_names_withheld_total` |
 | A search over files from the top bar, a warning before a session ends | A repository's file pages |
@@ -89,7 +89,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Keeping the cloud SDK's default chain off the node's metadata service (the log names the provider it used, once per connection) | `credentials_source: static` or `webIdentity` |
 | Revocation checks of client certificates (no CRL, OCSP); reloading stored-secret key files without a restart | — |
 | A sign-in on the ops listener | The chart's NetworkPolicy; optionally `metrics.auth: static` |
-| Debian, Ansible, Terraform, Hugging Face, Ollama, PyPI, Helm, Conda and pub on an endpoint with `exposure: rules` | An endpoint with `exposure: all` |
+| Debian, Ansible, Terraform, Hugging Face, Ollama, PyPI, Helm and Conda on an endpoint with `exposure: rules` | An endpoint with `exposure: all` |
 | Separate credentials for endpoint pools: they hold those of every `api` and `packages` pod | — |
 | An unguessable address per file, an expiry or a withdrawal per file of an unlisted repository: its path is the secret | A random segment in the path; delete or move the file, which a Bastion may serve for ten more minutes |
 | Unlisting a repository of a package format: its clients read the listings | A generic repository |

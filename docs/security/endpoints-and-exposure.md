@@ -125,7 +125,7 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   ([serve.go](../../internal/formats/serve.go), Q-EP-60). It would tell that the repository proxies an upstream, when an item was
   fetched, and a negative entry's `404` from a hidden item's (`TestR_EP_018_NoCacheStatusOnAnEndpointWithRules`).
 - **A format without a filter is not served.** A format without the exposure adapter (today Debian, Ansible Galaxy, Terraform, Hugging
-  Face, Ollama, PyPI, Helm, Conda and pub) answers every read on an endpoint with rules with the `404` of a missing resource and every
+  Face, Ollama, PyPI, Helm and Conda) answers every read on an endpoint with rules with the `404` of a missing resource and every
   write with `403 endpoint_read_only`, and its repositories take no rule (Q-EP-57). Generic and ClamAV have an adapter that decides
   paths alone; the other formats narrow versions too (the table of [H-295](#h-295--a-version-list-no-kit-fixture-names-is-filtered-only-where-its-handler-calls-the-filter)).
 
@@ -265,13 +265,14 @@ format fails the check with its filter taken out and passes it as built:
 | Cargo | the merged index file (the `Merge` fixture) | not recorded; the filter is `readable` of [filter.go](../../internal/formats/cargo/filter.go) |
 | Composer | the merged document of a package's releases (the `Merge` fixture) | not recorded; the filter is `readable` of [filter.go](../../internal/formats/composer/filter.go) |
 | RubyGems | the virtual's built `versions` and the gem's `info` file (`ExposureFixture.Virtual`) | not recorded; the filter is `readable` of [filter.go](../../internal/formats/rubygems/filter.go) |
+| pub | none: pub has no class virtual; a package's listing on the local and the remote class | not recorded; the filter is `readable` of [filter.go](../../internal/formats/pub/filter.go), which a version's document and the advisories read through the listing |
 
 NuGet's registration page, whose address names its bounds, is served on the local and the virtual class with a version between them
 hidden, and on the remote class by the `Exposure` fixture's own remote case (`ExposureFixture.Remote`, Q-ARCH-1307), since the
 `Delivery` fixture's refused version is the page's upper bound; taking the filter out of the remote page fails it.
 
 Subject: what remains is a document route a format adds later without an entry in its `Exposure`, `Delivery` or `Merge` fixture, which
-check 35 cannot find by itself, since nothing in a route says that its document lists versions. Every version list the ten narrowing
+check 35 cannot find by itself, since nothing in a route says that its document lists versions. Every version list the eleven narrowing
 formats (the rows above) serve today is in a fixture. What makes it real: such a route without the call. The checklist in
 [developer/endpoints.md](../developer/endpoints.md#extension-checklists) asks for the fixture entry, and the check fails a narrowing
 format with no virtual case and no local document at all.

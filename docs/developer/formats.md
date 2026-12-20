@@ -156,7 +156,7 @@ latest-version lookup ranks a module's (generic's `moduleLayout`, R-GENERIC-012)
 | Cargo | SemVer, one line; a 0.x stays major 0 (Q-CARGO-58) | none | the `.crate` (lead) |
 | Composer | the first three of the four numbers; a dev branch is a line `dev-<branch>` of its own | none | the archive (lead) |
 | RubyGems | the first three numbers of the release, a missing one `0` | none | the `.gem` of every platform |
-| pub | none yet ([formats/pub.md](../spec/formats/pub.md) R-PUB-021) | none | the archive (lead) |
+| pub | the three numbers, one line; a pre-release and a build count in their release's ([cleanup.go](../../internal/formats/pub/cleanup.go)) | none | the archive (lead) |
 
 The files of a version are the items linked to it (`items.version_id`); removing all of them in one `RemoveIn` keeps each format's
 documents consistent, which `TestR_<FMT>_…_TheRemovalOf…WithoutARequest…` in the format's integration area shows (npm, NuGet, Debian,

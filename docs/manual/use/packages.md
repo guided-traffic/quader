@@ -1,6 +1,6 @@
 # Packages and versions
 
-Find a package across a project's repositories, open a version with its documentation, files and vulnerabilities, and copy its install command.
+Find a package across a project's repositories, open a version's documentation, files and vulnerabilities, and copy its install command.
 
 ## The Packages list
 
@@ -20,7 +20,7 @@ hold it, counted only from the versions you may see. Generic files have no packa
 | **Security** at a row | The latest version's [grade](../security/vulnerabilities.md) and under it its [malware scan](../security/malware-scanning.md); open either for its details. Without grades the column is **Malware scan** |
 | The terminal sign at a row (**Install**, **Pull**) | The command of the latest version ([below](#the-command-of-a-version)) |
 
-Filters, sort and tab stand in the address: a link shows a colleague the same list.
+Filters, sort and tab stand in the address, so a link shows the same list.
 
 ## A package's page
 
@@ -52,7 +52,7 @@ group, account and CI mapping with the right, and why. A namespace's page names 
 
 ## A version's page
 
-`…/<name>@<version>` points a colleague at exactly this version.
+`…/<name>@<version>` points at exactly this version.
 
 ![An npm version's page: the head with its facts and links, the tabs, the README](../shots/package-version.light.png)
 
@@ -70,17 +70,17 @@ but generic files, Terraform, Hugging Face, Alpine, Conda and RPM.
 | **Signatures** | The version's signatures and whether they verify ([Signatures](../security/signatures.md)) |
 | **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and the repositories that hold it |
 
-**Used by** (npm, NuGet, Debian, Ansible, PyPI, Helm, Go, Maven, Conda, Cargo, Composer, RubyGems) lists the packages you may read that depend on the package, each by its newest version
-whose range includes the version on the page. A line is marked only where that is not so. **other version**: its range asks for another
-version, and no version of it uses this one. **range not read**: the range is no version range the client reads, such as npm's `latest`.
-Point at the mark for the range and the version it was held against.
+**Used by** (npm, NuGet, Debian, Ansible, PyPI, Helm, Go, Maven, Conda, Cargo, Composer, RubyGems, pub) lists the packages you may read that depend on the package, each by its newest version
+whose range includes the version on the page. Others carry a mark. **other version**: its range asks for another version, and no version
+of it uses this one. **range not read**: the client reads no range in it, such as npm's `latest`. Point at the mark for the range and
+the version compared.
 
 ## The command of a version
 
 1. Select **Install** (**Pull** for an image) in the head, or the terminal sign at a row.
 2. Under **Repository**, choose where to install from; Quader offers only repositories that deliver the version and preselects a virtual
    one. Under **From**, choose this installation or a Bastion that distributes the repository.
-3. Choose your client's tab (such as **npm**, **pnpm**, **Yarn Berry**; **.NET CLI**, **Visual Studio**; **Docker**, **Podman**), and
+3. Choose your client's tab (such as **npm**, **pnpm**, **Yarn Berry**; **.NET CLI**, **Visual Studio**; **Docker**, **Podman**), then
    copy the command.
 
 The command holds no token: **Set up client**, at the end of the tabs, configures your client once
@@ -106,6 +106,7 @@ then **Change reason** and **Undo yank**.
 | Ansible | A message, or Galaxy's `PATCH` | Shown on Quader's pages only |
 | Helm | Nothing: the flag alone | The index carries it; no client prints it |
 | Composer | The package to use instead, for the whole package | Composer warns at every install |
+| pub | The same, only by [API](../reference/api.md) | `dart pub get` shows it as discontinued, with its replacement |
 
 `npm deprecate` sets the same message; a Helm chart is also deprecated by `deprecated: true` in its `Chart.yaml`. npm distribution tags
 change with your client (`npm dist-tag add @team-a/ui@1.4.0 next`), with the same permission.

@@ -129,13 +129,13 @@ Built since (the formats after Ansible Galaxy; each page says which classes are 
 - 🦀 **Cargo.** `cargo publish`, the sparse index, yank, a remote of crates.io and virtual repositories. See [Cargo](cargo.md).
 - 🎼 **Composer.** Package archives by upload, `packages.json` from rows, a remote of Packagist and virtual repositories. See [Composer](composer.md).
 - 💎 **RubyGems.** `gem push`, the compact index for Bundler and gem and the classic index of `gem install`, yank, remote and virtual repositories. See [RubyGems](rubygems.md).
-- 🎯 **Dart and Flutter (pub).** `dart pub publish` and `dart pub get` on local and remote repositories, retraction and discontinuation. See [pub](pub.md).
+- 🎯 **Dart and Flutter (pub).** `dart pub publish` and `dart pub get` on local and remote repositories, retraction and discontinuation, advisories from Quader's data, a remote of pub.dev with its search and a mirror. See [pub](pub.md).
 - 🧹 **Cleanup rules, quotas, properties.** Rules that remove versions by conditions, storage quotas of repositories and projects, item properties and property sets. See [cleanup](cleanup.md), [quota](quota.md) and [properties](properties.md).
 - 🧭 **Curating a remote repository.** Delivery rules, the upstream catalogue, downloads ahead of a client and their queue, and the running downloads in the top bar. See [remote curation](remote-curation.md) and [upstream downloads](upstream-downloads.md).
 - 🔑 **Signing keys and index builds of every format.** One custody of the keys that sign an index (Debian, RPM, apk) and the shared index builds. See [repokeys](repokeys.md) and [index builds](index-builds.md).
 - 🤖 **The assistant.** A chat panel that answers from the manual and acts through the screens' own operations. See [agent](agent.md).
 
 Not built yet (see the [roadmap](../coverage/roadmap.md)): what the statuses of [ha-and-helm.md](../spec/ha-and-helm.md)
-and [remote-curation.md](../spec/remote-curation.md) name; the UI screens of builds and webhooks; the exposure adapter of Debian, Ansible Galaxy, Terraform, Hugging Face, Ollama, PyPI, Helm, Conda and pub (an endpoint with
+and [remote-curation.md](../spec/remote-curation.md) name; the UI screens of builds and webhooks; the exposure adapter of Debian, Ansible Galaxy, Terraform, Hugging Face, Ollama, PyPI, Helm and Conda (an endpoint with
 exposure rules serves none of their repositories); for OCI mirroring of referrers other than an image's signatures and attestations; for Debian uploads of source
 packages and snapshots of a suite.
