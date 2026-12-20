@@ -20,17 +20,18 @@ wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes
    seen its page.
 4. Then at low priority CONAN-7 to CONAN-11; the follow-ups DOCS-GEN (the per-format tables generated from `formats.CapabilitiesOf`), `HELP_TOPICS` for every format, a developer
    page for Hugging Face, and the other "Left:" lines of the notes below; SW-14 (pin the `apps/quader` digests in the owner's Flux
-   repository; delta is back since 2026-12-20).
+   repository; delta is back since 2026-12-20); UI-SMALL. The plans of CRAN, editor extensions and Hex are being written (planners,
+   2026-12-20); they are built after Conan and after item 9, in that order.
 5. Item 9, the open `H-…` gaps, is next week and starts on the owner's word.
 
 Rules the owner set in this session (also in rules.md and builder-brief.md where they bind builders): every feature or fix updates
 `docs/` and `docs/manual` in the same change, cross-cutting format lists included, in short sentences; the lander is the manager —
 building and auditing go to builders, briefed, landed and reported; a decision about colours or looks goes to him as a private page of
 real renders of each option, never as values in a message; a `docs:` chain releases nothing (only `fix` and `feat` do), so a
-docs-only change reaches quader-docs with the next release. Asked of him and not yet answered: Renovate's group for Syft and Grype
-outside the Monday window (as the runtime base image has); deleting the remote branches whose work is on main (`docs-dev`,
-`docs-manual`, `syft-up`, `theme-1`, `theme-contrast`, `theme-fu`, `theme-sev`, `landing-chain54`, and `theme-warm`, the
-experiment THEME-1 replaced) and the 32 unused render uploads on the forms' comparison page; the points under "Open with the owner's
+docs-only change reaches quader-docs with the next release. Decided by him on 2026-12-20 ([decisions.md](decisions.md)): the formats CRAN, editor extensions
+and Hex are planned; Renovate proposes Syft and Grype on any day (with chain 57); the landed remote branches are deleted (14, see
+the in-work note); the apk and Conda **Upload** button and the project switcher without its visibility icon are the package UI-SMALL;
+the points under "Open with the owner's
 word" below. The workstation: after a restart the integration stack needs `make integration-up` in the main checkout; another
 project's Playwright can remove 1.64.1's browsers (`cd web && npx playwright install chromium firefox webkit`); a landing worktree
 needs `make terraform` once for the `tfprovider` integration step.
@@ -237,14 +238,24 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), 2026-12-20, 21:55:** the lander's gate of chain 57; CONAN-7 (`conan-7` on `5de66ab22`; the preset's repository,
-  connection test, search, mirror, the reader of a pasted command for Conan and pub; Q-CONAN-59 to 62, H-4400, 4401, Q-ARCH-1406, ADR-820,
-  Q-PUB-58, Q-UI-2431, migration 00329 if needed); CONAN-9 (`conan-9` on `d4d1aa84d`; view data, dependencies, exposure, the revision's time
-  in the trash, the unchecked mark; Q-CONAN-63 to 66, H-4402, 4403, Q-ARCH-1407, ADR-821, Q-UI-2432, migration 00330 if needed); OLL-FACTS
-  (`oll-facts`, below; Q-OLL-71 to 76, Q-CUR-305, 306, Q-UI-2426 to 2428, H-4393, H-4394, H-4397, ADR-815, 816, migration 00326 if needed).
-  Next in the queue: CONAN-8, CONAN-10, CONAN-11, SW-14. To ask the owner when he writes, after the open question of the next registries:
-  apk and Conda declare an upload API (`ScreenPublisher`) but have no **Upload** button on the page (DOCS-GEN found it) — one line and a render
-  either way.
+- **In work (builders), 2026-12-20, 22:25:** the lander's gate of chain 57; CONAN-9 (`conan-9` on `d4d1aa84d`; view data, dependencies,
+  exposure, the revision's time in the trash, the unchecked mark; Q-CONAN-63 to 66, H-4402, 4403, Q-ARCH-1407, ADR-821, Q-UI-2432, migration
+  00330 if needed); CONAN-8 (`conan-8` on `dae75f6a8`; virtual Conan repositories); OLL-FACTS (`oll-facts`, below; Q-OLL-71 to 76, Q-CUR-305,
+  306, Q-UI-2426 to 2428, H-4393, H-4394, H-4397, ADR-815, 816, migration 00326 if needed). CONAN-7 is built (`c966adab0` on `5de66ab22`:
+  the preset's repository, connection test, search, mirror, the reader of a pasted command; Q-CONAN-59 to 62, H-4400, Q-ARCH-1406, ADR-820)
+  and lands with OLL-FACTS as chain 58. Planners (no builder slot, rules.md §10), each in its own worktree from `d489f5349`: CRAN
+  (`plan-cran`; R-CRAN, Q-CRAN, H-4410–4429, Q-ARCH-1410–1414, ADR-825–829, Q-UI-2435–2439), editor extensions (`plan-vsx`; R-VSX,
+  Q-VSX, H-4430–4449, Q-ARCH-1415–1419, ADR-830–834, Q-UI-2440–2444), Hex (`plan-hex`; R-HEX, Q-HEX, H-4450–4469, Q-ARCH-1420–1424,
+  ADR-835–839, Q-UI-2445–2449). Next in the queue: UI-SMALL (the **Upload** button for apk and Conda, which declare `ScreenPublisher`
+  but are missing from `UPLOAD_FORMATS`; the project switcher without its visibility icon, option (a); renders and a preview page to the
+  owner before landing), CONAN-10, CONAN-11, SW-14. The Renovate change is `ea10c199f` in worktree `small-items` and joins chain 57.
+  Deleted on 2026-12-20 after checking each against main (by patch, or by subject where a conflict was resolved): `docs-dev`,
+  `docs-manual`, `syft-up`, `theme-1`, `theme-contrast`, `theme-fu`, `theme-sev`, `landing-chain51`, `landing-chain54`,
+  `landing-chain55`, `landing-chain55-b`, `landing-chain56`, `landing-chain56-b`, and `theme-warm` (the experiment THEME-1 replaced).
+  Not deleted, not in his word: the builders' branches (`conan-2`, `conan-4`, `perfgate`, `pub-10`, `pub-fold`, `sync-edit`, `vuln-q`:
+  all landed by subject; `render-race`: two commits not found on main by subject), `stab/*`, `p7-*` and the older ones. The 32 unused
+  render uploads: the forms' comparison page `68135283-…` and the High mark's `265cf73b-…` (and `bcd2878f-…`) were made in another
+  session's account and are not found from this one; the owner deletes them in claude.ai, or a session of that account does.
   **OLL-FACTS, the owner's order of 2026-12-20**, with a picture of the tab Upstream of an Ollama model: "'In den Cache laden' ist für mich
   nicht klar genug als Button erkennbar. Außerdem hätte ich es lieber als kleinen Download Button ganz rechts mit dem tooltip 'In den Cache
   laden'.", "Mir fehlt eine Spalte für den ungefähren Speicherplatz der Artefakte", and the model's size and MLX or GGUF in the list. Found
@@ -384,11 +395,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   is free again; a new block starts above ADR-811, Q-ARCH-1397, H-4381, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
   Q-UI-2421, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-46, Q-NPM-133, Q-HF-183, Q-CARGO-70, Q-PYPI-70,
   Q-DEB-171, Q-SIG-523, Q-MAL-166, Q-CI-148, Q-VULN-395, migration 00322 and the shared numbers named here.
-- **Open with the owner's word:** the project switcher's button has about 130 px for the project's name beside its letter, its
+- **Decided on 2026-12-20, option (a), package UI-SMALL:** the project switcher's button has about 130 px for the project's name beside its letter, its
   visibility icon and its chevron, so "Platform engineering" reads "Platform engine…" (LABEL-SCOPE gave every cut name its whole text
   on hover). Asked on 2026-12-19: (a) the visibility icon leaves the button, about 22 px, names of about 20 characters fit
   (recommended: visibility is a detail of the project, not its name); (b) a wider sidebar, 15 to 16.5 rem; (c) the name on two lines;
-  (d) as it is. the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
+  (d) as it is. Open with the owner's word: the Go 1.27.5 compiler crash CONDA-10's builder met is reported upstream only on his word.
   RENOVATE's recommendation (chain 30): Renovate merges its own pull requests only inside its schedule, Monday, so a group
   that gets new versions every week can be pushed again before its checks are green and never merge; a ruleset on `main` that requires
   the check `Test and Release`, with the administrators and the automation App on its bypass list so direct pushes and releases go on,

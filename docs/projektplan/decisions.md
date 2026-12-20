@@ -5,6 +5,19 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-20 · The next formats: CRAN, editor extensions, Hex; and four small items
+
+Asked which registries to plan next, the development agent recommended CRAN first (R packages, an index in the Debian control format
+Quader reads already), then editor extensions (remote only, with Open VSX as the upstream: the Visual Studio Marketplace's terms allow its
+offerings only in Microsoft's products, and whether an unmodified VS Code can be pointed at Quader is to be settled first), then Hex, Nix
+later, Swift and agent skills waiting, CocoaPods and Bower not at all. The owner: "CRAN, Editor-Erweiterungen und Hex so einplanen".
+They are built after Conan and after the open `H-…` gaps (item 9), in that order; each gets its own planner now.
+
+Then, of the four points that waited for his word: "Auch Punkt 2,3 und 4 einplanen". That is: (2) apk and Conda get the **Upload**
+button on the page their upload API already offers; (3) the project switcher drops its visibility icon so a name of about 20 characters
+fits (option (a) of 2026-12-19); (4) Renovate proposes Syft and Grype on any day, as it does the release image's base; the remote branches
+whose work is on main are deleted; the 32 unused render uploads of the forms' comparison page are deleted.
+
 ## 2026-12-20 · A Nix registry deduplicates at least as well as Attic
 
 The owner, after the answer why a Nix cache takes so much space (every package brings its run-time closure, a small change low in the
