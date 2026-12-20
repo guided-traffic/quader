@@ -193,7 +193,12 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   releases nothing under the conventionalcommits preset) and chain 52 (VULN-PYPI: a remote of pypi.org is matched against public
   advisories by default, `pypi` in `vulnerabilities.matching.public_upstreams`; its release published chain 51's manual; v0.370.1) and chain 53 (SYFT-UP: the image scanning's analyser on Grype v0.124.0 and
   Syft v1.58.0, whose Debian archive reader `anchore/ar` replaces `blakesmith/ar` and its advisory without a fix, GHSA-8r27-mm5g-38ww;
-  H-3314 closed, `govulncheck-accepted.yaml` of `quader-grype` empty; v0.370.2). The RPM, apk, conda and
+  H-3314 closed, `govulncheck-accepted.yaml` of `quader-grype` empty; v0.370.2) and chain 54 (THEME-1, THEME-CONTRAST, THEME-FU,
+  THEME-SEV, THEME-SEV2, the owner's order of 2026-12-20: the themes Cold and Warm differ in colour only, every form is Warm's in both;
+  a reader picks Cold, Warm or the default in the preferences, kept with the account; the installation's default from the Helm values,
+  Terraform or General settings by R-API-037, unset Warm; `data-theme` cold/warm, `data-scheme` light/dark, Q-UI-2421; the Bastion
+  follows it, H-4381 closed; the owner chose every form and kept Warm's light High mark `#9c1e18`, dark `#fe7769`; R-UI-293,
+  R-UI-294, migration 00320; v0.371.0). The RPM, apk, conda and
   Cargo plans are built whole; with chain 35 NuGet v2's plan too, with chain 36 sbt's and Composer's, with chain 37 RubyGems', and item
   10 with it.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
@@ -201,24 +206,23 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
 - **Paused on 2026-12-20 at about 03:30** (the owner: "Lass die Agent die aktuellen Aufgaben noch fertig entwickeln und dann lass
-  uns erstmal eine Pause machen"): no package starts until he writes. On resuming: chain 54 (below), then the next packages.
-- **In work (builders):** none.
-  **Built, on pushed branches, to land as chain 54:** ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index for
+  uns erstmal eine Pause machen"): no package starts until he writes. On resuming: chain 55 (below), then the next packages. The owner lifted the pause for the
+  themes on 2026-12-20 at about 12:45 ("Bitte integriere jetzt das warm-theme in unser Produkt"): chain 54.
+- **In work (builders):** RENDER-RACE (worktree `render-race`): the renders' walks change what another screen renders while it
+  runs (the assistant fill's issuer `live-fill-gitlab` in the CI issuers docs shot, gate 62), and two Critical findings tie in the
+  list's order so the `.aria` of the docs shots `security-dashboard` and `vulnerabilities-report` flips between seeds.
+  **Built, on pushed branches, to land as chain 55:** ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index (renumbered 00321 at landing: 00320 is THEME-1's) for
   the advisory lookup by identifier, Q-VULN-394, H-4378); PERFGATE (`perfgate`, `41d9429e2` on it: `test/perfgate`, one switch and one
   nearest-rank percentile for every test, Q-ARCH-1397); PUB-FOLD (`pub-fold`, `bff2f6749`: PUB-7 and PUB-8 folded, ADR-811; its base
   lacks main's `754f6d378`, pick by subject); CONAN-1 and CONAN-2 (`conan-2`, `650014ea9`, `08e07f46b`); VULN-Q (`vuln-q`, `4933251d7` and `b46546ec5` on ADV-SEARCH-2:
-  the free-text search reads the records and findings it matches through two `pg_trgm` indexes, migration 00321, Q-VULN-395, H-4379).
-  Chain 54's pages of `docs/developer/` (`vulnerabilities.md`, `build-and-test.md`, `database.md`, `formats.md`) were also changed by
+  the free-text search reads the records and findings it matches through two `pg_trgm` indexes, migration 00321 (renumbered 00322 at landing), Q-VULN-395, H-4379).
+  Chain 55's pages of `docs/developer/` (`vulnerabilities.md`, `build-and-test.md`, `database.md`, `formats.md`) were also changed by
   chain 51: merge both sides.
   **Next, at low priority:** PUB-9, then PUB-10 (it extends chain 51's manual page for pub, keeps the render id `new-pub-remote` that
   PUB-7 and DOCS-MANUAL both added, takes the shot `new-pub` again) and PUB-11; CONAN-3.
-  **On a branch for the owner, not for `main`:** THEME-WARM (branch `theme-warm`, `c659b2323`: a second theme, Warm, under
-  Preferences > Theme beside Quader's own, both schemes, kept in the browser only). The owner asked for it on 2026-12-19 to compare
-  with the current look ("Es ist nicht gesetzt, dass wir umstellen, ich will die beiden Varianten aber gerne mal vergleichen. Also
-  aktuell gegen dieses."); it is presented on 2026-12-20 with a private page of the renders of both palettes. It lands only on his word;
-  open if it does: the severity scale's high step beside the accent, the start page drawn in Quader's palette, the choice not kept
-  with the account, the Bastion and the documentation site in Quader's palette.
-- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 to 53, more land with chain 54); item 9 next
+  THEME-WARM (branch `theme-warm`, the owner's experiment of 2026-12-19) landed as THEME-1 with chain 54; its branch stays for the
+  owner's word on deleting it.
+- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 to 54, more land with chain 55); item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   after every other task, at low priority, the formats Hugging Face datasets, Dart/Flutter pub and Conan, in this order (the owner,
   2026-12-19: "Ich folge deiner Empfehlung für die nächsten Pakete. Diese haben aber niedrige Priorität und kommen erst nach allen
@@ -272,8 +276,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   migration 00319; SIG-FOLLOW (built) Q-SIG-522, Q-ARCH-1391; COPY-NAME (built) none; SIG-HELD (built) Q-SIG-523; COMMIT-TAG-WORDS (built)
   Q-UI-2418; ATTEMPTS (built) Q-ARCH-1392, ADR-810; TODAY-WORDS (built) Q-UI-2419, Q-HF-183; KIND-DECL (built) none; PUB-6 (built)
   Q-PUB-41–43, H-4327, ADR-793; CI-TAIL (built) Q-ARCH-1394, Q-CI-148; NEXT-RUN (built) none; PUB-4-FIX (built) Q-PUB-50,
-  Q-ARCH-1395; KIT-BOUNDS (built) Q-ARCH-1396; PUB-5 (built) none of its own; ADV-SEARCH (built) Q-VULN-393; ADV-SEARCH-2 (built) Q-VULN-394, H-4378, migration 00320;
-  PERFGATE (built) Q-ARCH-1397; VULN-Q (built) Q-VULN-395, H-4379, migration 00321; PUB-FOLD (built) ADR-811;
+  Q-ARCH-1395; KIT-BOUNDS (built) Q-ARCH-1396; PUB-5 (built) none of its own; ADV-SEARCH (built) Q-VULN-393; ADV-SEARCH-2 (built) Q-VULN-394, H-4378, migration 00321;
+  PERFGATE (built) Q-ARCH-1397; VULN-Q (built) Q-VULN-395, H-4379, migration 00322; THEME-1 R-UI-293, R-UI-294, Q-UI-2420, Q-UI-2421, H-4380, H-4381
+  (closed by THEME-FU), migration 00320; PUB-FOLD (built) ADR-811;
   CONAN-2 (built) Q-CONAN-39–41, H-4354, H-4355, Q-ARCH-1386; DOCS-MANUAL and DOCS-DEV (built) none; VULN-PYPI (built) none;
   PUB-7 Q-PUB-44–46, H-4330–4332, Q-REPO-685, Q-ARCH-1384.
   **The low-priority formats' identifiers:** Hugging Face datasets' plan used R-HF-040–051, Q-HF-137–150, H-4300–4305, and the rest of
@@ -285,9 +290,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   plan used R-CONAN-001–030, Q-CONAN-1–38, H-4340–4353, and
   the rest of its block stays with its packages (R-CONAN-031–040, Q-CONAN-39–50, H-4354–4359, ADR-794, ADR-795, Q-ARCH-1386,
   Q-ARCH-1387, Q-REPO-687, Q-REPO-688). Every other number of the planners' and the builders' blocks
-  is free again; a new block starts above ADR-811, Q-ARCH-1397, H-4379, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
-  Q-UI-2419, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-46, Q-NPM-133, Q-HF-183, Q-CARGO-70, Q-PYPI-70,
-  Q-DEB-171, Q-SIG-523, Q-MAL-166, Q-CI-148, Q-VULN-395, migration 00321 and the shared numbers named here.
+  is free again; a new block starts above ADR-811, Q-ARCH-1397, H-4381, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
+  Q-UI-2421, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-46, Q-NPM-133, Q-HF-183, Q-CARGO-70, Q-PYPI-70,
+  Q-DEB-171, Q-SIG-523, Q-MAL-166, Q-CI-148, Q-VULN-395, migration 00322 and the shared numbers named here.
 - **Open with the owner's word:** the project switcher's button has about 130 px for the project's name beside its letter, its
   visibility icon and its chevron, so "Platform engineering" reads "Platform engine…" (LABEL-SCOPE gave every cut name its whole text
   on hover). Asked on 2026-12-19: (a) the visibility icon leaves the button, about 22 px, names of about 20 characters fit
@@ -1474,22 +1479,29 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     would not analyse stored images again (record `grype+syft`, ANALYSER-VER; the Renovate group moves both together until then);
     Grype v0.124.0 against the published database 6.1.11 was first seen on the owner's installation, not in a test; example data
     still names Grype 0.122.1 (realistic, left). Open with the owner: Renovate's group for Syft and Grype outside the Monday window.
-  - PUB-FOLD (built, chain 54): the copy carried the search attributes already, not the dependencies (fixed); the fill built a row from a
+  - THEME-1 to THEME-SEV2 (landed with chain 54): Cold's forms are Warm's now (pills with an outline, the footer strip, chips, radii
+    6/8/12, search 10 px, side bar titles upper case, the chosen segment's outline in both schemes); round-by-meaning shapes stay round.
+    The owner rejected every new light High mark on a page of renders and kept `#9c1e18` (a link-like look accepted; `palette.spec.ts`
+    holds that pair at 6, every other at 9). Left: H-4380 (a theme a pipeline sets carries no marker, as other settings Terraform
+    writes); the contrast tables are computed, not measured; Cold not rendered in Firefox or WebKit; the public quader-docs shows Warm
+    from this release on. Comparison pages (private): the forms `68135283-36b6-4d19-a1f8-15cd33e1bcf1`, the High mark
+    `265cf73b-6ba8-4bb3-b91a-c5dc11937def` (32 unused render uploads on the first, kept until the owner says).
+  - PUB-FOLD (built, chain 55): the copy carried the search attributes already, not the dependencies (fixed); the fill built a row from a
     nil pubspec for an archive Quader does not read (fixed). Left: the upstream lookup says "Yanked" for pub's retraction (PUB-10, a word
     per format); pub reads no pasted `dart pub add`, `flutter pub add` or pub.dev address (PUB-10); a NUL in Composer's dependency names
     (one unit case when Composer is next touched); each integration test starts its own stack (PUB-11).
-  - PERFGATE (built, chain 54): the old percentile copies were not nearest rank; some p99s are one rank stricter now. `e13_failover_test.go`
+  - PERFGATE (built, chain 55): the old percentile copies were not nearest rank; some p99s are one rank stricter now. `e13_failover_test.go`
     asserts the driver's P-13 and P-14 p99 on every push without the switch: watch the next nightly `e13`; if it flakes, that assertion
     goes behind the switch. Hand-written medians and the measurement tools' own percentiles are left (no p99, no test).
-  - ADV-SEARCH-2 (built, chain 54): the lookup by identifier uses migration 00320's index on every supported PostgreSQL; the hash
+  - ADV-SEARCH-2 (built, chain 55): the lookup by identifier uses migration 00320's index on every supported PostgreSQL; the hash
     join is left.
-  - VULN-Q (built, chain 54): a rare text reads 33 to 60 rows in under 1 ms where it read 100,000 findings in 142 to 247 ms; the advisory
+  - VULN-Q (built, chain 55): a rare text reads 33 to 60 rows in under 1 ms where it read 100,000 findings in 142 to 247 ms; the advisory
     import V-1 went from 0.50 to about 0.9 minutes (target 15); pg_trgm under the C classification makes no trigram of the Kelvin sign
     and the long s, so `vuln_trgm_fold` folds them. Left: a text without a trigram (`zz`) tests each finding, 400 ms where it took about
     150 (H-4378, accepted); the findings index costs 55 to 95 µs a written finding (try `fastupdate` on if an evaluation writes
     thousands); a text whose trigrams every record holds reads every such record (H-4379, measure at the run's size first). V-4 on the
     final build not measured.
-  - CONAN-1 and CONAN-2 (built, chain 54): a manifest is bounded at 16 MiB and 100,000 lines (boost's is 1.3 MB); Conan leaves links to
+  - CONAN-1 and CONAN-2 (built, chain 55): a manifest is bounded at 16 MiB and 100,000 lines (boost's is 1.3 MB); Conan leaves links to
     folders and empty folders out of its manifest (Q-CONAN-40). CONAN-3: an integration case with a hard-linked file (H-4354, the refusal
     stays unless a real package trips it), boost's real xz archive read once before the 30 s bound moves (H-4355), and the path
     `name/version/user/_`; CONAN-6 reads search results with `refs.ParseResult`; CONAN-9's `ViewAdapter.Compare` uses
@@ -1639,7 +1651,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     their paths, and failed at its setup (the lander's slip, run again with the paths: green); gate 52 failed in pub's check 6 under the race
     detector (PUB-4 left the chain); gate 53's renders could not start: the UI instance's database held migration 00319 from gate 52, which
     the chain without PUB-4 does not know (instance purged, renders run again); gate 54's `test` stopped on the Hugging Face manual page,
-    1503 words against R-UI-276's 1500, after TODAY-WORDS named today's commit in its table (shortened by the lander); gate 55's `test` stopped on the checksum of migration 00319, whose comment the lander had mended (its line written again: 00319 had not reached main); gate 56's `ui-layout-test` failed on every Firefox case: another project's newer Playwright had removed 1.64.1's Firefox and WebKit from the shared browser cache (installed again with `npx playwright install chromium firefox webkit`, the prerequisite `ui-layout-test` names), and its English renders on `new-pub-remote`: a pub remote's defaults answer 422 before PUB-7's preset (the manual's shot shows the local's form; checked with chain 53); gate 57 green; gate 58's integration step found no stack serving after the machine's restart (started again with `make integration-up`); gate 59 green; gate 60 green (no integration area: no integration test runs the analyser's binary; `make test-analysers` ran in the builder's container). chain 39's release stopped on the job `image`: the path explainer's screen imported
+    1503 words against R-UI-276's 1500, after TODAY-WORDS named today's commit in its table (shortened by the lander); gate 55's `test` stopped on the checksum of migration 00319, whose comment the lander had mended (its line written again: 00319 had not reached main); gate 56's `ui-layout-test` failed on every Firefox case: another project's newer Playwright had removed 1.64.1's Firefox and WebKit from the shared browser cache (installed again with `npx playwright install chromium firefox webkit`, the prerequisite `ui-layout-test` names), and its English renders on `new-pub-remote`: a pub remote's defaults answer 422 before PUB-7's preset (the manual's shot shows the local's form; checked with chain 53); gate 57 green; gate 58's integration step found no stack serving after the machine's restart (started again with `make integration-up`); gate 59 green; gate 60 green (no integration area: no integration test runs the analyser's binary; `make test-analysers` ran in the builder's container); gate 61's integration step lacked the pinned Terraform CLI in landing2 (`make terraform`; tfprovider then green) and its English renders found two Warm contrast pairs below 4.5:1 in the manual (THEME-CONTRAST); gate 62 green but for one render, the CI issuers docs shot that caught the assistant fill's issuer of another worker (RENDER-RACE); after THEME-SEV2 the security screens, the CI issuers and the docs-shot comparison were rendered again, green. chain 39's release stopped on the job `image`: the path explainer's screen imported
     `internal/api/v1/explain_examples.json`, which the Containerfile's web stage did not copy, and every other web build ran in the
     whole checkout (copied by name, a unit test of R-ARCH-003 now reads the UI's imports that leave `web/`); gate 43's English renders stopped on the manual's assistant panel shot, stale after the lander's wording
     of the internal level (renewed); gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
