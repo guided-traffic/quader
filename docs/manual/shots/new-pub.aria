@@ -1,0 +1,51 @@
+- main:
+  - heading "New Dart and Flutter (pub) repository" [level=1]
+  - paragraph: In the project web-frontend.
+  - link "Change format":
+    - /url: /ui/projects/web-frontend/repositories/new?kind=one
+  - group "Class":
+    - text: Class
+    - radio "Local Holds content that is deployed to Quader."
+    - text: Local Holds content that is deployed to Quader.
+    - radio "Remote Caches content from an upstream registry." [checked]
+    - text: Remote Caches content from an upstream registry.
+    - radio "Virtual Presents several repositories under one address. Dart and Flutter (pub) does not implement the class Virtual." [disabled]
+    - text: Virtual Presents several repositories under one address. Dart and Flutter (pub) does not implement the class Virtual.
+  - text: Key
+  - textbox "Key"
+  - paragraph: Part of the repository's address. It cannot be changed later.
+  - status
+  - text: Description (optional)
+  - textbox "Description (optional)"
+  - paragraph: Shown to everyone who can read the repository.
+  - region "Upstream":
+    - heading "Upstream" [level=2]
+    - paragraph: The registry this repository fetches from.
+    - text: Upstream URL
+    - textbox "Upstream URL"
+    - paragraph: "This format has no well-known upstream: enter the address of the registry."
+    - text: Authentication
+    - combobox "Authentication":
+      - option "None" [selected]
+      - option "Username and password"
+      - option "Bearer token"
+    - button "Test connection"
+    - button "Upstream details"
+  - heading "Advanced settings" [level=2]:
+    - button "Advanced settings"
+  - paragraph: Notes, access details, the mirror and the settings of the format. The defaults suit most repositories.
+  - heading "Show as API request" [level=2]:
+    - button "Show as API request"
+  - button "Create repository"
+  - link "Cancel":
+    - /url: /ui/projects/web-frontend/repositories
+  - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':
+    - /url: https://guided-traffic.com
+  - navigation "Legal information":
+    - list:
+      - listitem:
+        - link "Imprint":
+          - /url: /ui/legal/imprint
+      - listitem:
+        - link "Privacy notice":
+          - /url: /ui/legal/privacy
