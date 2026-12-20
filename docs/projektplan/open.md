@@ -20,8 +20,7 @@ wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes
 3. **Chain 55**, the branches built on 2026-12-20 night (below, "Built, on pushed branches"): ADV-SEARCH-2, PERFGATE, PUB-FOLD,
    CONAN-1 and CONAN-2, VULN-Q. Their migrations 00320 and 00321 become 00321 and 00322 at landing (00320 is THEME-1's, on main);
    both are done on `landing-chain55`, with the check of the remotes' creation defaults and both render ids of pub's form kept.
-4. Then at low priority PUB-9, PUB-10, PUB-11, CONAN-3; the follow-ups ANALYSER-VER (record `grype+syft` as the analyser's
-   version), DOCS-GEN (the per-format tables generated from `formats.CapabilitiesOf`), `HELP_TOPICS` for every format, a developer
+4. Then at low priority PUB-10, PUB-11, CONAN-3 and the packages after it; the follow-ups DOCS-GEN (the per-format tables generated from `formats.CapabilitiesOf`), `HELP_TOPICS` for every format, a developer
    page for Hugging Face, and the other "Left:" lines of the notes below; SW-14 (pin the `apps/quader` digests in the owner's Flux
    repository; delta is back since 2026-12-20).
 5. Item 9, the open `H-…` gaps, is next week and starts on the owner's word.
@@ -240,14 +239,20 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), since 2026-12-20, 17:10:** RENDER-RACE (branch `render-race`, its own chain before chain 55); on the stacked chain 55
-  (branch `landing-chain55`, `913e3c25d`): PUB-9 (`pub-9`, the class virtual; reserved Q-PUB-51 to Q-PUB-54, H-4382, H-4383, ADR-812,
-  Q-ARCH-1400), CONAN-3 (`conan-3`, the class local's write path; reserved Q-CONAN-42 to Q-CONAN-45, H-4384 to H-4386, ADR-813,
-  Q-ARCH-1401, migration 00323) and ANALYSER-VER (`analyser-ver`, the recorded version names Grype and Syft; reserved Q-VULN-396, H-4387).
-  RENDER-RACE holds Q-ARCH-1398 and Q-UI-2422 in reserve. Next in the queue: SYNC-EDIT (below, the next free slot), PUB-10 (after PUB-9), CONAN-4 (after CONAN-3), DOCS-GEN, PUB-11,
-  SW-14. Built and stacked on chain 55: DOCS-55 (`docs-55`, the cross-format pages against what PUB-7 and PUB-8 built; every one of the 20
-  formats with the class remote accepts its creation form's defaults, checked through `repository.validate`, not over HTTP). Left:
-  `docs/developer/mirror.md` names only npm and NuGet as formats that list names for a mirror (with DOCS-GEN).
+- **In work (builders), 2026-12-20, 18:20:** RENDER-RACE (branch `render-race`, its own chain before chain 55; holds Q-ARCH-1398 and
+  Q-UI-2422); CONAN-3 (`conan-3`, the class local's write path; Q-CONAN-42 to Q-CONAN-45, H-4384 to H-4386, ADR-813, Q-ARCH-1401,
+  migration 00323); SYNC-EDIT (`sync-edit`, below); PUB-10 (`pub-10`, pub's screens and setup; Q-PUB-54 to Q-PUB-57, Q-UI-2424, Q-UI-2425,
+  H-4383, H-4389). Next in the queue: CONAN-4 (after CONAN-3), DOCS-GEN, PUB-11 (after PUB-10), SW-14.
+  **Built and stacked on chain 55 besides the branches below:**
+  - DOCS-55 (the cross-format pages against what PUB-7 and PUB-8 built; every one of the 20 formats with the class remote accepts its
+    creation form's defaults, checked through `repository.validate`, not over HTTP). Left: `docs/developer/mirror.md` names only npm and
+    NuGet as formats that list names for a mirror (with DOCS-GEN).
+  - PUB-9 (the class virtual of pub, Q-PUB-51 to Q-PUB-53, H-4382). A retraction or a discontinuation is not redirected to the deployment
+    target, as for every format's virtual: the version shown may belong to another member. Not run with a `dart` client yet (PUB-11: one
+    `get` and one `publish` through a virtual, and the sentence of `405 no_deploy_target`).
+  - ANALYSER-VER (a stored analysis names Grype and Syft in one value, `0.124.0+syft.1.58.0`; a new Grype alone still outdates it, since 19
+    of 21 Grype releases of March to December 2026 raised Syft as well, Q-VULN-396, H-4387). After its release every stored image is
+    analysed again once. Not run: `e2e (vuln)` with its new expected version.
   **SYNC-EDIT, decided by the owner on 2026-12-20:** a download kept in sync can be edited. He asked: "Warum kann ich bei einer aktuell
   gehaltenen Version die Regel im Nachhinein nicht noch einmal anpassen (edit) ? Es löschen und neu angelegen zu müssen finde ich nicht
   gut.", and of the options shown he took the one recommended: "Ja, bitte den Bearbeiten-Dialog mit Vorschau so bauen". It replaces
@@ -258,7 +263,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   einschließen**: "Soll default aus sein": a new download and a new sync leave pre-releases out unless the box is ticked; the mirror's
   own setting of that kind, which he did not name, stays on. Reserved: Q-CUR-303, Q-CUR-304, Q-UI-2423, H-4388, migration 00324 if one is
   needed.
-  **Stacked as chain 55 on `landing-chain55`** (17 commits, migrations renumbered to 00321 and 00322; build, unit tests of the touched
+  **Stacked as chain 55 on `landing-chain55`** (21 commits with the three above, migrations renumbered to 00321 and 00322; build, unit tests of the touched
   packages and `generate-check` green on it, the lander's gate not run yet), from: ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index (renumbered 00321 at landing: 00320 is THEME-1's) for
   the advisory lookup by identifier, Q-VULN-394, H-4378); PERFGATE (`perfgate`, `41d9429e2` on it: `test/perfgate`, one switch and one
   nearest-rank percentile for every test, Q-ARCH-1397); PUB-FOLD (`pub-fold`, `bff2f6749`: PUB-7 and PUB-8 folded, ADR-811; its base
