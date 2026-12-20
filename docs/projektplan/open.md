@@ -238,29 +238,34 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), 2026-12-20, 22:25:** the lander's gate of chain 57; CONAN-9 (`conan-9` on `d4d1aa84d`; view data, dependencies,
-  exposure, the revision's time in the trash, the unchecked mark; Q-CONAN-63 to 66, H-4402, 4403, Q-ARCH-1407, ADR-821, Q-UI-2432, migration
-  00330 if needed); CONAN-8 (`conan-8` on `dae75f6a8`; virtual Conan repositories); OLL-FACTS (`oll-facts`, below; Q-OLL-71 to 76, Q-CUR-305,
-  306, Q-UI-2426 to 2428, H-4393, H-4394, H-4397, ADR-815, 816, migration 00326 if needed). CONAN-7 is built (`c966adab0` on `5de66ab22`:
-  the preset's repository, connection test, search, mirror, the reader of a pasted command; Q-CONAN-59 to 62, H-4400, Q-ARCH-1406, ADR-820)
-  and lands with OLL-FACTS as chain 58. Planners (no builder slot, rules.md §10), each in its own worktree from `d489f5349`: CRAN
-  (`plan-cran`; R-CRAN, Q-CRAN, H-4410–4429, Q-ARCH-1410–1414, ADR-825–829, Q-UI-2435–2439), editor extensions (`plan-vsx`; R-VSX,
-  Q-VSX, H-4430–4449, Q-ARCH-1415–1419, ADR-830–834, Q-UI-2440–2444), Hex (`plan-hex`; R-HEX, Q-HEX, H-4450–4469, Q-ARCH-1420–1424,
-  ADR-835–839, Q-UI-2445–2449). Next in the queue: UI-SMALL (the **Upload** button for apk and Conda, which declare `ScreenPublisher`
-  but are missing from `UPLOAD_FORMATS`; and, apart from it, renders of the project switcher with and without its visibility icon, option (a), on a
-  private page for the owner; the owner, 2026-12-20: "Das Symbol in der Seitenleiste bleibt, solange ich das nicht visuell bestätigen
-  kann." The icon stays on main until he confirms on the renders; the switcher's change lands only then, the button for apk and Conda
-  does not wait for it), CONAN-10, CONAN-11, SW-14. The Renovate change is `ea10c199f` in worktree `small-items` and joins chain 57.
-  Deleted on 2026-12-20 after checking each against main (by patch, or by subject where a conflict was resolved): `docs-dev`,
-  `docs-manual`, `syft-up`, `theme-1`, `theme-contrast`, `theme-fu`, `theme-sev`, `landing-chain51`, `landing-chain54`,
-  `landing-chain55`, `landing-chain55-b`, `landing-chain56`, `landing-chain56-b`, and `theme-warm` (the experiment THEME-1 replaced).
-  On his word of the same evening ("Lösch auch die Builder-Branches, die auf main sind") 27 more, every commit of each on main: `conan-2`,
-  `conan-4`, `perfgate`, `pub-10`, `pub-fold`, `sync-edit`, `vuln-q`, `p7-e55`, `p7-e55b`, `p7-j1`, `p7-pitr`, `t24-r2-delivery-rules`,
-  `w17-version-sort-key` and 14 `stab/*`. Kept, commits not on main: `render-race` (2: an earlier form of its fix and an unfinished
-  `wip`), `p7-e510` (3), `p7-e59` (8), `p7-f119` (1), `stab/oom` (3), `stab/pooler-drain` (1), `stab/pooler-drain-red` (1 of 3), `t16-oci`
-  (2 of 3); `coverage`, `gh-pages`, `plan-close` and Renovate's branch are in use. The 32 unused
-  render uploads: the forms' comparison page `68135283-…` and the High mark's `265cf73b-…` (and `bcd2878f-…`) were made in another
-  session's account and are not found from this one; the owner deletes them in claude.ai, or a session of that account does.
+- **In work (builders), 2026-12-20, 23:10:** chain 57 (`9788cc25b`, pushed 22:48: PUB-11, CONAN-5, CONAN-6, DOCS-GEN, the upload
+  fix, the Renovate group of Syft and Grype on any day, the manual's name-pattern table split for 390 px) in CI. Builders: UI-SMALL
+  (`ui-small`: part A the **Upload** button for apk and Conda; part B renders only of the project switcher with and without its
+  visibility icon, nothing committed of it; part C the owner's "Es fehlt Platz zwischen 'Externer Benutzer' und 'Mit dem
+  Identitätsanbieter verknüpfen'. Bitte nochmal überprüfen": the gap after a checkbox in every form, fixed where the rhythm is defined;
+  Q-UI-2450–2454, H-4470–4474, Q-ARCH-1425, ADR-840, 841); README-1 (`readme`, started at once on the owner's word as a fifth builder:
+  a short feature list that links the catalogue and the manual, the formats in work and planned next marked, a banner for the Bastion
+  section on renders); CONAN-9 (`conan-9`, view data, dependencies, exposure); OLL-FACTS (`oll-facts`). Built, waiting for chain 58:
+  CONAN-7 (`c966adab0`), CONAN-8 (`e755ae4ff` on `dae75f6a8`: virtual Conan repositories, Q-CONAN-67, 68; Conan 2.35.0 run through a
+  virtual over a local and a remote; left: a deploy-only user's first upload of a name a remote member serves needs CONAN-7's
+  `ShadowProber`, one subtest after both land; the files tab names files by hash paths, R-UI-283, for CONAN-10; test-cost §89 collides
+  with CONAN-7's). CONAN-8's slot is not refilled: README-1 ran as the fifth. Planners: CRAN (`plan-cran`) still writing; editor
+  extensions and Hex landed in the plan (below). Research: whether the Marketplace and NuGet.org terms of December 2026 restrict the
+  nuget.org remote, its mirror or the Bastion (the editor extensions planner found that the terms now cover NuGet.org).
+  Next in the queue: CONAN-10, CONAN-11, SW-14.
+- **Editor extensions planned** ([vsx-plan.md](plans/vsx-plan.md), [vsx.md](../spec/formats/vsx.md); R-VSX-001–026, Q-VSX-1–24,
+  H-4430–4445; VSX-1 to VSX-10, 25 builder-days, longest chain about 15 days): a remote of Open VSX only; an unmodified VS Code cannot be
+  pointed at Quader by its user (its CLI ignores the gallery setting, run; its desktop app takes another gallery only for a signed-in
+  business or work account, not run, H-4430); Cursor, renamed Grok Build on 2026-11-30, documents no setting for another gallery; the
+  Marketplace's terms forbid a feed of its extensions for other editors, so no Marketplace preset. VSCodium, Kiro and Theia send no
+  credential (the repository must be public); code-server sends a token. Open VSX signs each `.vsix` (Ed25519), checked at the first
+  fetch; OSV's `VSCode` ecosystem holds 21 malicious-package records. Questions for the owner, one at a time: local and virtual after
+  VSX-10 (recommended, about 6.5 days); a minimum release age of 7 days for this format (recommended, a remote setting in the details);
+  an eligible account for one run of VS Code (recommended: VS Code not offered until such a run).
+- **Hex planned** ([hex-plan.md](plans/hex-plan.md), [hex.md](../spec/formats/hex.md); R-HEX-001–027, Q-HEX-1–39, H-4450–4465;
+  HEX-1 to HEX-13, 29.5 builder-days, longest chain about 15.5 days; HEX-1 gives a remote its own signing key, ADR-835, contract raised):
+  Mix 1.20.5 with Hex 2.8.0 and rebar3 3.28.1 run against a logging stand-in; rebar3 refuses a tarball without an `ETag`. Question for
+  the owner: hex.pm's organisation repositories (PKG-HEX-006) deferred until a user asks or a key is available (recommended).
   **OLL-FACTS, the owner's order of 2026-12-20**, with a picture of the tab Upstream of an Ollama model: "'In den Cache laden' ist für mich
   nicht klar genug als Button erkennbar. Außerdem hätte ich es lieber als kleinen Download Button ganz rechts mit dem tooltip 'In den Cache
   laden'.", "Mir fehlt eine Spalte für den ungefähren Speicherplatz der Artefakte", and the model's size and MLX or GGUF in the list. Found
