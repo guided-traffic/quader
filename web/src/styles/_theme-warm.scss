@@ -48,11 +48,10 @@
   // A warning a yellower amber: Cold's (#995715, #d99530) is 13 to 16 apart from this accent and its links (CIEDE2000), and a
   // warning's word read as one more link beside them; this one is 25 apart, and still no green.
   --quader-status-warn: light-dark(#7d6200, #d4b636);
-  // High's mark a red of its own: Cold's (#9c1e18, #f6815b) is 3.0 from this dark accent and 6.4 from this light link (CIEDE2000),
-  // and a High finding's icon read as a link. This one keeps the fill's hue and is at least 9.8 from the accent, the link and the
-  // error's reds. The light one is brighter than its fill, not deeper: a vivid deep red is as dark as Medium's mark and 1.7 from it
-  // under deuteranopia.
-  --quader-sev-high-mark: light-dark(#ea3940, #fe7769);
+  // High's dark mark a red of its own: Cold's (#f6815b) is 3.0 from this dark accent (CIEDE2000), and a High finding's icon read as a
+  // link; this one keeps the fill's hue and is at least 9.8 from the accent, the link and the error's reds. The light mark stays
+  // Cold's #9c1e18, 6.4 from this light link: the owner accepts that it looks like a link (2026-12-20).
+  --quader-sev-high-mark: light-dark(#9c1e18, #fe7769);
 
   // The frame: the selected entry the accent at 10 % with its text in the deeper step; a block's title in the heading colour (the
   // reference's GENERAL).

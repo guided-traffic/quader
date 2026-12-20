@@ -8967,7 +8967,7 @@ as cogpit draws an image's:
   the bands of the trend (R-VULN-022). Each severity has a **mark tone** of its fill's hue, deeper in the light scheme and brighter
   in the dark one, which keeps 3:1 against every surface it sits on: `--quader-sev-critical-mark` `#6c0b17` / `#d95853`,
   `--quader-sev-high-mark` `#9c1e18` / `#f6815b`, `--quader-sev-medium-mark` `#a15e04` / `#ffb755`, `--quader-sev-low-mark`
-  `#a78314` / `#ffe8b0` (light / dark), in Warm High's `#ea3940` / `#fe7769` (R-UI-293); it is the edge on top of the trend's band
+  `#a78314` / `#ffe8b0` (light / dark), in Warm High's dark `#fe7769` (R-UI-293); it is the edge on top of the trend's band
   and the icon of the severity's badge. None is a neutral grey (`--quader-sev-none` `#737278` / `#89888d`) and Unknown's mark the
   muted grey (`--quader-sev-unknown-mark` `#626168` / `#a4a3a8`), so that neither reads as a step of the scale. No severity is green (R-UI-002), and none takes a status colour: a
   severity is no error.
@@ -15928,9 +15928,9 @@ aber nur die Farben beinhalten." ([Q-UI-2420](#q-ui-2420--two-themes-cold-and-wa
   show the installation's theme the same way ([bastion.md](bastion.md) R-BAS-128). The public documentation site belongs to no
   installation and is Warm, the factory theme (R-UI-294).
 - **A severity is no accent.** Each step of the severity scale (R-UI-092), its fill and its mark, stays at least 9 (CIEDE2000) from the
-  theme's accent, its fill and its link, in both schemes of both themes. Warm keeps Cold's scale but for High's mark, `#ea3940` /
-  `#fe7769`: Cold's was 3.0 from Warm's dark accent and 6.4 from its light link, and a High finding's icon read as a link (the owner,
-  2026-12-20).
+  theme's accent, its fill and its link, in both schemes of both themes. Warm keeps Cold's scale but for High's dark mark, `#fe7769`:
+  Cold's was 3.0 from Warm's dark accent, and a High finding's icon read as a link. The light mark stays Cold's `#9c1e18`, 6.4 from
+  Warm's light link; the owner accepts that it looks like a link and keeps it (2026-12-20).
 
 Built (2026-12-20, package THEME-1): the shared forms of [_tokens.scss](../../web/src/styles/_tokens.scss), Warm's colours in
 [_theme-warm.scss](../../web/src/styles/_theme-warm.scss), the pill of [_controls.scss](../../web/src/styles/_controls.scss) and its uses;
@@ -15946,8 +15946,8 @@ Acceptance criteria:
 - Vitest ([palette.spec.ts](../../web/src/styles/palette.spec.ts)): Warm sets only tokens Cold has; every value of Warm's block is a
   colour, of a token that is a colour in Cold; Warm's file holds its block alone (`R-UI-293 a theme sets colours and nothing else …`); a
   pill's and the chosen segment's outlines are drawn in both schemes of both themes, the segment's apart from its fill
-  (`R-UI-293 an outline is a form both themes share …`); every severity step is 9 or more from the accent and the link
-  (`R-UI-092 R-UI-293 every step of the severity scale stands apart …`). The contrast pairs of both themes in both schemes (R-UI-044).
+  (`R-UI-293 an outline is a form both themes share …`); every severity step is 9 or more from the accent and the link, Warm's light
+  High mark and link 6 or more (`R-UI-092 R-UI-293 every step of the severity scale stands apart …`). The contrast pairs of both themes in both schemes (R-UI-044).
 - Vitest ([theme-store.spec.ts](../../web/src/app/core/theme-store.spec.ts)): the server's theme stands until the reader's choice is
   known; [profile.spec.ts](../../web/src/app/features/profile/profile.spec.ts): the three buttons, the saved theme shows at once, the
   installation default follows the installation's theme.

@@ -588,16 +588,19 @@ describe('palette', () => {
   });
 
   it('R-UI-092 R-UI-293 every step of the severity scale stands apart from the accent and the link: at least 9 (CIEDE2000), in both schemes of both themes', () => {
-    // Warm's High mark was Cold's, 3.0 from Warm's dark accent and 6.4 from its light link: a High finding's icon read as a link. 9 is
-    // the distance the scale's neighbours keep from each other; the closest pair now is High's fill and Warm's light accent at 9.1.
+    // Warm's dark High mark was Cold's, 3.0 from Warm's dark accent: a High finding's icon read as a link. 9 is the distance the scale's
+    // neighbours keep from each other. One pair is below it by the owner's word (2026-12-20): Warm's light High mark is Cold's #9c1e18,
+    // 6.4 from Warm's light link; that it looks like a link is accepted, and it may come no closer than 6.
+    const accepted: Record<string, number> = { '--quader-sev-high-mark and --quader-link (warm, light)': 6 };
     const steps = ['critical', 'high', 'medium', 'low'].flatMap((s) => [`--quader-sev-${s}`, `--quader-sev-${s}-mark`]);
     const close: string[] = [];
     for (const [name, p] of both) {
       for (const scheme of ['light', 'dark'] as const) {
         for (const step of steps) {
           for (const token of ['--quader-accent', '--quader-accent-fill', '--quader-link']) {
+            const pair = `${step} and ${token} (${name}, ${scheme})`;
             const d = deltaE2000(colour(step, scheme, p), colour(token, scheme, p));
-            if (d < 9) close.push(`${step} and ${token} (${name}, ${scheme}): ${d.toFixed(1)}`);
+            if (d < (accepted[pair] ?? 9)) close.push(`${pair}: ${d.toFixed(1)}`);
           }
         }
       }

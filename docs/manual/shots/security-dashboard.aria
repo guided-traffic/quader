@@ -157,10 +157,10 @@
         - text: / npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Select DEMO-<n>-<n> in image-convert-tools@<n> Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend / npm-vendor <time>":
+    - row "Select DEMO-<n>-<n> in image-convert-tools@<n> Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend / npm-vendor <time>":
       - cell "Select DEMO-<n>-<n> in image-convert-tools@<n>":
         - checkbox "Select DEMO-<n>-<n> in image-convert-tools@<n>"
-      - cell "Critical Needs triage EPSS <n>%"
+      - cell "Critical Needs triage"
       - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
         - link "DEMO-<n>-<n>":
           - /url: /ui/security/findings/<id>
@@ -174,10 +174,10 @@
         - text: / npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Select DEMO-<n>-<n> in image-convert-tools@<n> Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend / npm-vendor <time>":
+    - row "Select DEMO-<n>-<n> in image-convert-tools@<n> Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend / npm-vendor <time>":
       - cell "Select DEMO-<n>-<n> in image-convert-tools@<n>":
         - checkbox "Select DEMO-<n>-<n> in image-convert-tools@<n>"
-      - cell "Critical Needs triage"
+      - cell "Critical Needs triage EPSS <n>%"
       - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
         - link "DEMO-<n>-<n>":
           - /url: /ui/security/findings/<id>
