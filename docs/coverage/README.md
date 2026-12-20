@@ -1,7 +1,7 @@
 # Coverage
 
 > **As of:** 2026-10-29 · **Stage:** specification, every question decided, no code yet · **Yardstick:**
-> [feature catalog](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/README.md) · **Design:** [specification](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/README.md)
+> [feature catalog](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/README.md) · **Design:** [specification](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/README.md)
 
 This page answers two questions: how much of the feature catalog Quader implements, and how much
 of it the specification already designs. The per-feature list, with each feature's status and the
@@ -20,20 +20,20 @@ regenerated.
 | **Implemented** | **42.8%** (945 of 2,208 catalog features) | measured from passing tests that name requirements (Q-ROAD-4) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
 | P1 features covered by spec requirements | 81.9% (421 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 48.7% (1,040 of 2,136) | measured from `Covers:` lines |
+| In-scope features covered (MVP, P1, P2, Later) | 50.3% (1,075 of 2,136) | measured from `Covers:` lines |
 | Catalog features | 2,208 on 58 pages | measured from catalog headings |
-| Spec requirements | 2,003 on 42 pages (754 MVP, 843 P1, 405 P2, 1 Out of scope) | measured from spec headings |
-| Requirements covering no catalog feature | 813 (`quader-only`) | measured from `Covers:` lines |
+| Spec requirements | 2,084 on 45 pages (754 MVP, 843 P1, 486 P2, 1 Out of scope) | measured from spec headings |
+| Requirements covering no catalog feature | 831 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
 **What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,
 after the spec pages took in the constraints of that day: HA PostgreSQL, HA Valkey with Sentinel
 and S3; a load spread over many replicas with node drains that cause no outage; a configurable
-backup job; and no ReadWriteMany volume ([docs/spec/README.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/README.md#owner-constraints)).
+backup job; and no ReadWriteMany volume ([docs/spec/README.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/README.md#owner-constraints)).
 Against the previous generation of 2026-10-28:
 
 - spec requirements: 553 on 12 pages, up from 491 on 11; the new page is
-  [backup-and-restore.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/backup-and-restore.md);
+  [backup-and-restore.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/backup-and-restore.md);
 - requirements covering no catalog feature: 81, up from 54;
 - catalog features listed in a `Covers:` line: 662, up from 658. The four new ones are P2 backup
   and migration entries (OPS-032, OPS-034, OPS-035 and OPS-039);
@@ -53,10 +53,10 @@ see [Honesty notes](#honesty-notes).
 |---|---:|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 | 388 |
 | **P1** | 514 | 421 | 93 | 81.9% | 70 | 351 |
-| **P2** | 853 | 219 | 634 | 25.7% | 13 | 201 |
-| **Later** | 374 | 5 | 369 | 1.3% | 0 | 5 |
+| **P2** | 853 | 253 | 600 | 29.7% | 13 | 201 |
+| **Later** | 374 | 6 | 368 | 1.6% | 0 | 5 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 | 0 |
-| **Total** | 2,208 | 1,040 | 1,168 | 47.1% | 478 | 945 |
+| **Total** | 2,208 | 1,075 | 1,133 | 48.7% | 478 | 945 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -97,7 +97,7 @@ Each page name links to that page's section of the checklist.
 | [Package formats: matrix and cross-format behavior](checklist.md#package-formats-matrix-and-cross-format-behavior-fmt) | 14 | 8 | 3 | 1 | 1 | 1 | 9 | 5 |
 | [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 8 | 26 |
 
-Per-format pages (36 pages, 754 features, 424 specified):
+Per-format pages (36 pages, 754 features, 459 specified):
 
 <details>
 <summary>36 format pages</summary>
@@ -123,10 +123,10 @@ Per-format pages (36 pages, 754 features, 424 specified):
 | [PHP Composer format](checklist.md#php-composer-format-pkg-composer) | 11 | 0 | 0 | 11 | 0 | 0 | 11 | 0 |
 | [Conan (C/C++) format](checklist.md#conan-cc-format-pkg-conan) | 14 | 0 | 0 | 13 | 1 | 0 | 11 | 3 |
 | [Conda package format](checklist.md#conda-package-format-pkg-conda) | 15 | 0 | 0 | 15 | 0 | 0 | 15 | 0 |
-| [CRAN package format](checklist.md#cran-package-format-pkg-cran) | 16 | 0 | 0 | 16 | 0 | 0 | 0 | 16 |
+| [CRAN package format](checklist.md#cran-package-format-pkg-cran) | 16 | 0 | 0 | 16 | 0 | 0 | 15 | 1 |
 | [Debian package format](checklist.md#debian-package-format-pkg-deb) | 28 | 0 | 0 | 27 | 1 | 0 | 23 | 5 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](checklist.md#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | 24 | 0 | 4 | 19 | 1 | 0 | 3 | 21 |
-| [Hex package format (Elixir and Erlang)](checklist.md#hex-package-format-elixir-and-erlang-pkg-hex) | 18 | 0 | 0 | 18 | 0 | 0 | 0 | 18 |
+| [Hex package format (Elixir and Erlang)](checklist.md#hex-package-format-elixir-and-erlang-pkg-hex) | 18 | 0 | 0 | 18 | 0 | 0 | 17 | 1 |
 | [Hugging Face models and datasets](checklist.md#hugging-face-models-and-datasets-pkg-hf) | 18 | 0 | 0 | 15 | 3 | 0 | 15 | 3 |
 | [LuaRocks package format](checklist.md#luarocks-package-format-pkg-lua) | 18 | 0 | 0 | 17 | 1 | 0 | 0 | 18 |
 | [Nix package format](checklist.md#nix-package-format-pkg-nix) | 20 | 0 | 0 | 19 | 1 | 0 | 0 | 20 |
@@ -139,14 +139,14 @@ Per-format pages (36 pages, 754 features, 424 specified):
 | [Terraform and OpenTofu formats](checklist.md#terraform-and-opentofu-formats-pkg-tf) | 17 | 0 | 0 | 17 | 0 | 0 | 15 | 2 |
 | [Vagrant box format](checklist.md#vagrant-box-format-pkg-vagrant) | 4 | 0 | 0 | 4 | 0 | 0 | 0 | 4 |
 | [Machine-learning models and model-serving containers](checklist.md#machine-learning-models-and-model-serving-containers-pkg-ml) | 19 | 0 | 0 | 15 | 3 | 1 | 0 | 19 |
-| [AI agent assets and IDE extension formats](checklist.md#ai-agent-assets-and-ide-extension-formats-pkg-ai) | 37 | 0 | 0 | 18 | 16 | 3 | 0 | 37 |
+| [AI agent assets and IDE extension formats](checklist.md#ai-agent-assets-and-ide-extension-formats-pkg-ai) | 37 | 0 | 0 | 18 | 16 | 3 | 3 | 34 |
 
 </details>
 <!-- coverage-gen:end pages -->
 
 ## What MVP means
 
-MVP is the scope of the first release. The [priority rubric](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/README.md#priority-rubric)
+MVP is the scope of the first release. The [priority rubric](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/README.md#priority-rubric)
 in the catalog defines it, and the summary here is no substitute:
 
 - npm and NuGet, each with local, remote (pull-through) and virtual repositories;
@@ -166,10 +166,10 @@ P1 is the work directly after the MVP: Docker/OCI, Maven, PyPI, Go, Helm charts 
 repositories, webhooks, retention and cleanup policies, the search API, build metadata basics,
 configuration as code and further CI OIDC providers. One P1 item ships in the first release
 anyway, because MVP acceptance tests depend on it: the local class of generic repositories
-([roadmap Q-ROAD-1](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/coverage/roadmap.md#q-road-1--generic-local-repositories-in-m1)). Backup and restore
+([roadmap Q-ROAD-1](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/coverage/roadmap.md#q-road-1--generic-local-repositories-in-m1)). Backup and restore
 used to be the second such item. Since 2026-10-28 they are MVP, together with the platform backup
 layer and the revocation journal
-([roadmap Q-ROAD-2](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/coverage/roadmap.md#q-road-2--backup-and-restore-in-the-beta)).
+([roadmap Q-ROAD-2](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/coverage/roadmap.md#q-road-2--backup-and-restore-in-the-beta)).
 
 P2, *Later* and *Out of scope* are defined by the same rubric.
 *Out of scope* entries stay in the catalog only so its inventory is complete. Nothing is planned
@@ -193,9 +193,9 @@ Pages counted per audience:
 
 | Audience | Who | Catalog pages counted |
 |---|---|---|
-| **npm-only team** | publishes and installs npm packages from workstations and GitLab CI | [formats/npm.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/formats/npm.md), [formats/README.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/formats/README.md), [repositories.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/repositories.md), [remote-repositories.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/remote-repositories.md), [artifacts.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/artifacts.md), [search-and-query.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/search-and-query.md), [builds-and-ci.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/builds-and-ci.md), [identity-and-access.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/identity-and-access.md), [authentication-providers.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/authentication-providers.md), [access-tokens.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/access-tokens.md), [oidc-ci-integration.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/oidc-ci-integration.md), [ui-inventory.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/ui-inventory.md) |
-| **.NET team** | publishes and restores NuGet packages from workstations and GitLab CI | [formats/nuget.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/formats/nuget.md), [formats/README.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/formats/README.md), [repositories.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/repositories.md), [remote-repositories.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/remote-repositories.md), [artifacts.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/artifacts.md), [search-and-query.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/search-and-query.md), [builds-and-ci.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/builds-and-ci.md), [identity-and-access.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/identity-and-access.md), [authentication-providers.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/authentication-providers.md), [access-tokens.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/access-tokens.md), [oidc-ci-integration.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/oidc-ci-integration.md), [ui-inventory.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/ui-inventory.md) |
-| **platform/ops team** | runs Quader on Kubernetes and administers it | [ha-and-deployment.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/ha-and-deployment.md), [operations-and-monitoring.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/operations-and-monitoring.md), [storage-and-blobs.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/storage-and-blobs.md), [retention-and-cleanup.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/retention-and-cleanup.md), [repositories.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/repositories.md), [remote-repositories.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/remote-repositories.md), [identity-and-access.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/identity-and-access.md), [authentication-providers.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/authentication-providers.md), [access-tokens.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/access-tokens.md), [oidc-ci-integration.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/oidc-ci-integration.md), [api-admin-operations.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/api-admin-operations.md), [events-and-extensibility.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/events-and-extensibility.md), [ui-inventory.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/ui-inventory.md) |
+| **npm-only team** | publishes and installs npm packages from workstations and GitLab CI | [formats/npm.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/formats/npm.md), [formats/README.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/formats/README.md), [repositories.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/repositories.md), [remote-repositories.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/remote-repositories.md), [artifacts.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/artifacts.md), [search-and-query.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/search-and-query.md), [builds-and-ci.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/builds-and-ci.md), [identity-and-access.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/identity-and-access.md), [authentication-providers.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/authentication-providers.md), [access-tokens.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/access-tokens.md), [oidc-ci-integration.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/oidc-ci-integration.md), [ui-inventory.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/ui-inventory.md) |
+| **.NET team** | publishes and restores NuGet packages from workstations and GitLab CI | [formats/nuget.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/formats/nuget.md), [formats/README.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/formats/README.md), [repositories.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/repositories.md), [remote-repositories.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/remote-repositories.md), [artifacts.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/artifacts.md), [search-and-query.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/search-and-query.md), [builds-and-ci.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/builds-and-ci.md), [identity-and-access.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/identity-and-access.md), [authentication-providers.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/authentication-providers.md), [access-tokens.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/access-tokens.md), [oidc-ci-integration.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/oidc-ci-integration.md), [ui-inventory.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/ui-inventory.md) |
+| **platform/ops team** | runs Quader on Kubernetes and administers it | [ha-and-deployment.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/ha-and-deployment.md), [operations-and-monitoring.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/operations-and-monitoring.md), [storage-and-blobs.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/storage-and-blobs.md), [retention-and-cleanup.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/retention-and-cleanup.md), [repositories.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/repositories.md), [remote-repositories.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/remote-repositories.md), [identity-and-access.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/identity-and-access.md), [authentication-providers.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/authentication-providers.md), [access-tokens.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/access-tokens.md), [oidc-ci-integration.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/oidc-ci-integration.md), [api-admin-operations.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/api-admin-operations.md), [events-and-extensibility.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/events-and-extensibility.md), [ui-inventory.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/ui-inventory.md) |
 
 Pages counted for no audience (39, 267 MVP and P1 entries): [Distribution and release lifecycle](checklist.md#distribution-and-release-lifecycle-dist), [Security scanning and curation](checklist.md#security-scanning-and-curation-sec), [Content API operation catalog](checklist.md#content-api-operation-catalog-api), [Docker image format](checklist.md#docker-image-format-pkg-docker), [OCI images and artifacts](checklist.md#oci-images-and-artifacts-pkg-oci), [Helm chart format](checklist.md#helm-chart-format-pkg-helm), [Maven package format](checklist.md#maven-package-format-pkg-maven), [PyPI package format](checklist.md#pypi-package-format-pkg-pypi), [Go modules format](checklist.md#go-modules-format-pkg-go), [Generic format](checklist.md#generic-format-pkg-generic), [Ansible collection format](checklist.md#ansible-collection-format-pkg-ansible), [Bazel modules package format](checklist.md#bazel-modules-package-format-pkg-bazel), [Gradle, Ivy, sbt and Eclipse P2 formats](checklist.md#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm), [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond); plus 25 pages without MVP or P1 entries.
 <!-- coverage-gen:end audiences -->
@@ -211,9 +211,9 @@ What the open entries are, on 2026-10-29:
   - Build metadata: all 15 P1 entries are open, because the page that will own build records is
     not written yet. The development agent decided that build records get their own page,
     `builds.md` with prefix `R-BLD`. The page is written before P1 build work starts, in milestone
-    M9 of the [roadmap](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/coverage/roadmap.md). This one decision answers three questions, each with option
-    (a): Q-AUTHZ-8 in [authorization.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/authorization.md), Q-API-5 in
-    [api-and-ui.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/api-and-ui.md) and Q-STOR-3 in [storage.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/storage.md).
+    M9 of the [roadmap](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/coverage/roadmap.md). This one decision answers three questions, each with option
+    (a): Q-AUTHZ-8 in [authorization.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/authorization.md), Q-API-5 in
+    [api-and-ui.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/api-and-ui.md) and Q-STOR-3 in [storage.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/storage.md).
 
   The remaining 12 open entries fall into three groups:
   - Eight repository settings that matter only once other formats arrive:
@@ -238,8 +238,8 @@ What the open entries are, on 2026-10-29:
   - general settings, the container registry addressing method and reverse-proxy rules
     (OPS-057, OPS-062, OPS-063);
   - role and environment operations of the administration API (ADMAPI-019, ADMAPI-066,
-    ADMAPI-068). [authorization.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/authorization.md) and
-    [api-and-ui.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/api-and-ui.md) defer them to P2 together with roles and
+    ADMAPI-068). [authorization.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/authorization.md) and
+    [api-and-ui.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/api-and-ui.md) defer them to P2 together with roles and
     environments. They stay open here because the catalog labels them P1;
   - 10 of the repository entries listed for the npm team: the eight format-specific settings
     and the two project entries. FMT-010 and FMT-014 are not counted here, because this audience
@@ -247,16 +247,16 @@ What the open entries are, on 2026-10-29:
 
 ## How the numbers are produced
 
-1. **Catalog entries.** Every heading `### <ID> · <Title>` under [docs/features/](https://github.com/guided-traffic/quader/tree/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features)
+1. **Catalog entries.** Every heading `### <ID> · <Title>` under [docs/features/](https://github.com/guided-traffic/quader/tree/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features)
    whose next line is `Priority: **<P>**`, where P is MVP, P1, P2, Later or Out of scope. Lines
    inside fenced code blocks are ignored, so the format examples in the catalog README and the
    spec README are not entries.
-2. **Requirements.** Every heading `### R-<…>-<n> · <Title>` under [docs/spec/](https://github.com/guided-traffic/quader/tree/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec) whose
+2. **Requirements.** Every heading `### R-<…>-<n> · <Title>` under [docs/spec/](https://github.com/guided-traffic/quader/tree/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec) whose
    next line is `Priority: **<P>** · Covers: <ID>, <ID>, …` or `Covers: quader-only`. Other
    headings on spec pages (decided questions `Q-…`, gaps `H-…`, examples) are not requirements.
 3. **Status.** A feature is *specified* when its ID appears in the `Covers:` line of at least one
    requirement, and *open* otherwise. *Implemented* follows the rule of
-   [roadmap Q-ROAD-4](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/coverage/roadmap.md#q-road-4--how-the-coverage-generator-learns-implementation-status):
+   [roadmap Q-ROAD-4](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/coverage/roadmap.md#q-road-4--how-the-coverage-generator-learns-implementation-status):
    - A requirement is implemented when a test whose name carries the requirement ID passes on
      `main`. The generator reads that from CI's `go test -json` output and the end-to-end
      reports.
@@ -269,7 +269,7 @@ What the open entries are, on 2026-10-29:
    that stands in for a requirement not built yet). Only the pipeline writes the record: the
    release job publishes it, with this page and the checklist rendered from it, onto the branch
    `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md),
-   [Q-ARCH-811](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)).
+   [Q-ARCH-811](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)).
    On `main` the tables show what the specification covers and no implementation status.
 4. **Shares.** Plain counts: each feature counts once, whatever its size. The in-scope share
    leaves out *Out of scope* entries.
@@ -287,7 +287,7 @@ What the open entries are, on 2026-10-29:
    - a test name that carries a requirement ID no spec page defines, or a test report that was
      cut (a package started and did not end);
    - the marker `-unbuilt` in a test file on a requirement whose spec block marks it built
-     ([Q-ARCH-1293](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/architecture.md#q-arch-1293--the-generator-refuses-the-marker--unbuilt-on-a-requirement-whose-block-marks-it-built));
+     ([Q-ARCH-1293](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/architecture.md#q-arch-1293--the-generator-refuses-the-marker--unbuilt-on-a-requirement-whose-block-marks-it-built));
    - without test reports, an `implemented.txt` or a coverage badge in the tree: `main` holds
      neither.
 
@@ -303,7 +303,7 @@ What the open entries are, on 2026-10-29:
 pipeline's form), and `-links`
 checks the relative links and anchors of every Markdown file. The modes, the test naming rule
 and the report formats are in
-[docs/developer/coverage.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/developer/coverage.md).
+[docs/developer/coverage.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/developer/coverage.md).
 
 ## Honesty notes
 
@@ -315,11 +315,11 @@ and the report formats are in
   checks that a `Covers:` ID exists. It does not check that the requirement designs everything the
   feature describes. A feature that a requirement covers only in part still counts as specified.
   Nobody has spot-checked coverage claims for this page.
-- **Cross-format entries.** Entries on the [formats page](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/formats/README.md) apply to
+- **Cross-format entries.** Entries on the [formats page](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/formats/README.md) apply to
   every format. FMT-013 says explicitly that its MVP priority applies to the npm and NuGet rows
   only, and every other row keeps its own format's priority. R-AUTH-033 *Client authentication
   matrix* in
-  [identity-and-authentication.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/identity-and-authentication.md#r-auth-033--client-authentication-matrix),
+  [identity-and-authentication.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/identity-and-authentication.md#r-auth-033--client-authentication-matrix),
   which covers FMT-013, follows the same split. Its table *Authentication styles across formats*
   maps every client style of FMT-013 to the one authentication stage (R-AUTH-001) and settles the
   npm and NuGet rows at MVP. A client that cannot authenticate is served only as the anonymous
@@ -350,20 +350,20 @@ and the report formats are in
   | Roles | P2 (IAM-054 global roles, IAM-055 project roles) | P1: role operations (ADMAPI-019, ADMAPI-066) |
   | Environments | P2 (IAM-063) | P1: environment operations (ADMAPI-068); REPO-013 also assigns environments |
 
-  The spec follows the P1 side for projects (R-AUTHZ-026, raised to MVP and moved into the beta on 2026-11-02 as phase 5a of [the roadmap](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/coverage/roadmap.md#after-the-beta-p1)) and the identity page's P2 for roles and
-  environments. [authorization.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/authorization.md) and
-  [api-and-ui.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/api-and-ui.md) defer ADMAPI-019, ADMAPI-066 and ADMAPI-068 to P2, each
+  The spec follows the P1 side for projects (R-AUTHZ-026, raised to MVP and moved into the beta on 2026-11-02 as phase 5a of [the roadmap](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/coverage/roadmap.md#after-the-beta-p1)) and the identity page's P2 for roles and
+  environments. [authorization.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/authorization.md) and
+  [api-and-ui.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/api-and-ui.md) defer ADMAPI-019, ADMAPI-066 and ADMAPI-068 to P2, each
   with a reason, and the fixed system roles of R-AUTHZ-010 cover P1. Five of the open P1 entries
   come from this disagreement:
   - The three deferred ADMAPI entries stay open on purpose until the catalog's priority follows
     the spec.
   - REPO-013 and REPO-045 are assigned to R-AUTHZ-026 by
-    [repositories-and-proxy.md](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/repositories-and-proxy.md), but no requirement lists them
+    [repositories-and-proxy.md](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/repositories-and-proxy.md), but no requirement lists them
     in its `Covers:` line yet. The roadmap places that addition in M10.
 - **Every design decision is the development agent's until the walkthrough.** The development
   agent decided each question on the spec pages and in the roadmap by selecting one of the
   documented options. The owner reviews the choices at the
-  [walkthrough](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/coverage/roadmap.md#owner-walkthrough) after the MVP milestones. A choice the owner
+  [walkthrough](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/coverage/roadmap.md#owner-walkthrough) after the MVP milestones. A choice the owner
   overturns there can move requirements between priorities, and with them every number on this
   page, without any change to the catalog.
 - **Audiences are approximated at page level.** A page counts in full for an audience even when
@@ -401,5 +401,5 @@ collapsing through Valkey), before any extrapolation.
 ## Related pages
 
 - [checklist.md](checklist.md): every catalog feature with its status and covering requirements.
-- [Feature catalog](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/features/README.md): entry format and priority rubric.
-- [Specification](https://github.com/guided-traffic/quader/blob/9788cc25ba95ba4e8e7177c3d33ef36f7e16e7e6/docs/spec/README.md): owner constraints, design invariants, requirement format.
+- [Feature catalog](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/features/README.md): entry format and priority rubric.
+- [Specification](https://github.com/guided-traffic/quader/blob/ff50493763b754e369232fd017a5ed658d79d4fd/docs/spec/README.md): owner constraints, design invariants, requirement format.
