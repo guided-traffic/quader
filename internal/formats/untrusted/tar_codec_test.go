@@ -4,13 +4,17 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"hash/crc32"
 	"io"
 	"strings"
 	"testing"
 
 	"github.com/klauspost/compress/zstd"
+	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -52,6 +56,24 @@ func tarZst(t *testing.T, opts []zstd.EOption, build func(tw *tar.Writer)) []byt
 	return buf.Bytes()
 }
 
+func tarXz(t *testing.T, build func(tw *tar.Writer)) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	xw, err := xz.WriterConfig{DictCap: 1 << 16}.NewWriter(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tw := tar.NewWriter(xw)
+	build(tw)
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := xw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
 // readFirst reads the first entry of a tar whole, up to max bytes.
 func readFirst(data []byte, max int64, opt untrusted.TarOption) ([]byte, error) {
 	tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(data), untrusted.DefaultLimits(), opt)
@@ -74,10 +96,10 @@ func walk(data []byte, l untrusted.Limits, opt untrusted.TarOption) error {
 	}
 }
 
-// R-ARCH-028 and formats/conda.md R-CONDA-004: a Zstandard- or bzip2-compressed tar is read with the rules and bounds of a gzip one:
-// the ratio of an entry read, the cap of the inflated bytes a walk passes over, and a damaged stream refused. Microseconds; data under
-// 1 KiB compressed.
-func TestR_ARCH_028_ZstdAndBzip2CompressedTars(t *testing.T) {
+// R-ARCH-028, formats/conda.md R-CONDA-004 and formats/conan.md R-CONAN-012: a Zstandard-, bzip2- or xz-compressed tar is read with
+// the rules and bounds of a gzip one: the ratio of an entry read, the cap of the inflated bytes a walk passes over, and a damaged stream
+// refused. Milliseconds; data under 1 KiB compressed.
+func TestR_ARCH_028_ZstdBzip2AndXzCompressedTars(t *testing.T) {
 	small := tarZst(t, nil, func(tw *tar.Writer) { file(t, tw, "a.txt", "hello\n") })
 	zeros := tarZst(t, nil, func(tw *tar.Writer) { file(t, tw, "zeros", strings.Repeat("\x00", 4<<20)) })
 	cases := []struct {
@@ -87,6 +109,11 @@ func TestR_ARCH_028_ZstdAndBzip2CompressedTars(t *testing.T) {
 	}{
 		{"Zstandard", untrusted.ZstdCompressed(), small, zeros},
 		{"bzip2", untrusted.Bzip2Compressed(), unhex(t, bz2Small), unhex(t, bz2Zeros)},
+		{
+			"xz", untrusted.XzCompressed(), tarXz(t, func(tw *tar.Writer) { file(t, tw, "a.txt", "hello\n") }),
+			// 1.25 MiB of zeros: past the walk's cap of 1 MiB and the ratio, and a quarter of the encoding the race detector slows.
+			tarXz(t, func(tw *tar.Writer) { file(t, tw, "zeros", strings.Repeat("\x00", 5<<18)) }),
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name+" reads an entry", func(t *testing.T) {
@@ -116,6 +143,26 @@ func TestR_ARCH_028_ZstdAndBzip2CompressedTars(t *testing.T) {
 			}
 		})
 	}
+	t.Run("an xz block whose dictionary is past the memory bound is TooLarge", func(t *testing.T) {
+		var buf bytes.Buffer
+		xw, err := xz.WriterConfig{DictCap: 8 << 20}.NewWriter(&buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tw := tar.NewWriter(xw)
+		file(t, tw, "a.txt", "hello\n")
+		if err := tw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := xw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		err = walk(buf.Bytes(), untrusted.Limits{UncompressedBytes: 1 << 20}, untrusted.XzCompressed())
+		wantKind(t, err, errs.TooLarge)
+		if !errors.Is(err, untrusted.ErrWindow) {
+			t.Fatal(err)
+		}
+	})
 	t.Run("a Zstandard frame whose window is past the memory bound is TooLarge", func(t *testing.T) {
 		big := tarZst(t, []zstd.EOption{zstd.WithWindowSize(8 << 20), zstd.WithSingleSegment(false)}, func(tw *tar.Writer) {
 			file(t, tw, "a.txt", strings.Repeat("x", 9<<20))
@@ -126,4 +173,124 @@ func TestR_ARCH_028_ZstdAndBzip2CompressedTars(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// R-ARCH-028 and formats/conan.md R-CONAN-012 (architecture.md Q-ARCH-1386): an xz-compressed tar is read as Python's lzma reads it:
+// two concatenated streams as one, and every check verified, so that an archive whose block check, block header, index or footer does
+// not match is refused before a client's extraction would fail on it. Milliseconds; streams under 1 KiB.
+func TestR_ARCH_028_AnXzTarIsVerifiedAsLzmaVerifiesIt(t *testing.T) {
+	body := strings.Repeat("quader ", 40)
+	good := tarXz(t, func(tw *tar.Writer) { file(t, tw, "a.txt", body) })
+	read := func(data []byte) error {
+		got, err := readFirst(data, 0, untrusted.XzCompressed())
+		if err == nil && string(got) != body {
+			return fmt.Errorf("read %q", got)
+		}
+		if err == nil {
+			err = walk(data, untrusted.DefaultLimits(), untrusted.XzCompressed())
+		}
+		return err
+	}
+	if err := read(good); err != nil {
+		t.Fatal(err)
+	}
+	// The tar's first half and its end blocks in two streams, as xz -d and Python's lzma read them.
+	var whole bytes.Buffer
+	tw := tar.NewWriter(&whole)
+	file(t, tw, "a.txt", body)
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	cut := whole.Len() / 2
+	two := append(xzOf(t, whole.Bytes()[:cut]), xzOf(t, whole.Bytes()[cut:])...)
+	if err := read(two); err != nil {
+		t.Fatalf("two streams: %v", err)
+	}
+
+	// The footer's last 12 bytes; the index before it, of the backward size; the block's CRC64 before the index.
+	footer := len(good) - 12
+	index := footer - int((binary.LittleEndian.Uint32(good[footer+4:footer+8])+1)*4)
+	for name, c := range map[string]struct {
+		at    int
+		reCRC bool // the index's CRC32 written again, so that only its record differs
+		want  string
+	}{
+		"a block's check":            {index - 1, false, "does not match its check"},
+		"a block header's CRC32":     {12 + 1, false, "block header is not valid"},
+		"an index record":            {index + 3, true, "index of an xz stream does not match its blocks"},
+		"the index's CRC32":          {footer - 1, false, "index of an xz stream is not valid"},
+		"the footer's backward size": {footer + 4, false, "footer of an xz stream"},
+		"the stream header's CRC32":  {8, false, "not a valid xz-compressed tar"},
+	} {
+		bad := append([]byte(nil), good...)
+		bad[c.at] ^= 0x01
+		if c.reCRC {
+			binary.LittleEndian.PutUint32(bad[footer-4:footer], crc32.ChecksumIEEE(bad[index:footer-4]))
+		}
+		err := read(bad)
+		wantKind(t, err, errs.Unprocessable)
+		if !strings.Contains(err.Error(), "xz-compressed tar") || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func xzOf(t *testing.T, data []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	xw, err := xz.WriterConfig{DictCap: 1 << 16}.NewWriter(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := xw.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := xw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// R-ARCH-028 (formats/conan.md Q-CONAN-39): a pass that keeps nothing reads past the default bound of entries and of inflated bytes
+// with its format's own; without them the defaults hold, and what it reads into memory stays bound by the Limits. Milliseconds; tars
+// under 2 KiB.
+func TestR_ARCH_028_APassReadsWithinItsOwnBounds(t *testing.T) {
+	many := tarGz(t, func(tw *tar.Writer) {
+		for i := range 12 {
+			file(t, tw, fmt.Sprintf("f%02d", i), "x")
+		}
+	})
+	l := untrusted.Limits{Entries: 10, StreamBytes: 8}
+	if err := walkWith(many, l); !untrusted.IsTooLarge(err) {
+		t.Fatalf("12 entries past 10: %v", err)
+	}
+	if err := walkWith(many, l, untrusted.PassBounds(12, 0)); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "unpacks to more than 8") {
+		t.Fatalf("12 bytes past 8: %v", err)
+	}
+	if err := walkWith(many, l, untrusted.PassBounds(12, 12)); err != nil {
+		t.Fatalf("within the pass's bounds: %v", err)
+	}
+	if err := walkWith(many, l, untrusted.PassBounds(11, 12)); !untrusted.IsTooLarge(err) {
+		t.Fatalf("12 entries past the pass's 11: %v", err)
+	}
+	big := tarGz(t, func(tw *tar.Writer) { file(t, tw, "a", strings.Repeat("x", 4096)) })
+	tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(big), untrusted.Limits{UncompressedBytes: 1024}, untrusted.PassBounds(1<<20, 1<<30))
+	if _, err := tr.Next(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tr.ReadEntry(1 << 20); !untrusted.IsTooLarge(err) {
+		t.Fatalf("an entry read into memory past UncompressedBytes: %v", err)
+	}
+}
+
+func walkWith(data []byte, l untrusted.Limits, opts ...untrusted.TarOption) error {
+	tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(data), l, opts...)
+	for {
+		if _, err := tr.Next(); err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return err
+		}
+	}
 }

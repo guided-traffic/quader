@@ -491,6 +491,9 @@ Normative rules:
      constraints after pub_semver 2.2.0, [formats/pub.md](formats/pub.md) R-PUB-003).
      The Conan rule libraries `formats/conan/refs` and `formats/conan/version` are leaves by list entry (references, their two forms and the
      search's pattern, versions and ranges after Conan 2.35.0, [formats/conan.md](formats/conan.md) R-CONAN-003, R-CONAN-004).
+     The Conan readers of a revision are leaves by list entry: `formats/conan/manifest`, `formats/conan/conaninfo`,
+     `formats/conan/archive` and `formats/conan/recipe` (the manifest and its hash, `conaninfo.txt` and the package ID, the archives'
+     members held to the manifest, the recipe's facts read as written, [formats/conan.md](formats/conan.md) R-CONAN-012, R-CONAN-027).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.
@@ -7456,7 +7459,8 @@ Priority: **MVP** · Covers: quader-only
   names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395; for zip the names of the central
   directory against those of the local headers;
   a tar compressed with Zstandard or bzip2 instead of gzip is read under the same rules,
-  [formats/conda.md](formats/conda.md) R-CONDA-004; `ZipReader.OpenEntry` streams one entry for
+  [formats/conda.md](formats/conda.md) R-CONDA-004, and so is one compressed with xz, its checks, index and footer verified
+  (Q-ARCH-1386, [formats/conan.md](formats/conan.md) R-CONAN-012); `ZipReader.OpenEntry` streams one entry for
   such a reader; `ZipReader.CheckEntry` reports the bounds of one entry, its declared size and ratio, without
   reading it, for a pass that rejects an entry instead of the archive, [vulnerability-scanning.md](vulnerability-scanning.md)
   Q-VULN-116) and `CountTarGz` (the streaming pass). A bound that is crossed answers `413`; a structure the
@@ -7465,7 +7469,9 @@ Priority: **MVP** · Covers: quader-only
   that only counts entries and sums their sizes without keeping content, for example to record
   npm's `dist.unpackedSize`. That pass uses the format's own finite limits, declared on its spec
   page ([formats/npm.md](formats/npm.md) R-NPM-007, [formats/nuget.md](formats/nuget.md)
-  R-NUGET-005), and runs within the same deadline.
+  R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets them on the tar reader with
+  `PassBounds` (its entries and inflated bytes; what it reads into memory stays bounded as above,
+  [formats/conan.md](formats/conan.md) Q-CONAN-39).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type.
@@ -17732,6 +17738,27 @@ sequenceDiagram
 shared content where it matched them; a companion carries its own. Recorded in
 [ADR-783](../decisions.md#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to). **Applied in the spec:** R-ARCH-008's
 contract block; [formats/rubygems.md](formats/rubygems.md) R-GEMS-017.
+
+### Q-ARCH-1386 · An xz-compressed tar is read with its checks verified, as liblzma verifies them
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-2 — selected from the options below; it stands
+until the owner objects. Built: `XzCompressed` of [tar_codec.go](../../internal/formats/untrusted/tar_codec.go), `newXZVerified` of
+[xzblocks.go](../../internal/formats/untrusted/xzblocks.go); tests `TestR_ARCH_028_ZstdBzip2AndXzCompressedTars`,
+`TestR_ARCH_028_AnXzTarIsVerifiedAsLzmaVerifiesIt`.
+
+Context: Conan uploads `.txz` archives written by Python's `lzma` (the check CRC64, one LZMA2 filter) and extracts them with it
+([formats/conan.md](formats/conan.md) Q-CONAN-12 [V-doc]). The untrusted package's blocks reader decodes xz with a bounded dictionary
+([formats/debian.md](formats/debian.md) R-DEB-039) and verifies no check: the stored file's digest was verified before it is read. A
+Conan archive has no digest of its own before it is read; its members are held to the manifest's MD5s.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The blocks reader with every check verified: the CRC32 of the stream header, of each block header and of the index, each block's check (CRC32, CRC64 or SHA-256), the sizes a block header states, the zero padding, each index record against its block, the footer against the header and the index (chosen) | An archive the client's extraction would refuse is refused at the upload; the dictionary stays bounded | A CRC64 over every inflated byte; a second path through the blocks reader |
+| (b) The blocks reader as it is | Nothing added | A damaged check, index or footer passes the upload and fails at the client's install |
+| (c) The xz module's own reader, which verifies the checks | No parser of the container | It allocates the dictionary a block header declares, up to 4 GiB, before it decodes a byte |
+
+**Choice:** (a). A reserved check type is passed over, as liblzma does; a filter other than a lone LZMA2 stays refused, as in the blocks
+reader. **Applied in the spec:** R-ARCH-028.
 
 ### Q-ARCH-1388 · Check 28 holds each planned file to the digests its gate announced, as the engine does
 

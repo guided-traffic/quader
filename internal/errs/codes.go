@@ -1360,6 +1360,15 @@ const (
 	CodeConanInvalidReference = "conan_invalid_reference"
 	// CodeConanInvalidVersionRange: conan_invalid_version_range (Invalid), a version range Conan does not read (R-CONAN-004).
 	CodeConanInvalidVersionRange = "conan_invalid_version_range"
+	// CodeConanInvalidManifest: conan_invalid_manifest (Invalid), a conanmanifest.txt Conan does not write (R-CONAN-012).
+	CodeConanInvalidManifest = "conan_invalid_manifest"
+	// CodeConanInvalidConaninfo: conan_invalid_conaninfo (Invalid), a binary's conaninfo.txt Conan does not read (R-CONAN-012).
+	CodeConanInvalidConaninfo = "conan_invalid_conaninfo"
+	// CodeConanInvalidArchive: conan_invalid_archive (Invalid), an archive of a revision Quader does not read (R-CONAN-012).
+	CodeConanInvalidArchive = "conan_invalid_archive"
+	// CodeConanRevisionMismatch: conan_revision_mismatch (Invalid), a revision's files that are not what its identity says
+	// (R-CONAN-012).
+	CodeConanRevisionMismatch = "conan_revision_mismatch"
 )
 
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
@@ -1998,6 +2007,10 @@ var registry = []CodeInfo{
 	{CodePubVersionExists, Conflict, "Pub version exists", "This version of the package is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or it equals a published version in pub's order (1.0.0-01 and 1.0.0-1). A published version never changes, since every pubspec.lock that uses it holds its SHA-256: publish a new version."},
 	{CodeConanInvalidReference, Invalid, "Invalid Conan reference", "A reference is name/version, with @user or @user/channel after it, each part of lower-case ASCII letters, digits, _, +, . and -, starting with a letter, a digit or _, 2 to 101 characters long, and the whole at most 200 characters; _ alone stands for no user or channel in a path and is no user or channel of its own. Nothing was stored."},
 	{CodeConanInvalidVersionRange, Invalid, "Invalid Conan version range", "The version range is not one Conan reads (>=1.0 <2, ~1.2, ^1.2, 1.2.*, *, >=1.0 <2 || >=3, an option include_prerelease after a comma). The detail names the part Conan does not read."},
+	{CodeConanInvalidManifest, Invalid, "Invalid Conan manifest", "conanmanifest.txt is the time in seconds on its first line, then one line <path>: <md5> per file of the revision with 32 lower-case hexadecimal digits, each path relative with / between segments, none empty, . or .., without \\, listed once; at most 100,000 lines and 16 MiB. The detail names the line. The revision stays unfinished."},
+	{CodeConanInvalidConaninfo, Invalid, "Invalid Conan conaninfo.txt", "A binary's conaninfo.txt is sections [name] of lines, as Conan writes them, at most 1 MiB. The detail names the line Conan does not read. The revision stays unfinished."},
+	{CodeConanInvalidArchive, Invalid, "Invalid Conan archive", "An archive of the revision (conan_export, conan_sources or conan_package, each .tgz, .txz or .tzst) is not one Quader reads: a damaged stream, a bound crossed (100,000 members, 2 GiB inflated, a member compressed by more than 100:1), a link out of the archive, a hard link, a path Conan does not write or a member beneath a link. The detail names the member. The revision stays unfinished."},
+	{CodeConanRevisionMismatch, Invalid, "Conan revision mismatch", "The revision's files are not what its identity says: the revision is not the hash of its manifest, the package ID not the SHA-1 of conaninfo.txt, a file or a member of an archive not listed in the manifest with its MD5, a listed path no file holds, or two archives of one kind. The detail names the file. The revision stays unfinished; the client uploads it again from its cache."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

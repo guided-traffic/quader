@@ -52,8 +52,25 @@ type Entry struct {
 	Mode int64
 }
 
-// TarOption changes what a [TarReader] admits. The bounds are not options: they are the [Limits].
+// TarOption changes what a [TarReader] admits. The bounds are not options: they are the [Limits], tightened from the defaults, except
+// the bounds of a pass that keeps nothing ([PassBounds]).
 type TarOption func(*TarReader)
+
+// PassBounds gives a pass that keeps nothing its format's own finite bounds of entries and of the bytes the archive inflates to, which
+// may lie past the defaults: R-ARCH-028's streaming pass, whose bounds its format's page declares. A Conan archive's members are digested
+// as they stream, and a package of Boost holds more than the defaults' 10,000 (formats/conan.md Q-CONAN-39). What the reader holds stays
+// bound as before: what Read and ReadEntry hand out by Limits.UncompressedBytes, the names it keeps by their own bound. A bound that is
+// not positive leaves the Limits' own.
+func PassBounds(entries int, inflated int64) TarOption {
+	return func(t *TarReader) {
+		if entries > 0 {
+			t.l.Entries = entries
+		}
+		if inflated > 0 {
+			t.l.StreamBytes = inflated
+		}
+	}
+}
 
 // ContainedSymlinks admits a symbolic link whose target, resolved against the link's own directory, is relative and stays inside the
 // archive (Q-ANS-91, R-ARCH-028). It is the rule of a format whose own client writes such links and checks them so on extraction; a link
@@ -97,8 +114,8 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 	return "", false
 }
 
-// TarReader reads a gzip-compressed tar archive (a plain one with [Uncompressed], a Zstandard or bzip2 one with [ZstdCompressed] or
-// [Bzip2Compressed]) within the limits of R-ARCH-028.
+// TarReader reads a gzip-compressed tar archive (a plain one with [Uncompressed], a Zstandard, bzip2 or xz one with [ZstdCompressed],
+// [Bzip2Compressed] or [XzCompressed]) within the limits of R-ARCH-028.
 // It refuses what two readers could resolve differently: a name used twice (a
 // directory's trailing slash does not make a second name), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), a device, a sparse file

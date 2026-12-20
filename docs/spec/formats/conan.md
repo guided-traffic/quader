@@ -60,7 +60,9 @@ conan-io/conan, commit `008987c1a5e4`, 2026-11-30: `conan/internal/rest/{rest_ro
 reference server `conans/server/service/v2/{service_v2,search}.py`, `conans/server/rest/controller/v2/{ping,users}.py`); [V-live] one
 request to the upstream or the page named, on 2026-12-19; [V-run] Conan 2.35.0 under Python 3.14.11 (pip in `python:3.14-slim`), run on 2026-12-19
 against the reference server conan_server 2.35.0 behind a proxy that logged every request, and against a stand-in that answered as this
-page specifies; [I] inferred, proven by the test the requirement names.
+page specifies; [I] inferred, proven by the test the requirement names. The rows of package CONAN-2 carry its tags of 2026-12-20: [V-live]
+one request to ConanCenter; [V-run] Conan 2.35.0 under Python 3.14 (`conan create` and the client's own upload step without a server,
+`internal/formats/conan/archive/testdata/README.md`).
 
 ## Client behaviour this page relies on
 
@@ -81,8 +83,10 @@ page specifies; [I] inferred, proven by the test the requirement names.
 | A version range is resolved from `v2/conans/search?q=<name>/*` (or `<name>/*@<user>/<channel>`) of the first remote whose answer has a match | [V-doc] `range_resolver.py` | R-CONAN-004, R-CONAN-019 |
 | A search pattern is Python's `fnmatch.translate` of the query, matched whole against each prefix of a reference that ends after one of its tokens (`name`, `name/`, `name/version`, `name/version@`, `name/version@user`, `name/version@user/`, `name/version@user/channel`), case-insensitively unless `ignorecase=False` is sent; no query answers every reference; results `name/version` and `name/version@_/_` are both read as a reference without user and channel | [V-doc] `RecipeReference.partial_match`, the reference server's `search.py` and `v2/search.py` controller, `rest_client_v2.search` | R-CONAN-006, Q-CONAN-18 |
 | Name, version, user and channel each match `^[a-z0-9_][a-z0-9_+.-]{1,100}$`; a reference is at most 200 characters; a user may stand without a channel (`pkg/0.1@user`), a channel not without a user; `_` is refused as a user or channel a person writes; upper case only under a temporary setting that warns it "will break in later 2.X" | [V-doc] `RecipeReference.loads`, `validate_ref`, `test_recipe_reference.py`, `test_user_channel_underscore.py` | R-CONAN-003 |
-| A recipe revision in hash mode (the default) is the MD5 of the manifest's `path: md5` lines, sorted, joined by a newline and ended by one, without the time line; in scm mode it is the commit of the recipe's repository; a package revision is always that hash of the binary's manifest; a package ID is the SHA-1 of `conaninfo.txt` | [V-doc] `manifest.py`, `info.py`, `export.py`; [V-run]; [V-live] (ConanCenter's `zlib/1.3.1` manifest gives its revision) | R-CONAN-005, R-CONAN-012 |
-| A manifest is the time in seconds on its first line, then one `path: md5` line per file of the export or package folder, the archives and the manifest itself left out, the exported sources as `export_source/<path>`, a link as the MD5 of its target's path | [V-doc] `FileTreeManifest`; [V-live] | R-CONAN-012 |
+| A recipe revision in hash mode (the default) is the MD5 of the manifest's `path: md5` lines, sorted, joined by a newline and ended by one, without the time line; in scm mode it is the commit of the recipe's repository; a package revision is always that hash of the binary's manifest; a package ID is the SHA-1 of `conaninfo.txt` | [V-doc] `manifest.py`, `info.py`, `export.py`; [V-run]; [V-live] (ConanCenter's `zlib/1.3.1` manifest gives its revision; the `content` of each of its twelve binaries has the binary's package ID as its SHA-1) | R-CONAN-005, R-CONAN-012 |
+| A manifest is the time in seconds on its first line, then one `path: md5` line per file of the export or package folder, split at its last `: `, the archives and the manifest itself left out, the exported sources as `export_source/<path>`, a link as the MD5 of its target's path as written; a link to a folder and an empty folder are left out, though the archive holds them, and nothing beneath a link to a folder is gathered | [V-doc] `FileTreeManifest`, `gather_files`; [V-live]; [V-run] | R-CONAN-012, Q-CONAN-40 |
+| An archive is a PAX tar of Python's `tarfile`: gzip with the time 0, xz with the check CRC64 and one LZMA2 filter, Zstandard (Python 3.14); its members are the files, the links and the folders gathered, `recursive=False`, sorted by name; a file a second name of which was added before is written as a hard link; the client extracts every member as it is (its extraction filter trusts all) | [V-doc] `compress_files` of `uploader.py`, `tar_extract` of `util/files.py`, Python's `tarfile.gettarinfo`; [V-run] | R-CONAN-012, Q-CONAN-12, H-4354 |
+| ConanCenter's `boost/1.86.0` binary `06b142b9…` for Linux: a manifest of 15,858 lines and 1,311,716 bytes, `conan_package.tgz` of 22,371,316 bytes | [V-live] | Q-CONAN-39 |
 | The archives are `conan_export.t<c>`, `conan_sources.t<c>` and `conan_package.t<c>` with `<c>` one of `gz` (the default), `xz` and `zst` (`core.upload:compression_format`; `zst` needs Python 3.14) | [V-doc] `paths.py`, `uploader.py` | R-CONAN-011, Q-CONAN-12 |
 | A `metadata/…` file is uploaded and changed without a new revision; `metadata/sign/*` and `metadata/.conan/*` are downloaded with every revision, others with `--metadata` | [V-doc] `rest_client_v2.py`, `remote_manager.py`; [V-run] | R-CONAN-013 |
 | A `time` is read by `datetime.fromisoformat` (Python 3.11 and later) or `dateutil`: `Z`, `+00:00` and `+0000` alike | [V-doc] `dates.py`; [V-run] with `Z` | R-CONAN-006, Q-CONAN-19 |
@@ -371,29 +375,41 @@ Acceptance criteria:
 ### R-CONAN-012 · What is checked when a revision completes
 Priority: **P2** · Covers: PKG-CONAN-006, PKG-CONAN-008
 
-Status: **Not built** (packages CONAN-2 and CONAN-3).
+Status: **Partly built** (CONAN-2: the reads and the checks, [manifest.go](../../../internal/formats/conan/manifest/manifest.go),
+[conaninfo.go](../../../internal/formats/conan/conaninfo/conaninfo.go), [archive.go](../../../internal/formats/conan/archive/archive.go),
+`XzCompressed` and `PassBounds` of the untrusted tar reader, `400 conan_invalid_manifest`, `conan_invalid_conaninfo`,
+`conan_invalid_archive` and `conan_revision_mismatch`, unit `TestR_CONAN_012_*`; the completion of an upload with them is CONAN-3's).
 
-When `conanmanifest.txt` arrives, Quader reads it (at most 1 MiB, at most 100,000 lines, each `path: md5`) and checks, in one pass
-over the pending files, before the revision is listed (Q-CONAN-11):
+When `conanmanifest.txt` arrives, Quader reads it (at most 16 MiB and 100,000 lines, Q-CONAN-39: the time on its first line, then
+`path: md5` lines split at their last `: `, each path once, neither the manifest nor an archive among them) and checks, in one pass over
+the pending files, before the revision is listed (Q-CONAN-11):
 
 | Check | Recipe revision | Package revision | Refusal (`400`) |
 |---|---|---|---|
-| The revision is the manifest's hash | a 32-digit `<rrev>` equals the MD5 of the sorted `path: md5` lines; a 40-digit `<rrev>` is taken as written (scm mode, H-4340) | `<prev>` equals it | "The revision <rrev> is not the hash of its manifest." |
-| The files the manifest names | `conanfile.py` is pending and its MD5 is the manifest's | `conaninfo.txt` is pending, its MD5 is the manifest's and its SHA-1 is `<pkgid>` | "The manifest names conanfile.py with another MD5." |
-| One archive of each kind | at most one `conan_export.t<c>` and one `conan_sources.t<c>` | exactly one `conan_package.t<c>` | "The revision holds two archives of one kind." |
-| The archives' members | every regular file and link of `conan_export.t<c>` is a manifest line, every member of `conan_sources.t<c>` one under `export_source/`, with its MD5 (a link: the MD5 of its target's path); every manifest line is a pending file or a member | the same for `conan_package.t<c>` | "The archive conan_package.tgz holds <path>, which the manifest does not name with that MD5." |
+| The revision is the manifest's hash | a 32-digit `<rrev>` equals the MD5 of the sorted `path: md5` lines; a 40-digit `<rrev>` is taken as written (scm mode, H-4340) | a 32-digit `<prev>` equals it: a package revision is never a commit | "The recipe revision <rrev> is not the hash of its manifest, <md5>." |
+| The files the manifest names | `conanfile.py` is pending and its MD5 is the manifest's | `conaninfo.txt` is pending, its MD5 is the manifest's and its SHA-1 is `<pkgid>` | "The manifest names conanfile.py with another MD5."; "conaninfo.txt is not the binary <pkgid>: its SHA-1 is <sha1>." |
+| One archive of each kind | at most one `conan_export.t<c>` and one `conan_sources.t<c>`, no `conan_package.t<c>` | exactly one `conan_package.t<c>` and no other | "The revision holds two archives of one kind: conan_export.tgz and conan_export.txz." |
+| The archives' members | every file and every link of `conan_export.t<c>` is a manifest line with its MD5 (a link: the MD5 of its target as written), every member of `conan_sources.t<c>` one under `export_source/`; a folder, and a link that resolves to a folder of the archive, are no line (Q-CONAN-40); nothing lies beneath a link; every manifest line is a pending file or a member, held once | the same for `conan_package.t<c>` | "The archive conan_package.tgz holds <path>, which the manifest does not name with that MD5."; "The manifest names <path>, which no file of the revision holds." |
 
-- **Archives are untrusted input** (R-ARCH-028): read in a stream by the untrusted tar reader with gzip, xz or Zstandard (Q-CONAN-12),
-  links contained, never extracted, within the format's bounds (members, names, bytes, ratio).
+- **Archives are untrusted input** (R-ARCH-028): read in a stream by the untrusted tar reader with gzip, xz (its checks, index and footer
+  verified, [architecture.md](../architecture.md) Q-ARCH-1386) or Zstandard (Q-CONAN-12), never extracted; each member's MD5 is taken as it
+  passes and nothing of it kept. A link stays inside the archive and a hard link is refused (H-4354); a path holds no `\`, NUL, empty,
+  `.` or `..` segment. The pass's bounds are 100,000 members, 2 GiB inflated, 100:1 per member and the deadline of 30 s (Q-CONAN-39,
+  H-4355).
+- **The codes**, all `400`: `conan_invalid_manifest` ("The manifest is not one Conan writes: …"), `conan_invalid_conaninfo`
+  ("conaninfo.txt is not one Conan reads: …": past 1 MiB, not UTF-8, a line before the first section, a section twice),
+  `conan_invalid_archive` ("The archive conan_package.tgz is not one Quader reads: …": damaged, past a bound, a link or path refused) and
+  `conan_revision_mismatch` (each row of the table).
 - **A refusal** leaves the revision pending, so the client's next upload of it replaces the files (R-CONAN-014).
 - **On success** the revision's rows are written in one transaction with the manifest's item: its time, files and, for a binary, the facts
   of `conaninfo.txt`; from then on it is listed (R-CONAN-006).
 
 Acceptance criteria:
 
-- Unit (`conan/manifest`, `conan/archive`): ConanCenter's `zlib/1.3.1` manifest gives `cac0f6daea041b0ccf42934163defb20`; the archive
-  check over tars of a few hundred bytes in the three compressions, a link, a member the manifest misses, a line nothing holds, a
-  ratio bomb.
+- Unit (`conan/manifest`, `conan/conaninfo`, `conan/archive`): ConanCenter's `zlib/1.3.1` manifest gives
+  `cac0f6daea041b0ccf42934163defb20`; the `conaninfo.txt` of Conan 2.35.0 and of a ConanCenter binary give their package IDs; the archive
+  check over the archives of a few hundred bytes Conan 2.35.0 wrote in the three compressions, with links and an empty folder, a member
+  the manifest misses, a line nothing holds, damaged streams, a ratio bomb and an archive of declared size past the bound.
 - Integration (`conanlocal`): each refusal of the table, and the same revision uploaded again correctly completes.
 
 ### R-CONAN-013 · A revision once; its metadata files may change
@@ -716,17 +732,24 @@ Acceptance criteria:
 ### R-CONAN-027 · Recipe facts, dependencies, cleanup, quotas, malware; no advisories and no runtime
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package CONAN-9).
+Status: **Partly built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/formats/conan/recipe/recipe.go),
+[tokens.go](../../../internal/formats/conan/recipe/tokens.go), [literal.go](../../../internal/formats/conan/recipe/literal.go), unit
+`TestR_CONAN_027_*`; the facts and dependencies on the screens and the rest of the requirement are package CONAN-9's).
 
-- **Recipe facts** (Q-CONAN-30) are read from `conanfile.py` as written, never run: a bounded reader of Python's tokens (at most 1 MiB,
-  strings of every Python form, comments, brackets) takes the module's `required_conan_version` and, in the first class that derives from
-  `ConanFile`, the class attributes `name`, `version`, `license`, `description` (with implicit concatenation), `homepage`, `url`, `author`,
-  `topics`, `package_type`, `settings`, `options`, `default_options` and `deprecated`, each only when its value is a literal; a value
-  computed by code is left out (H-4348).
+- **Recipe facts** (Q-CONAN-30) are read from `conanfile.py` as written, never run: a bounded reader of Python's tokens (at most 1 MiB of
+  UTF-8, 200 brackets open, 65,536 tokens a statement, strings of every Python form with f-strings as Python 3.12 reads them, comments,
+  brackets, continuation lines) takes the module's `required_conan_version` and, in the class Conan takes (the first top-level class whose
+  bases name `ConanFile` and whose name does not start with `_`), the class attributes `name`, `version`, `license`, `description` (with
+  implicit concatenation), `homepage`, `url`, `author`, `topics`, `package_type`, `settings`, `options`, `default_options` and
+  `deprecated`, each only when its value is a literal (strings, numbers, `True`, `False`, `None`, tuples, lists, dicts and sets of them; an
+  f-string without a field is its text). The last assignment at the class's level wins; a value computed by code, and an attribute
+  assigned under a condition or changed in place at the class's level, is left out (H-4348). A recipe the reader cannot read has no facts
+  and is never refused for it (Q-CONAN-41).
 - **Dependencies** (R-API-086): the literal entries of `requires`, `tool_requires`, `test_requires` and `build_requires` attributes and the
-  calls `self.requires("…")`, `self.tool_requires("…")`, `self.test_requires("…")` with one literal argument, anywhere in the file, each
-  with its kind and its range, shown "as declared in the recipe", conditions not evaluated. `DependencyRanges` answers `RangeHolds` for a
-  candidate the range admits and `RangeOutside` for one it does not (R-CONAN-004).
+  calls `self.requires("…")`, `self.tool_requires("…")`, `self.test_requires("…")` and `self.build_requires("…")` whose first argument is
+  a literal string, Conan's traits after it as keywords (`self.requires("fmt/10.2.1", transitive_headers=True)`), anywhere in the file,
+  each with its kind and its range, each kind and reference once, shown "as declared in the recipe", conditions not evaluated.
+  `DependencyRanges` answers `RangeHolds` for a candidate the range admits and `RangeOutside` for one it does not (R-CONAN-004).
 - **Deprecation**: `deprecated = True` or a replacement's name marks the version deprecated (R-API-085), read-only: the recipe says it.
 - **Cleanup rules** read R-CONAN-004's order; `VersionLiner` gives major, minor and patch and the line `<major>.<minor>`; a version with user
   and channel is its own line per user and channel. A rule removes a version with every revision; revisions within a version are removed
@@ -795,7 +818,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
-| Unit and kit | references, versions and ranges (Conan's tables), the manifest and its hash, `conaninfo.txt`, the archive check, the recipe reader, the renderers, the search's pattern rule, the merges, the hint, the snippets, the range; the kit's checks | strings, manifests and tars of a few hundred bytes built in the test; ConanCenter's `zlib` recipe and manifest (4,349 bytes) as fixtures | about 5 |
+| Unit and kit | references, versions and ranges (Conan's tables), the manifest and its hash, `conaninfo.txt`, the archive check, the recipe reader, the renderers, the search's pattern rule, the merges, the hint, the snippets, the range; the kit's checks | strings, manifests and tars of a few hundred bytes built in the test; ConanCenter's `zlib` recipe and manifest (4,349 bytes), a revision Conan 2.35.0 wrote in three compressions (4,228 bytes) and a recipe of every form the reader reads (2,204 bytes) as fixtures | about 5 |
 | Integration `conanlocal` | R-CONAN-002 to R-CONAN-016, R-CONAN-028, R-CONAN-029 | recipes of one header and binaries of one file, under 1 KB each, built in the test | about 6 |
 | Integration `conanremote` | R-CONAN-017 to R-CONAN-020 | the counting stub `test/conanstub` with two recipes of one file and one binary each | about 4 |
 | Integration `conanvirtual` | R-CONAN-021, R-CONAN-022, R-CONAN-024 | the same | about 4 |
@@ -1395,6 +1418,60 @@ public registry.
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-030.
 
+### Q-CONAN-39 · The reads of a revision have bounds of their own, well past ConanCenter's boost
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-2 — selected from the options below; it stands until
+the owner objects. Built: `MaxBytes` and `MaxLines` of [manifest.go](../../../internal/formats/conan/manifest/manifest.go), `MaxBytes` of
+[conaninfo.go](../../../internal/formats/conan/conaninfo/conaninfo.go), `MaxMembers` and `MaxInflated` of
+[archive.go](../../../internal/formats/conan/archive/archive.go) through `PassBounds` of the untrusted tar reader.
+
+Context: R-CONAN-012 bounded the manifest at 1 MiB; ConanCenter's `boost/1.86.0` binary for Linux has a manifest of 15,858 lines and
+1,311,716 bytes, so its archive holds at least as many members [V-live]. R-ARCH-028 bounds a tar at 10,000 entries and 64 MiB read into memory, and lets a
+streaming pass that keeps nothing set finite bounds of its own on its spec page. The archive check is such a pass: it digests each member
+as it passes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The manifest at 16 MiB and 100,000 lines; the archive pass at 100,000 members and 2 GiB inflated (R-ARCH-028's bound of a pass that keeps nothing), 100:1 per member and 30 s; `conaninfo.txt` at 1 MiB (chosen) | boost's manifest fits six times over in lines and twelve in bytes; memory is the manifest's paths, a few megabytes at the bound | A package past them is refused (H-4355) |
+| (b) R-ARCH-028's defaults | No bounds of the format's own | boost and every package of more than 10,000 files refused |
+| (c) No bounds | Every package Conan writes | One upload holds a replica's CPU and memory as long as it likes |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-012.
+
+### Q-CONAN-40 · A link the manifest leaves out must point at a folder of the archive
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-2 — selected from the options below; it stands until
+the owner objects. Built: `linked` and `Revision.Archive` of [archive.go](../../../internal/formats/conan/archive/archive.go).
+
+Context: Conan's manifest names every file and every link to a file (the MD5 of its target as written) and leaves out a link to a folder
+and an empty folder, which its archive holds all the same; it gathers nothing beneath a link to a folder [V-doc] `gather_files`; [V-run]
+the link `inc` → `include` of the fixture. The client extracts every member as it is [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) An unlisted link passes only when it resolves, through the archive's links, to a folder the archive holds; a member beneath a link is refused (chosen) | Every link and folder Conan writes inside its folder passes; a member is never written through a link, so no path of the archive has two readings | Links resolved over the archive, at most 40 in a chain |
+| (b) Every link listed | Simple | Every package with a link to a folder refused |
+| (c) Links not checked | No resolution | A link to anything passes unchecked, and a member beneath a link writes through it on extraction |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-012.
+
+### Q-CONAN-41 · A recipe the reader cannot read has no facts and is not refused
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-2 — selected from the options below; it stands until
+the owner objects. Built: `Read` of [recipe.go](../../../internal/formats/conan/recipe/recipe.go) answers `ErrTooLarge` or `ErrSyntax`, never
+a refusal.
+
+Context: the recipe's identity is its manifest's (R-CONAN-012); the facts are what the screens show (R-CONAN-027). The reader is stricter
+than Python where it bounds (1 MiB, 200 brackets, 65,536 tokens a statement) and reads UTF-8 alone, whatever a coding declaration says.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No facts, the upload accepted (chosen) | A gap of the reader never stops a client's upload | The page shows no facts for such a recipe |
+| (b) The upload refused | Every stored recipe has facts | A recipe Conan exported is refused for Quader's reader |
+| (c) The facts read up to the failure | Some facts | A fact read past an unclosed string can be text of another statement |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-027.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -1476,3 +1553,17 @@ without `checksum_deploy` the client sends every file in full; Quader stores it 
 Component: the time of a revision (R-CONAN-005, Q-CONAN-19). Subject: an installation of several replicas, two revisions of one version
 uploaded to two replicas within their clocks' difference. **Live** there: the revision accepted second can carry the earlier time and
 lose `latest`; the next revision settles it.
+
+### H-4354 · Links out of a package and hard links are refused
+
+Component: the archive check (R-CONAN-012, Q-CONAN-40). Subject: a package whose folder holds a link with an absolute target or one that
+leaves the folder (a link to a system library), or a file under two names, which Python's `tarfile` writes the second time as a hard link
+[V-doc]. **Live** for such packages: the upload answers `400` "The archive conan_package.tgz is not one Quader reads: …", while Conan
+writes and extracts them.
+
+### H-4355 · A package past the bounds of the archive check is refused
+
+Component: the archive check (R-CONAN-012, Q-CONAN-39). Subject: an archive of more than 100,000 members or 2 GiB inflated, a member that
+compresses past 100:1, or one not read within 30 s (an xz archive of a large package on a busy replica). **Live** for such packages: the
+upload answers `400` with the bound crossed. ConanCenter's `boost/1.86.0` for Linux (22 MB compressed, 15,858 files) is within the
+bound of members [V-live]; its inflated size was not measured.

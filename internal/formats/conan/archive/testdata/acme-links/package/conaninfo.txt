@@ -1,0 +1,8 @@
+[settings]
+arch=x86_64
+build_type=Release
+os=Linux
+[options]
+shared=False
+[requires]
+tiny/1.0.0#d78e200565592aad0b494c7530d03965:da39a3ee5e6b4b0d3255bfef95601890afd80709

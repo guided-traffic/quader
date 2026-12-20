@@ -334,6 +334,14 @@ func layerTable() []layerRule {
 		// (edge), its data port and its exposure read a reference, a version and a range one way (formats/conan.md R-CONAN-003, R-CONAN-004).
 		{"internal/formats/conan/refs", layerLeaf},
 		{"internal/formats/conan/version", layerLeaf},
+		// The Conan readers of a revision's leaves import only errs, internal/formats/untrusted (archive), the standard library and each
+		// other: the manifest and its hash (manifest), conaninfo.txt and the package ID (conaninfo), the archives' members held to the
+		// manifest (archive) and the recipe's facts read as written (recipe, the standard library alone). Leaves so that the upload, the
+		// remote's fetch and the screens check and read a revision one way (formats/conan.md R-CONAN-012, R-CONAN-027).
+		{"internal/formats/conan/manifest", layerLeaf},
+		{"internal/formats/conan/conaninfo", layerLeaf},
+		{"internal/formats/conan/archive", layerLeaf},
+		{"internal/formats/conan/recipe", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the
