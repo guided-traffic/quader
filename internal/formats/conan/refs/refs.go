@@ -65,13 +65,16 @@ func part(s string) bool {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
-		c := s[i]
-		ok := c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || i > 0 && (c == '+' || c == '.' || c == '-')
-		if !ok {
+		if !nameChar(rune(s[i])) || i == 0 && (s[0] == '+' || s[0] == '.' || s[0] == '-') {
 			return false
 		}
 	}
 	return true
+}
+
+// nameChar reports a character of [a-z0-9_+.-].
+func nameChar(c rune) bool {
+	return c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '+' || c == '.' || c == '-'
 }
 
 // FromPath reads the four segments of a reference in a route, name/version/user/channel, "_" for a missing user and channel; an empty

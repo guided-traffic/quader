@@ -1,7 +1,8 @@
--- The statements of the Conan data port (internal/formatdata/conan; formats/conan.md R-CONAN-005, R-CONAN-011 to R-CONAN-014): the lookup
--- and the lock of a revision, the files it holds, its completion, and the stored versions of the screens. A revision is held when it is
--- complete and its manifest's item is live: one whose files went to the trash or were removed may be uploaded again. References, revisions
--- and paths are as the format read them.
+-- The statements of the Conan data port (internal/formatdata/conan; formats/conan.md R-CONAN-005, R-CONAN-006, R-CONAN-011 to
+-- R-CONAN-014): the lookup and the lock of a revision, the files it holds, its completion, the revisions, binaries and references the JSON
+-- answers are rendered from, and the stored versions of the screens. A revision is held when it is complete and its manifest's item is
+-- live: one whose files went to the trash or were removed may be uploaded again. References, revisions and paths are as the format read
+-- them.
 
 -- name: ConanRevision :many
 -- The revision of a key, with whether the repository holds it complete.
@@ -62,4 +63,78 @@ JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.package_id = '' AND r.state = 'complete'
 GROUP BY r.version
 ORDER BY max(r.revised_at) DESC, r.version
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: ConanRecipeRevisions :many
+-- The recipe revisions of a reference the repository holds, the newest first; of two with one time the one whose text is later. At most
+-- max_rows.
+SELECT r.rrev AS revision, r.revised_at
+FROM conan_revisions r
+WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text
+  AND r.package_id = '' AND r.state = 'complete'
+  AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+               WHERE f.revision_id = r.id AND f.path = sqlc.arg(manifest)::text)
+ORDER BY r.revised_at DESC, r.rrev DESC
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: ConanPackageRevisions :many
+-- The package revisions of a binary the repository holds, in the order of ConanRecipeRevisions. At most max_rows.
+SELECT r.prev AS revision, r.revised_at
+FROM conan_revisions r
+WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text
+  AND r.rrev = sqlc.arg(rrev)::text AND r.package_id = sqlc.arg(package_id)::text AND r.package_id <> '' AND r.state = 'complete'
+  AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+               WHERE f.revision_id = r.id AND f.path = sqlc.arg(manifest)::text)
+ORDER BY r.revised_at DESC, r.prev DESC
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: ConanBinaries :many
+-- The binaries of a recipe revision the repository holds a package revision of, by package ID, each with its conaninfo.txt, which is one
+-- text in every revision of the binary. The rows end with the first whose text takes the sum of the texts past max_bytes, so that what is
+-- read stays near the bound whatever the revision holds.
+SELECT b.package_id, b.conaninfo
+FROM (SELECT d.package_id, d.conaninfo,
+             sum(octet_length(d.conaninfo)) OVER (ORDER BY d.package_id) - octet_length(d.conaninfo) AS bytes_before
+        FROM (SELECT DISTINCT ON (r.package_id) r.package_id, r.conaninfo
+                FROM conan_revisions r
+               WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text
+                 AND r.rrev = sqlc.arg(rrev)::text AND r.package_id <> '' AND r.state = 'complete'
+                 AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                              WHERE f.revision_id = r.id AND f.path = sqlc.arg(manifest)::text)
+               ORDER BY r.package_id, r.revised_at DESC) d) b
+WHERE b.bytes_before <= sqlc.arg(max_bytes)::bigint
+ORDER BY b.package_id;
+
+-- name: ConanReferences :many
+-- At most max_rows references, by name and version, after the pair (after_name, after_version) and of names before to_name, of which the
+-- repository holds a recipe revision. The pair is where the walk enters the index, so a search of one name starts it at that name: a lower
+-- bound of its own beside the pair would be a filter over every entry before it. The walk probes the index once per reference, whatever
+-- the number of its revisions and binaries, and hands them on one by one in its order: the LIMIT of held keeps it a nested loop over the
+-- walk, which the LIMIT of the statement ends.
+WITH RECURSIVE refs AS (
+    (SELECT r.name, r.version
+       FROM conan_revisions r
+      WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name < sqlc.arg(to_name)::text
+        AND (r.name, r.version) > (sqlc.arg(after_name)::text, sqlc.arg(after_version)::text)
+      ORDER BY r.name, r.version
+      LIMIT 1)
+    UNION ALL
+    SELECT n.name, n.version
+      FROM refs
+     CROSS JOIN LATERAL (
+           SELECT r.name, r.version
+             FROM conan_revisions r
+            WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name < sqlc.arg(to_name)::text AND (r.name, r.version) > (refs.name, refs.version)
+            ORDER BY r.name, r.version
+            LIMIT 1) n
+)
+SELECT refs.name::text AS name, refs.version::text AS version
+FROM refs
+CROSS JOIN LATERAL (
+    SELECT 1
+      FROM conan_revisions r
+      JOIN conan_files f ON f.revision_id = r.id AND f.path = sqlc.arg(manifest)::text
+      JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+     WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = refs.name AND r.version = refs.version AND r.package_id = '' AND r.state = 'complete'
+     LIMIT 1) held
 LIMIT sqlc.arg(max_rows)::int;

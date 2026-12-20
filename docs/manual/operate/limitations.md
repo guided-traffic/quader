@@ -12,7 +12,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | npm's `adduser`, `search`, `token`, `access`, `org`, `team` and staged publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows, or `npm login` |
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |
 | Uploading on the screen to an OCI, Ollama, Cargo, pub, Conan, Terraform, Alpine or Conda repository | The client's push or publish, or a `PUT` ([Managing repositories](../administer/repositories.md#file-operations)) |
-| Installing, searching and listing with Conan; `conan remove`; Conan remotes and virtual repositories | `conan upload` works ([Conan](../formats/conan.md#what-works-today)); delete a version on its page |
+| `conan remove`; Conan remotes and virtual repositories | Delete a version on its page; a local repository takes uploads and serves installs ([Conan](../formats/conan.md#what-works-today)) |
 | Mounting a container image layer from another repository while its malware or signature check is pending: the client uploads it again | — |
 | What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available), [Hugging Face](../formats/hugging-face.md#limits) |
 

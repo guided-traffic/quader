@@ -240,15 +240,15 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeLatest, Method: http.MethodGet, Template: ref + "/latest", Action: read, Kind: formats.Metadata,
-			Examples: below("/latest"), Match: matches(resLatest), PackageParam: paramName, Handler: f.handleAbsent,
+			Examples: below("/latest"), Match: matches(resLatest), PackageParam: paramName, Handler: f.handleLatest,
 		},
 		{
 			Name: routeRevisions, Method: http.MethodGet, Template: ref + "/revisions", Action: read, Kind: formats.Metadata,
-			Examples: below("/revisions"), Match: matches(resRevisions), PackageParam: paramName, Handler: f.handleAbsent,
+			Examples: below("/revisions"), Match: matches(resRevisions), PackageParam: paramName, Handler: f.handleRevisions,
 		},
 		{
 			Name: routeBinaries, Method: http.MethodGet, Template: ref + "/search", Action: read, Kind: formats.Metadata,
-			Examples: below("/search"), Match: matches(resBinaries), PackageParam: paramName, Handler: f.handleAbsent,
+			Examples: below("/search"), Match: matches(resBinaries), PackageParam: paramName, Handler: f.handleBinaries,
 		},
 		{
 			Name: routeRecipeDelete, Method: http.MethodDelete, Template: rrev, Action: del, Kind: formats.Delete, Classes: writable,
@@ -256,11 +256,11 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeRecipeFiles, Method: http.MethodGet, Template: rrev + "/files", Action: read, Kind: formats.Metadata,
-			Examples: rev("/files"), Match: matches(resRecipeFiles), PackageParam: paramName, Handler: f.handleAbsent,
+			Examples: rev("/files"), Match: matches(resRecipeFiles), PackageParam: paramName, Handler: f.handleFiles,
 		},
 		{
 			Name: routeRecipeFile, Method: http.MethodGet, Template: rrev + "/files/{file...}", Action: read, Kind: formats.Download,
-			Examples: rev("/files/conanfile.py"), Match: matches(resRecipeFile), PackageParam: paramName, Handler: f.handleAbsent,
+			Examples: rev("/files/conanfile.py"), Match: matches(resRecipeFile), PackageParam: paramName, Handler: f.handleFile,
 		},
 		{
 			Name: routeRecipeUpload, Method: http.MethodPut, Template: rrev + "/files/{file...}", Action: deploy, Kind: formats.Upload,
@@ -269,7 +269,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeRevisionBinaries, Method: http.MethodGet, Template: rrev + "/search", Action: read, Kind: formats.Metadata,
-			Examples: rev("/search"), Match: matches(resRevisionBinaries), PackageParam: paramName, Handler: f.handleAbsent,
+			Examples: rev("/search"), Match: matches(resRevisionBinaries), PackageParam: paramName, Handler: f.handleBinaries,
 		},
 		{
 			Name: routeBinariesDelete, Method: http.MethodDelete, Template: rrev + "/packages", Action: del, Kind: formats.Delete,
@@ -277,12 +277,12 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routePackageLatest, Method: http.MethodGet, Template: binary + "/latest", Action: read, Kind: formats.Metadata,
-			Examples: rev("/packages/" + exPkgID + "/latest"), Match: matches(resPackageLatest), PackageParam: paramName, Handler: f.handleAbsent,
+			Examples: rev("/packages/" + exPkgID + "/latest"), Match: matches(resPackageLatest), PackageParam: paramName, Handler: f.handleLatest,
 		},
 		{
 			Name: routePackageRevisions, Method: http.MethodGet, Template: binary + "/revisions", Action: read, Kind: formats.Metadata,
 			Examples: rev("/packages/" + exPkgID + "/revisions"), Match: matches(resPackageRevisions), PackageParam: paramName,
-			Handler: f.handleAbsent,
+			Handler: f.handleRevisions,
 		},
 		{
 			Name: routePackageDelete, Method: http.MethodDelete, Template: prev, Action: del, Kind: formats.Delete, Classes: writable,
@@ -292,12 +292,12 @@ func (f *Format) buildRoutes() []formats.Route {
 		{
 			Name: routePackageFiles, Method: http.MethodGet, Template: prev + "/files", Action: read, Kind: formats.Metadata,
 			Examples: rev("/packages/" + exPkgID + "/revisions/" + exPRev + "/files"), Match: matches(resPackageFiles), PackageParam: paramName,
-			Handler: f.handleAbsent,
+			Handler: f.handleFiles,
 		},
 		{
 			Name: routePackageFile, Method: http.MethodGet, Template: prev + "/files/{file...}", Action: read, Kind: formats.Download,
 			Examples: rev("/packages/" + exPkgID + "/revisions/" + exPRev + "/files/conan_package.tgz"), Match: matches(resPackageFile),
-			PackageParam: paramName, Handler: f.handleAbsent,
+			PackageParam: paramName, Handler: f.handleFile,
 		},
 		{
 			Name: routePackageUpload, Method: http.MethodPut, Template: prev + "/files/{file...}", Action: deploy, Kind: formats.Upload,
@@ -309,7 +309,8 @@ func (f *Format) buildRoutes() []formats.Route {
 
 // Classify says how a path behaves (R-CONAN-005, R-CONAN-029): a file of a revision is the content of its version and never changes, since
 // its path carries the revision; a file below metadata/ may change without a new revision, so it is a document. The document that stands
-// for a package is its recipe search ([Format.PackageDocumentPath]). Any other path names no stored file.
+// for a package is its recipe search ([Format.PackageDocumentPath]); the recipe search itself is a document of many names, which each
+// caller gets with the references it may read. Any other path names no stored file.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}
@@ -320,6 +321,9 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 			info.Kind = formats.PathMetadata
 		}
 		return info
+	}
+	if p.Path == pathSearch {
+		return formats.PathInfo{Kind: formats.PathVolatile, NameFiltered: true}
 	}
 	if name, ok := strings.CutPrefix(p.Path, pathSearch+"/"); ok && validName(name) {
 		return formats.PathInfo{Kind: formats.PathMetadata, Package: name}

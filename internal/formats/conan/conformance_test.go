@@ -15,8 +15,8 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-CONAN-001, R-CONAN-002): recipes and binaries go through the upload into
-// the in-memory twin of the data port. The reads answer 404 until package CONAN-4, the removals 405 until CONAN-5, and the checks of the
-// remote and the virtual class are skipped until their packages join.
+// the in-memory twin of the data port and are read back. The removals answer 405 until package CONAN-5, and the checks of the remote and the
+// virtual class are skipped until their packages join.
 func conformance() formattest.Fixture {
 	recipe := conantest.Recipe("acme-core/1.0.0", "one")
 	newer := conantest.Recipe("acme-core/1.0.0", "two")
@@ -40,19 +40,9 @@ func conformance() formattest.Fixture {
 	}
 	ref := "v2/conans/acme-core/1.0.0/_/_"
 	versions := []string{"1.2", "1.2.3-rc.1", "1.2.3", "1.2.3@acme", "1.2.3@acme/stable", "1.2.10", "1.10"}
-	notBuilt := "the reads come with package CONAN-4 (formats/conan.md R-CONAN-006): until then the route answers 404"
 	noContent := map[string]string{}
-	for _, r := range []string{
-		routeSearch, routeLatest, routeRevisions, routeBinaries, routeRecipeFiles, routeRecipeFile, routeRevisionBinaries,
-		routePackageLatest, routePackageRevisions, routePackageFiles, routePackageFile,
-	} {
-		noContent[r] = notBuilt
-	}
 	login := "the kit's caller is anonymous and sends no credentials: TestR_CONAN_008_Login serves the route"
 	noContent[routeAuthenticate], noContent[routeCheckLogin] = login, login
-	absent := func(name, path string) formattest.ContentCase {
-		return formattest.ContentCase{Name: name, Path: path, Seed: held, Status: http.StatusNotFound}
-	}
 	noRemoval := "the removals through the client come with package CONAN-5 (formats/conan.md R-CONAN-015): until then the route answers 405"
 	return formattest.Fixture{
 		Host: hostOptions,
@@ -72,6 +62,7 @@ func conformance() formattest.Fixture {
 				Want: formats.PathInfo{Kind: formats.Content, Package: "acme-core", Version: "1.0.0@acme/stable"},
 			},
 			{Path: ref + "/latest", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme-core", Version: "1.0.0"}},
+			{Path: pathSearch, Want: formats.PathInfo{Kind: formats.PathVolatile, NameFiltered: true}},
 			{Path: "v2/conans/search/acme-core", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme-core"}},
 			{Path: recipe.Stored("notes.txt"), Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: "v1/ping", Want: formats.PathInfo{Kind: formats.PathMetadata}},
@@ -89,17 +80,20 @@ func conformance() formattest.Fixture {
 			{Name: "the ping", Path: pathPing},
 			{Name: "the name of an anonymous caller", Path: pathCheckLogin, Status: http.StatusUnauthorized},
 			{Name: "a login without credentials", Path: pathAuthenticate, Status: http.StatusUnauthorized},
-			absent("the recipe search", pathSearch),
-			absent("the latest recipe revision", ref+"/latest"),
-			absent("the recipe revisions", ref+"/revisions"),
-			absent("the binaries of a reference", ref+"/search"),
-			absent("the files of a recipe revision", recipe.Dir()+"/files"),
-			absent("a file of a recipe revision", recipe.Path("conanfile.py")),
-			absent("the binaries of a recipe revision", recipe.Dir()+"/search"),
-			absent("the latest package revision", recipe.Dir()+"/packages/"+binary.PkgID+"/latest"),
-			absent("the package revisions", recipe.Dir()+"/packages/"+binary.PkgID+"/revisions"),
-			absent("the files of a package revision", binary.Dir()+"/files"),
-			absent("a file of a package revision", binary.Path("conan_package.tgz")),
+			{Name: "the recipe search", Path: pathSearch + "?q=acme-core/*", Seed: held},
+			{Name: "the latest recipe revision", Path: ref + "/latest", Seed: held},
+			{Name: "the latest recipe revision, HEAD", Method: http.MethodHead, Path: ref + "/latest", Seed: held},
+			{Name: "the recipe revisions", Path: ref + "/revisions", Seed: held},
+			{Name: "the binaries of a reference", Path: ref + "/search", Seed: held},
+			{Name: "the files of a recipe revision", Path: recipe.Dir() + "/files", Seed: held},
+			{Name: "a file of a recipe revision", Path: recipe.Path("conanfile.py"), Seed: held},
+			{Name: "a metadata file", Path: recipe.Path("metadata/build.log"), Seed: seed(held, metadata)},
+			{Name: "the binaries of a recipe revision", Path: recipe.Dir() + "/search", Seed: held},
+			{Name: "the latest package revision", Path: recipe.Dir() + "/packages/" + binary.PkgID + "/latest", Seed: held},
+			{Name: "the package revisions", Path: recipe.Dir() + "/packages/" + binary.PkgID + "/revisions", Seed: held},
+			{Name: "the files of a package revision", Path: binary.Dir() + "/files", Seed: held},
+			{Name: "a file of a package revision", Path: binary.Path("conan_package.tgz"), Seed: held},
+			{Name: "a reference the repository does not hold", Path: "v2/conans/acme-none/1.0.0/_/_/latest", Seed: held, Status: http.StatusNotFound},
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first recipe revision (OnCommit)", Package: "acme-core", Seed: started(recipe), Do: do(uploaded(only(recipe, "conanmanifest.txt")))},

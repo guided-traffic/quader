@@ -1,7 +1,8 @@
 # Conan repositories
 
 Status: specified on 2026-12-19 for the third of the formats of the owner's order of that day (Hugging Face datasets, Dart and Flutter's
-pub, Conan); nothing of it is built. Every requirement names the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that
+pub, Conan). Built so far: the class local, which takes and serves packages; a client's deletes, the classes remote and virtual, the
+recipe's facts and the format's screens are not. Every requirement names the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that
 builds it (`CONAN-<n>`); no package changes the platform's contract, and the plan's table says what each shared mechanism already offers.
 Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
@@ -131,8 +132,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONAN-002
 
 Status: **Partly built** (CONAN-3: every route declared and matched, [routes.go](../../../internal/formats/conan/routes.go),
-[paths.go](../../../internal/formats/conan/paths.go); the ping, the login and the two uploads answer in a local repository, the reads `404` until
-CONAN-4, the deletes `405` until CONAN-5; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; CONAN-6 and
+[paths.go](../../../internal/formats/conan/paths.go); every route answers in a local repository but the deletes, `405` until CONAN-5; CONAN-4:
+the JSON answers and the downloads; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; CONAN-6 and
 CONAN-8 answer them for the remote and the virtual).
 
 | Route below `<remote>/` | Method | Kind | Answer |
@@ -174,10 +175,10 @@ Acceptance criteria:
 ### R-CONAN-003 · References, versions, user and channel
 Priority: **P2** · Covers: PKG-CONAN-002
 
-Status: **Partly built** (CONAN-1: the rule, its two forms, the version text and the search's pattern,
+Status: **Built** (CONAN-1: the rule, its two forms, the version text and the search's pattern,
 [refs.go](../../../internal/formats/conan/refs/refs.go), [pattern.go](../../../internal/formats/conan/refs/pattern.go),
 `400 conan_invalid_reference`, unit `TestR_CONAN_003_*`; CONAN-3: the refusal on every route, unit
-`TestR_CONAN_010_ErrorsAreOneLineOfText`; the search's answer is CONAN-4's).
+`TestR_CONAN_010_ErrorsAreOneLineOfText`; CONAN-4: the search's answer, unit `TestR_CONAN_006_TheRecipeSearch`).
 
 - **A reference** is valid when name, version and, where given, user and channel each match `^[a-z0-9_][a-z0-9_+.-]{1,100}$` and the whole
   is at most 200 characters, Conan's rule [V-doc]. A user may stand without a channel (`pkg/0.1@user`), a channel not without a user, as
@@ -238,14 +239,17 @@ Priority: **P2** · Covers: PKG-CONAN-008
 
 Status: **Partly built** (CONAN-3: the paths, [paths.go](../../../internal/formats/conan/paths.go), and the rows,
 [00323_conan.sql](../../../internal/meta/postgres/migrations/00323_conan.sql), [store.go](../../../internal/formatdata/conan/store.go); unit
-`TestR_CONAN_005_Paths`, integration `conanlocal`; the answers that list them are CONAN-4's).
+`TestR_CONAN_005_Paths`, integration `conanlocal`; CONAN-4: their lists and the download of a file,
+[download.go](../../../internal/formats/conan/download.go), unit `TestR_CONAN_005_AFileOfARevisionIsKept`; a remote's are CONAN-6's).
 
 - **A recipe revision** of a version holds `conanfile.py`, `conanmanifest.txt`, the optional `conan_export.t<c>` and `conan_sources.t<c>`
   and any `metadata/…` files. **A binary** of a recipe revision is a `<pkgid>`; **a package revision** of a binary holds `conaninfo.txt`,
   `conanmanifest.txt`, `conan_package.t<c>` and any `metadata/…` files.
 - **Their time** is the moment Quader accepted the revision's manifest (local), the database's clock under the package's lock, so the times
   of a package's revisions follow the order of their commits on every replica (Q-CONAN-45), or the upstream's `time` (remote), kept for
-  ever (Q-CONAN-19). "Latest" is the revision with the newest time; two with one time are ordered by the revision's text.
+  ever (Q-CONAN-19). "Latest" is the revision with the newest time; of two with one time the one whose text is later.
+- **A revision is held** when it is complete and its manifest is a live file of the repository: one whose files lie in the trash, or were
+  removed, is in no answer. A binary is held with its recipe revision only.
 - **Rows** (Q-CONAN-9, Q-CONAN-44): `conan_revisions` holds a row per recipe revision and per package revision with its time, its
   completion (R-CONAN-014) and, for a package revision, its `conaninfo.txt`; a binary is the package revisions of one `<pkgid>`.
   `conan_files` holds a row per file: the item, its revision and its path in it.
@@ -269,7 +273,8 @@ Status: **Partly built** (CONAN-3: the paths, [paths.go](../../../internal/forma
 
 - **Stored files** lie at `<name>/<version>/<user>/<channel>/<rrev>/export/<file>` and
   `<name>/<version>/<user>/<channel>/<rrev>/package/<pkgid>/<prev>/<file>`, `_` for a missing user and channel (Q-CONAN-16); the paths
-  carry the revisions, so a stored path never changes its bytes except for a `metadata/…` file (R-CONAN-013).
+  carry the revisions, so a stored path never changes its bytes except for a `metadata/…` file (R-CONAN-013). A download answers
+  `Cache-Control: private, max-age=31536000, immutable`, a `metadata/…` file the revalidation of every stored file.
 
 Acceptance criteria:
 
@@ -279,7 +284,10 @@ Acceptance criteria:
 ### R-CONAN-006 · The JSON answers
 Priority: **P2** · Covers: PKG-CONAN-002, PKG-CONAN-007
 
-Status: **Not built** (package CONAN-4; CONAN-6 and CONAN-8 for the remote and the virtual).
+Status: **Built** for the class local (CONAN-4: [answers.go](../../../internal/formats/conan/answers.go),
+[search.go](../../../internal/formats/conan/search.go), the filter of what a caller may read and an endpoint exposes
+[filter.go](../../../internal/formats/conan/filter.go); unit `TestR_CONAN_006_*`, integration `conanlocal`; the remote is CONAN-6's, the
+virtual CONAN-8's).
 
 Every JSON answer carries `Content-Type: application/json` exactly [V-doc] and is rendered from rows (R-ARCH-012) in a local, from the
 stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-021):
@@ -293,9 +301,11 @@ stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-0
 | `search` of a recipe revision, and of a version (its newest revision) | `{"<pkgid>": {"content": "<conaninfo.txt>"}, …}` |
 
 - **Times** in UTC with microseconds and `Z` (Q-CONAN-19).
-- **The recipe search** matches the pattern rule of R-CONAN-003 [V-doc], over the versions the caller may read (R-AUTHZ-009), sorted; at
-  most 10,000 references, a pattern that matches more answers `400` "The pattern matches more than 10000 references; name more of the
-  reference." (Q-CONAN-18).
+- **The recipe search** matches the pattern rule of R-CONAN-003 [V-doc], over the versions the caller may read (R-AUTHZ-009), by name and
+  then in Conan's order of versions (Q-CONAN-47); at most 10,000 references, a pattern that matches more answers
+  `400 conan_search_too_large` "The pattern matches more than 10000 references; name more of the reference." (Q-CONAN-18).
+- **The binary search** answers at most 32 MiB of `conaninfo.txt` together, beyond it `400 conan_search_too_large` (Q-CONAN-46); a recipe
+  revision without a binary answers `{}`.
 - **`list_only`** of the binary search is accepted and changes nothing: `content` is the whole answer.
 - **A missing reference, revision or binary** answers `404` (R-CONAN-010); an incomplete revision is missing (R-CONAN-014).
 - **Conditional requests**: `ETag` of the body and `304`; `Cache-Control: private, no-cache` on every JSON answer, so a client or a proxy
@@ -304,7 +314,7 @@ stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-0
 
 Acceptance criteria:
 
-- Unit (`conan`): every body above rendered from rows; the 10,001st match.
+- Unit (`conan`): every body above rendered from rows; the 10,001st match; the bound of the binary search.
 - Integration (`conanlocal`): the bodies after an upload, `Content-Type`, `304`, `404` for an absent revision and binary.
 
 ### R-CONAN-007 · `v1/ping` and the capabilities
@@ -483,8 +493,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONAN-008
 
 Status: **Partly built** (CONAN-3, whose upload decides it: the same bytes, other bytes, the `metadata/` files, `again` of
-[upload.go](../../../internal/formats/conan/upload.go), unit `TestR_CONAN_013_ACompleteRevisionNeverChanges`, integration `conanlocal`; the
-listing in `files` is CONAN-4's, a deleted revision uploaded again proven by CONAN-5).
+[upload.go](../../../internal/formats/conan/upload.go), unit `TestR_CONAN_013_ACompleteRevisionNeverChanges`, integration `conanlocal`;
+CONAN-4: the listing in `files`; a deleted revision uploaded again is proven by CONAN-5).
 
 - **A complete revision never changes** (Q-CONAN-13): a `PUT` of one of its files with the same bytes answers `201` and stores nothing; with
   other bytes `400` "The revision <rrev> is complete; new content is a new revision." New content of a reference is a new revision, which
@@ -504,7 +514,8 @@ Priority: **P2** · Covers: PKG-CONAN-006
 
 Status: **Partly built** (CONAN-3: the pending state, its completion by a repeated upload, and `ServeCheck` of
 [hooks.go](../../../internal/formats/conan/hooks.go), which serves no pending file on any path; unit
-`TestR_CONAN_014_APendingFileIsNotServed`, integration `conanlocal`; the JSON answers are CONAN-4's, the version page CONAN-10's).
+`TestR_CONAN_014_APendingFileIsNotServed`, integration `conanlocal`; CONAN-4: no JSON answer names one, unit
+`TestR_CONAN_006_WhatIsNotHeldIs404`; the version page is CONAN-10's).
 
 - **A revision without an accepted manifest** is unfinished (Q-CONAN-10): it is in no JSON answer, its files are not downloadable, and a
   client that uploads it again replaces each pending file with `deploy` alone (an interrupted upload's retry).
@@ -720,7 +731,9 @@ Acceptance criteria: R-CONAN-030's e2e set.
 ### R-CONAN-024 · Lockfiles and revisions through Quader
 Priority: **P2** · Covers: PKG-CONAN-007, PKG-CONAN-008
 
-Status: **Not built** (packages CONAN-4 and CONAN-8; CONAN-11 runs it with the client).
+Status: **Built** for the class local (CONAN-4: the pinned revision is in `revisions` with its time and its files are served; unit
+`TestR_CONAN_006_TheJSONAnswers`, integration `conanlocal`; Conan 2.35.0 installed from a lockfile on 2026-12-20 [V-run]; the virtual is
+CONAN-8's, the e2e case CONAN-11's).
 
 - **A lockfile made through Quader** pins `<rrev>%<time>` with the time of R-CONAN-005; the time of a revision never changes, in no class
   (Q-CONAN-19), so a lockfile made today reads the same pin tomorrow.
@@ -884,8 +897,8 @@ Acceptance criteria:
 ### R-CONAN-030 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-3: the leaves, the kit and the write path's cases of
-[conanlocal](../../../test/integration/conanlocal/local_test.go)).
+Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-4: the leaves, the kit, the renderers and the cases of
+[conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads and reads).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -918,8 +931,9 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the preset's row in R-REPO-062's table and the sentence on its probe
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); Conan in R-VULN-003's
 sentence of ecosystems OSV lacks ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in
-[spec/README.md](../README.md). Made by CONAN-3: R-ARCH-003's tree, R-API-079's row, R-AUTH-033's row and R-AUTHZ-034's row. Made by the
-packages that build the rest of the format (the plan's checklist): R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (CONAN-5);
+[spec/README.md](../README.md). Made by CONAN-3: R-ARCH-003's tree, R-API-079's row, R-AUTH-033's row and R-AUTHZ-034's row. Made by
+CONAN-4: R-STOR-071's row. Made by the packages that build the rest of the format (the plan's checklist): R-MAL-016's row, R-SIG-044's and
+R-SIG-063's rows (CONAN-5);
 R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (CONAN-7); R-VULN-038's list of formats without a runtime and the
 formats R-EP-018 names (CONAN-9).
 
@@ -1606,6 +1620,37 @@ Context: "latest" is the revision with the newest time (R-CONAN-005); two replic
 
 **Choice:** (a). It closes the gap this page named H-4353. **Applied in the spec:** R-CONAN-005.
 
+### Q-CONAN-46 · A binary search answers at most 32 MiB
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-4 — selected from the options below; it stands until
+the owner objects. Built: `handleBinaries` of [answers.go](../../../internal/formats/conan/answers.go).
+
+Context: the answer holds the `conaninfo.txt` of every binary of a recipe revision, each up to 1 MiB (R-CONAN-012), and nothing bounds how
+many binaries a holder of `deploy` uploads. Conan's protocol has no pages.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At most 32 MiB of `conaninfo.txt`, beyond it `400 conan_search_too_large` (chosen) | A request's memory is bounded; a text has about 1 KB, so the bound lies at tens of thousands of binaries of one recipe revision | Such a recipe revision cannot be searched; an install reads a binary by its package ID and goes on |
+| (b) No bound | Every search is answered | One uploader decides the memory of every reader's request |
+| (c) The first 32 MiB | An answer | Conan takes the rest for absent and builds or uploads it again |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-006.
+
+### Q-CONAN-47 · The recipe search is sorted by name and Conan's order of versions
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-4 — selected from the options below; it stands until
+the owner objects. Built: `renderReferences` of [search.go](../../../internal/formats/conan/search.go).
+
+Context: R-CONAN-006 said "sorted". The client resolves a range over the list by itself, whatever its order; a person reads the list in
+`conan search`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) By name, then in Conan's version order (chosen) | `1.9.0` before `1.10.0`, as the screens list versions | A key per reference: 10,000 at most |
+| (b) By the reference's text | No key | `1.10.0` before `1.9.0` |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-006.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -1719,3 +1764,10 @@ Component: the platform's removal of a single file (R-STOR-018, `DELETE /files/�
 `conanfile.py` or an archive of a complete revision and leaves its manifest. **Live** until package CONAN-5: the revision still counts as
 complete, its upload skips nothing and answers the missing file with `400 conan_revision_complete`. Removing the version, or the manifest
 too, and uploading again brings it back.
+
+### H-4386 · A new recipe revision starts a version's download number again
+
+Component: the lead file (R-CONAN-001, Q-CONAN-42). Subject: a version with more than one recipe revision. **Live** there: the screens'
+number and time of a version's downloads are those of `conanfile.py` of its newest recipe revision, so after an upload of a new revision
+they say "Never", and an install a lockfile pins to an older one does not show. Every fetch is still counted at its file, and a cleanup
+rule's last download reads every file of the version, so no rule removes a version that lockfiles still install.

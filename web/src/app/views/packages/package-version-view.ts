@@ -232,8 +232,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   rubygems: true,
   // A dependency names a package, which a pub repository holds by its name as written (formats/pub.md R-PUB-003).
   pub: true,
-  // A requirement names a recipe, which a Conan repository holds by its name (formats/conan.md R-CONAN-003).
-  conan: true,
+  // Until a recipe's requirements are read (formats/conan.md R-CONAN-027, package CONAN-9), **Used by** would say that nothing uses it.
+  conan: false,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);

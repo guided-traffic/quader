@@ -15,8 +15,8 @@ import (
 
 // TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes: the ping and the login; a recipe and a binary uploaded in Conan's order, a
 // second revision of each, the rows, the version and its lead file; each refusal that rests on the stack and an upload repeated after one;
-// the challenge; the paths that are no route, the raw write and the reindex. One installation, about seventy requests with files of a few
-// hundred bytes.
+// the challenge; the paths that are no route, the raw write and the reindex; then the reads (reads_test.go). One installation, about 180
+// requests with files of a few hundred bytes.
 func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 	e := newEnv(t)
 	one, two := conantest.Recipe("acme-core/1.0.0", "one"), conantest.Recipe("acme-core/1.0.0", "two")
@@ -176,6 +176,11 @@ func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", e.alice, nil); a.Status != http.StatusMethodNotAllowed {
 			t.Fatalf("the reindex: %d %s", a.Status, a.Body)
 		}
+	})
+
+	t.Run("the reads", func(t *testing.T) {
+		e := e.at(t)
+		e.reads()
 	})
 }
 

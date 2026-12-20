@@ -70,7 +70,7 @@ Every registry Quader serves today and every one planned. Every format is also s
 | PHP Composer | `composer` | ✅ local · remote · virtual |
 | RubyGems | `gem`, Bundler | ✅ local · remote · virtual |
 | Dart and Flutter (pub) | `dart pub`, `flutter pub` | ✅ local · remote · virtual |
-| Conan | `conan` | 🚧 local, uploads only |
+| Conan | `conan` | 🚧 local |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |

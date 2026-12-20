@@ -1353,7 +1353,7 @@ const (
 	CodePubVersionExists = "pub_version_exists"
 )
 
-// Codes of the Conan format (formats/conan.md R-CONAN-003, R-CONAN-004, R-CONAN-011 to R-CONAN-013). The format answers each as one line
+// Codes of the Conan format (formats/conan.md R-CONAN-003, R-CONAN-004, R-CONAN-006, R-CONAN-011 to R-CONAN-013). The format answers each as one line
 // "<code>: <sentence>", which the client prints (R-CONAN-010).
 const (
 	// CodeConanInvalidReference: conan_invalid_reference (Invalid), a reference outside Conan's rule (R-CONAN-003).
@@ -1375,6 +1375,9 @@ const (
 	// CodeConanRevisionComplete: conan_revision_complete (Invalid), other bytes for a file of a complete revision (R-CONAN-013). It is a
 	// 400 as every refusal of an upload's file, because the client shows no other status's body (Q-CONAN-7).
 	CodeConanRevisionComplete = "conan_revision_complete"
+	// CodeConanSearchTooLarge: conan_search_too_large (Invalid), a recipe search that matches more than 10,000 references, or a binary
+	// search whose binaries have more than 32 MiB of conaninfo.txt (R-CONAN-006).
+	CodeConanSearchTooLarge = "conan_search_too_large"
 )
 
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
@@ -2019,6 +2022,7 @@ var registry = []CodeInfo{
 	{CodeConanRevisionMismatch, Invalid, "Conan revision mismatch", "The revision's files are not what its identity says: the revision is not the hash of its manifest, the package ID not the SHA-1 of conaninfo.txt, a file or a member of an archive not listed in the manifest with its MD5, a listed path no file holds, or two archives of one kind. The detail names the file. The revision stays unfinished; the client uploads it again from its cache."},
 	{CodeConanInvalidUpload, Invalid, "Invalid Conan upload", "The file is none Conan uploads to a recipe revision (conanfile.py, conan_export, conan_sources, conanmanifest.txt, metadata/<path>) or to a package revision (conaninfo.txt, conan_package, conanmanifest.txt, metadata/<path>), its bytes are not those of the X-Checksum-Sha1 the client sent, or the recipe revision of the binary is not in the repository: upload the recipe first. Nothing was stored."},
 	{CodeConanRevisionComplete, Invalid, "Conan revision complete", "The revision is complete, and its files never change: a lockfile that pins it names these bytes. New content of a recipe or a binary is a new revision, which conan makes itself. Only a file below metadata/ is replaced, with the permission overwrite. Nothing was stored."},
+	{CodeConanSearchTooLarge, Invalid, "Conan search too large", "The pattern of conan search matches more than 10,000 references, or the binaries of a recipe revision have more than 32 MiB of conaninfo.txt together. Name more of the reference, or ask for one binary."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

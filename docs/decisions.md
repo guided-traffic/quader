@@ -15818,22 +15818,18 @@ screen would tell the reader that a searching upstream has no search.
 
 ### ADR-813 · Kit check 21 compares nothing while a format has no read built
 
-**Status:** Decided by the development agent on 2026-12-20, building package CONAN-3; it stands until the owner objects.
+**Status:** Withdrawn on 2026-12-20 with package CONAN-4: Conan's reads are built, no format needs the exemption, and the check fails again
+for every format with package names whose cases compare nothing. Was: decided by the development agent the same day, building package
+CONAN-3.
 
 **Context.** Check 21 ([spec/bastion.md](spec/bastion.md) R-BAS-086) compares the answer of a package's reader with that of a
-repository's reader and fails a format with package names whose cases compare nothing. Conan lands its uploads (CONAN-3) before its reads
-(CONAN-4): every read answers `404`, so no case can be compared, and no fixture can satisfy the check.
+repository's reader. Conan's uploads (CONAN-3) were built before its reads (CONAN-4), so for one package every read answered `404` and no
+fixture could satisfy the check.
 
-**Decision.** A format passes check 21 without a comparison when each of its `Metadata` and `Download` routes stands in
-`Fixture.NoContent` with its reason (`readsNotBuilt` of [checks_package.go](../internal/formats/formattest/checks_package.go)).
+**Decision.** For that package alone, a format passed check 21 without a comparison when each of its `Metadata` and `Download` routes stood
+in `Fixture.NoContent` with its reason.
 
-**Consequences.** Check 7 refuses the `NoContent` entry of a route a case serves, so the exemption ends with the first read that is built and
-no later change can fall back to it unseen. No other check changes, and the format contract does not either.
-
-**Alternatives considered.** `Skip` for check 21: a format with routes or package names cannot skip it, and a skip outlives its reason. One
-read built ahead of its package: its list filter and its `ETag` belong with the others.
-
-**Spec:** [spec/bastion.md](spec/bastion.md) R-BAS-086; [developer/formats.md](developer/formats.md).
+**Consequences.** A format lands with at least one document or file it serves, as every format but Conan did.
 
 ## Decisions by the development agent
 
@@ -18075,10 +18071,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-45 questions on [spec/formats/conan.md](spec/formats/conan.md).
+47 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 45 questions</summary>
+<summary>Q-CONAN: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18127,6 +18123,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-43](spec/formats/conan.md#q-conan-43--an-errors-body-starts-with-its-code) | An error's body starts with its code | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) `<code>: <sentence>`, as NuGet, RPM and RubyGems answer | — |
 | [Q-CONAN-44](spec/formats/conan.md#q-conan-44--one-table-of-revisions-and-a-binary-is-no-row) | One table of revisions, and a binary is no row | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) `conan_revisions` for both kinds, `conan_files` by item | — |
 | [Q-CONAN-45](spec/formats/conan.md#q-conan-45--a-revisions-time-is-the-databases-read-under-the-packages-lock) | A revision's time is the database's, read under the package's lock | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) The database's clock, read once the package's row is locked | — |
+| [Q-CONAN-46](spec/formats/conan.md#q-conan-46--a-binary-search-answers-at-most-32-mib) | A binary search answers at most 32 MiB | Decided by the development agent on 2026-12-20 in building package CONAN-4 | (a) At most 32 MiB of `conaninfo.txt`, beyond it `400 conan_search_too_large` | — |
+| [Q-CONAN-47](spec/formats/conan.md#q-conan-47--the-recipe-search-is-sorted-by-name-and-conans-order-of-versions) | The recipe search is sorted by name and Conan's order of versions | Decided by the development agent on 2026-12-20 in building package CONAN-4 | (a) By name, then in Conan's version order | — |
 
 </details>
 

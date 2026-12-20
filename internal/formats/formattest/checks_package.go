@@ -96,8 +96,7 @@ func onlyPackage(p string, prior func(formats.Target) error) func(formats.Target
 //
 // A response that draws on another package must decide a package-less read as well (Host.Authorize with a target that names no
 // package), so that it belongs to no package and only a reader of the repository shares it. A format with package names names
-// OtherPackage, and at least one of its cases must be compared, so the check cannot pass on a fixture that exercises nothing, unless
-// NoContent lists every document and file of the format as not built yet (readsNotBuilt); a case
+// OtherPackage, and at least one of its cases must be compared, so the check cannot pass on a fixture that exercises nothing; a case
 // whose status changes once OtherPackage is stored fails, since it would leave the check nothing to compare.
 func (r *run) packageShapes() {
 	if len(r.f.Routes()) == 0 {
@@ -135,28 +134,12 @@ func (r *run) packageShapes() {
 			compared++
 		}
 	}
-	if r.d.PackageNames && compared == 0 && !r.readsNotBuilt() {
+	if r.d.PackageNames && compared == 0 {
 		r.failf("%s: no content case's answer was decided for exactly one package, so the check compared no reader of a package with a reader of "+
 			"the repository: give the fixture a case of a package document or a file", CheckPackageShape)
 	}
 	r.remoteShapes()
 	r.mergeShapes()
-}
-
-// readsNotBuilt reports a format whose documents and files are all yet to come: it has Metadata or Download routes and NoContent lists
-// each with its reason (ADR-813). Check 7 refuses the entry of a route a case serves, so the first read that is built ends it.
-func (r *run) readsNotBuilt() bool {
-	listed := 0
-	for _, rt := range r.f.Routes() {
-		if rt.Kind != formats.Metadata && rt.Kind != formats.Download {
-			continue
-		}
-		if _, ok := r.fx.NoContent[rt.Name]; !ok {
-			return false
-		}
-		listed++
-	}
-	return listed > 0
 }
 
 // remoteShapes is check 21 over the remote class (H-1390): every document of the Remote fixture is served on a Host of the remote class

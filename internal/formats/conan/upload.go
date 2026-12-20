@@ -221,18 +221,3 @@ func (f *Format) handleDelete(context.Context, *formats.Request, http.ResponseWr
 	return errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
 		"Revisions are not removed through Conan's API here; remove the version on its page.")
 }
-
-// handleAbsent answers the reads of a reference until package CONAN-4 builds them (R-CONAN-006): 404, which an upload reads as a revision
-// to send. A reference outside Conan's rule is its 400.
-func (f *Format) handleAbsent(_ context.Context, rq *formats.Request, _ http.ResponseWriter) error {
-	l, err := locate(rq.Params)
-	if err != nil {
-		return err
-	}
-	return notFound("revision of " + l.ref.String() + " it serves")
-}
-
-// handleSearch answers the recipe search until package CONAN-4 builds it (R-CONAN-006).
-func (f *Format) handleSearch(context.Context, *formats.Request, http.ResponseWriter) error {
-	return notFound("recipe search")
-}

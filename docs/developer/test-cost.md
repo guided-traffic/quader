@@ -3217,3 +3217,19 @@ beside other sessions' runs at a load average of 40 to 70) [V] unless marked [I]
 No e2e leg is added (CONAN-11 is the format's). With 25 formats the cost stays the format's own: every case is in the format's package or
 area. The check of a large package is a measurement, run once and written down in
 [H-4355](../spec/formats/conan.md#h-4355--a-package-past-the-bounds-of-the-archive-check-is-refused), not a test.
+
+## 82. What the reads of a local Conan repository add (CONAN-4, 2026-12-20)
+
+The JSON answers, the recipe search, the downloads and the filter of what a caller may read (formats/conan.md R-CONAN-005, R-CONAN-006,
+R-CONAN-013, R-CONAN-014, R-CONAN-024). Measured on the development machine (`darwin/arm64`, beside other sessions' runs at a load average
+of about 25) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/conan` | `TestR_CONAN_006_*` (five), `TestR_CONAN_005_AFileOfARevisionIsKept`; the kit's cases now serve every read | `TestR_CONAN_006_TheRecipeSearch` 0.05 s with its 10,001 rows, the others under 0.01 s each, the package 0.55 to 0.59 s [V] | revisions under 1 KB; rows without files | the job `unit tests`: about 0.2 s [I] |
+| Unit, `internal/formats/conan/refs` | the range of names in `TestR_CONAN_003_TheSearchPatternIsConans` | under 0.01 s [V] | a table of patterns | nothing measurable [I] |
+| Integration, area `conanlocal` | `the reads` of `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`: a third repository of the same installation, about 110 requests | 1.0 s; the area's test 6.2 s, its package 7.4 s [V] | seven revisions under 1 KB each | the shard holding `conanlocal`: about 1 s [I] |
+
+No render, no e2e leg and no installation is added; `TestR_BAS_086_KitCheck21AcceptsAFormatWhoseReadsAreNotBuilt` is gone with its exemption.
+With 25 formats the cost stays the format's own. The cost of the search's statement is a measurement, run once and written down in
+[conan.md](conan.md#the-read-path), not a test.

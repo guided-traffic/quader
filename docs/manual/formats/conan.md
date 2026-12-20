@@ -1,6 +1,6 @@
 # Conan
 
-Keep the C and C++ recipes and binaries you build with Conan 2; uploads work today, downloads do not yet.
+Keep the C and C++ recipes and binaries you build with Conan 2, and install them from there.
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
@@ -13,8 +13,8 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 | Act | State |
 |---|---|
 | `conan remote add`, `conan remote login`, `conan upload` | works |
+| `conan install`, also from a lockfile, `conan search`, `conan list`, `conan download` | works |
 | the recipe's page in the web interface, its versions and files | works |
-| `conan install`, `conan search`, `conan list`, `conan download` | not yet: the repository answers `404`, as if it held nothing |
 | `conan remove` | not yet: delete the version on its page |
 | a remote of ConanCenter, a virtual repository | not yet |
 
@@ -53,6 +53,26 @@ Only then does the revision show. An upload that stopped half-way shows nowhere;
 never changes: new content is a new revision, which Conan makes itself. Files below `metadata/` may be added later, and replaced with
 **overwrite**.
 
+## Install
+
+An install needs **read** on the repository. `-r quader` asks this repository alone; without it, Conan also asks ConanCenter.
+
+```sh
+conan search "hello/*" -r quader                  # which versions there are
+conan list "hello/1.0.0:*" -r quader              # its binaries with their settings
+conan install --requires="hello/[>=1.0 <2]" -r quader
+```
+
+Without a lockfile, Conan takes the newest recipe revision. A lockfile pins the revision, and the repository keeps serving it after newer
+ones were uploaded:
+
+```sh
+conan lock create . -r quader                     # writes conan.lock
+conan install . -r quader --lockfile=conan.lock
+```
+
+A search finds what you may read, at most 10,000 references.
+
 ## Create a repository
 
 **New Conan repository** asks the key.
@@ -72,4 +92,5 @@ another MD5.`
 | `conan_invalid_manifest`, `conan_invalid_conaninfo`, `conan_invalid_archive` | the file cannot be read; an archive with a hard link, or past 100,000 files or 2 GiB unpacked, is refused too |
 | `conan_revision_complete` | the revision is complete and the file has other bytes |
 | `conan_invalid_reference` | a name, version, user or channel outside Conan's rule: lower-case letters, digits, `_`, `+`, `.` and `-` |
+| `conan_search_too_large` | the pattern matches more than 10,000 references: name more of the recipe. Or a recipe revision has more than 32 MiB of `conaninfo.txt`: ask for one binary by its package ID |
 | `shadows_remote_package` | a remote repository serves a recipe of this name |

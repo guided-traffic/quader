@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>148 codes</summary>
+<summary>149 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -44,6 +44,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `conan_invalid_version_range` | **Invalid Conan version range.** The version range is not one Conan reads (\>=1.0 \<2, ~1.2, ^1.2, 1.2.\*, \*, \>=1.0 \<2 \|\| \>=3, an option include\_prerelease after a comma). The detail names the part Conan does not read. |
 | `conan_revision_complete` | **Conan revision complete.** The revision is complete, and its files never change: a lockfile that pins it names these bytes. New content of a recipe or a binary is a new revision, which conan makes itself. Only a file below metadata/ is replaced, with the permission overwrite. Nothing was stored. |
 | `conan_revision_mismatch` | **Conan revision mismatch.** The revision's files are not what its identity says: the revision is not the hash of its manifest, the package ID not the SHA-1 of conaninfo.txt, a file or a member of an archive not listed in the manifest with its MD5, a listed path no file holds, or two archives of one kind. The detail names the file. The revision stays unfinished; the client uploads it again from its cache. |
+| `conan_search_too_large` | **Conan search too large.** The pattern of conan search matches more than 10,000 references, or the binaries of a recipe revision have more than 32 MiB of conaninfo.txt together. Name more of the reference, or ask for one binary. |
 | `conda_invalid_package` | **Invalid conda package.** The file is not a conda package Quader reads: a file name that is not \<name\>-\<version\>-\<build\>.conda or .tar.bz2 by CEP-26, a zip or a tar it cannot read or that crosses a bound, no info/index.json or two, an index.json without its name, version, build, build\_number or subdir, or one that names another file or another subdir than the path. The detail names the first. Nothing was stored. |
 | `condition_invalid` | **Condition invalid.** The condition exceeds depth 4, 64 leaves, 256 values in an in list, 512 characters of a regular expression, 1,024 characters of a literal or a glob, 256 characters of a claim name or path member, 16 path members or 64 KiB in all, or a leaf has no or several operators, an invalid glob or a regular expression that does not compile. |
 | `deb_distribution_required` | **Debian distribution required.** An upload to a Debian repository names at least one distribution (suite) with the distribution parameter. |

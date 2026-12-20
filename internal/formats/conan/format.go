@@ -1,6 +1,6 @@
 // Package conan is the format of Conan 2 recipe and binary repositories (formats/conan.md R-CONAN-001 to R-CONAN-030): a repository is a
-// Conan remote that speaks the server API v2 with revisions. This package holds the class local and its write path; the reads are package
-// CONAN-4's, the removals CONAN-5's, the class remote CONAN-6's.
+// Conan remote that speaks the server API v2 with revisions. This package holds the class local with its uploads and its reads; the
+// removals are package CONAN-5's, the class remote CONAN-6's.
 //
 //	conan remote login ─▶ GET  <repo>v1/ping                            ─▶ X-Conan-Server-Capabilities: revisions (R-CONAN-007)
 //	                      GET  <repo>v2/users/authenticate              ─▶ the token it was sent as a password (R-CONAN-008)
@@ -8,10 +8,14 @@
 //	                      GET  <repo>v2/users/check_credentials         ─▶ the caller's name
 //	                      PUT  …/revisions/<rrev>/files/<file>          ─▶ a pending file of the revision (R-CONAN-014)
 //	                      PUT  …/revisions/<rrev>/files/conanmanifest.txt ─▶ the revision checked and complete (R-CONAN-012)
+//	conan install      ─▶ GET  <repo>v2/conans/search?q=<name>/*        ─▶ the references, for a version range (R-CONAN-006)
+//	                      GET  …/latest, or …/revisions for a lockfile  ─▶ the revision and its time (R-CONAN-024)
+//	                      GET  …/files, …/files/<file>                  ─▶ the revision's files (R-CONAN-005)
 //
 // The leaves refs, version, manifest, conaninfo, archive and recipe hold Conan's rules and readers. This package holds the routes
 // (routes.go) and the stored layout (paths.go), the errors (errors.go), the ping and the login (login.go), the upload of a file
-// (upload.go), the completion of a revision (complete.go), the commit hook (hooks.go) and the data port (store.go) that
+// (upload.go), the completion of a revision (complete.go), the commit hook (hooks.go), the JSON answers (answers.go), the recipe search
+// (search.go), what a caller may read of them (filter.go), the downloads (download.go) and the data port (store.go) that
 // internal/formatdata/conan implements.
 package conan
 

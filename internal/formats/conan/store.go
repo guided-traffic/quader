@@ -10,7 +10,8 @@ import (
 )
 
 // Store is the format's data port (Q-ARCH-193): the tables conan_revisions and conan_files, implemented by internal/formatdata/conan and
-// bound by the composition root. The commits of an upload write through it in their transactions; the upload's checks read through it.
+// bound by the composition root. The commits of an upload write through it in their transactions; the upload's checks and the answers of the
+// reads are made from it.
 // Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
 	// Revision reads the revision of a key; found is false for one the repository never took a file of.
@@ -27,6 +28,16 @@ type Store interface {
 	Complete(ctx context.Context, tx formats.Tx, revisionID int64, at time.Time, conaninfo []byte) error
 	// Pending reports whether an item is a file of a revision that is not complete (R-CONAN-014).
 	Pending(ctx context.Context, itemID int64) (bool, error)
+	// Revisions lists at most limit revisions the repository holds, the newest first and of two with one time the one whose text is later:
+	// the recipe revisions of the key's reference, or with its PackageID the package revisions of that binary of the recipe revision RRev
+	// (R-CONAN-005, R-CONAN-006).
+	Revisions(ctx context.Context, k rows.Key, limit int) ([]rows.Dated, error)
+	// Binaries lists the binaries of the key's recipe revision the repository holds a package revision of, by package ID. It ends with the
+	// first whose conaninfo.txt takes the sum past maxBytes, so a list past the bound is read no further.
+	Binaries(ctx context.Context, k rows.Key, maxBytes int64) ([]rows.Binary, error)
+	// References lists at most limit references the repository holds a recipe revision of, by name and version as text, that come
+	// after the reference after and whose name is below to. An after without a version stands before every version of its name.
+	References(ctx context.Context, repoID int64, after rows.Reference, to string, limit int) ([]rows.Reference, error)
 	// StoredVersions lists at most limit versions of a package the repository holds a recipe revision of, the newest revision first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of a completed revision in tx.

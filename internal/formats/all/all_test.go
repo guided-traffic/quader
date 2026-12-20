@@ -301,7 +301,7 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// An archive: dart pub checks it against the listing's archive_sha256 and follows a redirect to another origin without its token
 		// (formats/pub.md R-PUB-002).
 		"pub": {"pub.archive.get"},
-		// No file is served yet: what the client checks of one is decided with the reads (formats/conan.md R-CONAN-006, package CONAN-4).
+		// Conan compares no download with a digest; it looks only that the manifest is among the files (formats/conan.md R-CONAN-002).
 		"conan": nil,
 	}
 	seen := map[formats.ID]bool{}

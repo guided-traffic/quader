@@ -374,9 +374,6 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 			}
 		})
 	}
-	noPackageCase := func(fx *formattest.Fixture) {
-		fx.Content = slices.DeleteFunc(slices.Clone(fx.Content), func(c formattest.ContentCase) bool { return c.Path != "-/all" && c.Path != "-/search" })
-	}
 	check21 := func(edit func(*formattest.Fixture)) formattest.Result {
 		fx := base // a copy; the edits replace fields, never write through them
 		edit(&fx)
@@ -402,10 +399,8 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 			remote.Docs = []formattest.RemoteDoc{{Name: "left-pad", Path: "left-pad", Body: []byte("no document")}}
 			fx.Remote = &remote
 		}, "compared nothing of the remote class"},
-		{"a fixture whose cases decide no single package fails check 21", noPackageCase, "compared no reader of a package"},
-		{"a file route left out of NoContent fails check 21 although the documents are listed", func(fx *formattest.Fixture) {
-			noPackageCase(fx)
-			fx.NoContent = notBuilt(formats.Metadata)
+		{"a fixture whose cases decide no single package fails check 21", func(fx *formattest.Fixture) {
+			fx.Content = slices.DeleteFunc(slices.Clone(fx.Content), func(c formattest.ContentCase) bool { return c.Path != "-/all" && c.Path != "-/search" })
 		}, "compared no reader of a package"},
 	} {
 		t.Run("R-BAS-086 "+c.name, func(t *testing.T) {
@@ -414,27 +409,6 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 			}
 		})
 	}
-}
-
-// TestR_BAS_086_KitCheck21AcceptsAFormatWhoseReadsAreNotBuilt: a format that lists each of its documents and files in NoContent has
-// nothing to compare yet (bastion.md R-BAS-086).
-func TestR_BAS_086_KitCheck21AcceptsAFormatWhoseReadsAreNotBuilt(t *testing.T) {
-	fx := testformat.Fixture()
-	fx.Content, fx.Remote, fx.Merge, fx.NoContent = nil, nil, nil, notBuilt(formats.Metadata, formats.Download)
-	if got := formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckPackageShape).Result(formattest.CheckPackageShape); len(got.Failures) > 0 {
-		t.Fatal(strings.Join(got.Failures, "\n"))
-	}
-}
-
-// notBuilt is a NoContent that lists every route of the kinds.
-func notBuilt(kinds ...formats.RouteKind) map[string]string {
-	out := map[string]string{}
-	for _, rt := range testformat.New().Routes() {
-		if slices.Contains(kinds, rt.Kind) {
-			out[rt.Name] = "the read is not built yet"
-		}
-	}
-	return out
 }
 
 // TestR_BAS_024_KitCheck25: a package document whose 404 rests on the empty lookup of another package's row fails check 25 and no other

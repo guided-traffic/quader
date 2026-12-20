@@ -221,6 +221,7 @@ export interface DocPages {
   'formats/conan':
     | 'configure-the-client'
     | 'create-a-repository'
+    | 'install'
     | 'refusals'
     | 'upload-a-recipe-and-its-binaries'
     | 'what-works-today';

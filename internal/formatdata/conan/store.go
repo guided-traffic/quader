@@ -180,11 +180,75 @@ func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, l
 	var out []string
 	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
 		out, err = qs.ConanStoredVersions(ctx, q.ConanStoredVersionsParams{
-			Manifest: manifest.FileName, RepoID: repoID, Name: name, MaxRows: int32(min(max(limit, 0), math.MaxInt32)), //nolint:gosec // bounded above
+			Manifest: manifest.FileName, RepoID: repoID, Name: name, MaxRows: atMost(limit),
 		})
 		return err
 	})
 	return out, err
+}
+
+// Revisions implements the port.
+func (s *Store) Revisions(ctx context.Context, k rows.Key, limit int) ([]rows.Dated, error) {
+	var out []rows.Dated
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		out = nil
+		if k.IsRecipe() {
+			rs, err := qs.ConanRecipeRevisions(ctx, q.ConanRecipeRevisionsParams{
+				Manifest: manifest.FileName, RepoID: k.RepoID, Name: k.Name, Version: k.Version, MaxRows: atMost(limit),
+			})
+			for _, r := range rs {
+				out = append(out, rows.Dated{Revision: r.Revision, RevisedAt: r.RevisedAt.Time.UTC()})
+			}
+			return err
+		}
+		rs, err := qs.ConanPackageRevisions(ctx, q.ConanPackageRevisionsParams{
+			Manifest: manifest.FileName, RepoID: k.RepoID, Name: k.Name, Version: k.Version, Rrev: k.RRev, PackageID: k.PackageID,
+			MaxRows: atMost(limit),
+		})
+		for _, r := range rs {
+			out = append(out, rows.Dated{Revision: r.Revision, RevisedAt: r.RevisedAt.Time.UTC()})
+		}
+		return err
+	})
+	return out, err
+}
+
+// Binaries implements the port.
+func (s *Store) Binaries(ctx context.Context, k rows.Key, maxBytes int64) ([]rows.Binary, error) {
+	var out []rows.Binary
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.ConanBinaries(ctx, q.ConanBinariesParams{
+			Manifest: manifest.FileName, RepoID: k.RepoID, Name: k.Name, Version: k.Version, Rrev: k.RRev, MaxBytes: maxBytes,
+		})
+		out = make([]rows.Binary, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, rows.Binary{PackageID: r.PackageID, Conaninfo: r.Conaninfo})
+		}
+		return err
+	})
+	return out, err
+}
+
+// References implements the port.
+func (s *Store) References(ctx context.Context, repoID int64, after rows.Reference, to string, limit int) ([]rows.Reference, error) {
+	var out []rows.Reference
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.ConanReferences(ctx, q.ConanReferencesParams{
+			Manifest: manifest.FileName, RepoID: repoID, AfterName: after.Name, AfterVersion: after.Version, ToName: to,
+			MaxRows: atMost(limit),
+		})
+		out = make([]rows.Reference, 0, len(rs))
+		for _, r := range rs {
+			out = append(out, rows.Reference{Name: r.Name, Version: r.Version})
+		}
+		return err
+	})
+	return out, err
+}
+
+// atMost is a limit as a statement takes it.
+func atMost(limit int) int32 {
+	return int32(min(max(limit, 0), math.MaxInt32)) //nolint:gosec // bounded here
 }
 
 // maxPublishedFiles is the most files package.published names of one revision (audit.Published): its files are a handful, the metadata

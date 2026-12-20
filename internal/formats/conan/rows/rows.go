@@ -1,5 +1,6 @@
-// Package rows holds the values that cross the data port of the Conan format (Q-ARCH-193, formats/conan.md R-CONAN-005, R-CONAN-011 to
-// R-CONAN-014): a revision by its key, the files it holds, and the published event of a completed revision. The format
+// Package rows holds the values that cross the data port of the Conan format (Q-ARCH-193, formats/conan.md R-CONAN-005, R-CONAN-006,
+// R-CONAN-011 to R-CONAN-014): a revision by its key, the files it holds, the revisions, binaries and references an answer lists, and the
+// published event of a completed revision. The format
 // (internal/formats/conan) declares the port and internal/formatdata/conan implements it; both import this leaf, so that neither imports
 // the other.
 //
@@ -48,6 +49,23 @@ type File struct {
 	Path, Stored string
 	SHA256       [32]byte
 	Size         int64
+}
+
+// Dated is a revision of a recipe or of a binary with its time, as the answers latest and revisions give it (R-CONAN-006).
+type Dated struct {
+	Revision  string
+	RevisedAt time.Time
+}
+
+// Binary is a binary of a recipe revision by its package ID, with its conaninfo.txt.
+type Binary struct {
+	PackageID string
+	Conaninfo []byte
+}
+
+// Reference is a package and a version of it, as [Key] names them.
+type Reference struct {
+	Name, Version string
 }
 
 // ShadowPair is a virtual repository and the remote member of it whose package a first version shadows (R-REPO-048).

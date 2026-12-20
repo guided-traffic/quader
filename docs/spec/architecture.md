@@ -796,7 +796,7 @@ quader/
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
 │   │   ├── apk/                 # Alpine's and OpenWrt's apk repositories: the routes, the upload by PUT (formats/alpine.md); apkfile/ adb/ apkindex/ version/ apk's file formats and order, rows/ the data port's row types (leaf layer)
-│   │   ├── conan/               # Conan 2 remotes for C and C++: the ping, the login, the upload file by file and the completion of a revision (formats/conan.md); refs/ version/ manifest/ conaninfo/ archive/ recipe/ Conan's rules and readers, rows/ the data port's row types (leaf layer), conantest/ recipes and binaries for the tests
+│   │   ├── conan/               # Conan 2 remotes for C and C++: the ping, the login, the upload file by file and the completion of a revision, the searches, the lists and the downloads (formats/conan.md); refs/ version/ manifest/ conaninfo/ archive/ recipe/ Conan's rules and readers, rows/ the data port's row types (leaf layer), conantest/ recipes and binaries for the tests
 │   │   ├── conda/               # conda channels: the sharded and the classic index, the upload by PUT (formats/conda.md); condapkg/ version/ repodata/ conda's file formats, order and indexes, rows/ the data port's row types (leaf layer)
 │   │   ├── generic/
 │   │   ├── go/                  # Go modules below the module proxy protocol (formats/go.md); modpath/ version/ gomodfile/ modzip/ x/mod's rules, rows/ the data port's row types (leaf layer)

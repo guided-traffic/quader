@@ -2,6 +2,7 @@ package conan
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -116,6 +117,66 @@ func (t *twin) Pending(_ context.Context, itemID int64) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+func (t *twin) Revisions(_ context.Context, k rows.Key, limit int) ([]rows.Dated, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Dated
+	for _, r := range t.revisions {
+		at := r.key
+		at.PRev = ""
+		if k.IsRecipe() {
+			at.RRev = ""
+		}
+		rev := r.key.PRev
+		if k.IsRecipe() {
+			rev = r.key.RRev
+		}
+		if at == k && r.row.Held {
+			out = append(out, rows.Dated{Revision: rev, RevisedAt: r.row.RevisedAt})
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.Dated) int {
+		return cmp.Or(b.RevisedAt.Compare(a.RevisedAt), cmp.Compare(b.Revision, a.Revision))
+	})
+	return out[:min(len(out), limit)], nil
+}
+
+func (t *twin) Binaries(_ context.Context, k rows.Key, maxBytes int64) ([]rows.Binary, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Binary
+	for _, r := range t.revisions {
+		if !r.key.IsRecipe() && r.key.Recipe() == k && r.row.Held && !slices.ContainsFunc(out, func(b rows.Binary) bool { return b.PackageID == r.key.PackageID }) {
+			out = append(out, rows.Binary{PackageID: r.key.PackageID, Conaninfo: r.conaninfo})
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.Binary) int { return cmp.Compare(a.PackageID, b.PackageID) })
+	for i, n := 0, int64(0); i < len(out); i++ {
+		if n += int64(len(out[i].Conaninfo)); n > maxBytes {
+			return out[:i+1], nil
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) References(_ context.Context, repoID int64, after rows.Reference, to string, limit int) ([]rows.Reference, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	order := func(a, b rows.Reference) int {
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Version, b.Version))
+	}
+	var out []rows.Reference
+	for _, r := range t.revisions {
+		x := rows.Reference{Name: r.key.Name, Version: r.key.Version}
+		if r.key.RepoID == repoID && r.key.IsRecipe() && r.row.Held && x.Name < to && order(x, after) > 0 {
+			out = append(out, x)
+		}
+	}
+	slices.SortFunc(out, order)
+	out = slices.Compact(out)
+	return out[:min(len(out), limit)], nil
 }
 
 func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limit int) ([]string, error) {

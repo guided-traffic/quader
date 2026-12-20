@@ -221,14 +221,39 @@ func TestR_CONAN_003_TheSearchPatternIsConans(t *testing.T) {
 		{strings.Repeat("*?", MaxLength) + "*", true, nil},
 	} {
 		p := CompilePattern(c.q, c.ignoreCase)
+		from, to := p.Names()
 		var got []string
 		for _, r := range refs {
 			if p.Match(r) {
 				got = append(got, r.String())
+				if r.Name < from || r.Name >= to {
+					t.Errorf("CompilePattern(%q, %v).Names() = %q, %q leaves out %s", c.q, c.ignoreCase, from, to, r)
+				}
 			}
 		}
 		if !slices.Equal(got, c.want) {
 			t.Errorf("CompilePattern(%q, %v) matches %q, want %q", c.q, c.ignoreCase, got, c.want)
+		}
+	}
+	// What a search of the rows reads: the one name a pattern spells, the names that start with its first characters, or nothing.
+	for _, c := range []struct {
+		q          string
+		ignoreCase bool
+		from, to   string
+	}{
+		{"zlib/*", true, "zlib", "zlib\x01"},
+		{"ZLIB/1.3.1", true, "zlib", "zlib\x01"},
+		{"zl*b", true, "zl", "zl\x7f"},
+		{"zlib", true, "zlib", "zlib\x7f"},
+		{"z\u212a", true, "z", "z\x7f"},
+		{"*", true, "", "\x7f"},
+		{"", true, "", "\x7f"},
+		{"Zlib*", false, "", ""},
+		{"z\x00*", true, "", ""},
+		{strings.Repeat("a", MaxLength+1), true, "", ""},
+	} {
+		if from, to := CompilePattern(c.q, c.ignoreCase).Names(); from != c.from || to != c.to {
+			t.Errorf("CompilePattern(%q, %v).Names() = %q, %q, want %q, %q", c.q, c.ignoreCase, from, to, c.from, c.to)
 		}
 	}
 	if !CompilePattern(strings.Repeat("?", MaxLength), true).Match(Ref{"n" + strings.Repeat("a", 100), "1" + strings.Repeat("0", 97), "", ""}) {
