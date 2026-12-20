@@ -368,9 +368,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// is specified (R-HEX-001 to R-HEX-027, all P2, not built; the owner's order of 2026-12-20): 2029 + 27.
 		// 2084 since CRAN is specified (R-CRAN-001 to R-CRAN-028, all P2, not built; the owner's order of 2026-12-20): 2056 + 28.
 		// 2092 since VS Code extensions gain the classes local and virtual (R-VSX-027 to R-VSX-034, all P2, not built; the owner,
-		// 2026-12-20): 2084 + 8.
-		if len(m.Reqs) != 2092 || count[prioMVP] != 754 || count[prioP1] != 843 || count[prioP2] != 494 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2092 (754, 843, 494)",
+		// 2026-12-20): 2084 + 8. 2097 since a failed download from a remote says why (R-UI-299, R-CUR-034 to R-CUR-036, R-REPO-086,
+		// five P1 requirements, not built; the owner's order of 2026-12-20): 2092 + 5.
+		if len(m.Reqs) != 2097 || count[prioMVP] != 754 || count[prioP1] != 848 || count[prioP2] != 494 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2097 (754, 848, 494)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

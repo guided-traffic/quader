@@ -6111,6 +6111,37 @@ Acceptance criteria:
 - `PATCH` with `{"remote": {"mirror": {"paused": true}}}` makes the status `paused` and ends a running pass before its next
   package.
 
+### R-REPO-086 · A mirror's failed packages say why
+Priority: **P1** · Covers: quader-only
+
+The owner's order of 2026-12-20 for every download from a remote ([api-and-ui.md](api-and-ui.md) R-UI-299) holds for a mirror's pass: a
+package that fails three times is counted in `packagesFailed` and left to the next pass (R-REPO-053), and its last error was kept as
+text in `mirror_pending.last_error` that no API answered.
+
+- **The failure of a package** is kept in the failure form of the download queue ([remote-curation.md](remote-curation.md) R-CUR-011,
+  R-CUR-034, R-CUR-035, without `earlier`: the pending row counts the attempts), written by the pass's `failPackage` through the same
+  description of the engine's error. The column `mirror_pending.failure` (jsonb, at most 8 KiB) replaces `last_error`; migration
+  `<n>_mirror_pending_failure.sql`, the next free number at landing. The table stays transient: the failure goes when the name is taken,
+  when the pending row is removed, and at a restore ([Q-REPO-696](#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers)).
+- `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/failures?cursor=&limit=`: the pending names with a failure, the
+  latest first, each `{"name", "attempts", "permanent", "failure", "at"}`, cursor paging; the readers of the mirror's status (R-REPO-056);
+  the excerpt, the headers, the target and the answered host only to a holder of `manage` or `repositories:write-config` and the system
+  role `admin`, `upstreamWithheld` to the others. The status's `pass.packagesFailed` and `lastCompletePass.packagesFailed` stay; the
+  status's `errors.lastMessage` stays the pass's.
+- The remote's **Mirror** section shows "3 packages failed" with a link to the list, each package with the sentence and the details of
+  R-UI-299.
+
+Status: Not built (package DL-WHY-7).
+
+Acceptance criteria:
+
+- Unit (`internal/mirror`, `TestR_REPO_086_AFailedPackageKeepsItsFailure`, milliseconds, the memory store): a package that fails at a
+  `503` keeps its class, address and status; a success of it removes the failure.
+- Unit (`internal/api/v1`, `TestR_REPO_086_TheMirrorsFailuresGoToItsReaders`, microseconds): a reader of the configuration gets the
+  failures with `upstreamWithheld`, a holder of `manage` the excerpt, a reader without the configuration `403`.
+- Integration (area `mirrorapi`, `TestR_REPO_086_TheMirrorsFailedPackagesAreListed`, about 0.5 s, two pending rows written through the
+  store, no pass): the list, its paging and the migration's column.
+
 ### R-REPO-057 · Mirror observability
 Priority: **MVP** · Covers: quader-only
 
@@ -14706,6 +14737,25 @@ answered, and the screen showed none of it.
 | (b) A second member `stored` beside the path asked | Both paths in the answer | The caller sent the path asked; a second member repeats it |
 
 **Choice:** (a). **Applied in the spec:** R-REPO-019; [api-and-ui.md](api-and-ui.md) R-UI-022.
+
+### Q-REPO-696 · A mirror's failed package keeps the queue's failure, and its list is the mirror status's readers'
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: `mirror_pending.last_error` (text, at most 1,024 characters, [00040_mirror.sql](../../internal/meta/postgres/migrations/00040_mirror.sql))
+holds a package's last error with every URL reduced to its host (`sanitize` of [end.go](../../internal/mirror/end.go)); no API answers it.
+The mirror's status goes to the readers of the configuration (R-REPO-056, `requireMirrorReader` of
+[mirror_api.go](../../internal/api/v1/mirror_api.go)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A jsonb `failure` in the queue's form replaces the text; a list of its own for the status's readers, the upstream's words for who may change the remote (chosen)** | One form and one sentence for a failed download, wherever it ran; the readers already see the remote's address | A migration of a transient table; the address keeps its path, not only its host |
+| (b) Answer `last_error` in the status | No migration | A text in English that says nothing of side, stage or retry; up to the 1,000 names of a pass in one document |
+| (c) Write a failed package into the download queue | One list | A pass's package is no person's download; the queue's bounds and retries are not the pass's |
+
+**Choice:** (a). The address loses its query as the queue's does (R-CUR-011); its path is a file of the upstream, which a reader of the
+configuration can derive from the remote's address. **Applied in the spec:** R-REPO-086; [../security/mirror.md](../security/mirror.md).
 
 ## What this does not cover
 

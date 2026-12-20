@@ -114,6 +114,16 @@ repository type, but allow detailed settings."
   after it marked as not reached. The stages fit the connection tested; a language model's test always ends with a real request to
   the model that offers a tool and passes only on a tool call. A new connection test gets this view from the start
   ([R-UI-288](docs/spec/api-and-ui.md#r-ui-288--a-connection-test-shows-its-stages), `<quader-connection-test>`).
+- **A failed download from a remote says why** (owner, 2026-12-20, after a model's download read only "Fehler des Upstreams ·
+  `upstream_failed`", attempt 4 of 5, though Quader had refused it on its own bound: "Ich finde auch den Fehler absolut nichts-sagend. Es
+  muss möglich sein, am Fehler zu erkennen, was das Problem war. So hilft es nichts und am Ende brauch man wieder zugriff auf das
+  Container-Log von Quader was man in einer produktiven Umgebung nicht jedem geben möchte … Mach es bitte möglich wichtige und
+  hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren."): a failure says in one plain sentence what
+  went wrong, whose it was (the upstream, the connection, or Quader itself) and what helps; a refusal of Quader's is never called the
+  upstream's, and a failure that every attempt must repeat is not retried. Its technical details stand one click away in the browser:
+  the stages in order with the failed one's request and answer, the bytes, each attempt and why it is retried or not, the code and the
+  trace ID, the upstream's own words to who acts on them. This holds wherever a download from a remote is shown
+  ([R-UI-299](docs/spec/api-and-ui.md#r-ui-299--a-failed-download-from-a-remote-says-why-with-its-technical-details-on-demand)).
 - **Every UI change is rendered and looked at before it lands** (hard rule 11 of [rules.md](docs/projektplan/rules.md#2--hard-rules)): both schemes, wide and
   narrow, realistic data. The renders are never committed.
 

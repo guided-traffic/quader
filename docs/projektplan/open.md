@@ -19,16 +19,18 @@ order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
 3. **Chain 59** (CONAN-9, OLL-FACTS, UI-SMALL) is being picked by a lander-builder in worktree `landing59`, on chain 58. The owner
    approved OLL-FACTS's page ("OLL-FACTS freigegeben, mit CONAN-9 landen"). His MLX download of `muse-glimmer-1.5:30b-mlx-bf16` failed
    on the layer bound that OLL-FACTS raises.
-4. **DL-WHY** (its plan, `plans/dl-why-plan.md`, is being written): a failed download from a remote says in the browser why, with
-   its technical details on demand; ordered by the owner on 2026-12-20 ("Es muss möglich sein, am Fehler zu erkennen, was das Problem
-   war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"). Built after chain 59.
+4. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), planned on 2026-12-20): a failed download from a remote says in the
+   browser why, with its technical details on demand; ordered by the owner on 2026-12-20 ("Es muss möglich sein, am Fehler zu erkennen,
+   was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"). Seven
+   packages, 16.5 builder-days, two builders; built after chain 59, on the owner's standing line of Q-CUR-268 until he answers H-4480.
 5. **In work:** FOLLOW-1 (the follow-ups of the notes below), CRAN-1. Then CONAN-10 (after chain 59; the files tab names files by hash
    paths, R-UI-283), CONAN-11, the CONAN-8 subtest of a deploy-only user, CRAN-2 onwards, VSX-1 onwards, HEX-1 onwards.
 6. **For the owner tomorrow, one at a time:** the project switcher with and without its visibility icon, rendered (a private page);
    the editor extensions' questions 3 (an eligible account for one VS Code run; recommended: VS Code not offered until such a run) and 4
    (no registry signature on a local repository for now); Hex's organisation repositories (recommended: later); whether to ask
    support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it stays, it is
-   how conda tells two builds apart); DL-WHY's questions once planned.
+   how conda tells two builds apart); DL-WHY's one question, whether the address a failure names follows the configuration's consumer
+   view (H-4480; recommended: yes, DL-WHY-8, half a builder-day).
 7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
    format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
    the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in

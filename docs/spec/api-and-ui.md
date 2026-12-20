@@ -15589,8 +15589,10 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   its discovery document and its keys, a language model with its models list and a real request to the model that offers one harmless
   tool and passes only when the model answers with a call of it.
 - **One component** shows every test (`<quader-connection-test>`); a connection test added later uses it from the start (CLAUDE.md,
-  "A connection test shows its stages"). A test that is no connection of the server (the signed download link of **Settings ›
-  Storage**, which the person fetches) keeps its own form.
+  "A connection test shows its stages"). With package DL-WHY-5 its list of stages becomes the shared `<quader-stages>`, which a
+  failed download's row shows too (R-UI-299, [Q-UI-2460](#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display)).
+  A test that is no connection of the server (the signed download link of **Settings › Storage**, which the person fetches) keeps its
+  own form.
 - The places: the assistant's **Test connection** (R-AGENT-001), a remote repository's and the creation flow's **Test connection**
   and an upstream registry's account (R-UI-082), a CI issuer's test (`POST /api/v1/ci/issuers:test`).
 - **A stage that names a missing setting leads to it**: where the form holds that setting, the failed stage's reason is followed by a
@@ -16017,6 +16019,65 @@ Acceptance criteria:
 - Integration (the step "R-UI-294" of `TestR_OPS_025_SystemBanner` in
   [system_state_test.go](../../test/integration/api/system_state_test.go), on the banner's three replicas, eight requests): anonymous
   read of `warm`, a user refused, a mode refused, the administrator's theme on every replica, one event for two writes.
+
+### R-UI-299 · A failed download from a remote says why, with its technical details on demand
+Priority: **P1** · Covers: quader-only
+
+Decided by the owner on 2026-12-20. He started the download of an Ollama model on the tab **Downloads** of a remote and read only
+"Fehler des Upstreams · `upstream_failed`" and "Versuch 4 von 5 · nächster in 4 Minuten"; Quader had refused the model itself, on its
+bound of a model's layers: "Ich wollte gerade den Download von einem Model testen und wurde direkt enttäuscht. Ich finde auch den Fehler
+absolut nichts-sagend. Es muss möglich sein, am Fehler zu erkennen, was das Problem war. So hilft es nichts und am Ende brauch man wieder
+zugriff auf das Container-Log von Quader was man in einer produktiven Umgebung nicht jedem geben möchte, dadurch steigt dann die
+arbeitslast auf dem dem jeweiligen Admin. Mach es bitte möglich wichtige und hilfreiche technische details zu downloads von Remote-Servern
+in Browser zu erfahren."
+
+- **The row says it in one sentence.** A failed or waiting row of the tab **Downloads** (a person's, a bulk's, a sync's, a probe's, a
+  client's failed fetch) shows in its failure's cell one plain sentence in the screen's language, written from the failure's code, side
+  and members ([remote-curation.md](remote-curation.md) R-CUR-034, Q-CUR-169): what went wrong, whose it was, and what the reader can do.
+  "Quader does not take this model: its manifest names 12,000 layers, more than the 10,000 Quader reads." "registry.npmjs.org answered
+  503 Service Unavailable." "The connection to registry.example.com:443 failed: its certificate is not trusted here. An administrator
+  adds its CA in the remote's settings." The state's column says what follows: "Attempt 2 of 5 · next at 10:41", or "Not retried: every
+  attempt would end the same" where the failure's retry decision is `none` with `repeats`.
+- **A file is named as a person knows it** (R-UI-283): "the model's third file (2.1 GiB)", "layer 4 of 12"; a path with a digest stands
+  only in the details, with a copy action.
+- **The details on demand.** Opening the row shows, in this order:
+  1. **The stages** of R-CUR-035, one row each as the connection test shows them: name and manifest, admission, transfer, verification,
+     storing; each passed (with what it learned: "3 files named", "2 stored, 1 already stored · 46.0 MiB"), failed (its reason in words,
+     its facts), skipped or not reached. The failed stage folds its exchange: the method and the address ("shown without its query, which
+     can carry a credential"), the status with its reason phrase ("503 Service Unavailable"), the content type, the bytes received of how
+     many, the time, and the upstream's answer as text in a code block, or the muted line where the API withholds it (R-CUR-036).
+  2. **Attempts**: each attempt with its time, its class in words and its status, newest first; then the next attempt's time, or "Not
+     retried" with why ("every attempt would end the same", "the attempts are spent", "the upstream's limit holds the queue until 10:42").
+  3. **The facts**: the code, the class and the step in words with their value below (Q-CUR-134), the file, the job, and the **trace ID**
+     with a copy action and one sentence: "An administrator finds every log line of this attempt by this ID." **Copy report** copies the
+     row, the stages, the attempts and the facts as text (R-UI-214).
+- **Simple by default**: a row is closed; its cell holds the sentence and nothing technical. The details are one click away for every
+  reader, and what the upstream wrote only for whom R-CUR-036 answers it.
+- **The other places** a failed download from a remote is shown:
+  - the tab **Upstream**'s version row of a download that waits or failed: the same sentence, and **Details** opens the row on the tab
+    **Downloads** (`?name=`, R-UI-211);
+  - the top bar's downloads panel (R-UI-210): the sentence from the failure's class and code; **Show in queue** opens the row;
+  - the dialogs of a download's and a sync's preview: the error notice (R-UI-216) shows the problem's `failure` (R-CUR-036) as its stages,
+    beside its request ID;
+  - a mirror's failed packages (R-REPO-086): each with the sentence and the same details.
+
+  A failed download writes no audit event and sends no notification ([remote-curation.md](remote-curation.md) Q-CUR-315).
+- **One stage display** for both: `<quader-stages>` is taken out of `<quader-connection-test>`, which keeps its own words and its run, and
+  shows a connection's stages as before (R-UI-288, [Q-UI-2460](#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display)).
+- **One scrollbar** (R-UI-215): the stages, the attempts and the upstream's answer wrap in the row; nothing in it scrolls by itself.
+- **No reload** (R-UI-213): an opened row reads its details again while it is seen, as the tab reads its rows.
+
+Status: Not built (packages DL-WHY-5 and DL-WHY-6).
+
+Acceptance criteria:
+
+- Vitest ([download-words.spec.ts](../../web/src/app/features/repositories/downloads/download-words.spec.ts), milliseconds): each class,
+  side and retry decision gives its sentence; no sentence names a digest; an unknown code reads the class's sentence.
+- Vitest (`remote-downloads.spec.ts`, `stages.spec.ts`, milliseconds): a row opens to its stages, attempts and facts; the withheld line;
+  the trace ID's copy; **Copy report**'s text; the connection test's own spec passes unchanged on `<quader-stages>`.
+- Renders (about 9.7 s each): `remote-downloads-failed`, an Ollama remote with a model above the layer bound opened, a `503` row that waits
+  for attempt 3, a TLS failure, a client's failed fetch and a bulk whose versions could not be read, as a Maintainer and as a Reader (the
+  withheld line); `upstream-downloads-panel-failed`; `mirror-failures`; each light and dark, at 1,440 and 390 px.
 
 ## Decisions
 
@@ -45612,3 +45673,40 @@ led to the format's page for seven of the 21 formats a person can create and to 
 **Choice:** (a). The page leaves out the formats of the system repositories, and its remote table lists only formats with the class
 remote. Every guide's Documentation link opens its format's page; a format added without its line fails the test. **Applied in the
 spec:** R-UI-050 (Entry, Reference); the developer page [manual.md](../developer/manual.md).
+
+### Q-UI-2460 · A failed download's stages and a connection test's share one display
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-UI-299 shows a failed download in stages, as R-UI-288 shows a connection test. `<quader-connection-test>` of
+[connection-test.ts](../../web/src/app/shared/ui/connection-test.ts) takes a `ConnectionTestRun` (stages with a name, a state of passed,
+failed, skipped or not reached, a reason, facts, a time and an exchange), runs the test and copies its report; its words are the
+connection's ([connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Take the list of stages out of it as `<quader-stages>` (rows, states, facts, the folded exchange, the copied text), used by the connection test and by the download's row, each with its own words (chosen)** | One look for every kind of stages, as the owner asked of connection tests; each place keeps its own words and its own data | The connection test's template moves; its spec and its renders must stay as they are |
+| (b) Feed a download's stages into `<quader-connection-test>` as they are | No new component | A test's run, its button and its words of DNS and TCP in a list of downloads |
+| (c) A list of the download's own | Free to differ | Two displays of the same idea drift apart |
+
+**Choice:** (a). The states and the exchange's form are the connection test's; a download's stage names and reasons have their words in
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts). **Applied in the spec:** R-UI-299, R-UI-288.
+
+### Q-UI-2461 · The failure's cell is one sentence, and the opened row shows the stages, the attempts and the trace
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: the cell read "Upstream error · HTTP 503 · registry.npmjs.org" or, without a status, the class and the code
+([remote-curation.md](remote-curation.md) R-CUR-018): the owner's "Fehler des Upstreams · `upstream_failed`". The opened row held the
+sentence, the server's detail folded, and a list of facts.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The cell is the sentence of what went wrong and what helps; the opened row is the disclosure: stages, attempts, facts with the trace ID and **Copy report** (chosen)** | The plain path says it in words; the details are where the owner wants them, in the browser, for whoever reads the row | A longer cell; the class and the code move into the details |
+| (b) Keep the cell, add the stages to the opened row | The cell stays short | The cell still says "upstream" of Quader's refusals |
+| (c) A dialog of details | Room | One more layer; the row's place in the list is lost |
+
+**Choice:** (a). The filter **Failure** keeps the classes, so a reader still finds every row of one class. **Applied in the spec:** R-UI-299,
+[remote-curation.md](remote-curation.md) R-CUR-018.

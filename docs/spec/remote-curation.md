@@ -1170,7 +1170,9 @@ Priority: **P1** · Covers: RMT-027
   person's `POST` beyond it answers `429 download_queue_full` with the count; a bulk's expansion pauses until rows drain, and a probe that
   finds the queue full starts nothing (the outcome `queue_full` of R-REPO-065 stays only for this bound). Rows are never refused because
   others run: they wait.
-- **Retries.** A failed attempt of a class that a later attempt can overcome (`upstream_rate_limited` for a client's pre-emption,
+- **Retries.** R-CUR-034 adds the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry` and
+  `bound`, and decides the retries by class, code and progress ([Q-CUR-312](#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise));
+  until it is built, this rule holds. A failed attempt of a class that a later attempt can overcome (`upstream_rate_limited` for a client's pre-emption,
   `upstream_error`, `network`, `circuit_open`, `storage`, `internal`) waits `min(30 s × 2^(attempt−1), 1 h)`, ±20 %, up to
   `proxy.downloads.max_attempts` (5); a failure of another class ends the row `failed` at once. An upstream's rate limit is no failed
   attempt: it holds the queue (above).
@@ -1257,6 +1259,8 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 | `GET download-bulks/{id}` | the bulk with its counters and the counts of its rows by state | `200` |
 | `POST download-bulks/{id}/cancel` | stops the expansion and cancels its waiting rows | `200` |
 
+- R-CUR-036 adds the attempt's details of R-CUR-035 to a row's failure (its stages to `GET downloads/{id}` alone); until it is built,
+  the members below are the failure's.
 - A row's representation: `{"id", "name", "version", "origin", "state", "outcome", "attempts", "maxAttempts", "nextAttemptAt",
   "startedBy": {"id", "name"} | null, "bulk", "request", "files", "stored", "present", "refused", "bytes", "failure", "createdAt",
   "startedAt", "finishedAt", "delivery"}` (`delivery` as in R-CUR-009, so an examined row says it is not delivered). `startedBy` names a
@@ -1723,6 +1727,9 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     and `name`, the rows of one package, which the link **Show in queue** of the top bar's downloads panel opens
     ([api-and-ui.md](api-and-ui.md) R-UI-211): a line "Only the downloads of <name>." with **Show every download** stands above the
     rows until it is cleared.
+    R-UI-299 makes the failure's cell one sentence of what went wrong and what helps, and the opened row its stages, attempts and trace
+    ([Q-UI-2461](api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace));
+    until it is built, the table below holds.
     The table: **Package** (name and version, a row that fetches what the rules do not deliver marked "Not delivered here: stored for
     examination"), **Origin**, **State** (the badge, a done row's outcome, "Attempt 2 of 5 · next in 4 minutes"), **Progress** ("2 of 3
     files · 46.0 MiB", the files a gate refused), **Failure** (the class, the upstream's status or else the engine's code, the host:
@@ -2615,6 +2622,156 @@ Acceptance criteria:
 - Renders: a Terraform remote's tab with the disclosure open and the not-found answer, a Go and a Maven remote, both schemes, 390, 1024
   and 1440 px, English and German; the manual's shot `remote-upstream-name-guide`.
 
+### R-CUR-034 · A failure says whose it is and whether another attempt can change it
+Priority: **P1** · Covers: quader-only
+
+Decided by the owner on 2026-12-20, after a model's download failed on Quader's own layer bound and the tab Downloads called it
+"Fehler des Upstreams · `upstream_failed`", attempt 4 of 5: "Es muss möglich sein, am Fehler zu erkennen, was das Problem war."
+(the whole order in [api-and-ui.md](api-and-ui.md) R-UI-299). What the failure's members must be, so that a screen and a script can say it:
+
+- **Whose failure** (`side`, from the class): `upstream` (the upstream answered, and its answer is the cause: not found, the account
+  refused, a limit, its own failure, an answer the protocol does not allow, bytes that do not match), `connection` (no answer came: the
+  name, the connection, TLS, a body cut short), `quader` (Quader decided: a bound, a policy, a gate, the remote's configuration, the
+  storage, the circuit, an error of its own). A refusal by Quader is never `upstream`.
+- **Two classes more** in R-CUR-011's closed list ([Q-CUR-311](#q-cur-311--an-unspecific-code-is-classified-by-the-exchange-the-attempt-saw-and-a-bound-by-a-mark-it-carries)):
+  `upstream_invalid`, side `upstream`, at the new step `parse` after `body`: the upstream answered with a success, and what it sent is not
+  what the protocol says (a manifest that does not parse, an HTML page where JSON belongs, a document the format refuses); and
+  `configuration`, side `quader`: the remote's own configuration stops the request (`upstream_secret_unavailable`, `upstream_loop`,
+  `certificate_host_refused`).
+- **A bound is Quader's.** A bound Quader sets (the layers of a model, a document's or a file's size, the entries of a page, a download's
+  time) carries `bound` `{"name", "limit", "value"}` from where it is decided, through every wrapper of a format: class `bound`, side
+  `quader`. What a client of the format reads is unchanged (an Ollama client still reads `MANIFEST_INVALID` where the protocol says so).
+- **An unspecific code is classified by what the attempt saw.** The engine records each exchange of an attempt with the upstream (R-CUR-035).
+  A format's error with an unspecific code (`upstream_error`, `upstream_failed`, or no error of Quader's shape) takes its class from the
+  attempt's last exchange: a success read whole is `upstream_invalid` at `parse`, with that exchange's address, status and bytes; an answer
+  whose status is no success takes the class of its status (R-REPO-029's `classifyStatus`); no answer leaves the class to the transport's
+  error, as today. The circuit keeps counting a success the format refused as an answer: the upstream is reachable.
+- **A body cut short** is `network` at `body`, code `upstream_body_short`, with `received` and `expected`.
+- **Every code has its row.** Each code the engine or a format raises with an upstream kind has its own row in the classification
+  (`classOf` of [failure.go](../../internal/proxy/failure.go)); a code without one fails a test. The rows that change:
+
+  | Code or case | Today | Becomes |
+  |---|---|---|
+  | a format's reader refuses a success it read (`ollama_manifest_invalid`, `malformed_request` of a reader) | `internal`, step `plan`, retried | `upstream_invalid`, `parse`, not retried |
+  | a format's bound raised under an unspecific code (Ollama's layer bound and about a dozen more) | `upstream_error`, retried | `bound`, not retried |
+  | `upstream_tls_failed`, `upstream_ssh_host_key_refused` | `upstream_error`, retried | `tls`, not retried |
+  | `upstream_loop`, `upstream_secret_unavailable`, `certificate_host_refused` | `upstream_error`, `network`, `internal`; retried | `configuration`, not retried |
+  | `catalogue_answer_too_large` | `upstream_error`, retried | `bound`, not retried |
+  | `deb_release_invalid` | `upstream_error`, retried | `upstream_invalid` (`bound` where it names one), not retried |
+  | `deb_index_mismatch`, `terraform_upstream_unverified` | `upstream_error`, retried | `integrity`, not retried |
+  | `terraform_module_source_refused` | `upstream_error`, retried | `content_refused`, not retried |
+  | `quota_exceeded` | `storage`, retried | `storage`, not retried |
+  | `download_timeout` | `bound`, never retried | `bound`, retried while each attempt stores something |
+
+- **The retry decision** (`retry`, [Q-CUR-312](#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise)):
+  `{"decision", "reason", "at"}`. `retry` with reason `may_pass` (`upstream_error`, `network`, `circuit_open`, `storage` but
+  `quota_exceeded`, `internal`) or `progress` (`download_timeout` after an attempt that stored a file or bytes) and `at` the next attempt's
+  time; `none` with `repeats` (every other class: the same request meets the same answer, decision or bound) or `attempts_spent`; `held`
+  with `limit_holds` (the upstream's rate limit, which holds the queue and counts no attempt). R-CUR-011's retries follow it. A person's
+  **Retry** starts the row again whatever the decision.
+- **Quader's sentence says the side.** `detail` names who decided: "Quader does not take this model: its manifest names 12,000 layers,
+  more than the 10,000 it reads. Another attempt ends the same." It never says "the upstream answered with an error" of a refusal of
+  Quader's.
+
+Status: Not built (package DL-WHY-1; the formats' bounds and wrappers DL-WHY-4).
+
+Acceptance criteria:
+
+- Unit (`internal/proxy`, `TestR_CUR_034_AFailureSaysWhoseItIs`, milliseconds, `httptest` answers of a few hundred bytes): every row of the
+  table; a `200` whose document the adapter refuses is `upstream_invalid` at `parse` with the address, the status and the bytes; a `503` a
+  format reports under its own code is `upstream_error` at `status`; a body cut at 100 of 300 bytes is `upstream_body_short` with both
+  counts; a bound wrapped twice is `bound` with its name, limit and value.
+- Unit (`internal/proxy`, `TestR_CUR_034_EveryUpstreamCodeHasItsClass`, about 1 s, the syntax trees of `internal/formats`, `internal/proxy`,
+  `internal/formathost`, `internal/hopmark` and `internal/outbound`): every code raised there with the kind `UpstreamFailed` or
+  `UpstreamTimeout` has a row of `classOf` (35 codes on 2026-12-20).
+- Unit (`internal/remotecuration/queue`, `TestR_CUR_034_TheRetryDecision`, milliseconds, the memory store and a fixed clock): each class's
+  decision and reason; `download_timeout` with and without progress; the end at `max_attempts` says `attempts_spent`.
+- Unit (`internal/formats/ollama`, `TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound`, milliseconds, a manifest of one more
+  descriptor than the bound built in memory): `bound` with the bound's name, limit and count, not retried.
+- Kit (check 28's tampered file, every remote format, microseconds; the subtest "R-CUR-034 a tampered file is integrity"): the class is
+  `integrity`.
+
+### R-CUR-035 · An attempt keeps what it saw, and the row its attempts
+Priority: **P1** · Covers: quader-only
+
+What R-UI-299 shows and R-CUR-036 answers is kept with the row
+([Q-CUR-313](#q-cur-313--what-an-attempt-saw-is-kept-in-the-rows-failure-bounded-and-goes-with-the-row)):
+
+- **The attempt's members**, added to R-CUR-011's `failure`: `side`, `retry` and `bound` (R-CUR-034); `received` and `expected`, the bytes
+  of the failing body and those its `Content-Length` or the plan named; `exchanges`, at most two (the plan's last document and the failing
+  file's request), each `{"role": "plan" | "file", "method", "address", "status", "contentType", "received", "expected", "ms",
+  "answeredHost"}`, the address without its query, the content type at most 100 bytes, `answeredHost` the host a redirect ended at,
+  without path and query; `trace`, the trace ID of the run (a job's run continues the trace of its enqueue in a span of its own,
+  [Q-OPS-500](operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id);
+  a client's failed fetch carries its request's); `job`, the ID of the run's job; `earlier`, the attempts before, newest first, at most 10,
+  each `{"attempt", "at", "class", "step", "code", "status", "side"}`, carried from failure to failure and kept across a person's **Retry**.
+- **Nothing more of the exchange**: no request header, no cookie, no request body, no answer header beyond the limit's (Q-CUR-174), no
+  query (R-CUR-011). The excerpt (512 bytes, as R-CUR-011) is also kept for a success the format refused; the query of every URL in it is
+  cut to `?…` before the scrub, so a signed address inside a document is cut as the address member is.
+- **Bounded**: the document is at most 8 KiB as JSON; beyond it the excerpt goes first, then `earlier`'s oldest entries.
+- **Where**: in the row's `failure` (jsonb, Q-CUR-20); no table and no migration. A client's failed fetch (origin `client`) and a bulk's
+  expansion have the same form. It goes with its row: R-CUR-011's retention (`done` and `cancelled` after 168 h, `failed` after 720 h, at
+  most 1,000 rows of failed client fetches per repository); a row that ends `done` keeps no failure, as today.
+- **The stages** are composed by the API from the row's step and counters, never stored
+  ([Q-CUR-316](#q-cur-316--a-downloads-stages-are-the-runs-five-steps-composed-from-what-the-row-keeps)): `plan` (name and manifest:
+  the documents read and the files they name), `gate` (admission: the format's gate, the vulnerability scanning's rule for a miss, the
+  populate record), `transfer` (each file's request and answer), `verify` (digest, size, media type, signature), `store`. Each
+  `{"stage", "state": "passed" | "failed" | "skipped" | "not_reached", "reason", "facts"}`: the stages before the failed one passed with
+  what they learned (files named; files admitted and refused; files stored and already stored, bytes), the failed one with the failure's
+  code as its reason and its exchange, the rest not reached; where every file was already stored, `transfer`, `verify` and `store` are
+  `skipped`.
+
+Status: Not built (package DL-WHY-2).
+
+Acceptance criteria:
+
+- Unit (`internal/proxy`, `TestR_CUR_035_AnAttemptRecordsItsExchanges`, milliseconds, `httptest`): a redirect to a signed address keeps the
+  address without its query and the answered host; a refused document's excerpt with `X-Amz-Signature=…` in a URL keeps `?…`; no header but
+  the limit's is kept; the document stays within 8 KiB with an excerpt and ten earlier attempts.
+- Unit (`internal/remotecuration/queue`, `TestR_CUR_035_TheEarlierAttemptsAreKeptAndBounded`, milliseconds, the memory store): twelve
+  failures keep ten, newest first; a person's **Retry** keeps them; `done` drops the failure.
+- Unit (`internal/api/v1`, `TestR_CUR_035_TheStagesOfAFailedDownload`, microseconds): each step gives its stages; every file already stored
+  skips three.
+- Unit (`internal/app`, `TestR_OPS_018_AJobsRunContinuesTheTraceOfItsEnqueue`, milliseconds, a job with a `traceparent` and one without):
+  the run's log lines carry one `trace_id`, the enqueue's trace where it was stored, a new one otherwise.
+- Integration (area `npm`, the step "R-CUR-035 the attempt's details" of `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries`, about 0.3 s
+  more, no new stub): the `503` row's `GET` answers the exchange, a trace ID of 32 hex digits, `earlier` after the second attempt and
+  `transfer` failed.
+
+### R-CUR-036 · The details through the API, and who reads which
+Priority: **P1** · Covers: quader-only
+
+- `GET downloads/{id}` answers the row's failure whole: R-CUR-011's members, R-CUR-035's and `stages`. `GET downloads` answers each row's
+  failure without `exchanges`, `earlier` and `stages`, so a page of 50 rows stays small. A bulk's failure (`GET download-bulks/{id}`) and the
+  list's `limit` carry the attempt's members in the same form, without stages.
+- **Who reads which** ([Q-CUR-314](#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)):
+  the line Q-CUR-268 draws stands and covers the new members.
+
+  | Member | A holder of `manage`, the system role `admin`, the row's starter | Every other reader of the queue |
+  |---|---|---|
+  | `class`, `side`, `step`, `code`, `file`, `address`, `status`, `retryAfter`, `retry`, `bound`, `received`, `expected`, `trace`, `job`, `earlier`, `stages`, `detail`, `attempt`, `at`; of each exchange its role, method, address, status, content type, bytes and time | yes | yes |
+  | `excerpt`, `headers`, `target`; an exchange's `answeredHost` | yes | `null`, and `upstreamWithheld` |
+
+  Whether `address` stays with every reader is the owner's to decide ([../security/remote-curation.md](../security/remote-curation.md)
+  H-4480); until he does, his line of Q-CUR-268 holds.
+- **The previews** of a download and of a sync (R-CUR-010, R-CUR-027): a refusal because the upstream's versions could not be read answers
+  its problem with the extension `failure` in this form, without stages and earlier attempts, drawn by the same line.
+- **The top bar's downloads** (R-UI-210): `failure` keeps `class`, `code` and `path`; the new classes and codes reach it unchanged.
+- **The Terraform provider** reads no part of the queue: its client has no operation of it
+  ([client.gen.go](../../internal/tfprovider/gen/client.gen.go)), and a row is the state of a run, not a resource to declare. Nothing is
+  added to it.
+- `api/openapi.yaml`: `RemoteDownloadFailure` gains the members, the enums gain `upstream_invalid`, `configuration` and `parse`; the
+  schemas `RemoteDownloadStage`, `RemoteDownloadExchange`, `RemoteDownloadAttempt`, `RemoteDownloadRetry` and `RemoteDownloadBound`.
+
+Status: Not built (package DL-WHY-3).
+
+Acceptance criteria:
+
+- Unit (`internal/api/v1`, `TestR_CUR_036_TheDetailsGoToTheirReaders`, microseconds, a failure of about 3 KiB): the row's view and the
+  list's for a reader, the starter and a holder of `manage`; `upstreamWithheld` only where something was kept.
+- Unit (`internal/api/v1`, `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy`, microseconds): the problem's `failure` for a reader
+  and a holder of `manage`.
+
 ## Changes to other pages
 
 Made in the same change as this page, each named in a decision block below or on its page:
@@ -2662,6 +2819,12 @@ Made in the same change as this page, each named in a decision block below or on
 - Q-CUR-284 (2026-12-15): R-CUR-015 (the codes of `examinationRefused`, the findings lists' row), R-CUR-018 (the sentence);
   [api-and-ui.md](api-and-ui.md) R-UI-214 and Q-UI-2154; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019 and
   Q-VULN-374; [../security/remote-curation.md](../security/remote-curation.md) narrows H-3701.
+- R-CUR-034 to R-CUR-036 (2026-12-20, plan DL-WHY): R-CUR-011 (the classes, the step `parse`, the retries), R-CUR-012 (the row's
+  failure), R-CUR-018 (the failure's cell and the opened row); [api-and-ui.md](api-and-ui.md) R-UI-299, Q-UI-2460 and Q-UI-2461;
+  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-086 and Q-REPO-696; [operations-and-observability.md](operations-and-observability.md)
+  R-OPS-018 and Q-OPS-500; ADR-845 in [decisions.md](../decisions.md); [../security/remote-curation.md](../security/remote-curation.md)
+  records H-4480 to H-4482, [../security/mirror.md](../security/mirror.md) and [../security/data-and-secret-flow.md](../security/data-and-secret-flow.md)
+  the failure of a mirror's package.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -6328,6 +6491,117 @@ more expensively than its plan.
 
 **Applied in the spec:** R-CUR-010 (the preview and the expansion).
 
+### Q-CUR-311 · An unspecific code is classified by the exchange the attempt saw, and a bound by a mark it carries
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: the formats and the engine raise 115 errors with the code `upstream_error` and 66 with `upstream_failed` (`internal/formats`,
+`internal/proxy`, `internal/formathost`, outside tests, on 2026-12-20) for two different things: an answer whose status is no success, and a success whose document the
+format does not read. A format's bound is often one of them too (Ollama's layer bound, `manifestRefused` of
+[remote.go](../../internal/formats/ollama/remote.go)). `classOf` makes every such error `upstream_error`, retried. A reader's own refusal
+(`malformed_request`, `payload_too_large` of a reader) lands in `internal`, retried. The owner's model with more layers than the bound was
+called the upstream's failure and fetched five times.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The engine records the attempt's exchanges; an unspecific code takes its class from the last one (a success read whole is `upstream_invalid`, else the status's class); a bound carries a mark (`errs.WithBound`) found anywhere in the cause chain; a test over the syntax trees fails a code with an upstream kind that has no row (chosen)** | Right for every format at once, also the next 20, without touching 181 sites; the census keeps a new code from falling back silently | The formats that wrap a bound must keep the cause (about ten sites); the recorder is one more value in a request's context |
+| (b) Give every site a precise code | Each failure names itself | 181 sites in 25 formats, and the next format writes `upstream_error` again |
+| (c) Classify by the message's text | No change in the formats | Text is for people and changes; a bound reads like an upstream's answer |
+
+**Choice:** (a). The census lists the 35 codes raised with an upstream kind on 2026-12-20. **Applied in the spec:** R-CUR-034, R-CUR-035,
+R-CUR-011 (the class list).
+
+### Q-CUR-312 · An attempt is retried only where another can end otherwise
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: the owner, 2026-12-20, at an attempt 4 of 5 that every attempt had to end the same: "Es muss möglich sein, am Fehler zu erkennen,
+was das Problem war." Retries were decided by the class alone (`FailureClass.Retryable`): `storage` was retried also for `quota_exceeded`,
+whose own text says that retrying does not help, and `download_timeout` never, though its sentence says a retry goes on from what was
+stored.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The failure carries the decision and its reason: retried where the upstream failed or no answer came (`may_pass`), or where a timed-out attempt stored something (`progress`); not retried where the same request meets the same answer (`repeats`) or the attempts are spent; held by a limit (chosen)** | The row can say why it waits or why not; nothing is fetched five times that ends the same; a long download goes on | The decision depends on class, code and progress, not on the class alone |
+| (b) Keep the class's rule, move the misclassified codes | Smaller | `quota_exceeded` and `download_timeout` stay wrong; the row still cannot say why |
+| (c) Retry everything up to `max_attempts` | One rule | The owner's case: five attempts of a certain failure, and an upstream asked for nothing |
+
+**Choice:** (a). A person's **Retry** starts a row again whatever the decision: the cause may have been fixed (a CA added, an account
+entered). **Applied in the spec:** R-CUR-034, R-CUR-011 (Retries).
+
+### Q-CUR-313 · What an attempt saw is kept in the row's failure, bounded, and goes with the row
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: the details the browser shows must be kept somewhere a replica can answer them after the attempt. The row's `failure` is jsonb
+(Q-CUR-20) and holds the last attempt.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) In the row's `failure`: the last attempt whole, the earlier ones as short entries, at most 8 KiB; gone with the row (chosen)** | No migration; one read answers a row; retention is the row's; a backup holds it as it holds the queue | One write per attempt carries the earlier entries along |
+| (b) A table of attempts | Every attempt whole | A migration, a purge, a second read per row, and data the screen does not show |
+| (c) The log alone, the row naming the trace | Nothing stored | The owner's point: the log is what a reader must not need |
+
+**Choice:** (a). **Applied in the spec:** R-CUR-035.
+
+### Q-CUR-314 · What Quader knows of an attempt goes to every reader, what the upstream wrote to who acts on it
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects. It applies the owner's line of [Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)
+to the new members and does not change it.
+
+Context: R-CUR-035 adds the bytes, the exchanges, the trace, the attempts and the stages. Each is either what Quader measured or decided,
+or what the upstream wrote. The queue's readers are the readers of the repository (`downloadReader` of
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go): `read` on the repository's metadata).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) What Quader measured or decided to every reader; the host a redirect named goes with the upstream's words to a holder of `manage`, an administrator and the starter (chosen)** | The owner's line as he drew it: a reader sees why, who fixes it sees everything; the trace ID lets any reader hand the case to an administrator | A reader learns the upstream's status, bytes and timing |
+| (b) Every new member only to `manage` and the starter | Least shown | A reader who started nothing sees no stages, the opposite of the order |
+| (c) Everything to every reader | Simplest | Reverses the owner's choice of Q-CUR-268 |
+
+**Choice:** (a). The address asked stays with every reader as Q-CUR-268's table has it; whether it should follow the configuration's
+consumer view is the owner's question ([../security/remote-curation.md](../security/remote-curation.md) H-4480). **Applied in the spec:**
+R-CUR-036.
+
+### Q-CUR-315 · A failed attempt writes no audit event and sends no notification
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: the brief of DL-WHY asked for every place a failed download is shown. The queue writes `remote.download.started`, `.retried` and
+`.cancelled` (R-CUR-019), the metric `quader_remote_download_failures_total{repo,class}` counts failed attempts, and Quader has no
+notifications of its own.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) None: the row holds the failure for 30 days, the metric counts it by class, an alert can be built on the metric (chosen)** | The audit log records acts of people and the system's decisions on them; a failure is a state, read where it is | An auditor does not find a failure in the audit log |
+| (b) An event `remote.download.failed` per failed row | Searchable with the other events | Up to 60 client failures a minute per repository and replica would flood the log; the row says more |
+| (c) A notification to the starter | Pushed to who cares | A notifications mechanism of its own, which no other part of Quader has |
+
+**Choice:** (a). The metric's label `class` gains `upstream_invalid` and `configuration`. **Applied in the spec:** R-UI-299 (the places).
+
+### Q-CUR-316 · A download's stages are the run's five steps, composed from what the row keeps
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-UI-299 shows a failed download in stages, as R-UI-288 shows a connection. A run plans (reads the documents that name the files),
+admits each file through the gates, transfers it, verifies it and stores it ([background_download.go](../../internal/formathost/background_download.go),
+`fillPath` of [mirror_host.go](../../internal/formathost/mirror_host.go)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Five stages, name and manifest, admission, transfer, verification, storing, composed by the API from the failure's step and the row's counters; a connection's failure is the reason of the stage it broke (chosen)** | Nothing stored twice; every row has them, old ones included; the reader sees how far it came | DNS, TCP and TLS are no stages of their own |
+| (b) A stage per file | Every file's fate | Up to 1,000 rows in a row; against one scrollbar per page |
+| (c) The connection test's stages (address, DNS, TCP, TLS, HTTP) for every request | The same view as R-UI-288 | A background request would measure DNS and TCP apart, on every request, for a view shown on failures |
+
+**Choice:** (a). The connection's own stages stay the connection test's, which the failed stage's reason points to where the connection
+broke ("Test connection" in the remote's settings). **Applied in the spec:** R-CUR-035, R-UI-299.
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -6343,6 +6617,10 @@ more expensively than its plan.
 - [H-2030](#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time), [H-2031](#h-2031--a-moved-tags-earlier-images-stay),
   [H-2033](#h-2033--the-byte-bound-of-the-syncs-is-read-at-a-look) and [H-2034](#h-2034--a-dispatch-without-the-remote-engine-does-not-see-that-a-repository-is-offline): the gaps of the downloads kept in
   sync (R-CUR-027).
+- [H-4480](../security/remote-curation.md#h-4480--the-address-a-failure-names-reaches-every-reader-of-the-queue) to
+  [H-4482](../security/remote-curation.md#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words): the gaps of a
+  failure's details (R-CUR-035, R-CUR-036), on the security page; [H-4483](#h-4483--a-fetch-that-is-no-exchange-of-the-engine-keeps-the-class-its-format-gives):
+  a fetch outside the engine keeps its format's class.
 
 - [H-2200](#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) to
   [H-2203](#h-2203--a-collections-readme-reads-its-whole-docs-blob): what the tab Upstream shows of a package not stored (R-CUR-028).
@@ -6471,3 +6749,10 @@ Component: the lookup of the catalogue's API (R-CUR-009, Q-CUR-280, Q-ANS-169). 
 so a role whose allow names `role/10923` answers `notAllowed` when the reader types `geerlingguy.docker` or pastes its Galaxy page; typed
 as `role/10923` it is found and titled `geerlingguy.docker`. Nothing is shown that the rules withhold. What makes it real: an allow written
 by a role's ID, which is the only way the rules name a role (H-856 of [ansible-remote.md](../security/ansible-remote.md)).
+
+### H-4483 · A fetch that is no exchange of the engine keeps the class its format gives
+
+Component: the classification of R-CUR-034 (Q-CUR-311). Subject: a row of a remote whose format fetches some files outside the engine's
+HTTP client: a Terraform remote's module from an SSH host, a Go remote's module from a version control system. Live for those formats.
+The engine records no exchange of such a fetch, so an unspecific code of the format stays `upstream_error` and is retried; the bound mark
+and the explicit rows still apply. What makes it real: a module source on an SSH host that answers something the format does not read.

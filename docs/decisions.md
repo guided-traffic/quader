@@ -15931,6 +15931,49 @@ server passes the test and fails at the first install.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1406; [formats/conan.md](spec/formats/conan.md) R-CONAN-020;
 [remote-curation.md](spec/remote-curation.md) Q-CUR-166.
 
+### ADR-845 · A failure of a download says whose it is, keeps what its attempt saw, and is retried only where another attempt can end otherwise
+
+**Status:** Decided by the owner on 2026-12-20 (the order: "Es muss möglich sein, am Fehler zu erkennen, was das Problem war … Mach es
+bitte möglich wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren."); the means decided by
+the development agent the same day (plan DL-WHY), building
+[Q-CUR-311](spec/remote-curation.md#q-cur-311--an-unspecific-code-is-classified-by-the-exchange-the-attempt-saw-and-a-bound-by-a-mark-it-carries)
+to [Q-CUR-316](spec/remote-curation.md#q-cur-316--a-downloads-stages-are-the-runs-five-steps-composed-from-what-the-row-keeps),
+[Q-UI-2460](spec/api-and-ui.md#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display),
+[Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace),
+[Q-REPO-696](spec/repositories-and-proxy.md#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers)
+and [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id).
+Not built (plan [dl-why-plan.md](projektplan/plans/dl-why-plan.md)). `ContractVersion` is not raised.
+
+**Context.** A model whose manifest named more layers than Quader's bound failed on the tab Downloads as "upstream error ·
+`upstream_failed`", attempt 4 of 5. The formats and the engine raise 181 errors under two unspecific upstream codes for an upstream's failure, an answer
+the format cannot read and a bound of Quader's alike; the classification made them all the upstream's and retried them. What the attempt
+saw was in the log alone, and a job's log lines carried no trace ID.
+
+**Decision.**
+
+- A failure carries its side (upstream, connection, Quader), two classes more (`upstream_invalid`, `configuration`), the step `parse`, a
+  bound's name, limit and value, and the retry decision with its reason.
+- The engine records an attempt's exchanges; an unspecific code takes its class from the last exchange; a bound is marked where it is
+  decided (`errs.WithBound`) and found through every wrapper; a test over the syntax trees fails a code with an upstream kind that has no
+  row of its own.
+- The row's `failure` keeps the attempt's exchanges, bytes, trace and job IDs and its earlier attempts, at most 8 KiB, gone with the row;
+  the API composes five stages from it. What the upstream wrote stays on the owner's line of 2026-12-02 (to who manages
+  the repository or started the row).
+- A job's run is a span of its own, so every log line of an attempt carries the trace ID the row names.
+- The tab Downloads says a failure in one sentence and shows the stages, attempts and trace in the opened row, with the connection test's
+  stage display shared; a mirror's failed packages are kept and listed in the same form.
+
+**Consequences.** Every format, also every format added later, gets a truthful class without a change of its own, except where it wraps a
+bound and must keep the cause. A failure that every attempt must repeat is not retried. A reader hands an administrator a trace ID instead
+of asking for the container's log.
+
+**Alternatives considered.** A precise code at each of the 181 sites: the next format writes `upstream_error` again. A table of attempts:
+a migration, a purge and data the screen does not show. An audit event per failure: up to 60 a minute per repository and replica.
+
+**Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-034 to R-CUR-036, R-CUR-011, R-CUR-012, R-CUR-018;
+[api-and-ui.md](spec/api-and-ui.md) R-UI-299, R-UI-288; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-086;
+[operations-and-observability.md](spec/operations-and-observability.md) R-OPS-018.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18381,10 +18424,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-172 questions on [spec/remote-curation.md](spec/remote-curation.md).
+178 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 172 questions</summary>
+<summary>Q-CUR: 178 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18560,6 +18603,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-302](spec/remote-curation.md#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root) | A URL of no preset names its top as a root | Decided by the development agent on 2026-12-19 | (a) RPM: the URL's top, `.`, is the one level named; its read fails with the upstream's `404` where the top holds no `repodata/`, and says so; a root a client reads through the remote is listed then. apk: Alpine's directories | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-CUR-303](spec/remote-curation.md#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up) | A sync is edited in the dialog that set it up | Decided by the owner on 2026-12-20 | (a) The dialog that sets a sync up, filled with its values, with its preview | — |
 | [Q-CUR-304](spec/remote-curation.md#q-cur-304--a-new-download-leaves-pre-releases-out-unless-the-person-takes-them-in) | A new download leaves pre-releases out unless the person takes them in | Decided by the owner on 2026-12-20 | (a) `includePrereleases` is `false` for a request without it, made by the server for the dialog, the API and every other caller alike; the format's view adapter says what a pre-release is; the preview counts what is left out | — |
+| [Q-CUR-311](spec/remote-curation.md#q-cur-311--an-unspecific-code-is-classified-by-the-exchange-the-attempt-saw-and-a-bound-by-a-mark-it-carries) | An unspecific code is classified by the exchange the attempt saw, and a bound by a mark it carries | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
+| [Q-CUR-312](spec/remote-curation.md#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise) | An attempt is retried only where another can end otherwise | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-CUR-313](spec/remote-curation.md#q-cur-313--what-an-attempt-saw-is-kept-in-the-rows-failure-bounded-and-goes-with-the-row) | What an attempt saw is kept in the row's failure, bounded, and goes with the row | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-CUR-314](spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it) | What Quader knows of an attempt goes to every reader, what the upstream wrote to who acts on it | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-CUR-315](spec/remote-curation.md#q-cur-315--a-failed-attempt-writes-no-audit-event-and-sends-no-notification) | A failed attempt writes no audit event and sends no notification | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-CUR-316](spec/remote-curation.md#q-cur-316--a-downloads-stages-are-the-runs-five-steps-composed-from-what-the-row-keeps) | A download's stages are the run's five steps, composed from what the row keeps | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 
 </details>
 
@@ -20429,10 +20478,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-149 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+150 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 149 questions</summary>
+<summary>Q-OPS: 150 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20585,6 +20634,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-493](spec/operations-and-observability.md#q-ops-493--a-bastions-client-listener-logs-a-broken-tls-handshake-at-debug-without-the-address) | A Bastion's client listener logs a broken TLS handshake at DEBUG, without the address | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The Bastion's client listener writes it at `DEBUG` and every net/http line of the listener without the peer's address; the ops listener and the main installation keep `WARN` | — |
 | [Q-OPS-494](spec/operations-and-observability.md#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer) | A bundle drops every profiling label at the writer | Decided by the development agent on 2026-12-15, building package LO-1 | (a) The writer drops every label with a string value from `heap.pb.gz` and `cpu.pb.gz`, empties the strings of the table only such labels named, and cuts the labels out of each header of `goroutines-<n>.txt` | — |
 | [Q-OPS-495](spec/operations-and-observability.md#q-ops-495--read-only-maintenance-without-cache-filling-cuts-the-fetches-already-running) | Read-only maintenance without cache filling cuts the fetches already running | Decided by the development agent on 2026-12-15 (package LO-81) | (a) Cut like the switch | — |
+| [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id) | A job's run is a span of its own, and every log line of it carries its trace ID | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 
 </details>
 
@@ -20718,10 +20768,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-347 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+348 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 347 questions</summary>
+<summary>Q-REPO: 348 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21072,6 +21122,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-689](spec/repositories-and-proxy.md#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores) | The explanation reads a client's path as the path the format stores | Decided by the development agent on 2026-12-19 (package EXPLAIN-PATH) | (a) An optional interface of the format contract, `StoredPather.StoredPath(clientPath)`, which the explanation and the kit's check 3 read; the kit also sends every `GET` example through the virtual handler and holds the package it plans to the one `StoredPath` reads | [ADR-797](#adr-797--the-format-contract-gains-the-stored-path-a-clients-path-addresses) |
 | [Q-REPO-690](spec/repositories-and-proxy.md#q-repo-690--the-kit-holds-every-virtual-format-to-the-package-its-handler-plans) | The kit holds every virtual format to the package its handler plans | Decided by the development agent on 2026-12-19 (package STORED-PATH-2) | (a) The check runs for every format with the class virtual, an example being its own stored path where the format has no `StoredPath`; `Fixture.Canonical` goes, so `StoredPath` is the one mapping | — |
 | [Q-REPO-691](spec/repositories-and-proxy.md#q-repo-691--the-explanations-answer-names-the-stored-path-with-its-package-and-version) | The explanation's answer names the stored path, with its package and version | Decided by the development agent on 2026-12-19 (package EXPLAIN-FOLLOW) | (a) `descriptor` names the stored path, its kind, package and version; the screen shows the path where it is another document than the path asked | — |
+| [Q-REPO-696](spec/repositories-and-proxy.md#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers) | A mirror's failed package keeps the queue's failure, and its list is the mirror status's readers' | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 
 </details>
 
@@ -22013,10 +22064,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1191 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1193 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1191 questions</summary>
+<summary>Q-UI: 1193 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23211,6 +23262,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2425](spec/api-and-ui.md#q-ui-2425--a-version-of-a-virtual-repository-says-where-it-is-retracted) | A version of a virtual repository says where it is retracted | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2429](spec/api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches) | A search cut by an upstream that counts no hits says how far it reaches | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2430](spec/api-and-ui.md#q-ui-2430--the-manual-says-what-works-with-which-format-generated-from-the-formats-code) | The manual says what works with which format, generated from the format's code | Decided by the development agent on 2026-12-20 | (a) One page of the reference, generated with the developer page from the same facts, in the reader's words, a row per format a person can create; a mechanism's page links its section | — |
+| [Q-UI-2460](spec/api-and-ui.md#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display) | A failed download's stages and a connection test's share one display | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
+| [Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace) | The failure's cell is one sentence, and the opened row shows the stages, the attempts and the trace | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 
 </details>
 

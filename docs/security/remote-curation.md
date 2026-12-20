@@ -112,11 +112,28 @@ who can make Quader download how much, and what is kept of content that no clien
   | Part of a failure | A holder of `manage` | The row's or bulk's starter | Any other reader |
   |---|---|---|---|
   | class, step, code, file, address, status, Retry-After, Quader's sentence, the limit's times | yes | yes | yes |
-  | the excerpt, the limit's headers, the address the upstream named (`target`) of a row or a bulk | yes | yes | no, `upstreamWithheld` |
+  | the attempt's details of DL-WHY: side, retry decision, bound, bytes received and expected, the exchanges' method, address, status, content type, bytes and time, the trace and job IDs, the earlier attempts, the stages | yes | yes | yes |
+  | the excerpt, the limit's headers, the address the upstream named (`target`) of a row or a bulk, the host a redirect ended at | yes | yes | no, `upstreamWithheld` |
   | the same of the list's limit (no starter) | yes | — | no, `upstreamWithheld` |
 
   Quader's sentence never repeats a refused address. A reader still learns that the limit holds and until when
   ([H-1883](#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns)).
+- **The details of an attempt** (R-CUR-035, R-CUR-036, built by the packages of DL-WHY; decided in
+  [Q-CUR-314](../spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)):
+  - What Quader measured or decided goes to every reader of the queue, because it says why and holds no word of the upstream's: the bytes,
+    the times, the status, the stages, the trace ID. A trace ID opens nothing by itself; the logs it finds are the administrators'
+    (R-OPS-018), so it lets a reader hand a case over without the log.
+  - What the upstream wrote stays on the line of Q-CUR-268, now with the host a redirect ended at, which a CDN or a mirror network names
+    and the remote's configuration does not.
+  - **No credential is kept.** An exchange keeps its method, its address without the query, its status, its content type (at most 100
+    bytes), its bytes and its time; no request header (so no `Authorization`, no cookie, no token), no request body, no answer header but
+    the limit's of Q-CUR-174. The excerpt, kept now also of a success the format refused, has the query of every URL in it cut to `?…`
+    before `observability.Scrub`, so a signed address inside a document loses its signature as the address member does.
+  - **The upstream's answer is untrusted text**: at most 512 bytes, printable ASCII, shown by interpolation into a `pre` (never as HTML or
+    Markdown), wrapped in its row (R-UI-299). A failure's document is bounded at 8 KiB.
+  - Open: [H-4480](#h-4480--the-address-a-failure-names-reaches-every-reader-of-the-queue),
+    [H-4481](#h-4481--the-starter-of-a-row-reads-an-internal-upstreams-words-without-reading-the-configuration),
+    [H-4482](#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words).
 
 ## An upstream's README, read through
 
@@ -525,3 +542,35 @@ more than one call's budget with `cache_bytes: 0`, and one whose part another re
 between replicas progress at the pace of each). Then each call reads from the first page until the budget stops it, and the view, which
 asks again every 3 s while the answer is a part (Q-UI-2392), shows the same part and spends up to the person's 30 requests a minute while
 it is open. What makes it real: a registry with an image of tens of thousands of tags, or an installation that turns the cache off.
+
+### H-4480 · The address a failure names reaches every reader of the queue
+
+Component: a failure's `address` and its exchanges' addresses (R-CUR-011, R-CUR-035, R-CUR-036;
+[Q-CUR-268](../spec/remote-curation.md#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row),
+the owner's line). Subject: a reader of a remote's queue who may not read its configuration: on an internal repository every signed-in
+person who is not external, on a public one every signed-in person (`downloadReader` of
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)). Live for a remote whose upstream is not a preset: its scheme,
+host, port and the path of the file asked reach that reader, though the repository's consumer view leaves `remote.url` out (R-REPO-010)
+and the bulk's line names the upstream by its preset or "the upstream's" for such a reader (R-CUR-018). Dormant for a preset, whose host
+is public. What makes it real: an internal upstream (`artifacts.corp.example:8443/team/…`) behind a remote whose readers include people
+who should not learn the internal host. Whether the address should follow the consumer view is a question to the owner, whose line it
+is.
+
+### H-4481 · The starter of a row reads an internal upstream's words without reading the configuration
+
+Component: the excerpt, the target and the answered host of a row (R-CUR-036, Q-CUR-268). Subject: a person who started a download of a
+version the rules deliver with the populate right alone (R-CUR-005), without `manage` or `repositories:read-config`. Live where such a
+person starts a download through a remote whose upstream is internal: the first 512 bytes of the upstream's error page and the host a
+redirect named reach them. Known secret shapes are scrubbed; an internal host name, an account or a path is no shape. The owner chose
+the starter as a reader of these words (Q-CUR-268's "b") so that whoever retries sees why. What makes it real: an internal registry
+whose error pages name internal hosts or accounts.
+
+### H-4482 · A secret the scrub does not know reaches who reads the upstream's words
+
+Component: `cleanExcerpt` of [failure.go](../../internal/proxy/failure.go) and `observability.Scrub` (R-CUR-035). Subject: a holder of
+`manage`, an administrator and the row's starter. Live only where an upstream writes a credential into an answer's body in a shape the
+scrub does not know: a token without a known prefix, a signature written as text outside a URL (a URL's query is cut whole), or a
+header of its own it echoes back in a debug page. Quader sends its credential only in headers, which
+the scrub's `Bearer` and `Basic` patterns catch where an upstream echoes them. Since DL-WHY the excerpt is kept also of a success the
+format refused (a document of up to 512 bytes shown), where before only error answers were. What makes it real: an upstream whose error
+or document body carries a live credential of its own.

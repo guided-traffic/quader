@@ -3092,6 +3092,11 @@ Resource attributes:
   attribute `quader.flight.role`.
 - Job spans link to the trace that enqueued the job, whose `traceparent` is stored with the job, so a
   job run on a `worker` replica links to the `web` request that started it.
+- A job's run is a span of its own in the trace its `traceparent` names (a new trace where the job holds none), and every log line of
+  the run carries that `trace_id`, so a failure of the download queue names the trace of its attempt
+  ([remote-curation.md](remote-curation.md) R-CUR-035, [Q-OPS-500](#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id)).
+  Not built: the worker's `Wrap` of `jobs.WorkerOptions` is not set ([wire_coordination.go](../../internal/app/wire_coordination.go)), so
+  a run has no span and its log lines name the job, not a trace; package DL-WHY-2 builds it.
 - Webhook deliveries get a span per attempt.
 - A `quader backup` run is one trace, with the run ID as `quader.backup.run_id`.
 
@@ -8698,6 +8703,25 @@ Q-REPO-606); the mode was read only when a request decided to fetch, so a fetch 
 The follower reads PostgreSQL, not the store's cached copy, because the note flushes that copy in the same poll in an order the
 follower does not know. A failed read keeps what is in force; the requests ask the mode themselves, so a new fetch is refused from the
 first request on. **Applied in the spec:** R-OPS-024, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-031 and Q-REPO-606.
+
+### Q-OPS-500 · A job's run is a span of its own, and every log line of it carries its trace ID
+
+Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-OPS-018 promises a trace ID for every request and every job, and the job's row stores its enqueue's `traceparent`
+([job.go](../../internal/jobs/job.go)). The worker offers a hook for it (`Wrap` of `jobs.WorkerOptions`, [worker.go](../../internal/jobs/worker.go))
+that the composition root does not set, so a job's log lines carry `job` and the upstream log's records `job_id`, and no trace. A failed
+download should name one ID an administrator searches the logs by (R-UI-299); the row's `job_id` is cleared when its attempt ends.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Set `Wrap`: a span per run, continuing the enqueue's trace, its trace ID in the run's context, so every log line and upstream record of the run carries `trace_id`; the queue's failure stores it (chosen)** | What R-OPS-018 already says; one ID for an attempt in the screen, the logs and an exported trace; every job gains it at once | A span per job run where export is on |
+| (b) The failure stores the job's ID; an administrator searches by `job_id` | No change to the worker | The ID only some records carry, and not the one a request's error shows; a second ID beside the trace |
+| (c) A trace only for the download queue's jobs | Narrow | R-OPS-018's promise stays broken for every other job |
+
+**Choice:** (a). The run's log lines keep `job`; the failure stores both (R-CUR-035). **Applied in the spec:** R-OPS-018,
+[remote-curation.md](remote-curation.md) R-CUR-035.
 
 ## What this does not cover
 

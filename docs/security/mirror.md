@@ -69,6 +69,14 @@ clients ([Q-REPO-139](../spec/repositories-and-proxy.md#q-repo-139--the-mirrors-
 `cursor_too_large`, `not_applicable`, `upstream_unavailable`, `internal`). The counters and gauges carry the repository's qualified name (`<projectKey>/<repoKey>`) and no
 package name (Q-OPS-158); the label sets are closed.
 
+A package that fails is kept, after DL-WHY-7, with the failure of the download queue in `mirror_pending.failure` instead of the text of
+`last_error` ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-086,
+[Q-REPO-696](../spec/repositories-and-proxy.md#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers)):
+its address keeps the path without the query, as a row of the queue does, and no header but a limit's. The list
+`GET …/mirror/failures` goes to the status's readers above; the upstream's words in it (the excerpt, a limit's headers, a refused or a
+redirect's host) only to a holder of `manage` or `repositories:write-config` and the system role `admin`
+([remote-curation.md](remote-curation.md#the-bounds-on-what-an-upstream-answers) for the bounds and the scrub).
+
 ## What a restore leaves
 
 `mirror_state` is data, `mirror_pending` transient ([tables_mirror.go](../../internal/meta/postgres/tables_mirror.go)). The restore

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,092 spec
-requirements: 1,256 cover catalog features, 836 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,097 spec
+requirements: 1,256 cover catalog features, 841 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>836 requirements</summary>
+<summary>841 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3133,6 +3133,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-292 | The repository list stays a table longer, and its cards are compact | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-293 | Two themes, Cold and Warm, are colours only, and every reader picks theirs | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-294 | The installation's theme, Warm unless set | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-299 | A failed download from a remote says why, with its technical details on demand | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-003 | Go module and package layout | MVP | [architecture.md](../spec/architecture.md) |
 | R-ARCH-004 | Angular workspace layout | MVP | [architecture.md](../spec/architecture.md) |
@@ -3585,6 +3586,9 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-CUR-023 | Formats that come later | P1 | [remote-curation.md](../spec/remote-curation.md) |
 | R-CUR-028 | An opened package of the tab Upstream shows its documentation and the facts of its newest version, read through and not stored | P1 | [remote-curation.md](../spec/remote-curation.md) |
 | R-CUR-029 | Where the upstream answers no search, the tab Upstream links the provider's own search and says how to enter a name | P1 | [remote-curation.md](../spec/remote-curation.md) |
+| R-CUR-034 | A failure says whose it is and whether another attempt can change it | P1 | [remote-curation.md](../spec/remote-curation.md) |
+| R-CUR-035 | An attempt keeps what it saw, and the row its attempts | P1 | [remote-curation.md](../spec/remote-curation.md) |
+| R-CUR-036 | The details through the API, and who reads which | P1 | [remote-curation.md](../spec/remote-curation.md) |
 | R-REPO-060 | Move a repository to another project | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-061 | Narrowings of a repository in the revocation journal | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-066 | The project `upstream` and the repositories the product declares in it | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
@@ -3611,6 +3615,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-REPO-053 | Mirror passes as jobs on the queue `mirror` | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-054 | Upstream throttling of a mirror | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-055 | Client requests first | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
+| R-REPO-086 | A mirror's failed packages say why | P1 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-057 | Mirror observability | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-058 | The mirror on n replicas, without Valkey and during a drain | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-059 | The mirror's test suites | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
