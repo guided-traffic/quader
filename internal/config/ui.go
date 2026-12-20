@@ -12,7 +12,7 @@ import (
 // server (R-UI-008, R-API-030). The locales are not configuration yet
 // (internal/app/misc.go).
 type UI struct {
-	DefaultTheme string        `yaml:"default_theme" default:"" doc:"The installation's theme (R-UI-294): cold or warm, the colours of every page whose reader chose no theme of their own and of every page without a signed-in reader (the sign-in page, error pages). Empty (the default) declares nothing: the administrator's setting applies (Settings, General), warm until changed. A theme declared here wins over it and is read-only in the UI, the API and the Terraform provider. A reader's own choice in their preferences wins over both."`
+	DefaultTheme string        `yaml:"default_theme" default:"" doc:"The installation's theme (R-UI-294): cold or warm, the colours of every page whose reader chose no theme of their own and of every page without a signed-in reader (the sign-in page, error pages, the pages of every Bastion). Empty (the default) declares nothing: the administrator's setting applies (Settings, General), warm until changed. A theme declared here wins over it and is read-only in the UI, the API and the Terraform provider. A reader's own choice in their preferences wins over both."`
 	Readme       UIReadme      `yaml:"readme"`
 	ClientSetup  UIClientSetup `yaml:"client_setup"`
 	Deploy       UIDeploy      `yaml:"deploy"`
