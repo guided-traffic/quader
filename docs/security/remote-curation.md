@@ -236,8 +236,8 @@ sequenceDiagram
 
 - A download ahead stores what it names whatever the rules say, so the installation's object store holds content that no client may
   get, possibly malicious: the vulnerability miss gate still refuses what the advisories name as malicious or a triager blocked, and
-  the malware gate refuses what ClamAV finds at every serve point, but a format the advisories do not cover (Ansible Galaxy, Terraform,
-  Hugging Face, Ollama, Helm, Conda; OCI before its analysis) stores it unexamined by them ([H-1727](#h-1727--content-fetched-for-examination-lies-in-the-object-store-until-it-is-discarded)).
+  the malware gate refuses what ClamAV finds at every serve point, but a format the advisories do not cover (a dash under **Vulnerabilities** in
+  [format-capabilities.md](../developer/format-capabilities.md#vulnerabilities); OCI before its analysis) stores it unexamined by them ([H-1727](#h-1727--content-fetched-for-examination-lies-in-the-object-store-until-it-is-discarded)).
 - It is removed by a discard, by a decline, or after the repository's days without a decision (30 by default), each journaled, so a
   restore removes it again (R-CUR-016): the replay makes the version due and queues the retention task, whose run on a worker removes it
   while the rules still do not deliver it (Q-CUR-144); until that run the restored copy is stored and not served. What a removal takes is
@@ -367,9 +367,9 @@ it has rules that refuse a version (the mode `onlyAllowed`, a block, a range); t
 
 Component: the examination (R-CUR-014, R-CUR-016). Subject: the installation's object store and every process that reads blobs from it
 (the scanners, the replicas). A download ahead stores a version that no client may get, which may be malicious: the
-vulnerability miss gate refuses only what the advisories of a covered format name (`Capabilities.Vulnerability`: npm, NuGet, PyPI, Go,
-Maven, Cargo, Composer, RubyGems, pub, Debian, RPM, apk), ClamAV's verdict follows the store, and the content of Ansible Galaxy, Terraform,
-Hugging Face, Ollama, Helm and Conda is not analysed for vulnerabilities at all. It stays until a discard, a decline or the days of the repository pass
+vulnerability miss gate refuses only what the advisories of a covered format name (`Capabilities.Vulnerability`, by format in
+[format-capabilities.md](../developer/format-capabilities.md#vulnerabilities)), ClamAV's verdict follows the store, and the content of a format
+without it is not analysed for vulnerabilities at all. It stays until a discard, a decline or the days of the repository pass
 (30 by default). It is never served while the rules refuse it, nor linked into another repository by a mount or a virtual push, and the
 malware gate refuses what ClamAV finds once it is delivered. Live
 since the examination (R2b) is built. What makes it real: a malicious package fetched for examination whose malware no signature describes, later allowed by a decider who reads

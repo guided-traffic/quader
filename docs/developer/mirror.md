@@ -4,8 +4,13 @@ Status: phase 6b, built (2026-11-05): the contracts, npm and NuGet discovery (A,
 (C2), the status and run operations and the Mirror tab (D), the integration suite against the counting stubs
 ([below](#the-integration-suite)) and the e2e tests in the sets of the formats and the nightly HA sets ([below](#the-e2e-set)). Specified on
 [repositories-and-proxy.md](../spec/repositories-and-proxy.md#mirror-mode) (R-REPO-050 to R-REPO-059) and the format pages'
-sections "Mirror discovery" ([npm](../spec/formats/npm.md#mirror-discovery), [NuGet](../spec/formats/nuget.md#mirror-discovery));
-the cut into work packages is [Q-ARCH-288](../spec/architecture.md#q-arch-288--the-seams-of-the-mirror).
+sections "Mirror discovery" ([npm](../spec/formats/npm.md#mirror-discovery), [NuGet](../spec/formats/nuget.md#mirror-discovery)) and
+the like section of every other format that lists names; the cut into work packages is
+[Q-ARCH-288](../spec/architecture.md#q-arch-288--the-seams-of-the-mirror). npm and NuGet were the first; which formats list names for a
+mirror today is the column **Names for a mirror** of [format-capabilities.md](format-capabilities.md#mirror-versions-and-the-stored-copy).
+Every lister offers the method `names` (the names a person enters); which of `feed` and `listing` it adds is decided per upstream by its
+`MirrorMethods` (npm's feed of the public registry, a NuGet service index's catalog, a listing of an index such as a Debian suite's, an
+OCI catalog where the upstream lists one), so it is not on the generated page.
 
 A remote repository runs in mode `pullThrough` (the default) or `mirror`. A mirror adds background passes, jobs of the job
 framework on their own queue `mirror`, run by whatever process claims that queue: the format discovers names at the upstream,
@@ -22,7 +27,7 @@ tables, the operations, the audit types and the signal area are specified and ar
 |---|---|---|
 | The discovery contract: `Lister` (`MirrorMethods`, `MirrorNames`, `MirrorPlan`, `MirrorHosts`), `Upstream` (`Get`, `Document`), `PageRequest`, `Page`, `Plan`, `Item`, `Cursor`, `Scope`, `RateLimited`, `AsRateLimited`, `ErrMethodUnavailable`, `LiteralPrefix`, `Bounding` | [internal/mirror/discover](../../internal/mirror/discover/discover.go) (leaf) | shared; a change is an addition to the frozen contract (ADR-152) and a note to A, B and C |
 | The format contract's alias `formats.MirrorLister`, `RemoteCaps.Mirror`, the catalog fact `Entry.Mirror` | [internal/formats/remote.go](../../internal/formats/remote.go), [formats.go](../../internal/formats/formats.go), [catalog.go](../../internal/formats/catalog/catalog.go), [testdata/contract.txt](../../internal/formats/testdata/contract.txt) | shared (ADR-152) |
-| The listers: npm's and NuGet's remote adapters implement `discover.Lister`, so the catalog fact `Mirror` is true for both and `mode: mirror` is accepted (R-REPO-050) | [internal/formats/npm/mirror.go](../../internal/formats/npm/mirror.go) (A, built), [internal/formats/nuget/mirror.go](../../internal/formats/nuget/mirror.go) and its siblings (B, built) | A and B own their formats; C builds the engine |
+| The listers: a format's remote adapter that implements `discover.Lister` has the catalog fact `Mirror` true and takes `mode: mirror` (R-REPO-050); npm's and NuGet's came first, the others with their formats ([format-capabilities.md](format-capabilities.md#mirror-versions-and-the-stored-copy)) | [internal/formats/npm/mirror.go](../../internal/formats/npm/mirror.go) (A, built), [internal/formats/nuget/mirror.go](../../internal/formats/nuget/mirror.go) and its siblings (B, built), the `mirror.go` of every other lister | each format owns its lister; C builds the engine |
 | The typed rate-limit outcome `RateLimit`, `RateLimitOf`, `RateLimitWait` (the `t` of the field `RateLimit`, R-REPO-078 rule 4), `RateLimitError` (returned by the background requests of the engine) | [internal/proxy/upstream/ratelimit.go](../../internal/proxy/upstream/ratelimit.go) | C |
 | The fetch priority `proxy.Priority`, `Request.Priority`, `BackgroundShare`, the background slots, pre-emption and the yield (built by C1, see [The remote engine's side](#the-remote-engines-side-c1)) | [internal/proxy/types.go](../../internal/proxy/types.go), [slots.go](../../internal/proxy/slots.go), [fetch.go](../../internal/proxy/fetch.go) (`acquireSlot`) | C |
 | `remote.mode`, `remote.mirror` with defaults, validation, the bound rule, the delegate rule, the read-back of an earlier stored section; the codes `mirror_unbounded`, `mirror_restricted` | [internal/repository/remote.go](../../internal/repository/remote.go), [validate_mirror.go](../../internal/repository/validate_mirror.go), [delegated.go](../../internal/repository/delegated.go), [internal/errs/codes.go](../../internal/errs/codes.go) | shared; C and D read, nobody changes without the spec |

@@ -7,9 +7,11 @@ flow with no fake behind a port ([test/integration/vulnflow](../../test/integrat
 the browser journeys and the client runs (`npm audit`, `pnpm audit`, `yarn npm audit`, `dotnet restore`) in the set `vuln`, the drain of a
 node during a full sync, the failure suite and the restore drill in the set `vuln-long`, and the performance scenarios of R-VULN-028 in the
 nightly job `vuln-perf` ([performance.yml](../../.github/workflows/performance.yml)). The package formats with the vulnerability adapter
-are npm, NuGet, PyPI, Go, Maven, Cargo, Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)), RPM
-([RPM: an ecosystem per repository](#rpm-an-ecosystem-per-repository-adr-714)), apk ([apk: the branch in the key](#apk-the-branch-in-the-key-q-apk-65)), Composer ([composer.md](composer.md#the-advisories)), RubyGems and pub ([pub.md](pub.md#advisories-the-view-data-dependencies-and-exposure)); every other format
-without it show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-grype` (or `vuln-scanner-trivy` where the
+and their ecosystems are in [format-capabilities.md](format-capabilities.md#vulnerabilities); three have a section below
+([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149), [RPM: an ecosystem per repository](#rpm-an-ecosystem-per-repository-adr-714),
+[apk: the branch in the key](#apk-the-branch-in-the-key-q-apk-65)), Composer and pub one in their pages ([composer.md](composer.md#the-advisories),
+[pub.md](pub.md#advisories-the-view-data-dependencies-and-exposure)); the repositories of every other format
+show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-grype` (or `vuln-scanner-trivy` where the
 installation chose Trivy, [Grype, the default tool](#grype-the-default-tool-r-vuln-057-r-vuln-058))
 ([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049), R-VULN-033 to
 R-VULN-037, R-VULN-041 to R-VULN-046, R-VULN-048, R-VULN-049), and a version's grade with its count of fixable findings is built

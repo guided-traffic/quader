@@ -11,7 +11,7 @@ See which stored versions a known advisory or a malicious-package report affects
 | Alpine packages | By origin and version in the release the directory names ([apk](../formats/apk-packages.md#vulnerabilities)) | Alpine's SecDB through osv.dev, the CISA list |
 | RPM packages of a remote of Rocky Linux or AlmaLinux | By name and version in the major release ([RPM](../formats/rpm.md#vulnerabilities-and-cleanup)) | The distribution's errata through osv.dev, the CISA list |
 | Container images | The packages `vuln-scanner-grype` or `vuln-scanner-trivy` found in it, compared again with each new database, about every six hours | Grype's or Trivy's database |
-| Ansible collections, Conda, Helm charts, Hugging Face, Ollama, Terraform, OpenWrt, generic files | Not checked: no public source lists them by name and version, or a file has neither | — |
+| Every other format ([What works with which format](../reference/formats.md#security-and-access)), OpenWrt, NuGet remotes of the PowerShell Gallery or Chocolatey | Not checked: no public source lists them by name and version | — |
 
 A match is a **finding**: one advisory affecting one stored version in one repository. You see the findings of the repositories you
 may read; auditors see every project's on the [Security dashboard](security-dashboard.md).

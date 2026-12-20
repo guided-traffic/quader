@@ -59,8 +59,8 @@ group, account and CI mapping with the right, and why. A namespace's page names 
 The head holds the version switch and **Install** or **Pull**; where no client can install it, a sentence says why. Under the name
 stand the facts (grade, published, size, last download, licences) and the declared links, which open in a new tab. The head also says
 **Runs a script of the package when it is installed** (npm), **Deprecated.**, **Blocked in** a repository, or **Malware found in** a
-file, each with its reason. Its menu offers **Copy to…**: the version, whole, into another repository you may deploy to, in every format
-but generic files, Terraform, Hugging Face, Alpine, Conda and RPM.
+file, each with its reason. Its menu offers **Copy to…**: the version, whole, into another repository you may deploy to, in the formats marked
+**Copy and move** in [What works with which format](../reference/formats.md#packages-and-versions).
 
 | Tab | Shows |
 |---|---|
@@ -70,7 +70,7 @@ but generic files, Terraform, Hugging Face, Alpine, Conda and RPM.
 | **Signatures** | The version's signatures and whether they verify ([Signatures](../security/signatures.md)) |
 | **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and the repositories that hold it |
 
-**Used by** (npm, NuGet, Debian, Ansible, PyPI, Helm, Go, Maven, Conda, Cargo, Composer, RubyGems, pub) lists the packages you may read that depend on the package, each by its newest version
+**Used by** ([which formats](../reference/formats.md#packages-and-versions)) lists the packages you may read that depend on the package, each by its newest version
 whose range includes the version on the page. Others carry a mark. **other version**: its range asks for another version, and no version
 of it uses this one. **range not read**: the client reads no range in it, such as npm's `latest`. Point at the mark for the range and
 the version compared.

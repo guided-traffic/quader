@@ -39,7 +39,7 @@ attestation's CI job (**Published from**). Repositories stand apart, a virtual o
 | Alpine, RPM | The package's own signature |
 | Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
 | Conan | Nothing: its signing plugin checks on the client (**Scheme not supported**) |
-| Cargo, Composer, Conda, Go, Hugging Face, Ollama, pub | None |
+| Every other format ([What works with which format](../reference/formats.md#security-and-access)) | None |
 
 ## Repositories that serve only verified artifacts
 

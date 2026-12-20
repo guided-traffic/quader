@@ -130,7 +130,6 @@ content goes in a background job; the key is free again when it ends.
 
 ## File operations
 
-**Upload** on the repository's page takes every format but OCI, Ollama and Cargo, whose client pushes or publishes, and
-Terraform ([modules and providers](../formats/terraform.md#install-and-publish)), Alpine and Conda, which take an upload by
-`PUT`. Only an administrator removes items outside the include patterns or in a disabled repository (`DELETE …/items`,
+**Upload** on the repository's page: see [What works with which format](../reference/formats.md#repositories). Elsewhere the client
+publishes; Terraform ([modules and providers](../formats/terraform.md#install-and-publish)), Alpine and Conda also take a `PUT`. Only an administrator removes items outside the include patterns or in a disabled repository (`DELETE …/items`,
 [Management API](../reference/api.md#items)).

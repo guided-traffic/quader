@@ -17,9 +17,9 @@ Delete old versions by rules, once or on a schedule, at once or after a schedule
 | **When** | **Permanently, on a schedule** (every day, every Sunday or a schedule of five fields, UTC) or **Once** (when saved, or at a date and time) | every day at 02:30 UTC |
 | **Then** | **Schedule them for deletion** (deleted by the button, or at a time, or N days after being scheduled) or **Delete them at once** | scheduled, deleted by the button |
 
-**Advanced settings** holds package, version or path patterns and a description. A condition the format cannot answer is not offered: Debian,
-Alpine, Hugging Face, Ollama and the ClamAV definitions have no major and minor order, a generic repository has files instead of
-versions. A generic repository whose
+**Advanced settings** holds package, version or path patterns and a description. A condition the format cannot answer is not offered: a format without **Cleanup by major or minor** in
+[What works with which format](../reference/formats.md#packages-and-versions) has no major and minor order, a generic repository has files
+instead of versions. A generic repository whose
 **Module layout** is the Maven 2 layout ([Generic files](../formats/files.md#settings)) has versions in its own rules.
 
 ![The editor of a new rule for an npm repository](../shots/cleanup-editor.light.png)

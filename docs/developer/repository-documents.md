@@ -3,8 +3,8 @@
 The members of the repository document that are particular to a format or a feature, as `POST /api/v1/projects/{projectKey}/repositories`,
 `PUT` and `PATCH` take them (JSON, shown as YAML). The members every format shares are in [api/openapi.yaml](../../api/openapi.yaml)
 and the generated [Management API](../manual/reference/api.md#repositories) reference. OCI and Debian are shown below; the members of
-every other format with settings are its `<Format>Settings` schema there (npm, NuGet, Ansible Galaxy, Hugging Face, Maven, Go, generic,
-RPM, apk, Composer).
+every other format with settings are its `<Format>Settings` schema there (the formats with **Settings of its own** in
+[format-capabilities.md](format-capabilities.md#repositories-and-clients)).
 
 ## Vulnerability scanning
 

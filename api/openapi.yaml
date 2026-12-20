@@ -21456,22 +21456,25 @@ paths:
       description: |
         Marks a version or a whole package of a local repository deprecated, with a message, or changes the message (R-API-085). The
         format decides what it deprecates and what its protocol carries: npm, NuGet and Helm deprecate one version (`version` is
-        required), an Ansible Galaxy collection and a Composer package are deprecated as a whole (`version` is refused). npm carries a message only (at most 1,024
+        required), an Ansible Galaxy collection, a Composer package and a pub package are deprecated as a whole (`version` is refused). npm carries a message only (at most 1,024
         characters, required); NuGet carries `reasons` (`Legacy`, `CriticalBugs`, `Other`, at least one), an optional message and an
         optional `alternatePackage` (its range `*` when none is given); Ansible Galaxy carries the flag, and the message is shown on
         Quader's screens only, since the collection document has no member for it; Helm carries the flag alone (no message), and a
         version whose `Chart.yaml` says `deprecated: true` cannot be cleared; Composer carries the flag and an optional
-        `alternatePackage` without a range, the package to use instead, and no message or reasons. A member the format cannot carry
+        `alternatePackage` without a range, the package to use instead, and no message or reasons; pub discontinues a package with the
+        flag and an optional `alternatePackage` without a range, the package that replaces it, and no message or reasons. A member the
+        format cannot carry
         answers `422` with the reason. The format serves the result to its clients at once: npm's package document
         (`versions[v].deprecated`), NuGet's registration and search (`deprecation`), the collection document and the search of Ansible
         Galaxy (`deprecated`), the version's entry of Helm's `index.yaml` (`deprecated`), every version's entry of Composer's two
-        documents (`abandoned`).
+        documents (`abandoned`), pub's listing of the package (`isDiscontinued`, `replacedBy`).
 
         Needs `deploy` on the package in the repository, and for npm the ownership of the name (R-AUTHZ-018), decided by the format
         as a protocol write of its own is; a caller who may not is refused with `403` whether or not the package exists (R-AUTHZ-016),
         and a version or a package the caller may not read is answered as one that does not exist (`404`).
         A remote repository shows its upstream's deprecation and a virtual one its members': both answer `409 not_applicable`, and so
-        does a format without deprecation (OCI, Debian, generic files). The change, the package's new revision and the audit event
+        does a format without deprecation (OCI, Debian, generic files; every format without **Deprecate** in the manual's reference
+        What works with which format). The change, the package's new revision and the audit event
         (`npm.deprecate`, or `package.metadata_changed` with the change `deprecate`) commit together. Repeating the request changes
         nothing and answers the same.
       x-quader-permission:
@@ -42259,8 +42262,9 @@ components:
           type: boolean
           description: |
             Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
-            `false`, R-REPO-044): every format with the class remote (Q-REPO-595). `false` for a format whose routes need a stored copy
-            of every artifact; the setting on it answers `422 not_applicable`, and a settings page does not offer it.
+            `false`, R-REPO-044), the format's choice (Q-REPO-595). `false` for a format whose routes need a stored copy of every
+            artifact and for one without the class remote; the setting on it answers `422 not_applicable`, and a settings page does not
+            offer it.
         wiki:
           type: boolean
           description: |

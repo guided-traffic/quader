@@ -90,8 +90,8 @@ and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share
 
 ## Large files
 
-Pushes in chunks and remote files above one part (except Debian, NuGet, Ansible and Terraform packages) hold one spool part; the
-rest is held whole.
+Pushes in chunks and remote files above one part hold one spool part; the rest, and a package its format reads first, is held
+whole.
 
 | Transfer | Bounded by | Default |
 |---|---|---|

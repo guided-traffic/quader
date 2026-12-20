@@ -195,8 +195,8 @@ addresses, source network and client certificate on Address, and with a `sourceN
   carries: Quay's `/v2/` is `text/html`) (ADR-329): `formats.Register` derives it from the remote adapter's optional
   `formats.ProbeHinter`, which reads a `catalog.ProbeAnswer` (the address asked, the status, the media type, at most 64 KiB of the body and `Cut` when there was more;
   `WebPage` tells a page for a browser) and gives `hint`, a code and a sentence. A hint fails the stage with its code; so does a `404` or
-  `410` (`probe_not_found`) and another error status (`probe_error`). The hooks are `probe_hint.go` of Ansible, Cargo, Composer, Conda,
-  Go, Helm, Maven, npm, NuGet, OCI, pub, PyPI, RPM and RubyGems.
+  `410` (`probe_not_found`) and another error status (`probe_error`). The hooks are the `probe_hint.go` of the formats with **Hint** in
+  [format-capabilities.md](format-capabilities.md#the-upstream-of-a-remote).
 
 The messages are built from the code and the host, never from the error text of the request, which repeats the URL; addresses pass
 `addressOf` (scheme, host, port and path: a query or user information never leaves the process). A stage's exchange holds the first KiB of
