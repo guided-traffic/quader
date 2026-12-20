@@ -119,7 +119,7 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
   ollama: ['new-ollama-remote', 'setup-ollama-local', 'repository-ollama-remote-details', 'package-ollama-versions', 'package-version-ollama', 'profile-ollama-keys'],
-  pub: ['new-pub-remote'],
+  pub: ['new-pub-local'],
   pypi: [
     'new-pypi-local',
     'new-pypi-remote',

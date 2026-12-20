@@ -71,7 +71,7 @@ Any other path is refused with the right one in the detail.
 **New Dart and Flutter (pub) repository** asks the class and the key. A remote asks its **Upstream URL**: type the hosted URL, such as
 `https://pub.dev/`. **Test connection** shows its stages.
 
-![New Dart and Flutter (pub) repository with the class Remote: Virtual unavailable, the key and the upstream URL to type](../shots/new-pub.light.png)
+![New Dart and Flutter (pub) repository with the class Local: Virtual unavailable, and the key](../shots/new-pub.light.png)
 
 A remote reads each package's listing again after 120 seconds and remembers an absence for 600. It checks every archive against the
 listing's `archive_sha256`, whatever the checksum policy: a mismatch answers `502 upstream_integrity_mismatch` and stores nothing. An
