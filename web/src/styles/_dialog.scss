@@ -51,6 +51,8 @@
   font-weight: var(--quader-heading-weight);
   line-height: 1.5;
   letter-spacing: var(--quader-heading-tracking);
+  // A title names what it asks about: a path has no space to break at.
+  overflow-wrap: anywhere;
 }
 
 .dialog-body {

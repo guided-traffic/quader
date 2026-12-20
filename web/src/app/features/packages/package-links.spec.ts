@@ -42,6 +42,8 @@ describe('package links', () => {
     expect(versionCommands('web', 'deb', 'hello', '1:2.10-3+b1')).toEqual(['/projects', 'web', 'packages', 'deb', 'hello@1:2.10-3+b1']);
     expect(splitVersion('ui@1.4.0')).toEqual({ name: 'ui', version: '1.4.0' });
     expect(splitVersion('@team-a')).toEqual({ name: '@team-a', version: null });
+    // A Conan version names its user and channel after an `@` of its own (formats/conan.md R-CONAN-003).
+    expect(splitVersion('hello@1.0.0@acme/stable')).toEqual({ name: 'hello', version: '1.0.0@acme/stable' });
     expect(splitVersion('left-pad')).toEqual({ name: 'left-pad', version: null });
     expect(splitVersion('ui@')).toEqual({ name: 'ui@', version: null });
 

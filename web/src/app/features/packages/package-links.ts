@@ -43,8 +43,8 @@ export function versionsCommands(project: string, format: string, name: string):
 /**
  * The router commands of a version's page (R-UI-111, Q-UI-451): the package's address with `@` and the version appended to its last
  * segment, as the install command of npm writes it: `/projects/web/packages/npm/@team-a/ui@1.4.0`, `/…/packages/oci/portal/web@1.4.0`.
- * No format's names hold an `@` after their first character, and none of their versions holds one, so the last `@` of the last
- * segment is the separator ({@link splitVersion}).
+ * No format's names hold an `@` after their first character, so the first `@` after it is the separator ({@link splitVersion}); a
+ * version may hold one, Conan's `1.0.0@acme/stable` (`…/conan/hello@1.0.0@acme%2Fstable`).
  */
 export function versionCommands(project: string, format: string, name: string, version: string): string[] {
   const segments = name.split('/');
@@ -57,6 +57,6 @@ export function versionCommands(project: string, format: string, name: string, v
  * scope (`@team-a`) and no separator, and a segment without one has no version.
  */
 export function splitVersion(segment: string): { readonly name: string; readonly version: string | null } {
-  const at = segment.lastIndexOf('@');
+  const at = segment.indexOf('@', 1);
   return at > 0 && at < segment.length - 1 ? { name: segment.slice(0, at), version: segment.slice(at + 1) } : { name: segment, version: null };
 }

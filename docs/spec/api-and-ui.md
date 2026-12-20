@@ -23577,6 +23577,11 @@ version has an address of its own is the owner's (2026-11-18).
 
 **Choice:** (a). **Rationale:** readable, sendable, unambiguous for every format Quader has. No redirect from `?version=`
 (pre-alpha, no backward compatibility). The development agent revisits it when a format's names or versions may hold an `@`.
+
+**Revised on 2026-12-20** by the development agent (package CONAN-5), the revisit condition met: a Conan version carries its user and
+channel, `hello@1.0.0@acme/stable`. No format's names hold an `@` after their first character, so the first `@` after it separates name
+and version, also where the version has a `/` of its own.
+
 **Applied in the spec:** R-UI-003, R-UI-111; [package-links.ts](../../web/src/app/features/packages/package-links.ts),
 [packages.routes.ts](../../web/src/app/features/packages/packages.routes.ts).
 
