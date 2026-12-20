@@ -37,7 +37,7 @@ func analyseCommand(args []string) error {
 }
 
 // analyse is Syft's analysis of the layout with Syft's defaults for an image: the catalogers of installed packages, so a Debian
-// package archive (.deb) the image merely holds is not read (H-3314).
+// package archive (.deb) the image merely holds is not read: it is no installed package.
 func analyse(ctx context.Context, layout string) (*sbom.SBOM, error) {
 	// The one source is the layout on the disk: no registry, no daemon, so nothing is pulled from anywhere.
 	src, err := syft.GetSource(ctx, layout, syft.DefaultGetSourceConfig().WithSources("oci-dir"))

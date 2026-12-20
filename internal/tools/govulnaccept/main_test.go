@@ -105,7 +105,8 @@ func TestAnEntryNamesItsGapAndAnIncompleteOutputIsRefused(t *testing.T) {
 	}
 }
 
-// The repository's own lists are complete: every entry names a gap whose heading is on its page.
+// The repository's own lists are complete: every entry names a gap whose heading is on its page. A list may be empty: an advisory
+// that has a fix is fixed, so a list holds entries only while one has none.
 func TestTheRepositorysAcceptedAdvisoriesNameTheirGaps(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
 	lists, err := filepath.Glob(filepath.Join(root, "cmd", "*", AcceptedFile))
@@ -118,7 +119,7 @@ func TestTheRepositorysAcceptedAdvisoriesNameTheirGaps(t *testing.T) {
 			t.Fatal(err)
 		}
 		entries, problems, err := readList(root, module)
-		if err != nil || len(problems) > 0 || len(entries) == 0 {
+		if err != nil || len(problems) > 0 {
 			t.Errorf("%s: %d entries, problems %v, error %v", l, len(entries), problems, err)
 		}
 	}

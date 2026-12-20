@@ -995,7 +995,7 @@ trivy-dir: ## Print the directory of make trivy's binary, relative to the reposi
 # quader-grype built from its module against the fixture archive of Grype's database, and make trivy's binary against Trivy's fixture
 # database. The unit tier skips both tests without their binaries; this target names them, so a skip cannot pass for a run. Linux only,
 # as make trivy is (CI: container-scan, which takes the pinned Trivy out anyway). The unit tests of cmd/quader-grype, a module of its own
-# that the unit tier's ./cmd/... does not reach, run here too (H-3314).
+# that the unit tier's ./cmd/... does not reach, run here too.
 .PHONY: test-analysers
 test-analysers: $(TRIVY_BIN) ## The unit tests of cmd/quader-grype; the pinned quader-grype and Trivy analyse and detect the Alpine fixture image (Linux; CI: container-scan)
 	go test -C cmd/quader-grype -count=1 ./...

@@ -8,37 +8,69 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
-	"github.com/blakesmith/ar"
+	"github.com/anchore/syft/syft"
 )
 
-// craftedDeb is a Debian package archive of 196 bytes whose member control.tar.gz declares the size -1: the first read of the member
-// slices its buffer to [:-1] in github.com/blakesmith/ar (GO-2026-6905), and a size of -60 would seek the reader back onto its own header
-// (filed as GO-2026-7043, withdrawn as a duplicate of GO-2026-6905). The advisory has no fix (H-3314).
-func craftedDeb() []byte {
+// craftedDeb is a Debian package archive of 196 bytes whose member control.tar.gz declares a negative size: -1 made the first read of
+// the member panic and -60 made Next seek back onto its own header in github.com/blakesmith/ar (GO-2026-6905), the reader Syft used
+// before v1.58.0.
+func craftedDeb(size string) []byte {
 	header := func(name, size string) string {
 		return fmt.Sprintf("%-16s%-12s%-6s%-6s%-8s%-10s`\n", name, "0", "0", "0", "100644", size)
 	}
-	return []byte("!<arch>\n" + header("debian-binary", "4") + "2.0\n" + header("control.tar.gz", "-1") + strings.Repeat("\x1f", 64))
+	return []byte("!<arch>\n" + header("debian-binary", "4") + "2.0\n" + header("control.tar.gz", size) + strings.Repeat("\x1f", 64))
 }
 
-// R-VULN-036, H-3314: an image whose layer holds the crafted archive, as a file, in a tar and in a zip, is analysed like the same image
-// without it. Syft reads a .deb only with its deb archive cataloger, which it selects for a directory or a file and never for an image,
-// so github.com/blakesmith/ar is not reached by an analysis; the archive itself still breaks that reader, so the test fails when a Syft
-// release starts to read such archives in an image, and when a fix of the reader turns up. Unit, about half a second, one layer of 4 KB.
-func TestR_VULN_036_ACraftedDebianArchiveInAnImageIsNotReadByTheAnalysis(t *testing.T) {
-	deb := craftedDeb()
-	if !arReadPanics(deb) {
-		t.Fatal("the crafted archive no longer breaks github.com/blakesmith/ar's Reader.Read: a fix is there, take it and close H-3314")
+// R-VULN-036: Syft's deb archive cataloger, which it selects for a directory, refuses both crafted archives with its reader's error.
+// The cataloger recovers a panic into an unknown too, so the test asserts the reader's own message, not only that the run ends. Unit,
+// about half a second, two files of 196 bytes.
+func TestR_VULN_036_SyftsArchiveReaderRefusesACraftedDebianArchive(t *testing.T) {
+	dir := t.TempDir()
+	for _, size := range []string{"-1", "-60"} {
+		if err := os.WriteFile(filepath.Join(dir, "crafted"+size+".deb"), craftedDeb(size), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
+	ctx := context.Background()
+	src, err := syft.GetSource(ctx, dir, syft.DefaultGetSourceConfig().WithSources("dir"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = src.Close() }()
+	s, err := syft.CreateSBOM(ctx, src, syft.DefaultCreateSBOMConfig())
+	if err != nil {
+		t.Fatalf("the analysis of the directory failed: %v", err)
+	}
+	if n := s.Artifacts.Packages.PackageCount(); n != 0 {
+		t.Errorf("the analysis lists %d packages of the crafted archives, want none", n)
+	}
+	refused := map[string]bool{}
+	for c, errs := range s.Artifacts.Unknowns {
+		for _, e := range errs {
+			if strings.Contains(e, "deb-archive-cataloger") && strings.Contains(e, "invalid header: negative size") {
+				refused[filepath.Base(c.RealPath)] = true
+			}
+		}
+	}
+	for _, size := range []string{"-1", "-60"} {
+		if !refused["crafted"+size+".deb"] {
+			t.Errorf("the archive of size %s is not refused by the reader's header check; unknowns: %v", size, s.Artifacts.Unknowns)
+		}
+	}
+}
+
+// R-VULN-036: an image whose layer holds the crafted archive, as a file, in a tar and in a zip, is analysed like the same image without
+// it. Syft selects its deb archive cataloger for a directory or a file and never for an image: a .deb an image merely holds is no
+// installed package, and a finding of it would name a package the image does not run. Unit, about half a second, one layer of 4 KB.
+func TestR_VULN_036_ACraftedDebianArchiveInAnImageIsNotReadByTheAnalysis(t *testing.T) {
+	deb := craftedDeb("-1")
 	files := map[string][]byte{
 		"etc/os-release":                               []byte("NAME=\"Debian GNU/Linux\"\nID=debian\nVERSION_ID=\"12\"\n"),
 		"var/lib/dpkg/status":                          []byte("Package: zlib1g\nStatus: install ok installed\nArchitecture: amd64\nVersion: 1:1.2.13.dfsg-1\n\n"),
@@ -70,23 +102,8 @@ func TestR_VULN_036_ACraftedDebianArchiveInAnImageIsNotReadByTheAnalysis(t *test
 		t.Fatalf("the analysis names no catalogers in its configuration, so the check below proves nothing: %.300s", cfg)
 	}
 	if bytes.Contains(cfg, []byte("deb-archive-cataloger")) {
-		t.Error("Syft selects its deb archive cataloger for an image: github.com/blakesmith/ar now reads what an image holds (H-3314)")
+		t.Error("Syft selects its deb archive cataloger for an image: archives the image merely holds are listed as its packages")
 	}
-}
-
-// arReadPanics reads the first member's content as Syft's parser does: Next, then Read.
-func arReadPanics(deb []byte) (panicked bool) {
-	defer func() { panicked = recover() != nil }()
-	r := ar.NewReader(io.MultiReader(bytes.NewReader(deb)))
-	for range 2 {
-		if _, err := r.Next(); err != nil {
-			return false
-		}
-		if _, err := r.Read(make([]byte, 16)); err != nil && !errors.Is(err, io.EOF) {
-			return false
-		}
-	}
-	return false
 }
 
 func tarOf(t *testing.T, files map[string][]byte) []byte {

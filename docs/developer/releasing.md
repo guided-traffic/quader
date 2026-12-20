@@ -385,8 +385,7 @@ analyser as a command for one scan and never as a server, and the finding stays 
 | a listed advisory no longer called | yes | fails: remove the entry |
 
 An entry names one advisory, the `H-<n>` of the security page that describes it (the heading must exist) and why it is accepted; an
-output without govulncheck's configuration message is refused, so an empty file does not pass. Today: GO-2026-6905 of
-`github.com/blakesmith/ar` (its duplicate GO-2026-7043 was withdrawn on 2026-12-11 and its entry removed; [H-3314](../security/vulnerability-scanning.md#h-3314--grypes-analyser-carries-an-ar-reader-with-an-advisory-that-has-no-fix)).
+output without govulncheck's configuration message is refused, so an empty file does not pass. Today the list is empty.
 Measured on the development machine: the second run adds about 48 s with the modules present; the job first restores or downloads the
 module's own `go.sum` (about 290 modules, 440 MiB of archives).
 
@@ -1173,6 +1172,12 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   digest of the same version merges by itself, a new version (patch, minor or major) is a pull request labelled `trivy-version` to
   review, because it makes the scanners analyse every stored image again and may read another database schema
   ([Q-HA-381](../spec/ha-and-helm.md#q-ha-381--one-pin-by-digest-the-charts-value-held-equal-by-a-chart-test-and-one-renovate-group-that-reviews-a-new-version)).
+- Syft and Grype (`SYFT_VERSION`, `SYFT_IMAGE` and the two requirements of [cmd/quader-grype/go.mod](../../cmd/quader-grype/go.mod)) are
+  the group `syft and grype`, one pull request, labelled `grype-version` to review, for the same reasons: the analyser's version is
+  Grype's, so after a new Grype every stored image is analysed again at its next detection, which the next database starts for all
+  ([Q-VULN-199](../spec/vulnerability-scanning.md#q-vuln-199--one-analysis-per-digest-with-the-version-that-made-it-a-scanner-of-another-version-refuses-it)),
+  and a Grype of another database schema than v6 needs the loader's change
+  ([Q-HA-552](../spec/ha-and-helm.md#q-ha-552--syft-and-grype-are-pinned-in-the-programs-module-one-renovate-group-a-new-version-reviewed)).
 
 ## Release flow
 
