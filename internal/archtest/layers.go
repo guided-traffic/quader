@@ -329,6 +329,11 @@ func layerTable() []layerRule {
 		// (formats/pub.md R-PUB-004, Q-PUB-7).
 		{"internal/formats/pub/pubspec", layerLeaf},
 		{"internal/formats/pub/archive", layerLeaf},
+		// The Conan rule libraries import only errs, internal/formats/versionkey, the standard library and each other: references, their
+		// two forms and the search's pattern (refs) and versions and ranges after Conan 2.35.0 (version). Leaves so that the format
+		// (edge), its data port and its exposure read a reference, a version and a range one way (formats/conan.md R-CONAN-003, R-CONAN-004).
+		{"internal/formats/conan/refs", layerLeaf},
+		{"internal/formats/conan/version", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

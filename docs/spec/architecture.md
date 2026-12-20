@@ -489,6 +489,8 @@ Normative rules:
      yaml 3.1.3's rules, the archive with its paths, links and texts, [formats/pub.md](formats/pub.md) R-PUB-004, Q-PUB-7).
      The pub rule libraries `formats/pub/names` and `formats/pub/pubver` are leaves by list entry (the client's name rule, versions and
      constraints after pub_semver 2.2.0, [formats/pub.md](formats/pub.md) R-PUB-003).
+     The Conan rule libraries `formats/conan/refs` and `formats/conan/version` are leaves by list entry (references, their two forms and the
+     search's pattern, versions and ranges after Conan 2.35.0, [formats/conan.md](formats/conan.md) R-CONAN-003, R-CONAN-004).
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.

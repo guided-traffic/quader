@@ -1353,6 +1353,15 @@ const (
 	CodePubVersionExists = "pub_version_exists"
 )
 
+// Codes of the Conan format's rule libraries (formats/conan.md R-CONAN-003, R-CONAN-004). The format answers each as the one sentence
+// of its detail, which the client prints (R-CONAN-010).
+const (
+	// CodeConanInvalidReference: conan_invalid_reference (Invalid), a reference outside Conan's rule (R-CONAN-003).
+	CodeConanInvalidReference = "conan_invalid_reference"
+	// CodeConanInvalidVersionRange: conan_invalid_version_range (Invalid), a version range Conan does not read (R-CONAN-004).
+	CodeConanInvalidVersionRange = "conan_invalid_version_range"
+)
+
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
 // "<code>: <detail>" (Q-MVN-22): Maven prints the status line, curl the text.
 const (
@@ -1987,6 +1996,8 @@ var registry = []CodeInfo{
 	{CodePubInvalidUpload, Invalid, "Invalid pub upload", "The upload is not the multipart/form-data form dart pub publish sends: no boundary, a form that does not read, a part file given twice or none. Nothing was stored."},
 	{CodePubNameTaken, Conflict, "Pub package name taken", "The repository holds a package whose name differs from the publish's only by case: one spelling per name. Publish under the spelling the detail names. Nothing was stored."},
 	{CodePubVersionExists, Conflict, "Pub version exists", "This version of the package is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or it equals a published version in pub's order (1.0.0-01 and 1.0.0-1). A published version never changes, since every pubspec.lock that uses it holds its SHA-256: publish a new version."},
+	{CodeConanInvalidReference, Invalid, "Invalid Conan reference", "A reference is name/version, with @user or @user/channel after it, each part of lower-case ASCII letters, digits, _, +, . and -, starting with a letter, a digit or _, 2 to 101 characters long, and the whole at most 200 characters; _ alone stands for no user or channel in a path and is no user or channel of its own. Nothing was stored."},
+	{CodeConanInvalidVersionRange, Invalid, "Invalid Conan version range", "The version range is not one Conan reads (>=1.0 <2, ~1.2, ^1.2, 1.2.*, *, >=1.0 <2 || >=3, an option include_prerelease after a comma). The detail names the part Conan does not read."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

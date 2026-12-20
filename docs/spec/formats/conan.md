@@ -79,8 +79,8 @@ page specifies; [I] inferred, proven by the test the requirement names.
 | A lockfile (`conan.lock`, version 0.5) pins each recipe as `name/version#<rrev>%<seconds>.<microseconds>` from the server's `time`; binaries are not pinned; an install from it reads the recipe's `revisions` list in place of `latest` | [V-run] | R-CONAN-024 |
 | Without `--update` the first remote, in the client's order, that has a reference serves it; with `--update` the newest revision by time over all remotes; a pinned revision comes from the first remote whose `revisions` list holds it; each binary is looked up in the remotes in order, also in another remote than the recipe's | [V-doc] `proxy.py`, `graph_binaries.py` | R-CONAN-021 |
 | A version range is resolved from `v2/conans/search?q=<name>/*` (or `<name>/*@<user>/<channel>`) of the first remote whose answer has a match | [V-doc] `range_resolver.py` | R-CONAN-004, R-CONAN-019 |
-| A search pattern is an fnmatch pattern matched against the prefixes `name`, `name/version`, `name/version@user`, `name/version@user/channel`, case-insensitively unless `ignorecase=False` is sent; results `name/version` and `name/version@_/_` are both read as a reference without user and channel | [V-doc] `RecipeReference.partial_match`, the reference server's `search.py`, `rest_client_v2.search` | R-CONAN-006, Q-CONAN-18 |
-| Name, version, user and channel each match `^[a-z0-9_][a-z0-9_+.-]{1,100}$`; a reference is at most 200 characters; upper case only under a temporary setting that warns it "will break in later 2.X" | [V-doc] `RecipeReference.validate_ref` | R-CONAN-003 |
+| A search pattern is Python's `fnmatch.translate` of the query, matched whole against each prefix of a reference that ends after one of its tokens (`name`, `name/`, `name/version`, `name/version@`, `name/version@user`, `name/version@user/`, `name/version@user/channel`), case-insensitively unless `ignorecase=False` is sent; no query answers every reference; results `name/version` and `name/version@_/_` are both read as a reference without user and channel | [V-doc] `RecipeReference.partial_match`, the reference server's `search.py` and `v2/search.py` controller, `rest_client_v2.search` | R-CONAN-006, Q-CONAN-18 |
+| Name, version, user and channel each match `^[a-z0-9_][a-z0-9_+.-]{1,100}$`; a reference is at most 200 characters; a user may stand without a channel (`pkg/0.1@user`), a channel not without a user; `_` is refused as a user or channel a person writes; upper case only under a temporary setting that warns it "will break in later 2.X" | [V-doc] `RecipeReference.loads`, `validate_ref`, `test_recipe_reference.py`, `test_user_channel_underscore.py` | R-CONAN-003 |
 | A recipe revision in hash mode (the default) is the MD5 of the manifest's `path: md5` lines, sorted, joined by a newline and ended by one, without the time line; in scm mode it is the commit of the recipe's repository; a package revision is always that hash of the binary's manifest; a package ID is the SHA-1 of `conaninfo.txt` | [V-doc] `manifest.py`, `info.py`, `export.py`; [V-run]; [V-live] (ConanCenter's `zlib/1.3.1` manifest gives its revision) | R-CONAN-005, R-CONAN-012 |
 | A manifest is the time in seconds on its first line, then one `path: md5` line per file of the export or package folder, the archives and the manifest itself left out, the exported sources as `export_source/<path>`, a link as the MD5 of its target's path | [V-doc] `FileTreeManifest`; [V-live] | R-CONAN-012 |
 | The archives are `conan_export.t<c>`, `conan_sources.t<c>` and `conan_package.t<c>` with `<c>` one of `gz` (the default), `xz` and `zst` (`core.upload:compression_format`; `zst` needs Python 3.14) | [V-doc] `paths.py`, `uploader.py` | R-CONAN-011, Q-CONAN-12 |
@@ -111,8 +111,9 @@ Status: **Not built** (packages CONAN-3 to CONAN-8).
   `conancenter` (R-CONAN-020); no digest announced before a fetch and `ChecksumRequireUnsupported` (R-CONAN-018); no `RawDeployer` and no
   `ScreenPublisher` (Q-CONAN-14); the deprecation read from the recipe (R-CONAN-027); no signature scheme Quader verifies (R-CONAN-029); no
   runtime (Q-CONAN-33); the Bastion's error shape `text` (R-CONAN-010).
-- **The package and its versions**: a package is a Conan name; a version is a reference without its revision, `<version>` or
-  `<version>@<user>/<channel>` (R-CONAN-003); a version holds recipe revisions and each recipe revision binaries (R-CONAN-005).
+- **The package and its versions**: a package is a Conan name; a version is a reference without its revision, `<version>`,
+  `<version>@<user>` or `<version>@<user>/<channel>` (R-CONAN-003); a version holds recipe revisions and each recipe revision binaries
+  (R-CONAN-005).
 
 Acceptance criteria:
 
@@ -159,33 +160,56 @@ Acceptance criteria:
 ### R-CONAN-003 · References, versions, user and channel
 Priority: **P2** · Covers: PKG-CONAN-002
 
-Status: **Not built** (package CONAN-1).
+Status: **Partly built** (CONAN-1: the rule, its two forms, the version text and the search's pattern,
+[refs.go](../../../internal/formats/conan/refs/refs.go), [pattern.go](../../../internal/formats/conan/refs/pattern.go),
+`400 conan_invalid_reference`, unit `TestR_CONAN_003_*`; the refusal on a route is CONAN-3's, the search's answer CONAN-4's).
 
 - **A reference** is valid when name, version and, where given, user and channel each match `^[a-z0-9_][a-z0-9_+.-]{1,100}$` and the whole
-  is at most 200 characters, Conan's rule [V-doc]; user and channel are both given or both `_`. Anything else answers `400` before any
-  read or write (R-CONAN-010). Upper case is refused (H-4351).
-- **The package** is the name; **the version** is `<version>` for a reference without user and channel and `<version>@<user>/<channel>`
-  otherwise (Q-CONAN-8): `zlib` has the versions `1.3.1` and `1.3.1@acme/stable`, two versions of one package. Name patterns (claims,
-  permissions, delivery rules, exposure) match the name; a pattern never names a user or a channel.
-- `_` stands for a missing user and channel in a path; Quader writes a reference without them as `name/version` in every answer
-  (Q-CONAN-18).
+  is at most 200 characters, Conan's rule [V-doc]. A user may stand without a channel (`pkg/0.1@user`), a channel not without a user, as
+  Conan writes them [V-doc]. Anything else answers `400 conan_invalid_reference` before any read or write (R-CONAN-010). Upper case is
+  refused (H-4351).
+- **Two forms and Quader's version** of one reference:
+
+  | Form | No user and channel | A user | User and channel |
+  |---|---|---|---|
+  | Text: what Conan writes and Quader answers (Q-CONAN-18) | `zlib/1.3.1` | `zlib/1.3.1@acme` | `zlib/1.3.1@acme/stable` |
+  | Path: a route's four segments, `_` for none | `zlib/1.3.1/_/_` | `zlib/1.3.1/acme/_` | `zlib/1.3.1/acme/stable` |
+  | Quader's version of the package `zlib` (Q-CONAN-8) | `1.3.1` | `1.3.1@acme` | `1.3.1@acme/stable` |
+
+  An empty path segment, and `_` as a user or channel of the text form, are refused, as Conan refuses `_` [V-doc]; a remote's search
+  result `name/version@_/_` is read as the client reads it (R-CONAN-019). The versions of a package sort by Conan's version order
+  (R-CONAN-004), then by user and channel, as Conan sorts references. Name patterns (claims, permissions, delivery rules, exposure) match
+  the name; a pattern never names a user or a channel.
+- **The recipe search's pattern** (Q-CONAN-18) is the reference server's [V-doc]: Python's `fnmatch` (`*`, `?`, `[seq]`, `[!seq]`, no
+  escape) matched whole against each prefix of the reference that ends after one of its tokens, `zlib`, `zlib/`, `zlib/1.3.1`,
+  `zlib/1.3.1@`, `zlib/1.3.1@acme`, `zlib/1.3.1@acme/` and `zlib/1.3.1@acme/stable`; letters match either case unless the client sends
+  `ignorecase=False`; no pattern matches every reference.
 
 Acceptance criteria:
 
-- Unit (`conan/refs`): Conan's valid and invalid examples of `validate_ref`, a 201-character reference, a user without a channel, the
-  version text of both forms and its parse back.
+- Unit (`conan/refs`): Conan's valid and invalid examples of `loads` and `validate_ref`, a 201-character reference, a user without a
+  channel, a channel without a user, the version text of every form and its parse back, the order of version texts; the search's
+  pattern over every prefix, each case checked against Python's `fnmatch` and `re`.
 
 ### R-CONAN-004 · Versions, version ranges and their order
 Priority: **P2** · Covers: PKG-CONAN-007
 
-Status: **Not built** (package CONAN-1).
+Status: **Built** (CONAN-1: [version.go](../../../internal/formats/conan/version/version.go),
+[range.go](../../../internal/formats/conan/version/range.go), `400 conan_invalid_version_range`, unit `TestR_CONAN_004_*`; the users
+below read it in their own packages).
 
 A leaf `internal/formats/conan/version` follows Conan 2.35.0's `Version` and `VersionRange` (Q-CONAN-29):
 
-- **Order**: the items split by `.` compare numerically when both are integers, else as text; a part after `-` is a pre-release, after
-  `+` build metadata; trailing zeros do not change equality (`1.2` equals `1.2.0`).
+- **Order**: every text is a version; the part after the last `+` is build metadata, after the first `-` of the rest a pre-release; each
+  part's items split by `.` compare numerically when both are Python integers, else as text (a number against a text as its digits);
+  trailing zeros do not change equality (`1.2` equals `1.2.0`, `1.0-pre1.0` equals `1.0.0-pre1`); a pre-release comes before the release
+  of its items, a version without build metadata before one with it.
+- **The stored order** (the sort key of R-API-029) is Conan's wherever Conan's is transitive. Conan's is not where a number meets a text
+  that starts with a digit (`1.1.10 < 1.1.1w`, `1.1.1w < 1.1.2`, `1.1.2 < 1.1.10`); there the key places the text by its leading number,
+  as a person reads it: `1.1.1 < 1.1.1w < 1.1.2 < 1.1.10`, `9a < 10a`.
 - **Ranges** as Conan writes them in `requires`: `[>1 <2]`, `[~1.2]`, `[^1.2]`, `[1.2.*]`, `[*]`, `[>=1.0 <2 || >=3]`, `[=1.2]`, the
-  option `include_prerelease`; a bound `>=` or `<` written by Conan to exclude pre-releases.
+  option `include_prerelease`; a bound `>=` or `<` written by Conan to exclude pre-releases. What Conan refuses, or fails on (`[1*]`),
+  answers `400 conan_invalid_version_range`.
 - **Used by**: the screens' order of versions, cleanup rules, `VersionLiner` (R-CONAN-027), the exposure's `range` (R-CONAN-028) and
   `DependencyRanges` (R-CONAN-027). A client resolves its ranges itself from the search (R-CONAN-019); Quader resolves none for it.
 
@@ -232,9 +256,9 @@ stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-0
 | `search` of a recipe revision, and of a version (its newest revision) | `{"<pkgid>": {"content": "<conaninfo.txt>"}, …}` |
 
 - **Times** in UTC with microseconds and `Z` (Q-CONAN-19).
-- **The recipe search** matches Conan's pattern rule (prefixes, fnmatch, case-insensitive unless `ignorecase=False`) [V-doc], over the
-  versions the caller may read (R-AUTHZ-009), sorted; at most 10,000 references, a pattern that matches more answers `400` "The pattern
-  matches more than 10000 references; name more of the reference." (Q-CONAN-18).
+- **The recipe search** matches the pattern rule of R-CONAN-003 [V-doc], over the versions the caller may read (R-AUTHZ-009), sorted; at
+  most 10,000 references, a pattern that matches more answers `400` "The pattern matches more than 10000 references; name more of the
+  reference." (Q-CONAN-18).
 - **`list_only`** of the binary search is accepted and changes nothing: `content` is the whole answer.
 - **A missing reference, revision or binary** answers `404` (R-CONAN-010); an incomplete revision is missing (R-CONAN-014).
 - **Conditional requests**: `ETag` of the body and `304`; `Cache-Control: private, no-cache` on every JSON answer, so a client or a proxy
@@ -243,7 +267,7 @@ stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-0
 
 Acceptance criteria:
 
-- Unit (`conan`): every body above rendered from rows; the search's pattern rule against Conan's prefixes; the 10,001st match.
+- Unit (`conan`): every body above rendered from rows; the 10,001st match.
 - Integration (`conanlocal`): the bodies after an upload, `Content-Type`, `304`, `404` for an absent revision and binary.
 
 ### R-CONAN-007 · `v1/ping` and the capabilities

@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>140 codes</summary>
+<summary>142 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -36,6 +36,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `checksum_invalid` | **Checksum file invalid.** An uploaded checksum file (.sha256, .sha512, .sha1, .md5) must start with the file's digest of that algorithm in hexadecimal; the detail says what was found. Nothing was recorded. |
 | `claim_groups_allowed_unanchored` | **Unanchored allowed pattern.** Every allowed pattern of groups from a claim has a literal character beside \* and ?, so a claim value cannot name any group. |
 | `claim_groups_on_public_issuer` | **Groups from a claim on a public issuer.** On a public CI issuer anyone can create a group under any free path and join it, so a claim proves no membership: groups from a claim need an issuer with public\_issuer false, and an issuer whose mappings take groups from a claim does not become public; the problem lists them in mappings. |
+| `conan_invalid_reference` | **Invalid Conan reference.** A reference is name/version, with @user or @user/channel after it, each part of lower-case ASCII letters, digits, \_, +, . and -, starting with a letter, a digit or \_, 2 to 101 characters long, and the whole at most 200 characters; \_ alone stands for no user or channel in a path and is no user or channel of its own. Nothing was stored. |
+| `conan_invalid_version_range` | **Invalid Conan version range.** The version range is not one Conan reads (\>=1.0 \<2, ~1.2, ^1.2, 1.2.\*, \*, \>=1.0 \<2 \|\| \>=3, an option include\_prerelease after a comma). The detail names the part Conan does not read. |
 | `conda_invalid_package` | **Invalid conda package.** The file is not a conda package Quader reads: a file name that is not \<name\>-\<version\>-\<build\>.conda or .tar.bz2 by CEP-26, a zip or a tar it cannot read or that crosses a bound, no info/index.json or two, an index.json without its name, version, build, build\_number or subdir, or one that names another file or another subdir than the path. The detail names the first. Nothing was stored. |
 | `condition_invalid` | **Condition invalid.** The condition exceeds depth 4, 64 leaves, 256 values in an in list, 512 characters of a regular expression, 1,024 characters of a literal or a glob, 256 characters of a claim name or path member, 16 path members or 64 KiB in all, or a leaf has no or several operators, an invalid glob or a regular expression that does not compile. |
 | `deb_distribution_required` | **Debian distribution required.** An upload to a Debian repository names at least one distribution (suite) with the distribution parameter. |
