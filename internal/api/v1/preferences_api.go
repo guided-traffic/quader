@@ -15,8 +15,9 @@ import (
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
-// The caller's UI preferences (R-API-021): the language, the theme, the form of a time (R-UI-250; empty for the installation's default,
-// R-UI-251) and the single-key shortcuts. A user who never saved any has the
+// The caller's UI preferences (R-API-021): the language, the scheme (the mode: light or dark), the theme (R-UI-293; empty for the
+// installation's, R-UI-294), the form of a time (R-UI-250; empty for the installation's default, R-UI-251) and the single-key
+// shortcuts. A user who never saved any has the
 // defaults at revision 1 and no row; the first write inserts revision 2. The
 // revision column user_preferences.revision is the ETag (R-API-012).
 
@@ -25,7 +26,8 @@ import (
 const defaultKeyboardShortcuts = true
 
 type prefs struct {
-	locale, theme     string
+	locale, scheme    string
+	theme             string
 	timeFormat        string
 	keyboardShortcuts bool
 	revision          int64
@@ -33,8 +35,8 @@ type prefs struct {
 
 func (p prefs) representation() gen.Preferences {
 	return gen.Preferences{
-		Locale: optString(p.locale), Theme: optString(p.theme), TimeFormat: optString(p.timeFormat), KeyboardShortcuts: p.keyboardShortcuts,
-		Revision: int(p.revision),
+		Locale: optString(p.locale), Scheme: optString(p.scheme), Theme: optString(p.theme), TimeFormat: optString(p.timeFormat),
+		KeyboardShortcuts: p.keyboardShortcuts, Revision: int(p.revision),
 	}
 }
 
@@ -48,7 +50,10 @@ func loadPreferences(ctx context.Context, db q.DBTX, userID string) (prefs, erro
 		return prefs{keyboardShortcuts: defaultKeyboardShortcuts, revision: 1}, nil
 	}
 	r := rows[0]
-	return prefs{locale: r.Locale, theme: r.Theme, timeFormat: r.TimeFormat, keyboardShortcuts: r.KeyboardShortcuts, revision: r.Revision}, nil
+	return prefs{
+		locale: r.Locale, scheme: r.Scheme, theme: r.Theme, timeFormat: r.TimeFormat, keyboardShortcuts: r.KeyboardShortcuts,
+		revision: r.Revision,
+	}, nil
 }
 
 // PreferredLocale is the locale stored in the preferences of a user, "" for none.
@@ -59,11 +64,11 @@ func PreferredLocale(ctx context.Context, db q.DBTX, userID string) (string, err
 	return p.locale, err
 }
 
-// PreferredTheme is the theme stored in the preferences of a user, "light", "dark" or "" for none. The documentation site
-// opens in it (R-API-054, Q-UI-1676).
-func PreferredTheme(ctx context.Context, db q.DBTX, userID string) (string, error) {
+// PreferredLook is the scheme ("light", "dark" or "" for none) and the theme ("cold", "warm" or "" for the installation's) stored in
+// the preferences of a user. The documentation site opens in both (R-API-054, Q-UI-1676), the UI's document in the theme (R-UI-293).
+func PreferredLook(ctx context.Context, db q.DBTX, userID string) (scheme, theme string, err error) {
 	p, err := loadPreferences(ctx, db, userID)
-	return p.theme, err
+	return p.scheme, p.theme, err
 }
 
 // preferencesUser answers 403 for a caller that is not a user: a service
@@ -103,6 +108,7 @@ func (s *Server) GetPreferences(w http.ResponseWriter, r *http.Request, _ gen.Ge
 // prefsPatchBody is a merge patch of the preferences; revision is read only.
 type prefsPatchBody struct {
 	Locale            json.RawMessage `json:"locale"`
+	Scheme            json.RawMessage `json:"scheme"`
 	Theme             json.RawMessage `json:"theme"`
 	TimeFormat        json.RawMessage `json:"timeFormat"`
 	KeyboardShortcuts json.RawMessage `json:"keyboardShortcuts"`
@@ -138,7 +144,8 @@ func (in prefsPatchBody) apply(cur prefs) (prefs, error) {
 	}
 	err := errorsFirst(
 		func() error { return set(in.Locale, "/locale", &next.locale, "en", "de") },
-		func() error { return set(in.Theme, "/theme", &next.theme, "light", "dark") },
+		func() error { return set(in.Scheme, "/scheme", &next.scheme, "light", "dark") },
+		func() error { return set(in.Theme, "/theme", &next.theme, sysstate.Themes()...) },
 		func() error { return set(in.TimeFormat, "/timeFormat", &next.timeFormat, sysstate.TimeFormats()...) },
 		func() error {
 			if string(in.KeyboardShortcuts) == "null" {
@@ -212,8 +219,8 @@ func (s *Server) UpdatePreferences(w http.ResponseWriter, r *http.Request, _ gen
 			return nil
 		}
 		rows, err := q.New(ptx).PreferencesUpsert(r.Context(), q.PreferencesUpsertParams{
-			UserID: uid, Locale: next.locale, Theme: next.theme, TimeFormat: next.timeFormat, KeyboardShortcuts: next.keyboardShortcuts,
-			IfRevision: rev,
+			UserID: uid, Locale: next.locale, Scheme: next.scheme, Theme: next.theme, TimeFormat: next.timeFormat,
+			KeyboardShortcuts: next.keyboardShortcuts, IfRevision: rev,
 		})
 		if err != nil {
 			return err
@@ -226,7 +233,10 @@ func (s *Server) UpdatePreferences(w http.ResponseWriter, r *http.Request, _ gen
 			return Failed(latest.revision)
 		}
 		r0 := rows[0]
-		out = prefs{locale: r0.Locale, theme: r0.Theme, timeFormat: r0.TimeFormat, keyboardShortcuts: r0.KeyboardShortcuts, revision: r0.Revision}
+		out = prefs{
+			locale: r0.Locale, scheme: r0.Scheme, theme: r0.Theme, timeFormat: r0.TimeFormat, keyboardShortcuts: r0.KeyboardShortcuts,
+			revision: r0.Revision,
+		}
 		return nil
 	})
 	if err != nil {

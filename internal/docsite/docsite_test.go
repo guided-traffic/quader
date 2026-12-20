@@ -12,6 +12,7 @@ import (
 	"testing/fstest"
 
 	docs "github.com/guided-traffic/quader/docs/manual"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/manual"
 )
 
@@ -127,13 +128,15 @@ func TestR_ARCH_039_TheExportOfAThreePageSite(t *testing.T) {
 						t.Errorf("%s names %s, which the site does not answer", p, m[1])
 					}
 				}
-				for _, bad := range []string{"open-app", "/ui/", manual.ThemeSlot, manual.VersionSlot, "docs-footer", "docs-drawer", "support-note", "Sign in"} {
+				for _, bad := range []string{"open-app", "/ui/", manual.SchemeSlot, manual.ThemeSlot, manual.VersionSlot, "docs-footer", "docs-drawer", "support-note", "Sign in"} {
 					if strings.Contains(body, bad) {
 						t.Errorf("%s holds %q, a part of an installation or of a legal page without text", p, bad)
 					}
 				}
-				if !strings.Contains(body, `data-account-theme=""`) || !strings.Contains(body, `>1.2.3</span>`) {
-					t.Errorf("%s does not name the release or carries a theme", p)
+				// No reader's scheme, and the factory theme the product's own pages show without a setting (R-UI-294).
+				if !strings.Contains(body, `data-account-scheme=""`) || !strings.Contains(body, `data-theme="`+config.FactoryTheme+`"`) ||
+					!strings.Contains(body, `>1.2.3</span>`) {
+					t.Errorf("%s does not name the release, carries a scheme or lacks the factory theme", p)
 				}
 			}
 			if robots := get(s, base+RobotsPath).Body.String(); robots != "User-agent: *\nAllow: /\nSitemap: https://docs.example.com"+base+"sitemap.xml\n" {

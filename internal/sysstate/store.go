@@ -19,7 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The system_state keys of this package (R-OPS-024, R-OPS-025, R-UI-251).
+// The system_state keys of this package (R-OPS-024, R-OPS-025, R-UI-251; the theme's, R-UI-294, is KeyTheme).
 const (
 	KeyBanner      = "banner"
 	KeyMaintenance = "maintenance_mode"
@@ -140,6 +140,9 @@ type Options struct {
 	SafetyTTL time.Duration
 	// LogOverrideMax is log.override_max_duration, the longest duration of a log-level override (R-OPS-012).
 	LogOverrideMax time.Duration
+	// DeclaredTheme is ui.default_theme, the installation's theme the configuration declares (R-UI-294): it wins over the stored
+	// one, which an administrator then cannot change. Empty declares nothing.
+	DeclaredTheme string
 	// Now overrides the clock, for tests.
 	Now func() time.Time
 }
@@ -155,6 +158,7 @@ type State struct {
 	Banner      Banner
 	Maintenance Maintenance
 	TimeFormat  TimeFormat
+	Theme       Theme
 }
 
 // Store reads and changes the banner and the maintenance mode.
@@ -253,6 +257,7 @@ func (s *Store) load(ctx context.Context) (State, error) {
 	if err != nil {
 		return State{}, fmt.Errorf("reading the system state: %w", err)
 	}
+	st.Theme = s.theme(st.Theme.Theme)
 	return st, nil
 }
 
@@ -291,7 +296,8 @@ func readState(ctx context.Context, qs *q.Queries) (State, error) {
 	if !ValidTimeFormat(st.TimeFormat.TimeFormat) {
 		st.TimeFormat = TimeFormat{TimeFormat: FactoryTimeFormat}
 	}
-	return st, nil
+	st.Theme.Theme, err = readTheme(ctx, qs)
+	return st, err
 }
 
 // SetTimeFormat validates and stores the installation's default form of a time (R-UI-251), writes system.time_format_changed and

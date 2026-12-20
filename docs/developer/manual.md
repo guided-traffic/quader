@@ -45,7 +45,7 @@ flowchart LR
 | [internal/docsite/](../../internal/docsite/docsite.go) | The public site (R-ARCH-039): `Build` lays out every document for a base path, fills the version, adds the files below `_/`, the search index, `sitemap.xml`, `robots.txt`, `llms.txt` (R-AGENT-023) and the legal pages (README sanitizer); `ServeHTTP` (headers, nonce, ETag, gzip, 404 in the layout); `Logged`, the request log without client address |
 | [cmd/quader-docs/](../../cmd/quader-docs/main.go), [deploy/helm/quader-docs/](../../deploy/helm/quader-docs/values.yaml) | The public site's server (flags, TLS reloader, ops listener, shutdown) and its chart; the image is the Containerfile's target `docs` (`make image-docs`) |
 | [internal/app/wire_docs.go](../../internal/app/wire_docs.go) | Builds the handler (`sync.OnceValues` render, `publicContent`, `system.public_version`, the stored theme); hands the rendered index to the store's keeper (`Keeper.Add`) |
-| [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app, the spinner, the diagram tokens `--docs-diagram-*`), `main.ts` with `theme.ts`, `nav.ts`, `search.ts`, `toc.ts`, `copy.ts`, `zoom.ts` (the lightbox); `docs.spec.ts`, `search.spec.ts` |
+| [web/src/docs/](../../web/src/docs/) | Project `docs` of `angular.json`: `docs.scss` (the tokens of the app, the spinner, the diagram tokens `--docs-diagram-*`), `main.ts` with `scheme.ts`, `nav.ts`, `search.ts`, `toc.ts`, `copy.ts`, `zoom.ts` (the lightbox); `docs.spec.ts`, `search.spec.ts` |
 | [web/scripts/docs-diagrams.mjs](../../web/scripts/docs-diagrams.mjs) | `make docs-diagrams`: every Mermaid block drawn in the pinned Chromium and `mermaid`, colours rewritten to the diagram tokens |
 | [web/e2e/renders/docs-shots.ts](../../web/e2e/renders/docs-shots.ts), [docs-shots.spec.ts](../../web/e2e/renders/docs-shots.spec.ts) | The list of screenshots, `make docs-shots`, and `staleDocsShots`, which the renders call |
 | [web/src/app/core/help-topics.ts](../../web/src/app/core/help-topics.ts) | `docHref(page, anchor)` (typed by the generated file), `HELP_TOPICS`, `helpFor` |
@@ -64,7 +64,9 @@ below 1,024 px the nav is a drawer behind the header's menu button
 ```
 
 The script (`main.ts`, a classic script in the head, no framework) sets the scheme before the page is drawn: the reader's own choice
-in the browser's storage, else the account's theme the server wrote into `data-account-theme`, else the browser's setting. It wires
+in the browser's storage (`quader-docs-scheme`), else the account's mode the server wrote into `data-account-scheme`, else the browser's
+setting. The theme, Cold or Warm, is the server's `data-theme`: the reader's own, else the installation's (R-UI-293, R-UI-294); the
+static site is Warm. It wires
 the drawer, the search, the scroll-spy and the copy buttons, building every element with `createElement` and `textContent`: the CSP
 requires Trusted Types and allows no policy.
 

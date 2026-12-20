@@ -12,6 +12,7 @@ import { CHROMIUM_TEXT, authFile, edge, engine, locale, shard } from './renders/
  * UI_RENDERS_WORKERS   browsers at a time, default 3 (the host is shared)
  * UI_RENDERS_LOCALE    en (default), or de: the screens marked `de`, against the dev server's German build (Q-UI-1048)
  * UI_RENDERS_ENGINE    chromium (default), firefox or webkit (Q-UI-1049); a run other than the default writes into a folder of its own
+ * UI_RENDERS_THEME     warm (default, the factory theme), or cold: the installation's theme of the run (R-UI-293), into a folder of its own
  * UI_RENDERS_SHARD     i/n: the i-th of n parts of the screens (renders/paths.ts, Q-ARCH-1071); unset, the whole set
  * UI_RENDERS_FORMATS   which formats' screens render whole (renders/selection.ts, Q-ARCH-1096): unset or all, every screen; none or
  *                      a list (npm,deb), the screens of no format, every format's budget and the whole of those named

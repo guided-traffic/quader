@@ -138,7 +138,7 @@ of each page of [docs/spec/](../spec/README.md) and at the head of the page here
 | [formats.md](formats.md) | The format contract: `formats.Format`, the registry and its start-up checks, the `Host`, the storage hooks, the dispatcher for `/api/<format>/<repoKey>/`, content headers and error shapes, the wiring, how to add a format |
 | [m1-contracts.md](m1-contracts.md) | The M1 package map, shared Go contracts, marked sections in shared files, error codes, Valkey and audit names, API path prefixes per work package |
 | [web-ui.md](web-ui.md) | The Angular workspace, the local UI development profile with hot reload, the renders of every screen (`make ui-renders`), the embedded build, the budget and the UI tests |
-| [design-language.md](design-language.md) | The look of the UI: the measured colours of both schemes, what was adjusted for WCAG AA, where the values live and how to change one |
+| [design-language.md](design-language.md) | The look of the UI: the themes Cold and Warm (colours only, the forms shared), the measured colours of both schemes, what was adjusted for WCAG AA, where the values live and how to change one |
 | [ui-style-guide.md](ui-style-guide.md) | How to build and style a screen: page anatomy, lists, settings pages, forms, buttons, text, and the checklist before a commit |
 | [terraform-provider.md](terraform-provider.md) | The Terraform provider `quader` (built): what runs where, the one door every request passes, the files, the generated repository members, how to add a resource, the area `tfprovider` and the pinned Terraform and OpenTofu |
 | [manual.md](manual.md) | The documentation site under `/docs/`: the pipeline, the page, how to write and add a page, the tests |

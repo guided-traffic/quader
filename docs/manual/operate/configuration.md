@@ -88,9 +88,22 @@ local administrator, sessions and clients.
 
 ![Admin area, Settings, Authentication: the runtime settings and the read-only status that comes from the Helm configuration](../shots/auth-settings.light.png)
 
-**Admin area › Settings › General** holds the default and the restricted visibility levels ([Permissions](../administer/permissions.md))
-and the time format. An endpoint's listener, hosts and credentials are configuration, its exposure rules data
+**Admin area › Settings › General** holds the default and the restricted visibility levels ([Permissions](../administer/permissions.md)),
+the time format and the theme. An endpoint's listener, hosts and credentials are configuration, its exposure rules data
 ([Endpoints and exposure](endpoints.md)).
+
+## The installation's theme
+
+The theme is the UI's colours, **Cold** or **Warm**; the forms are the same in both. A person picks their own under **Settings ›
+Preferences**. The installation's theme is for everyone who picked none and for the sign-in page. Unset, it is Warm. Three places set it:
+
+| Where | How | Then |
+|---|---|---|
+| The chart's values | `config.ui.default_theme: cold` *(example)* | Wins; read-only in the admin area, the API and Terraform; a change rolls the pods |
+| **Admin area › Settings › General › Theme** | **Default theme**, **Save changes** | Every open window follows within a minute |
+| Terraform | `resource "quader_default_theme" "this" { theme = "cold" }` *(example)* | The same as the admin area; a change there lasts until the next apply |
+
+![Admin area, Settings, General: the section Theme with the default theme Warm](../shots/general-theme.light.png)
 
 ## Imprint and privacy notice
 

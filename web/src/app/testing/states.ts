@@ -112,10 +112,10 @@ export async function expectState(name: string, open: Open): Promise<void> {
     for (const f of [...layoutFindings(), ...innerScroll()]) lines.push(findingLine(f, `${name} at ${width}`));
     if (dir) {
       await page.screenshot({ path: `${dir}/${name}-${width}.png` });
-      document.documentElement.setAttribute('data-theme', 'dark');
+      document.documentElement.setAttribute('data-scheme', 'dark');
       await quiet();
       await page.screenshot({ path: `${dir}/${name}-dark-${width}.png` });
-      document.documentElement.removeAttribute('data-theme');
+      document.documentElement.removeAttribute('data-scheme');
     }
   }
   TestBed.resetTestingModule();

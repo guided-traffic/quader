@@ -5,6 +5,7 @@ import { LoadedPreferences, PreferencesApi, PreferencesPatch } from '../../api/p
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { PreferencesStore } from '../../core/preferences-store';
+import { THEMES, ThemeStore, UiTheme } from '../../core/theme-store';
 import { TimeFormatStore } from '../../core/time-format-store';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';
@@ -24,11 +25,24 @@ interface ModeOption {
   readonly icon: string;
 }
 
+/** A choice of the theme: its stored value ('' is the installation's theme), its name and its icon. */
+interface ThemeOption {
+  readonly value: '' | UiTheme;
+  readonly label: string;
+  readonly icon: string;
+}
+
+/**
+ * The names of the themes (R-UI-293): Cold and Warm in every language, as the owner named them; the words around them are translated.
+ */
+export const THEME_NAMES: Readonly<Record<UiTheme, string>> = { cold: 'Cold', warm: 'Warm' };
+
 /**
  * The page **Preferences** of the user settings (R-UI-029, R-API-021): the mode (Light, Dark, System; System is the default and follows
- * the operating system), the language, the form of a time and the single-key shortcuts, kept with the account and saved together with
- * `If-Match`; a 412 opens the conflict dialog with their version against yours. The mode stored here is the one every visit starts in:
- * the top bar's button only switches the current view (the owner, 2026-12-03).
+ * the operating system), the theme (Cold, Warm, the installation's; R-UI-293), the language, the form of a time and the single-key
+ * shortcuts, kept with the account and saved together with `If-Match`; a 412 opens the conflict dialog with their version against
+ * yours. The mode stored here is the one every visit starts in: the top bar's button only switches the current view (the owner,
+ * 2026-12-03). Mode and theme apply on saving, in place.
  */
 @Component({
   selector: 'quader-preferences',
@@ -46,9 +60,22 @@ interface ModeOption {
           <span class="field-label" id="preferences-mode" i18n="@@profile.pref.mode">Mode</span>
           <div class="segmented" role="group" aria-labelledby="preferences-mode" data-testid="preferences-mode">
             @for (m of modes; track m.value) {
-              <button class="btn btn-default" type="button" [attr.aria-pressed]="theme() === m.value" (click)="theme.set(m.value)">
+              <button class="btn btn-default" type="button" [attr.aria-pressed]="scheme() === m.value" (click)="scheme.set(m.value)">
                 <span class="material-icons" aria-hidden="true">{{ m.icon }}</span>
                 <span>{{ m.label }}</span>
+              </button>
+            }
+          </div>
+          <quader-agent-mark [on]="marks.has('scheme')" />
+        </div>
+        <!-- The theme, the same control: the colours only, every form is the same in both (R-UI-293). -->
+        <div class="field mode-field">
+          <span class="field-label" id="preferences-theme" i18n="@@profile.pref.theme">Theme</span>
+          <div class="segmented" role="group" aria-labelledby="preferences-theme" data-testid="preferences-theme">
+            @for (t of themeOptions(); track t.value) {
+              <button class="btn btn-default" type="button" [attr.aria-pressed]="theme() === t.value" (click)="theme.set(t.value)">
+                <span class="material-icons" aria-hidden="true">{{ t.icon }}</span>
+                <span>{{ t.label }}</span>
               </button>
             }
           </div>
@@ -97,13 +124,15 @@ export class Preferences {
   private readonly conflicts = inject(ConflictResolver);
   private readonly notifier = inject(Notifier);
   private readonly times = inject(TimeFormatStore);
+  private readonly themes = inject(ThemeStore);
 
   protected readonly error = signal<ApiError | null>(null);
   protected readonly loaded = signal(false);
   protected readonly saving = signal(false);
 
   protected readonly locale = signal('');
-  protected readonly theme = signal<ModeOption['value']>('');
+  protected readonly scheme = signal<ModeOption['value']>('');
+  protected readonly theme = signal<ThemeOption['value']>('');
   protected readonly timeFormat = signal('');
   protected readonly shortcuts = signal(false);
   private current: LoadedPreferences | null = null;
@@ -113,6 +142,16 @@ export class Preferences {
     { value: 'dark', label: $localize`:@@profile.pref.mode.dark:Dark`, icon: 'dark_mode' },
     { value: '', label: $localize`:@@profile.pref.mode.system:System`, icon: 'brightness_auto' },
   ];
+  /** Cold, Warm, and the installation's theme, which names the one it is now (R-UI-294). */
+  protected readonly themeOptions = computed<readonly ThemeOption[]>(() => [
+    { value: 'cold', label: THEME_NAMES.cold, icon: 'ac_unit' },
+    { value: 'warm', label: THEME_NAMES.warm, icon: 'wb_twilight' },
+    {
+      value: '',
+      label: $localize`:@@profile.pref.theme.installation:Default (${THEME_NAMES[this.themes.installation()]}:theme:)`,
+      icon: 'domain',
+    },
+  ]);
   protected readonly localeOptions: readonly SelectOption[] = [
     { value: '', label: $localize`:@@profile.pref.locale.browser:Follow the browser` },
     { value: 'en', label: 'English' },
@@ -135,7 +174,8 @@ export class Preferences {
 
   /** The assistant's fill (R-AGENT-011): null for a member that follows the browser or the installation; the person saves. */
   protected readonly marks = agentFill('updatePreferences', {
-    theme: oneOf(this.theme, ['light', 'dark', ''], { none: '' }),
+    scheme: oneOf(this.scheme, ['light', 'dark', ''], { none: '' }),
+    theme: oneOf(this.theme, [...THEMES, ''], { none: '' }),
     locale: oneOf(this.locale, this.localeOptions.map((o) => o.value), { none: '' }),
     timeFormat: oneOf(this.timeFormat, ['', ...TIME_FORMATS], { none: '' }),
     keyboardShortcuts: flag(this.shortcuts),
@@ -158,8 +198,10 @@ export class Preferences {
   private adopt(loaded: LoadedPreferences): void {
     this.current = loaded;
     this.locale.set(loaded.preferences.locale ?? '');
+    const scheme = loaded.preferences.scheme;
+    this.scheme.set(scheme === 'light' || scheme === 'dark' ? scheme : '');
     const theme = loaded.preferences.theme;
-    this.theme.set(theme === 'light' || theme === 'dark' ? theme : '');
+    this.theme.set(theme === 'cold' || theme === 'warm' ? theme : '');
     this.timeFormat.set(loaded.preferences.timeFormat ?? '');
     this.shortcuts.set(loaded.preferences.keyboardShortcuts);
     this.loaded.set(true);
@@ -168,6 +210,7 @@ export class Preferences {
   private patch(): PreferencesPatch {
     return {
       locale: this.locale() || null,
+      scheme: this.scheme() || null,
       theme: this.theme() || null,
       timeFormat: this.timeFormat() || null,
       keyboardShortcuts: this.shortcuts(),
@@ -209,7 +252,12 @@ export class Preferences {
         show: option(this.localeOptions),
         empty: this.localeOptions[0]!.label,
       },
-      '/theme': { label: $localize`:@@profile.pref.mode:Mode`, show: option(this.modes), empty: system },
+      '/scheme': { label: $localize`:@@profile.pref.mode:Mode`, show: option(this.modes), empty: system },
+      '/theme': {
+        label: $localize`:@@profile.pref.theme:Theme`,
+        show: option(this.themeOptions()),
+        empty: this.themeOptions().find((t) => t.value === '')!.label,
+      },
       '/timeFormat': {
         label: $localize`:@@profile.pref.time-format:Time format`,
         show: option(this.timeFormatOptions()),
@@ -224,6 +272,7 @@ export class Preferences {
     const current = await this.api.load();
     const theirs = {
       locale: current.preferences.locale,
+      scheme: current.preferences.scheme,
       theme: current.preferences.theme,
       timeFormat: current.preferences.timeFormat,
       keyboardShortcuts: current.preferences.keyboardShortcuts,

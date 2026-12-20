@@ -538,7 +538,7 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
       align-items: center;
       padding: var(--quader-space-1) var(--quader-space-3);
       border: 1px solid currentColor;
-      border-radius: var(--quader-radius-full);
+      border-radius: var(--quader-pill-radius);
     }
     .chip.primary {
       color: var(--quader-accent);

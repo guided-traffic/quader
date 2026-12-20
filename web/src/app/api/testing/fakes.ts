@@ -39,6 +39,8 @@ import {
   ScannerList,
   ScannerReplica,
   TimeFormatSetting,
+  ThemeSetting,
+  ThemeSettingInput,
   SystemApi,
   SystemInfo,
   SystemOverview,
@@ -239,6 +241,7 @@ export class FakeLegalApi extends LegalApi {
 export class FakePreferencesApi extends PreferencesApi {
   stored: Preferences = {
     locale: null,
+    scheme: null,
     theme: null,
     timeFormat: null,
     keyboardShortcuts: true,
@@ -565,6 +568,25 @@ export class FakeSystemApi extends SystemApi {
     if (this.writeError) throw this.writeError;
     this.timeFormatResult = { timeFormat: input.timeFormat };
     return structuredClone(this.timeFormatResult);
+  }
+
+  /** The installation's theme (R-UI-294), which the setter replaces as the API does; a declared one refuses the write with 409. */
+  themeResult: ThemeSetting | ApiError = { theme: 'warm', declared: false };
+  themeWrites: ThemeSettingInput[] = [];
+
+  override async theme(): Promise<ThemeSetting> {
+    if (this.themeResult instanceof ApiError) throw this.themeResult;
+    return structuredClone(this.themeResult);
+  }
+
+  override async setTheme(input: ThemeSettingInput): Promise<ThemeSetting> {
+    this.themeWrites.push(structuredClone(input));
+    if (this.writeError) throw this.writeError;
+    if (!(this.themeResult instanceof ApiError) && this.themeResult.declared) {
+      throw new ApiError(409, { code: 'managed_by_config', title: 'Conflict', status: 409 }, null);
+    }
+    this.themeResult = { theme: input.theme, declared: false };
+    return structuredClone(this.themeResult);
   }
 
   override async maintenance(): Promise<MaintenanceMode> {

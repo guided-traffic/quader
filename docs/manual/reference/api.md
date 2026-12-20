@@ -20,7 +20,7 @@ The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The O
 Liveness of the API, build facts, installation facts and the replica registry.
 
 <details>
-<summary>45 operations</summary>
+<summary>47 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -36,6 +36,8 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | Switch the global offline mode on or off | `PUT` `/api/v1/system/proxy-offline` | `settings:write` |
 | The installation's default form of a time | `GET` `/api/v1/system/time-format` | Anyone |
 | Set the installation's default form of a time | `PUT` `/api/v1/system/time-format` | `settings:write` |
+| The installation's theme | `GET` `/api/v1/system/theme` | Anyone |
+| Set the installation's theme | `PUT` `/api/v1/system/theme` | `settings:write` |
 | Installation facts | `GET` `/api/v1/system/info` | `settings:read` |
 | The replica registry | `GET` `/api/v1/system/replicas` | `settings:read` |
 | The coordination locks held or awaited | `GET` `/api/v1/system/locks` | `settings:read` |

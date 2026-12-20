@@ -49,6 +49,33 @@ func TestR_UI_251_TimeFormatValidation(t *testing.T) {
 	}
 }
 
+// TestR_UI_294_TheInstallationsTheme holds the installation's theme: warm until set, the configuration's declaration wins over the
+// stored one and refuses a write with 409 managed_by_config, and an unknown theme is refused at its pointer before anything is read.
+func TestR_UI_294_TheInstallationsTheme(t *testing.T) {
+	if FactoryTheme != "warm" || !ValidTheme(FactoryTheme) || strings.Join(Themes(), " ") != "cold warm" {
+		t.Fatalf("factory %q, themes %v", FactoryTheme, Themes())
+	}
+	if got := (&Store{}).theme("cold"); got != (Theme{Theme: "cold"}) {
+		t.Errorf("stored: %+v", got)
+	}
+	declared := &Store{o: Options{DeclaredTheme: "cold"}}
+	if got := declared.theme("warm"); got != (Theme{Theme: "cold", Declared: true}) {
+		t.Errorf("declared: %+v", got)
+	}
+	if _, err := declared.SetTheme(t.Context(), Caller{}, "warm"); err == nil {
+		t.Error("a declared theme was written")
+	} else if e, ok := errs.As(err); !ok || e.Kind != errs.Conflict || e.Code != errs.CodeManagedByConfig {
+		t.Errorf("declared: %v", err)
+	}
+	for _, bad := range []string{"", "Warm", "dark"} {
+		_, err := (&Store{}).SetTheme(t.Context(), Caller{}, bad)
+		var e *errs.Error
+		if !errors.As(err, &e) || len(e.Fields) != 1 || e.Fields[0].Pointer != "/theme" {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+}
+
 func TestR_OPS_025_BannerValidation(t *testing.T) {
 	long := func(n int) string { return strings.Repeat("é", n) } // counted in characters, not bytes
 	for name, tc := range map[string]struct {

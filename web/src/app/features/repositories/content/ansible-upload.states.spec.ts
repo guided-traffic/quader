@@ -55,8 +55,8 @@ async function open(
   answer: (api: FakeAnsibleApi) => void = () => undefined,
   options: { readonly file?: boolean; readonly upload?: boolean; readonly repositories?: readonly string[]; readonly dark?: boolean } = {},
 ): Promise<void> {
-  if (options.dark) document.documentElement.setAttribute('data-theme', 'dark');
-  else document.documentElement.removeAttribute('data-theme');
+  if (options.dark) document.documentElement.setAttribute('data-scheme', 'dark');
+  else document.documentElement.removeAttribute('data-scheme');
   const data: AnsibleUploadData = { repositories: options.repositories ?? [REPOSITORY] };
   const { panel } = await openDialog(AnsibleUploadDialog, {
     data,

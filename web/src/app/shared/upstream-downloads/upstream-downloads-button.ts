@@ -65,8 +65,9 @@ export function countText(n: number): string {
       min-inline-size: 1rem;
       block-size: 1rem;
       padding-inline: 0.1875rem;
-      border-radius: var(--quader-radius-full);
+      border-radius: var(--quader-pill-radius);
       background: var(--quader-badge-info-bg);
+      box-shadow: inset 0 0 0 var(--quader-pill-outline) var(--quader-badge-info-border);
       color: var(--quader-badge-info-fg);
       font-size: 0.6875rem;
       font-weight: 600;

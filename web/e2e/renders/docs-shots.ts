@@ -312,12 +312,22 @@ export const docsShots: readonly DocsShot[] = [
     height: 560,
     masks: [[/\b\d[\d,.]*\s+events in this time range\b/g, '<n> events in this time range']],
   },
+  // A reader's preferences: the mode, the theme with the installation's named, the language, the time format (R-UI-029, R-UI-293).
+  { id: 'preferences', screen: 'profile-preferences', kind: 'plain', state: '', region: 'main form[data-agent-form="updatePreferences"]' },
+  // A section of the general settings is found by its form, so a section added above it moves no picture.
+  {
+    id: 'general-theme',
+    screen: 'admin-settings-general-sections',
+    kind: 'admin',
+    state: 'sections',
+    region: 'main quader-disclosure:has(form[data-agent-form="putSystemTheme"])',
+  },
   {
     id: 'general-maintenance',
     screen: 'admin-settings-general-sections',
     kind: 'admin',
     state: 'sections',
-    region: 'main quader-disclosure >> nth=3',
+    region: 'main quader-disclosure:has(form[data-agent-form="putSystemMaintenance"])',
   },
   { id: 'backups', screen: 'admin-system-backups', kind: 'admin', state: '', region: 'main quader-backups-page' },
 ];

@@ -766,12 +766,14 @@ func TestAPIOperations(t *testing.T) {
 		if rp.Header.Get("ETag") != `"2"` || rp.json(t)["locale"] != "de" || rp.json(t)["revision"] != float64(2) {
 			t.Fatalf("%v %s", rp.Header, rp.Body)
 		}
-		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"theme": "dark"}, "If-Match", `"1"`), 412, "precondition_failed")
-		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"theme": "blue"}, "If-Match", `"2"`), 422, "validation_failed")
+		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"scheme": "dark"}, "If-Match", `"1"`), 412, "precondition_failed")
+		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"scheme": "blue"}, "If-Match", `"2"`), 422, "validation_failed")
+		// The theme is the colours, cold or warm, never the mode (R-UI-293, migration 00322).
+		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"theme": "dark"}, "If-Match", `"2"`), 422, "validation_failed")
 		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"bogus": 1}, "If-Match", `"2"`), 400, "malformed_request")
-		rp = next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"locale": nil, "theme": "dark"}, "If-Match", "*")
+		rp = next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"locale": nil, "scheme": "dark", "theme": "cold"}, "If-Match", "*")
 		want(t, rp, 200, "")
-		if rp.json(t)["locale"] != nil || rp.json(t)["theme"] != "dark" || rp.json(t)["revision"] != float64(3) {
+		if rp.json(t)["locale"] != nil || rp.json(t)["scheme"] != "dark" || rp.json(t)["theme"] != "cold" || rp.json(t)["revision"] != float64(3) {
 			t.Fatalf("%s", rp.Body)
 		}
 		if nm := next(t).call(get, "/api/v1/users/me/preferences", p.Secret, nil, "If-None-Match", `"3"`); nm.Status != 304 {
@@ -791,7 +793,7 @@ func TestAPIOperations(t *testing.T) {
 			t.Fatalf("a stored row without a form: %s", g.Body)
 		}
 		rp = next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"timeFormat": "iso"}, "If-Match", `"5"`)
-		if want(t, rp, 200, ""); rp.json(t)["timeFormat"] != "iso" || rp.json(t)["theme"] != "dark" || rp.json(t)["revision"] != float64(6) {
+		if want(t, rp, 200, ""); rp.json(t)["timeFormat"] != "iso" || rp.json(t)["scheme"] != "dark" || rp.json(t)["theme"] != "cold" || rp.json(t)["revision"] != float64(6) {
 			t.Fatalf("%s", rp.Body)
 		}
 		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"timeFormat": "yyyy"}, "If-Match", `"6"`), 422, "validation_failed")
@@ -803,7 +805,7 @@ func TestAPIOperations(t *testing.T) {
 		s := a.serviceAccount("pref-bot")
 		sat := a.sat(s)
 		want(t, next(t).call(get, "/api/v1/users/me/preferences", sat.Secret, nil), 403, "")
-		want(t, next(t).call(patch, "/api/v1/users/me/preferences", sat.Secret, map[string]any{"theme": "dark"}, "If-Match", "*"), 403, "")
+		want(t, next(t).call(patch, "/api/v1/users/me/preferences", sat.Secret, map[string]any{"scheme": "dark"}, "If-Match", "*"), 403, "")
 		want(t, next(t).call(get, "/api/v1/users/me", sat.Secret, nil), 403, "")
 		wc := next(t).call(get, "/api/v1/auth/whoami", sat.Secret, nil)
 		if wc.json(t)["credential"].(map[string]any)["type"] != "sat" || wc.json(t)["principal"].(map[string]any)["name"] != "pref-bot" {

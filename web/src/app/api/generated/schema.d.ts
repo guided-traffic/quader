@@ -229,6 +229,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The installation's theme
+         * @description The colours of every page whose reader chose no theme and of every page without a signed-in reader (R-UI-294): the
+         *     configuration's `ui.default_theme` when it declares one (`declared`), else the administrator's, else the factory default
+         *     `warm`. Served to anonymous callers, because the sign-in page follows it; it holds no secret. Read from PostgreSQL
+         *     (R-API-052).
+         */
+        get: operations["getSystemTheme"];
+        /**
+         * Set the installation's theme
+         * @description Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+         *     While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+         *     `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+         *     `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+         */
+        put: operations["putSystemTheme"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/info": {
         parameters: {
             query?: never;
@@ -13726,6 +13756,23 @@ export interface components {
         TimeFormatSetting: {
             timeFormat: components["schemas"]["TimeFormat"];
         };
+        /**
+         * @description A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
+         *     default.
+         * @enum {string}
+         */
+        Theme: "cold" | "warm";
+        ThemeSetting: {
+            theme: components["schemas"]["Theme"];
+            /**
+             * @description Set while the configuration declares the theme (`ui.default_theme`, the Helm value `config.ui.default_theme`): the theme is
+             *     then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
+             */
+            declared: boolean;
+        };
+        ThemeSettingInput: {
+            theme: components["schemas"]["Theme"];
+        };
         Banner: {
             enabled: boolean;
             /** @enum {string} */
@@ -18642,7 +18689,8 @@ export interface components {
          * @description The caller's UI preferences (R-API-021). `revision` is the ETag number.
          * @example {
          *       "locale": "de",
-         *       "theme": null,
+         *       "scheme": null,
+         *       "theme": "cold",
          *       "timeFormat": null,
          *       "keyboardShortcuts": true,
          *       "revision": 2
@@ -18651,7 +18699,12 @@ export interface components {
         Preferences: {
             /** @description `en`, `de` or `null` (the browser decides). */
             locale: string | null;
-            /** @description `light`, `dark` or `null` (the system decides). */
+            /** @description The mode: `light`, `dark` or `null` (the system decides). */
+            scheme: string | null;
+            /**
+             * @description The colours (R-UI-293, the values of `Theme`), or `null`: the installation's theme
+             *     (`GET /api/v1/system/theme`, R-UI-294).
+             */
             theme: string | null;
             /**
              * @description The form of a time (R-UI-250, the values of `TimeFormat`), or `null`: the installation's default
@@ -18670,6 +18723,8 @@ export interface components {
             /** @description `en`, `de` or `null`. */
             locale?: string | null;
             /** @description `light`, `dark` or `null`. */
+            scheme?: string | null;
+            /** @description A value of `Theme`, or `null` for the installation's theme. */
             theme?: string | null;
             /** @description A value of `TimeFormat`, or `null` for the installation's default. */
             timeFormat?: string | null;
@@ -31054,6 +31109,74 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSystemTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The theme. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "theme": "warm",
+                     *       "declared": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ThemeSetting"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putSystemTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "theme": "cold"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ThemeSettingInput"];
+            };
+        };
+        responses: {
+            /** @description The theme after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeSetting"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];

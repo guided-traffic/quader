@@ -39,6 +39,7 @@ import { NavState } from './core/nav-state';
 import { RecentRepositories } from './core/recent-repositories';
 import { ProjectMark } from './shared/ui/project-mark';
 import { PreferencesStore } from './core/preferences-store';
+import { ThemeStore } from './core/theme-store';
 import { TimeFormatStore } from './core/time-format-store';
 import { SessionStore } from './core/session-store';
 import { SessionExpiry } from './core/session-expiry';
@@ -123,6 +124,7 @@ export class App {
   protected readonly navigation = inject(Navigation);
   protected readonly preferences = inject(PreferencesStore);
   private readonly times = inject(TimeFormatStore);
+  private readonly themes = inject(ThemeStore);
   protected readonly navState = inject(NavState);
   protected readonly breadcrumbs = inject(Breadcrumbs);
   protected readonly recent = inject(RecentRepositories);
@@ -250,11 +252,17 @@ export class App {
     effect(() => {
       if (this.layout.pinned()) untracked(() => this.drawerOpen.set(false));
     });
-    // Load the preferences (theme, the form of a time) once a session exists; without one the installation's form of a time holds
-    // (R-UI-251), so a sign-out leaves no reader's choice behind.
+    // Load the preferences (mode, theme, the form of a time) once a session exists; without one the installation's form of a time
+    // holds (R-UI-251), so a sign-out leaves no reader's choice behind.
     effect(() => {
       if (this.session.authenticated()) untracked(() => void this.preferences.load());
       else untracked(() => this.times.adoptOwn(null));
+    });
+    // The theme follows the installation's once it is known that nobody is signed in (R-UI-294); while the session loads, the theme
+    // the server painted first stands, which is the reader's own.
+    effect(() => {
+      const state = this.session.state();
+      if (state === 'anonymous' || state === 'ended') untracked(() => this.themes.adoptOwn(null));
     });
     // The uploaded avatar is not part of `whoami` (R-UI-051): read the user record once per signed-in principal.
     effect(() => {

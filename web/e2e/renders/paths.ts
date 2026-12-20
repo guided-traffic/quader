@@ -19,6 +19,12 @@ export const stateDir = process.env['UI_RENDERS_STATE'] ?? join(root, '.dev', 'u
  * dev server's German build (deploy/ui-dev/renders.sh starts it, web/angular.json's configuration `de`; Q-UI-1048).
  */
 export const locale: 'en' | 'de' = choose('UI_RENDERS_LOCALE', ['en', 'de'] as const);
+/**
+ * The theme of the run (UI_RENDERS_THEME, R-UI-293): `warm`, the installation's factory theme, or `cold` for a pass of chosen screens
+ * in the other theme (GREP). The setup sets the installation's theme to it and resets every kind of user's own, so the pages without a
+ * session show it too; a run in Cold writes into a folder of its own.
+ */
+export const theme: 'warm' | 'cold' = choose('UI_RENDERS_THEME', ['warm', 'cold'] as const);
 /** The browser engine of the run (UI_RENDERS_ENGINE): `chromium`, the pipeline's, or `firefox` or `webkit` for a look by hand (Q-UI-1049). */
 export const engine: 'chromium' | 'firefox' | 'webkit' = choose('UI_RENDERS_ENGINE', ['chromium', 'firefox', 'webkit'] as const);
 
@@ -49,10 +55,10 @@ function choose<T extends string>(name: string, values: readonly T[]): T {
 
 /**
  * Where the pictures, the contact sheet and the report go: `.out/ui-renders`, and for a run in another language or engine a folder of
- * its own beside it (`.out/ui-renders-de`, `.out/ui-renders-firefox`, `.out/ui-renders-webkit-de`), so that no run replaces the pictures
+ * its own beside it (`.out/ui-renders-de`, `.out/ui-renders-firefox`, `.out/ui-renders-webkit-de`, `.out/ui-renders-cold`), so that no run replaces the pictures
  * of another.
  */
-const variant = [engine === 'chromium' ? '' : engine, locale === 'en' ? '' : locale].filter((v) => v !== '').join('-');
+const variant = [engine === 'chromium' ? '' : engine, locale === 'en' ? '' : locale, theme === 'warm' ? '' : theme].filter((v) => v !== '').join('-');
 export const outDir = join(root, '.out', variant === '' ? 'ui-renders' : `ui-renders-${variant}`);
 /** The session of one kind of user, kept by the setup. */
 export const authFile = (kind: string): string => join(outDir, '.auth', `${kind}.json`);

@@ -3,6 +3,7 @@ package config
 import (
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -11,11 +12,22 @@ import (
 // server (R-UI-008, R-API-030). The locales are not configuration yet
 // (internal/app/misc.go).
 type UI struct {
-	Readme      UIReadme      `yaml:"readme"`
-	ClientSetup UIClientSetup `yaml:"client_setup"`
-	Deploy      UIDeploy      `yaml:"deploy"`
-	Legal       UILegal       `yaml:"legal"`
+	DefaultTheme string        `yaml:"default_theme" default:"" doc:"The installation's theme (R-UI-294): cold or warm, the colours of every page whose reader chose no theme of their own and of every page without a signed-in reader (the sign-in page, error pages). Empty (the default) declares nothing: the administrator's setting applies (Settings, General), warm until changed. A theme declared here wins over it and is read-only in the UI, the API and the Terraform provider. A reader's own choice in their preferences wins over both."`
+	Readme       UIReadme      `yaml:"readme"`
+	ClientSetup  UIClientSetup `yaml:"client_setup"`
+	Deploy       UIDeploy      `yaml:"deploy"`
+	Legal        UILegal       `yaml:"legal"`
 }
+
+// Themes answers the themes of the UI (R-UI-293) in the order the screens offer them: Cold, Quader's look before the themes, and
+// Warm. A theme sets the colours and nothing else. ui.default_theme, the installation's theme of the API (internal/sysstate) and
+// the preferences' theme (R-API-021) take these values.
+func Themes() []string { return []string{"cold", "warm"} }
+
+// FactoryTheme is the installation's theme while neither the configuration nor an administrator set one (R-UI-294; the owner,
+// 2026-12-20: "Warm wird der neue Default, wenn ein Admin nichts einstellt."). The public documentation site, which has no
+// installation, shows it too (internal/docsite).
+const FactoryTheme = "warm"
 
 // LegalMaxBytes is the largest Markdown source of one legal page in one language (R-UI-225): 64 KiB.
 const LegalMaxBytes = 64 << 10
@@ -54,7 +66,7 @@ type UIClientSetup struct {
 
 var envVarName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// Validate checks the image origins and the variable name. An origin is exactly
+// Validate checks the theme, the image origins and the variable name. An origin is exactly
 // https://host[:port]: the list feeds the Content-Security-Policy, so a path, a
 // wildcard or a second directive in an entry would widen it (R-UI-008).
 func (u *UI) Validate(r *Report) {
@@ -62,6 +74,9 @@ func (u *UI) Validate(r *Report) {
 		if err := validateImageOrigin(o); err != nil {
 			r.Add("readme.external_image_origins", "%q: %v", o, err)
 		}
+	}
+	if u.DefaultTheme != "" && !slices.Contains(Themes(), u.DefaultTheme) {
+		r.Add("default_theme", "%q is no theme: cold, warm, or empty for the administrator's setting", u.DefaultTheme)
 	}
 	if !envVarName.MatchString(u.ClientSetup.TokenEnvVar) {
 		r.Add("client_setup.token_env_var", "%q is not an environment variable name ([A-Za-z_][A-Za-z0-9_]*)", u.ClientSetup.TokenEnvVar)

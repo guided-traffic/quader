@@ -243,7 +243,7 @@
   min-inline-size: 1.25rem;
   margin-inline-start: var(--quader-space-2);
   padding-inline: var(--quader-space-1);
-  border-radius: var(--quader-radius-full);
+  border-radius: var(--quader-pill-radius);
   background: var(--quader-accent);
   color: var(--quader-on-accent);
   font-size: 0.75rem;
@@ -858,7 +858,7 @@ td.class-cell .material-icons {
   gap: var(--quader-space-1);
   padding: 0 var(--quader-space-1) 0 var(--quader-space-3);
   border: 1px solid var(--quader-border-strong);
-  border-radius: var(--quader-radius-full);
+  border-radius: var(--quader-pill-radius);
   background: var(--quader-surface-raised);
   font-size: 0.8125rem;
 

@@ -38,7 +38,7 @@ class SpecialForm {
   readonly onlyNuget = signal(true);
   readonly reasons = signal<readonly string[]>([]);
   readonly alternate = signal('');
-  readonly theme = signal('');
+  readonly scheme = signal('');
   readonly owner = signal<readonly string[]>([]);
   readonly mode = signal('once');
   readonly locked = signal<string | null>(null);
@@ -46,7 +46,7 @@ class SpecialForm {
     reasons: unless(() => (this.onlyNuget() ? null : 'Only a NuGet package names reasons.'), texts(this.reasons, { choices: ['Legacy', 'Other'] })),
     'alternatePackage.name': this.alternate,
   });
-  readonly preferences = agentFill('updatePreferences', { theme: oneOf(this.theme, ['light', 'dark'], { none: '' }) });
+  readonly preferences = agentFill('updatePreferences', { scheme: oneOf(this.scheme, ['light', 'dark'], { none: '' }) });
   readonly owners = agentFill('addPackageOwner', { owner: principals(this.owner, ['user', 'service_account'], { single: true }) }, { closed: () => this.locked() });
   readonly download = agentFill(['startRemoteDownload', 'createRemoteDownloadSync'], {}, { chosen: (form) => this.mode.set(form) });
 }
@@ -86,9 +86,9 @@ describe('A form takes the assistant\'s fill from a map of its signals (R-AGENT-
     form.onlyNuget.set(false);
     expect(deprecation.fill({ reasons: ['Other'] }).refused).toEqual([{ member: 'reasons', reason: 'Only a NuGet package names reasons.' }]);
 
-    expect(forms.target('updatePreferences')!.fill({ theme: null }).set).toEqual(['theme']);
-    expect(form.theme()).toBe('');
-    expect(forms.target('updatePreferences')!.values()).toEqual({ theme: null });
+    expect(forms.target('updatePreferences')!.fill({ scheme: null }).set).toEqual(['scheme']);
+    expect(form.scheme()).toBe('');
+    expect(forms.target('updatePreferences')!.values()).toEqual({ scheme: null });
 
     const owners = forms.target('addPackageOwner')!;
     expect(owners.fill({ owner: 'sa:ci-bot' }).set).toEqual(['owner']);

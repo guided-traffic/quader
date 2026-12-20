@@ -378,7 +378,7 @@ describe('App shell', () => {
     expect(key(other, { key: '/' }).defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(other);
     // The preference off: / does nothing; Ctrl+K and ⌘K still focus the field.
-    TestBed.inject(PreferencesStore).adopt({ etag: '"2"', preferences: { locale: null, theme: null, timeFormat: null, keyboardShortcuts: false, revision: 2 } });
+    TestBed.inject(PreferencesStore).adopt({ etag: '"2"', preferences: { locale: null, scheme: null, theme: null, timeFormat: null, keyboardShortcuts: false, revision: 2 } });
     await settle(fixture);
     other.focus();
     document.body.focus();
@@ -419,11 +419,11 @@ describe('App shell', () => {
   it('R-UI-002 the button of the top bar switches light and dark for the current view and stores nothing; a reload shows the stored mode', async () => {
     const { fixture, root } = await render();
     const preferences = TestBed.inject(PreferencesApi) as FakePreferencesApi;
-    preferences.stored = { ...preferences.stored, theme: 'dark' };
+    preferences.stored = { ...preferences.stored, scheme: 'dark' };
     await TestBed.inject(PreferencesStore).load();
     await fixture.whenStable();
     const button = () => root.querySelector<HTMLButtonElement>('header button.scheme-toggle')!;
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-scheme')).toBe('dark');
     expect(button().getAttribute('aria-label')).toBe('Switch to light mode temporarily (not saved)');
     expect(button().getAttribute('title')).toBe(button().getAttribute('aria-label'));
     // A toggle, not a menu: no choice of three in the top bar.
@@ -431,28 +431,28 @@ describe('App shell', () => {
     const revision = preferences.stored.revision;
     button().click();
     await fixture.whenStable();
-    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-scheme')).toBe('light');
     expect(button().getAttribute('aria-label')).toBe('Switch to dark mode temporarily (not saved)');
     button().click();
     await fixture.whenStable();
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-scheme')).toBe('dark');
     button().click();
     await fixture.whenStable();
-    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-scheme')).toBe('light');
     // Nothing was written: the stored mode is still dark.
     expect(preferences.stored.revision).toBe(revision);
-    expect(preferences.stored.theme).toBe('dark');
+    expect(preferences.stored.scheme).toBe('dark');
     TestBed.resetTestingModule();
-    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-scheme');
 
     // A new load of the page (a new store) shows the stored mode again, not the toggled one.
     const again = await render();
     const stored = TestBed.inject(PreferencesApi) as FakePreferencesApi;
-    stored.stored = { ...stored.stored, theme: 'dark' };
+    stored.stored = { ...stored.stored, scheme: 'dark' };
     await TestBed.inject(PreferencesStore).load();
     await again.fixture.whenStable();
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    document.documentElement.removeAttribute('data-theme');
+    expect(document.documentElement.getAttribute('data-scheme')).toBe('dark');
+    document.documentElement.removeAttribute('data-scheme');
   });
 
   it('R-UI-002 with System stored the toggle switches away from the scheme the view shows, and saving Preferences ends the toggle', async () => {
@@ -461,16 +461,16 @@ describe('App shell', () => {
     await store.load();
     await fixture.whenStable();
     const button = root.querySelector<HTMLButtonElement>('header button.scheme-toggle')!;
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(document.documentElement.hasAttribute('data-scheme')).toBe(false);
     // jsdom's scheme is light: the toggle offers dark.
     expect(button.getAttribute('aria-label')).toBe('Switch to dark mode temporarily (not saved)');
     button.click();
     await fixture.whenStable();
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-scheme')).toBe('dark');
     const api = TestBed.inject(PreferencesApi);
-    store.adopt(await api.patch({ theme: null }, (await api.load()).etag));
+    store.adopt(await api.patch({ scheme: null }, (await api.load()).etag));
     await fixture.whenStable();
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(document.documentElement.hasAttribute('data-scheme')).toBe(false);
     expect(button.getAttribute('aria-label')).toBe('Switch to dark mode temporarily (not saved)');
   });
 

@@ -242,7 +242,7 @@ func TestR_UI_050_PageLayout(t *testing.T) {
 		t.Errorf("%d h1 elements", n)
 	}
 	for _, want := range []string{
-		`<html lang="en" data-account-theme="` + ThemeSlot + `">`,
+		`<html lang="en" data-account-scheme="` + SchemeSlot + `" data-theme="` + ThemeSlot + `">`,
 		VersionSlot,
 		`<meta name="csp-nonce" content="` + NonceSlot + `">`,
 		`<link rel="stylesheet" href="/docs/_/docs-ABCDEFGH.css">`,

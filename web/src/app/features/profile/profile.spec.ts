@@ -18,6 +18,7 @@ import { seriousViolations } from '../../testing/axe';
 import { Profile } from './profile';
 import { Preferences } from './preferences';
 import { PreferencesStore } from '../../core/preferences-store';
+import { ThemeStore } from '../../core/theme-store';
 import { timeFormat } from '../../shared/time-format';
 import { ProfileSessions } from './profile-sessions';
 import { ProfileTokens } from './profile-tokens';
@@ -112,7 +113,10 @@ describe('Preferences (R-UI-029, R-API-021)', () => {
     browserStorage.clear('local');
     browserStorage.clear('session');
   });
-  afterEach(() => document.documentElement.removeAttribute('data-theme'));
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-scheme');
+    document.documentElement.removeAttribute('data-theme');
+  });
 
   const modes = (root: HTMLElement): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>('[data-testid="preferences-mode"] button')];
   const mode = (root: HTMLElement, name: string): HTMLButtonElement => modes(root).find((b) => b.textContent?.includes(name))!;
@@ -135,6 +139,43 @@ describe('Preferences (R-UI-029, R-API-021)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
+  const themes = (root: HTMLElement): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>('[data-testid="preferences-theme"] button')];
+
+  it('R-UI-293 the theme is three buttons Cold, Warm and the installation default under Theme, which names the theme it is now', async () => {
+    const { root } = await renderScreen(Preferences);
+    const group = root.querySelector<HTMLElement>('[data-testid="preferences-theme"]')!;
+    expect(group.classList).toContain('segmented');
+    expect(root.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe('Theme');
+    expect(themes(root).map(words)).toEqual(['Cold', 'Warm', 'Default (Warm)']);
+    expect(themes(root).map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-UI-293 saves the theme, which the view shows at once; the installation default follows the installation\'s theme', async () => {
+    const { fixture, root, get } = await renderScreen(Preferences);
+    const prefs = get(PreferencesApi) as FakePreferencesApi;
+    themes(root)[0]!.click();
+    await settle(fixture);
+    // Nothing applies before Save preferences.
+    expect(get(ThemeStore).theme()).toBe('warm');
+    buttonByText(root, 'Save preferences').click();
+    await settle(fixture);
+    expect(prefs.stored.theme).toBe('cold');
+    expect(prefs.stored.scheme).toBeNull();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('cold');
+    get(ThemeStore).adoptInstallation('cold');
+    themes(root)[2]!.click();
+    await settle(fixture);
+    expect(words(themes(root)[2]!)).toBe('Default (Cold)');
+    buttonByText(root, 'Save preferences').click();
+    await settle(fixture);
+    expect(prefs.stored.theme).toBeNull();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('cold');
+    get(ThemeStore).adoptInstallation('warm');
+    await settle(fixture);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('warm');
+  });
+
   it('R-UI-085 the Language and Time format selects take one field width, whatever their options say', async () => {
     const { root } = await renderScreen(Preferences);
     const widths = [...root.querySelectorAll('quader-select-field select')].map((s) => [...s.classList].filter((c) => c.startsWith('field-w-')));
@@ -145,7 +186,7 @@ describe('Preferences (R-UI-029, R-API-021)', () => {
     const { fixture, root, get } = await renderScreen(Preferences);
     // The top bar's toggle switched the view to dark for now (R-UI-002).
     get(PreferencesStore).toggleScheme();
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-scheme')).toBe('dark');
     mode(root, 'Light').click();
     await settle(fixture);
     expect(modes(root).map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
@@ -154,15 +195,15 @@ describe('Preferences (R-UI-029, R-API-021)', () => {
     expect(prefs.stored.revision).toBe(1);
     buttonByText(root, 'Save preferences').click();
     await settle(fixture);
-    expect(prefs.stored.theme).toBe('light');
+    expect(prefs.stored.scheme).toBe('light');
     expect(prefs.stored.revision).toBe(2);
-    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-scheme')).toBe('light');
     mode(root, 'System').click();
     await settle(fixture);
     buttonByText(root, 'Save preferences').click();
     await settle(fixture);
-    expect(prefs.stored.theme).toBeNull();
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(prefs.stored.scheme).toBeNull();
+    expect(document.documentElement.hasAttribute('data-scheme')).toBe(false);
   });
 
   it('R-UI-250 the time format is a preference: saved with the account, in force at once, and reset to the installation default', async () => {
@@ -214,7 +255,7 @@ describe('Preferences (R-UI-029, R-API-021)', () => {
     expect(dialog).toBeTruthy();
     expect(text(dialog)).toContain('Changed by someone else');
     await answerOf(fixture, () => buttonByText(dialog, 'Overwrite').click());
-    expect(prefs.stored.theme).toBe('light');
+    expect(prefs.stored.scheme).toBe('light');
     expect(prefs.stored.revision).toBe(3);
   });
 });

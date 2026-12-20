@@ -1,7 +1,8 @@
 // The frame of the legal links (R-UI-226; the owner, 2026-12-02: "Die Links sollen in einen zu unserem Design passenden Rahmen
-// eingefasst werden", with a floating window title bar as the reference): one compact bar of 32 px, fully rounded, a hairline and the
-// soft shadow of a menu, which lift it off the panel, centred at the end of the page and part of it, never fixed (R-UI-215). The fill
-// is a menu's: white on the white page, #28272d on the #18171d page. The main application's and the Bastion's footer
+// eingefasst werden", with a floating window title bar as the reference): one compact bar of 32 px, a pill (the owner, 2026-12-20: "Auch
+// unter der Footer wird bitte das Design der Pille angepasst.": the pill's corners and its outline in the theme's tone, R-UI-293) with
+// the soft shadow of a menu, which lift it off the panel, centred at the end of the page and part of it, never fixed (R-UI-215). The fill
+// is a menu's in the theme's colours. The main application's and the Bastion's footer
 // (`<quader-legal-bar>`) and the documentation site's (web/src/docs/docs.scss) include these, so the three look alike.
 
 @mixin frame {
@@ -16,8 +17,8 @@
   min-block-size: 2rem;
   margin: 0 auto;
   padding: var(--quader-space-1) var(--quader-space-4);
-  border: 1px solid var(--quader-border);
-  border-radius: var(--quader-radius-full);
+  border: var(--quader-pill-outline) solid var(--quader-pill-border);
+  border-radius: var(--quader-pill-radius);
   background: var(--quader-menu-bg);
   box-shadow: var(--quader-elevation-2);
   color: var(--quader-text-muted);

@@ -130,6 +130,47 @@
     </quader-disclosure>
   }
 
+  @if (storedTheme()) {
+    <!-- The theme of every reader who chose none and of every page without a session (R-UI-294): the colours only. -->
+    <quader-disclosure i18n-heading="@@general.theme" heading="Theme" [hint]="themeSummary()">
+      <form data-agent-form="putSystemTheme" (submit)="saveTheme($event)" novalidate>
+        @if (themeError(); as e) {
+          <quader-error-notice [error]="e" />
+        }
+        <fieldset class="theme-field" [disabled]="!canWrite()">
+          <legend class="field-label" id="general-theme" i18n="@@general.theme.default">Default theme</legend>
+          <div class="segmented" role="group" aria-labelledby="general-theme" data-testid="general-theme">
+            @for (t of themeChoices; track t.value) {
+              <button
+                class="btn btn-default"
+                type="button"
+                [attr.aria-pressed]="chosenTheme() === t.value"
+                [quaderUnavailable]="themeDeclared() ? themeDeclaredReason : ''"
+                (click)="chosenTheme.set(t.value)"
+              >
+                <span class="material-icons" aria-hidden="true">{{ t.icon }}</span>
+                <span>{{ t.label }}</span>
+              </button>
+            }
+          </div>
+          <quader-agent-mark [on]="themeMarks.has('theme')" />
+        </fieldset>
+        <p class="muted" i18n="@@general.theme.note">
+          Every user who chose no theme of their own sees this one, and so does the sign-in page. A user's choice in their preferences
+          wins. A theme sets the colours only.
+        </p>
+        @if (canWrite() && !themeDeclared()) {
+          <div class="row-actions">
+            <button class="btn btn-confirm" type="submit" [disabled]="savingTheme() || !themeDirty()" [quaderBusy]="savingTheme()">
+              <ng-container i18n="@@general.save-changes">Save changes</ng-container>
+              <span class="visually-hidden" i18n="@@general.theme.save-for"> (theme)</span>
+            </button>
+          </div>
+        }
+      </form>
+    </quader-disclosure>
+  }
+
   @if (stored(); as s) {
     <quader-disclosure
       i18n-heading="@@general.banner"

@@ -1114,12 +1114,13 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `ui`
 
 <details>
-<summary>9 keys</summary>
+<summary>10 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `ui.client_setup.token_env_var` `QUADER_UI_CLIENT_SETUP_TOKEN_ENV_VAR` | string, at most 64 characters; default `QUADER_TOKEN` | Name of the environment variable that snippets with credentials=env read the token from. |
 | `ui.client_setup.token_ttl` `QUADER_UI_CLIENT_SETUP_TOKEN_TTL` | duration, at least 1m; default `720h` | Lifetime the setup dialog asks for when it creates a token; at most auth.tokens.pat.max\_ttl. |
+| `ui.default_theme` `QUADER_UI_DEFAULT_THEME` | string; default `""` | The installation's theme: cold or warm, the colours of every page whose reader chose no theme of their own and of every page without a signed-in reader (the sign-in page, error pages). Empty (the default) declares nothing: the administrator's setting applies (Settings, General), warm until changed. A theme declared here wins over it and is read-only in the UI, the API and the Terraform provider. A reader's own choice in their preferences wins over both. |
 | `ui.deploy.max_upload_bytes` `QUADER_UI_DEPLOY_MAX_UPLOAD_BYTES` | size, at least 0; default `100MiB` | Largest file the UI uploads through the content route of a repository; a larger PUT is answered 413 before the body is read, and the deploy dialog refuses it before it starts. 0 is unlimited. Token clients upload through /files/ and are not bound by it. |
 | `ui.legal.imprint.de` `QUADER_UI_LEGAL_IMPRINT_DE` | string, at most 65536 characters; default `""` | Markdown, at most 64 KiB; empty: the English text stands in, or the page does not exist. |
 | `ui.legal.imprint.en` `QUADER_UI_LEGAL_IMPRINT_EN` | string, at most 65536 characters; default `""` | Markdown, at most 64 KiB; empty: the German text stands in, or the page does not exist. |

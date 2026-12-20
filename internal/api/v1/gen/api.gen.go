@@ -9643,6 +9643,24 @@ func (e TerraformSigningKeyState) Valid() bool {
 	}
 }
 
+// Defines values for Theme.
+const (
+	Cold Theme = "cold"
+	Warm Theme = "warm"
+)
+
+// Valid indicates whether the value is a known member of the Theme enum.
+func (e Theme) Valid() bool {
+	switch e {
+	case Cold:
+		return true
+	case Warm:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeFormat.
 const (
 	TimeFormatDmy        TimeFormat = "dmy"
@@ -24466,7 +24484,11 @@ type Preferences struct {
 	Locale   *string `json:"locale"`
 	Revision int     `json:"revision"`
 
-	// Theme `light`, `dark` or `null` (the system decides).
+	// Scheme The mode: `light`, `dark` or `null` (the system decides).
+	Scheme *string `json:"scheme"`
+
+	// Theme The colours (R-UI-293, the values of `Theme`), or `null`: the installation's theme
+	// (`GET /api/v1/system/theme`, R-UI-294).
 	Theme *string `json:"theme"`
 
 	// TimeFormat The form of a time (R-UI-250, the values of `TimeFormat`), or `null`: the installation's default
@@ -24481,7 +24503,10 @@ type PreferencesPatch struct {
 	// Locale `en`, `de` or `null`.
 	Locale *string `json:"locale,omitempty"`
 
-	// Theme `light`, `dark` or `null`.
+	// Scheme `light`, `dark` or `null`.
+	Scheme *string `json:"scheme,omitempty"`
+
+	// Theme A value of `Theme`, or `null` for the installation's theme.
 	Theme *string `json:"theme,omitempty"`
 
 	// TimeFormat A value of `TimeFormat`, or `null` for the installation's default.
@@ -29598,6 +29623,28 @@ type TerraformSigningKeyCreate struct {
 // TerraformSigningKeyList defines model for TerraformSigningKeyList.
 type TerraformSigningKeyList struct {
 	Keys []TerraformSigningKey `json:"keys"`
+}
+
+// Theme A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
+// default.
+type Theme string
+
+// ThemeSetting defines model for ThemeSetting.
+type ThemeSetting struct {
+	// Declared Set while the configuration declares the theme (`ui.default_theme`, the Helm value `config.ui.default_theme`): the theme is
+	// then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
+	Declared bool `json:"declared"`
+
+	// Theme A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
+	// default.
+	Theme Theme `json:"theme"`
+}
+
+// ThemeSettingInput defines model for ThemeSettingInput.
+type ThemeSettingInput struct {
+	// Theme A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
+	// default.
+	Theme Theme `json:"theme"`
 }
 
 // TimeFormat The form of a time in the UI (R-UI-250): `dmy-weekday` `26.11.2026 21:39:22 (Thu.)`, `dmy` `26.11.2026 21:39:22`, `iso`
@@ -36904,6 +36951,9 @@ type CreateSupportBundleJSONRequestBody = SupportBundleRequest
 // RunTaskJSONRequestBody defines body for RunTask for application/json ContentType.
 type RunTaskJSONRequestBody = TaskRunRequest
 
+// PutSystemThemeJSONRequestBody defines body for PutSystemTheme for application/json ContentType.
+type PutSystemThemeJSONRequestBody = ThemeSettingInput
+
 // PutSystemTimeFormatJSONRequestBody defines body for PutSystemTimeFormat for application/json ContentType.
 type PutSystemTimeFormatJSONRequestBody = TimeFormatSetting
 
@@ -39723,6 +39773,12 @@ type ServerInterface interface {
 	// RunTask Run a maintenance task now
 	// (POST /api/v1/system/tasks/{name}/run)
 	RunTask(w http.ResponseWriter, r *http.Request, name TaskName, params RunTaskParams)
+	// GetSystemTheme The installation's theme
+	// (GET /api/v1/system/theme)
+	GetSystemTheme(w http.ResponseWriter, r *http.Request)
+	// PutSystemTheme Set the installation's theme
+	// (PUT /api/v1/system/theme)
+	PutSystemTheme(w http.ResponseWriter, r *http.Request)
 	// GetSystemTimeFormat The installation's default form of a time
 	// (GET /api/v1/system/time-format)
 	GetSystemTimeFormat(w http.ResponseWriter, r *http.Request)
@@ -65942,6 +65998,34 @@ func (siw *ServerInterfaceWrapper) RunTask(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// GetSystemTheme operation middleware
+func (siw *ServerInterfaceWrapper) GetSystemTheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSystemTheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutSystemTheme operation middleware
+func (siw *ServerInterfaceWrapper) PutSystemTheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutSystemTheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSystemTimeFormat operation middleware
 func (siw *ServerInterfaceWrapper) GetSystemTimeFormat(w http.ResponseWriter, r *http.Request) {
 
@@ -69757,6 +69841,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/proxy-offline", wrapper.PutProxyOffline)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/time-format", wrapper.GetSystemTimeFormat)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/time-format", wrapper.PutSystemTimeFormat)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/theme", wrapper.GetSystemTheme)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/theme", wrapper.PutSystemTheme)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/info", wrapper.GetSystemInfo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/replicas", wrapper.ListReplicas)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/locks", wrapper.ListSystemLocks)

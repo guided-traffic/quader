@@ -724,6 +724,78 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/system/theme:
+    get:
+      operationId: getSystemTheme
+      tags: [system]
+      summary: The installation's theme
+      description: |
+        The colours of every page whose reader chose no theme and of every page without a signed-in reader (R-UI-294): the
+        configuration's `ui.default_theme` when it declares one (`declared`), else the administrator's, else the factory default
+        `warm`. Served to anonymous callers, because the sign-in page follows it; it holds no secret. Read from PostgreSQL
+        (R-API-052).
+      x-quader-permission:
+        public: true
+      responses:
+        "200":
+          description: The theme.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeSetting"
+              example: {theme: warm, declared: false}
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: putSystemTheme
+      tags: [system]
+      summary: Set the installation's theme
+      description: |
+        Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+        While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+        `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+        `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemeSettingInput"
+            example: {theme: cold}
+      responses:
+        "200":
+          description: The theme after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeSetting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/system/info:
     get:
       operationId: getSystemInfo
@@ -34381,6 +34453,31 @@ components:
       properties:
         timeFormat:
           $ref: "#/components/schemas/TimeFormat"
+    Theme:
+      type: string
+      enum: [cold, warm]
+      description: |
+        A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
+        default.
+    ThemeSetting:
+      type: object
+      required: [theme, declared]
+      additionalProperties: false
+      properties:
+        theme:
+          $ref: "#/components/schemas/Theme"
+        declared:
+          type: boolean
+          description: |
+            Set while the configuration declares the theme (`ui.default_theme`, the Helm value `config.ui.default_theme`): the theme is
+            then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
+    ThemeSettingInput:
+      type: object
+      required: [theme]
+      additionalProperties: false
+      properties:
+        theme:
+          $ref: "#/components/schemas/Theme"
     Banner:
       type: object
       required: [enabled]
@@ -41027,14 +41124,19 @@ components:
     Preferences:
       type: object
       description: The caller's UI preferences (R-API-021). `revision` is the ETag number.
-      required: [locale, theme, timeFormat, keyboardShortcuts, revision]
+      required: [locale, scheme, theme, timeFormat, keyboardShortcuts, revision]
       properties:
         locale:
           type: [string, "null"]
           description: "`en`, `de` or `null` (the browser decides)."
+        scheme:
+          type: [string, "null"]
+          description: "The mode: `light`, `dark` or `null` (the system decides)."
         theme:
           type: [string, "null"]
-          description: "`light`, `dark` or `null` (the system decides)."
+          description: |
+            The colours (R-UI-293, the values of `Theme`), or `null`: the installation's theme
+            (`GET /api/v1/system/theme`, R-UI-294).
         timeFormat:
           type: [string, "null"]
           description: |
@@ -41048,7 +41150,7 @@ components:
         revision:
           type: integer
           minimum: 1
-      example: {locale: de, theme: null, timeFormat: null, keyboardShortcuts: true, revision: 2}
+      example: {locale: de, scheme: null, theme: cold, timeFormat: null, keyboardShortcuts: true, revision: 2}
     PreferencesPatch:
       type: object
       description: "`null` resets a member to its default. `revision` is accepted and ignored."
@@ -41057,10 +41159,14 @@ components:
           type: [string, "null"]
           maxLength: 16
           description: "`en`, `de` or `null`."
-        theme:
+        scheme:
           type: [string, "null"]
           maxLength: 16
           description: "`light`, `dark` or `null`."
+        theme:
+          type: [string, "null"]
+          maxLength: 16
+          description: "A value of `Theme`, or `null` for the installation's theme."
         timeFormat:
           type: [string, "null"]
           maxLength: 64

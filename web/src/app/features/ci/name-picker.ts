@@ -101,7 +101,7 @@ let nextPickerId = 1;
       white-space: nowrap;
       padding: 0 var(--quader-space-2);
       border: 1px solid var(--quader-border-strong);
-      border-radius: var(--quader-radius-full);
+      border-radius: var(--quader-pill-radius);
       background: var(--quader-surface-raised);
     }
     .chip-name {

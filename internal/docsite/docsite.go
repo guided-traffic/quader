@@ -123,7 +123,10 @@ func Build(o Options) (*Site, error) {
 	}
 	doc := func(d *manual.Document) *file {
 		body := bytes.Replace(d.Body, []byte(manual.VersionSlot), []byte(version), 1)
-		body = bytes.Replace(body, []byte(manual.ThemeSlot), nil, 1)
+		body = bytes.Replace(body, []byte(manual.SchemeSlot), nil, 1)
+		// The public site has no installation and no reader's account: it shows the factory theme (R-UI-294, config.FactoryTheme,
+		// which this site may not import).
+		body = bytes.Replace(body, []byte(manual.ThemeSlot), []byte("warm"), 1)
 		return &file{body: body, contentType: "text/html; charset=utf-8", status: d.Status, document: true, etag: etagOf(body)}
 	}
 	paths := []string{""}

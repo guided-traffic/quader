@@ -678,7 +678,9 @@ func (a *App) startClient() error {
 		Locales: uiLocales(), DefaultLocale: uiDefaultLocale, ImageOrigins: cfg.UI.Readme.ExternalImageOrigins,
 		// The saved language of a signed-in user beats Accept-Language (R-UI-001).
 		Preference: a.uiPreference(),
-		Assets:     a.uiTree(),
+		// The theme of the first paint: the reader's own, else the installation's (R-UI-293, R-UI-294).
+		Theme:  a.uiTheme(),
+		Assets: a.uiTree(),
 		// A hashed file of the other release of a rolling upgrade (R-HA-020, Q-HA-120).
 		Shared: a.uiShared(),
 		// The window's build, which it compares with the API's answers (R-UI-213).

@@ -47,3 +47,6 @@ output-options:
     - ciConditionFromPick
     - projectCiConditionFromPick
     - listFormats
+    # quader_default_theme, the installation's theme (api-and-ui.md R-UI-294).
+    - getSystemTheme
+    - putSystemTheme

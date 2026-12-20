@@ -424,15 +424,17 @@ quader-copy-button.on-line {
 //
 //   <span class="badge">disabled</span>  <span class="badge ok|warn|bad|info"><span class="material-icons">…</span>…</span>
 //
-// The reference's badge (Q-UI-128): a pill 20 px high, 12 px text at weight 400, an optional 12 px icon 4 px before it;
-// neutral grey unless it carries a status class. Every status of Quader, an icon and a word in a span with .ok, .warn or
-// .bad, is drawn as one, so a list shows "Active" the way the reference shows "Admin".
+// The reference's badge (Q-UI-128): 20 px high, 12 px text at weight 400, an optional 12 px icon 4 px before it, a pill
+// (--quader-pill-radius, --quader-pill-outline in the tone of its status); neutral grey unless it carries a status class. Every
+// status of Quader, an icon and a word in a span with .ok, .warn or .bad, is drawn as one, so a list shows "Active" the way the
+// reference shows "Admin".
 
 .badge,
 span:is(.ok, .warn, .bad):has(> .material-icons) {
   --badge-bg: var(--quader-badge-neutral-bg);
   --badge-fg: var(--quader-badge-neutral-fg);
   --badge-icon: var(--quader-badge-neutral-icon);
+  --badge-border: var(--quader-badge-neutral-border);
 
   box-sizing: border-box;
   display: inline-flex;
@@ -442,7 +444,9 @@ span:is(.ok, .warn, .bad):has(> .material-icons) {
   block-size: 20px;
   padding: 2px 6px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--quader-pill-radius);
+  // The outline is drawn inside the badge, so it changes no badge's size.
+  box-shadow: inset 0 0 0 var(--quader-pill-outline) var(--badge-border);
   background: var(--badge-bg);
   color: var(--badge-fg);
   font-size: 0.75rem;
@@ -466,6 +470,7 @@ span.ok:has(> .material-icons) {
   --badge-bg: var(--quader-badge-ok-bg);
   --badge-fg: var(--quader-badge-ok-fg);
   --badge-icon: var(--quader-badge-ok-icon);
+  --badge-border: var(--quader-badge-ok-border);
 
   color: var(--badge-fg);
 }
@@ -475,6 +480,7 @@ span.warn:has(> .material-icons) {
   --badge-bg: var(--quader-badge-warn-bg);
   --badge-fg: var(--quader-badge-warn-fg);
   --badge-icon: var(--quader-badge-warn-icon);
+  --badge-border: var(--quader-badge-warn-border);
 
   color: var(--badge-fg);
 }
@@ -484,6 +490,7 @@ span.bad:has(> .material-icons) {
   --badge-bg: var(--quader-badge-bad-bg);
   --badge-fg: var(--quader-badge-bad-fg);
   --badge-icon: var(--quader-badge-bad-icon);
+  --badge-border: var(--quader-badge-bad-border);
 
   color: var(--badge-fg);
 }
@@ -492,6 +499,7 @@ span.bad:has(> .material-icons) {
   --badge-bg: var(--quader-badge-info-bg);
   --badge-fg: var(--quader-badge-info-fg);
   --badge-icon: var(--quader-badge-info-icon);
+  --badge-border: var(--quader-badge-info-border);
 }
 
 // ---- Text fields, selects, checkboxes ----------------------------------------------------------------

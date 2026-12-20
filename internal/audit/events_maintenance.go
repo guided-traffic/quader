@@ -20,12 +20,14 @@ package audit
 //   - system.banner_changed: the banner was changed; the data name the members that changed, never the text.
 //   - system.time_format_changed: the installation's default form of a time was changed (R-UI-251); the data are the form before
 //     and after.
+//   - system.theme_changed: the installation's theme was changed (R-UI-294); the data are the theme before and after.
 
 // Names of the maintenance events, for the producers.
 const (
 	EventMaintenanceModeChanged  = "system.maintenance_mode_changed"
 	EventBannerChanged           = "system.banner_changed"
 	EventTimeFormatChanged       = "system.time_format_changed"
+	EventThemeChanged            = "system.theme_changed"
 	EventDeletionsPaused         = "system.deletions_paused"
 	EventDeletionsResumed        = "system.deletions_resumed"
 	EventStorageVersionsRestored = "system.storage.versions_restored"
@@ -45,6 +47,11 @@ func init() {
 	Register(EventType{
 		Name: EventTimeFormatChanged, Category: CategorySystem, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"from":{"type":"string","maxLength":16},"to":{"type":"string","maxLength":16}},` +
+			`"required":["from","to"],"additionalProperties":false}`,
+	})
+	Register(EventType{
+		Name: EventThemeChanged, Category: CategorySystem, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"from":{"enum":["cold","warm"]},"to":{"enum":["cold","warm"]}},` +
 			`"required":["from","to"],"additionalProperties":false}`,
 	})
 	Register(EventType{

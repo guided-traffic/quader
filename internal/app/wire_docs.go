@@ -18,9 +18,9 @@ import (
 	"github.com/guided-traffic/quader/internal/webui"
 )
 
-// docsThemeTimeout bounds what reading the caller's stored theme may cost a page of the documentation: a slow database turns
-// into the browser's colour scheme, never into a slow page.
-const docsThemeTimeout = 2 * time.Second
+// docsLookTimeout bounds what reading the caller's stored scheme and theme may cost a page of the documentation: a slow database
+// turns into the browser's colour scheme and the installation's theme, never into a slow page.
+const docsLookTimeout = 2 * time.Second
 
 // docsHandler is the documentation site under /docs/ (R-API-054, Q-UI-1669, ADR-318), shared by every endpoint that serves the
 // family ui. The site is the binary's own text; the test of internal/manual loads the same files, so a site that fails here
@@ -61,7 +61,7 @@ func (a *App) docsHandler() (*docserver.Handler, error) {
 		PublicContent: a.publicContent,
 		Version:       buildinfo.Get().Version,
 		PublicVersion: a.cfg.System.PublicVersion,
-		Theme:         a.docsTheme(),
+		Look:          a.docsLook(),
 		Shared:        a.uiShared(),
 		OnSharedError: func(path string, err error) {
 			log.Warn("a hashed file of the documentation of another release could not be read from the shared asset store; "+
@@ -82,28 +82,29 @@ func (a *App) docsAssets() (fs.FS, error) {
 	return manual.SiteAssets(dist.FS(), docsmanual.Files)
 }
 
-// docsTheme reads the theme stored in the preferences of the signed-in user (R-API-021); nil on a replica without a database.
-func (a *App) docsTheme() func(*http.Request) string {
+// docsLook is docserver.Options.Look: the colour scheme and the theme stored in the preferences of the signed-in user (R-API-021),
+// and the installation's theme (R-UI-294) for a reader without a choice, an anonymous caller, a replica without a database and
+// any failure.
+func (a *App) docsLook() func(*http.Request) (scheme, theme string) {
 	db := a.database()
-	if db == nil {
-		return nil
-	}
-	return func(r *http.Request) string {
+	return func(r *http.Request) (string, string) {
 		p := caller.PrincipalFrom(r.Context())
-		if p.Anonymous || (p.Kind != caller.KindUser && p.Kind != caller.KindBreakGlass) {
-			return ""
+		var scheme, theme string
+		if db != nil && !p.Anonymous && (p.Kind == caller.KindUser || p.Kind == caller.KindBreakGlass) {
+			ctx, cancel := context.WithTimeout(r.Context(), docsLookTimeout)
+			err := db.Read(ctx, func(tx q.DBTX) error {
+				var err error
+				scheme, theme, err = v1.PreferredLook(ctx, tx, p.ID)
+				return err
+			})
+			cancel()
+			if err != nil {
+				scheme, theme = "", ""
+			}
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), docsThemeTimeout)
-		defer cancel()
-		var theme string
-		err := db.Read(ctx, func(tx q.DBTX) error {
-			var err error
-			theme, err = v1.PreferredTheme(ctx, tx, p.ID)
-			return err
-		})
-		if err != nil {
-			return ""
+		if theme == "" {
+			theme = a.installationTheme(r.Context())
 		}
-		return theme
+		return scheme, theme
 	}
 }

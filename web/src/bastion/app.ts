@@ -18,13 +18,13 @@ import { Loading } from '../app/shared/ui/loading';
 import { BastionStateStore } from './data/state';
 import { BastionTrail } from './data/trail';
 
-type Theme = 'light' | 'dark';
+type Scheme = 'light' | 'dark';
 
-/** The key of the visitor's theme in the browser (W-35's B.7: no cookie, a choice kept in the browser alone). */
-const THEME_KEY = 'quader.theme';
+/** The key of the visitor's mode in the browser (W-35's B.7: no cookie, a choice kept in the browser alone). */
+const SCHEME_KEY = 'quader.scheme';
 
 /**
- * The shell of the Bastion's application (R-UI-227): the Bastion's mark and name (Q-UI-1617), the theme and the language in the top
+ * The shell of the Bastion's application (R-UI-227): the Bastion's mark and name (Q-UI-1617), the mode and the language in the top
  * bar; the band of an old state above the page; the way from the start to the page (R-UI-273), which each page binds
  * (`BastionTrail`); the page or, while the Bastion has no catalogue to show, its sentence; and the footer
  * with the legal bar: the imprint, the privacy notice (each opens its drawer) and "As of" with the time of the state. It names nothing of the main installation (W-35's B.13). It reads the state at the
@@ -68,28 +68,28 @@ const THEME_KEY = 'quader.theme';
         <button
           type="button"
           class="btn btn-icon topbar-icon"
-          [cdkMenuTriggerFor]="themeMenu"
-          i18n-aria-label="@@shell.theme"
-          aria-label="Theme"
-          i18n-title="@@shell.theme"
-          title="Theme"
+          [cdkMenuTriggerFor]="schemeMenu"
+          i18n-aria-label="@@shell.scheme"
+          aria-label="Mode"
+          i18n-title="@@shell.scheme"
+          title="Mode"
         >
           <span class="material-icons" aria-hidden="true">contrast</span>
         </button>
       </div>
     </header>
 
-    <ng-template #themeMenu>
-      <div class="menu theme-menu" cdkMenu>
-        @for (t of themes; track t.value) {
+    <ng-template #schemeMenu>
+      <div class="menu scheme-menu" cdkMenu>
+        @for (t of schemes; track t.value) {
           <button
             type="button"
             class="menu-item"
             cdkMenuItemRadio
-            [cdkMenuItemChecked]="theme() === t.value"
-            (cdkMenuItemTriggered)="setTheme(t.value)"
+            [cdkMenuItemChecked]="scheme() === t.value"
+            (cdkMenuItemTriggered)="setScheme(t.value)"
           >
-            <span class="material-icons" aria-hidden="true">{{ theme() === t.value ? 'check' : t.icon }}</span>
+            <span class="material-icons" aria-hidden="true">{{ scheme() === t.value ? 'check' : t.icon }}</span>
             <span>{{ t.label }}</span>
           </button>
         }
@@ -247,12 +247,12 @@ export class BastionApp {
   protected readonly otherLocale = this.locale === 'de' ? 'en' : 'de';
   /** The other language in its own words, as a language switch names it. */
   protected readonly otherLocaleName = this.locale === 'de' ? 'English' : 'Deutsch';
-  protected readonly themes: readonly { value: Theme | null; label: string; icon: string }[] = [
-    { value: null, label: $localize`:@@shell.theme.system:Follow the system`, icon: 'brightness_auto' },
-    { value: 'light', label: $localize`:@@shell.theme.light:Light`, icon: 'light_mode' },
-    { value: 'dark', label: $localize`:@@shell.theme.dark:Dark`, icon: 'dark_mode' },
+  protected readonly schemes: readonly { value: Scheme | null; label: string; icon: string }[] = [
+    { value: null, label: $localize`:@@shell.scheme.system:Follow the system`, icon: 'brightness_auto' },
+    { value: 'light', label: $localize`:@@shell.scheme.light:Light`, icon: 'light_mode' },
+    { value: 'dark', label: $localize`:@@shell.scheme.dark:Dark`, icon: 'dark_mode' },
   ];
-  protected readonly theme = signal<Theme | null>(null);
+  protected readonly scheme = signal<Scheme | null>(null);
   protected readonly confirmedAt = computed(() => this.store.state()?.confirmedAt ?? null);
   /** The time of the shell's last live tick (R-UI-213): what "Today" of the "As of" compares, so it turns into the date after midnight. */
   private readonly now = signal(Date.now());
@@ -277,8 +277,8 @@ export class BastionApp {
   protected readonly otherLanguage = computed(() => `/ui/${this.otherLocale}${this.url() === '/' ? '/' : this.url()}`);
 
   constructor() {
-    const stored = this.storage.get('local', THEME_KEY);
-    this.applyTheme(stored === 'light' || stored === 'dark' ? stored : null);
+    const stored = this.storage.get('local', SCHEME_KEY);
+    this.applyScheme(stored === 'light' || stored === 'dark' ? stored : null);
     void this.store.refresh();
     // Every tick moves the clock of "As of" first, so a failed read turns "Today" into the date after midnight as well.
     live({
@@ -290,17 +290,17 @@ export class BastionApp {
     });
   }
 
-  protected setTheme(theme: Theme | null): void {
-    this.applyTheme(theme);
-    if (theme === null) this.storage.remove('local', THEME_KEY);
-    else this.storage.set('local', THEME_KEY, theme);
+  protected setScheme(scheme: Scheme | null): void {
+    this.applyScheme(scheme);
+    if (scheme === null) this.storage.remove('local', SCHEME_KEY);
+    else this.storage.set('local', SCHEME_KEY, scheme);
   }
 
-  private applyTheme(theme: Theme | null): void {
-    this.theme.set(theme);
+  private applyScheme(scheme: Scheme | null): void {
+    this.scheme.set(scheme);
     const root = this.document.documentElement;
-    if (theme === null) root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', theme);
+    if (scheme === null) root.removeAttribute('data-scheme');
+    else root.setAttribute('data-scheme', scheme);
   }
 
   protected skipToMain(event: Event): void {

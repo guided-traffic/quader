@@ -290,7 +290,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `system`
 
 <details>
-<summary>48 events</summary>
+<summary>49 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -338,6 +338,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `system.support_bundle_deleted` | with the change | `bundle_id`, `include` |
 | `system.support_bundle_downloaded` | with the change | `bundle_id`, `include` |
 | `system.task_triggered` | with the change | `args`, `jobId`, `task` |
+| `system.theme_changed` | with the change | `from`, `to` |
 | `system.time_format_changed` | with the change | `from`, `to` |
 | `vulnerability.advisory.kind_changed` | with the change | `advisory`, `ecosystem`, `from`, `members`, `previous`, `to` |
 | `vulnerability.source.failed` | after the request | `code`, `ecosystem`, `source` |

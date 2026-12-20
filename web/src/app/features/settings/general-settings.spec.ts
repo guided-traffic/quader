@@ -2,9 +2,10 @@ import { ApiError } from '../../api/problem';
 import { SystemApi } from '../../api/system-api';
 import { FakeSystemApi } from '../../api/testing/fakes';
 import { BannerStore } from '../../core/banner-store';
-import { button, buttonByText, expectAccessible, renderScreen, settle, text, typeInto } from '../../testing/screen';
+import { button, buttonByText, expectAccessible, renderScreen, settle, text, typeInto, unavailableReason } from '../../testing/screen';
 import { GeneralSettings } from './general-settings';
 import { TimeFormatStore } from '../../core/time-format-store';
+import { ThemeStore } from '../../core/theme-store';
 import { timeFormat } from '../../shared/time-format';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -67,6 +68,39 @@ describe('General settings (R-UI-033)', () => {
     expect(timeFormat()).toBe('mdy');
     times.adoptInstallation('dmy-weekday');
     expect(timeFormat()).toBe('dmy-weekday');
+  });
+
+  it("R-UI-294 an administrator sets the installation's theme, which every reader without a choice of their own sees at once", async () => {
+    const { fixture, root, api, get } = await render();
+    const themes = get(ThemeStore);
+    themes.adoptOwn(null);
+    const choices = [...root.querySelectorAll<HTMLButtonElement>('[data-testid="general-theme"] button')];
+    expect(choices.map((b) => b.querySelector('.material-icons + span')!.textContent)).toEqual(['Cold', 'Warm']);
+    expect(choices.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    const saveTheme = button(root, /^\s*Save changes\s+\(theme\)\s*$/);
+    expect(saveTheme.disabled).toBe(true);
+    choices[0]!.click();
+    await settle(fixture);
+    saveTheme.click();
+    await settle(fixture);
+    expect(api.themeWrites).toEqual([{ theme: 'cold' }]);
+    expect(themes.theme()).toBe('cold');
+    // A reader's own choice wins over the installation's.
+    themes.adoptOwn('warm');
+    expect(themes.theme()).toBe('warm');
+  });
+
+  it('R-UI-294 a theme the Helm configuration declares is read-only, names its key and has no save button', async () => {
+    const { fixture, root, api } = await render({ setup: (a) => (a.themeResult = { theme: 'cold', declared: true }) });
+    const choices = [...root.querySelectorAll<HTMLButtonElement>('[data-testid="general-theme"] button')];
+    expect(choices.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect(choices.every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(unavailableReason(choices[1]!)).toBe('Set in the Helm configuration (config.ui.default_theme).');
+    choices[1]!.click();
+    await settle(fixture);
+    expect(choices[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect([...root.querySelectorAll('button[type="submit"]')].map(text).join('|')).not.toMatch(/\(theme\)/);
+    expect(api.themeWrites).toEqual([]);
   });
 
   it('R-UI-033 names a base URL that was derived from the request as development only', async () => {

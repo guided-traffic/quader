@@ -13,7 +13,7 @@ import (
 	maindist "github.com/guided-traffic/quader/internal/webui/dist"
 )
 
-const indexHTML = `<!doctype html><html lang="en"><head><base href="/ui/en/">` +
+const indexHTML = `<!doctype html><html lang="en" data-theme="QUADER_THEME"><head><base href="/ui/en/">` +
 	`<link rel="stylesheet" href="styles-ABCD1234.css" nonce="QUADER_CSP_NONCE"></head>` +
 	`<body><quader-root ngcspnonce="QUADER_CSP_NONCE"></quader-root>` +
 	`<script src="main-ABCD1234.js" type="module" nonce="QUADER_CSP_NONCE"></script></body></html>`
@@ -125,6 +125,23 @@ func TestIndexNonce(t *testing.T) {
 			t.Fatalf("img-src wrong: %s", csp)
 		}
 	})
+}
+
+func TestR_UI_293_TheDocumentCarriesTheThemeFromItsFirstPaint(t *testing.T) {
+	theme := "cold"
+	h := newHandler(t, builtFS(), func(o *Options) { o.Theme = func(*http.Request) string { return theme } })
+	if body := do(h, "GET", "/ui/en/settings/preferences").Body.String(); !strings.Contains(body, `<html lang="en" data-theme="cold">`) {
+		t.Fatalf("the root element does not carry the reader's theme: %s", body)
+	}
+	// Only a theme's name goes into the attribute: anything else leaves it empty, the tokens' own theme.
+	theme = `warm" onload="x`
+	if body := do(h, "GET", "/ui/en/").Body.String(); !strings.Contains(body, `data-theme=""`) || strings.Contains(body, "onload") {
+		t.Fatalf("an answer that is no theme's name reached the document: %s", body)
+	}
+	plain := newHandler(t, builtFS(), nil)
+	if body := do(plain, "GET", "/ui/de/").Body.String(); !strings.Contains(body, `data-theme=""`) || strings.Contains(body, ThemeSlot) {
+		t.Fatalf("without Options.Theme the slot is not emptied: %s", body)
+	}
 }
 
 func TestSPAFallback(t *testing.T) {

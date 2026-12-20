@@ -21719,10 +21719,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1185 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1187 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1185 questions</summary>
+<summary>Q-UI: 1187 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22911,6 +22911,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2417](spec/api-and-ui.md#q-ui-2417--a-panel-hung-below-its-button-is-as-tall-as-the-shown-tab) | A panel hung below its button is as tall as the shown tab | Decided by the development agent on 2026-12-19 | (a) Hung below its button, only the shown tab takes room; standing above, the tallest; the side chosen by the tallest | — |
 | [Q-UI-2418](spec/api-and-ui.md#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case) | A commit tag's name reads as a sentence, with today's word in lower case | Decided by the development agent on 2026-12-19 | (a). | — |
 | [Q-UI-2419](spec/api-and-ui.md#q-ui-2419--todays-word-is-lower-case-after-a-sentences-words-and-keeps-its-capital-after-a-colon) | Today's word is lower case after a sentence's words, and keeps its capital after a colon | Decided by the development agent on 2026-12-19 | (a). | — |
+| [Q-UI-2420](spec/api-and-ui.md#q-ui-2420--two-themes-cold-and-warm-that-differ-in-colour-alone-and-warms-forms-for-both) | Two themes, Cold and Warm, that differ in colour alone, and Warm's forms for both | Decided by the owner on 2026-12-20 | — | — |
+| [Q-UI-2421](spec/api-and-ui.md#q-ui-2421--the-mode-is-the-scheme-the-colours-are-the-theme) | The mode is the scheme, the colours are the theme | Decided by the development agent on 2026-12-20 | (a). | — |
 
 </details>
 

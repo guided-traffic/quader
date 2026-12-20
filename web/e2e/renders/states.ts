@@ -95,9 +95,9 @@ export async function* shellMenus(page: Page): AsyncGenerator<string> {
   yield 'language';
   await page.keyboard.press('Escape');
   await escape(page);
-  const scheme = await page.locator('html').getAttribute('data-theme');
+  const scheme = await page.locator('html').getAttribute('data-scheme');
   await page.locator('header button.scheme-toggle').click();
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme', scheme ?? '');
+  await expect(page.locator('html')).not.toHaveAttribute('data-scheme', scheme ?? '');
   await still(page);
   yield 'scheme-toggled';
   await page.reload();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-account-theme="{{.ThemeSlot}}">
+<html lang="en" data-account-scheme="{{.SchemeSlot}}" data-theme="{{.ThemeSlot}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,7 +43,7 @@
   {{- end}}
   <span class="header-space"></span>
   {{.VersionSlot}}
-  <button class="theme-toggle" type="button" aria-label="Dark colour scheme" aria-pressed="false" title="Colour scheme"><span class="icon" aria-hidden="true">dark_mode</span></button>
+  <button class="scheme-toggle" type="button" aria-label="Dark colour scheme" aria-pressed="false" title="Colour scheme"><span class="icon" aria-hidden="true">dark_mode</span></button>
   {{- if not .Public}}
   <a class="open-app" href="/ui/">Open Quader<span class="icon" aria-hidden="true">open_in_new</span></a>
   {{- end}}

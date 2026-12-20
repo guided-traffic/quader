@@ -360,8 +360,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1919 + 13. 1944 since Hugging Face datasets are specified as the format's second repository type (R-HF-040 to R-HF-051, all
 		// P2, not built): 1932 + 12. 1974 since Conan is specified (R-CONAN-001 to R-CONAN-030, all P2, not built; the owner's order of
 		// 2026-12-19): 1944 + 30. 2001 since Dart and Flutter pub is specified (R-PUB-001 to R-PUB-027, all P2, not built): 1974 + 27.
-		if len(m.Reqs) != 2001 || count[prioMVP] != 754 || count[prioP1] != 841 || count[prioP2] != 405 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2001 (754, 841, 405)",
+		// 2003 since the themes Cold and Warm and the installation's theme (R-UI-293, R-UI-294, two P1 requirements).
+		if len(m.Reqs) != 2003 || count[prioMVP] != 754 || count[prioP1] != 843 || count[prioP2] != 405 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2003 (754, 843, 405)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

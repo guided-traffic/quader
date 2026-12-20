@@ -6,6 +6,7 @@ import {
   MaintenanceMode,
   SystemApi,
   SystemInfo,
+  ThemeSetting,
 } from '../../api/system-api';
 import { BannerStore } from '../../core/banner-store';
 import { Notifier } from '../../core/notifier';
@@ -35,6 +36,9 @@ import { TimePipe } from '../../shared/time-pipe';
 import { timeFormatLabel, timeFormatOptions } from '../../shared/time-format-options';
 import { TimeFormat, isTimeFormat } from '../../shared/time-format';
 import { TimeFormatStore } from '../../core/time-format-store';
+import { THEMES, ThemeStore, UiTheme, asTheme } from '../../core/theme-store';
+import { THEME_NAMES } from '../profile/preferences';
+import { Unavailable } from '../../shared/ui/unavailable';
 import { AgentMark, lacks } from '../../shared/agent-fill';
 import { FillField, agentFill, flag, guarded, oneOf, text, whole } from '../../shared/agent-fill-map';
 
@@ -48,7 +52,8 @@ const MAINTENANCE_MESSAGE_MAX = 500;
  * General settings (R-UI-033): the public base URL and where it comes from (read only, `GET /api/v1/system/info`), the installation's
  * default project visibility, its restricted visibility levels and what is public now (R-UI-053, R-UI-140,
  * `/api/v1/settings/visibility`), the system banner
- * (R-OPS-025), the default form of a time (R-UI-251, `/api/v1/system/time-format`) and the read-only maintenance mode (R-OPS-024). The banner and the mode are two documents with a save each, so a
+ * (R-OPS-025), the default form of a time (R-UI-251, `/api/v1/system/time-format`), the installation's theme (R-UI-294,
+ * `/api/v1/system/theme`, read-only where the configuration declares it) and the read-only maintenance mode (R-OPS-024). The banner and the mode are two documents with a save each, so a
  * change of one never carries an unsaved edit of the other. Switching the mode on asks first, because it refuses every write of every
  * user until it is switched off. After a save the notice shows on this screen at once; on every other screen it appears with the
  * next read of the banner store, within a minute (R-UI-033).
@@ -66,6 +71,7 @@ const MAINTENANCE_MESSAGE_MAX = 500;
     SelectField,
     Disclosure,
     TextField,
+    Unavailable,
     VisibilityLevelControl,
     RestrictedLevelsControl,
   ],
@@ -77,6 +83,21 @@ const MAINTENANCE_MESSAGE_MAX = 500;
     }
     .source {
       margin-block-start: calc(-1 * var(--quader-space-2));
+    }
+    .theme-field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .theme-field > legend {
+      /* The browser's 2 px beside a legend would set the label off its control's edge. */
+      padding-inline: 0;
+    }
+    .segmented .btn {
+      gap: var(--quader-space-2);
     }
   `,
 })
@@ -91,6 +112,7 @@ export class GeneralSettings {
   private readonly visibilityApi = inject(VisibilityApi);
   protected readonly session = inject(SessionStore);
   private readonly times = inject(TimeFormatStore);
+  private readonly themes = inject(ThemeStore);
 
   /** The stored default form of a time and the one chosen in the field (R-UI-251). */
   protected readonly storedTimeFormat = signal<TimeFormat | null>(null);
@@ -104,6 +126,20 @@ export class GeneralSettings {
     const f = this.storedTimeFormat();
     return f ? timeFormatLabel(f) : '';
   });
+
+  /** The stored theme of the installation, whether the configuration declares it, and the one chosen in the control (R-UI-294). */
+  protected readonly storedTheme = signal<UiTheme | null>(null);
+  protected readonly themeDeclared = signal(false);
+  protected readonly chosenTheme = signal<string>('');
+  protected readonly themeError = signal<ApiError | null>(null);
+  protected readonly savingTheme = signal(false);
+  protected readonly themeDirty = computed(() => this.storedTheme() !== null && this.chosenTheme() !== this.storedTheme());
+  protected readonly themeChoices = THEMES.map((value) => ({ value, label: THEME_NAMES[value], icon: value === 'cold' ? 'ac_unit' : 'wb_twilight' }));
+  protected readonly themeSummary = computed(() => {
+    const t = this.storedTheme();
+    return t ? THEME_NAMES[t] : '';
+  });
+  protected readonly themeDeclaredReason = $localize`:@@general.theme.declared:Set in the Helm configuration (config.ui.default_theme).`;
 
   protected readonly info = signal<SystemInfo | null>(null);
   protected readonly stored = signal<BannerModel | null>(null);
@@ -256,6 +292,11 @@ export class GeneralSettings {
     },
     { closed: this.settingsWrite },
   );
+  protected readonly themeMarks = agentFill(
+    'putSystemTheme',
+    { theme: oneOf(this.chosenTheme, THEMES) },
+    { closed: () => (this.themeDeclared() ? this.themeDeclaredReason : this.settingsWrite()) },
+  );
   protected readonly bannerMarks = agentFill(
     'putSystemBanner',
     {
@@ -285,17 +326,19 @@ export class GeneralSettings {
   /** Reads the page; its notice's Retry reads it again, the visibility with it, and the failure stays until the answer (R-UI-216). */
   protected async load(): Promise<void> {
     try {
-      const [info, banner, mode, times] = await Promise.all([
+      const [info, banner, mode, times, theme] = await Promise.all([
         this.api.info(),
         this.api.banner(),
         this.api.maintenance(),
         this.api.timeFormat(),
+        this.api.theme(),
       ]);
       this.loadError.set(null);
       this.info.set(info);
       this.adoptBanner(banner);
       this.adoptMode(mode);
       this.adoptTimeFormat(times.timeFormat);
+      this.adoptTheme(theme);
     } catch (e) {
       this.loadError.set(asApiError(e));
     }
@@ -425,6 +468,34 @@ export class GeneralSettings {
       this.timeFormatError.set(asApiError(e));
     } finally {
       this.savingTimeFormat.set(false);
+    }
+  }
+
+  private adoptTheme(setting: ThemeSetting): void {
+    const theme = asTheme(setting.theme);
+    if (!theme) return;
+    this.storedTheme.set(theme);
+    this.chosenTheme.set(theme);
+    this.themeDeclared.set(setting.declared);
+  }
+
+  protected async saveTheme(event: Event): Promise<void> {
+    event.preventDefault();
+    const chosen = asTheme(this.chosenTheme());
+    if (!this.themeDirty() || this.savingTheme() || this.themeDeclared() || !chosen) return;
+    this.savingTheme.set(true);
+    this.themeError.set(null);
+    try {
+      const saved = await this.api.setTheme({ theme: chosen });
+      this.adoptTheme(saved);
+      this.themeMarks.clear();
+      // The writer's own screens follow at once; every other screen with the next read of the banner store, within a minute.
+      this.themes.adoptInstallation(saved.theme);
+      this.notifier.status($localize`:@@general.theme.saved:Theme saved.`);
+    } catch (e) {
+      this.themeError.set(asApiError(e));
+    } finally {
+      this.savingTheme.set(false);
     }
   }
 

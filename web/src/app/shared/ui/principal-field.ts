@@ -388,8 +388,9 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
       gap: var(--quader-space-1);
       max-inline-size: 100%;
       padding-inline: var(--quader-space-1);
-      border-radius: var(--quader-radius-full);
+      border-radius: var(--quader-pill-radius);
       background: var(--quader-badge-neutral-bg);
+      box-shadow: inset 0 0 0 var(--quader-pill-outline) var(--quader-pill-border);
       color: var(--quader-badge-neutral-fg);
     }
     /* A flex item is as wide as its content unless it may shrink: without it a principal of 70 characters (a CI mapping's) made a

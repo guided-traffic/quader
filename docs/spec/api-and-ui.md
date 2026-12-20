@@ -1437,11 +1437,12 @@ list `ownerRightsExempt` of `TestR_API_021_EveryAuthenticatedWriteDeclaresItsTok
 Preferences are owned here:
 
 ```json
-{"locale": "de", "theme": null, "timeFormat": null, "keyboardShortcuts": true, "revision": 2}
+{"locale": "de", "scheme": null, "theme": "cold", "timeFormat": null, "keyboardShortcuts": true, "revision": 2}
 ```
 
 `keyboardShortcuts` turns the UI's single-key shortcuts on and off; on by default (R-UI-095,
-[Q-API-280](#q-api-280--keyboardshortcuts-is-true-by-default-and-the-migration-sets-it-on-every-stored-row)). `locale` is `en`, `de` or `null` (browser decides); `theme` is `light`, `dark` or `null` (system); `timeFormat` is one of the forms of
+[Q-API-280](#q-api-280--keyboardshortcuts-is-true-by-default-and-the-migration-sets-it-on-every-stored-row)). `locale` is `en`, `de` or `null` (browser decides); `scheme` is the mode, `light`, `dark` or `null` (system); `theme` is the colours,
+`cold`, `warm` or `null`, the installation's theme (R-UI-293, R-UI-294); `timeFormat` is one of the forms of
 R-UI-250 (`dmy-weekday`, `dmy`, `iso`, `dmy-slash`, `mdy`, `locale`) or `null`, the installation's default (R-UI-251). The project is not a
 preference: it is the context of the screens ([Q-UI-129](#q-ui-129--the-project-is-the-context-of-the-content-chosen-from-your-projects)),
 and a member `projectFilter` in a patch is refused as an unknown member. PATCH takes a merge patch with
@@ -1455,7 +1456,8 @@ Data model:
 CREATE TABLE user_preferences (
   user_id            uuid PRIMARY KEY REFERENCES app_user (principal_id) ON DELETE CASCADE,  -- Q-API-15
   locale             text CHECK (locale IN ('en', 'de')),
-  theme              text CHECK (theme IN ('light', 'dark')),
+  scheme             text CHECK (scheme IN ('light', 'dark')),  -- the mode; named theme before migration 00322
+  theme              text CHECK (theme IN ('cold', 'warm')),    -- R-UI-293, migration 00322
   time_format        text CHECK (time_format IN ('dmy-weekday', 'dmy', 'iso', 'dmy-slash', 'mdy', 'locale')),  -- R-UI-250, migration 00149
   keyboard_shortcuts boolean NOT NULL DEFAULT true,  -- Q-API-280, migration 00076
   revision           bigint  NOT NULL DEFAULT 1,
@@ -2442,16 +2444,17 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
   (`Retry-After`), with `Cache-Control: no-store` and no entity tag. Every other request (another client, another method, a file below
   `/docs/_/`, the search index) gets the problem body (R-API-009), as every route of the application's UI does, and so does a browser
   while the site cannot be rendered.
-- **Version and theme.** The header shows the binary's version where `GET /api/v1/system/version` answers the caller (a credential,
-  or `system.public_version`); the root element carries the theme stored in the caller's preferences (R-API-021), which the reader's
-  own choice in the site overrides in the browser.
+- **Version, mode and theme.** The header shows the binary's version where `GET /api/v1/system/version` answers the caller (a
+  credential, or `system.public_version`); the root element carries the mode stored in the caller's preferences (`data-account-scheme`,
+  R-API-021), which the reader's own choice in the site overrides in the browser, and the theme (`data-theme`): the caller's own, else
+  the installation's (R-UI-293, R-UI-294).
 - **Rendering.** The site is rendered once, by the first request for a document (Q-OPS-157); a site that cannot be rendered answers
   `503` and logs the error. A page is GitHub-compatible Markdown with four conventions
   ([Q-UI-1682](#q-ui-1682--a-page-is-github-compatible-markdown-with-four-conventions)); the render refuses a page file `nav.yaml`
   does not list or lists twice, a page without a `# Title` line and a plain summary, a link to a page or heading that does not
   exist, raw HTML other than `<details>` and `<summary>`, and an image. The test of `internal/manual` loads the embedded sources, so
   such a site never passes CI.
-- **Headers.** A document carries an entity tag of the site and the caller's variant (version shown or not, theme) and
+- **Headers.** A document carries an entity tag of the site and the caller's variant (version shown or not, mode, theme) and
   `Cache-Control: private, no-cache`; a matching `If-None-Match` answers `304`, without a CSP, so the stored one stays with the stored
   document. Its own CSP has a fresh nonce, which the document names in `<meta name="csp-nonce">`, `script-src 'self'`,
   `style-src 'self' 'nonce-…'`, `frame-ancestors 'none'`, `require-trusted-types-for 'script'` and `trusted-types 'none'`
@@ -3881,6 +3884,7 @@ settings screens (R-UI-031 to R-UI-034) call:
 | Outbound proxies, client certificates | `/api/v1/system/outbound-proxies…`, `/api/v1/system/client-certificates…` | [repositories-and-proxy.md](repositories-and-proxy.md) |
 | Banner | `GET`, `PUT /api/v1/system/banner` | [operations-and-observability.md](operations-and-observability.md) |
 | Maintenance (read-only) mode | `GET`, `PUT /api/v1/system/maintenance` | [operations-and-observability.md](operations-and-observability.md) |
+| The installation's theme (Cold, Warm), declared by YAML `ui.default_theme` or set here and by Terraform's `quader_default_theme` | `GET`, `PUT /api/v1/system/theme` | R-UI-294 |
 | The assistant: its model endpoint, its docs search, its limits per user | `GET`, `PATCH /api/v1/settings/agent`; the test `POST /api/v1/settings/agent/test` | [agent.md](agent.md) R-AGENT-001, R-AGENT-009, R-AGENT-020 |
 
 Rule for all settings documents: a value set in YAML or its environment override (INV-15) is shown
@@ -4520,7 +4524,8 @@ Priority: **MVP** · Covers: UI-058
   pinned once in the lockfile with the rest of Angular) for the behaviour of dialogs, menus and overlays, plus
   `@angular/aria` for the widgets the CDK lacks (the tabs, the tree of an Ansible collection's documentation, Q-UI-241, and the listboxes of the
   member editor, R-UI-022). No other component suite is added, and `@angular/material` is not a dependency.
-  Colours, type and measures are Quader's CSS custom properties (`web/src/styles/_tokens.scss`) for both themes.
+  Colours, type and measures are Quader's CSS custom properties (`web/src/styles/_tokens.scss`) for both schemes and both themes
+  (R-UI-293).
   Icons come from a self-hosted icon font used through
   ligatures (`font-src 'self'`). The one exception is the icon of a package format, which is the logo of the
   format's owner where the owner's terms allow it: the owner's unchanged file under `web/public/formats/`, shown as an
@@ -4533,8 +4538,9 @@ Priority: **MVP** · Covers: UI-058
   browsers are unsupported.
 - Bundle budget: initial JavaScript at most 400 kB compressed (# default (proposed)); every feature
   is a lazily loaded route (R-ARCH-004).
-- Light and dark theme through CSS custom properties, following `prefers-color-scheme` unless the
-  user's stored mode (R-API-021) or the top bar's toggle for the current view (R-UI-002) overrides it.
+- Light and dark scheme through CSS custom properties, following `prefers-color-scheme` unless the
+  user's stored mode (R-API-021) or the top bar's toggle for the current view (R-UI-002) overrides it; the colours of the theme,
+  Cold or Warm, on top (R-UI-293).
 - Every npm dependency is pinned once in the lockfile; CI installs with `npm ci`.
 
 Acceptance criteria:
@@ -4557,14 +4563,14 @@ Priority: **MVP** · Covers: UI-001, UI-004
   mark and the product name, the search field of R-UI-095 in the middle (below 36 rem a search button,
   [Q-UI-403](#q-ui-403--below-36-rem-a-search-button-opens-the-field-as-a-sheet)), the **Admin** button (shown
   to a caller who has the admin area; it leads into it and looks the same inside it), the **Documentation** link, the
-  **Downloads** button (R-UI-210, shown to a holder of `content:metadata-read`), the theme button and the user menu. The search field is shown to every signed-in caller, and to an anonymous one while something
+  **Downloads** button (R-UI-210, shown to a holder of `content:metadata-read`), the mode button and the user menu. The search field is shown to every signed-in caller, and to an anonymous one while something
   is `public` (R-UI-095); it offers suggestions before and while typing (R-UI-096, R-UI-097), and Enter without a picked
   suggestion opens the results page `/search?q=<text>` of the main area (R-UI-098). A search never leads into the admin area
   except by an instance administrator's choice of a suggestion marked **Admin area** (R-UI-099,
   [Q-UI-390](#q-ui-390--enter-in-the-top-bars-search-opens-a-results-page-of-the-main-area-no-search-leads-into-the-admin-area),
   the owner's rule in [CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details-on-demand)). The **Documentation** link (R-UI-050) opens
   the documentation page of the current screen, or the documentation's start, in a browser tab of its own (owner, 2026-11-06 and
-  2026-11-28; Q-UI-90, Q-UI-1672). The theme button is a toggle between light and dark for the current view, which stores
+  2026-11-28; Q-UI-90, Q-UI-1672). The mode button is a toggle between light and dark for the current view, which stores
   nothing (the owner, 2026-12-03: "Der Button oben im Menü, wird zum reinen Toggle um zwischen dark und light mode hin und her zu
   wechseln, was der nutzer dort togglet wird nicht dauerhaft gespeichert, das muss er im User menü tun."): its icon and its name say
   the scheme it switches to, "Switch to dark mode temporarily (not saved)"; a reload or a new session shows the mode stored under
@@ -6017,7 +6023,7 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   (`DOCS_SERVED`, an Ansible role's "How to publish a role").
 - **Page** ([Q-UI-1671](#q-ui-1671--the-page-three-columns-in-quaders-frame)). A header in the frame's fill (the mark and "Quader Docs" on
   one line, [Q-UI-2345](#q-ui-2345--the-documentations-header-keeps-the-sites-name-on-one-line-the-search-gives-up-the-room),
-  the search field, the version, the theme toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
+  the search field, the version, the mode toggle, **Open Quader**); the navigation of every section (its icon, its pages, the current section open, the
   current page `aria-current`), 16 rem, sticky, a scroll of its own as a navigation column (R-UI-215, Q-UI-1112), a drawer below
   1,024 px; breadcrumbs; the title as the one `h1`, the summary as the lead; the text column at most 52 rem with body text of 16 px on
   1.6, tables (in a container that scrolls sideways when wider; inline code breaks only at its separators, after a `/`, `_` or `-` and before a
@@ -6047,7 +6053,7 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   status and address. Below 600 px the field takes the place of the site's name and the version, and its list spans the window.
   The sign-in page has no field.
 - **Script.** The site's script (project `docs` of `web/angular.json`, `web/src/docs/`) sets the scheme before the page is drawn (the
-  reader's own choice in this browser over the account's theme over the browser's setting), and runs the drawer, the search, the
+  reader's own choice in this browser over the account's mode over the browser's setting; the theme is the server's, R-UI-293), and runs the drawer, the search, the
   scroll-spy and the copy buttons; it builds every element with `textContent`, as Trusted Types require.
 - Accessibility as R-UI-044: one `h1`, landmarks for the navigation, the breadcrumbs, the text, "On this page" and the page navigation,
   a skip link.
@@ -6600,7 +6606,7 @@ Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
   | **Profile** | `/user-settings/profile` | the avatar, the identity, **Groups**, **System roles** |
   | **Personal tokens** | `/user-settings/tokens` | the caller's tokens, **Create token** |
   | **Ollama keys** | `/user-settings/ollama-keys` | the public keys of the caller's Ollama servers, **Add Ollama key** (R-UI-284); shown to a user who sees an Ollama repository or has a key |
-  | **Preferences** | `/user-settings/preferences` | **Mode**, **Language**, **Time format**, the single-key shortcuts |
+  | **Preferences** | `/user-settings/preferences` | **Mode**, **Theme**, **Language**, **Time format**, the single-key shortcuts |
   | **Sessions** | `/user-settings/sessions` | the browser sessions, **End all other sessions** |
   | **Connected accounts** | `/user-settings/connected-accounts` | the accounts at CI providers, **Connect**, **Disconnect** (R-UI-280); shown to a user who can write CI mappings or has an account connected |
   | **Usage** | `/user-settings/usage` | the caller's own usage and limits (R-UI-185) |
@@ -6608,7 +6614,8 @@ Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
 - Profile (`GET /api/v1/users/me`): one column ([Q-UI-333](#q-ui-333--a-pages-sections-are-quiet-disclosures-tokens-too-open-while-there-is-a-token-the-profile-follows)): the avatar, the identity as read-only fields (from the identity
   provider), then the quiet sections **Groups** with source (open while the group claim notice stands) and **System roles**.
 - Preferences (`GET`, `PATCH /api/v1/users/me/preferences`, R-API-021): **Mode** as three buttons **Light**, **Dark** and **System**
-  (the default: the operating system's scheme), the reference's segmented control; **Language**, **Time format** (R-UI-250) and the
+  (the default: the operating system's scheme), the reference's segmented control; **Theme** the same control with **Cold**, **Warm**
+  and **Default (Warm)**, which names the installation's theme (R-UI-293); **Language**, **Time format** (R-UI-250) and the
   checkbox of the single-key shortcuts; **Save preferences** writes them together with `If-Match` (a `412` opens the conflict dialog,
   R-UI-042). The saved mode is the one every load of the UI starts in, in every browser (the owner, 2026-12-03: "Die Einstellung für das
   Design soll ins auch ins user Menü wandern, dort ist default immer system-settings für dark/white-mode ausgewählt, der User kann es
@@ -6657,7 +6664,7 @@ Acceptance criteria:
 - The user menu's **Settings** opens `/user-settings/profile` with the side bar **User settings** and its five entries, **Profile**
   marked; no page of the area shows a tab strip.
 - **Mode** **Dark** saved on Preferences shows the dark scheme after a reload and in a new session; the top bar's toggle then shows light
-  until the next reload, and `GET /api/v1/users/me/preferences` still answers `"theme": "dark"`.
+  until the next reload, and `GET /api/v1/users/me/preferences` still answers `"scheme": "dark"`.
 - The profile page contains no password field, no unlock control and no editable email or display
   name; after the identity provider changes the user's email, the next login shows the new value.
 - After a login whose ID token and userinfo carry no group claim, the profile shows the notice with
@@ -6758,11 +6765,12 @@ Acceptance criteria:
 Priority: **MVP** · Covers: UI-044
 
 `/admin/settings/general` (the sidebar's **Settings › General**, where `/admin/settings` leads, Q-UI-326) shows the public base URL and its source (`GET /api/v1/system/info`,
-read-only field, R-OPS-005) at the top, then the visibility (R-UI-053), the installation's default form of a time (R-UI-251), the banner and the maintenance mode as sections
+read-only field, R-OPS-005) at the top, then the visibility (R-UI-053), the installation's default form of a time (R-UI-251), its theme
+(R-UI-294), the banner and the maintenance mode as sections
 with a **Save changes** each
 ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)); the maintenance section opens by
 itself while the mode is on. The banner is `/api/v1/system/banner` (enabled, severity, plain text) and the
-maintenance mode `/api/v1/system/maintenance`. The form of a time is R-UI-250 and R-UI-251. Server name, logo and login notice are
+maintenance mode `/api/v1/system/maintenance`. The form of a time is R-UI-250 and R-UI-251, the theme R-UI-293 and R-UI-294. Server name, logo and login notice are
 P2 on [operations-and-observability.md](operations-and-observability.md).
 
 Acceptance criteria:
@@ -7892,7 +7900,7 @@ specific criteria:
 | Criterion | Rule in Quader |
 |---|---|
 | 1.3.1 Info and relationships | Data tables are `<table>` with `<th scope>`; landmarks; one `h1` per screen, no skipped heading levels |
-| 1.4.1 Use of color; 1.4.3 and 1.4.11 contrast | Status, decision and diff marks carry icon and text; contrast verified in both themes, on every screen by the render check `contrast` ([Q-UI-2147](#q-ui-2147--the-render-check-contrast-measures-every-text-and-icon-against-what-it-is-painted-on-in-both-schemes)) |
+| 1.4.1 Use of color; 1.4.3 and 1.4.11 contrast | Status, decision and diff marks carry icon and text; contrast verified for both schemes of both themes (`palette.spec.ts`, R-UI-293), on every screen by the render check `contrast` ([Q-UI-2147](#q-ui-2147--the-render-check-contrast-measures-every-text-and-icon-against-what-it-is-painted-on-in-both-schemes)) |
 | 1.4.10 Reflow | Usable at 320 CSS px; a list stacks its rows where its columns do not fit (R-UI-174); a code block and a document's table scroll sideways inside their own region |
 | 1.4.13 Content on hover or focus | Tooltips are dismissible and hoverable; no information exists only in a tooltip |
 | 2.1.1 Keyboard | Tree, member editor, reordering, file selection ("Choose files" button) and action menus work by keyboard |
@@ -7911,7 +7919,7 @@ Process:
 
 - Automated checks with axe-core in Playwright
   ([Playwright accessibility testing](https://playwright.dev/docs/accessibility-testing)) on every
-  route, in both themes and both locales; violations of impact "serious" or "critical" fail the
+  route, in both schemes and both locales; violations of impact "serious" or "critical" fail the
   build, others are triaged.
 - Before each release, a manual screen-reader pass (NVDA with Firefox, VoiceOver with Safari) of
   five journeys: sign in; find a package and copy its install command; client setup with a new
@@ -8045,7 +8053,7 @@ Priority: **MVP** · Covers: quader-only
 | Component | Vitest with `TestBed` in jsdom, the overlays' states (`*.states.spec.ts`) in Vitest's browser mode in Chromium; API answers from the OpenAPI examples | Screens and widgets including keyboard behavior | Every pull request |
 | Contract | TypeScript compile against the generated types; mock answers validated against the document | Drift between UI and API | Every pull request |
 | End-to-end | Playwright against the chart-installed build in the local profile of [ha-and-helm.md](ha-and-helm.md) R-HA-051: two `web` and two `worker` pods, PostgreSQL with a standby, Valkey with a replica and three Sentinels, an S3-compatible store (SeaweedFS), the backup CronJob, plus a test OIDC provider and a test CI token issuer | Journeys: sign-in, client setup followed by real `npm` and `dotnet` commands, repository wizard, policy edit, claim tester, token create and revoke, audit entry, system status and backups screens | Smoke on every pull request; full nightly, once in the `scatter` profile (three `web` replicas, round robin per request, R-ARCH-032), once with Valkey stopped, and once while the node drain of R-HA-059 variant A runs, where no journey may fail |
-| Accessibility | axe-core in Playwright, plus the manual pass of R-UI-044 | Every route × theme × locale | Every pull request; manual per release |
+| Accessibility | axe-core in Playwright, plus the manual pass of R-UI-044 | Every route × scheme × locale | Every pull request; manual per release |
 | Internationalization | Build with missing-translation error; `make web-i18n-check` ([i18n-check.mjs](../../web/scripts/i18n-check.mjs)): the committed translation source equals a fresh `ng extract-i18n`, and the German file has every unit of it, no other, with its location notes and English source | Both locales | Every pull request |
 | Security | README XSS corpus; any `securitypolicyviolation` event fails an end-to-end test | Renderer, CSP | Every pull request |
 | Renders | `make ui-renders`: Playwright against the UI development profile with a seed through the API ([Q-UI-304](#q-ui-304--make-ui-renders-renders-the-working-tree-through-the-dev-server-signs-the-three-kinds-of-user-in-through-a-provider-of-the-profile-and-seeds-through-the-api)) | Every screen as each kind of user of R-UI-067, both schemes, 1440, 1024 and 390 px, every tab, the whole length; a screen with an error notice, a 4xx or 5xx of the app's own API or a console error fails; a pass's report counts only the screens it rendered ([Q-UI-2157](#q-ui-2157--a-pass-of-the-renders-reports-only-what-it-rendered)) | Locally, before a UI change is committed (rule 11 of the plan); no CI job |
@@ -10380,9 +10388,10 @@ The owner's correction of 2026-11-18 (W-17): "Security-Audit hatte ich eigentlic
   **Malware**, **Signatures** and, since 2026-12-04, **Audit log**, R-UI-037). The admin area
   has one, **Admin area**; a project's side bar has one, whose title is the project switcher. A block without an entry for the
   caller is left out with its title; an area without a block is left out.
-- **The look.** Every context title is the same element in the same place: a `<p class="context-title">` in the accent colour of the
-  navigation, at the text size and weight 600, with 8 px of padding and 4 px under it, its text 16 px from the side bar's edge, as
-  the area's name always stood. A further block starts
+- **The look.** Every context title is the same element in the same place: a `<p class="context-title">`, small (11 px), upper-case,
+  spaced by 0.06 em and of weight 600 in every theme (R-UI-293: the forms are the same in both), in the theme's colour of a block title
+  (Cold: the accent colour of the navigation; Warm: the heading colour), with 8 px of padding and 4 px under it, its text 16 px from the
+  side bar's edge, as the area's name always stood. A further block starts
   12 px under the last entry of the block before it. **Security dashboard** is a plain entry with its icon, no folding group and no
   chevron.
 - **Accessibility.** Each block is a group of the navigation (`role="group"`) named by its title (`aria-labelledby="nav-<id>"`); a
@@ -11782,7 +11791,7 @@ visibility [page-visibility.ts](../../web/src/app/core/page-visibility.ts).
   a signed-in caller who holds `content:metadata-read` (`session.has(...)`), the administrator and the auditor, in the main area and in
   the admin area alike. Nobody else sees the button, nothing of it is rendered for them, and nothing is asked for them.
 - **Where** ([Q-UI-1070](#q-ui-1070--the-downloads-button-stands-between-documentation-and-the-theme-and-counts-what-runs)): in the
-  top bar's actions, between **Documentation** and the theme button; an icon button (`btn btn-icon topbar-icon`), the icon `download`.
+  top bar's actions, between **Documentation** and the mode button; an icon button (`btn btn-icon topbar-icon`), the icon `download`.
 - **The indicator.** While downloads run, a small badge on the icon's upper end corner carries their number (`running`; "99+" above
   99): downloads, each the unit a person asked for (an image with all its files, a version's package, a queue row's run;
   [operations-and-observability.md](operations-and-observability.md) R-OPS-049), never their files, in the information colour of the badges (`--quader-badge-info-bg`, `-fg`), readable in both schemes. No motion. With nothing
@@ -12009,7 +12018,7 @@ shows state the server changes without the viewer's own act reads it again by it
 - **What it costs the server**, per open tab and minute: an idle view one or two requests (a list one; a version's page, a package's
   page and the tab Upstream two, and one more per package opened in the tab Upstream); while something runs, 20 a minute per fast
   view (a version's page with a pending scan reads the version and its report: 40). The top bar adds the banner and the mode (four a
-  minute) and, for an administrator, the Downloads summary (six). A hidden tab costs nothing. A list read again costs as many pages as
+  minute; with the imprint's pages, the installation's form of a time and its theme, R-UI-294, ten) and, for an administrator, the Downloads summary (six). A hidden tab costs nothing. A list read again costs as many pages as
   it shows ([H-1847](#h-1847--a-live-list-reads-its-rows-again-there-is-no-answer-of-what-changed)). Measured in a browser on
   2026-11-25 ([web-ui.md](../developer/web-ui.md#what-an-open-tab-asks-of-the-server-measured)): a seen list or package page 6 to 7
   calls a minute with the top bar, a version's page whose scan waits 37 to 41, the administrators' dashboard and System status 27 to
@@ -13246,7 +13255,7 @@ main installation", for anonymous visitors from the internet who want to know wh
   the start; [Q-UI-1617](#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower)), the Bastion's favicon, every title
   ending in "– Bastion by Quader" (the token `TITLE_SUFFIX` of `core/title-strategy.ts`, which the Bastion binds), the first paint's
   "Loading Bastion.", the other language as a link to the same address in its build
-  (`/ui/<locale>/…`), the theme (follow the system, light, dark), kept in the browser alone
+  (`/ui/<locale>/…`), the mode (follow the system, light, dark), kept in the browser alone
   ([Q-UI-1439](#q-ui-1439--the-theme-is-kept-in-the-browser-the-language-is-the-address)); one scrolling panel (R-UI-215); the notices
   of the shared views.
 - **The state** (W-35's B.2b). The shell reads `/ui/data/v1/state` and the legal pages at once and then every 60 s while seen, every
@@ -15876,6 +15885,116 @@ Acceptance criteria:
 - Unit tests: a fact whose one shown text is the dash is marked empty, a level and a size are not (`R-UI-292 a fact whose one shown text
   is the dash …`, `data-table.spec.ts`); the built-in project's level on the projects list is (`R-UI-292 R-UI-190 the built-in project's
   level …`, `projects-home.spec.ts`).
+
+### R-UI-293 · Two themes, Cold and Warm, are colours only, and every reader picks theirs
+Priority: **P1** · Covers: quader-only
+
+The owner, 2026-12-20: "Bitte integriere jetzt das warm-theme in unser Produkt. Es muss für User möglich sein unter
+Benutzereinstellungen / Präferenzen das präferierte Theme auszuwählen. Unser aktuelles heißt "cold", das neue "warm" … Die Themes sollen
+aber nur die Farben beinhalten." ([Q-UI-2420](#q-ui-2420--two-themes-cold-and-warm-that-differ-in-colour-alone-and-warms-forms-for-both)).
+
+- **A theme is colours.** Cold is the palette the UI had: `_tokens.scss` holds it with every form. Warm sets its colours over Cold's while
+  the root element carries `data-theme="warm"` (`_theme-warm.scss`). A theme sets no form; the forms are shared tokens, the same in both
+  themes, and take Warm's (Q-UI-2420). Each is one token, so a form is a one-line change:
+
+  | Form | Token | Both themes | Before |
+  |---|---|---|---|
+  | Buttons, fields, segments, side bar entries, menus | `--quader-radius-m` | 6 px | 8 px |
+  | Cards, the code window, dashboard tiles | `--quader-radius-l` | 8 px | 12 px |
+  | The content panel, dialogs, the assistant's panel | `--quader-radius-xl` | 12 px | 16 px |
+  | The search field | `--quader-search-radius` | 10 px | 12 px |
+  | A pill: a badge, a chip, a tag, a counter, the footer's strip | `--quader-pill-radius`, `--quader-pill-outline` | 6 px, a 1 px outline inside it in the theme's tone of its status (`--quader-badge-*-border`, else `--quader-pill-border`) | fully round, no outline |
+  | The chosen segment of a segmented control | `--quader-btn-selected-border`, `-hover` | a 1 px outline in both schemes | in the light scheme only |
+  | A side bar block's title (R-UI-168) | `--quader-section-label-size`, `-case`, `-tracking` | 11 px, upper case, 0.06 em | the text's size, as written |
+
+  What is round by meaning stays round (`--quader-radius-full`): an avatar, a round icon button, a switch's track and knob, a spinner, a
+  dot. An outline's presence is the form, its colour the theme's; Cold's chosen segment takes its field outline `#737278` in the dark
+  scheme, `#89888d` under the pointer.
+- **Scheme and theme are two axes** ([Q-UI-2421](#q-ui-2421--the-mode-is-the-scheme-the-colours-are-the-theme)). The scheme is the mode,
+  light or dark: `data-scheme`, the preference `scheme`. The theme is the colours, Cold or Warm: `data-theme`, the preference `theme`.
+  Each theme has both schemes. The UI calls the scheme **Mode** and the theme **Theme**.
+- **The reader's choice.** **Preferences** (R-UI-029) has **Theme** beside **Mode**, the same segmented control: **Cold**, **Warm** and
+  **Default (Warm)**, which names the installation's theme (R-UI-294) and is the preset of a reader who never chose ("Default", not
+  "Installation default": the three fit one line at 390 px). It is
+  kept with the account (`theme` of R-API-021, `null` for the installation's), so it follows the reader to every browser. **Save
+  preferences** applies it in place, without a reload (R-UI-213).
+- **The names.** "Cold" and "Warm" are names and stay so in every language; the words around them are translated
+  ("Standard (Warm)").
+- **Before the first paint.** The server writes the theme into the root element of every document it serves: the application's
+  `index.html` and every page of the manual and the API reference. A signed-in reader gets their own choice, else the installation's
+  theme; a page without a signed-in reader (the sign-in page, an error page, a public page) gets the installation's. `ThemeStore` keeps
+  that theme until it knows the reader's choice, so no page flashes the other theme. The static documentation site and a Bastion's
+  pages are Warm ([bastion.md](bastion.md) H-4381).
+
+Built (2026-12-20, package THEME-1): the shared forms of [_tokens.scss](../../web/src/styles/_tokens.scss), Warm's colours in
+[_theme-warm.scss](../../web/src/styles/_theme-warm.scss), the pill of [_controls.scss](../../web/src/styles/_controls.scss) and its uses;
+[theme-store.ts](../../web/src/app/core/theme-store.ts), the mode in
+[preferences-store.ts](../../web/src/app/core/preferences-store.ts), the control in
+[preferences.ts](../../web/src/app/features/profile/preferences.ts); the preferences' `scheme` and `theme` in
+[preferences_api.go](../../internal/api/v1/preferences_api.go) (migration 00322); the first paint in
+[ui_theme.go](../../internal/app/ui_theme.go), [webui.go](../../internal/webui/webui.go) (`ThemeSlot`) and
+[docserver.go](../../internal/docserver/docserver.go) (`Look`).
+
+Acceptance criteria:
+
+- Vitest ([palette.spec.ts](../../web/src/styles/palette.spec.ts)): Warm sets only tokens Cold has; every value of Warm's block is a
+  colour, of a token that is a colour in Cold; Warm's file holds its block alone (`R-UI-293 a theme sets colours and nothing else …`); a
+  pill's and the chosen segment's outlines are drawn in both schemes of both themes, the segment's apart from its fill
+  (`R-UI-293 an outline is a form both themes share …`). The contrast pairs of both themes in both schemes (R-UI-044).
+- Vitest ([theme-store.spec.ts](../../web/src/app/core/theme-store.spec.ts)): the server's theme stands until the reader's choice is
+  known; [profile.spec.ts](../../web/src/app/features/profile/profile.spec.ts): the three buttons, the saved theme shows at once, the
+  installation default follows the installation's theme.
+- Go unit: the preferences take `scheme` and `theme` apart and refuse one's value for the other at its pointer
+  (`TestR_UI_293_PreferencesSchemeAndTheme`); the first paint takes the reader's theme, else the installation's, also after a failed read
+  (`TestR_UI_293_TheFirstPaintTakesTheReadersThemeElseTheInstallations`); `index.html` carries it
+  (`TestR_UI_293_TheDocumentCarriesTheThemeFromItsFirstPaint`); a documentation page carries it, its ETag varies with it, and a forged
+  value is left out (`TestR_API_054_ETagAndCSP`).
+- Integration (area `identity`, the preferences' steps): `scheme` and `theme` are stored with the row; `theme: "dark"` is refused.
+
+### R-UI-294 · The installation's theme, Warm unless set
+Priority: **P1** · Covers: quader-only
+
+The owner, 2026-12-20: "… der Default ist über HelmValues, Terraform oder im Admin-Menü einstellbar mit den bekannten Regeln. … Warm wird
+der neue Default, wenn ein Admin nichts einstellt." (Q-UI-2420).
+
+The installation's theme is the theme of every reader who chose none and of every page without a signed-in reader. Three sources set it,
+by the rule of every setting (R-API-037, [terraform-provider.md](terraform-provider.md) Q-TFP-11):
+
+| Source | How | What it does |
+|---|---|---|
+| Helm values | `config.ui.default_theme` (YAML `ui.default_theme`, `QUADER_UI_DEFAULT_THEME`): `cold` or `warm` | Leads and locks: the screen shows it read-only with "Set in the Helm configuration (config.ui.default_theme).", and a `PUT` answers `409 managed_by_config` |
+| Admin area | **Settings › General**, the section **Theme**: **Default theme** (Cold, Warm), **Save changes** | Stores it, unless the values declare one |
+| Terraform | the resource `quader_default_theme` (`theme`) | Writes through the same `PUT`; locks nothing, so the screen can change it and the next apply sets it again |
+
+Unset everywhere, it is `warm`. A reader's own choice (R-UI-293) wins over all three.
+
+- **API.** `GET /api/v1/system/theme` (public: the sign-in page follows it) answers `{"theme": "warm", "declared": false}`; `declared`
+  is `true` when the values set it. `PUT` with `{"theme": "cold"}` (`settings:write`) stores it, writes `system.theme_changed` (`from`,
+  `to`) only when it changed, and is refused in read-only maintenance mode. Kept in `system_state` under the key `theme`, read through
+  [sysstate](../../internal/sysstate/theme.go).
+- **Every screen follows within a minute.** The theme is read with the banner at its cadence (R-UI-033, R-UI-213); the administrator's
+  own screens follow at once after the save. A reader without a choice sees the new theme in place.
+- **Terraform.** `quader_default_theme` has the import ID `default_theme`. A destroy only forgets it: the installation keeps the theme
+  it has. A theme the values declare fails the apply with the values named (Q-TFP-11). The write carries no marker
+  ([terraform-provider.md](terraform-provider.md) H-4380).
+
+Built (2026-12-20, package THEME-1): `ui.default_theme` of [ui.go](../../internal/config/ui.go), [theme.go](../../internal/sysstate/theme.go),
+`GetSystemTheme` and `PutSystemTheme` of [system_state_api.go](../../internal/api/v1/system_state_api.go), the event, the section of
+[general-settings.html](../../web/src/app/features/settings/general-settings.html), the read with the banner
+([banner-store.ts](../../web/src/app/core/banner-store.ts)), the resource of [theme.go](../../internal/tfprovider/theme.go) and its page
+[default_theme.md](../../terraform/provider/docs/resources/default_theme.md).
+
+Acceptance criteria:
+
+- Go unit: `ui.default_theme` takes `cold`, `warm` or nothing and refuses a mode by its key (`TestR_UI_294_TheConfiguredTheme`); the
+  store answers `warm` until set, the declared theme over the stored one, refuses a write while declared (`409 managed_by_config`) and an
+  unknown theme at `/theme`, and writes one event per change (`TestR_UI_294_TheInstallationsTheme`); the provider sets and reads it and
+  reports the `409` as the values' (`TestR_UI_294_TheProviderSetsTheInstallationsTheme`).
+- Vitest ([general-settings.spec.ts](../../web/src/app/features/settings/general-settings.spec.ts)): an administrator's save reaches
+  every reader without a choice at once; a declared theme is read-only, names its key and has no save button.
+- Integration (the step "R-UI-294" of `TestR_OPS_025_SystemBanner` in
+  [system_state_test.go](../../test/integration/api/system_state_test.go), on the banner's three replicas, eight requests): anonymous
+  read of `warm`, a user refused, a mode refused, the administrator's theme on every replica, one event for two writes.
 
 ## Decisions
 
@@ -44873,6 +44992,47 @@ now offers its whole text as its title.
 | (e) The name wrapped onto two lines | More names read whole | A button's label in two lines, which `broken` holds to one; a name of 128 characters needs a cut and the title anyway |
 
 **Choice:** (a) and (d). **Applied in the spec:** R-UI-002, R-UI-171.
+
+### Q-UI-2420 · Two themes, Cold and Warm, that differ in colour alone, and Warm's forms for both
+
+Status: **Decided by the owner on 2026-12-20** (package THEME-1). The order: "Bitte integriere jetzt das warm-theme in unser Produkt. Es
+muss für User möglich sein unter Benutzereinstellungen / Präferenzen das präferierte Theme auszuwählen. Unser aktuelles heißt "cold", das
+neue "warm", der Default ist über HelmValues, Terraform oder im Admin-Menü einstellbar mit den bekannten Regeln. Die Themes sollen aber
+nur die Farben beinhalten. Alle anderen Design Elemente wie die das neue Design der Pille wird vom neuen warm-theme auch in das cold-theme
+übernommen. … Die jeweiligen Farben des cold und warm themes bleiben natürlich unangetastet, diese gefallen mir. Warm wird der neue
+Default, wenn ein Admin nichts einstellt." Of the forms, the same day: "Formen fand ich ja gerade im Warm-Theme besser gelungen und
+sollen ja ggf. der neue Standard werden. Denn zwischen Themes soll es nur Farb-Unterschiede geben, keine unterschiedlichen Formen." He
+then took Warm's form for the pill, its outline, the corner radii, the search field and the side bar's block titles as final, and of the
+footer's rounded strip: "Auch unter der Footer wird bitte das Design der Pille angepasst." Last, the chosen segment's outline in both
+schemes, Cold's dark one in its existing field outline grey: with it every form both themes had differently is Warm's.
+
+| Part | Decided |
+|---|---|
+| The themes | Cold (the palette before) and Warm; a theme is colours alone, both keep their colours |
+| The forms | One set in both themes, Warm's: radii 6, 8 and 12 px, the search field 10 px, the pill 6 px with a 1 px outline in the theme's tone, the chosen segment's 1 px outline in both schemes, the block titles small, upper case and spaced |
+| The pills | Every pill-shaped chip, tag, counter and the footer's strip take the pill's form through one token; what is round by meaning stays round |
+| The reader's choice | **Preferences**: Cold, Warm or the installation's |
+| The installation's theme | Helm values, Terraform or the admin area, by the rule of every setting (R-API-037, Q-TFP-11); `warm` unless set |
+
+**Applied in the spec:** R-UI-293, R-UI-294, R-UI-168, R-UI-029, R-UI-033, R-API-021, R-API-037.
+
+### Q-UI-2421 · The mode is the scheme, the colours are the theme
+
+Status: **Decided by the development agent on 2026-12-20** (package THEME-1) — selected from the options below; it stands until the owner
+objects. Built: `data-scheme` and `scheme` of [preferences-store.ts](../../web/src/app/core/preferences-store.ts), the documentation's
+[scheme.ts](../../web/src/docs/scheme.ts) and the Bastion's [app.ts](../../web/src/bastion/app.ts); `data-theme` of
+[theme-store.ts](../../web/src/app/core/theme-store.ts); migration 00322.
+
+Context: `data-theme` and the preference `theme` (R-API-021) held the mode, light or dark. The new axis, Cold or Warm, needed a name that
+code, API, configuration and UI never mix up with it. Before the first stable release a rename costs no client anything.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The mode is the scheme (`data-scheme`, the preference and column `scheme`); the colours are the theme (`data-theme`, `theme`, `ui.default_theme`, `/api/v1/system/theme`, `quader_default_theme`) (chosen)** | Each word means one thing everywhere; "scheme" is the platform's word for light and dark (`color-scheme`, `prefers-color-scheme`); "theme" is what the owner calls Cold and Warm | Renames a column and the mode's attribute, every selector of it and the documentation's toggle |
+| (b) The mode keeps `theme`; the colours are the palette (`data-palette`, `palette`) | No rename | The owner says "Theme"; the UI would say Theme for what code and API call palette, and `theme` for what the UI calls Mode |
+| (c) The mode keeps `theme`; the colours are `colorTheme` | No rename | Two members named theme for two things; `data-theme` still means the mode |
+
+**Choice:** (a). The UI keeps **Mode** for the scheme; the Bastion's menu, named Theme before, is **Mode** too.
 
 ## What this does not cover
 

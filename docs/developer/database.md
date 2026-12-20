@@ -966,6 +966,14 @@ R-SIG-006: the scheme `apk-rsa` (a v2 apk package's RSA signature, [formats/alpi
 R-SIG-006: the scheme `gem-x509` (a `.gem`'s signatures of its entries, [formats/rubygems.md](../spec/formats/rubygems.md) R-GEMS-027) in
 `signature_objects`' `CHECK`.
 
+## The mode and the theme of a user's preferences (00322)
+
+[00322_preferences_theme](../../internal/meta/postgres/migrations/00322_preferences_theme.sql) splits the look of R-API-021 into two
+choices ([api-and-ui.md](../spec/api-and-ui.md) R-UI-293, Q-UI-2421): the column `theme`, which held the mode, is renamed `scheme`
+(`light`, `dark`) with its check, and a new `theme` holds the colours (`cold`, `warm`, `NULL` for the installation's). A rename and a
+nullable column without a default rewrite no row; no data moves, as the stage allows. The installation's theme is no column: it is the
+`system_state` key `theme` ([sysstate/theme.go](../../internal/sysstate/theme.go)), as the time format's.
+
 ## The upstream CVEs of an advisory (00309)
 
 [00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006

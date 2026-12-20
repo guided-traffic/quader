@@ -1,0 +1,27 @@
+- text: Mode
+- group "Mode":
+  - button "Light"
+  - button "Dark"
+  - button "System" [pressed]
+- text: Theme
+- group "Theme":
+  - button "Cold"
+  - button "Warm"
+  - button "Default (Warm)" [pressed]
+- text: Language
+- combobox "Language":
+  - option "Follow the browser" [selected]
+  - option "English"
+  - option "Deutsch"
+- text: Time format
+- combobox "Time format":
+  - option "<time> — Installation default" [selected]
+  - option "<time> — With the weekday"
+  - option "<time> — Without the weekday"
+  - option "<time> — ISO 8601"
+  - option "<time> — British"
+  - option "<time> — American"
+  - option "<time> — Your language's own"
+- checkbox "Keyboard shortcuts with a single key, such as / for the search" [checked]
+- text: Keyboard shortcuts with a single key, such as / for the search
+- button "Save preferences"

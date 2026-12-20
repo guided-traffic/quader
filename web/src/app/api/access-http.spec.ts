@@ -136,10 +136,10 @@ describe('access services over HTTP', () => {
     s.flush({}, { headers: { ETag: '"101"' } });
     expect((await settings).etag).toBe('"101"');
 
-    const prefs = TestBed.inject(HttpPreferencesApi).patch({ theme: 'dark' }, '"1"');
+    const prefs = TestBed.inject(HttpPreferencesApi).patch({ scheme: 'dark' }, '"1"');
     const p = http.expectOne('/api/v1/users/me/preferences');
     expect(p.request.headers.get('If-Match')).toBe('"1"');
-    p.flush({ locale: null, theme: 'dark', timeFormat: null, keyboardShortcuts: false, revision: 2 });
+    p.flush({ locale: null, scheme: 'dark', theme: null, timeFormat: null, keyboardShortcuts: false, revision: 2 });
     expect((await prefs).etag).toBe('"2"');
   });
 

@@ -539,6 +539,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.system.caches_flushed:Caches of the installation flushed`;
     case 'system.time_format_changed':
       return $localize`:@@audit.action.system.time_format_changed:Default time format changed`;
+    case 'system.theme_changed':
+      return $localize`:@@audit.action.system.theme_changed:Default theme changed`;
     case 'system.deletions_paused':
       return $localize`:@@audit.action.system.deletions_paused:Deletions paused`;
     case 'system.deletions_resumed':

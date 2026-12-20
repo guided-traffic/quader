@@ -3,6 +3,8 @@
 // stands beside it from 1,200 px and is a disclosure under the title below; below 1,024 px the navigation is a drawer. Colours,
 // type and measures are the app's tokens, so both schemes follow the UI's.
 @use '../styles/tokens';
+// The theme Warm's colours while the root element carries data-theme="warm" (R-UI-293): the server writes the reader's theme.
+@use '../styles/theme-warm';
 // The spinner of every load (R-UI-217): the header's search draws the mark's stones with the application's rules.
 @use '../styles/spinner';
 // The frame of the legal links, the application's (R-UI-226).
@@ -16,12 +18,12 @@
   src: url('../../node_modules/material-icons/iconfont/material-icons-outlined.woff2') format('woff2');
 }
 
-// The account's theme stands until the reader chooses one in the site's own toggle, which sets data-theme (main.ts).
-:root[data-account-theme='light']:not([data-theme]) {
+// The account's scheme stands until the reader chooses one in the site's own toggle, which sets data-scheme (main.ts).
+:root[data-account-scheme='light']:not([data-scheme]) {
   color-scheme: light;
 }
 
-:root[data-account-theme='dark']:not([data-theme]) {
+:root[data-account-scheme='dark']:not([data-scheme]) {
   color-scheme: dark;
 }
 
@@ -87,7 +89,7 @@ a {
   }
 }
 
-// The header: the mark and the site's name, the version, the theme toggle and the way back to the application.
+// The header: the mark and the site's name, the version, the scheme toggle and the way back to the application.
 .docs-header {
   position: sticky;
   inset-block-start: 0;
@@ -288,14 +290,14 @@ a {
 .docs-version {
   padding: 2px var(--quader-space-2);
   border: 1px solid var(--quader-nav-border);
-  border-radius: var(--quader-radius-full);
+  border-radius: var(--quader-pill-radius);
   color: var(--quader-nav-fg-muted);
   font-size: var(--quader-text-muted-size);
   font-variant-numeric: tabular-nums;
 }
 
 .nav-toggle,
-.theme-toggle {
+.scheme-toggle {
   display: inline-grid;
   place-items: center;
   inline-size: 32px;
@@ -1176,13 +1178,13 @@ a {
   }
 }
 
-:root[data-theme='dark'],
-:root[data-account-theme='dark']:not([data-theme]) {
+:root[data-scheme='dark'],
+:root[data-account-scheme='dark']:not([data-scheme]) {
   @include dark-shots;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]):not([data-account-theme='light']) {
+  :root:not([data-scheme]):not([data-account-scheme='light']) {
     @include dark-shots;
   }
 }

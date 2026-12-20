@@ -1,0 +1,135 @@
+// The theme Warm (R-UI-293, docs/developer/design-language.md#themes): its colours over Cold's, which _tokens.scss holds, while the
+// root element carries `data-theme="warm"` (ThemeStore sets it from the reader's choice or the installation's theme, and the
+// server writes it into every document before the first paint). A theme sets colours and nothing else: the forms are the tokens of
+// _tokens.scss, the same in every theme (palette.spec.ts refuses any other value here). Only the colours Warm changes are set again.
+//
+// The light values come from the owner's reference screenshot, a settings dialog: the most frequent pixel of a region; a hairline or
+// a glyph keeps only its lightness through the picture's colour subsampling, so it was given its hue at the lightness measured, and
+// deepened in that hue where a pair missed WCAG AA (R-UI-044). The reference has no dark scheme: the dark values are drawn in the same
+// hues on warm dark greys. palette.spec.ts computes every pair of both themes.
+:root[data-theme='warm'] {
+  // The page white and its text in the reference's neutral greys (heading #161616, text #4a4a4a, muted #6a6a6a, hairline #d6d6d6, the
+  // filled field #f3f3f3, the subtle fill #f8f8f8); the frame is the warm off-white of the page behind the dialog (#f2eeed under the
+  // dialog's backdrop, which takes 1.2 % off the neutral #f6f6f6 of the dialog's own side panel: #f5f1f0 without it).
+  --quader-surface: light-dark(#ffffff, #1b1917);
+  --quader-on-surface: light-dark(#4a4a4a, #ece7e3);
+  --quader-surface-variant: light-dark(#f3f3f3, #3a3431);
+  --quader-surface-container: light-dark(#ffffff, #2b2725);
+  --quader-dialog-bg: light-dark(#ffffff, #2b2725);
+  --quader-border: light-dark(#d6d6d6, #4a433f);
+  --quader-border-strong: light-dark(#8a8a8a, #7a726c);
+  --quader-text-muted: light-dark(#6a6a6a, #c4bcb6);
+  --quader-heading: light-dark(#161616, #fbf8f6);
+  --quader-surface-raised: light-dark(#ffffff, #1b1917);
+  --quader-card-bg: light-dark(#fafafa, #2b2725);
+  --quader-table-head-bg: light-dark(#f8f8f8, #23201e);
+  --quader-feedback-strong-bg: #33302d;
+  --quader-feedback-strong-link: #f6a77f;
+
+  // The one accent: the reference's orange-red #c2410c of its primary buttons, its search field's ring and its DEFAULT chip, at 10 % its
+  // pale peach selection (#f9ece7 over white, the selected row #f0dfd9 over the frame), at 5 % the selected card (#fcf4f2); the text of
+  // a selected row and chip one step deeper (#a8380d) and a link two (#9a3412). Dark: the same hue lighter on the warm dark greys.
+  --quader-accent: light-dark(#c2410c, #f0875a);
+  --quader-link: light-dark(#9a3412, #f6a77f);
+  --quader-accent-container: light-dark(#f9ece7, #44291c);
+  --quader-on-accent-container: light-dark(#161616, #f3ede9);
+  --quader-row-hover: light-dark(#fcf4f2, #302119);
+  --quader-tab-indicator: light-dark(#c2410c, #f0875a);
+  --quader-code-focus: light-dark(#c2410c, #f6a77f);
+
+  // An error is a crimson of its own: Cold's error red (#c02f12, #dd2b0e) is the accent's hue, and a danger button stood beside a
+  // confirm button in the same colour.
+  --quader-error: light-dark(#be123c, #fda4af);
+  --quader-error-container: light-dark(#ffe4e8, #6b1024);
+  --quader-on-error-container: light-dark(#881337, #ffe4e8);
+  --quader-status-bad: light-dark(#be123c, #fb7185);
+  --quader-danger-fill: light-dark(#be123c, #fb7185);
+  --quader-on-danger: light-dark(#ffffff, #1b1917);
+  // A warning a yellower amber: Cold's (#995715, #d99530) is 13 to 16 apart from this accent and its links (CIEDE2000), and a
+  // warning's word read as one more link beside them; this one is 25 apart, and still no green.
+  --quader-status-warn: light-dark(#7d6200, #d4b636);
+
+  // The frame: the selected entry the accent at 10 % with its text in the deeper step; a block's title in the heading colour (the
+  // reference's GENERAL).
+  --quader-nav-bg: light-dark(#f5f1f0, #23201e);
+  --quader-nav-fg: light-dark(#4a4a4a, #ece7e3);
+  // The frame's muted grey a step deeper than the page's (#6a6a6a is 4.2:1 under the pointer's veil on the frame).
+  --quader-nav-fg-muted: light-dark(#616161, #c4bcb6);
+  --quader-nav-active: light-dark(rgb(194 65 12 / 10%), rgb(232 105 47 / 22%));
+  --quader-nav-active-fg: light-dark(#a8380d, #f8b896);
+  --quader-nav-accent: light-dark(#a8380d, #f8b896);
+  --quader-nav-border: light-dark(#d6d6d6, #4a433f);
+  --quader-section-label-color: var(--quader-heading);
+
+  // The search field white on the frame; its outline the field outline's grey, as Cold's keeps 3:1 against the frame.
+  --quader-search-bg: light-dark(#ffffff, rgb(255 255 255 / 6%));
+  --quader-search-fg: light-dark(#4a4a4a, #ece7e3);
+  --quader-search-muted: light-dark(#676767, #c4bcb6);
+  --quader-search-border: light-dark(#858585, #7a726c);
+  --quader-menu-bg: light-dark(#ffffff, #2b2725);
+  --quader-menu-border: light-dark(#d6d6d6, #4a433f);
+
+  // Controls: the confirm button in the accent, deeper under the pointer; a default button white with the hairline; the chosen segment
+  // the reference's selected chip, a peach fill inside a peach outline with its text in the deeper step. A field's outline stays at 3:1
+  // (WCAG 1.4.11): the reference's #d6d6d6 around a #f3f3f3 field is 1.4:1.
+  --quader-control-fg: light-dark(#4a4a4a, #ece7e3);
+  --quader-control-border: light-dark(#8a8a8a, #7a726c);
+  --quader-control-border-hover: light-dark(#6a6a6a, #a39a94);
+  --quader-control-placeholder: light-dark(#676767, #a39a94);
+  --quader-control-disabled-bg: light-dark(#f8f8f8, #23201e);
+  --quader-control-disabled-fg: light-dark(#8f8f8f, #8f8780);
+  --quader-accent-fill: light-dark(#c2410c, #e8692f);
+  --quader-accent-fill-hover: light-dark(#9a3412, #f08354);
+  --quader-on-accent: light-dark(#ffffff, #1b1917);
+  --quader-btn-default-bg: light-dark(#ffffff, rgb(150 135 125 / 32%));
+  --quader-btn-default-bg-hover: light-dark(#f6f6f6, rgb(150 135 125 / 52%));
+  --quader-btn-default-border: light-dark(#d6d6d6, transparent);
+  --quader-btn-default-border-hover: light-dark(#a3a3a3, transparent);
+  --quader-btn-selected-bg: light-dark(#f9ece7, rgb(232 105 47 / 22%));
+  --quader-btn-selected-bg-hover: light-dark(#f6e2db, rgb(232 105 47 / 30%));
+  --quader-btn-selected-fg: light-dark(#a8380d, #f8b896);
+  --quader-btn-selected-border: light-dark(#e3ab93, #a6532e);
+  --quader-btn-selected-border-hover: light-dark(#d99a7f, #c4653a);
+
+  // The reference's quiet pills: a pale fill, an outline in the status's tone and the word in a deep step of it (Signed in green, Not
+  // signed in amber, Default the accent with dark text). Dark: a deep fill of the hue, its outline and a light word.
+  --quader-badge-neutral-bg: light-dark(#f2f2f2, #2f2a27);
+  --quader-badge-neutral-fg: light-dark(#4a4a4a, #e3ddd8);
+  --quader-badge-neutral-icon: light-dark(#6a6a6a, #c4bcb6);
+  --quader-badge-neutral-border: light-dark(#d6d6d6, #4a433f);
+  --quader-badge-ok-bg: light-dark(#e8ece6, #1c2a21);
+  --quader-badge-ok-fg: light-dark(#3d6a54, #9fd8b2);
+  --quader-badge-ok-icon: light-dark(#3d6a54, #6fc290);
+  --quader-badge-ok-border: light-dark(#bccfc1, #33503d);
+  --quader-badge-warn-bg: light-dark(#f2ece4, #2e2416);
+  --quader-badge-warn-fg: light-dark(#85602a, #f0c27a);
+  --quader-badge-warn-icon: light-dark(#96774a, #e3a446);
+  --quader-badge-warn-border: light-dark(#dccbb0, #5a4426);
+  --quader-badge-bad-bg: light-dark(#fde8eb, #3a1820);
+  --quader-badge-bad-fg: light-dark(#9f1239, #fda4af);
+  --quader-badge-bad-icon: light-dark(#be123c, #fb7185);
+  --quader-badge-bad-border: light-dark(#f2b8c2, #6b2a36);
+  --quader-badge-info-bg: light-dark(#f6e2db, #3c261b);
+  --quader-badge-info-fg: light-dark(#2a1a12, #fbd5c2);
+  --quader-badge-info-icon: light-dark(#c2410c, #f0875a);
+  --quader-badge-info-border: light-dark(#dc9c80, #8a4527);
+
+  // A snippet's window and the machine of Set up client's picture: Cold's are blue-grey, here the reference's neutral greys (its code
+  // chip #f2f2f2, its subtle fill #fafafa) and in the dark scheme warm ones, a step below the page as Cold's window is. The syntax
+  // colours stay Cold's: a picture has no theme.
+  --quader-code-bg: light-dark(#fafafa, #141210);
+  --quader-code-bar: light-dark(#f2f2f2, #23201e);
+  --quader-code-line: light-dark(#d6d6d6, #3a3431);
+  --quader-code-edge: light-dark(#d6d6d6, #4a433f);
+  --quader-code-fg: light-dark(#262626, #ebe6e2);
+  --quader-code-dim: light-dark(#626262, #b5ada7);
+  --quader-code-gutter: light-dark(#6a6a6a, #9a918b);
+  --quader-code-punct: light-dark(#555555, #c4bcb6);
+  --quader-art-machine: light-dark(#fafafa, #141210);
+  --quader-art-machine-edge: light-dark(#c2c2c2, #4f4844);
+  --quader-art-bar: light-dark(#f2f2f2, #23201e);
+  --quader-art-tab: light-dark(#c2c2c2, #403a36);
+  --quader-art-line: light-dark(#8a8a8a, #928b86);
+  --quader-art-paper: light-dark(#ffffff, #2b2725);
+  --quader-format-accent: light-dark(#9a918b, #b5ada7);
+}

@@ -1,8 +1,12 @@
 // Quader design tokens. Components read these custom properties and never a literal colour or
-// length, so both themes and the density stay one-place changes. The page palette of the design
-// language (Q-UI-88, Q-UI-128, docs/developer/design-language.md) is set here; no component library
-// supplies tokens (Q-UI-126).
-
+// length, so a theme, a scheme and the density stay one-place changes. No component library supplies tokens (Q-UI-126).
+//
+// Two axes (R-UI-293, Q-UI-2421, docs/developer/design-language.md): the scheme, light or dark, chooses one value of every
+// light-dark() pair (`data-scheme` on the root element, else the browser's setting); the theme, Cold or Warm, chooses the colours.
+// This file holds every token: the forms, which are the same in every theme (the owner, 2026-12-20: "zwischen Themes soll es nur
+// Farb-Unterschiede geben, keine unterschiedlichen Formen"), and Cold's colours, which are also every colour a theme does not set
+// again. _theme-warm.scss sets Warm's colours over them while the root element carries `data-theme="warm"`; a theme sets colours
+// and nothing else (palette.spec.ts).
 :root {
   color-scheme: light dark;
 
@@ -38,17 +42,24 @@
   --quader-heading-weight: 600;
   --quader-heading-tracking: -0.01em;
 
-  // Radii and elevation: the reference's (8 px for controls and menus, 12 px for cards, 16 px for panels and dialogs).
-  // A surface is told apart by its fill; the shadow is faint in the light scheme and gone in the dark one.
+  // Radii and elevation, the forms Warm brought to both themes (the owner, 2026-12-20): 6 px for controls and menus, 8 px for
+  // cards, 12 px for panels and dialogs (8, 12 and 16 px before). --quader-radius-full is for what is round by meaning (an avatar, a
+  // round icon button, a switch, a dot), never for a pill: a pill takes --quader-pill-radius. A surface is told apart by its fill;
+  // the shadow is faint in the light scheme and gone in the dark one.
   --quader-radius-s: 4px;
-  --quader-radius-m: 8px;
-  --quader-radius-l: 12px;
-  --quader-radius-xl: 16px;
+  --quader-radius-m: 6px;
+  --quader-radius-l: 8px;
+  --quader-radius-xl: 12px;
   --quader-radius-full: 9999px;
+  // A pill (a badge, a chip, a tag, a counter, the footer's strip; R-UI-293): 6 px corners and a 1 px outline drawn inside it with
+  // an inset shadow, so no pill changes size. The outline's colour is the theme's: the badge's tone of its status, else
+  // --quader-pill-border.
+  --quader-pill-radius: 6px;
+  --quader-pill-outline: 1px;
   --quader-elevation-1: 0 1px 2px light-dark(rgb(5 5 6 / 6%), transparent);
   --quader-elevation-2: 0 4px 12px light-dark(rgb(5 5 6 / 12%), rgb(0 0 0 / 55%));
 
-  // Content area (Q-UI-128): a theme change moves every accent-coloured control with --quader-accent; a positive status is
+  // Content area (Q-UI-128): a theme moves every accent-coloured control with --quader-accent; a positive status is
   // --quader-status-ok.
   // The page palette (Q-UI-128): the reference's semantic colours, light from its token set and dark as measured on the
   // owner's GitLab 19.0.1, where the two agree token for token. The accent as text and focus ring is one step deeper than
@@ -103,6 +114,12 @@
   --quader-nav-active-fg: light-dark(#0a335c, #cae0f7);
   --quader-nav-accent: light-dark(#0a335c, #cae0f7);
   --quader-nav-border: light-dark(#dcdcde, #4c4b51);
+  // The title of a block of the side bar (R-UI-168): the current entry's colour in Cold (a theme's colour), in the form Warm
+  // brought to both themes, small, upper-case and spaced (the text's size as written before).
+  --quader-section-label-color: var(--quader-nav-accent);
+  --quader-section-label-size: 0.6875rem;
+  --quader-section-label-case: uppercase;
+  --quader-section-label-tracking: 0.06em;
   --quader-nav-width: 15rem;
   --quader-topbar-height: 3rem;
   --quader-breadcrumb-height: 2.5rem;
@@ -123,14 +140,14 @@
   // A client address alone on its line fills the line up to this measure: 70 characters of the monospace face at
   // 0.875rem with the field's padding and the copy button (Q-UI-301). In a list the column sets the width (Q-UI-300).
   --quader-address-measure: 40rem;
-  // The top bar's search field: white with a dark hairline (light), a light veil with a light hairline (dark), 12 px
-  // round. The reference's hairlines (alpha 24 % / 16 %) give 1.7:1 against the frame; the outline here is the field
+  // The top bar's search field: white with a dark hairline (light), a light veil with a light hairline (dark), 10 px round (12 px
+  // before the themes). The reference's hairlines (alpha 24 % / 16 %) give 1.7:1 against the frame; the outline here is the field
   // outline's grey, deepened in the light scheme to keep 3:1 (WCAG 1.4.11).
   --quader-search-bg: light-dark(#ffffff, rgb(255 255 255 / 8%));
   --quader-search-fg: light-dark(#3a383f, #ececef);
   --quader-search-muted: light-dark(#626168, #bfbfc3);
   --quader-search-border: light-dark(#858489, #737278);
-  --quader-search-radius: var(--quader-radius-l);
+  --quader-search-radius: 10px;
   // Menus (CDK menu): the reference's dropdown, white / #28272d with a grey hairline, 8 px round; an item under the
   // pointer takes the neutral veil of a tertiary button.
   --quader-menu-bg: light-dark(#ffffff, #28272d);
@@ -186,12 +203,14 @@
   --quader-btn-default-border: light-dark(#bfbfc3, transparent);
   --quader-btn-default-border-hover: light-dark(#89888d, transparent);
   // The selected state of a default button, the chosen segment of a segmented control (GitLab's button-selected tokens, Q-UI-1663):
-  // light, a grey fill inside a stronger grey border; dark, a light grey fill with dark text, so the choice reads in both schemes.
+  // light, a grey fill inside a stronger grey border; dark, a light grey fill with dark text, so the choice reads in both schemes. The
+  // 1 px outline is a form both themes share in both schemes (the owner, 2026-12-20; R-UI-293): in the dark scheme Cold's field outline
+  // #737278 around the fill, and under the pointer its next lighter grey #89888d around the lighter fill, 1.9:1 to the fill in both.
   --quader-btn-selected-bg: light-dark(#ececef, #a4a3a8);
   --quader-btn-selected-bg-hover: light-dark(#ececef, #bfbfc3);
   --quader-btn-selected-fg: light-dark(#3a383f, #28272d);
-  --quader-btn-selected-border: light-dark(#a4a3a8, transparent);
-  --quader-btn-selected-border-hover: light-dark(#89888d, transparent);
+  --quader-btn-selected-border: light-dark(#a4a3a8, #737278);
+  --quader-btn-selected-border-hover: light-dark(#89888d, #89888d);
   --quader-btn-tertiary-bg-hover: light-dark(rgb(164 163 168 / 16%), rgb(137 136 141 / 40%));
   --quader-danger-fill: light-dark(#dd2b0e, #f6806d);
   --quader-on-danger: light-dark(#ffffff, #18171d);
@@ -204,11 +223,19 @@
   --quader-status-bad: light-dark(#c02f12, #f6806d);
   // Badges (_controls.scss, Q-UI-128): the reference's status pills, a pale fill with deep text in the light scheme and
   // a full fill with near-black text in the dark one. A status (an icon and a word with .ok, .warn or .bad) is drawn as
-  // one. The positive badge is green like --quader-status-ok and means the same.
+  // one. The positive badge is green like --quader-status-ok and means the same. It is a pill (--quader-pill-radius,
+  // --quader-pill-outline); Cold's outline is one step deeper than the fill in the badge's own scale, and the neutral one is every
+  // other pill's (--quader-pill-border).
   // The ground of a status badge's preview (R-API-087's panel): the picture's own label field is the dark scheme's panel colour and
   // would vanish on it, so in the dark scheme the preview stands on a light strip; in the light scheme nothing is drawn (the owner,
   // 2026-12-01).
   --quader-status-badge-ground: light-dark(transparent, #ffffff);
+  --quader-badge-neutral-border: light-dark(#bfbfc3, #89888d);
+  --quader-pill-border: var(--quader-badge-neutral-border);
+  --quader-badge-ok-border: light-dark(#91d4a8, #2da160);
+  --quader-badge-warn-border: light-dark(#e9be74, #c17d10);
+  --quader-badge-bad-border: light-dark(#fcb5aa, #ec5941);
+  --quader-badge-info-border: light-dark(#9dc7f1, #428fdc);
   --quader-badge-neutral-bg: light-dark(#dcdcde, #a4a3a8);
   --quader-badge-neutral-fg: light-dark(#4c4b51, #18171d);
   --quader-badge-neutral-icon: light-dark(#737278, #18171d);
@@ -321,13 +348,13 @@
   --quader-format-accent-generic: light-dark(#c98a12, #e8b04a);
 }
 
-// An explicit user choice (R-API-021) overrides prefers-color-scheme by setting data-theme on
-// the root element; without the attribute the browser setting decides.
-:root[data-theme='light'] {
+// An explicit choice of the scheme (the stored mode of R-API-021, or the top bar's toggle) overrides prefers-color-scheme by
+// setting data-scheme on the root element; without the attribute the browser setting decides.
+:root[data-scheme='light'] {
   color-scheme: light;
 }
 
-:root[data-theme='dark'] {
+:root[data-scheme='dark'] {
   color-scheme: dark;
 }
 

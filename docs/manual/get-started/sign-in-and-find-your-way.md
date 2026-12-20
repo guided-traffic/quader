@@ -1,6 +1,6 @@
 # Sign in and find your way
 
-Sign in through your organization's identity provider, find your way around the screen and set your mode, language and time format.
+Sign in through your organization's identity provider, find your way around the screen and set your mode, theme, language and time format.
 
 ## Sign in
 
@@ -79,9 +79,12 @@ User menu › **Settings** opens your user settings, a page per entry of their s
 
 **Settings › Preferences**, then **Save preferences**. They follow your account to every browser.
 
+![Settings, Preferences: the mode, the theme with the installation's default named, the language and the time format](../shots/preferences.light.png)
+
 | Preference | Choices |
 |---|---|
 | **Mode** | **Light**, **Dark** or **System** (the default: your operating system's scheme). The top bar's toggle switches the view for now and saves nothing; a reload shows your saved mode |
+| **Theme** | The colours: **Cold**, **Warm** or **Default** (the preset; it names your installation's theme, Warm unless your administrator chose another). Every theme has both modes, and only the colours differ |
 | **Language** | English or Deutsch; also in the user menu. It stands in the address (`/ui/en/`, `/ui/de/`); without one, Quader uses your saved choice, else your browser's |
 | **Time format** | **With the weekday** (`26.11.2026 21:39:22 (Thu.)`, the default unless your administrator chose another), **Without the weekday**, **ISO 8601**, **British**, **American**, **Your language's own**, **Installation default**. Times stand in your browser's time zone |
 | **Keyboard shortcuts with a single key** | On by default; `/` opens the search |

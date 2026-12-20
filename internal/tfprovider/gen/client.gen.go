@@ -1173,6 +1173,24 @@ func (e TerraformProviderDocKind) Valid() bool {
 	}
 }
 
+// Defines values for Theme.
+const (
+	Cold Theme = "cold"
+	Warm Theme = "warm"
+)
+
+// Valid indicates whether the value is a known member of the Theme enum.
+func (e Theme) Valid() bool {
+	switch e {
+	case Cold:
+		return true
+	case Warm:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpstreamApkKeyAlgorithm.
 const (
 	ECDSAP256 UpstreamApkKeyAlgorithm = "ECDSA P-256"
@@ -3526,6 +3544,28 @@ type TerraformModuleViewKind string
 // TerraformProviderDocKind A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
 type TerraformProviderDocKind string
 
+// Theme A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
+// default.
+type Theme string
+
+// ThemeSetting defines model for ThemeSetting.
+type ThemeSetting struct {
+	// Declared Set while the configuration declares the theme (`ui.default_theme`, the Helm value `config.ui.default_theme`): the theme is
+	// then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
+	Declared bool `json:"declared"`
+
+	// Theme A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
+	// default.
+	Theme Theme `json:"theme"`
+}
+
+// ThemeSettingInput defines model for ThemeSettingInput.
+type ThemeSettingInput struct {
+	// Theme A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
+	// default.
+	Theme Theme `json:"theme"`
+}
+
 // UpstreamApkKey One public key of `apk.upstreamKeys` (formats/alpine.md R-APK-016): its algorithm and size, which a person compares with what
 // the upstream publishes, and its key id, the detail a v3 index's signature names (R-UI-283).
 type UpstreamApkKey struct {
@@ -4005,6 +4045,9 @@ type UpdateRepositoryApplicationMergePatchPlusJSONRequestBody UpdateRepositoryAp
 
 // SetProjectVisibilityJSONRequestBody defines body for SetProjectVisibility for application/json ContentType.
 type SetProjectVisibilityJSONRequestBody = ProjectVisibilityRequest
+
+// PutSystemThemeJSONRequestBody defines body for PutSystemTheme for application/json ContentType.
+type PutSystemThemeJSONRequestBody = ThemeSettingInput
 
 // AsCiProvisioningProjects0 returns the union data inside the CiProvisioning_Projects as a CiProvisioningProjects0
 func (t CiProvisioning_Projects) AsCiProvisioningProjects0() (CiProvisioningProjects0, error) {
@@ -4922,6 +4965,40 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/system/jobs/{id} (the `GetJob` operationId).
 	GetJob(ctx context.Context, id JobId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSystemTheme The installation's theme
+	//
+	// The colours of every page whose reader chose no theme and of every page without a signed-in reader (R-UI-294): the
+	// configuration's `ui.default_theme` when it declares one (`declared`), else the administrator's, else the factory default
+	// `warm`. Served to anonymous callers, because the sign-in page follows it; it holds no secret. Read from PostgreSQL
+	// (R-API-052).
+	//
+	// Corresponds with GET /api/v1/system/theme (the `GetSystemTheme` operationId).
+	GetSystemTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutSystemThemeWithBody Set the installation's theme
+	//
+	// Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+	// While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+	// `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+	// `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/system/theme (the `PutSystemTheme` operationId).
+	PutSystemThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutSystemTheme Set the installation's theme
+	//
+	// Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+	// While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+	// `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+	// `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/system/theme (the `PutSystemTheme` operationId).
+	PutSystemTheme(ctx context.Context, body PutSystemThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVersion Build facts of this replica
 	//
@@ -5958,6 +6035,70 @@ func (c *Client) SetProjectVisibility(ctx context.Context, projectKey ProjectKey
 // Corresponds with GET /api/v1/system/jobs/{id} (the `GetJob` operationId).
 func (c *Client) GetJob(ctx context.Context, id JobId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetJobRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSystemTheme The installation's theme
+//
+// The colours of every page whose reader chose no theme and of every page without a signed-in reader (R-UI-294): the
+// configuration's `ui.default_theme` when it declares one (`declared`), else the administrator's, else the factory default
+// `warm`. Served to anonymous callers, because the sign-in page follows it; it holds no secret. Read from PostgreSQL
+// (R-API-052).
+//
+// Corresponds with GET /api/v1/system/theme (the `GetSystemTheme` operationId).
+func (c *Client) GetSystemTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSystemThemeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutSystemThemeWithBody Set the installation's theme
+//
+// Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+// While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+// `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+// `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/system/theme (the `PutSystemTheme` operationId).
+func (c *Client) PutSystemThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutSystemThemeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutSystemTheme Set the installation's theme
+//
+// Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+// While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+// `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+// `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/system/theme (the `PutSystemTheme` operationId).
+func (c *Client) PutSystemTheme(ctx context.Context, body PutSystemThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutSystemThemeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7811,6 +7952,73 @@ func NewGetJobRequest(server string, id JobId) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetSystemThemeRequest constructs an http.Request for the GetSystemTheme method
+func NewGetSystemThemeRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/system/theme")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutSystemThemeRequest calls the generic PutSystemTheme builder with application/json body
+func NewPutSystemThemeRequest(server string, body PutSystemThemeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutSystemThemeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutSystemThemeRequestWithBody constructs an http.Request for the PutSystemTheme method, with any body, and a specified content type
+func NewPutSystemThemeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/system/theme")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetVersionRequest constructs an http.Request for the GetVersion method
 func NewGetVersionRequest(server string) (*http.Request, error) {
 	var err error
@@ -8508,6 +8716,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/system/jobs/{id} (the `GetJob` operationId).
 	GetJobWithResponse(ctx context.Context, id JobId, reqEditors ...RequestEditorFn) (*GetJobResponse, error)
+
+	// GetSystemThemeWithResponse The installation's theme
+	//
+	// The colours of every page whose reader chose no theme and of every page without a signed-in reader (R-UI-294): the
+	// configuration's `ui.default_theme` when it declares one (`declared`), else the administrator's, else the factory default
+	// `warm`. Served to anonymous callers, because the sign-in page follows it; it holds no secret. Read from PostgreSQL
+	// (R-API-052).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/system/theme (the `GetSystemTheme` operationId).
+	GetSystemThemeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSystemThemeResponse, error)
+
+	// PutSystemThemeWithBodyWithResponse Set the installation's theme
+	//
+	// Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+	// While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+	// `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+	// `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/system/theme (the `PutSystemTheme` operationId).
+	PutSystemThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSystemThemeResponse, error)
+
+	// PutSystemThemeWithResponse Set the installation's theme
+	//
+	// Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+	// While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+	// `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+	// `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/system/theme (the `PutSystemTheme` operationId).
+	PutSystemThemeWithResponse(ctx context.Context, body PutSystemThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSystemThemeResponse, error)
 
 	// GetVersionWithResponse Build facts of this replica
 	//
@@ -12639,6 +12883,225 @@ func (r GetJobResponse) ContentType() string {
 	return ""
 }
 
+// GetSystemThemeResponse429Headers the declared response headers of an HTTP 429 response for GetSystemTheme
+type GetSystemThemeResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// GetSystemThemeResponse503Headers the declared response headers of an HTTP 503 response for GetSystemTheme
+type GetSystemThemeResponse503Headers struct {
+	RetryAfter *int
+}
+
+type GetSystemThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThemeSetting
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetSystemThemeResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetSystemThemeResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSystemThemeResponse) GetJSON200() *ThemeSetting {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetSystemThemeResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetSystemThemeResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetSystemThemeResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSystemThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSystemThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSystemThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSystemThemeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutSystemThemeResponse401Headers the declared response headers of an HTTP 401 response for PutSystemTheme
+type PutSystemThemeResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// PutSystemThemeResponse409Headers the declared response headers of an HTTP 409 response for PutSystemTheme
+type PutSystemThemeResponse409Headers struct {
+	RetryAfter *int
+}
+
+// PutSystemThemeResponse429Headers the declared response headers of an HTTP 429 response for PutSystemTheme
+type PutSystemThemeResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// PutSystemThemeResponse503Headers the declared response headers of an HTTP 503 response for PutSystemTheme
+type PutSystemThemeResponse503Headers struct {
+	RetryAfter *int
+}
+
+type PutSystemThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThemeSetting
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PutSystemThemeResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *PutSystemThemeResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *PutSystemThemeResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *PutSystemThemeResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutSystemThemeResponse) GetJSON200() *ThemeSetting {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutSystemThemeResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutSystemThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutSystemThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutSystemThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutSystemThemeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetVersionResponse401Headers the declared response headers of an HTTP 401 response for GetVersion
 type GetVersionResponse401Headers struct {
 	WWWAuthenticate *string
@@ -13606,6 +14069,60 @@ func (c *ClientWithResponses) GetJobWithResponse(ctx context.Context, id JobId, 
 		return nil, err
 	}
 	return ParseGetJobResponse(rsp)
+}
+
+// GetSystemThemeWithResponse The installation's theme
+//
+// The colours of every page whose reader chose no theme and of every page without a signed-in reader (R-UI-294): the
+// configuration's `ui.default_theme` when it declares one (`declared`), else the administrator's, else the factory default
+// `warm`. Served to anonymous callers, because the sign-in page follows it; it holds no secret. Read from PostgreSQL
+// (R-API-052).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/system/theme (the `GetSystemTheme` operationId).
+func (c *ClientWithResponses) GetSystemThemeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSystemThemeResponse, error) {
+	rsp, err := c.GetSystemTheme(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSystemThemeResponse(rsp)
+}
+
+// PutSystemThemeWithBodyWithResponse Set the installation's theme
+//
+// Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+// While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+// `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+// `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/system/theme (the `PutSystemTheme` operationId).
+func (c *ClientWithResponses) PutSystemThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSystemThemeResponse, error) {
+	rsp, err := c.PutSystemThemeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutSystemThemeResponse(rsp)
+}
+
+// PutSystemThemeWithResponse Set the installation's theme
+//
+// Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
+// While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
+// `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+// `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/system/theme (the `PutSystemTheme` operationId).
+func (c *ClientWithResponses) PutSystemThemeWithResponse(ctx context.Context, body PutSystemThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSystemThemeResponse, error) {
+	rsp, err := c.PutSystemTheme(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutSystemThemeResponse(rsp)
 }
 
 // GetVersionWithResponse Build facts of this replica
@@ -18228,6 +18745,243 @@ func ParseGetJobResponse(rsp *http.Response) (*GetJobResponse, error) {
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetJobResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetSystemThemeResponse parses an HTTP response from a GetSystemThemeWithResponse call
+func ParseGetSystemThemeResponse(rsp *http.Response) (*GetSystemThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSystemThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThemeSetting
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetSystemThemeResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetSystemThemeResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutSystemThemeResponse parses an HTTP response from a PutSystemThemeWithResponse call
+func ParsePutSystemThemeResponse(rsp *http.Response) (*PutSystemThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutSystemThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThemeSetting
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers PutSystemThemeResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers PutSystemThemeResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers PutSystemThemeResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers PutSystemThemeResponse503Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {

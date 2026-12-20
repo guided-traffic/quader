@@ -1,0 +1,10 @@
+- heading "Theme" [level=2]:
+  - button "Theme" [expanded]
+- paragraph: Warm
+- group "Default theme":
+  - text: Default theme
+  - group "Default theme":
+    - button "Cold"
+    - button "Warm" [pressed]
+- paragraph: Every user who chose no theme of their own sees this one, and so does the sign-in page. A user's choice in their preferences wins. A theme sets the colours only.
+- button "Save changes (theme)" [disabled]

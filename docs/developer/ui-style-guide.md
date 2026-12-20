@@ -408,8 +408,8 @@ Labels are a verb and its object in sentence case (**Add member**, **Save change
 for general use. In a dialog, the buttons are at the end, **Cancel** first and the action last.
 
 **A segmented control** picks one value of a few: `<div class="segmented" role="group">` of `btn btn-default` buttons with
-`aria-pressed`, joined into one group, the chosen one in the reference's selected state (a grey fill inside a stronger border in the light
-scheme, a light fill with dark text in the dark one, `--quader-btn-selected-*`); a state shown and not offered is no segment: none is
+`aria-pressed`, joined into one group, the chosen one in the reference's selected state (a fill inside a 1 px outline in both schemes of
+both themes, Cold's a grey fill in the light scheme and a light fill with dark text in the dark one, `--quader-btn-selected-*`); a state shown and not offered is no segment: none is
 chosen, and a neutral `badge` after the group names it (a Bastion's **Custom**). Never the accent's fill for a chosen segment, and no
 button beside the group that reads as one more of its values: an act that switches a state between two values is the group itself (a
 Bastion's **Mode**,

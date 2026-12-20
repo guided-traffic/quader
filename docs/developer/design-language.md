@@ -1,7 +1,7 @@
 # Design language
 
-The look of the UI: what it is made of, which values carry it in the light and the dark scheme, and where those
-values live. Decision [Q-UI-88](../spec/api-and-ui.md#q-ui-88--the-design-language-and-its-two-colour-schemes);
+The look of the UI: what it is made of, which values carry it in its two themes, Cold and Warm, each with a light and a dark scheme,
+and where those values live. Decision [Q-UI-88](../spec/api-and-ui.md#q-ui-88--the-design-language-and-its-two-colour-schemes);
 since [Q-UI-128](../spec/api-and-ui.md#q-ui-128--the-references-type-colours-and-measures) the colours, the type and the
 measures are the reference's, the owner's GitLab, where [Q-UI-96](../spec/api-and-ui.md#q-ui-96--cogpit-blue-as-the-primary-colour-green-only-for-positive-status)
 had cogpit's blue; the shell and list layout it dresses is [Q-UI-68](../spec/api-and-ui.md#q-ui-68--layout-of-the-application-shell-and-the-list-screens)
@@ -32,7 +32,7 @@ written into Quader's own tokens.
 ## What the language is made of
 
 - **A frame around the work, the work as a panel.** The top bar and the full-height side bar share one fill; the content
-  is a panel set into them with 16 px corners and an 8 px gap to the window's right and bottom edge, without a border
+  is a panel set into them with 12 px corners and an 8 px gap to the window's right and bottom edge, without a border
   (Q-UI-127, Q-UI-128). The frame is `#ececef` around white panels in the light scheme and `#28272d` around `#18171d`
   panels in the dark one.
 - **One accent, blue.** The reference's blue marks what is active or primary: the confirm button (`#1f75cb`, `#63a6e9`),
@@ -40,18 +40,19 @@ written into Quader's own tokens.
   of the blue), the selected tab's underline, and as a pale or deep fill a selected row. The accent is not a status.
 - **Green is a positive status, and nothing else.** "Active", "ok", "success", "allowed", the added lines of a diff:
   `--quader-status-ok` beside its icon. No other token is green (the unit tier checks it), so green always means "fine".
-- **Flat surfaces.** A card is a strong fill (`#ececef`, `#3a383f`) 12 px round with 4 px inside, its title on that fill
-  and its content on the page's fill 8 px round; tables and lists are separated by hairlines (`#dcdcde`, `#4c4b51`), not
-  by shadows. Controls and menus are 8 px round, dialogs and panels 16 px.
+- **Flat surfaces.** A card is a strong fill (`#ececef`, `#3a383f`) 8 px round with 4 px inside, its title on that fill
+  and its content on the page's fill; tables and lists are separated by hairlines (`#dcdcde`, `#4c4b51`), not
+  by shadows. Controls and menus are 6 px round, dialogs and panels 12 px ([Themes](#themes): the forms of both).
 - **Dense, quiet type.** Inter with the reference's lower-case l (`cv05`), 14 px on 21 px at weight 400 for text and
   controls, 12 px for small text (breadcrumbs, counts, dates); sidebar entries at weight 425, the current one at 500;
   headings at 600 with a hair less tracking, page titles 24 to 30 px and section titles 21 to 25 px by the window's width.
-  Muted grey (`#626168`, `#bfbfc3`) for secondary text. Upper-case is not used for labels.
+  Muted grey (`#626168`, `#bfbfc3`) for secondary text. Upper-case is not used for labels; the side bar's block titles are the
+  one exception, small and spaced (R-UI-168).
 - **Data colours beside the accent.** The screens' charts use green, a muted teal and a violet. Green marks a positive
   status only (Q-UI-96), so a chart in Quader does not take it for a series. Quader's usage charts take the teal; the
   vulnerability trend takes the severity scale of the bar ([Q-UI-860](../spec/api-and-ui.md#q-ui-860--one-severity-scale-for-the-bar-the-trend-and-the-badge-the-bars-fills-with-a-mark-tone-of-the-same-hue)); neither marks state.
 - **Status as a badge.** A status is an icon and a word ("Active" with a check in a circle) on a pill in the status's
-  colour, the reference's badge (Q-UI-128); a line of text that reports a state (a note, a hint) keeps the status colour
+  colour, 6 px round inside a 1 px outline of its tone, the reference's badge (Q-UI-128); a line of text that reports a state (a note, a hint) keeps the status colour
   as text.
 - **Links.** The link colour, underlined in running text so a link is not told apart by colour alone; in tables and
   key-value lists underlined only under the pointer and on focus (Q-UI-128). There a link is an inline-block box
@@ -60,7 +61,9 @@ written into Quader's own tokens.
 
 ## The two schemes
 
-| Role | Reference light | Reference dark | Quader light | Quader dark | Notes |
+The values of Cold, the theme the UI had before Warm ([Themes](#themes)); every colour Warm does not set again is Cold's.
+
+| Role | Reference light | Reference dark | Cold light | Cold dark | Notes |
 |---|---|---|---|---|---|
 | Page, panel | `#ffffff` | `#18171d` | `#ffffff` | `#18171d` | `--quader-surface` |
 | Frame (top bar, sidebar) | `#ececef` | `#28272d` | `#ececef` | `#28272d` | `--quader-nav-bg`; the reference's `--body-background-color` of the neutral theme |
@@ -80,7 +83,7 @@ written into Quader's own tokens.
 | Selection fills | `#e9f3fc` | `#1d283e` | `#e9f3fc` | `#1d283e` | `--quader-accent-container`: the reference's info fill |
 | Current navigation entry | `#1f75cb` at 16 %, text `#0a335c` | `#68a8e8` at 25 %, text `#cae0f7` | as measured | as measured | `--quader-nav-active`, `--quader-nav-active-fg` (also the area's title); label at weight 500; 8.9:1 and 7.0:1 |
 | Entry under the pointer | `#050506` at 6 % | `#ffffff` at 8 % | as measured | as measured | `--quader-nav-hover`, also the top bar's quiet buttons |
-| Search field in the top bar | white, hairline `#050506` at 24 % | `#ffffff` at 8 %, hairline `#ffffff` at 16 % | white, outline `#858489` | as measured, outline `#737278` | `--quader-search-*`, 12 px round; the reference's hairlines are 1.7:1 against the frame, Quader's outline 3.1:1 and 3.1:1 (WCAG 1.4.11) |
+| Search field in the top bar | white, hairline `#050506` at 24 % | `#ffffff` at 8 %, hairline `#ffffff` at 16 % | white, outline `#858489` | as measured, outline `#737278` | `--quader-search-*`, 10 px round; the reference's hairlines are 1.7:1 against the frame, Quader's outline 3.1:1 and 3.1:1 (WCAG 1.4.11) |
 | Positive, warning, error status | `#2f7549`, `#995715`, `#c02f12` | `#52b87a`, `#d99530`, `#f6806d` | as measured | as measured | `--quader-status-ok`, `-warn`, `-bad`: the reference's text colours for success, warning and danger |
 | Data: teal | `#347da0` | `#347da0` | `#347da0` | `#5cb3d6` | `--quader-chart-usage`, the series of the usage screens (Q-UI-88's teal); the violet of the reference is no token since the trend takes the severity scale (Q-UI-860) |
 
@@ -91,6 +94,92 @@ No component library supplies a palette: every colour a style reads is a token o
 [_tokens.scss](../../web/src/styles/_tokens.scss) (Q-UI-126). The error and the banner colours that Angular Material's
 generated palette used to provide are literal `light-dark()` pairs there, with the values the screens had; the toast and the
 tooltip share the reference's strong feedback grey, one value in both schemes (Q-UI-1063, Q-UI-1065).
+
+## Themes
+
+Two themes, **Cold** and **Warm**, each with both schemes ([R-UI-293](../spec/api-and-ui.md#r-ui-293--two-themes-cold-and-warm-are-colours-only-and-every-reader-picks-theirs)).
+A theme is colours alone; the forms are the same in both
+([Q-UI-2420](../spec/api-and-ui.md#q-ui-2420--two-themes-cold-and-warm-that-differ-in-colour-alone-and-warms-forms-for-both)). Cold is
+the palette above, in [_tokens.scss](../../web/src/styles/_tokens.scss). Warm sets its colours over Cold's in
+[_theme-warm.scss](../../web/src/styles/_theme-warm.scss) while the root element carries `data-theme="warm"`. Warm is the installation's
+theme unless an administrator sets another
+([R-UI-294](../spec/api-and-ui.md#r-ui-294--the-installations-theme-warm-unless-set)).
+
+```mermaid
+flowchart LR
+  R["the reader's choice<br/>(preferences: theme)"] --> T["data-theme on html"]
+  I["the installation's theme<br/>(values, admin area, Terraform; warm)"] -->|"no choice, no session"| T
+  T --> W["_theme-warm.scss over _tokens.scss<br/>(warm), or _tokens.scss alone (cold)"]
+  S["the mode<br/>(data-scheme, else the browser)"] --> L["light-dark() picks one value of each pair"]
+  W --> L
+```
+
+**The shared forms.** Each is one token of `_tokens.scss`, so a form is a one-line change. They are Warm's, in both themes:
+
+| Form | Token | Value | Cold before |
+|---|---|---|---|
+| Buttons, fields, segments, side bar entries, menus | `--quader-radius-m` | 6 px | 8 px |
+| Cards, the code window, dashboard tiles | `--quader-radius-l` | 8 px | 12 px |
+| The content panel, dialogs, the assistant's panel | `--quader-radius-xl` (`--quader-panel-radius`) | 12 px | 16 px |
+| The search field | `--quader-search-radius` | 10 px | 12 px |
+| A pill: badge, chip, tag, counter, the footer's strip | `--quader-pill-radius`, `--quader-pill-outline` | 6 px, a 1 px outline inside it (an inset shadow, so no size changes) | fully round, no outline |
+| The chosen segment | `--quader-btn-selected-border`, `-hover` | a 1 px outline in both schemes | light scheme only |
+| A side bar block's title | `--quader-section-label-size`, `-case`, `-tracking` | 11 px, upper case, 0.06 em, weight 600 | the text's size, as written |
+
+What is round by meaning stays `--quader-radius-full`: an avatar, a round icon button, a switch, a spinner, a dot. An outline's presence
+is a form, its colour the theme's: `palette.spec.ts` fails when a theme makes a pill's or the chosen segment's outline transparent.
+
+**Cold's outlines.** The pill's outline is one step deeper than its fill in the badge's own scale (neutral `#bfbfc3` / `#89888d`, ok
+`#91d4a8` / `#2da160`, warning `#e9be74` / `#c17d10`, error `#fcb5aa` / `#ec5941`, info `#9dc7f1` / `#428fdc`); `--quader-pill-border`
+is the neutral one, for every pill without a status. Against the fill it is 1.3:1 in both schemes, Warm's 1.3:1 to 2.0:1: an outline
+draws the edge, the word carries the status (decoration, no contrast rule). The chosen segment's dark outline is Cold's field outline
+`#737278` around the `#a4a3a8` fill, `#89888d` around the `#bfbfc3` fill under the pointer: 1.9:1 to the fill in both.
+
+**Warm's colours.** The reference is a screenshot of a desktop application's settings dialog, light scheme only; nothing of that
+product is in Quader but measured colours. The most frequent pixel of a region was taken; a hairline or a glyph keeps only its lightness
+through the picture's colour subsampling, so it got its region's hue at the lightness measured, deepened in that hue where a pair missed
+WCAG AA. The dark scheme is drawn for it: the same hues on warm dark greys.
+
+| Role | Warm light | Warm dark | Token |
+|---|---|---|---|
+| Page, dialog, menu | `#ffffff` | `#1b1917`, menus and dialogs `#2b2725` | `--quader-surface`, `-dialog-bg`, `-menu-bg` |
+| Frame (top bar, side bar) | `#f5f1f0` | `#23201e` | `--quader-nav-bg` |
+| Text, heading, muted | `#4a4a4a`, `#161616`, `#6a6a6a`; muted on the frame `#616161` | `#ece7e3`, `#fbf8f6`, `#c4bcb6` | `--quader-on-surface`, `-heading`, `-text-muted`, `-nav-fg-muted` |
+| Hairline | `#d6d6d6` | `#4a433f` | `--quader-border`, `-menu-border`, `-btn-default-border` |
+| Filled field, subtle fill, card | `#f3f3f3`, `#f8f8f8`, `#fafafa` | `#3a3431`, `#23201e`, `#2b2725` | `--quader-surface-variant`, `-table-head-bg`, `-card-bg` |
+| Accent | `#c2410c`, `#9a3412` under the pointer | `#e8692f` with dark text; as text `#f0875a` | `--quader-accent-fill`, `--quader-accent`, `-tab-indicator` |
+| Selection | `#f9ece7`, row under the pointer `#fcf4f2` | `#44291c`, `#302119` | `--quader-accent-container`, `-row-hover`, `-btn-selected-bg` |
+| Current entry | the accent at 10 %, text `#a8380d` | at 22 %, text `#f8b896` | `--quader-nav-active`, `-active-fg`, `-nav-accent` |
+| Chosen segment | `#f9ece7`, outline `#e3ab93`, text `#a8380d` | the accent at 22 %, outline `#a6532e`, text `#f8b896` | `--quader-btn-selected-*` |
+| Link | `#9a3412` | `#f6a77f` | `--quader-link` |
+| Pills (fill / outline / word) | ok `#e8ece6` / `#bccfc1` / `#3d6a54`; warning `#f2ece4` / `#dccbb0` / `#85602a`; info `#f6e2db` / `#dc9c80` / `#2a1a12` | deep fills of the hue with a light word | `--quader-badge-*` |
+| Error | crimson `#be123c` | `#fb7185`, as text `#fda4af` | `--quader-danger-fill`, `--quader-status-bad`, `--quader-error*` |
+| Warning | `#7d6200` | `#d4b636` | `--quader-status-warn` |
+| Snippet window | `#fafafa`, bar `#f2f2f2`; the syntax colours stay Cold's | `#141210`, bar `#23201e` | `--quader-code-*`, `--quader-art-*` |
+| Block title | the heading colour | the heading colour | `--quader-section-label-color` |
+
+Three values move off the reference on purpose. Cold's error red is the accent's hue in Warm, so a danger button looked like a confirm
+button: Warm's error is crimson, at least 25° from the accent. Cold's warning amber is 13 to 16 apart from Warm's accent and links
+(CIEDE2000): Warm's warning is a yellower amber, 25 apart (`palette.spec.ts` holds 20). The reference's field outline is 1.4:1, so a field
+keeps a 3:1 outline in grey.
+
+Warm's contrast, computed from the values above (the same as `palette.spec.ts` holds):
+
+| Pair | Light | Dark |
+|---|---|---|
+| Accent as text on the page, the filled field, a dialog | 5.2:1, 4.7:1, 5.2:1 | 6.9:1, 4.8:1, 5.9:1 |
+| Text on the confirm button, at rest and under the pointer | 5.2:1, 7.3:1 | 5.4:1, 6.7:1 |
+| Link on the page, on the selected row | 7.3:1, 6.3:1 | 9.0:1, 6.8:1 |
+| Text and muted text on the page; muted on the filled field | 8.9:1, 5.4:1; 4.9:1 | 14.3:1, 9.4:1; 6.5:1 |
+| The block title on the frame | 16.1:1 | 15.3:1 |
+| The chosen segment's text on its fill (over the page) | 5.6:1 | 7.5:1 |
+| Search outline against the frame; field outline against the page | 3.3:1; 3.5:1 | 3.4:1; 3.7:1 |
+| Error on the page (`--quader-error`), on the filled field; text on the danger button | 6.3:1, 5.7:1; 6.3:1 | 9.3:1, 6.5:1; 6.5:1 |
+| Warning's word on the page, on the filled field | 5.8:1, 5.2:1 | 8.8:1, 6.1:1 |
+| A pill's word: positive, warning, error, info, neutral | 5.2:1, 4.8:1, 6.8:1, 13.4:1, 7.9:1 | 9.2:1, 9.2:1, 8.3:1, 10.4:1, 10.5:1 |
+| The toast's action | 6.7:1 | 6.7:1 |
+
+The renders take Cold with `UI_RENDERS_THEME=cold` ([web-ui.md](web-ui.md#renders-of-every-screen)); every other run is Warm.
 
 ## Vulnerability grades
 
@@ -183,7 +272,7 @@ design language of a sign-in page he showed, flat controls with the labels above
 with the classes of [_controls.scss](../../web/src/styles/_controls.scss), and the composite widgets take their behaviour
 from the CDK and `@angular/aria`. The move is finished: `@angular/material` is no dependency of the web UI any more, and
 no screen carries a Material control or a `--mat-sys-*` token. Their measures and colours are the reference's (Q-UI-128):
-the confirm button, the default button with its grey fill, the quiet one in the text colour, all 32 px and 8 px round
+the confirm button, the default button with its grey fill, the quiet one in the text colour, all 32 px and 6 px round
 with the label at weight 400; a tab's label is in the text colour at 14 px, the current one at weight 600 over a 2 px line
 in `--quader-tab-indicator` (`#1f75cb`, `#428fdc`), the strip on a hairline. The shared data table has the reference's shape: no frame, on the
 page's fill, 16 px in every cell (12 px each side in a package's table of versions, in every list of packages and in the search's files, Q-UI-1702, Q-UI-1764), the head in the heading colour at weight 600 between two hairlines, a hairline under
@@ -206,11 +295,11 @@ Details), a section's bottom margin before a heading goes, as `package-version-v
 | Modifiers | `btn-block`, `btn-sm` | full width; 24 px high at the same text size |
 | Text field, select, area | `<label class="field-label" for>` above `<input class="text-input">`, `select-input`, `area-input` | `--quader-control-bg` (white; `#050506` at 40 % over the page in the dark scheme), a 1 px `--quader-control-border` (3.5:1 light, 3.7:1 dark against the page, WCAG 1.4.11) that darkens or lightens under the pointer, the semibold label above |
 | Tabs that are links | `<nav class="tab-nav">` with `<a class="tab-link" aria-current="page">` | the reference's tab strip: labels in the text colour, 16 px above and below; the current one at weight 600 over a 2 px `--quader-tab-indicator` line; a neutral veil and a `--quader-border-strong` line under the pointer; the strip on a hairline (the package views). Wider than its place, the strip scrolls without a scrollbar, and an edge beyond which tabs lie carries a 2rem fade from `--quader-surface` with a 16 px chevron that pages the strip by a click; the current and the focused tab are scrolled clear of it (`<nav quaderTabStrip class="tab-nav">`, `TabStrip` of [tab-strip.ts](../../web/src/app/shared/ui/tab-strip.ts); the web lint refuses a strip without it; GitLab's scrolling tabs; [Q-UI-1074](../spec/api-and-ui.md#q-ui-1074--a-tab-strip-wider-than-its-place-scrolls-without-a-scrollbar-with-a-fade-and-a-chevron-at-the-edge)). Before it scrolls, a strip whose tabs do not fit at 12 px at each side of a label takes them to 8 px (`.tab-nav.tight`, [Q-UI-1090](../spec/api-and-ui.md#q-ui-1090--a-tab-strip-takes-its-tabs-closer-before-it-scrolls)) |
-| Badge | `<span class="badge">` (neutral), with `ok`, `warn`, `bad` or `info`; every `<span class="ok\|warn\|bad">` that holds an icon and a word | the reference's badge: a pill 20 px high, 12 px text at weight 400, a 12 px icon 4 px before it; `--quader-badge-*-bg`, `-fg`, `-icon`: a pale fill with deep text (light), a full fill with near-black text (dark); never `muted` (the page's muted tone is 1.4:1 on the dark neutral fill) |
-| Count on an icon button | `<span class="downloads-count" aria-hidden="true">` inside the top bar's `btn btn-icon` **Downloads** ([upstream-downloads-button.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-button.ts)); the button's accessible name carries the number | the reference's badge on an icon: a pill 16 px high and at least 16 px wide on the icon's upper end corner, 11 px digits at weight 600, `99+` above 99; the information badge's fill and text (`--quader-badge-info-bg`, `-fg`), so it reads as a state in both schemes and not as a choice (a list's filter count keeps the accent); no motion ([Q-UI-1070](../spec/api-and-ui.md#q-ui-1070--the-downloads-button-stands-between-documentation-and-the-theme-and-counts-what-runs)) |
+| Badge | `<span class="badge">` (neutral), with `ok`, `warn`, `bad` or `info`; every `<span class="ok\|warn\|bad">` that holds an icon and a word | the reference's badge: a pill 20 px high (`--quader-pill-radius`, 6 px), a 1 px outline drawn inside it in its status's tone (`--quader-pill-outline`, `--quader-badge-*-border`), 12 px text at weight 400, a 12 px icon 4 px before it; `--quader-badge-*-bg`, `-fg`, `-icon`: in Cold a pale fill with deep text (light), a full fill with near-black text (dark); never `muted` (the page's muted tone is 1.4:1 on the dark neutral fill) |
+| Count on an icon button | `<span class="downloads-count" aria-hidden="true">` inside the top bar's `btn btn-icon` **Downloads** ([upstream-downloads-button.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-button.ts)); the button's accessible name carries the number | the reference's badge on an icon: a pill 16 px high and at least 16 px wide on the icon's upper end corner, with the information badge's outline, 11 px digits at weight 600, `99+` above 99; the information badge's fill and text (`--quader-badge-info-bg`, `-fg`), so it reads as a state in both schemes and not as a choice (a list's filter count keeps the accent); no motion ([Q-UI-1070](../spec/api-and-ui.md#q-ui-1070--the-downloads-button-stands-between-documentation-and-the-theme-and-counts-what-runs)) |
 | Checkbox, radio | native `<input type="checkbox">`; `<quader-checkbox>` ([checkbox.ts](../../web/src/app/shared/ui/checkbox.ts)) for a checkbox with its label as content, an optional `describedBy` note, an `ariaLabel` for a row's box, and `help` with `about` for what the setting does (R-UI-267) | 16 px, `accent-color` the accent; the input sits inside its `label.check-row`, so the whole label is the click target; with `help` the row is a `div.check-row` whose label names the box by `for` and the help sign follows the label's last word outside it, so its tap never toggles the box |
 | Tabs that switch a view | `<quader-tab-group>` with `<quader-tab label>` ([tabs.ts](../../web/src/app/shared/ui/tabs.ts)); `<ng-template quaderTabContent>` for lazy content; an action of the whole group projected with `tabsEnd` stands at the strip's row end (wrapping under it where narrow), `keepAll` keeps every tab's content stacked so the group is as large as its largest tab, in an overlay hung below its control (`hung-below`) as tall as the shown one ([Q-UI-2417](../spec/api-and-ui.md#q-ui-2417--a-panel-hung-below-its-button-is-as-tall-as-the-shown-tab)), `compact` takes 8 px above and below the labels (the panel of a version's commands, Q-UI-1240) | the strip of the row above (`.tab-nav`, `.tab-link`, selected by `aria-selected`); the roles, arrow keys, Home and End and the single tab stop are `@angular/aria`'s tabs, the selected tab's panel is a `tabpanel` named by its tab; only the selected tab's content is in the page |
-| Dialog | `QuaderDialog.open(Component, { data, width, maxWidth, disableClose })` with `<h2 quaderDialogTitle>`, `<div class="dialog-body">`, `<div class="dialog-actions">` and `quaderDialogClose` on a closing button ([dialog.ts](../../web/src/app/shared/ui/dialog.ts), [_dialog.scss](../../web/src/styles/_dialog.scss)) | the CDK dialog: `role="dialog"`, `aria-modal`, named by its title, the focus trapped inside and returned to the opener, Escape and the backdrop close it unless `disableClose`; the panel on `--quader-dialog-bg`, 16 px round, the title in the heading-3 size, the body scrolling between title and actions, the actions right-aligned |
+| Dialog | `QuaderDialog.open(Component, { data, width, maxWidth, disableClose })` with `<h2 quaderDialogTitle>`, `<div class="dialog-body">`, `<div class="dialog-actions">` and `quaderDialogClose` on a closing button ([dialog.ts](../../web/src/app/shared/ui/dialog.ts), [_dialog.scss](../../web/src/styles/_dialog.scss)) | the CDK dialog: `role="dialog"`, `aria-modal`, named by its title, the focus trapped inside and returned to the opener, Escape and the backdrop close it unless `disableClose`; the panel on `--quader-dialog-bg`, 12 px round, the title in the heading-3 size, the body scrolling between title and actions, the actions right-aligned |
 | Menu | `cdkMenuTriggerFor` and `<div class="menu" cdkMenu>` with `class="menu-item" cdkMenuItem` (or `cdkMenuItemRadio`) | the CDK menu, in `_shell.scss`; the user menu, the sort menu of the browser and the mirror's run menu |
 | Panel hung from a button | the button `btn btn-default btn-sm` with its word and `keyboard_arrow_down`, `aria-haspopup="dialog"` and `aria-expanded`; the panel a `cdkConnectedOverlay` with `class="menu"` and `role="dialog"` ([client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts), Q-UI-1066) | GitLab's **Code** menu: the menu's fill, hairline, radius and shadow, below the button with its end on the button's end, 48 rem wide and at most the window less 32 px, as tall as the shown tab below the button and as its tallest above it (Q-UI-2417), opening at its final size (what is still read stands as `<quader-skeleton>`, R-UI-217); a tab per client (`<quader-tab-group keepAll compact>`) with **Set up client** (`btn-sm`) at the row's end, a format of one client its name as the row's label, the chosen client's read-only field with its joined copy button under the row (Q-UI-1240); the focus goes into the panel and stays there, Escape, a click outside and the button close it and give the focus back to the button. In a page's head the button is the full size (Q-UI-1241) |
 | Tooltip | `[quaderTooltip]="text"` ([tooltip.ts](../../web/src/app/shared/ui/tooltip.ts)) | the reference's tooltip ([Q-UI-1065](../spec/api-and-ui.md#q-ui-1065--the-tooltip-is-the-references-the-toasts-grey-above-the-element-with-an-arrow)): `--quader-feedback-strong-bg` with `--quader-feedback-strong-fg` in both schemes, 4 px round (`--quader-radius-s`), `--quader-elevation-2`, 8 by 12 px of padding, 12 px text on a 16 px line (`--quader-type-body-small`), centred, at most 200 px wide; above the element, under it where the window has no room above, with an arrow of 8 by 4 px in the 4 px between them that points at the element's middle also where the window's edge pushes the bubble aside; a scroll moves it with the element. On pointer and keyboard focus, closed by Escape, blur or leaving it (WCAG 1.4.13); the element is always described by the text (the CDK's hidden description), the bubble itself is `aria-hidden`. `[quaderTooltipPin]="true"` makes a click or a tap pin the bubble until the next, a press outside or Escape (the help sign's, R-UI-267) |
@@ -362,16 +451,18 @@ A picture may carry colours of its own; the page's controls and text keep the pa
 | [web/angular.json](../../web/angular.json) | `@fontsource-variable/inter/wght.css` ahead of `main.scss` in the build's styles: Inter as one variable font (weights 100 to 900) in unicode-range subsets, so a page in Latin script loads the 48 KB Latin file; OFL-1.1, its licence in the build's `3rdpartylicenses.txt` |
 | [web/src/styles/_tokens.scss](../../web/src/styles/_tokens.scss) | Quader's own properties: the page palette (`--quader-surface`, `--quader-on-surface`, `--quader-border`, `--quader-text-muted`, `--quader-accent`, `--quader-dialog-bg`, `--quader-error*`, `--quader-inverse-*`, `--quader-banner-*`), the type (`--quader-font-*`, `--quader-text-*`, `--quader-heading-*`, `--quader-type-*` as font shorthands), the radii (`--quader-radius-s` to `-full`), the link, the heading colour, the focus ring, the raised surface, the card, the table head, the frame (`--quader-nav-*`, the panel's radius and gap, the breadcrumb bar's height), the search field, the menus, the status colours, the plate behind a format logo (`--quader-logo-plate`), the mark's colours (`--quader-mark-stone`, `--quader-mark-accent`), the grades and the severity scale (`--quader-grade-*`,
 `--quader-sev-*`, [Vulnerability grades](#vulnerability-grades)), the usage charts' series (`--quader-chart-usage`), the pictures (`--quader-code-*`, `--quader-art-*`, `--quader-format-accent*`, [Pictures](#pictures)) |
+| [web/src/styles/_theme-warm.scss](../../web/src/styles/_theme-warm.scss) | Warm's colours over Cold's while the root element carries `data-theme="warm"`; colours only ([Themes](#themes)) |
 | [web/src/styles/_controls.scss](../../web/src/styles/_controls.scss) | The controls of the table above, from the `--quader-control-*`, `--quader-accent-fill`, `--quader-btn-*` and `--quader-danger-*` tokens |
 | [web/src/styles/_dialog.scss](../../web/src/styles/_dialog.scss) | The dialog panel: backdrop, container, title, body, actions |
-| [web/src/styles/_shell.scss](../../web/src/styles/_shell.scss) | How the frame uses them: the sidebar's blocks under their context titles (R-UI-168), its entries (28 px, 8 px round, a 16 px icon in a 24 px box), the current entry, the entries of **Recently opened** (the project's small mark and the key, R-UI-167), the project switcher on top of a project's sidebar (a 40 px button with the project's mark, `<quader-project-mark size="medium">`: its initial in a 32 px rounded square on `--quader-accent-fill`, drawn by `_list-screens.scss` as in every list of projects (R-UI-102), a panel on the menu's fill whose projects carry the small mark, [Q-UI-129](../spec/api-and-ui.md#q-ui-129--the-project-is-the-context-of-the-content-chosen-from-your-projects)), the panel, the breadcrumb bar (40 px), the top bar's actions and the avatar (32 px round on `--quader-surface-variant`, holding the user's generated Bottts robot of `<quader-avatar>` instead of a letter, owner 2026-11-07, Q-UI-168; the SVG is transparent, so the fill follows the theme), the menus |
+| [web/src/styles/_shell.scss](../../web/src/styles/_shell.scss) | How the frame uses them: the sidebar's blocks under their context titles (R-UI-168), its entries (28 px, 6 px round, a 16 px icon in a 24 px box), the current entry, the entries of **Recently opened** (the project's small mark and the key, R-UI-167), the project switcher on top of a project's sidebar (a 40 px button with the project's mark, `<quader-project-mark size="medium">`: its initial in a 32 px rounded square on `--quader-accent-fill`, drawn by `_list-screens.scss` as in every list of projects (R-UI-102), a panel on the menu's fill whose projects carry the small mark, [Q-UI-129](../spec/api-and-ui.md#q-ui-129--the-project-is-the-context-of-the-content-chosen-from-your-projects)), the panel, the breadcrumb bar (40 px), the top bar's actions and the avatar (32 px round on `--quader-surface-variant`, holding the user's generated Bottts robot of `<quader-avatar>` instead of a letter, owner 2026-11-07, Q-UI-168; the SVG is transparent, so the fill follows the theme), the menus |
 | [web/scripts/build-embed.mjs](../../web/scripts/build-embed.mjs) | The notices of the bundled software: Angular's `3rdpartylicenses.txt` (the Inter font's OFL-1.1 notice among the libraries') plus the icon font's Apache-2.0 licence, which Angular does not collect, and the format logos' `formats/NOTICE.txt` (Q-UI-227); written as `<locale>/3rdpartylicenses.txt` into the embedded build, and the build fails when a licence or a logo's notice is missing (Q-UI-144) |
 | [web/src/styles/_icons.scss](../../web/src/styles/_icons.scss) | The icon font and the scheme switch of the format logos (`.logo-on-light`, `.logo-on-dark`) |
-| [web/src/styles/palette.spec.ts](../../web/src/styles/palette.spec.ts) | The contrast of the pairs below, computed from the two stylesheets, and the rule that only `--quader-status-ok` is green |
+| [web/src/styles/palette.spec.ts](../../web/src/styles/palette.spec.ts) | The contrast of the pairs below in both schemes of both themes, computed from the stylesheets; the rule that only `--quader-status-ok` is green; the rules that a theme sets colours alone and draws every outline |
 
-A scheme is chosen by `color-scheme` on the root element: without a choice the browser's setting decides, the theme button
-of the top bar sets `data-theme="light"` or `"dark"` (R-API-021). Every colour is a `light-dark()` pair, so a component
-never asks which scheme is on.
+A scheme is chosen by `color-scheme` on the root element: without a choice the browser's setting decides, the mode button
+of the top bar and the saved mode set `data-scheme="light"` or `"dark"` (R-API-021). The theme is `data-theme`, `cold` or `warm`,
+which the server writes before the first paint ([Themes](#themes)). Every colour is a `light-dark()` pair, so a component
+never asks which scheme or theme is on.
 
 ## Changing a colour
 
@@ -527,8 +618,8 @@ on it today.
 - The mark's files were checked on rendered frames in headless Chrome (the SVGs from 16 to 64 px, the ICO's frames at
   their own sizes, on light and dark grounds), not in the browser tabs of Firefox or Safari, and not whether a browser that
   ignores `prefers-color-scheme` inside a favicon SVG shows dark stones on a dark tab bar. The files of `public/brand`
-  follow the system's colour scheme, not the theme button; the app draws its mark inline and is not affected. The
-  Bastion's refusal page follows the system's scheme alone, as it has no theme button. Not checked: the pair kerning of the
+  follow the system's colour scheme, not the mode button; the app draws its mark inline and is not affected. The
+  Bastion's refusal page follows the system's scheme alone, as it has no mode button. Not checked: the pair kerning of the
   static font files reads as 0.
 - The reference's type is Inter with its lower-case l; Quader ships Inter 4 of `@fontsource-variable/inter`, the
   reference's "GitLab Sans" is built on an earlier Inter. Glyph differences between the two versions were not compared.
@@ -538,8 +629,8 @@ on it today.
   links in running text and, in tables and key-value lists, only under the pointer and on focus (Q-UI-128, R-UI-044).
 - The reference's icons are its own line icons; Quader's are Material Icons in the outlined variant (owner, 2026-11-06),
   close to them but not the same drawings. The format logos (Q-UI-225) were checked in Chrome on a static page with the
-  built stylesheet and the component's styles, at 16, 20 and 32 px, in both themes and with the system's scheme opposite
-  to the theme; not in the running app, not in Firefox or Safari. npm and Ansible Galaxy show the glyph until their owners
+  built stylesheet and the component's styles, at 16, 20 and 32 px, in both schemes and with the system's scheme opposite
+  to the chosen mode; not in the running app, not in Firefox or Safari. npm and Ansible Galaxy show the glyph until their owners
   allow their logos.
 - The vulnerability trend and the usage screens' history are the charts. The trend takes the severity scale (its fills as bands, its
   marks as edges, [The severity scale](#the-severity-scale)); the usage takes `--quader-chart-usage`. Another chart takes a token of
@@ -547,5 +638,9 @@ on it today.
 - The dialogs, tabs, checkboxes, menus and tooltips are Quader's own since Q-UI-126 was finished; their measures follow the
   reference's modal and tab strip as far as the development agent measured them, and no screen of the owner has confirmed
   their look yet (the walkthrough does).
+- Warm keeps Cold's severity scale: its high mark (`--quader-sev-high-mark`, `#9c1e18` and `#f6815b`) is 3 to 6 apart from Warm's accent
+  (CIEDE2000), so on a page of findings a high mark and the accent look alike. A Bastion's pages and the static documentation site are
+  Warm whatever the installation's theme ([bastion.md](../spec/bastion.md) H-4381); the Bastion's refusal page keeps Cold's colours in its
+  own few rules. The render checks see Warm on every push; Cold only in a run by hand (`UI_RENDERS_THEME=cold`).
 - A component's own fill that is not among the computed pairs is checked by axe only on the journey screens that show it
   ([Contrast of the text tones](#contrast-of-the-text-tones-on-the-surfaces-they-sit-on)).

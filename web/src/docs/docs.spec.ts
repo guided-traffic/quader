@@ -1,7 +1,7 @@
 import { wireCopyButtons } from './copy';
 import { wireLegal } from './legal';
 import { wireNav } from './nav';
-import { THEME_KEY, ThemeStore, applyStoredTheme, currentTheme, labelToggle, toggleTheme } from './theme';
+import { SCHEME_KEY, SchemeStore, applyStoredScheme, currentScheme, labelToggle, toggleScheme } from './scheme';
 import { currentHeading, wireToc } from './toc';
 import { wireZoom } from './zoom';
 
@@ -10,7 +10,7 @@ function page(): Document {
   const doc = document.implementation.createHTMLDocument('Docs');
   doc.body.innerHTML = `
     <header><button class="nav-toggle" aria-expanded="false"></button>
-      <button class="theme-toggle" aria-pressed="false"><span class="icon">dark_mode</span></button></header>
+      <button class="scheme-toggle" aria-pressed="false"><span class="icon">dark_mode</span></button></header>
     <nav id="docs-nav"><a href="/docs/use/">Overview</a></nav>
     <main>
       <h2 id="one">One</h2><h2 id="two">Two</h2><h3 id="three">Three</h3>
@@ -20,7 +20,7 @@ function page(): Document {
   return doc;
 }
 
-function memory(initial: Record<string, string> = {}): ThemeStore & { data: Record<string, string> } {
+function memory(initial: Record<string, string> = {}): SchemeStore & { data: Record<string, string> } {
   const data = { ...initial };
   return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v) };
 }
@@ -66,18 +66,18 @@ describe('the documentation site script', () => {
 
   it('R-UI-050 the reader’s own scheme wins over the account’s and is kept in the browser', () => {
     const root = document.createElement('html');
-    root.dataset['accountTheme'] = 'dark';
-    applyStoredTheme(root, memory());
-    expect(root.dataset['theme']).toBeUndefined();
-    expect(currentTheme(root, false)).toBe('dark');
+    root.dataset['accountScheme'] = 'dark';
+    applyStoredScheme(root, memory());
+    expect(root.dataset['scheme']).toBeUndefined();
+    expect(currentScheme(root, false)).toBe('dark');
     const store = memory();
-    expect(toggleTheme(root, store, false)).toBe('light');
-    expect(store.data[THEME_KEY]).toBe('light');
+    expect(toggleScheme(root, store, false)).toBe('light');
+    expect(store.data[SCHEME_KEY]).toBe('light');
     const next = document.createElement('html');
-    next.dataset['accountTheme'] = 'dark';
-    applyStoredTheme(next, store);
-    expect(currentTheme(next, true)).toBe('light');
-    const broken: ThemeStore = {
+    next.dataset['accountScheme'] = 'dark';
+    applyStoredScheme(next, store);
+    expect(currentScheme(next, true)).toBe('light');
+    const broken: SchemeStore = {
       getItem: () => {
         throw new Error('blocked');
       },
@@ -85,9 +85,9 @@ describe('the documentation site script', () => {
         throw new Error('blocked');
       },
     };
-    applyStoredTheme(next, broken);
-    expect(toggleTheme(next, broken, true)).toBe('dark');
-    const button = page().querySelector<HTMLButtonElement>('.theme-toggle')!;
+    applyStoredScheme(next, broken);
+    expect(toggleScheme(next, broken, true)).toBe('dark');
+    const button = page().querySelector<HTMLButtonElement>('.scheme-toggle')!;
     labelToggle(button, 'dark');
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(button.querySelector('.icon')!.textContent).toBe('light_mode');

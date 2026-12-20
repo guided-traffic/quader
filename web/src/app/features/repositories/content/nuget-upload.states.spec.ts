@@ -31,8 +31,8 @@ async function open(
   answer: (api: FakeNuGetApi) => void = () => undefined,
   options: { readonly files?: readonly string[]; readonly upload?: boolean; readonly dark?: boolean } = {},
 ): Promise<void> {
-  if (options.dark) document.documentElement.setAttribute('data-theme', 'dark');
-  else document.documentElement.removeAttribute('data-theme');
+  if (options.dark) document.documentElement.setAttribute('data-scheme', 'dark');
+  else document.documentElement.removeAttribute('data-scheme');
   const data: NuGetUploadData = { repository: REPOSITORY };
   const { panel } = await openDialog(NuGetUploadDialog, {
     data,

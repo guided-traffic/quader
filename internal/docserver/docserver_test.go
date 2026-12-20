@@ -181,7 +181,7 @@ func TestR_API_054_AnotherErrorIsAPageForABrowser(t *testing.T) {
 				t.Errorf("the page lacks %q: %s", want, body)
 			}
 		}
-		for _, leak := range []string{`class="docs-nav"`, "docs-search", "<h1>Start</h1>", "0.239.0", manual.NonceSlot, manual.ThemeSlot} {
+		for _, leak := range []string{`class="docs-nav"`, "docs-search", "<h1>Start</h1>", "0.239.0", manual.NonceSlot, manual.SchemeSlot, manual.ThemeSlot} {
 			if strings.Contains(body, leak) {
 				t.Errorf("the page holds %q", leak)
 			}
@@ -253,9 +253,18 @@ func TestR_API_054_ETagAndCSP(t *testing.T) {
 	if w := get(h, "/docs/use/start", "If-None-Match", etag); w.Code != http.StatusNotModified || w.Body.Len() != 0 || w.Header().Get("Content-Security-Policy") != "" {
 		t.Errorf("If-None-Match: %d, CSP %q", w.Code, w.Header().Get("Content-Security-Policy"))
 	}
-	if other := get(serve(t, Options{Theme: func(*http.Request) string { return "dark" }}, signedIn), "/docs/use/start"); other.Header().Get("ETag") == etag ||
-		!strings.Contains(other.Body.String(), `data-account-theme="dark"`) {
-		t.Errorf("the account's theme: etag %q, %s", other.Header().Get("ETag"), other.Body.String()[:200])
+	if other := get(serve(t, Options{Look: func(*http.Request) (string, string) { return "dark", "" }}, signedIn), "/docs/use/start"); other.Header().Get("ETag") == etag ||
+		!strings.Contains(other.Body.String(), `data-account-scheme="dark"`) {
+		t.Errorf("the account's scheme: etag %q, %s", other.Header().Get("ETag"), other.Body.String()[:200])
+	}
+	// The theme of the page (R-UI-293): its own variant of the entity tag, and an answer that is no theme's name is left out.
+	cold := get(serve(t, Options{Look: func(*http.Request) (string, string) { return "", "cold" }}, signedIn), "/docs/use/start")
+	if cold.Header().Get("ETag") == etag || !strings.Contains(cold.Body.String(), `data-theme="cold"`) {
+		t.Errorf("the page's theme: etag %q, %s", cold.Header().Get("ETag"), cold.Body.String()[:200])
+	}
+	forged := get(serve(t, Options{Look: func(*http.Request) (string, string) { return `x" onload="y`, `warm" onload="y` }}, signedIn), "/docs/use/start")
+	if b := forged.Body.String(); strings.Contains(b, "onload") || !strings.Contains(b, `data-theme=""`) {
+		t.Errorf("a forged look reached the page: %s", b[:200])
 	}
 	if w := get(h, "/docs/_/media/font-ABCDEFGH.woff2"); w.Code != 200 || w.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || w.Header().Get("Content-Type") != "font/woff2" {
 		t.Errorf("hashed file: %d %q %q", w.Code, w.Header().Get("Cache-Control"), w.Header().Get("Content-Type"))

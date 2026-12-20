@@ -509,6 +509,7 @@ export interface DocPages {
     | 'imprint-and-privacy-notice'
     | 'mounted-secrets-of-remote-repositories'
     | 'settings-in-the-ui-versus-the-configuration-file'
+    | 'the-installations-theme'
     | 'validation-at-start-up'
     | 'what-needs-a-restart-and-what-applies-live'
     | 'where-configuration-comes-from';

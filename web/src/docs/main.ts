@@ -5,11 +5,11 @@ import { wireCopyButtons } from './copy';
 import { wireLegal } from './legal';
 import { wireNav } from './nav';
 import { wireSearch } from './search';
-import { applyStoredTheme, currentTheme, labelToggle, toggleTheme, type ThemeStore } from './theme';
+import { applyStoredScheme, currentScheme, labelToggle, toggleScheme, type SchemeStore } from './scheme';
 import { wireToc } from './toc';
 import { wireZoom } from './zoom';
 
-function storage(): ThemeStore | undefined {
+function storage(): SchemeStore | undefined {
   try {
     return window.localStorage;
   } catch {
@@ -19,14 +19,14 @@ function storage(): ThemeStore | undefined {
 
 const root = document.documentElement;
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
-applyStoredTheme(root, storage());
+applyStoredScheme(root, storage());
 
 function ready(): void {
-  const toggle = document.querySelector<HTMLButtonElement>('.theme-toggle');
+  const toggle = document.querySelector<HTMLButtonElement>('.scheme-toggle');
   if (toggle) {
-    labelToggle(toggle, currentTheme(root, dark.matches));
-    toggle.addEventListener('click', () => labelToggle(toggle, toggleTheme(root, storage(), dark.matches)));
-    dark.addEventListener('change', () => labelToggle(toggle, currentTheme(root, dark.matches)));
+    labelToggle(toggle, currentScheme(root, dark.matches));
+    toggle.addEventListener('click', () => labelToggle(toggle, toggleScheme(root, storage(), dark.matches)));
+    dark.addEventListener('change', () => labelToggle(toggle, currentScheme(root, dark.matches)));
   }
   wireNav(document);
   wireSearch(document);

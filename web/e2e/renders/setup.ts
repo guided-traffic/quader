@@ -21,7 +21,8 @@ import {
   syncEndOfLife,
   syncExploitProbabilities,
 } from './seed';
-import { authFile, edge, outDir, startPass, stateDir } from './paths';
+import { authFile, edge, outDir, startPass, stateDir, theme } from './paths';
+import { Schema } from './answer';
 import { seedMalwareContent, seedMalwareVerdicts } from './malware';
 import { seedSearchFiles } from './search-files';
 import { seedSignatures, seedSignatureSettings, trustSettled } from './signatures';
@@ -68,6 +69,7 @@ export default async function setup(): Promise<void> {
   const ctx = await request.newContext({ baseURL: edge, ignoreHTTPSErrors: true, extraHTTPHeaders: { Origin: edge } });
   await expectStatus(await ctx.post('/auth/local/login', { data: { username: 'admin', password } }), [204], 'break-glass sign-in');
   const admin = await Api.of(ctx, edge);
+  await seedTheme(admin);
   await seedAuditMode(admin);
   await seedProjectsAndRepositories(admin);
   // Before any upload: a quota a run before reached refuses the uploads of this one (quotas.ts).
@@ -157,6 +159,20 @@ export default async function setup(): Promise<void> {
 }
 
 /** The edge answers once Quader behind the dev server does; `deploy/ui-dev/renders.sh` started both or found them running. */
+/**
+ * The installation's theme of the run (UI_RENDERS_THEME, R-UI-294): every page of every kind of user shows it. A theme the profile's
+ * configuration declares answers 409; the run then needs that theme.
+ */
+async function seedTheme(admin: Api): Promise<void> {
+  const res = await admin.put('/api/v1/system/theme', { theme });
+  if (res.status() === 409) {
+    const now = (await (await admin.get('/api/v1/system/theme')).json()) as Schema<'ThemeSetting'>;
+    if (now.theme !== theme) throw new Error(`UI_RENDERS_THEME=${theme}: the profile's configuration declares ${now.theme}`);
+    return;
+  }
+  await expectStatus(res, [200], `set the installation's theme to ${theme}`);
+}
+
 async function waitForEdge(): Promise<void> {
   const ctx = await request.newContext({ baseURL: edge, ignoreHTTPSErrors: true });
   try {
@@ -192,8 +208,9 @@ async function signIn(browser: Browser, kind: keyof typeof kinds): Promise<void>
     const api = await Api.of(context.request, edge);
     const prefs = await api.get('/api/v1/users/me/preferences');
     await expectStatus(prefs, [200], `preferences of ${kinds[kind]}`);
-    const reset = await api.patch('/api/v1/users/me/preferences', { theme: null }, { 'If-Match': prefs.headers()['etag'] ?? '*' });
-    await expectStatus(reset, [200], `reset the theme of ${kinds[kind]}`);
+    // The system's mode and the installation's theme (seedTheme): the renders take both schemes and the run's theme.
+    const reset = await api.patch('/api/v1/users/me/preferences', { scheme: null, theme: null }, { 'If-Match': prefs.headers()['etag'] ?? '*' });
+    await expectStatus(reset, [200], `reset the mode and the theme of ${kinds[kind]}`);
     await context.storageState({ path: authFile(kind) });
   } finally {
     await context.close();

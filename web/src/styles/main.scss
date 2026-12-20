@@ -1,5 +1,7 @@
 @use '@angular/cdk' as cdk;
 @use 'tokens';
+// The theme Warm's colours over the tokens while the root element carries data-theme="warm" (R-UI-293).
+@use 'theme-warm';
 @use 'controls';
 @use 'spinner';
 @use 'dialog';
@@ -17,7 +19,7 @@
 
 // The structural styles of the CDK's overlay (dialogs, menus and tooltips open in it).
 // Colours, type and measures are Quader's own tokens (_tokens.scss); `color-scheme: light dark` makes light-dark() follow
-// prefers-color-scheme, and a user preference sets color-scheme on <html> (see tokens).
+// prefers-color-scheme, and a user's choice sets color-scheme on <html> through data-scheme (see tokens).
 @include cdk.overlay();
 
 html,

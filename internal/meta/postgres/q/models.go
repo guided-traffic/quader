@@ -3412,11 +3412,12 @@ type UserIdentity struct {
 type UserPreference struct {
 	UserID            pgtype.UUID
 	Locale            pgtype.Text
-	Theme             pgtype.Text
+	Scheme            pgtype.Text
 	KeyboardShortcuts bool
 	Revision          int64
 	UpdatedAt         pgtype.Timestamptz
 	TimeFormat        pgtype.Text
+	Theme             pgtype.Text
 }
 
 type VersionUpstreamGone struct {

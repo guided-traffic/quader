@@ -284,6 +284,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'system.support_bundle_deleted',
   'system.support_bundle_downloaded',
   'system.task_triggered',
+  'system.theme_changed',
   'system.time_format_changed',
   'technicaltoken.created',
   'technicaltoken.deleted',

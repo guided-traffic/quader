@@ -50,7 +50,7 @@ func (a *App) wireInfra(ctx context.Context, keys keysArea, pg postgresArea, au 
 	listenStorageKeys(bl, co)
 	in.sys = sysstate.New(sysstate.Options{
 		DB: in.db, Notifier: in.changes, Recorder: in.rec, Cache: in.caches, Fresh: in.changes, Bound: a.cfg.Auth.RevocationBound,
-		LogOverrideMax: a.cfg.Log.OverrideMaxDuration,
+		LogOverrideMax: a.cfg.Log.OverrideMaxDuration, DeclaredTheme: a.cfg.UI.DefaultTheme,
 	})
 	// The global offline switch is read before any area that contacts an upstream is built: a replica that cannot read it does not
 	// start (R-REPO-031).

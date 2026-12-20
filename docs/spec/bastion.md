@@ -19933,3 +19933,13 @@ overdue or lost one within the rule's days. What is left, per case:
   the stamp, but holds back for an overdue registration only where it asks `BastionServedUnknown` as the rules do.
 - A volume backend without a persistent volume loses the spooled reports with the pod, as the spooled events (H-391).
 
+
+### H-4381 · A Bastion's pages are Warm whatever the installation's theme
+
+Stage: [api-and-ui.md](api-and-ui.md) R-UI-293, R-UI-294; the configuration's `display` (R-BAS-128). Subject: the colours of a Bastion's
+web interface, which a visitor reads without a session. The main installation's pages take the installation's
+theme; a Bastion's application is Warm, the factory theme, in its `index.html`, because `display` carries the form of a time and no theme,
+and a theme in it changes the interface's version. Its refusal page keeps Cold's colours in its own few rules
+([refusal.go](../../internal/bastion/gui/page/refusal.go)). Live wherever an administrator chose Cold: the Bastion still shows Warm.
+Colours alone; nothing of access or content. What would close it: the member `theme` in `display`, set from the system state as the
+form of a time is, and the refusal page's rules in both themes.

@@ -254,9 +254,11 @@ quader-root {
   .context-title {
     margin: 0 0 var(--quader-space-1);
     padding: var(--quader-space-2);
-    color: var(--quader-nav-accent);
-    font-size: var(--quader-text-size);
+    color: var(--quader-section-label-color);
+    font-size: var(--quader-section-label-size);
     font-weight: 600;
+    letter-spacing: var(--quader-section-label-tracking);
+    text-transform: var(--quader-section-label-case);
   }
 
   // A further block starts 12 px under the last entry of the one before it.

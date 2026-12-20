@@ -22,6 +22,7 @@ var ifMatchExempt = map[string]string{
 	"putSystemBanner":      "replaces the one banner document; the last write wins (R-OPS-025)",
 	"putSystemMaintenance": "sets the one maintenance mode; the last write wins and a repeat changes nothing (R-OPS-024)",
 	"putSystemTimeFormat":  "sets the one default form of a time; the last write wins and a repeat changes nothing (R-UI-251)",
+	"putSystemTheme":       "sets the one theme of the installation; the last write wins and a repeat changes nothing (R-UI-294)",
 	"putLogLevelOverride":  "replaces the one log-level override; a new override replaces the active one by the spec (R-OPS-012)",
 	"putOciSettings":       "sets the one retention of untagged images; the last write wins and a repeat changes nothing (R-OCI-018)",
 	"putStorageSettings":   "sets the two levels of the capacity guard; the last write wins and a repeat changes nothing (R-STOR-029)",

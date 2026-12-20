@@ -10,8 +10,9 @@
 //     authentication stage refused, through the site's error shape (WriteError): the page of an ended session for its cookie. Any other
 //     error of the chain answers a browser's request for a document with the site's error page, everything else with the problem
 //     body every UI route answers (Q-UI-1878). The header shows the
-//     binary's version only where GET /api/v1/system/version would answer the caller, and the root element carries the theme
-//     stored in the caller's account, which a choice made in the site's own toggle overrides in the browser.
+//     binary's version only where GET /api/v1/system/version would answer the caller. The root element carries the colour scheme
+//     stored in the caller's account, which a choice made in the site's own toggle overrides in the browser, and the theme of the
+//     page: the reader's own, else the installation's (R-UI-293, R-UI-294); every page has one, the sign-in page included.
 //   - Every document is rendered once, on the first request that needs it (Q-OPS-157), carries an entity tag of the site and the
 //     caller's variant, is revalidated (Cache-Control: private, no-cache), and has a Content-Security-Policy of its own with a fresh
 //     nonce, no inline script and Trusted Types required.
@@ -34,6 +35,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -69,8 +71,9 @@ type Options struct {
 	// anonymous one: where GET /api/v1/system/version answers the caller. Optional; empty shows none.
 	Version       string
 	PublicVersion bool
-	// Theme returns the theme stored in the caller's account, "light", "dark" or "". Optional.
-	Theme func(r *http.Request) string
+	// Look returns the caller's look: the colour scheme stored in the account ("light", "dark" or "") and the theme of the page,
+	// the reader's own or else the installation's ("cold", "warm"). Optional; nil leaves both to the stylesheet.
+	Look func(r *http.Request) (scheme, theme string)
 	// Shared is the UI's shared asset store. Optional; nil answers a hashed file the build lacks 404.
 	Shared webui.Shared
 	// OnSharedError is told about a store that could not be asked, which the request answers 503. Optional.
@@ -120,7 +123,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			plain(w, http.StatusUnauthorized)
 			return
 		}
-		h.write(w, r, site, site.SignIn(), false, "")
+		h.write(w, r, site, site.SignIn(), false)
 		return
 	}
 	if isAsset {
@@ -139,13 +142,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		doc = site.NotFound()
 	}
 	show := h.o.Version != "" && (!anonymous || h.o.PublicVersion)
-	theme := ""
-	if h.o.Theme != nil {
-		if t := h.o.Theme(r); t == "light" || t == "dark" {
-			theme = t
-		}
-	}
-	h.write(w, r, site, doc, show, theme)
+	h.write(w, r, site, doc, show)
 }
 
 // WriteError is the error shape of /docs/ (httpserver.Router.HandleErrorShape): it renders the refusals of the chain's stages on
@@ -186,7 +183,7 @@ func (h *Handler) WriteError(w http.ResponseWriter, r *http.Request, err error) 
 		plain(w, http.StatusUnauthorized)
 		return
 	}
-	h.write(w, r, site, doc, false, "")
+	h.write(w, r, site, doc, false)
 }
 
 // errorPage answers with the site's error page for err (Q-UI-1878): the problem's title, sentence and request ID, its status and the
@@ -205,7 +202,7 @@ func (h *Handler) errorPage(w http.ResponseWriter, r *http.Request, err error) b
 	}
 	p, e := errs.PrepareAnswer(w, r, err, rid)
 	nonce := rand.Text()
-	body := fillSlots(doc.Body, "", "", nonce)
+	body := fillSlots(doc.Body, "", h.look(r), nonce)
 	hd := w.Header()
 	hd.Set("Content-Security-Policy", manual.ContentSecurityPolicy(nonce))
 	hd.Set("Content-Type", "text/html; charset=utf-8")
@@ -222,10 +219,34 @@ func (h *Handler) errorPage(w http.ResponseWriter, r *http.Request, err error) b
 	return true
 }
 
-// fillSlots fills the slots of a document: the version label (HTML), the theme and the nonce of the answer's CSP.
-func fillSlots(body []byte, version, theme, nonce string) []byte {
+// look is the caller's colour scheme and theme, each a name of its few values or "".
+type look struct{ scheme, theme string }
+
+// themeName is the shape of a theme's name; the root element takes nothing else.
+var themeName = regexp.MustCompile(`^[a-z]{1,16}$`)
+
+// look answers the look of r's page (Options.Look), with any answer that is no scheme's or theme's name left out.
+func (h *Handler) look(r *http.Request) look {
+	if h.o.Look == nil {
+		return look{}
+	}
+	scheme, theme := h.o.Look(r)
+	var l look
+	if scheme == "light" || scheme == "dark" {
+		l.scheme = scheme
+	}
+	if themeName.MatchString(theme) {
+		l.theme = theme
+	}
+	return l
+}
+
+// fillSlots fills the slots of a document: the version label (HTML), the scheme and the theme of the root element and the nonce
+// of the answer's CSP.
+func fillSlots(body []byte, version string, l look, nonce string) []byte {
 	body = bytes.Replace(body, []byte(manual.VersionSlot), []byte(version), 1)
-	body = bytes.Replace(body, []byte(manual.ThemeSlot), []byte(theme), 1)
+	body = bytes.Replace(body, []byte(manual.SchemeSlot), []byte(l.scheme), 1)
+	body = bytes.Replace(body, []byte(manual.ThemeSlot), []byte(l.theme), 1)
 	return bytes.ReplaceAll(body, []byte(manual.NonceSlot), []byte(nonce))
 }
 
@@ -292,13 +313,14 @@ func acceptsGzip(header string) bool {
 }
 
 // write writes a document with its slots filled and the headers of a document.
-func (h *Handler) write(w http.ResponseWriter, r *http.Request, site *manual.Site, doc *manual.Document, showVersion bool, theme string) {
+func (h *Handler) write(w http.ResponseWriter, r *http.Request, site *manual.Site, doc *manual.Document, showVersion bool) {
 	hd := w.Header()
 	variant := "a"
 	if showVersion {
 		variant = "v"
 	}
-	etag := strings.TrimSuffix(site.ETag(), `"`) + "-" + variant + theme + `"`
+	l := h.look(r)
+	etag := strings.TrimSuffix(site.ETag(), `"`) + "-" + variant + l.scheme + "-" + l.theme + `"`
 	hd.Set("ETag", etag)
 	hd.Set("Cache-Control", "private, no-cache")
 	hd.Set("X-Content-Type-Options", "nosniff")
@@ -315,12 +337,12 @@ func (h *Handler) write(w http.ResponseWriter, r *http.Request, site *manual.Sit
 	if showVersion {
 		version = `<span class="docs-version" title="The version of this installation">` + html.EscapeString(h.o.Version) + "</span>"
 	}
-	body := fillSlots(doc.Body, version, theme, nonce)
+	body := fillSlots(doc.Body, version, l, nonce)
 	hd.Set("Content-Type", "text/html; charset=utf-8")
 	hd.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(doc.Status)
 	if r.Method != http.MethodHead {
-		// #nosec G705 -- the binary's own document; what it takes from the request is a theme of two values and the escaped version
+		// #nosec G705 -- the binary's own document; what it takes from the request is a scheme of two values, a theme's lower-case name and the escaped version
 		_, _ = w.Write(body)
 	}
 }

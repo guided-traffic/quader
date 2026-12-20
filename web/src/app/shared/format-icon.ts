@@ -96,7 +96,7 @@ export function formatIcon(name: string): FormatIcon {
  * `<quader-format-icon [format]>`: the icon `formatIcon` decides, one em square, so the place sets its size with `font-size`. Where the
  * format's name stands as text beside it (R-UI-006: icon plus text), it is decoration: the logo has an empty `alt` and Quader's icon is
  * hidden from assistive technology, and a screen reader says the name once. Which variant of a logo shows follows Quader's theme, not
- * only the system's: the classes `logo-on-light` and `logo-on-dark` are switched by `_icons.scss` on `data-theme` (an `<img>` cannot
+ * only the system's: the classes `logo-on-light` and `logo-on-dark` are switched by `_icons.scss` on `data-scheme` (an `<img>` cannot
  * read it). Quader's icon is drawn in `currentColor`, so it takes the colour of the text around it in both schemes; it holds no text of
  * the document, so it adds nothing to the visible text of what it stands in. Only `<quader-format-mark>` names the format.
  */

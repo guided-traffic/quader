@@ -4,7 +4,7 @@ Keep the installation's configuration as Terraform code, with the provider every
 repository.
 
 A [provisioning pipeline](provisioning-pipelines.md) applies the code with its CI token; the provider covers projects, repositories,
-members, policies and CI mappings.
+members, policies, CI mappings and the installation's theme (`quader_default_theme`, [Configure](../operate/configuration.md#the-installations-theme)).
 
 ```mermaid
 flowchart LR

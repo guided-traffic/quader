@@ -1,9 +1,13 @@
 // The palette's contrast, computed from the stylesheets themselves (Q-UI-88, Q-UI-96,
 // docs/developer/design-language.md). jsdom paints nothing, so axe's `color-contrast` runs only in the
-// browser tier; this test holds the accent pairs in the unit tier, where a colour change is made.
+// browser tier; this test holds the accent pairs in the unit tier, where a colour change is made. Every pair holds in both themes
+// (R-UI-293): Cold, whose colours _tokens.scss holds with every form, and Warm, whose colours stand over Cold's (_theme-warm.scss).
+// A theme sets colours and nothing else; the last tests hold that.
 import tokensScss from './_tokens.scss' with { loader: 'text' };
+import warmScss from './_theme-warm.scss' with { loader: 'text' };
 
 type Scheme = 'light' | 'dark';
+type Palette = ReadonlyMap<string, readonly [string, string]>;
 type Rgba = readonly [number, number, number, number];
 
 /** Splits at the commas that are not inside parentheses: `rgb(1 2 3 / 4%), #fff`. */
@@ -25,10 +29,10 @@ function splitTop(s: string): string[] {
   return out;
 }
 
-/** Every `light-dark()` pair of the Quader tokens. */
-function readPalette(): Map<string, readonly [string, string]> {
+/** Every `light-dark()` pair of the block that the selector opens. */
+function readBlock(scss: string, selector: string): Map<string, readonly [string, string]> {
   const vals = new Map<string, readonly [string, string]>();
-  const root = tokensScss.split(':root {')[1]?.split('\n}')[0] ?? '';
+  const root = scss.split(`${selector} {`)[1]?.split('\n}')[0] ?? '';
   for (const m of root.matchAll(/^\s*(--quader-[a-z0-9-]+):\s*(.+);\s*$/gm)) {
     const v = (m[2] ?? '').trim();
     const pair = /^light-dark\((.+)\)$/.exec(v);
@@ -38,17 +42,24 @@ function readPalette(): Map<string, readonly [string, string]> {
   return vals;
 }
 
-const palette = readPalette();
-
-function colour(name: string, scheme: Scheme): Rgba {
-  const pair = palette.get(name);
+/** The selector of Warm's block: the root element's `data-theme="warm"`. */
+const WARM = ":root[data-theme='warm']";
+const cold = readBlock(tokensScss, ':root');
+const warmBlock = readBlock(warmScss, WARM);
+/** The themes' palettes: Cold's tokens, and Warm's colours over them, as the root element's `data-theme="warm"` sets them. */
+const palettes: Record<'cold' | 'warm', Palette> = {
+  cold,
+  warm: new Map([...cold, ...warmBlock]),
+};
+function colour(name: string, scheme: Scheme, p: Palette): Rgba {
+  const pair = p.get(name);
   if (!pair) throw new Error(`${name} is not set in _tokens.scss`);
-  return parse(scheme === 'light' ? pair[0] : pair[1], scheme);
+  return parse(scheme === 'light' ? pair[0] : pair[1], scheme, p);
 }
 
-function parse(v: string, scheme: Scheme): Rgba {
+function parse(v: string, scheme: Scheme, p: Palette): Rgba {
   const ref = /var\((--[a-z0-9-]+)\)/.exec(v);
-  if (ref?.[1] && !v.startsWith('#')) return colour(ref[1], scheme);
+  if (ref?.[1] && !v.startsWith('#')) return colour(ref[1], scheme, p);
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(v);
   if (hex) return [parseInt(hex[1] ?? '', 16), parseInt(hex[2] ?? '', 16), parseInt(hex[3] ?? '', 16), 1];
   const rgb = /^rgb\((\d+) (\d+) (\d+) \/ (\d+)%\)$/.exec(v);
@@ -206,6 +217,8 @@ const surfaces: Record<string, string | readonly [string, string]> = {
   'default button': ['--quader-btn-default-bg', '--quader-surface'],
   'default button hover': ['--quader-btn-default-bg-hover', '--quader-surface'],
   'tertiary button hover': ['--quader-btn-tertiary-bg-hover', '--quader-surface'],
+  // The chosen segment of a segmented control (Q-UI-1663), Warm's selected chip.
+  'chosen segment': ['--quader-btn-selected-bg', '--quader-surface'],
   'danger fill': '--quader-danger-fill',
   control: ['--quader-control-bg', '--quader-surface'],
   // The reference's translucent fills, measured over what they sit on (Q-UI-128): the default button on the page and on
@@ -250,15 +263,15 @@ const surfaces: Record<string, string | readonly [string, string]> = {
   'reader mark': ['--quader-code-mark-bg', '--quader-code-bg'],
 };
 
-function surface(name: string, scheme: Scheme): Rgba {
+function surface(name: string, scheme: Scheme, p: Palette): Rgba {
   const s = surfaces[name];
   if (s === undefined) throw new Error(`unknown surface ${name}`);
-  return typeof s === 'string' ? colour(s, scheme) : over(colour(s[0], scheme), colour(s[1], scheme));
+  return typeof s === 'string' ? colour(s, scheme, p) : over(colour(s[0], scheme, p), colour(s[1], scheme, p));
 }
 
-function measure(fg: string, on: string, scheme: Scheme): number {
-  const bg = surface(on, scheme);
-  let f = colour(fg, scheme);
+function measure(fg: string, on: string, scheme: Scheme, p: Palette): number {
+  const bg = surface(on, scheme, p);
+  let f = colour(fg, scheme, p);
   if (f[3] < 1) f = over(f, bg);
   return ratio(f, bg);
 }
@@ -309,6 +322,7 @@ const textPairs: readonly (readonly [string, string])[] = [
   ['--quader-control-fg', 'default button'],
   ['--quader-control-fg', 'default button hover'],
   ['--quader-control-fg', 'tertiary button hover'],
+  ['--quader-btn-selected-fg', 'chosen segment'],
   ['--quader-control-fg', 'page'],
   ['--quader-on-danger', 'danger fill'],
   ['--quader-control-fg', 'control'],
@@ -318,6 +332,8 @@ const textPairs: readonly (readonly [string, string])[] = [
   ['--quader-control-fg', 'default button on the frame'],
   ['--quader-control-fg', 'default button hover on the frame'],
   ['--quader-nav-fg', 'side bar'],
+  // The title of a block of the side bar (R-UI-168).
+  ['--quader-section-label-color', 'side bar'],
   ['--quader-nav-fg', 'top bar hover'],
   ['--quader-control-fg', 'menu item hover'],
   // The project switcher (Q-UI-129): the projects on the menu fill, and the headings and keys in the muted tone of the frame.
@@ -420,12 +436,15 @@ const markPairs: readonly (readonly [string, string])[] = [
   ['--quader-chart-usage', 'card'],
 ];
 
+/** The pairs below the minimum, in either scheme of either theme. */
 function failures(pairs: readonly (readonly [string, string])[], min: number): string[] {
   const out: string[] = [];
-  for (const [fg, on] of pairs) {
-    for (const scheme of ['light', 'dark'] as const) {
-      const r = measure(fg, on, scheme);
-      if (r < min) out.push(`${fg} on ${on} (${scheme}): ${r.toFixed(2)}:1`);
+  for (const [name, p] of Object.entries(palettes)) {
+    for (const [fg, on] of pairs) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const r = measure(fg, on, scheme, p);
+        if (r < min) out.push(`${fg} on ${on} (${name}, ${scheme}): ${r.toFixed(2)}:1`);
+      }
     }
   }
   return out;
@@ -434,70 +453,96 @@ function failures(pairs: readonly (readonly [string, string])[], min: number): s
 /** The grades that are green on purpose: the good end of the scale (Q-UI-370). */
 const goodGrades = ['--quader-grade-s', '--quader-grade-a', '--quader-grade-b', '--quader-grade-s-ink'];
 
+/** The two themes' palettes with their names, for the tests that walk both. */
+const both = Object.entries(palettes) as [keyof typeof palettes, Palette][];
+
+const isGreen = (c: Rgba): boolean => {
+  const { hue, saturation } = hueOf(c);
+  return saturation > 0.15 && hue >= 75 && hue <= 165;
+};
+
+/** The distance of two hues on the circle, in degrees. */
+const hueApart = (a: number, b: number): number => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+
+/** The hue band of each theme's accent: Cold's blue, Warm's orange-red. */
+const accentHues: Record<keyof typeof palettes, readonly [number, number]> = { cold: [200, 220], warm: [12, 24] };
+
 describe('palette', () => {
-  it('R-UI-044 the accent, the link and their neighbours read as text at 4.5:1 on every surface they sit on, in both schemes', () => {
+  it('R-UI-044 the accent, the link and their neighbours read as text at 4.5:1 on every surface they sit on, in both schemes of both themes', () => {
     expect(failures(textPairs, 4.5)).toEqual([]);
   });
 
-  it('R-UI-044 the focus ring and the accent marks keep 3:1 against what is next to them (WCAG 1.4.11)', () => {
+  it('R-UI-044 the focus ring and the accent marks keep 3:1 against what is next to them (WCAG 1.4.11), in both themes', () => {
     expect(failures(markPairs, 3)).toEqual([]);
   });
 
-  it('R-UI-044 the focus ring is the accent', () => {
+  it('R-UI-044 the focus ring is the accent, in both themes', () => {
     const ring = '2px solid var(--quader-accent)';
-    expect(palette.get('--quader-focus-ring')).toEqual([ring, ring]);
+    for (const [, p] of both) expect(p.get('--quader-focus-ring')).toEqual([ring, ring]);
   });
 
-  it('R-UI-002 the accent is blue, and green marks a positive status only', () => {
-    const isGreen = (c: Rgba) => {
-      const { hue, saturation } = hueOf(c);
-      return saturation > 0.15 && hue >= 75 && hue <= 165;
-    };
-    for (const scheme of ['light', 'dark'] as const) {
-      for (const name of ['--quader-accent', '--quader-link', '--quader-nav-accent']) {
-        const { hue } = hueOf(colour(name, scheme));
-        expect(hue, `${name} (${scheme})`).toBeGreaterThanOrEqual(200);
-        expect(hue, `${name} (${scheme})`).toBeLessThanOrEqual(220);
-      }
-      expect(isGreen(colour('--quader-status-ok', scheme)), `--quader-status-ok (${scheme})`).toBe(true);
-      const green: string[] = [];
-      for (const name of palette.keys()) {
-        // The positive status, as text or as its badge (Q-UI-128), and the good grades S, A and B with S's letter (Q-UI-370).
-        if (name === '--quader-status-ok' || name.startsWith('--quader-badge-ok-') || goodGrades.includes(name)) continue;
-        let c: Rgba;
-        try {
-          c = colour(name, scheme);
-        } catch {
-          continue; // a length, a shadow or another token that is no colour
+  it('R-UI-002 the accent is blue (Cold) or orange-red (Warm), an error\'s red and a warning\'s amber stand apart from it, and green marks a positive status only', () => {
+    for (const [name, p] of both) {
+      const [from, to] = accentHues[name];
+      for (const scheme of ['light', 'dark'] as const) {
+        const where = `${name}, ${scheme}`;
+        const accent = hueOf(colour('--quader-accent', scheme, p)).hue;
+        for (const token of ['--quader-accent', '--quader-link', '--quader-nav-accent', '--quader-accent-fill']) {
+          const { hue } = hueOf(colour(token, scheme, p));
+          expect(hue, `${token} (${where})`).toBeGreaterThanOrEqual(from);
+          expect(hue, `${token} (${where})`).toBeLessThanOrEqual(to);
         }
-        if (isGreen(c)) green.push(name);
+        // A danger button beside the confirm button, a failure beside a link: never the accent's hue.
+        for (const token of ['--quader-danger-fill', '--quader-status-bad', '--quader-error']) {
+          expect(hueApart(hueOf(colour(token, scheme, p)).hue, accent), `${token} (${where})`).toBeGreaterThanOrEqual(25);
+        }
+        // A warning's word beside a link reads as a warning, not as one more link.
+        for (const token of ['--quader-accent', '--quader-link']) {
+          const apart = deltaE2000(colour('--quader-status-warn', scheme, p), colour(token, scheme, p));
+          expect(apart, `--quader-status-warn from ${token} (${where})`).toBeGreaterThanOrEqual(20);
+        }
+        expect(isGreen(colour('--quader-status-ok', scheme, p)), `--quader-status-ok (${where})`).toBe(true);
+        const green: string[] = [];
+        for (const token of p.keys()) {
+          // The positive status, as text or as its badge (Q-UI-128), and the good grades S, A and B with S's letter (Q-UI-370).
+          if (token === '--quader-status-ok' || token.startsWith('--quader-badge-ok-') || goodGrades.includes(token)) continue;
+          let c: Rgba;
+          try {
+            c = colour(token, scheme, p);
+          } catch {
+            continue; // a length, a shadow or another token that is no colour
+          }
+          if (isGreen(c)) green.push(token);
+        }
+        expect(green, where).toEqual([]);
       }
-      expect(green, scheme).toEqual([]);
     }
   });
 
-  it('R-UI-092 a severity without findings is faint, and its 0 keeps 4.5:1 on its faint fill in both schemes', () => {
+  it('R-UI-092 a severity without findings is faint, and its 0 keeps 4.5:1 on its faint fill in both schemes of both themes', () => {
     const faint: string[] = [];
-    for (const scheme of ['light', 'dark'] as const) {
-      const page = colour('--quader-surface', scheme);
-      const ink = colour('--quader-on-surface', scheme);
-      for (const name of ['--quader-sev-critical', '--quader-sev-high', '--quader-sev-medium', '--quader-sev-low', '--quader-sev-unknown', '--quader-sev-unknown-light']) {
-        const c = colour(name, scheme);
-        const fill = over([c[0], c[1], c[2], 0.28], page);
-        const r = ratio(ink, fill);
-        if (r < 4.5) faint.push(`--quader-on-surface on ${name} at 28 % (${scheme}): ${r.toFixed(2)}:1`);
+    for (const [name, p] of both) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const page = colour('--quader-surface', scheme, p);
+        const ink = colour('--quader-on-surface', scheme, p);
+        for (const token of ['--quader-sev-critical', '--quader-sev-high', '--quader-sev-medium', '--quader-sev-low', '--quader-sev-unknown', '--quader-sev-unknown-light']) {
+          const c = colour(token, scheme, p);
+          const fill = over([c[0], c[1], c[2], 0.28], page);
+          const r = ratio(ink, fill);
+          if (r < 4.5) faint.push(`--quader-on-surface on ${token} at 28 % (${name}, ${scheme}): ${r.toFixed(2)}:1`);
+        }
       }
     }
     expect(faint).toEqual([]);
   });
 
   it('R-UI-002 R-UI-090 the grades from C to E and N/A are not green: green stays a good sign', () => {
-    const isGreen = (c: Rgba) => {
-      const { hue, saturation } = hueOf(c);
-      return saturation > 0.15 && hue >= 75 && hue <= 165;
-    };
-    for (const scheme of ['light', 'dark'] as const) {
-      for (const name of ['--quader-grade-c', '--quader-grade-d', '--quader-grade-e', '--quader-grade-na']) expect(isGreen(colour(name, scheme)), name).toBe(false);
+    for (const [name, p] of both) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const token of ['--quader-grade-c', '--quader-grade-d', '--quader-grade-e', '--quader-grade-na']) {
+          expect(isGreen(colour(token, scheme, p)), `${token} (${name}, ${scheme})`).toBe(false);
+        }
+      }
     }
   });
 
@@ -507,13 +552,15 @@ describe('palette', () => {
     const fills = ['--quader-sev-critical', '--quader-sev-high', '--quader-sev-medium', '--quader-sev-low', '--quader-sev-none'];
     const marks = severityMarks.slice(0, 5);
     const close: string[] = [];
-    for (const scheme of ['light', 'dark'] as const) {
-      for (const [vision, m] of Object.entries(dichromacy)) {
-        for (const names of [fills, marks]) {
-          for (let i = 1; i < names.length; i++) {
-            const [a = '', b = ''] = [names[i - 1], names[i]];
-            const d = deltaE2000(simulate(colour(a, scheme), m), simulate(colour(b, scheme), m));
-            if (d < 9) close.push(`${a} and ${b} (${scheme}, ${vision}): ${d.toFixed(1)}`);
+    for (const [name, p] of both) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const [vision, m] of Object.entries(dichromacy)) {
+          for (const names of [fills, marks]) {
+            for (let i = 1; i < names.length; i++) {
+              const [a = '', b = ''] = [names[i - 1], names[i]];
+              const d = deltaE2000(simulate(colour(a, scheme, p), m), simulate(colour(b, scheme, p), m));
+              if (d < 9) close.push(`${a} and ${b} (${name}, ${scheme}, ${vision}): ${d.toFixed(1)}`);
+            }
           }
         }
       }
@@ -523,11 +570,12 @@ describe('palette', () => {
 
   it('R-UI-092 R-VULN-022 a severity\'s mark is a tone of its fill: the same hue within 12 degrees in LCh, in both schemes', () => {
     const apart: string[] = [];
-    for (const scheme of ['light', 'dark'] as const) {
-      for (const s of ['critical', 'high', 'medium', 'low']) {
-        const d = Math.abs(lchHue(colour(`--quader-sev-${s}-mark`, scheme)) - lchHue(colour(`--quader-sev-${s}`, scheme)));
-        const dh = Math.min(d, 360 - d);
-        if (dh > 12) apart.push(`${s} (${scheme}): ${dh.toFixed(1)} degrees`);
+    for (const [name, p] of both) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const s of ['critical', 'high', 'medium', 'low']) {
+          const dh = hueApart(lchHue(colour(`--quader-sev-${s}-mark`, scheme, p)), lchHue(colour(`--quader-sev-${s}`, scheme, p)));
+          if (dh > 12) apart.push(`${s} (${name}, ${scheme}): ${dh.toFixed(1)} degrees`);
+        }
       }
     }
     expect(apart).toEqual([]);
@@ -536,10 +584,84 @@ describe('palette', () => {
   it('R-UI-044 the logo plate lifts a dark mark off the dark scheme: the mark reaches 3:1 on it, and the plate stands out from every surface', () => {
     // Debian's swirl (#a80030, its open use logo) has no variant for a dark ground; on the dark surfaces it is 1.9:1 to 2.3:1.
     const swirl: Rgba = [0xa8, 0x00, 0x30, 1];
-    const plate = colour('--quader-logo-plate', 'dark');
-    expect(ratio(swirl, plate)).toBeGreaterThanOrEqual(3);
-    for (const name of ['--quader-surface', '--quader-surface-raised', '--quader-table-head-bg', '--quader-row-hover', '--quader-accent-container']) {
-      expect(ratio(plate, colour(name, 'dark')), name).toBeGreaterThanOrEqual(3);
+    for (const [name, p] of both) {
+      const plate = colour('--quader-logo-plate', 'dark', p);
+      expect(ratio(swirl, plate), name).toBeGreaterThanOrEqual(3);
+      for (const token of ['--quader-surface', '--quader-surface-raised', '--quader-table-head-bg', '--quader-row-hover', '--quader-accent-container']) {
+        expect(ratio(plate, colour(token, 'dark', p)), `${token} (${name})`).toBeGreaterThanOrEqual(3);
+      }
     }
+  });
+
+  it('R-UI-293 Warm sets only tokens that Cold has, so every component reads it through the tokens it already reads', () => {
+    expect([...warmBlock.keys()].filter((t) => !cold.has(t))).toEqual([]);
+  });
+
+  it('R-UI-293 a theme sets colours and nothing else: every value of Warm\'s block is a colour, of a token that is a colour in Cold', () => {
+    // Exactly a colour: a hex, an rgb() with its alpha, transparent, or a whole var() of a colour token; "2px solid var(--quader-accent)"
+    // is none.
+    const strictColour = (v: string, scheme: Scheme, p: Palette): boolean => {
+      const ref = /^var\((--quader-[a-z0-9-]+)\)$/.exec(v);
+      if (ref?.[1]) {
+        const pair = p.get(ref[1]);
+        return pair !== undefined && strictColour(scheme === 'light' ? pair[0] : pair[1], scheme, p);
+      }
+      return v === 'transparent' || /^#[0-9a-f]{6}$/i.test(v) || /^rgb\(\d+ \d+ \d+ \/ \d+%\)$/.test(v);
+    };
+    const notColour: string[] = [];
+    for (const [token, [light, dark]] of warmBlock) {
+      for (const [scheme, v] of [['light', light], ['dark', dark]] as const) {
+        if (!strictColour(v, scheme, palettes.warm)) notColour.push(`${token} (${scheme}): ${v}`);
+        const coldPair = cold.get(token);
+        const coldValue = scheme === 'light' ? coldPair?.[0] : coldPair?.[1];
+        if (coldValue === undefined || !strictColour(coldValue, scheme, cold)) notColour.push(`${token} is no colour in Cold (${scheme})`);
+      }
+    }
+    expect(notColour).toEqual([]);
+  });
+
+  it('R-UI-293 an outline is a form both themes share: a pill\'s and the chosen segment\'s are drawn in both schemes of both themes', () => {
+    // The outline's presence is shared, its colour the theme's (the owner, 2026-12-20): a theme that made one transparent would take the
+    // form away. The chosen segment's outline stands apart from its fill, at rest and under the pointer.
+    const outlines = [
+      '--quader-pill-border',
+      ...['neutral', 'ok', 'warn', 'bad', 'info'].map((s) => `--quader-badge-${s}-border`),
+      '--quader-btn-selected-border',
+      '--quader-btn-selected-border-hover',
+    ];
+    const missing: string[] = [];
+    for (const [name, p] of both) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const token of outlines) {
+          const pair = p.get(token);
+          const v = scheme === 'light' ? pair?.[0] : pair?.[1];
+          if (v === undefined || v === 'transparent' || colour(token, scheme, p)[3] === 0) missing.push(`${token} (${name}, ${scheme})`);
+        }
+        for (const [border, fill] of [
+          ['--quader-btn-selected-border', '--quader-btn-selected-bg'],
+          ['--quader-btn-selected-border-hover', '--quader-btn-selected-bg-hover'],
+        ] as const) {
+          if (missing.some((m) => m.startsWith(`${border} (`))) continue;
+          const r = ratio(over(colour(border, scheme, p), colour('--quader-surface', scheme, p)), over(colour(fill, scheme, p), colour('--quader-surface', scheme, p)));
+          if (r < 1.2) missing.push(`${border} on ${fill} (${name}, ${scheme}): ${r.toFixed(2)}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('R-UI-293 the file of Warm holds its block alone, and the block declares custom properties alone: no rule sets a form', () => {
+    const code = warmScss.replace(/^\s*\/\/.*$/gm, '').trim();
+    expect(code.startsWith(`${WARM} {`), 'the block is the file').toBe(true);
+    expect(code.endsWith('}'), 'the block ends the file').toBe(true);
+    const body = code.slice(`${WARM} {`.length, -1);
+    expect(body.includes('{'), 'no nested rule').toBe(false);
+    const declarations = body
+      .split(';')
+      .map((d) => d.trim())
+      .filter((d) => d !== '');
+    expect(declarations.filter((d) => !/^--quader-[a-z0-9-]+:/.test(d))).toEqual([]);
+    // Each on a line of its own, so the test of the colours above reads every one of them.
+    expect(declarations.length).toBe(warmBlock.size);
   });
 });

@@ -113,5 +113,10 @@
       "gecachte",
       "gecachten"
     ]
+  },
+  {
+    "en": ["theme", "themes"],
+    "de": ["Theme"],
+    "not": ["Design", "Designs", "Farbthema", "Farbschema"]
   }
 ]

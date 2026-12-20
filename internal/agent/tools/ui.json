@@ -1948,6 +1948,12 @@
    ]
   },
   {
+   "id": "putSystemTheme",
+   "sources": [
+    "web/src/app/features/settings/general-settings.html"
+   ]
+  },
+  {
    "id": "putSystemTimeFormat",
    "sources": [
     "web/src/app/features/settings/general-settings.html"

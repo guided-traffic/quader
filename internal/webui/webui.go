@@ -14,7 +14,8 @@
 //     store every release's replicas publish their hashed files to (R-HA-020, Q-HA-120). Any
 //     other missing path whose last segment has an extension is a 404, except below `packages/`, where a dot belongs to a package name.
 //   - every other path under a locale is a client-side route and answers with the locale's
-//     index.html (SPA fallback), with a fresh CSP nonce and the document headers of R-UI-001.
+//     index.html (SPA fallback), with a fresh CSP nonce, the theme of Options.Theme in its root element and the document headers of
+//     R-UI-001.
 package webui
 
 import (
@@ -47,6 +48,13 @@ const (
 	HeadSlot = "<!--QUADER_HEAD-->"
 	PageSlot = "<!--QUADER_PAGE-->"
 )
+
+// ThemeSlot is the value of the data-theme attribute of a document's root element (`<html data-theme="QUADER_THEME">`), which
+// [Options.Theme] fills before the first paint (R-UI-293); a document without the slot is left as it is.
+const ThemeSlot = "QUADER_THEME"
+
+// themeName is what a theme may be: the slot is an attribute's value, so nothing else is written into it.
+var themeName = regexp.MustCompile(`^[a-z]{1,16}$`)
 
 // Fill is what [Options.Page] answers for a document: its status, 0 for 200, and the bytes that replace [HeadSlot] and
 // [PageSlot]. The bytes are written as they are: the caller escapes what it puts in.
@@ -94,6 +102,10 @@ type Options struct {
 	// Build names the build of Assets ([BuildOf]): every document carries it in a meta element [BuildMeta] at [HeadSlot], so that
 	// the window knows the build it runs (R-UI-213). Optional; the main installation passes it, the Bastion does not.
 	Build string
+	// Theme answers the theme a document shows from its first paint (R-UI-293, R-UI-294): the signed-in reader's, else the
+	// installation's. It fills [ThemeSlot]; an answer that is no lower-case word, and a nil Theme, leave the attribute empty, which
+	// is the tokens' own theme. Optional; the main installation passes it.
+	Theme func(r *http.Request) string
 }
 
 // Handler serves the UI. It is safe for concurrent use.
@@ -110,6 +122,7 @@ type Handler struct {
 	page          func(http.ResponseWriter, *http.Request, string, string) Fill
 	problem       func(http.ResponseWriter, *http.Request, int)
 	buildMeta     []byte // nil without Options.Build
+	theme         func(*http.Request) string
 }
 
 // bundle is one locale: the index.html template and, for a real build, the asset tree.
@@ -168,6 +181,7 @@ func New(opts Options) (*Handler, error) {
 		page:          opts.Page,
 		problem:       opts.Problem,
 		buildMeta:     buildMetaTag(opts.Build),
+		theme:         opts.Theme,
 	}
 	if h.referrer == "" {
 		h.referrer = "same-origin"
@@ -385,6 +399,7 @@ func (h *Handler) serveIndex(w http.ResponseWriter, r *http.Request, b *bundle) 
 	}
 	body = fillSlot(body, HeadSlot, append(slices.Clip(h.buildMeta), f.Head...))
 	body = fillSlot(body, PageSlot, f.Body)
+	body = bytes.Replace(body, []byte(ThemeSlot), []byte(h.themeOf(r)), 1)
 	hd.Set("Content-Type", "text/html; charset=utf-8")
 	hd.Set("Content-Length", strconv.Itoa(len(body)))
 	hd.Set("Cache-Control", "no-cache")
@@ -396,6 +411,17 @@ func (h *Handler) serveIndex(w http.ResponseWriter, r *http.Request, b *bundle) 
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(body)
 	}
+}
+
+// themeOf is the theme of the document of r, "" without Options.Theme or for an answer that is no theme's name.
+func (h *Handler) themeOf(r *http.Request) string {
+	if h.theme == nil {
+		return ""
+	}
+	if t := h.theme(r); themeName.MatchString(t) {
+		return t
+	}
+	return ""
 }
 
 // fillSlot replaces the first slot of a document with fill; a document without the slot, or no fill, is left as it is.

@@ -90,3 +90,24 @@ func TestR_UI_225_LegalTexts(t *testing.T) {
 		}
 	})
 }
+
+// TestR_UI_294_TheConfiguredTheme: ui.default_theme is empty by default, so that the administrator's setting applies, takes cold and
+// warm, and refuses any other value naming the key.
+func TestR_UI_294_TheConfiguredTheme(t *testing.T) {
+	if u := mustLoad(t, Options{Environ: servableEnv(), Command: CommandServe}).Config.UI; u.DefaultTheme != "" {
+		t.Errorf("ui.default_theme = %q, want empty", u.DefaultTheme)
+	}
+	if FactoryTheme != "warm" || strings.Join(Themes(), " ") != "cold warm" {
+		t.Errorf("factory %q, themes %v", FactoryTheme, Themes())
+	}
+	for _, theme := range Themes() {
+		if l, err := loadM2(t, "ui:\n  default_theme: "+theme+"\n"); err != nil || l.Config.UI.DefaultTheme != theme {
+			t.Errorf("%s: %v", theme, err)
+		}
+	}
+	for _, bad := range []string{"Warm", "light", "dark"} {
+		if _, err := loadM2(t, "ui:\n  default_theme: "+bad+"\n"); err == nil || !strings.Contains(err.Error(), "ui.default_theme") {
+			t.Errorf("%s: %v, want an error naming ui.default_theme", bad, err)
+		}
+	}
+}

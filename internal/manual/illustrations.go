@@ -318,7 +318,7 @@ func (i memInfo) Sys() any           { return nil }
 
 // containsSlot names a slot of the server's that a page's text holds, or "".
 func containsSlot(raw []byte) string {
-	for _, slot := range []string{VersionSlot, ThemeSlot, NonceSlot} {
+	for _, slot := range []string{VersionSlot, SchemeSlot, ThemeSlot, NonceSlot} {
 		if bytes.Contains(raw, []byte(slot)) {
 			return slot
 		}

@@ -13,13 +13,16 @@ import (
 	"strings"
 )
 
-// The slots of a document that the server fills per request (R-API-054, Q-UI-1676): the version of the binary where the caller
-// may read it, the theme stored in the caller's account, and the nonce of the response's CSP. A document holds the version and
-// the theme exactly once, the nonce once in its meta element and once more in every diagram it inlines.
+// The slots of a document that the server fills per request (R-API-054, Q-UI-1676, R-UI-293): the version of the binary where the
+// caller may read it, the scheme stored in the caller's account, the theme (the caller's, else the installation's), and the nonce of
+// the response's CSP. A document holds the version, the scheme and the theme exactly once, the nonce once in its meta element and once
+// more in every diagram it inlines.
 const (
 	// VersionSlot is replaced by the version label of the header, or by nothing.
 	VersionSlot = "<!--QUADER_DOCS_VERSION-->"
-	// ThemeSlot is the value of the root element's data-account-theme: "light", "dark" or empty.
+	// SchemeSlot is the value of the root element's data-account-scheme: "light", "dark" or empty.
+	SchemeSlot = "QUADER_DOCS_SCHEME"
+	// ThemeSlot is the value of the root element's data-theme: "cold", "warm" or empty (the tokens' own theme, Cold).
 	ThemeSlot = "QUADER_DOCS_THEME"
 	// NonceSlot is the nonce of the response's CSP: the value of the meta element csp-nonce, which a style the page adds
 	// carries, and of the nonce attribute of a diagram's style element (R-UI-276).
@@ -165,10 +168,10 @@ type view struct {
 	Public bool
 	Legal  []LegalPage
 	// SearchIndex is the address of the search index; empty on a document without the search field (the sign-in page).
-	SearchIndex            string
-	VersionSlot, ThemeSlot template.HTML
-	NonceSlot              string
-	Title, Summary         string
+	SearchIndex                        string
+	VersionSlot, SchemeSlot, ThemeSlot template.HTML
+	NonceSlot                          string
+	Title, Summary                     string
 	// Kind is home, section, page, legal, not-found, sign-in or error.
 	Kind string
 	// RequestID is the request ID an error page names (Kind error).
@@ -219,8 +222,9 @@ func newSite(m *Manual, a Assets, public bool, legal []LegalPage) (*Site, error)
 	base := view{
 		Base: m.base, Stylesheet: asset(a.Stylesheet), Script: asset(a.Script), Favicon: m.base + AssetDir + Favicon,
 		Public: public, Legal: legal,
-		// #nosec G203 -- the two slots are constants of this package
-		VersionSlot: template.HTML(VersionSlot), ThemeSlot: template.HTML(ThemeSlot), NonceSlot: NonceSlot, Sections: m.sections,
+		// #nosec G203 -- the three slots are constants of this package
+		VersionSlot: template.HTML(VersionSlot), SchemeSlot: template.HTML(SchemeSlot), ThemeSlot: template.HTML(ThemeSlot),
+		NonceSlot: NonceSlot, Sections: m.sections,
 	}
 	s := &Site{m: m, docs: map[string]*Document{}}
 	s.tmpl = tmpl
@@ -241,7 +245,8 @@ func newSite(m *Manual, a Assets, public bool, legal []LegalPage) (*Site, error)
 			return nil, err
 		}
 		body := b.Bytes()
-		if bytes.Count(body, []byte(VersionSlot)) != 1 || bytes.Count(body, []byte(ThemeSlot)) != 1 || bytes.Count(body, []byte(NonceSlot)) < 1 {
+		if bytes.Count(body, []byte(VersionSlot)) != 1 || bytes.Count(body, []byte(SchemeSlot)) != 1 || bytes.Count(body, []byte(ThemeSlot)) != 1 ||
+			bytes.Count(body, []byte(NonceSlot)) < 1 {
 			return nil, fmt.Errorf("manual: the document %q does not hold each slot once", v.Title)
 		}
 		fmt.Fprintf(sum, "%d\x00%s\x00", status, body)

@@ -318,6 +318,7 @@ export const AGENT_FORMS = [
   'putStorageSettings',
   'putSystemBanner',
   'putSystemMaintenance',
+  'putSystemTheme',
   'putSystemTimeFormat',
   'quickSetupRepositories',
   'reindexRepository',

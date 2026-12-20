@@ -209,3 +209,51 @@ func (s *Server) PutSystemTimeFormat(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, r, http.StatusOK, gen.TimeFormatSetting{TimeFormat: gen.TimeFormat(out.TimeFormat)})
 }
+
+// themeRequest is the body of PUT /api/v1/system/theme; a pointer, so that a body without the member is told from one with an empty
+// text.
+type themeRequest struct {
+	Theme *string `json:"theme"`
+}
+
+func themeSetting(t sysstate.Theme) gen.ThemeSetting {
+	return gen.ThemeSetting{Theme: gen.Theme(t.Theme), Declared: t.Declared}
+}
+
+// GetSystemTheme implements GET /api/v1/system/theme (R-UI-294): public, because the sign-in page follows it.
+func (s *Server) GetSystemTheme(w http.ResponseWriter, r *http.Request) {
+	store, err := s.systemState()
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	st, err := store.Read(r.Context())
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.getSystemTheme"))
+		return
+	}
+	writeJSON(w, r, http.StatusOK, themeSetting(st.Theme))
+}
+
+// PutSystemTheme implements PUT /api/v1/system/theme (R-UI-294); settings:write was decided by the shared step. A theme the
+// configuration declares answers 409 managed_by_config (R-API-037).
+func (s *Server) PutSystemTheme(w http.ResponseWriter, r *http.Request) {
+	store, err := s.systemState()
+	var in themeRequest
+	if err == nil {
+		err = DecodeJSON(w, r, &in, s.bodyLimit())
+	}
+	if err == nil && in.Theme == nil {
+		err = errs.E(errs.Invalid, errs.CodeValidation, "The request is invalid.",
+			errs.WithFields(errs.FieldError{Pointer: "/theme", Code: "required", Detail: "theme is required."}))
+	}
+	var out sysstate.Theme
+	if err == nil {
+		out, err = store.SetTheme(r.Context(), s.sysCaller(r), *in.Theme)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, themeSetting(out))
+}

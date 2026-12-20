@@ -14,6 +14,9 @@ export type MaintenanceMode = Schema<'MaintenanceMode'>;
 export type MaintenanceInput = Schema<'MaintenanceInput'>;
 /** The installation's default form of a time (R-UI-251). */
 export type TimeFormatSetting = Schema<'TimeFormatSetting'>;
+/** The installation's theme (R-UI-294) and whether the configuration declares it. */
+export type ThemeSetting = Schema<'ThemeSetting'>;
+export type ThemeSettingInput = Schema<'ThemeSettingInput'>;
 /** The kinds of scanner and the scanner replicas (R-OPS-048). */
 export type ScannerList = Schema<'ScannerList'>;
 export type ScannerKind = Schema<'ScannerKind'>;
@@ -42,6 +45,10 @@ export abstract class SystemApi {
   abstract timeFormat(): Promise<TimeFormatSetting>;
   /** `PUT /api/v1/system/time-format`; the answer is the default after the change. */
   abstract setTimeFormat(input: TimeFormatSetting): Promise<TimeFormatSetting>;
+  /** `GET /api/v1/system/theme` (R-UI-294): public, because the sign-in page shows it. */
+  abstract theme(): Promise<ThemeSetting>;
+  /** `PUT /api/v1/system/theme`; the answer is the theme after the change, 409 `managed_by_config` while the configuration declares it. */
+  abstract setTheme(input: ThemeSettingInput): Promise<ThemeSetting>;
 }
 
 @Injectable()
@@ -86,6 +93,14 @@ export class HttpSystemApi extends SystemApi {
 
   async setTimeFormat(input: TimeFormatSetting): Promise<TimeFormatSetting> {
     return (await this.client.putJson<TimeFormatSetting>('/api/v1/system/time-format', input)).body;
+  }
+
+  async theme(): Promise<ThemeSetting> {
+    return (await this.client.get('/api/v1/system/theme')).body;
+  }
+
+  async setTheme(input: ThemeSettingInput): Promise<ThemeSetting> {
+    return (await this.client.putJson<ThemeSetting>('/api/v1/system/theme', input)).body;
   }
 }
 

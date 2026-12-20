@@ -11,7 +11,8 @@
 # provider, its dev server, its database for the seed; a worktree claims a free one when UI_INSTANCE is unset, instance 1 is the
 # main checkout's.
 # UI_RENDERS_LOCALE=de renders the screens marked `de` against the dev server's German build (Q-UI-1048), UI_RENDERS_ENGINE=firefox or
-# webkit renders in that engine (Q-UI-1049); each into a folder of its own (.out/ui-renders-de, -firefox, -webkit-de).
+# webkit renders in that engine (Q-UI-1049), UI_RENDERS_THEME=cold sets the installation's theme to Cold for the pass (R-UI-293; the
+# default is Warm, the factory theme); each into a folder of its own (.out/ui-renders-de, -firefox, -webkit-de, -cold).
 # UI_RENDERS_SHARD=i/n (make ui-renders SHARD=i/n) renders the i-th of n parts of the screens, as the legs of the job ui-layout do
 # (Q-ARCH-1071): every n-th pair of screen and kind of user (web/e2e/renders/paths.ts). A part leaves the fixtures of the layout checks
 # out, which the job ui-layout-fixtures runs once for all parts (make ui-layout-test), and keeps the pictures of the other parts. A
@@ -37,6 +38,8 @@ web_log="$root/.out/ui-renders.web.log"
 engine="${UI_RENDERS_ENGINE:-chromium}"
 locale="${UI_RENDERS_LOCALE:-en}"
 case "$locale" in en | de) ;; *) echo "UI_RENDERS_LOCALE=$locale: en or de" >&2; exit 1 ;; esac
+theme="${UI_RENDERS_THEME:-warm}"
+case "$theme" in warm | cold) ;; *) echo "UI_RENDERS_THEME=$theme: warm or cold" >&2; exit 1 ;; esac
 shard="${UI_RENDERS_SHARD:-}"
 if [ -n "$shard" ] && ! [[ "$shard" =~ ^[1-9][0-9]*/[1-9][0-9]*$ && "${shard%/*}" -le "${shard#*/}" ]]; then
   echo "UI_RENDERS_SHARD=$shard: i/n with 1 <= i <= n, such as 2/5" >&2
@@ -47,6 +50,10 @@ fi
 docs_shots="${UI_DOCS_SHOTS:-}"
 if [ "$docs_shots" = 1 ] && [ "$locale" != en ]; then
   echo "make docs-shots takes the shots in English, the manual's language: unset UI_RENDERS_LOCALE" >&2
+  exit 1
+fi
+if [ "$docs_shots" = 1 ] && [ "$theme" != warm ]; then
+  echo "make docs-shots takes the shots in the factory theme, Warm: unset UI_RENDERS_THEME" >&2
   exit 1
 fi
 if [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then

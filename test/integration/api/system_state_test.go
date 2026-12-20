@@ -145,6 +145,32 @@ func TestR_OPS_025_SystemBanner(t *testing.T) {
 			t.Errorf("events: %s", got)
 		}
 	})
+
+	t.Run("R-UI-294 the installation's theme: warm until an administrator sets another, read by anyone on every replica", func(t *testing.T) {
+		e := e.at(t)
+		const path = "/api/v1/system/theme"
+		if a := send(t, c, "GET", path, nil); a.Status != 200 || a.JSON(t)["theme"] != "warm" || a.JSON(t)["declared"] != false {
+			t.Fatalf("anonymous, never set: %d %s", a.Status, a.Body)
+		}
+		if a := send(t, c, "PUT", path, map[string]any{"theme": "cold"}, alice...); a.Status != 403 {
+			t.Errorf("alice: %d %s", a.Status, a.Body)
+		}
+		if a := send(t, c, "PUT", path, map[string]any{"theme": "dark"}, admin...); a.Status != 422 {
+			t.Errorf("a mode for a theme: %d %s", a.Status, a.Body)
+		}
+		if a := send(t, c, "PUT", path, map[string]any{"theme": "cold"}, admin...); a.Status != 200 || a.JSON(t)["theme"] != "cold" {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		everyReplica(c, func(i int) {
+			if a := send(t, c, "GET", path, nil); a.JSON(t)["theme"] != "cold" {
+				t.Errorf("replica %d: %s", i, a.Body)
+			}
+		})
+		send(t, c, "PUT", path, map[string]any{"theme": "cold"}, admin...)
+		if got := e.stack.Text(`SELECT count(*)::text || ' ' || max(details->>'from') || ' ' || max(details->>'to') FROM audit_event WHERE action = 'system.theme_changed'`); got != "1 warm cold" {
+			t.Errorf("events: %s", got)
+		}
+	})
 }
 
 func TestR_OPS_024_ReadOnlyMaintenanceMode(t *testing.T) {

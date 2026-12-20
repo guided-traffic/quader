@@ -654,6 +654,10 @@ config:
   #     reload_interval: 1m             # how often a worker reads the identity's files again, 1s to 1h
   #     announce_period: 10m            # how long a new identity is listed before it signs; 0s: current at once
   ui:                                   # api-and-ui.md R-UI-225
+    # The installation's theme, cold or warm: the colours of every page whose reader chose no theme of their own, and of the
+    # sign-in page. Empty declares nothing: an administrator sets it under Settings, General, or a pipeline with the Terraform
+    # resource quader_default_theme, and it is warm until set. A theme declared here is read-only in the UI, the API and Terraform.
+    default_theme: ""                   # example: cold (api-and-ui.md R-UI-294)
     # The imprint and the privacy notice the installation serves itself (/ui/<locale>/legal/imprint and …/privacy), linked at the end
     # of every screen and of the sign-in screen. Markdown, at most 64 KiB per page and language, rendered at start under the README
     # sanitizer: no script, style or SVG, an image becomes a link. The operator answers for what the texts say. A language without a

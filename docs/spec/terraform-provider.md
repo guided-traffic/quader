@@ -75,7 +75,8 @@ member its create and its replace take, so a refresh finds drift and an import f
 | ephemeral `quader_technical_token` | technical tokens of a service account | the secret once at create | the read lacks `ttlSeconds`, `expiresAt`, `scope`, `selfRotatable`; a token is a credential, which a CI token never issues (Q-AUTHZ-446) | later |
 | `quader_policy`, `quader_role_binding` | global policies, role bindings | read gives every input | a role binding is never written by a CI token (Q-AUTHZ-446) | later, static token only for bindings |
 | `quader_ci_issuer` | CI issuers | read gives every input but the request flag `validate` | usually declared in the values; never written by a CI token (Q-AUTHZ-446) | later, static token only |
-| limits, quotas, exposure rules, endpoints, webhooks, the instance settings, delivery rules, signature anchors, well-known repositories | their pages | mostly ETag and full reads | delivery rules and signature anchors have no read of one item and no ETag | later |
+| `quader_default_theme` | `GET\|PUT /api/v1/system/theme` ([api-and-ui.md](api-and-ui.md) R-UI-294) | one value; read gives every input; `PUT` sets it and is idempotent; `409 managed_by_config` while the values declare it | an ETag (the last write wins, as in the admin area); a marker (H-4380) | first |
+| limits, quotas, exposure rules, endpoints, webhooks, the other instance settings, delivery rules, signature anchors, well-known repositories | their pages | mostly ETag and full reads | delivery rules and signature anchors have no read of one item and no ETag | later |
 
 ## Configuration as code
 
@@ -225,7 +226,7 @@ flowchart LR
 
 | Rule | Behaviour |
 |---|---|
-| Identity | each resource's `id` is its import ID: `<projectKey>`, `<projectKey>/<repoKey>`, `<projectKey>/<principalRef>`, `<projectKey>/<name>` for a project policy, `<projectKey>/<issuer>/<name>` for a project CI mapping, `<issuer>/<name>` for a system CI mapping; `terraform import` and an `import` block take it |
+| Identity | each resource's `id` is its import ID: `<projectKey>`, `<projectKey>/<repoKey>`, `<projectKey>/<principalRef>`, `<projectKey>/<name>` for a project policy, `<projectKey>/<issuer>/<name>` for a project CI mapping, `<issuer>/<name>` for a system CI mapping, `default_theme` for the installation's theme; `terraform import` and an `import` block take it |
 | Create | sends `Idempotency-Key`, a UUID kept for the retries of that one create, so a retry after a lost answer creates one resource (R-API-014); an answer without an ETag is followed by one read |
 | Update | a merge patch of the changed attributes, or the resource's replace where it has no patch, with the ETag of the last read as `If-Match` (R-API-012), kept in private state ([Q-TFP-6](#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read)); without a kept ETag nothing is sent ([Q-TFP-16](#q-tfp-16--an-update-without-a-kept-etag-is-not-sent)) |
 | `412` | the diagnostic "changed outside Terraform since the last refresh; run plan again" with `currentEtag`; no retry |
@@ -1195,6 +1196,15 @@ Component: the state of a provisioning pipeline. Subject: whoever reads the stat
 manages: projects, members, policies, mappings with their conditions, upstream URLs. No secret is in it (R-TFP-008), but the
 picture of who may do what is. Live wherever the provider is used; what makes it real is a state backend readable by more people
 than the configuration's screens are. Quader cannot see or protect the backend.
+
+### H-4380 · The installation's theme a pipeline sets carries no marker
+
+Component: `quader_default_theme` ([api-and-ui.md](api-and-ui.md) R-UI-294) and the marker of R-TFP-013. Subject: the installation's
+theme written by a provisioning pipeline. The marker belongs to an object of a project, a repository, a policy or a mapping
+(`managed_marker`, a key per kind); the theme is one value of `system_state` and has none. The admin area's section **Theme** says nothing
+of the pipeline, and an administrator's change there lasts until the next apply sets the code's theme again. Live wherever a pipeline
+declares the resource. It touches colours alone, no access. What shows it: the plan's drift and the audit event `system.theme_changed`,
+whose actor is the job.
 
 ### H-2984 · A provider and a server of different versions only warn
 

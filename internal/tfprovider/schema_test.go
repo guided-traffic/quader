@@ -124,6 +124,8 @@ func TestR_TFP_004_TheValidatorsAreTheDocuments(t *testing.T) {
 		{"an allowed glob", length(claimGroups["allowed"].item().MaxLength), fmt.Sprint(claimGlobMax)},
 		{"a login provider", length(user["loginProvider"].MaxLength), fmt.Sprint(loginProviderMax)},
 		{"what an unknown user gets", fmt.Sprint(user["ifUnknown"].Enum), fmt.Sprint(ifUnknowns())},
+		// quader_default_theme (api-and-ui.md R-UI-294).
+		{"the themes", fmt.Sprint(s["Theme"].Enum), fmt.Sprint(themes())},
 	} {
 		if c.document != c.provider {
 			t.Errorf("%s: the document says %s, the provider validates %s", c.what, c.document, c.provider)

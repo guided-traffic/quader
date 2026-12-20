@@ -46,6 +46,7 @@ flowchart LR
 | [repository_data.go](../../internal/tfprovider/repository_data.go) | data sources `quader_repository` and `quader_repository_defaults` |
 | [policy.go](../../internal/tfprovider/policy.go) | `quader_project_policy`: create, merge patch of the description, the resource set and the entries, import `<project>/<name>`; `expandActions`, the server's presets |
 | [ci_mapping.go](../../internal/tfprovider/ci_mapping.go) | `quader_project_ci_mapping` and `quader_ci_mapping`, one type with `project` set or not: `mappingSchema`, the five operations of either tier, replace with `If-Match`, import `<project>/<issuer>/<name>` or `<issuer>/<name>`; `matchForm`, `conditionValidator` |
+| [theme.go](../../internal/tfprovider/theme.go) | `quader_default_theme`, the installation's theme (api-and-ui.md R-UI-294): `PUT`, then `GET /api/v1/system/theme`; the import ID `default_theme`; a destroy only forgets it; a theme the Helm values declare answers the values' 409 |
 | [ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go) | data source `quader_ci_issuer` |
 | [ci_pick_data.go](../../internal/tfprovider/ci_pick_data.go) | data source `quader_ci_pick`: `conditions:from-pick` of the project's route with `project`, else the system's; `match` in the server's form |
 | [format_data.go](../../internal/tfprovider/format_data.go) | data source `quader_format`: one format of `GET /api/v1/formats` (public, Q-AUTHZ-450) |

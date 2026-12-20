@@ -181,6 +181,7 @@ func (a *api) versionWarning(ctx context.Context, mine string) string {
 func (p *quaderProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		newProjectResource, newMemberResource, newRepositoryResource, newPolicyResource, newProjectCIMappingResource, newCIMappingResource,
+		newDefaultThemeResource,
 	}
 }
 

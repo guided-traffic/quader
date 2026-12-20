@@ -634,7 +634,7 @@
     </unit>
     <unit id="shell.scheme.to-light">
       <notes>
-        <note category="location">src/app/app.ts:215</note>
+        <note category="location">src/app/app.ts:217</note>
       </notes>
       <segment>
         <source>Switch to light mode temporarily (not saved)</source>
@@ -643,7 +643,7 @@
     </unit>
     <unit id="shell.scheme.to-dark">
       <notes>
-        <note category="location">src/app/app.ts:216</note>
+        <note category="location">src/app/app.ts:218</note>
       </notes>
       <segment>
         <source>Switch to dark mode temporarily (not saved)</source>
@@ -6652,9 +6652,18 @@
         <target>Standard-Datumsformat geändert</target>
       </segment>
     </unit>
-    <unit id="audit.action.system.deletions_paused">
+    <unit id="audit.action.system.theme_changed">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:543</note>
+      </notes>
+      <segment>
+        <source>Default theme changed</source>
+        <target>Standard-Theme geändert</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.system.deletions_paused">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -6663,7 +6672,7 @@
     </unit>
     <unit id="audit.action.system.deletions_resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
       </notes>
       <segment>
         <source>Deletions resumed</source>
@@ -6672,7 +6681,7 @@
     </unit>
     <unit id="audit.action.system.job.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
       </notes>
       <segment>
         <source>Job cancelled</source>
@@ -6681,7 +6690,7 @@
     </unit>
     <unit id="audit.action.system.log_levels_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
       </notes>
       <segment>
         <source>Temporary log levels changed</source>
@@ -6690,7 +6699,7 @@
     </unit>
     <unit id="audit.action.system.maintenance_mode_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -6699,7 +6708,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -6708,7 +6717,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -6717,7 +6726,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -6726,7 +6735,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -6735,7 +6744,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -6744,7 +6753,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -6753,7 +6762,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -6762,7 +6771,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -6771,7 +6780,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -6780,7 +6789,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -6789,7 +6798,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -6798,7 +6807,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
       </notes>
       <segment>
         <source>Support bundle created</source>
@@ -6807,7 +6816,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_downloaded">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
       </notes>
       <segment>
         <source>Support bundle downloaded</source>
@@ -6816,7 +6825,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
       </notes>
       <segment>
         <source>Support bundle deleted</source>
@@ -6825,7 +6834,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -6834,7 +6843,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -6843,7 +6852,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -6852,7 +6861,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -6861,7 +6870,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -6870,7 +6879,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -6879,7 +6888,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -6888,7 +6897,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
       </notes>
       <segment>
         <source>Avatar uploaded</source>
@@ -6897,7 +6906,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -6906,7 +6915,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -6915,7 +6924,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -6924,7 +6933,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -6933,7 +6942,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -6942,7 +6951,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -6951,7 +6960,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -6960,7 +6969,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -6969,7 +6978,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -6978,7 +6987,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -6987,7 +6996,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -6996,7 +7005,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -7005,7 +7014,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -7014,7 +7023,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -7023,7 +7032,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -7032,7 +7041,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -7041,7 +7050,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -7050,7 +7059,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:633</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -7059,7 +7068,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:633</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -7068,7 +7077,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:637</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -7077,7 +7086,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:667</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:669</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -7086,7 +7095,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:669</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -7095,7 +7104,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -7104,7 +7113,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -7113,7 +7122,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -7122,7 +7131,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:679</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -7131,7 +7140,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:679</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:681</note>
       </notes>
       <segment>
         <source>System</source>
@@ -7140,7 +7149,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:681</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:683</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -7149,7 +7158,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:683</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:685</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -7158,7 +7167,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:692</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:694</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -7167,7 +7176,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:694</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:696</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -7176,7 +7185,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:696</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:698</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -7185,7 +7194,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:698</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:700</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -7491,7 +7500,7 @@
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:413,415</note>
         <note category="location">src/app/features/audit/audit-log.ts:194</note>
-        <note category="location">src/app/features/audit/audit-search.ts:479</note>
+        <note category="location">src/app/features/audit/audit-search.ts:480</note>
       </notes>
       <segment>
         <source>Actor</source>
@@ -7856,7 +7865,7 @@
     </unit>
     <unit id="audit.search.label">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:353</note>
+        <note category="location">src/app/features/audit/audit-search.ts:354</note>
       </notes>
       <segment>
         <source>Search the log by person, token or address</source>
@@ -7865,7 +7874,7 @@
     </unit>
     <unit id="audit.search.placeholder">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:354</note>
+        <note category="location">src/app/features/audit/audit-search.ts:355</note>
       </notes>
       <segment>
         <source>Person, token, IP address or network</source>
@@ -7874,7 +7883,7 @@
     </unit>
     <unit id="audit.search.list">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:355</note>
+        <note category="location">src/app/features/audit/audit-search.ts:356</note>
       </notes>
       <segment>
         <source>Matches</source>
@@ -7883,7 +7892,7 @@
     </unit>
     <unit id="audit.search.chips">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:356</note>
+        <note category="location">src/app/features/audit/audit-search.ts:357</note>
       </notes>
       <segment>
         <source>Searched for</source>
@@ -7892,7 +7901,7 @@
     </unit>
     <unit id="audit.search.network">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:375</note>
+        <note category="location">src/app/features/audit/audit-search.ts:376</note>
       </notes>
       <segment>
         <source>Every address of this network</source>
@@ -7901,7 +7910,7 @@
     </unit>
     <unit id="audit.search.address">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:376</note>
+        <note category="location">src/app/features/audit/audit-search.ts:377</note>
       </notes>
       <segment>
         <source>IP address</source>
@@ -7910,7 +7919,7 @@
     </unit>
     <unit id="audit.search.token-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:384</note>
+        <note category="location">src/app/features/audit/audit-search.ts:385</note>
       </notes>
       <segment>
         <source>Token with this ID</source>
@@ -7919,7 +7928,7 @@
     </unit>
     <unit id="audit.search.actor-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:385</note>
+        <note category="location">src/app/features/audit/audit-search.ts:386</note>
       </notes>
       <segment>
         <source>Actor with this ID</source>
@@ -7928,7 +7937,7 @@
     </unit>
     <unit id="audit.search.actor-name">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:401</note>
+        <note category="location">src/app/features/audit/audit-search.ts:402</note>
       </notes>
       <segment>
         <source>Actor with exactly this name</source>
@@ -7937,8 +7946,8 @@
     </unit>
     <unit id="principal-field.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:417</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:598</note>
+        <note category="location">src/app/features/audit/audit-search.ts:418</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:599</note>
       </notes>
       <segment>
         <source>The search failed. Change the text to try again.</source>
@@ -7947,8 +7956,8 @@
     </unit>
     <unit id="principal-field.searching">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:418</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:599</note>
+        <note category="location">src/app/features/audit/audit-search.ts:419</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:600</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -7957,8 +7966,8 @@
     </unit>
     <unit id="principal-field.one-match">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:425</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:621</note>
+        <note category="location">src/app/features/audit/audit-search.ts:426</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:622</note>
       </notes>
       <segment>
         <source>1 match.</source>
@@ -7967,8 +7976,8 @@
     </unit>
     <unit id="principal-field.matches">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:425</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:621</note>
+        <note category="location">src/app/features/audit/audit-search.ts:426</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:622</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> matches.</source>
@@ -7977,7 +7986,7 @@
     </unit>
     <unit id="audit.search.kind.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:475</note>
+        <note category="location">src/app/features/audit/audit-search.ts:476</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -7986,7 +7995,7 @@
     </unit>
     <unit id="audit.search.kind.address">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:477</note>
+        <note category="location">src/app/features/audit/audit-search.ts:478</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -7995,7 +8004,7 @@
     </unit>
     <unit id="audit.search.remove">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:483</note>
+        <note category="location">src/app/features/audit/audit-search.ts:484</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="kind" disp="this.kindWord(c.kind)"/> <ph id="1" equiv="value" disp="c.label"/></source>
@@ -8004,7 +8013,7 @@
     </unit>
     <unit id="principal-field.kind-project-account">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:588</note>
+        <note category="location">src/app/features/audit/audit-search.ts:589</note>
         <note category="location">src/app/shared/ui/principal-words.ts:39</note>
       </notes>
       <segment>
@@ -8014,7 +8023,7 @@
     </unit>
     <unit id="principal-field.kind-account">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:589</note>
+        <note category="location">src/app/features/audit/audit-search.ts:590</note>
         <note category="location">src/app/shared/ui/principal-words.ts:40</note>
       </notes>
       <segment>
@@ -8024,7 +8033,7 @@
     </unit>
     <unit id="audit.search.token-expired">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:612</note>
+        <note category="location">src/app/features/audit/audit-search.ts:613</note>
       </notes>
       <segment>
         <source>expired</source>
@@ -8033,7 +8042,7 @@
     </unit>
     <unit id="audit.search.token-revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:614</note>
+        <note category="location">src/app/features/audit/audit-search.ts:615</note>
       </notes>
       <segment>
         <source>revoked</source>
@@ -8042,7 +8051,7 @@
     </unit>
     <unit id="audit.search.token-active">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:616</note>
+        <note category="location">src/app/features/audit/audit-search.ts:617</note>
       </notes>
       <segment>
         <source>active</source>
@@ -17664,7 +17673,7 @@
     </unit>
     <unit id="ci.pick.more">
       <notes>
-        <note category="location">src/app/features/ci/pick-field.ts:337</note>
+        <note category="location">src/app/features/ci/pick-field.ts:338</note>
       </notes>
       <segment>
         <source>Show more</source>
@@ -17673,7 +17682,7 @@
     </unit>
     <unit id="ci.pick.failed">
       <notes>
-        <note category="location">src/app/features/ci/pick-field.ts:338</note>
+        <note category="location">src/app/features/ci/pick-field.ts:339</note>
       </notes>
       <segment>
         <source>Nothing could be read. The notice above says why.</source>
@@ -17682,7 +17691,7 @@
     </unit>
     <unit id="ci.pick.clear">
       <notes>
-        <note category="location">src/app/features/ci/pick-field.ts:339</note>
+        <note category="location">src/app/features/ci/pick-field.ts:340</note>
       </notes>
       <segment>
         <source>Clear <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -17691,7 +17700,7 @@
     </unit>
     <unit id="ci.pick.one-match">
       <notes>
-        <note category="location">src/app/features/ci/pick-field.ts:343</note>
+        <note category="location">src/app/features/ci/pick-field.ts:344</note>
       </notes>
       <segment>
         <source>1 match.</source>
@@ -17700,7 +17709,7 @@
     </unit>
     <unit id="ci.pick.matches">
       <notes>
-        <note category="location">src/app/features/ci/pick-field.ts:343</note>
+        <note category="location">src/app/features/ci/pick-field.ts:344</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> matches.</source>
@@ -35864,18 +35873,28 @@
     </unit>
     <unit id="profile.pref.mode">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:46,47</note>
-        <note category="location">src/app/features/profile/preferences.ts:212</note>
+        <note category="location">src/app/features/profile/preferences.ts:60,61</note>
+        <note category="location">src/app/features/profile/preferences.ts:255</note>
       </notes>
       <segment>
         <source>Mode</source>
         <target>Modus</target>
       </segment>
     </unit>
+    <unit id="profile.pref.theme">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:73,74</note>
+        <note category="location">src/app/features/profile/preferences.ts:257</note>
+      </notes>
+      <segment>
+        <source>Theme</source>
+        <target>Theme</target>
+      </segment>
+    </unit>
     <unit id="profile.pref.locale">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:57</note>
-        <note category="location">src/app/features/profile/preferences.ts:208</note>
+        <note category="location">src/app/features/profile/preferences.ts:84</note>
+        <note category="location">src/app/features/profile/preferences.ts:251</note>
       </notes>
       <segment>
         <source>Language</source>
@@ -35884,8 +35903,8 @@
     </unit>
     <unit id="profile.pref.time-format">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:61,63</note>
-        <note category="location">src/app/features/profile/preferences.ts:214</note>
+        <note category="location">src/app/features/profile/preferences.ts:88,90</note>
+        <note category="location">src/app/features/profile/preferences.ts:262</note>
       </notes>
       <segment>
         <source>Time format</source>
@@ -35894,8 +35913,8 @@
     </unit>
     <unit id="profile.pref.shortcuts">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:68,69</note>
-        <note category="location">src/app/features/profile/preferences.ts:218</note>
+        <note category="location">src/app/features/profile/preferences.ts:95,96</note>
+        <note category="location">src/app/features/profile/preferences.ts:266</note>
       </notes>
       <segment>
         <source>Keyboard shortcuts with a single key, such as / for the search</source>
@@ -35904,7 +35923,7 @@
     </unit>
     <unit id="profile.pref.save">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:72,74</note>
+        <note category="location">src/app/features/profile/preferences.ts:99,101</note>
       </notes>
       <segment>
         <source>Save preferences</source>
@@ -35913,7 +35932,7 @@
     </unit>
     <unit id="profile.pref.loading">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:76,79</note>
+        <note category="location">src/app/features/profile/preferences.ts:103,106</note>
       </notes>
       <segment>
         <source>Loading your preferences.</source>
@@ -35922,7 +35941,7 @@
     </unit>
     <unit id="profile.pref.heading">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:93</note>
+        <note category="location">src/app/features/profile/preferences.ts:120</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -35931,7 +35950,7 @@
     </unit>
     <unit id="profile.pref.description">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:94</note>
+        <note category="location">src/app/features/profile/preferences.ts:121</note>
       </notes>
       <segment>
         <source>How Quader looks and reads for you, kept with your account in every browser.</source>
@@ -35940,7 +35959,7 @@
     </unit>
     <unit id="profile.pref.mode.light">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:112</note>
+        <note category="location">src/app/features/profile/preferences.ts:141</note>
       </notes>
       <segment>
         <source>Light</source>
@@ -35949,7 +35968,7 @@
     </unit>
     <unit id="profile.pref.mode.dark">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:113</note>
+        <note category="location">src/app/features/profile/preferences.ts:142</note>
       </notes>
       <segment>
         <source>Dark</source>
@@ -35958,16 +35977,25 @@
     </unit>
     <unit id="profile.pref.mode.system">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:114</note>
+        <note category="location">src/app/features/profile/preferences.ts:143</note>
       </notes>
       <segment>
         <source>System</source>
         <target>System</target>
       </segment>
     </unit>
+    <unit id="profile.pref.theme.installation">
+      <notes>
+        <note category="location">src/app/features/profile/preferences.ts:151</note>
+      </notes>
+      <segment>
+        <source>Default (<ph id="0" equiv="theme" disp="THEME_NAMES[this.themes.installation()]"/>)</source>
+        <target>Standard (<ph id="0" equiv="theme" disp="THEME_NAMES[this.themes.installation()]"/>)</target>
+      </segment>
+    </unit>
     <unit id="profile.pref.locale.browser">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:117</note>
+        <note category="location">src/app/features/profile/preferences.ts:156</note>
       </notes>
       <segment>
         <source>Follow the browser</source>
@@ -35976,7 +36004,7 @@
     </unit>
     <unit id="profile.pref.time-format.installation">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:130</note>
+        <note category="location">src/app/features/profile/preferences.ts:169</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="example" disp="formatTime(now, { format: this.times.installation() })"/> — Installation default</source>
@@ -35985,7 +36013,7 @@
     </unit>
     <unit id="profile.pref.saved">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:198</note>
+        <note category="location">src/app/features/profile/preferences.ts:241</note>
       </notes>
       <segment>
         <source>Preferences saved.</source>
@@ -66315,8 +66343,9 @@
       <notes>
         <note category="location">src/app/features/settings/general-settings.html:68,69</note>
         <note category="location">src/app/features/settings/general-settings.html:124,125</note>
-        <note category="location">src/app/features/settings/general-settings.html:197,198</note>
-        <note category="location">src/app/features/settings/general-settings.html:276,277</note>
+        <note category="location">src/app/features/settings/general-settings.html:165,166</note>
+        <note category="location">src/app/features/settings/general-settings.html:238,239</note>
+        <note category="location">src/app/features/settings/general-settings.html:317,318</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -66422,9 +66451,45 @@
         <target> (Datumsformat)</target>
       </segment>
     </unit>
+    <unit id="general.theme">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:135,136</note>
+      </notes>
+      <segment>
+        <source>Theme</source>
+        <target>Theme</target>
+      </segment>
+    </unit>
+    <unit id="general.theme.default">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:141,142</note>
+      </notes>
+      <segment>
+        <source>Default theme</source>
+        <target>Standard-Theme</target>
+      </segment>
+    </unit>
+    <unit id="general.theme.note">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:159,162</note>
+      </notes>
+      <segment>
+        <source> Every user who chose no theme of their own sees this one, and so does the sign-in page. A user&apos;s choice in their preferences wins. A theme sets the colours only. </source>
+        <target> Wer kein eigenes Theme gewählt hat, sieht dieses, ebenso die Anmeldeseite. Die Wahl in den eigenen Einstellungen hat Vorrang. Ein Theme legt nur die Farben fest. </target>
+      </segment>
+    </unit>
+    <unit id="general.theme.save-for">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:166,168</note>
+      </notes>
+      <segment>
+        <source> (theme)</source>
+        <target> (Theme)</target>
+      </segment>
+    </unit>
     <unit id="general.banner">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:137</note>
+        <note category="location">src/app/features/settings/general-settings.html:178</note>
       </notes>
       <segment>
         <source>Banner</source>
@@ -66433,7 +66498,7 @@
     </unit>
     <unit id="general.banner.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:138,140</note>
+        <note category="location">src/app/features/settings/general-settings.html:179,181</note>
       </notes>
       <segment>
         <source>Shown at the top of every screen for every user, including the sign-in page, within a minute after you save.</source>
@@ -66442,7 +66507,7 @@
     </unit>
     <unit id="general.banner.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:147,148</note>
+        <note category="location">src/app/features/settings/general-settings.html:188,189</note>
       </notes>
       <segment>
         <source>Banner settings</source>
@@ -66451,7 +66516,7 @@
     </unit>
     <unit id="general.banner.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:149,150</note>
+        <note category="location">src/app/features/settings/general-settings.html:190,191</note>
       </notes>
       <segment>
         <source>Show the banner</source>
@@ -66460,7 +66525,7 @@
     </unit>
     <unit id="general.banner.severity">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:153,155</note>
+        <note category="location">src/app/features/settings/general-settings.html:194,196</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -66469,7 +66534,7 @@
     </unit>
     <unit id="general.banner.title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:163,165</note>
+        <note category="location">src/app/features/settings/general-settings.html:204,206</note>
       </notes>
       <segment>
         <source>Title (optional)</source>
@@ -66478,7 +66543,7 @@
     </unit>
     <unit id="general.banner.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:171,173</note>
+        <note category="location">src/app/features/settings/general-settings.html:212,214</note>
       </notes>
       <segment>
         <source>Banner message</source>
@@ -66487,7 +66552,7 @@
     </unit>
     <unit id="general.banner.preview">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:182,184</note>
+        <note category="location">src/app/features/settings/general-settings.html:223,225</note>
       </notes>
       <segment>
         <source>Preview of the message</source>
@@ -66496,7 +66561,7 @@
     </unit>
     <unit id="general.banner.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:198,200</note>
+        <note category="location">src/app/features/settings/general-settings.html:239,241</note>
       </notes>
       <segment>
         <source> (banner)</source>
@@ -66505,7 +66570,7 @@
     </unit>
     <unit id="general.mode">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:209,210</note>
+        <note category="location">src/app/features/settings/general-settings.html:250,251</note>
       </notes>
       <segment>
         <source>Maintenance mode</source>
@@ -66514,7 +66579,7 @@
     </unit>
     <unit id="general.mode.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:214,217</note>
+        <note category="location">src/app/features/settings/general-settings.html:255,258</note>
       </notes>
       <segment>
         <source> In read-only mode every write is refused with 503 and the message below, for example during a storage migration or an incident. Downloads, sign-in, creating and revoking tokens, and this switch keep working. </source>
@@ -66523,7 +66588,7 @@
     </unit>
     <unit id="general.mode.state-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:221,222</note>
+        <note category="location">src/app/features/settings/general-settings.html:262,263</note>
       </notes>
       <segment>
         <source>Read-only mode is on.</source>
@@ -66532,7 +66597,7 @@
     </unit>
     <unit id="general.mode.since">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:224</note>
+        <note category="location">src/app/features/settings/general-settings.html:265</note>
       </notes>
       <segment>
         <source>Since</source>
@@ -66541,7 +66606,7 @@
     </unit>
     <unit id="general.mode.by">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:227</note>
+        <note category="location">src/app/features/settings/general-settings.html:268</note>
       </notes>
       <segment>
         <source>by</source>
@@ -66550,7 +66615,7 @@
     </unit>
     <unit id="general.mode.state-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:232,234</note>
+        <note category="location">src/app/features/settings/general-settings.html:273,275</note>
       </notes>
       <segment>
         <source>Normal mode: writes are accepted.</source>
@@ -66559,7 +66624,7 @@
     </unit>
     <unit id="general.mode.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:243,244</note>
+        <note category="location">src/app/features/settings/general-settings.html:284,285</note>
       </notes>
       <segment>
         <source>Maintenance mode settings</source>
@@ -66568,7 +66633,7 @@
     </unit>
     <unit id="general.mode.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:245,246</note>
+        <note category="location">src/app/features/settings/general-settings.html:286,287</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode</source>
@@ -66577,7 +66642,7 @@
     </unit>
     <unit id="general.mode.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:251,252</note>
+        <note category="location">src/app/features/settings/general-settings.html:292,293</note>
       </notes>
       <segment>
         <source>Maintenance message</source>
@@ -66586,7 +66651,7 @@
     </unit>
     <unit id="general.mode.cache-fill">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:259,260</note>
+        <note category="location">src/app/features/settings/general-settings.html:300,301</note>
       </notes>
       <segment>
         <source>Remote repositories keep filling their cache</source>
@@ -66595,7 +66660,7 @@
     </unit>
     <unit id="general.mode.retry-after">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:264,265</note>
+        <note category="location">src/app/features/settings/general-settings.html:305,306</note>
       </notes>
       <segment>
         <source>Retry after (seconds)</source>
@@ -66604,16 +66669,25 @@
     </unit>
     <unit id="general.mode.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:277,279</note>
+        <note category="location">src/app/features/settings/general-settings.html:318,320</note>
       </notes>
       <segment>
         <source> (maintenance mode)</source>
         <target> (Wartungsmodus)</target>
       </segment>
     </unit>
+    <unit id="general.theme.declared">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:142</note>
+      </notes>
+      <segment>
+        <source>Set in the Helm configuration (config.ui.default_theme).</source>
+        <target>In der Helm-Konfiguration gesetzt (config.ui.default_theme).</target>
+      </segment>
+    </unit>
     <unit id="general.visibility.default-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:153</note>
+        <note category="location">src/app/features/settings/general-settings.ts:189</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default.</source>
@@ -66622,7 +66696,7 @@
     </unit>
     <unit id="general.visibility.restrict-default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:159</note>
+        <note category="location">src/app/features/settings/general-settings.ts:195</note>
       </notes>
       <segment>
         <source>This is the default project visibility, which cannot be restricted.</source>
@@ -66631,7 +66705,7 @@
     </unit>
     <unit id="general.visibility.summary-internal">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:166</note>
+        <note category="location">src/app/features/settings/general-settings.ts:202</note>
       </notes>
       <segment>
         <source>New projects are internal.</source>
@@ -66640,7 +66714,7 @@
     </unit>
     <unit id="general.visibility.summary-public">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:169</note>
+        <note category="location">src/app/features/settings/general-settings.ts:205</note>
       </notes>
       <segment>
         <source>New projects are public.</source>
@@ -66649,7 +66723,7 @@
     </unit>
     <unit id="general.visibility.summary-private">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:172</note>
+        <note category="location">src/app/features/settings/general-settings.ts:208</note>
       </notes>
       <segment>
         <source>New projects are private.</source>
@@ -66658,7 +66732,7 @@
     </unit>
     <unit id="general.visibility.summary-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:177</note>
+        <note category="location">src/app/features/settings/general-settings.ts:213</note>
       </notes>
       <segment>
         <source>Restricted to administrators: <ph id="0" equiv="levels" disp="names"/>.</source>
@@ -66667,7 +66741,7 @@
     </unit>
     <unit id="general.mode.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:184</note>
+        <note category="location">src/app/features/settings/general-settings.ts:220</note>
       </notes>
       <segment>
         <source>Read-only mode is on: every write is refused.</source>
@@ -66676,7 +66750,7 @@
     </unit>
     <unit id="general.mode.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:185</note>
+        <note category="location">src/app/features/settings/general-settings.ts:221</note>
       </notes>
       <segment>
         <source>Refuse every write during a migration or an incident.</source>
@@ -66685,7 +66759,7 @@
     </unit>
     <unit id="general.banner.severity.info">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:189</note>
+        <note category="location">src/app/features/settings/general-settings.ts:225</note>
       </notes>
       <segment>
         <source>Notice</source>
@@ -66694,7 +66768,7 @@
     </unit>
     <unit id="general.banner.severity.warning">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:190</note>
+        <note category="location">src/app/features/settings/general-settings.ts:226</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -66703,7 +66777,7 @@
     </unit>
     <unit id="general.banner.severity.critical">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:191</note>
+        <note category="location">src/app/features/settings/general-settings.ts:227</note>
       </notes>
       <segment>
         <source>Critical</source>
@@ -66712,7 +66786,7 @@
     </unit>
     <unit id="general.base-url.config">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:225</note>
+        <note category="location">src/app/features/settings/general-settings.ts:261</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.server.base_url).</source>
@@ -66721,7 +66795,7 @@
     </unit>
     <unit id="general.base-url.request">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:226</note>
+        <note category="location">src/app/features/settings/general-settings.ts:262</note>
       </notes>
       <segment>
         <source>Derived from the request, because config.server.base_url is not set. This is for development only.</source>
@@ -66730,7 +66804,7 @@
     </unit>
     <unit id="general.banner.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:229</note>
+        <note category="location">src/app/features/settings/general-settings.ts:265</note>
       </notes>
       <segment>
         <source>Plain text. A link is written [text](https://example.com). Other links stay text. At most <ph id="0" equiv="max" disp="MESSAGE_MAX"/> characters.</source>
@@ -66739,7 +66813,7 @@
     </unit>
     <unit id="general.mode.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:230</note>
+        <note category="location">src/app/features/settings/general-settings.ts:266</note>
       </notes>
       <segment>
         <source>Shown to every user and sent with every refused write. At most <ph id="0" equiv="max" disp="MAINTENANCE_MESSAGE_MAX"/> characters.</source>
@@ -66748,7 +66822,7 @@
     </unit>
     <unit id="general.visibility.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:334</note>
+        <note category="location">src/app/features/settings/general-settings.ts:377</note>
       </notes>
       <segment>
         <source>Visibility settings saved.</source>
@@ -66757,16 +66831,25 @@
     </unit>
     <unit id="general.time-format.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:423</note>
+        <note category="location">src/app/features/settings/general-settings.ts:466</note>
       </notes>
       <segment>
         <source>Time format saved.</source>
         <target>Datumsformat gespeichert.</target>
       </segment>
     </unit>
+    <unit id="general.theme.saved">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:494</note>
+      </notes>
+      <segment>
+        <source>Theme saved.</source>
+        <target>Theme gespeichert.</target>
+      </segment>
+    </unit>
     <unit id="general.banner.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:475</note>
+        <note category="location">src/app/features/settings/general-settings.ts:546</note>
       </notes>
       <segment>
         <source>Banner saved.</source>
@@ -66775,7 +66858,7 @@
     </unit>
     <unit id="general.mode.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:505</note>
+        <note category="location">src/app/features/settings/general-settings.ts:576</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is on.</source>
@@ -66784,7 +66867,7 @@
     </unit>
     <unit id="general.mode.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:506</note>
+        <note category="location">src/app/features/settings/general-settings.ts:577</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is off.</source>
@@ -66793,7 +66876,7 @@
     </unit>
     <unit id="general.mode.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:518</note>
+        <note category="location">src/app/features/settings/general-settings.ts:589</note>
       </notes>
       <segment>
         <source>Switch to read-only maintenance mode?</source>
@@ -66802,7 +66885,7 @@
     </unit>
     <unit id="general.mode.confirm-1">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:520</note>
+        <note category="location">src/app/features/settings/general-settings.ts:591</note>
       </notes>
       <segment>
         <source>Every user&apos;s writes are refused with 503 until you switch the mode off again: publishing, pushing, deleting and every change of the configuration.</source>
@@ -66811,7 +66894,7 @@
     </unit>
     <unit id="general.mode.confirm-2">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:521</note>
+        <note category="location">src/app/features/settings/general-settings.ts:592</note>
       </notes>
       <segment>
         <source>Downloads, sign-in, creating and revoking tokens, and this switch keep working.</source>
@@ -66820,7 +66903,7 @@
     </unit>
     <unit id="general.mode.confirm">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:523</note>
+        <note category="location">src/app/features/settings/general-settings.ts:594</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -97731,7 +97814,7 @@
     </unit>
     <unit id="principal-field.none-member">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:605</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:606</note>
       </notes>
       <segment>
         <source>No member of the project matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -97740,7 +97823,7 @@
     </unit>
     <unit id="principal-field.none-user">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:607</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:608</note>
       </notes>
       <segment>
         <source>Nobody matches “<ph id="0" equiv="text" disp="text"/>”. A person can be found after their first sign-in.</source>
@@ -97749,7 +97832,7 @@
     </unit>
     <unit id="principal-field.none">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:608</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:609</note>
       </notes>
       <segment>
         <source>Nothing matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -97758,7 +97841,7 @@
     </unit>
     <unit id="principal-field.more">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:612</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:613</note>
       </notes>
       <segment>
         <source>More match. Type more of the name.</source>
@@ -97767,7 +97850,7 @@
     </unit>
     <unit id="principal-field.list">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:674</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:675</note>
       </notes>
       <segment>
         <source>Matches for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -97776,7 +97859,7 @@
     </unit>
     <unit id="principal-field.chosen">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:678</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:679</note>
       </notes>
       <segment>
         <source>Chosen for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -97785,7 +97868,7 @@
     </unit>
     <unit id="principal-field.remove">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:682</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:683</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="name" disp="this.primaryOf(c)"/></source>
@@ -98416,7 +98499,7 @@
     </unit>
     <unit id="upstream-downloads.button.running">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-button.ts:101</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-button.ts:102</note>
       </notes>
       <segment>
         <source>Downloads, <ph id="0" equiv="count" disp="n"/> running</source>
@@ -98425,7 +98508,7 @@
     </unit>
     <unit id="upstream-downloads.button">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-button.ts:102</note>
+        <note category="location">src/app/shared/upstream-downloads/upstream-downloads-button.ts:103</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -111795,14 +111878,14 @@
         <target>Projekte</target>
       </segment>
     </unit>
-    <unit id="shell.theme">
+    <unit id="shell.scheme">
       <notes>
         <note category="location">src/bastion/app.ts:74</note>
         <note category="location">src/bastion/app.ts:76,77</note>
       </notes>
       <segment>
-        <source>Theme</source>
-        <target>Design</target>
+        <source>Mode</source>
+        <target>Modus</target>
       </segment>
     </unit>
     <unit id="bastion.stale">
@@ -111850,7 +111933,7 @@
         <target>Wird geladen.</target>
       </segment>
     </unit>
-    <unit id="shell.theme.system">
+    <unit id="shell.scheme.system">
       <notes>
         <note category="location">src/bastion/app.ts:251</note>
       </notes>
@@ -111859,7 +111942,7 @@
         <target>Systemeinstellung folgen</target>
       </segment>
     </unit>
-    <unit id="shell.theme.light">
+    <unit id="shell.scheme.light">
       <notes>
         <note category="location">src/bastion/app.ts:252</note>
       </notes>
@@ -111868,7 +111951,7 @@
         <target>Hell</target>
       </segment>
     </unit>
-    <unit id="shell.theme.dark">
+    <unit id="shell.scheme.dark">
       <notes>
         <note category="location">src/bastion/app.ts:253</note>
       </notes>
