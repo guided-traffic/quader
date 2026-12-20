@@ -47029,7 +47029,7 @@
     </unit>
     <unit id="virtual.selected-empty">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:366</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:367</note>
       </notes>
       <segment>
         <source>The repository has no member. Every request for a package answers not found.</source>
@@ -47038,7 +47038,7 @@
     </unit>
     <unit id="virtual.announce.added">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:491</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:492</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="last"/> added at position <ph id="1" equiv="position" disp="total"/> of <ph id="2" equiv="total" disp="total"/></source>
@@ -47047,7 +47047,7 @@
     </unit>
     <unit id="virtual.announce.added-many">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:492</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:493</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="keys.length"/> repositories added, <ph id="1" equiv="total" disp="total"/> members in all</source>
@@ -47056,7 +47056,7 @@
     </unit>
     <unit id="virtual.announce.removed-one">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:507</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:508</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="key"/> removed, 1 member left</source>
@@ -47065,7 +47065,7 @@
     </unit>
     <unit id="virtual.announce.removed">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:508</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:509</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="key"/> removed, <ph id="1" equiv="total" disp="left"/> members left</source>
@@ -47074,7 +47074,7 @@
     </unit>
     <unit id="virtual.announce.moved">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:534</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:535</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="key!"/> moved to position <ph id="1" equiv="position" disp="position"/> of <ph id="2" equiv="total" disp="total"/></source>
@@ -47083,7 +47083,7 @@
     </unit>
     <unit id="virtual.class.local">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:556</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:557</note>
       </notes>
       <segment>
         <source>Local</source>
@@ -47092,7 +47092,7 @@
     </unit>
     <unit id="virtual.class.remote">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:558</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:559</note>
       </notes>
       <segment>
         <source>Remote</source>
@@ -47101,7 +47101,7 @@
     </unit>
     <unit id="virtual.class.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:560</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:561</note>
       </notes>
       <segment>
         <source>Virtual</source>

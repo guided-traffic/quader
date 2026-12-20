@@ -12,6 +12,7 @@ import { wordActionsSideBySide } from './row-actions-rule.mjs';
 import { offTheLine } from './line-rule.mjs';
 import { separatorsOutsideTheRules } from './separator-rule.mjs';
 import { ownMonospace } from './mono-rule.mjs';
+import { focusRingMisuse } from './focus-ring-rule.mjs';
 import { LONG_WORD, compare, glossary, longWords, rewrite, shapes } from './i18n-check.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
 import { codeText, journeyTextFindings } from './journey-texts-rule.mjs';
@@ -468,6 +469,16 @@ test("R-UI-171 a separator drawn by CSS outside the app's separator rules fails 
     "// a line that starts with content: '·' in a comment\n.x { content: ''; }",
   ];
   for (const css of good) assert.deepEqual(separatorsOutsideTheRules(css), [], css);
+});
+
+test('R-UI-044 the focus ring stands only as the whole outline: used as a colour it fails the lint', () => {
+  const bad = ['.option[data-active] {\n  outline: 2px solid var(--quader-focus-ring, currentColor);\n}', '.x { box-shadow: 0 0 0 2px var(--quader-focus-ring); }'];
+  for (const css of bad) assert.equal(focusRingMisuse(css).length, 1, css);
+  const good = [
+    '.option:focus-visible {\n  outline: var(--quader-focus-ring);\n  outline-offset: -2px;\n}',
+    ':root {\n  --quader-focus-ring: 2px solid var(--quader-accent);\n}',
+  ];
+  for (const css of good) assert.deepEqual(focusRingMisuse(css), [], css);
 });
 
 test('R-UI-046 a monospace face is the token\'s: a stylesheet that names one of its own fails the lint', () => {

@@ -15,6 +15,7 @@
 //  - R-UI-217: a loading sentence is <quader-loading>, a list that loads says what (loadingText), a button held while its act runs
 //    carries [quaderBusy], and no stylesheet spins something of its own (busy-rule.mjs).
 //  - Q-UI-1211: no stylesheet names a monospace face of its own: the face is the token --quader-font-mono's (mono-rule.mjs).
+//  - R-UI-044: the focus ring stands only as `outline: var(--quader-focus-ring)`, the whole outline it is (focus-ring-rule.mjs).
 //  - R-UI-175: no `vertical-align: middle` and no `align-items: last baseline` in a style: a box beside a text stands on the
 //    line's middle by the line rule of _controls.scss (line-rule.mjs).
 //  - Q-UI-1046: every text a journey names by its message ID (`ui('…')` of e2e/texts.ts) is a plain unit of the translation files,
@@ -56,6 +57,7 @@ import { wordActionsSideBySide } from './row-actions-rule.mjs';
 import { offTheLine } from './line-rule.mjs';
 import { separatorsOutsideTheRules } from './separator-rule.mjs';
 import { ownMonospace } from './mono-rule.mjs';
+import { focusRingMisuse } from './focus-ring-rule.mjs';
 import { journeyTextFindings } from './journey-texts-rule.mjs';
 import { decisionNumbersInTestNames } from './test-names-rule.mjs';
 import { tabStripFindings } from './tab-strip-rule.mjs';
@@ -189,6 +191,14 @@ for (const file of sources.filter((p) => /\.(ts|scss|css)$/.test(p) && !p.endsWi
   for (const { line, text } of ownMonospace(readFileSync(file, 'utf8'))) {
     failed = true;
     console.error(`Q-UI-1211: ${relative(root, file)}:${line}: a monospace face of its own; use var(--quader-font-mono), which main.scss gives code, kbd, pre and samp: ${text}`);
+  }
+}
+
+// The focus ring is a whole outline: it stands only as `outline: var(--quader-focus-ring)` (R-UI-044).
+for (const file of sources.filter((p) => /\.(ts|scss|css)$/.test(p) && !p.endsWith('.spec.ts'))) {
+  for (const { line, text } of focusRingMisuse(readFileSync(file, 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-044: ${relative(root, file)}:${line}: the focus ring is a whole outline; write outline: var(--quader-focus-ring): ${text}`);
   }
 }
 

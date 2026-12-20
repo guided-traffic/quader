@@ -261,9 +261,10 @@ export function memberCandidates(
       background: var(--quader-btn-tertiary-bg-hover);
       font-weight: 600;
     }
-    .option:focus-visible,
-    .option[data-active='true'] {
-      outline: 2px solid var(--quader-focus-ring, currentColor);
+    /* The listbox moves the focus to its active option (roving), so the ring follows the keyboard; a list the focus left keeps its
+       active option (data-active) without a ring. */
+    .option:focus-visible {
+      outline: var(--quader-focus-ring);
       outline-offset: -2px;
     }
     .member-key {
