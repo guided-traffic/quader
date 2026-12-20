@@ -10,8 +10,10 @@ import { FakeSessionApi } from '../../../api/testing/fakes';
 import { FakeRemoteDownloadsApi, downloadBulk, downloadFailure, downloadLimit, downloadRow, downloadSync } from '../../../api/testing/fakes-remote-downloads';
 import { LIVE_SLOW_MS } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
-import { expectAccessible, holdCalls, renderScreen, settle, text, waitUntil } from '../../../testing/screen';
+import { drawUntil, expectAccessible, holdCalls, renderScreen, settle, text, waitUntil } from '../../../testing/screen';
+import { QuaderDialog } from '../../../shared/ui/dialog';
 import { RepositoryContent } from '../content/repository-content';
+import { DownloadPreviewDialog } from '../upstream/download-preview-dialog';
 import { RemoteDownloads, DOWNLOADS_REFRESH_MS } from './remote-downloads';
 
 const SELF = '00000000-0000-0000-0000-000000000001';
@@ -722,6 +724,10 @@ describe('The downloads a remote repository keeps in sync', () => {
     await settle(r.fixture);
     expect(d.querySelector('[data-testid="sync-edit-narrower"]')).toBeNull();
     type(d, '#preview-from-version', '19.1.0');
+    type(d, '#preview-to-version', '20.0.0');
+    const below = d.querySelector<HTMLSelectElement>('select.to-inclusive')!;
+    below.value = 'below';
+    below.dispatchEvent(new Event('change'));
     await settle(r.fixture);
     expect(text(d.querySelector('[data-testid="sync-edit-narrower"]')!)).toBe('Narrower bounds remove nothing: what is stored stays.');
     await expectAccessible(r.root);
@@ -729,12 +735,12 @@ describe('The downloads a remote repository keeps in sync', () => {
     save(d).click();
     await settle(r.fixture);
     expect(r.fake.updates).toEqual([
-      { id: 's-none', revision: 1, bounds: { maxVersions: 8, maxBytes: 107374182400, includePrereleases: true, fromVersion: '19.1.0', toVersion: null, toInclusive: true } },
+      { id: 's-none', revision: 1, bounds: { maxVersions: 8, maxBytes: 107374182400, includePrereleases: true, fromVersion: '19.1.0', toVersion: '20.0.0', toInclusive: false } },
     ]);
     await waitUntil(r.fixture, () => !document.querySelector('.quader-dialog'), "the dialog to close");
     await waitUntil(r.fixture, () => status.mock.calls.length > 0, "the notice of the change");
     expect(status.mock.calls.at(-1)![0]).toBe('The bounds of react are changed, and a run with them has started.');
-    expect(text(syncRow(r.root, 'react'))).toContain('From 19.1.0');
+    expect(text(syncRow(r.root, 'react'))).toContain('From 19.1.0, below 20.0.0');
     expect(text(syncRow(r.root, 'react'))).toContain('The newest 8');
   });
 
@@ -759,6 +765,48 @@ describe('The downloads a remote repository keeps in sync', () => {
     expect(d.querySelector('.field-error')).toBeNull();
     expect(r.fake.previews.at(-1)).toMatchObject({ maxVersions: 30, maxBytes: 2 * 1024 ** 3 });
     expect(save(d).disabled).toBe(false);
+  });
+
+  it('R-CUR-010 R-CUR-027 R-UI-217 while a changed bound is previewed its load stands in the place of the counts, nothing can be saved, and a late answer for older bounds is dropped', async () => {
+    const r = await open({ manage: true, rows: syncs });
+    const sync = r.fake.syncs.find((s) => s.id === 's-none')!;
+    for (const edit of [undefined, { sync, limits: { maxVersions: 10_000, maxBytes: 100 * 1024 ** 3 } }]) {
+      const answers = new Map<number, () => void>();
+      vi.spyOn(r.fake, 'preview').mockImplementation((_, q) => {
+        const of = { ...r.fake.previewAnswer, versions: q.maxVersions ?? 10_000, bounds: { ...r.fake.previewAnswer.bounds, maxVersions: 10_000 } };
+        return new Promise((answer) => answers.set(q.maxVersions ?? 10_000, () => answer(of)));
+      });
+      TestBed.inject(QuaderDialog).open(DownloadPreviewDialog, { data: { repository: 'web/npmjs', request: { level: 'package', name: 'react' }, title: 'react', edit } });
+      // A read held open keeps the application from being stable: each state is drawn, not settled.
+      const drawn = (what: string, ready: () => boolean): Promise<void> => drawUntil(r.fixture, ready, what);
+      await drawn('the first read', () => answers.size === 1);
+      const d = document.querySelector<HTMLElement>('.quader-dialog')!;
+      const counts = (): string | null => {
+        const e = d.querySelector('[data-testid="download-preview"]');
+        return e && getComputedStyle(e.parentElement!).visibility !== 'hidden' ? text(e) : null;
+      };
+      const load = (): string | null => (d.querySelector('quader-loading') ? text(d.querySelector('quader-loading')!) : null);
+      answers.get(edit ? 5 : 10_000)!();
+      await drawn('the first counts', () => counts() !== null);
+      expect([load(), counts()]).toEqual([null, expect.stringContaining(edit ? '5' : '10,000')]);
+
+      field(d, '#preview-max-versions').focus();
+      type(d, '#preview-max-versions', '30');
+      await drawn('the read of 30', () => answers.has(30));
+      type(d, '#preview-max-versions', '40');
+      await drawn('the read of 40', () => answers.has(40) && load() !== null);
+      expect([load(), counts(), save(d).disabled]).toEqual(['Reading what the download would fetch.', null, true]);
+      expect(document.activeElement).toBe(field(d, '#preview-max-versions'));
+      answers.get(30)!();
+      await new Promise((done) => setTimeout(done));
+      r.fixture.detectChanges();
+      expect([load(), counts(), save(d).disabled]).toEqual(['Reading what the download would fetch.', null, true]);
+      answers.get(40)!();
+      await settle(r.fixture);
+      expect([load(), counts(), save(d).disabled]).toEqual([null, expect.stringContaining('40'), false]);
+      [...d.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === 'Cancel')!.click();
+      await waitUntil(r.fixture, () => !document.querySelector('.quader-dialog'), 'the dialog to close');
+    }
   });
 
   it('R-CUR-027 a paused sync and one with a run in progress say when the new bounds apply, and a sub-section has no range', async () => {

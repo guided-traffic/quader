@@ -106,6 +106,32 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     });
   });
 
+  it('a download ahead, a changed bound previewed: the load in the place of the counts, the fields where they were (R-UI-217)', async () => {
+    await expectState('download-preview-reloading', async () => {
+      const { panel, get } = await openDialog(DownloadPreviewDialog, {
+        width: '36rem',
+        data: {
+          repository: 'platform-engineering/npmjs-remote',
+          request: { level: 'package', name: '@platform-engineering/kubernetes-infrastructure-operators' },
+          title: 'Every version of @platform-engineering/kubernetes-infrastructure-operators',
+        },
+      });
+      await until(() => !!panel.querySelector('[data-testid="download-preview"]'), 'the preview');
+      const field = panel.querySelector<HTMLInputElement>('#preview-max-versions')!;
+      const top = field.getBoundingClientRect().top;
+      holdCalls(get(RemoteDownloadsApi), 'preview');
+      field.value = '30';
+      field.dispatchEvent(new Event('change'));
+      const end = Date.now() + 5_000;
+      while (!panel.querySelector('quader-loading')) {
+        if (Date.now() > end) throw new Error("the changed bound's load did not show within 5 s");
+        TestBed.tick();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      if (field.getBoundingClientRect().top !== top) throw new Error('the fields moved when the load came');
+    });
+  });
+
   it('a download ahead, whose preview failed: the error notice with its request ID', async () => {
     await expectState('download-preview-failed', () =>
       openDialog(DownloadPreviewDialog, {

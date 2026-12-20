@@ -1698,8 +1698,9 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
   download**. A package's preview has **From version** and **Up to version** with **included** or **below it** above the other bounds
   (R-CUR-010, [Q-CUR-194](#q-cur-194--the-preview-offers-the-opened-packages-versions-for-the-two-bounds-and-takes-any-version-typed)):
   an empty field is no bound and says which end it leaves open ("The oldest", "The newest"); the fields offer the versions the opened
-  package lists and take any version typed; a changed bound is previewed again; a bound the server refuses is said under its field and
-  the whole answer stands in the error notice (R-UI-216). A bulk's line on the tab Downloads says its range ("From 5.0.0 up to 5.4.7",
+  package lists and take any version typed; a changed bound is previewed again, its load in the place of the counts (R-UI-217), and
+  nothing starts or is saved before it answered; a bound the server refuses is said under its field and the whole answer stands in the
+  error notice (R-UI-216). A bulk's line on the tab Downloads says its range ("From 5.0.0 up to 5.4.7",
   "Below 3.0.0", Q-CUR-193), and **Start again** asks for the same range.
 - **The rule list** (a dialog or a page section): kind, subject, effect, note, who and when, **Remove**; a field to add a section rule
   (pattern) with its effect; the sentence "The narrowest rule decides; at equal width a block wins.".

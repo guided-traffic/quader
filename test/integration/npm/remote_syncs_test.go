@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -172,6 +173,7 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 		bounds := cur["bounds"].(map[string]any)
 		next := maps.Clone(bounds)
 		next["fromVersion"], next["maxVersions"] = "99.0.0", 5
+		next["toVersion"], next["toInclusive"] = "100.0.0", false
 		over := maps.Clone(bounds)
 		over["maxVersions"] = page["limits"].(map[string]any)["maxVersions"].(float64) + 1
 		empty := maps.Clone(bounds)
@@ -222,8 +224,11 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 		out := a.JSON(t)
 		changed, bulk := out["sync"].(map[string]any), out["bulk"].(map[string]any)
 		if changed["id"] != syncID || changed["createdAt"] != cur["createdAt"] || a.Header.Get("ETag") != fmt.Sprintf(`"%.0f"`, changed["revision"]) ||
-			a.Header.Get("ETag") == tag || bulk["bounds"].(map[string]any)["fromVersion"] != "99.0.0" || bulk["startedBy"] == nil {
+			a.Header.Get("ETag") == tag || !reflect.DeepEqual(bulk["bounds"], changed["bounds"]) || bulk["startedBy"] == nil {
 			t.Fatalf("the change: %s, want the same sync with a new revision and a run of the person with the new bounds", a.Body)
+		}
+		if b := changed["bounds"].(map[string]any); b["fromVersion"] != "99.0.0" || b["toVersion"] != "100.0.0" || b["toInclusive"] != false {
+			t.Errorf("the bounds after the change: %v, want from 99.0.0, below 100.0.0", b)
 		}
 		if run := syncRun(t, r, rep, syncID, cur["lastBulk"].(map[string]any)["id"].(string)); run["id"] != bulk["id"] || run["versionsFound"] != float64(2) {
 			t.Fatalf("the run of the change: %v, want the two versions from 99.0.0", run)

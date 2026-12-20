@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { Schema, answer, problem } from './answer';
 import { Api, expectStatus } from './seed';
+import { holdCalls } from './routes';
 import { packageUrl, previewUrl } from './upstream';
 
 /**
@@ -492,8 +493,8 @@ function editPreview(body: Schema<'RemoteDownloadRequest'>): Schema<'RemoteDownl
 /**
  * The edit of a download kept in sync (R-CUR-027, Q-CUR-303), for who manages the repository: the row's menu, the dialog filled with the
  * sync's bounds and its preview, narrower bounds, a version the format does not order at its field, the dialog of a sync with a run in
- * progress, of a paused one and of a sub-section's, and a saved change in the row with its notice. Every call of the syncs, the preview,
- * the package's versions and the save is answered in the browser: nothing is changed on the server.
+ * progress, of a paused one and of a sub-section's, the load of a changed bound's preview, and a saved change in the row with its notice.
+ * Every call of the syncs, the preview, the package's versions and the save is answered in the browser: nothing is changed on the server.
  */
 export async function* syncEditWalk(p: Page): AsyncGenerator<string> {
   const items = syncs({ id: null, name: null });
@@ -566,7 +567,14 @@ export async function* syncEditWalk(p: Page): AsyncGenerator<string> {
   await close();
   await edit(1);
   await type('#preview-from-version', '5.4.0');
+  await type('#preview-to-version', '6.0.0');
+  await dialog.locator('select.to-inclusive').selectOption('below');
+  // The changed number is previewed: its load in the place of the counts, held as long as the picture takes.
+  const release = await holdCalls(p, previewUrl, 'POST');
   await type('#preview-max-versions', '10');
+  await expect(dialog.locator('quader-loading')).toBeVisible();
+  yield 'loading';
+  await release();
   await expect(dialog.locator('[data-testid="download-preview"] dd').nth(1)).toHaveText('10');
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();

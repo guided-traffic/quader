@@ -44436,7 +44436,7 @@
     <unit id="upstream.dialog.cancel">
       <notes>
         <note category="location">src/app/features/repositories/delivery-mode-dialog.ts:86,87</note>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:376,377</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:384,385</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:47,48</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:123,124</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:223,224</note>
@@ -58072,7 +58072,7 @@
     </unit>
     <unit id="upstream.preview.next-run">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:171,173</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:176,178</note>
       </notes>
       <segment>
         <source>Next run</source>
@@ -58081,7 +58081,7 @@
     </unit>
     <unit id="upstream.preview.first-run">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:173,176</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:178,180</note>
       </notes>
       <segment>
         <source>First run</source>
@@ -58090,7 +58090,7 @@
     </unit>
     <unit id="upstream.preview.first-run-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:178,180</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:183,185</note>
       </notes>
       <segment>
         <source>New versions delivered here; each later run downloads what is new since.</source>
@@ -58099,7 +58099,7 @@
     </unit>
     <unit id="upstream.preview.first-run-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:180,183</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:185,187</note>
       </notes>
       <segment>
         <source>Counted when it runs</source>
@@ -58108,7 +58108,7 @@
     </unit>
     <unit id="upstream.preview.versions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:184,186</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:189,191</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -58117,7 +58117,7 @@
     </unit>
     <unit id="upstream.preview.only-prereleases">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:190,192</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:195,197</note>
       </notes>
       <segment>
         <source>Only pre-releases lie within these bounds. Tick Include pre-releases to download them.</source>
@@ -58126,7 +58126,7 @@
     </unit>
     <unit id="upstream.preview.versions-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:193,196</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:198,200</note>
       </notes>
       <segment>
         <source>Not told by the upstream</source>
@@ -58135,7 +58135,7 @@
     </unit>
     <unit id="upstream.preview.packages">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:197,199</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:202,204</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -58144,7 +58144,7 @@
     </unit>
     <unit id="upstream.preview.packages-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:202,205</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:207,209</note>
       </notes>
       <segment>
         <source>Not told by the upstream</source>
@@ -58153,7 +58153,7 @@
     </unit>
     <unit id="upstream.preview.size">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:206,208</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:211,213</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -58162,7 +58162,7 @@
     </unit>
     <unit id="upstream.preview.size-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:211,213</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:216,218</note>
       </notes>
       <segment>
         <source>Not told by the upstream</source>
@@ -58171,7 +58171,7 @@
     </unit>
     <unit id="upstream.preview.size-unknown-of">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:214</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:219</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Size of 1 version not told by the upstream; the bound of <ph id="0" equiv="INTERPOLATION"/> stops the download when it is reached.} other {Size of <ph id="1" equiv="INTERPOLATION_1"/> versions not told by the upstream; the bound of <ph id="2" equiv="INTERPOLATION"/> stops the download when it is reached.}}</source>
@@ -58180,7 +58180,7 @@
     </unit>
     <unit id="upstream.preview.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:217,218</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:222,223</note>
       </notes>
       <segment>
         <source>Stored already</source>
@@ -58189,7 +58189,7 @@
     </unit>
     <unit id="upstream.preview.not-delivered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:219,221</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:224,226</note>
       </notes>
       <segment>
         <source>Not delivered here</source>
@@ -58198,7 +58198,7 @@
     </unit>
     <unit id="upstream.preview.not-delivered-sync-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:223,224</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:228,229</note>
       </notes>
       <segment>
         <source>Left out: a sync stores only what the rules deliver.</source>
@@ -58207,7 +58207,7 @@
     </unit>
     <unit id="upstream.preview.not-delivered-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:225,228</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:230,232</note>
       </notes>
       <segment>
         <source>Fetched for examination: stored and scanned, not delivered until a rule allows them.</source>
@@ -58216,7 +58216,7 @@
     </unit>
     <unit id="upstream.preview.not-versions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:229,231</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:234,236</note>
       </notes>
       <segment>
         <source>Left out, no version</source>
@@ -58225,7 +58225,7 @@
     </unit>
     <unit id="upstream.preview.not-versions-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:232,235</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:237,239</note>
       </notes>
       <segment>
         <source>Tags such as latest name no version and lie outside every range of versions.</source>
@@ -58234,7 +58234,7 @@
     </unit>
     <unit id="upstream.preview.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:241,243</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:247,249</note>
       </notes>
       <segment>
         <source>Reading what the download would fetch.</source>
@@ -58243,7 +58243,7 @@
     </unit>
     <unit id="upstream.preview.bounds">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:245,246</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:253,254</note>
       </notes>
       <segment>
         <source>Bounds</source>
@@ -58252,7 +58252,7 @@
     </unit>
     <unit id="upstream.preview.from-version">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:248,250</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:256,258</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:53,55</note>
       </notes>
       <segment>
@@ -58262,7 +58262,7 @@
     </unit>
     <unit id="upstream.preview.from-version.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:256,257</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:264,265</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:61,62</note>
       </notes>
       <segment>
@@ -58272,7 +58272,7 @@
     </unit>
     <unit id="upstream.preview.to-version">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:269,270</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:277,278</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:75,77</note>
       </notes>
       <segment>
@@ -58282,7 +58282,7 @@
     </unit>
     <unit id="upstream.preview.to-version.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:278,279</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:286,287</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:84,85</note>
       </notes>
       <segment>
@@ -58292,7 +58292,7 @@
     </unit>
     <unit id="upstream.preview.to-inclusive.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:287,288</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:295,296</note>
       </notes>
       <segment>
         <source>Whether the version itself is downloaded</source>
@@ -58301,7 +58301,7 @@
     </unit>
     <unit id="upstream.preview.to-inclusive.included">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:291,292</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:299,300</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:99,100</note>
       </notes>
       <segment>
@@ -58311,7 +58311,7 @@
     </unit>
     <unit id="upstream.preview.to-inclusive.below">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:292,294</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:300,302</note>
         <note category="location">src/app/features/repositories/upstream/version-range-dialog.ts:100,103</note>
       </notes>
       <segment>
@@ -58321,7 +58321,7 @@
     </unit>
     <unit id="upstream.preview.max-versions-sync">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:309,311</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:317,319</note>
       </notes>
       <segment>
         <source>Keep this many of the newest versions</source>
@@ -58330,7 +58330,7 @@
     </unit>
     <unit id="upstream.preview.max-versions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:311,313</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:319,321</note>
       </notes>
       <segment>
         <source>At most this many versions</source>
@@ -58339,7 +58339,7 @@
     </unit>
     <unit id="upstream.preview.max-versions.refused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:327,328</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:335,336</note>
       </notes>
       <segment>
         <source>Type a whole number from 1 to <ph id="0" equiv="INTERPOLATION" disp="{{ number(top.maxVersions) }}"/>.</source>
@@ -58348,7 +58348,7 @@
     </unit>
     <unit id="upstream.preview.max-bytes">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:332,334</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:340,342</note>
       </notes>
       <segment>
         <source>At most this many GiB</source>
@@ -58357,7 +58357,7 @@
     </unit>
     <unit id="upstream.preview.max-bytes.refused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:346,347</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:354,355</note>
       </notes>
       <segment>
         <source>Type a size of more than 0 and at most <ph id="0" equiv="INTERPOLATION" disp="{{ gib(top.maxBytes) }}"/> GiB.</source>
@@ -58366,7 +58366,7 @@
     </unit>
     <unit id="upstream.preview.prereleases">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:357,358</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:365,366</note>
       </notes>
       <segment>
         <source>Include pre-releases</source>
@@ -58375,7 +58375,7 @@
     </unit>
     <unit id="upstream.preview.prereleases-left-out">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:360,362</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:368,370</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Leaves out 1 pre-release.} other {Leaves out <ph id="0" equiv="INTERPOLATION"/> pre-releases.}}</source>
@@ -58384,7 +58384,7 @@
     </unit>
     <unit id="upstream.preview.edit-narrower">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:365,368</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:373,376</note>
       </notes>
       <segment>
         <source>Narrower bounds remove nothing: what is stored stays.</source>
@@ -58393,7 +58393,7 @@
     </unit>
     <unit id="upstream.preview.save-run">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:379,380</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:387,388</note>
       </notes>
       <segment>
         <source>Save and run</source>
@@ -58402,7 +58402,7 @@
     </unit>
     <unit id="upstream.preview.save">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:381,382</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:389,390</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -58411,7 +58411,7 @@
     </unit>
     <unit id="upstream.preview.start-sync">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:383,385</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:391,393</note>
       </notes>
       <segment>
         <source>Keep in sync</source>
@@ -58420,7 +58420,7 @@
     </unit>
     <unit id="upstream.preview.start">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:385,387</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:393,395</note>
       </notes>
       <segment>
         <source>Start download</source>
@@ -58429,7 +58429,7 @@
     </unit>
     <unit id="upstream.preview.edit-stale">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:585</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:615</note>
       </notes>
       <segment>
         <source>Somebody else changed this sync meanwhile. Close the dialog and open it again to see its bounds.</source>
@@ -58438,7 +58438,7 @@
     </unit>
     <unit id="upstream.preview.edit-gone">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:587</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:617</note>
       </notes>
       <segment>
         <source>This sync was removed meanwhile. Close the dialog; there is nothing left to change.</source>

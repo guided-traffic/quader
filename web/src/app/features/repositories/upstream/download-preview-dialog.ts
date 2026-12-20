@@ -106,8 +106,8 @@ function count(n: number): string {
  * the bounds as fields with their values, which may only be lowered, and **Start download**. A package's bulk takes a range of its
  * versions (Q-CUR-190 to Q-CUR-194): **From version** and **Up to version** with **included** or **below**, empty for no bound,
  * offered the versions the opened package lists (its first page) and open to any version typed. A changed bound is previewed again
- * before the start; a bound the server refuses says so at its field, with the whole answer in the error notice (R-UI-216). Closes with
- * the started bulk's ID, which expands into rows while the tab Downloads shows it (Q-CUR-168).
+ * before the start, its load in the place of the counts (R-UI-217); a bound the server refuses says so at its field, with the whole answer
+ * in the error notice (R-UI-216). Closes with the started bulk's ID, which expands into rows while the tab Downloads shows it (Q-CUR-168).
  *
  * With `edit` it changes the bounds of a sync (Q-CUR-303): the fields hold the sync's, the preview counts what its next run would
  * fetch, there is no **Once** or **Keep in sync**, and the button saves. Narrower bounds say that they remove nothing, a paused sync and
@@ -163,82 +163,90 @@ function count(n: number): string {
           <p class="banner-warning sync-block" role="alert" data-testid="sync-edit-overtaken">{{ why }}</p>
         } @else if (failure(); as f) {
           <quader-error-notice [error]="f" (retry)="failure.retry()" />
-        } @else if (preview(); as p) {
-          <dl class="facts" data-testid="download-preview">
-            @if (syncing() && !syncRefused() && p.sync; as s) {
-              <!-- A sync's first run downloads what is new and delivered here (R-CUR-027): the count the person decides on. -->
-              @if (edit) {
-                <dt i18n="@@upstream.preview.next-run">Next run</dt>
-              } @else {
-                <dt i18n="@@upstream.preview.first-run">First run</dt>
-              }
-              <dd>
-                @if (s.versions !== null) {
-                  {{ number(s.versions) }}
-                  <span class="secondary" i18n="@@upstream.preview.first-run-hint">New versions delivered here; each later run downloads what is new since.</span>
-                } @else {
-                  <span i18n="@@upstream.preview.first-run-unknown">Counted when it runs</span>
+        } @else {
+          <!-- The counts of other bounds than the fields hold are not shown, they only keep the place: nothing moves while the changed
+               bounds are previewed (R-UI-217, Q-UI-1234). -->
+          <div class="preview-place">
+            @if (preview(); as p) {
+              <div class="counts" [class.outdated]="!answered()">
+                <dl class="facts" data-testid="download-preview">
+                  @if (syncing() && !syncRefused() && p.sync; as s) {
+                    <!-- A sync's first run downloads what is new and delivered here (R-CUR-027): the count the person decides on. -->
+                    @if (edit) {
+                      <dt i18n="@@upstream.preview.next-run">Next run</dt>
+                    } @else {
+                      <dt i18n="@@upstream.preview.first-run">First run</dt>
+                    }
+                    <dd>
+                      @if (s.versions !== null) {
+                        {{ number(s.versions) }}
+                        <span class="secondary" i18n="@@upstream.preview.first-run-hint">New versions delivered here; each later run downloads what is new since.</span>
+                      } @else {
+                        <span i18n="@@upstream.preview.first-run-unknown">Counted when it runs</span>
+                      }
+                    </dd>
+                  }
+                  <dt i18n="@@upstream.preview.versions">Versions</dt>
+                  <dd>
+                    @if (p.versions !== null) {
+                      {{ number(p.versions) }}
+                      @if (p.versions === 0 && p.prereleases > 0) {
+                        <!-- A zero that the default makes is explained where it stands (Q-CUR-304). -->
+                        <span class="secondary" data-testid="download-only-prereleases" i18n="@@upstream.preview.only-prereleases">Only pre-releases lie within these bounds. Tick Include pre-releases to download them.</span>
+                      }
+                    } @else {
+                      <span i18n="@@upstream.preview.versions-unknown">Not told by the upstream</span>
+                    }
+                  </dd>
+                  @if (data.request.level === 'section') {
+                    <dt i18n="@@upstream.preview.packages">Packages</dt>
+                    <dd>
+                      @if (p.packages !== null) {
+                        {{ number(p.packages) }}
+                      } @else {
+                        <span i18n="@@upstream.preview.packages-unknown">Not told by the upstream</span>
+                      }
+                    </dd>
+                  }
+                  <dt i18n="@@upstream.preview.size">Size</dt>
+                  <dd>
+                    @if (p.bytes !== null && (p.bytes > 0 || p.versions === 0)) {
+                      {{ size(p.bytes) }}
+                    } @else if (p.sizeUnknown === 0) {
+                      <span i18n="@@upstream.preview.size-unknown">Not told by the upstream</span>
+                    }
+                    @if (p.sizeUnknown > 0) {
+                      <span [class.secondary]="p.bytes !== null && p.bytes > 0" i18n="@@upstream.preview.size-unknown-of">{p.sizeUnknown, plural, =1 {Size of 1&nbsp;version not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.} other {Size of {{ p.sizeUnknown }}&nbsp;versions not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.}}</span>
+                    }
+                  </dd>
+                  <dt i18n="@@upstream.preview.stored">Stored already</dt>
+                  <dd>{{ number(p.stored) }}</dd>
+                  <dt i18n="@@upstream.preview.not-delivered">Not delivered here</dt>
+                  <dd>
+                    {{ number(p.notDelivered) }}
+                    @if (p.notDelivered > 0 && syncing()) {
+                      <span class="secondary" i18n="@@upstream.preview.not-delivered-sync-hint">Left out: a sync stores only what the rules deliver.</span>
+                    } @else if (p.notDelivered > 0) {
+                      <span class="secondary" i18n="@@upstream.preview.not-delivered-hint">Fetched for examination: stored and scanned, not delivered until a rule allows them.</span>
+                    }
+                  </dd>
+                  @if (p.notVersions > 0) {
+                    <dt i18n="@@upstream.preview.not-versions">Left out, no version</dt>
+                    <dd>
+                      {{ number(p.notVersions) }}
+                      <span class="secondary" i18n="@@upstream.preview.not-versions-hint">Tags such as latest name no version and lie outside every range of versions.</span>
+                    </dd>
+                  }
+                </dl>
+                @if (p.note; as code) {
+                  <p class="hint">{{ noteText(code) }}</p>
                 }
-              </dd>
+              </div>
             }
-            <dt i18n="@@upstream.preview.versions">Versions</dt>
-            <dd>
-              @if (p.versions !== null) {
-                {{ number(p.versions) }}
-                @if (p.versions === 0 && p.prereleases > 0) {
-                  <!-- A zero that the default makes is explained where it stands (Q-CUR-304). -->
-                  <span class="secondary" data-testid="download-only-prereleases" i18n="@@upstream.preview.only-prereleases">Only pre-releases lie within these bounds. Tick Include pre-releases to download them.</span>
-                }
-              } @else {
-                <span i18n="@@upstream.preview.versions-unknown">Not told by the upstream</span>
-              }
-            </dd>
-            @if (data.request.level === 'section') {
-              <dt i18n="@@upstream.preview.packages">Packages</dt>
-              <dd>
-                @if (p.packages !== null) {
-                  {{ number(p.packages) }}
-                } @else {
-                  <span i18n="@@upstream.preview.packages-unknown">Not told by the upstream</span>
-                }
-              </dd>
+            @if (read.isLoading()) {
+              <quader-loading i18n="@@upstream.preview.loading">Reading what the download would fetch.</quader-loading>
             }
-            <dt i18n="@@upstream.preview.size">Size</dt>
-            <dd>
-              @if (p.bytes !== null && (p.bytes > 0 || p.versions === 0)) {
-                {{ size(p.bytes) }}
-              } @else if (p.sizeUnknown === 0) {
-                <span i18n="@@upstream.preview.size-unknown">Not told by the upstream</span>
-              }
-              @if (p.sizeUnknown > 0) {
-                <span [class.secondary]="p.bytes !== null && p.bytes > 0" i18n="@@upstream.preview.size-unknown-of">{p.sizeUnknown, plural, =1 {Size of 1&nbsp;version not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.} other {Size of {{ p.sizeUnknown }}&nbsp;versions not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.}}</span>
-              }
-            </dd>
-            <dt i18n="@@upstream.preview.stored">Stored already</dt>
-            <dd>{{ number(p.stored) }}</dd>
-            <dt i18n="@@upstream.preview.not-delivered">Not delivered here</dt>
-            <dd>
-              {{ number(p.notDelivered) }}
-              @if (p.notDelivered > 0 && syncing()) {
-                <span class="secondary" i18n="@@upstream.preview.not-delivered-sync-hint">Left out: a sync stores only what the rules deliver.</span>
-              } @else if (p.notDelivered > 0) {
-                <span class="secondary" i18n="@@upstream.preview.not-delivered-hint">Fetched for examination: stored and scanned, not delivered until a rule allows them.</span>
-              }
-            </dd>
-            @if (p.notVersions > 0) {
-              <dt i18n="@@upstream.preview.not-versions">Left out, no version</dt>
-              <dd>
-                {{ number(p.notVersions) }}
-                <span class="secondary" i18n="@@upstream.preview.not-versions-hint">Tags such as latest name no version and lie outside every range of versions.</span>
-              </dd>
-            }
-          </dl>
-          @if (p.note; as code) {
-            <p class="hint">{{ noteText(code) }}</p>
-          }
-
-        } @else if (!boundRefused()) {
-          <quader-loading i18n="@@upstream.preview.loading">Reading what the download would fetch.</quader-loading>
+          </div>
         }
         @if (ceilingBounds(); as top) {
           <fieldset class="plain bounds">
@@ -351,13 +359,13 @@ function count(n: number): string {
             <div class="bound-row">
               <quader-checkbox
                 [checked]="prereleases() ?? top.includePrereleases"
-                [describedBy]="leftOutPrereleases() ? 'preview-prereleases-left-out' : null"
+                [describedBy]="answered() && leftOutPrereleases() ? 'preview-prereleases-left-out' : null"
                 (checkedChange)="prereleases.set($event)"
               >
                 <ng-container i18n="@@upstream.preview.prereleases">Include pre-releases</ng-container>
               </quader-checkbox>
               @if (leftOutPrereleases(); as n) {
-                <p id="preview-prereleases-left-out" class="hint left-out" data-testid="download-prereleases-left-out" i18n="@@upstream.preview.prereleases-left-out">{n, plural, =1 {Leaves out 1&nbsp;pre-release.} other {Leaves out {{ number(n) }}&nbsp;pre-releases.}}</p>
+                <p id="preview-prereleases-left-out" class="hint left-out" [class.outdated]="!answered()" data-testid="download-prereleases-left-out" i18n="@@upstream.preview.prereleases-left-out">{n, plural, =1 {Leaves out 1&nbsp;pre-release.} other {Leaves out {{ number(n) }}&nbsp;pre-releases.}}</p>
               }
               <quader-agent-mark [on]="marks.has('includePrereleases')" />
             </div>
@@ -431,6 +439,26 @@ function count(n: number): string {
     }
     .secondary {
       display: block;
+    }
+    /* The load stands on the place of the counts it replaces, in view also where the dialog is scrolled to its fields. */
+    .preview-place {
+      display: grid;
+
+      > * {
+        grid-area: 1 / 1;
+        min-inline-size: 0;
+      }
+      quader-loading {
+        align-self: start;
+        position: sticky;
+        inset-block-start: 0;
+      }
+    }
+    .counts > :last-child {
+      margin-block-end: 0;
+    }
+    .outdated {
+      visibility: hidden;
     }
     .bounds {
       display: flex;
@@ -558,7 +586,9 @@ export class DownloadPreviewDialog {
     params: () => (this.boundRefused() ? undefined : this.request()),
     loader: ({ params }) => this.api.preview(this.data.repository, params),
   });
-  /** The last answer stays while a changed bound is previewed again; the first one's bounds are the installation's, the ceiling. */
+  /** The preview of the bounds in the fields has answered: an answer for other bounds shows no count and lets nothing be saved. */
+  protected readonly answered = computed(() => valueOf(this.read) !== undefined);
+  /** The last answer, for the place it takes and for what no bound changes; the first one's bounds are the installation's, the ceiling. */
   private last: RemoteDownloadPreview | undefined;
   private ceiling: RemoteDownloadPreview['bounds'] | undefined = this.edit ? { ...this.edit.sync.bounds, ...this.edit.limits } : undefined;
   protected readonly preview = computed(() => {
@@ -605,10 +635,10 @@ export class DownloadPreviewDialog {
       (!!now.toVersion && (now.toVersion !== was.toVersion || (!now.toInclusive && was.toInclusive)))
     );
   });
-  /** The button acts: a preview that answered, every field a bound, and for an edit something to save and a sync to save it to. */
+  /** The button acts: the preview of these bounds answered, every field a bound, and for an edit something to save and a sync to save it to. */
   protected readonly ready = computed(
     () =>
-      !!this.preview() && !this.failure() && !this.boundRefused() && !this.starting() && !this.syncRefused() && (!this.edit || (this.altered() && !this.overtaken())),
+      this.answered() && !this.failure() && !this.boundRefused() && !this.starting() && !this.syncRefused() && (!this.edit || (this.altered() && !this.overtaken())),
   );
   protected readonly fromError = computed(() => rangeErrorText(this.failure(), '/fromVersion'));
   protected readonly toError = computed(() => rangeErrorText(this.failure(), '/toVersion'));

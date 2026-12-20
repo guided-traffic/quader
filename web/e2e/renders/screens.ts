@@ -5750,7 +5750,7 @@ export const screens: readonly Screen[] = [
     path: `${P}/repositories/npmjs/downloads`,
     kinds: ['power'],
     walk: syncEditWalk,
-    states: overlays('menu', 'filled', 'changed', 'refused', 'running', 'paused', 'section', 'saved'),
+    states: overlays('menu', 'filled', 'changed', 'refused', 'running', 'paused', 'section', 'loading', 'saved'),
     only: narrowAndWide,
     expected: [
       ...upstreamExpected,
