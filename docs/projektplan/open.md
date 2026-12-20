@@ -9,14 +9,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 **Resume here.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
 
-1. **Chain 54 is checked** (2026-12-20): its run 50646083227 ended with every job green at the first attempt; the owner's installation, its
-   Bastion and quader-docs run v0.371.0, all Deployments ready, and both serve the theme Warm.
-2. **RENDER-RACE** (branch `render-race`, worktree `.claude/worktrees/render-race`, base `e1e0559d3`): two causes of docs shots that
-   differ between seeds. Built as `e5fcfb5b3`: a finding's id counts on within a replica, so findings of equal level and score list
-   in the order they were found (R-VULN-020). Built as the unfinished `75adc6cb4`: the assistant's two fills answer their saves in
-   the browser, and `web/e2e/renders/writes.ts` fails a screen whose page or walk let a write reach the server. Not recorded by the
-   session before: which gates ran on it. Left: rebase on `main`, every walk that writes found and answered in the browser, the gates,
-   a commit message that says what it does.
+1. **Chain 54 and the chain of RENDER-RACE are checked** (2026-12-20): runs 50646083227 and 50661721465 ended with every job green at the
+   first attempt; the owner's installation, its Bastion and quader-docs run v0.371.1, all Deployments ready.
+2. **What RENDER-RACE left** (landed, v0.371.1: findings of equal severity list last found first; a render fails when its screen changes
+   something on the server): reads that change something, such as the images of a model's card, which count as downloads, are not watched;
+   answer them in the browser when a shot flips.
 3. **Chain 55**, the branches built on 2026-12-20 night (below, "Built, on pushed branches"): ADV-SEARCH-2, PERFGATE, PUB-FOLD,
    CONAN-1 and CONAN-2, VULN-Q. Their migrations 00320 and 00321 become 00321 and 00322 at landing (00320 is THEME-1's, on main);
    both are done on `landing-chain55`, with the check of the remotes' creation defaults and both render ids of pub's form kept.
@@ -239,11 +236,26 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), 2026-12-20, 18:20:** RENDER-RACE (branch `render-race`, its own chain before chain 55; holds Q-ARCH-1398 and
-  Q-UI-2422); CONAN-4 (`conan-4`, the class local's reads; Q-CONAN-46 to Q-CONAN-49, H-4386, H-4390, Q-ARCH-1402); SYNC-EDIT (`sync-edit`, below); PUB-10 (`pub-10`, pub's screens and setup; Q-PUB-54 to Q-PUB-57, Q-UI-2424, Q-UI-2425,
-  H-4383, H-4389). Next in the queue: CONAN-5 and CONAN-6 (after
-  CONAN-4), DOCS-GEN, PUB-11 (after PUB-10), SW-14.
-  **Built, to land as chain 56 with CONAN-4** (branch `landing-chain56`, `707467b93`): CONAN-3 (the login and `conan upload` into a local
+- **In work (builders), 2026-12-20, 19:50:** the lander's gate of chain 55; CONAN-6 (`conan-6`, the remote; Q-CONAN-48, 49, 51, 52, H-4391,
+  H-4392, Q-ARCH-1402, ADR-814, migration 00325 if needed); CONAN-5 (`conan-5`, removing, restoring, copying; Q-CONAN-53 to 56, H-4395,
+  H-4396, Q-ARCH-1403, migration 00327 if needed); OLL-FACTS (`oll-facts`, below; Q-OLL-71 to 74, Q-CUR-305, 306, Q-UI-2426, 2427,
+  H-4393, H-4394, ADR-815, migration 00326 if needed). Next in the queue: PUB-11, DOCS-GEN, SW-14, CONAN-7, CONAN-9.
+  **OLL-FACTS, the owner's order of 2026-12-20**, with a picture of the tab Upstream of an Ollama model: "'In den Cache laden' ist für mich
+  nicht klar genug als Button erkennbar. Außerdem hätte ich es lieber als kleinen Download Button ganz rechts mit dem tooltip 'In den Cache
+  laden'.", "Mir fehlt eine Spalte für den ungefähren Speicherplatz der Artefakte", and the model's size and MLX or GGUF in the list. Found
+  by the research before it: ollama.com's tags page, read already, gives the rounded size, the context window, the inputs and an MLX mark; a tag
+  that is a manifest list showed no size; a model of more than 1,024 layers (the MLX ones have over 1,500) is refused by the manifest
+  reader. Ollama's terms (section 4) forbid automated access without permission: of the two options shown the owner took "option a", the page
+  stays read when a person looks a model up, with the terms named at the preset. Asked and open: whether a sync's scheduled runs and the first
+  push's shadowing check may go on reading it (recommended: no more by schedule, the check stays). After it: Hugging Face's sizes by
+  `?blobs=true`; the pre-release badge on the tab Upstream for Maven, PyPI, Cargo, Composer, Helm, Go and Terraform.
+  **Built, to land after chain 56:** SYNC-EDIT (`sync-edit`, `c6f90c6db`, 3 commits, migration 00324 after CONAN-3's 00323; Q-CUR-303,
+  Q-CUR-304) and PUB-10 (`pub-10`, `dfe3ac562`, 4 commits; Q-PUB-54 to 57, Q-UI-2424, Q-UI-2425; its upload walk takes `answerUploadToken` when
+  stacked). Both were shown to the owner as private preview pages on 2026-12-20; they land unless he objects. PUB-10 left: Go's "Yanked"
+  beside pub's "Retracted"; a changelog is shown as raw text; a long name breaks inside a word in a page's heading.
+  **Built, to land as chain 56** (branch `conan-4`, `54c632bc1`): CONAN-4, the reads of a local repository (`conan install`, `search`, `list`,
+  `download`, run with Conan 2.35.0; Q-CONAN-46, 47, H-4386; left: the revision view without hashes and the setup with CONAN-10, the version's
+  download number over its revisions with CONAN-9) and CONAN-3 (the login and `conan upload` into a local
   repository, Q-CONAN-42 to Q-CONAN-45, H-4384, H-4385, ADR-813, Q-ARCH-1401, migration 00323). It does not land alone: the creation form
   offers every registered format, and every format before it landed with working reads (decided by the development agent, 2026-12-20).
   A run of Conan 2.35.0 showed login, upload, a repeated upload, `--force`, an xz upload and the refusal's sentence; boost's real archive
