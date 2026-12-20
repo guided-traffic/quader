@@ -3,12 +3,14 @@
 Status: specified on 2026-12-20 for the second of the formats of the owner's order of that day (CRAN, editor extensions, Hex); nothing of
 it is built. Every requirement names the package of [vsx-plan.md](../../projektplan/plans/vsx-plan.md) that builds it (`VSX-<n>`); no
 package changes the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read
-in the code at `37bcc113f` (2026-12-20).
+in the code at `37bcc113f` (2026-12-20), those of the local and the virtual class (R-VSX-027 to R-VSX-034) at `ec7ff7d1b` the same day.
 
 This page specifies how Quader serves extensions of the VS Code extension API (`.vsix` files) to the editors built on VS Code's code that
-read an extension gallery other than Microsoft's: the format `vsx` with the class `remote` (the owner's decision of 2026-12-20: remote
-only, Open VSX as the upstream); the two protocols such an editor or tool speaks, the gallery API of the VS Code family and Open VSX's own
-REST API; how a remote reads an Open VSX registry and checks every `.vsix` it stores, its Open VSX signature included; which editors can be
+read an extension gallery other than Microsoft's: the format `vsx` with the classes `remote`, `local` and `virtual` (the owner's decisions
+of 2026-12-20: Open VSX as the upstream; local and virtual after the remote, Q-VSX-2); the two protocols such an editor or tool speaks, the
+gallery API of the VS Code family and Open VSX's own REST API; how a remote reads an Open VSX registry and checks every `.vsix` it stores,
+its Open VSX signature included; how an organization publishes its own extensions to a local repository with `ovsx publish` or on the
+page, and how a virtual repository gives the editors one gallery over both; which editors can be
 pointed at a repository and how, and that an unmodified VS Code cannot; what the terms of the Visual Studio Marketplace and of Open VSX
 decide; and the security an organization gets for code that runs with each developer's rights: advisories, the malware gate, blocking by
 publisher and name, a minimum release age and the list of blocked extensions an editor reads. Mechanisms shared by all formats are owned
@@ -17,18 +19,20 @@ by other pages and only refined here:
 | Topic | Owner |
 |---|---|
 | Repository model, classes, keys, patterns, the remote request path, flights, periods, the negative cache, failures and `429`, integrity, presets, probes, mirrors, a version the upstream no longer offers | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-005, R-REPO-024 to R-REPO-029, R-REPO-044, R-REPO-052, R-REPO-062, R-REPO-065, R-REPO-066, R-REPO-079) |
-| Ingestion, items, the trash can, quotas, signed download links | [storage.md](../storage.md) (R-STOR-003, R-STOR-007, R-STOR-022, R-STOR-071) |
+| Virtual resolution and its merge, the deploy target, claims and pin rules, the shadowing check of a first publish | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-017 to R-REPO-021, R-REPO-023, R-REPO-048) |
+| Ingestion, items, copies, the trash can, quotas, signed download links | [storage.md](../storage.md) (R-STOR-003, R-STOR-007, R-STOR-019, R-STOR-022, R-STOR-071) |
 | Credentials, the 401 challenge, requests without a credential, the client authentication matrix | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002, R-AUTH-033, R-AUTH-037) |
-| Visibility levels, actions, name patterns, the cache fill | [authorization.md](../authorization.md) (R-AUTHZ-003, R-AUTHZ-005, R-AUTHZ-033) |
+| Visibility levels, actions, name patterns, the cache fill, the virtual's gate, package ownership | [authorization.md](../authorization.md) (R-AUTHZ-003, R-AUTHZ-005, R-AUTHZ-008, R-AUTHZ-009, R-AUTHZ-018, R-AUTHZ-033) |
 | Endpoints, their anonymous ceiling, exposure, metadata URLs | [endpoints.md](../endpoints.md) (R-EP-003, R-EP-010, R-EP-012, R-EP-018) |
 | Client setup, guides, the connection test, deprecation, dependencies, a hash as a detail | [api-and-ui.md](../api-and-ui.md) (R-API-030, R-API-062, R-UI-049, R-UI-067, R-UI-283, R-UI-288) |
 | Format contract, kit, untrusted input, the route table, rendering from rows | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-010, R-ARCH-012, R-ARCH-028) |
 | Advisories, the download block, refusals in the protocols' shapes | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-003, R-VULN-015, R-VULN-016) |
-| The malware gate, signatures, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002, R-SIG-003, R-SIG-022), [bastion.md](../bastion.md) (R-BAS-095) |
+| The malware gate, signatures, the receipt attestation, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002, R-SIG-003, R-SIG-022, R-SIG-044), [bastion.md](../bastion.md) (R-BAS-095) |
 | Delivery rules, the upstream catalogue | [remote-curation.md](../remote-curation.md) (R-CUR-001 to R-CUR-003, R-CUR-007) |
 
 Covers: [features/formats/ai-and-ide.md](../../features/formats/ai-and-ide.md#ide-extension-marketplaces) `PKG-AI-018`, `PKG-AI-019`
 (refused, Q-VSX-16) and the Later entry `PKG-AI-021`. `PKG-AI-020` (JetBrains plugins) is a format of its own and not part of this page.
+PKG-AI-018 names the class remote alone; the local and the virtual class go beyond it by the owner's word (Q-VSX-2).
 
 External references, normative wherever this page does not say otherwise: Open VSX's server and its REST API
 ([eclipse/openvsx](https://github.com/eclipse/openvsx), `RegistryAPI.java`, `adapter/VSCodeAPI.java`), its gallery adapter as VS Code's
@@ -54,11 +58,14 @@ Open VSX's [Website Terms of Use](https://open-vsx.org/terms-of-use) and the
 "An extension" is a package in Quader's sense, named by `<id>`; "a version" is `<v>` of it; a version has one `.vsix` per target platform
 it was built for. "The editors" are the editors and tools of R-VSX-004.
 
-Tags: [V] read in this repository's code at `37bcc113f`; [V-doc] read on 2026-12-20 in the source of VS Code 1.151.1 (tag `1.151.1`,
+Tags: [V] read in this repository's code at `37bcc113f`, for R-VSX-027 to R-VSX-034 at `ec7ff7d1b`; [V-doc] read on 2026-12-20 in the
+source of VS Code 1.151.1 (tag `1.151.1`,
 commit `5333c1dd6782`: `extensionGalleryService.ts`, `extensionGalleryManifest.ts`, `extensionManagement.ts`,
 `abstractExtensionManagementService.ts`, the gallery manifest service of the workbench, `extensionsViewlet.ts`, and `product.json` of the
 `linux-arm64` build), of Open VSX's server and its CLI ovsx 1.5.0 (tag `v1.5.0`, commit `a2dd0d02439d`: `RegistryAPI.java`,
-`adapter/VSCodeAPI.java`, `publish/ExtensionVersionIntegrityService.java`, `json/ResultJson.java`, `cli/src/registry.ts`), of VSCodium
+`adapter/VSCodeAPI.java`, `publish/ExtensionVersionIntegrityService.java`, `json/ResultJson.java`, `cli/src/registry.ts`; for the local
+class `publish/PublishExtensionVersionHandler.java`, `ExtensionProcessor.java`, `ExtensionValidator.java`, the folder `scanning/`, and
+ovsx's `publish.ts`, `http.ts`, `unpublish.ts`, `create-namespace.ts` and `verify.ts`), of VSCodium
 1.143.17232 (`docs/extensions.md` and its gallery patch), of code-server 4.151.0 (`docs/FAQ.md`, `patches/marketplace.diff`,
 `patches/signature-verification.diff`), of Theia 1.78.0 (`ovsx-http-client.ts`, `vsx-extension-resolver.ts`, `vsx-environment-impl.ts`),
 in the bundle and `product.json` of Kiro 1.7.61 (built on Code 1.145.0), and in the documentation pages named where a fact uses them;
@@ -86,20 +93,26 @@ container against a stand-in gallery that logged every request: code-server 4.15
 | VS Code checks a `.vsix`'s signature when the version lists `Microsoft.VisualStudio.Services.VsixSignature`, with Microsoft's chain (`vsce-sign`); an Open VSX signature fails it and the editor asks to "Install Anyway"; VSCodium and code-server switch the check off; Kiro ships no `vsce-sign` | [V-doc]; [VS Code's page](https://code.visualstudio.com/docs/editor/extension-marketplace#_the-extension-signature-cannot-be-verified-by-vs-code) [V-live] | R-VSX-015 |
 | The control manifest at `controlUrl` (`malicious`, `deprecated`, `search`, `migrateToPreRelease`): the editor refuses to install a listed ID ("Can't install '<id>' extension since it was reported to be problematic.") and removes an installed one; an entry without a `.` names a publisher | [V-doc] `extensionGalleryService.ts`, `abstractExtensionManagementService.ts`, `extensionsViewlet.ts` | R-VSX-023 |
 | ovsx 1.5.0: `ovsx get <id>` asks `GET api/<ns>/<ext>` and the file `files.download` without a credential; `ovsx publish` asks `GET api/version` first (a registry of 1.3.0 or later gets the token as `Bearer`, an older one as `?token=`), then `api/-/size-limit` and `POST api/-/publish` with a chunked body; an error body's `error` is printed | [V-doc] `registry.ts`; [V-run] | R-VSX-010, R-VSX-011 |
+| ovsx 1.5.0's publish in detail: with `OVSX_PAT` set it prompts for nothing and asks no `verify-pat`; it reads `{"maxSize"}` of `api/-/size-limit?namespace=&extension=` and refuses a larger file before sending it, and publishes anyway with a warning when that answer fails; any status outside `2xx` with a JSON body ends the command with the body's `message` or `error`; `--skip-duplicate` takes an error that ends in "is already published." as done; a `201`'s `namespace`, `name`, `version` and `targetPlatform` are printed ("Published acme.hello v1.0.0"). `ovsx unpublish` sends `POST api/<ns>/<ext>/delete` with `allVersions=true` or a JSON list of `{"version", "targetPlatform"}` and prints `success`; `ovsx create-namespace` sends `POST api/-/namespace/create` with `{"name"}` and prints "Created namespace <name>" on any success; `ovsx verify` fetches `files.signature` and `files.publicKey` and checks Ed25519 over the whole `.vsix`, and says "is not signed by the registry - there is nothing to verify." without them | [V-doc] `publish.ts`, `http.ts`, `unpublish.ts`, `create-namespace.ts`, `verify.ts` | R-VSX-027 to R-VSX-029 |
+| Open VSX's server reads a published `.vsix`'s platform from the manifest's `Identity` `TargetPlatform` (`universal` without it) and its pre-release flag from the property `Microsoft.VisualStudio.Code.PreRelease`; it refuses a version that exists with "Extension <id> … is already published." (`400`) and keeps a removed version's number reserved; `api/<ns>/<ext>` of an extension it does not hold is `404`; its publish runs the checks of `scanning/`: secrets by gitleaks rules, similar names, namespace ownership, blocklists, malicious zips | [V-doc] `ExtensionProcessor.java`, `PublishExtensionVersionHandler.java`, `RegistryAPI.java`, `scanning/` | R-VSX-028, R-VSX-032, H-4448 |
 
 ## The format
 
 ### R-VSX-001 · The format and its descriptor
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-3).
+Status: **Not built** (package VSX-3; the classes local and virtual VSX-11 and VSX-12).
 
-- **The format** `vsx` (Q-VSX-1), named **VS Code extensions** where a person reads it: repositories of the class `remote` alone (the
-  owner, 2026-12-20, Q-VSX-2), served at `/api/vsx/<p>/<r>/`. The repository URL is an Open VSX registry URL (R-VSX-002).
+- **The format** `vsx` (Q-VSX-1), named **VS Code extensions** where a person reads it: repositories of the classes `remote`, `local` and
+  `virtual` (the owner, 2026-12-20, Q-VSX-2; local and virtual built after the remote), served at `/api/vsx/<p>/<r>/`. The repository URL is
+  an Open VSX registry URL (R-VSX-002).
 - **The descriptor** declares: the display name; the OSV ecosystem `VSCode` (R-VSX-019); the probe path `api/version` and the one preset
-  `open-vsx` (R-VSX-016, R-VSX-017); the signature scheme `openvsx-ed25519` in the role `registry` (R-VSX-015); no `RawDeployer`, no
-  `ScreenPublisher`; no runtime; the Bastion's error shape `npm` and the query as a read with a body (R-VSX-011); the format setting
-  `minimumReleaseAge` (R-VSX-022).
+  `open-vsx` (R-VSX-016, R-VSX-017); the signature scheme `openvsx-ed25519` in the role `registry` (R-VSX-015) and the receipt attestation's
+  subjects (R-SIG-044); no runtime; the Bastion's error shape `npm` and the query as a read with a body (R-VSX-011); the format setting
+  `minimumReleaseAge` of a remote (R-VSX-022). With the local and the virtual class (VSX-11, VSX-12): a `ScreenPublisher` on
+  `api/-/publish` and no `RawDeployer` (Q-VSX-25); claims and pin rules (`PinsAndClaims`), no priority members; the namespace rule
+  `namespace` with the separator `.`, as Ansible's (R-UI-220); the package document `api/<ns>/<ext>` (`PackageDocumentPath`, R-REPO-048);
+  an `ItemsCopier`, an `ItemsRestorer` and a `RemovalLocker` (R-VSX-029); a `VirtualAdapter` (R-VSX-031).
 - **The package and its versions**: a package is an extension `<id>`; a version is `<v>`; a version holds one `.vsix` per target platform
   (R-VSX-003).
 
@@ -110,7 +123,8 @@ Acceptance criteria:
 ### R-VSX-002 · The repository URL and the routes below it
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Not built** (package VSX-3 declares every route; VSX-4, VSX-5 and VSX-7 answer them).
+Status: **Not built** (package VSX-3 declares every route of the remote; VSX-4, VSX-5 and VSX-7 answer them; VSX-11 declares and answers
+the last four of the table).
 
 The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every tool that takes an Open VSX URL takes `<repo>` as it is:
 
@@ -126,16 +140,21 @@ The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every
 | `api/{ns}/{ext}/{v}/file/{name}`, `api/{ns}/{ext}/{tp}/{v}/file/{name}` | `GET` | Download or Metadata | A file of the version (R-VSX-010) |
 | `api/-/search`, `api/-/query`, `api/v2/-/query` | `GET` | Volatile or Metadata | Open VSX's search and query (R-VSX-010) |
 | `api/-/public-key/{id}` | `GET` | Metadata | The upstream's public key, as stored (R-VSX-015) |
-| `api/version` | `GET` | Computed | `{"version": "1.5.0"}` (R-VSX-010) |
+| `api/version` | `GET` | Computed | `{"version": "1.5.0"}`, in a local and in a virtual with a deploy target with `maxExtensionSize` (R-VSX-010, R-VSX-027) |
+| `api/-/size-limit` | `GET` | Computed | `{"maxSize": …}` of a local, of a virtual for its deploy target (R-VSX-027) |
+| `api/-/publish` | `POST` | Upload | A publish to a local; through a virtual to its deploy target (R-VSX-027, R-VSX-032) |
+| `api/{ns}/{ext}/delete` | `POST` | Delete | `ovsx unpublish` in a local; through a virtual in its deploy target (R-VSX-029) |
+| `api/-/namespace/create` | `POST` | Admin, the action `deploy` | `ovsx create-namespace`, answered without effect (R-VSX-029) |
 
-- Every other path below `<repo>/` is `404` in the shape of R-VSX-011. A write (`api/-/publish`, a namespace's creation, a delete) is `405`:
-  the class is `remote` (R-VSX-001).
+- Every other path below `<repo>/` is `404` in the shape of R-VSX-011. The last four routes serve the class local; a virtual hands the
+  three writes to its deploy target and answers `api/-/size-limit` for it (the dispatcher's `redirectClass` [V], R-VSX-032); a remote
+  answers all four `405` with `Allow`, as the dispatcher answers a route its class does not serve [V].
 - `HEAD` answers every `GET` route without its body.
 
 Acceptance criteria:
 
 - Kit `TestR_VSX_001_Conformance`: each route's kind and example path; integration `vsxremote` (`routes_test.go`): every route of the
-  table once, a write `405`, an unknown path `404`.
+  table once, a write `405`, an unknown path `404`; `vsxlocal` and `vsxvirtual`: the last four routes in their classes.
 
 ### R-VSX-003 · Extensions, versions and target platforms
 Priority: **P2** · Covers: PKG-AI-018
@@ -332,8 +351,9 @@ The REST reads Theia and `ovsx get` send [V-doc, V-run], and that a remote of an
   upstream's search as R-VSX-007 does, the hits filtered and their URLs Quader's.
 - The files below `api/{ns}/{ext}/[{tp}/]{v}/file/{name}`: the `.vsix`, its `.sha256` and `.sigzip`, and the version's documents, as
   R-VSX-008 serves them.
-- `api/version` answers `{"version": "1.5.0"}`, the Open VSX server version whose read API this page follows (open-vsx.org answers
-  `v1.5.0-ef.1` with its size bounds and its trusted-publishing audience [V-live]; Quader carries none of them, as it takes no upload).
+- `api/version` answers `{"version": "1.5.0"}`, the Open VSX server version whose API this page follows (open-vsx.org answers
+  `v1.5.0-ef.1` with its size bounds and its trusted-publishing audience [V-live]); a repository that takes a publish (a local, a virtual
+  with a deploy target) adds `maxExtensionSize` (R-VSX-027), and none carries a trusted-publishing audience (H-4448).
 
 Acceptance criteria:
 
@@ -395,6 +415,8 @@ Status: **Not built** (package VSX-3).
   item and its check (R-VSX-014, R-VSX-015); the foreign UUIDs of R-VSX-009.
 - Every answer of R-VSX-007 to R-VSX-010 is rendered from the rows per request, filtered by the caller's delivery, exposure and the release
   age; a rendered answer is never stored.
+- A local repository's rows are the same, written by the commit of a publish (R-VSX-027): the timestamp is the commit's, the signature is
+  none (Q-VSX-29), the foreign UUIDs none. One renderer serves both classes (R-VSX-030).
 
 Acceptance criteria:
 
@@ -513,6 +535,229 @@ Acceptance criteria:
 
 - Kit: the catalogue's port; integration `vsxremote` (`catalogue_test.go`): a search, a lookup, one mirror pass over two extensions.
 
+## The local class
+
+An organization's own extensions, published with `ovsx publish` or uploaded on the page. An editor reads one gallery, so they reach the
+developers through a virtual repository over the local and a remote (R-VSX-031); a local alone serves a gallery of the organization's
+extensions only.
+
+```mermaid
+flowchart LR
+  P["OVSX_PAT=… ovsx publish acme.hello-1.0.0.vsix<br/>--registryUrl …/api/vsx/acme/vsx-all"] --> V["GET api/version · GET api/-/size-limit"]
+  V --> U["POST api/-/publish (chunked .vsix)"]
+  U --> T["the virtual's deploy target:<br/>the local vsx-own (R-VSX-032)"]
+  T --> C["read the .vsix as untrusted input · identity ·<br/>once per version and platform · deploy, claims,<br/>shadowing check of a first publish (R-VSX-028)"]
+  C --> K["commit: rows, auto claim acme.hello ·<br/>malware gate, OSV, receipt attestation"]
+  K --> G["editors read the virtual's gallery:<br/>acme.hello from vsx-own, the rest from open-vsx"]
+```
+
+### R-VSX-027 · A local repository takes `ovsx publish`
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package VSX-11).
+
+ovsx 1.5.0 publishes to a local repository unchanged, with the repository URL as its registry (Q-VSX-25):
+
+```sh
+export OVSX_PAT="$QUADER_TOKEN"                                                    # example: a Quader token with deploy
+npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.example.com/api/vsx/acme/vsx-own   # example
+```
+
+- **`GET api/version`** answers `{"version": "1.5.0", "maxExtensionSize": 268435456}`: ovsx then sends the token as `Authorization:
+  Bearer`, never as `?token=` [V-doc]. With `OVSX_PAT` set ovsx prompts for nothing and asks no `verify-pat` [V-doc], which Quader does not
+  serve (Q-VSX-25).
+- **`GET api/-/size-limit?namespace=<ns>&extension=<ext>`** answers `{"maxSize": 268435456}` to a caller who may deploy to the repository,
+  `401` or `403` in the shape of R-VSX-011 to anyone else; ovsx refuses a larger file before it sends it [V-doc]. The bound is 256 MiB,
+  open-vsx.org's `maxExtensionSize` [V-live] (Q-VSX-28).
+- **`POST api/-/publish`**, `Content-Type: application/octet-stream`, the `.vsix` as the body, chunked or with a length [V-doc]: the action
+  `deploy`; the body is spooled while it streams (`Ingestor.Spool` [V]) and its SHA-256 taken; past 256 MiB the answer is `413` before
+  more is read; then R-VSX-028's checks and the commit. A success is `201` with `Location: <repo>/api/<ns>/<ext>[/<tp>]/<v>` and the
+  version's document of R-VSX-010, from which ovsx prints "Published acme.hello v1.0.0" [V-doc]. A refusal is `{"error": <text>, "code":
+  <code>}`, whose text ovsx prints whatever the status [V-doc].
+- A version built for several target platforms is several publishes, one `.vsix` each, as ovsx sends them [V-doc].
+- A token in the query is not read (R-AUTH-001); ovsx's `X-OpenVSX-Token`, which it sends only beside a Basic login to a proxy in front of
+  the registry [V-doc], is not read either: the setup names `OVSX_PAT` alone (R-VSX-034).
+
+Acceptance criteria:
+
+- Integration `vsxlocal` (`publish_test.go`), the requests as ovsx 1.5.0 sent them on 2026-12-20 [V-run]: `api/version`, `size-limit`, a
+  chunked publish of a `.vsix` of under 2 KB, the `201` and its `Location`; `413` by a declared length; a caller without `deploy` `403`;
+  a token in the query not read.
+
+### R-VSX-028 · What a publish checks
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package VSX-11).
+
+Before the commit, in this order:
+
+- **The archive** is read as at a fill (R-VSX-014): the untrusted zip reader, `extension/package.json` and `extension.vsixmanifest`
+  within their bounds, nothing extracted. A body that is no such zip, or that lacks either member, is `400`.
+- **The identity**: `publisher`, `name` and `version` of `package.json` equal `Publisher`, `Id` and `Version` of the manifest's
+  `Identity`, the names compared without case; the target platform is the `Identity`'s `TargetPlatform`, `universal` without it, and the
+  pre-release flag the property `Microsoft.VisualStudio.Code.PreRelease`, as Open VSX reads them [V-doc]. A difference is `400` naming
+  both values.
+- **The rules of R-VSX-003**: the ID's characters and length, SemVer 2.0, a platform of the list; else `400`, in Open VSX's words where
+  it has them ("Invalid semantic version. See https://semver.org/.") [V-doc].
+- **Once per version and platform** (Q-VSX-26): the same bytes again (the same SHA-256) answer as the first publish did, so a retry
+  succeeds; other bytes are `409` `vsx_version_exists` with "Extension <ns>.<ext> <v> is already published." (`@<tp>` after the version
+  for a platform other than `universal`), the sentence ovsx's `--skip-duplicate` takes as done [V-doc]; a version in the trash is `409`
+  with the same code and a sentence that names its restore. A version purged from the trash may be published again with any bytes.
+- **The checks of every publish**: `deploy` on the name (the patterns, package ownership R-AUTHZ-018), the claims and the auto claim of a
+  name's first publish (R-REPO-023), the shadowing check of a first publish where a virtual repository over the local has a remote member
+  that serves the name (R-REPO-048, R-VSX-032), the quota. Their refusals take the shape of R-VSX-011.
+- **After the commit**, as for every format: the malware gate before the first delivery (R-MAL-013, R-VSX-020), OSV's records by the
+  folded ID in both spellings (Q-VSX-34), the receipt attestation of stage 2 (R-SIG-044). Quader adds **no registry signature** to a
+  local `.vsix` (Q-VSX-29, H-4446): the version shows **Not signed** with its uploader as the origin (R-SIG-010), and its REST document
+  lists no `signature` and no `publicKey`.
+- Open VSX's own publish checks for secrets, similar names, namespace ownership and blocklists are not run (H-4448).
+
+Acceptance criteria:
+
+- Unit `vsx/vsix`: the identity's agreement, each refusal, the platform and the pre-release flag, over `.vsix` files built in the test;
+  kit check 18: the attestation's subject is every `.vsix`. Integration `vsxlocal` (`publish_test.go`): each refusal as ovsx prints it,
+  the repeat, other bytes `409` and `--skip-duplicate`'s sentence, a version in the trash, the auto claim, the EICAR string in one member
+  held by the malware gate.
+
+### R-VSX-029 · The page's upload, deleting, copying and namespaces
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package VSX-11).
+
+- **The page's upload** (`ScreenPublisher`, Q-VSX-25): **Upload extension** on a local repository and on a virtual one with a deploy
+  target sends the chosen `.vsix` to `api/-/publish` with the short-lived token the management API issues for it
+  ([upload_tokens_api.go](../../../internal/api/v1/upload_tokens_api.go) [V]); R-VSX-028's checks run and the dialog shows a refusal's
+  sentence. There is no deploy by path: a `PUT` below `/files/<p>/<r>/` into a vsx repository answers the platform's sentence that names
+  the publish route (no `RawDeployer`; `FilesSeam.RawDeploy` of [hooks.go](../../../internal/formathost/hooks.go) [V]).
+- **`ovsx unpublish <id>[@<v>]`** sends `POST api/<ns>/<ext>/delete`, with `allVersions=true` for the whole extension or a JSON list of
+  `{"version", "targetPlatform"}` [V-doc]. It needs the action `delete` and package ownership; the versions go to the trash can (R-STOR-022) with
+  their rows; the answer is `{"success": <one line per version deleted>}`, which ovsx prints, and an empty `success` where nothing was
+  deleted, which ovsx prints as "Nothing to delete for <id>" [V-doc]. The trash can restores a version with its rows (`ItemsRestorer`);
+  `RemovalLocker` keeps a delete and a publish of one version apart.
+- **A copy or a move** into another local vsx repository (`ItemsCopier`, R-STOR-019) carries the version's rows and runs R-VSX-028's
+  checks in the target: the once-rule, the claims, the shadowing check. A remote's stored `.vsix` may be copied into a local, so a vetted
+  public version becomes the organization's.
+- **Namespaces** (Q-VSX-27): Quader keeps none. `POST api/-/namespace/create` (`ovsx create-namespace`) answers `201` `{"success": "<p>/<r>
+  keeps no namespaces; <ns> needs none."}` to a caller who may deploy, so a script written for Open VSX runs on; ovsx prints "Created
+  namespace <ns>" for any success [V-doc]. Who may publish new names under a namespace is a claim of `<ns>.*` with a reservation of its
+  owners (R-REPO-023), set by a holder of `manage` in the repository's details; the setup says so (R-VSX-034).
+
+Acceptance criteria:
+
+- Integration `vsxlocal` (`delete_test.go`): an unpublish of one version and of all, a restore, a copy refused by other bytes in the
+  target, a move; `create-namespace`'s answer; the page's upload as the browser sends it. Web unit: the upload dialog.
+
+### R-VSX-030 · What a local repository serves
+Priority: **P2** · Covers: PKG-AI-018
+
+Status: **Not built** (package VSX-11).
+
+Every read route of R-VSX-002 answers from the local's own rows (R-VSX-013), in the shapes of R-VSX-007 to R-VSX-010:
+
+- the gallery's lookups, `latest`, the assets and `unpkg` from the stored `.vsix`; a version's date is its publish's;
+- **a search** (`SearchText`, `Category`, `Tag`, `api/-/search`) over the rows: the text against the ID, the display name, the
+  description and the tags; the exact ID first, then IDs that begin with the text, then the rest by ID; the sorts by date and by name, and
+  `rating` and `downloadCount` as `relevance`, since Quader counts neither (Q-VSX-22);
+- a foreign UUID (R-VSX-009) is resolved by no upstream and left out; a virtual over the local and a remote resolves it (R-VSX-031);
+- `api/-/public-key/{id}` is `404`: a local holds no key (Q-VSX-29);
+- no release age: it is a setting of a remote (R-VSX-022);
+- the control manifest lists the local's extensions whose every version carries an open malicious finding (R-VSX-023).
+
+Acceptance criteria:
+
+- Integration `vsxlocal` (`reads_test.go`): the install and the pinned query as code-server sends them, a search, Theia's query and
+  `ovsx get` against the local, a foreign UUID left out, the control manifest after a finding of the test's database.
+
+## The virtual class
+
+### R-VSX-031 · A virtual repository is one gallery over its members
+Priority: **P2** · Covers: PKG-AI-018
+
+Status: **Not built** (package VSX-12).
+
+An editor reads one gallery URL [V-doc]; a virtual repository over a local and a remote of Open VSX gives it the organization's
+extensions and the public ones at that URL. Its members are vsx repositories of every class, a nested virtual's included (R-REPO-017,
+R-REPO-018). After R-REPO-019 steps 1 to 5 (the gate, the patterns, **claims and pin rules first**, the members the caller reads, their
+order), per extension (Q-VSX-30):
+
+| Answer | From |
+|---|---|
+| The versions: the gallery's lookups and `latest`, the REST documents, `api/v2/-/query` | the union over the members of each version and target platform, each from the first member in tier and position that holds it (R-REPO-019 step 6, R-REPO-020); "the newest" over the union |
+| The extension's facts: display name, description, categories, tags, icon, links, the verified mark | the member whose version is the newest of the union, as Open VSX keeps them per version [V-doc] |
+| A `.vsix`, a version's documents, a web resource | the tier walk of R-REPO-019, which ends at the member whose version the answer listed, with `Quader-Resolved-From` |
+| A foreign UUID (R-VSX-009) | the first remote member that resolves it |
+
+- **The gallery's query** asks the merged document of each extension it names (`Resolver.Metadata` per extension [V]), at most the 100
+  criteria of Q-VSX-9; each is kept in the merged-metadata cache and dropped by a local member's publish (R-REPO-020's `rev_seq` check).
+- **A search** (Q-VSX-31): the local members' hits from their rows (R-VSX-030) first, then the remote members' through their upstreams,
+  without a hit that a claim or a pin rule keeps away from the member that found it (`Resolver.KeepsAway` [V]); each ID once, from the
+  member the virtual would serve it from. A page is the window of that list: the remote members are asked from the offset past the local
+  members' hits; a remote hit left out leaves its page shorter; `TotalCount` is the sum of the members' counts (H-4449).
+- A remote member that cannot be read is left out and the merge is partial (R-REPO-020): `Cache-Status: quader; detail=partial`; a merge
+  that lists no version is `502`, not `404`.
+- The gallery IDs are the same in every member and in the virtual (Q-VSX-11): an editor moved from a remote's URL to the virtual's keeps
+  its extensions' IDs and their updates.
+
+Acceptance criteria:
+
+- Unit (`vsx`, `virtual_test.go`): the merge over parts in any order, the newest's facts, a member the caller may not fill, a member that
+  cannot be read; kit check 5.
+- Integration `vsxvirtual` (`merge_test.go`), a local and a remote of the stub: a name of the local served from it and never asked of the
+  stub (its claim); a name of the stub served from the stub; a pinned version; a search with a hit of each; a foreign UUID resolved
+  through the remote member; a remote member that fails.
+
+### R-VSX-032 · A publish through the virtual goes to its deploy target
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package VSX-12).
+
+- `api/-/publish`, `api/<ns>/<ext>/delete` and `api/-/namespace/create` through the virtual act on its deploy target (R-REPO-021; the
+  dispatcher hands a write to the target [V]) and need the action there (R-AUTHZ-009); `api/-/size-limit` and `api/version` answer for the
+  target. The `Location` and the document of a publish's answer are the virtual's own addresses, so ovsx stays at the URL it was given. A
+  virtual without a deploy target answers the three writes `405` `no_deploy_target` with `Allow: GET, HEAD` and "<p>/<r> has no deploy
+  target; publish to a local repository.", which ovsx prints; its `api/version` then carries no `maxExtensionSize` and its
+  `api/-/size-limit` answers the same `405`.
+- **The shadowing check** of a name's first publish (R-REPO-048) asks each remote member the virtual would ask for the name for the
+  format's package document `api/<ns>/<ext>` (`PackageDocumentPath`), which Open VSX answers `404` for an extension it does not hold
+  [V-doc]. A name that open-vsx.org serves, such as a fork published under the public extension's own ID, needs `manage` or
+  `content:bypass`; anyone else gets `403` `shadows_remote_package` with the platform's sentence. Once published, the name is claimed and
+  the remote is not asked for it again (R-REPO-023).
+
+Acceptance criteria:
+
+- Integration `vsxvirtual` (`publish_test.go`): ovsx's requests through the virtual land in the target and the version is listed by the
+  virtual at once; without a target `405` and its sentence; a first publish of a name the stub serves refused for `deploy` and taken for
+  `manage`.
+
+### R-VSX-033 · Curation across the members, and what the editors see
+Priority: **P2** · Covers: PKG-AI-021
+
+Status: **Not built** (package VSX-12).
+
+- **Delivery rules** are the remote members' (R-CUR-003): each member's rules decide its part of the merge and its assets; a refusal is
+  "not found" of that member and the walk goes on; where nothing serves the request, the first member's refusal is the answer (R-REPO-019
+  step 7). A virtual has no rules of its own.
+- **The minimum release age** (Q-VSX-33, after the owner's choice of Q-VSX-19): each remote member applies its own `minimumReleaseAge` to
+  the versions it contributes, by its upstream's `timestamp` (R-VSX-022). A version a member holds back is one that member does not hold,
+  so another member that holds it may serve it. A local member's versions are never held back. The virtual has no setting of its own: its
+  answers and its pages show what the members let through.
+- **The control manifest** of the virtual (Q-VSX-32) lists what the virtual serves nothing of: an extension when every remote member the
+  virtual would ask for it blocks it by a rule, no local member holds it and no claim or pin rule keeps it away from those members; a
+  publisher `<ns>` when every such remote member blocks `<ns>.*`, no local member holds an extension of `<ns>` and no claim covers names
+  below `<ns>.` (`KeepsAway` of that stem [V]); and an extension whose every version the virtual lists carries an open malicious finding.
+  A publisher blocked in a remote member whose namespace a local member also uses is not listed (H-4447).
+- **What the editors see**: the gallery of R-VSX-007 to R-VSX-010 with the organization's extensions beside the public ones, through the
+  setup of R-VSX-024 with the virtual's URL. An editor without a credential reads the virtual only when it and every member are `public`
+  (R-REPO-019 step 1, R-VSX-006), so the organization's extensions are then readable by whoever reaches the endpoint; the setup says so
+  (R-VSX-034). A version's signature is its member's: the upstream's from a remote, **Not signed** from a local (Q-VSX-29).
+
+Acceptance criteria:
+
+- Unit (`vsx`, `control_test.go`): the virtual's manifest over members, rules and claims: a publisher blocked in the remote and used by
+  the local, an extension blocked in both of two remotes and in one of them.
+- Integration `vsxvirtual` (`rules_test.go`): a version of the stub one day old not listed with the remote member's 7, a local version
+  published a second ago listed; an extension blocked in the remote refused through the virtual; the manifest after a block.
+
 ## Security
 
 ### R-VSX-019 · Advisories from OSV's `VSCode` ecosystem
@@ -528,6 +773,8 @@ Status: **Not built** (package VSX-6).
   publishers' extensions as well as clones: `aquasecurityofficial.trivy-vulnerability-scanner` 1.8.12 and 1.8.13, `checkmarx.ast-results`
   and `checkmarx.cx-dev-assist` on open-vsx.org (MAL-2026-2230 to MAL-2026-2232, 26 March 2026), `nrwl.angular-console` 18.95.0
   (MAL-2026-5161 and MAL-2026-5162, 1 June 2026) [V-live].
+- A local repository's versions match both spellings (Q-VSX-34): a public extension published again under its own ID is checked as a
+  remote's would be. A virtual's version carries the findings of the member that serves it.
 - A malicious finding blocks the version's download while the repository's `blockMalicious` holds (the default, R-VULN-015); the version
   stays listed (H-4435).
 - No runtime: an extension declares the editor's engine, which is no runtime of R-VULN-056.
@@ -572,14 +819,16 @@ Acceptance criteria:
 ### R-VSX-022 · A minimum release age
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Not built** (package VSX-7; the owner's confirmation is asked in the plan).
+Status: **Not built** (package VSX-7; the owner's decision of 2026-12-20, Q-VSX-19).
 
 - The format setting `minimumReleaseAge` of a remote, in days, **7** in the field when a repository is created (Q-VSX-19), 0 to 365, in the
   details of the repository, not in its creation flow: a version whose upstream `timestamp` is younger is not listed, not filled and
   answers `404` at its asset, as a version the upstream does not hold. A version already stored stays served.
+- It is a setting of the remote alone: a local repository has none, as its versions are the organization's own, and a virtual repository
+  has none of its own; each remote member holds back what it contributes by its own setting (R-VSX-033, Q-VSX-33).
 - It holds back the newest version of an extension an editor would update to: VS Code family editors update extensions automatically by
   default, so a compromised release reaches every editor on the next update check; the takeovers of 2026 shipped as updates of
-  established extensions (R-VSX-019). The value 7 is a judgement, not a measurement (Q-VSX-19).
+  established extensions (R-VSX-019). The value 7 is a judgement, not a measurement, which the owner took on 2026-12-20 (Q-VSX-19).
 - A version whose document carries no `timestamp` counts, for the release age alone, as published when the remote first saw it; the page
   shows no date for it (R-VSX-013).
 
@@ -601,6 +850,8 @@ Status: **Not built** (package VSX-7).
 - The setup of VSCodium and code-server sets the control URL (R-VSX-024): an editor then refuses the install of a listed extension and removes
   an installed one [V-doc]. Kiro, Devin Desktop and Theia read no control URL Quader's setup can set (H-4436).
 - Computed per request from the rules, `Cache-Control: max-age=300`; the anonymous subject reads it wherever it reads the repository.
+- A local repository has no delivery rules (R-CUR-001): its manifest lists only its extensions whose every version carries an open
+  malicious finding (R-VSX-030). A virtual repository's manifest is R-VSX-033's.
 
 Acceptance criteria:
 
@@ -627,6 +878,7 @@ The setup page of a repository (R-UI-049), one tab per editor of R-VSX-004, the 
 - The level the editor needs stands above the snippets: "These editors send no credential: the repository's level must be Public"
   (R-VSX-006), with the link to the endpoint's exposure for an organization's network; R-VSX-005's paragraph on VS Code.
 - No snippet holds a token's value or a credential in a URL; no snippet changes a program's installation.
+- A local and a virtual repository add the publish (R-VSX-034); a virtual's setup is the one to give the editors.
 
 Acceptance criteria:
 
@@ -637,9 +889,9 @@ Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Not built** (package VSX-9).
 
-- **New VS Code extension repository** (R-UI-067): the class remote alone; the key, **Upstream URL** with `https://open-vsx.org/` in the
+- **New VS Code extension repository** (R-UI-067): the remote's plain path is the key, **Upstream URL** with `https://open-vsx.org/` in the
   field and **Open VSX** as the one-click choice, **Authentication** at None, **Test connection** with its stages (R-VSX-017). The release age
-  (R-VSX-022), the mirror, periods and delivery rules stay in the details.
+  (R-VSX-022), the mirror, periods and delivery rules stay in the details. The local and the virtual class: R-VSX-034.
 - **An extension's page**: display name and icon, the namespace with Open VSX's verified mark labelled as the upstream's claim, description,
   licence, repository link, categories, **Versions** named by version and date with **Pre-release** marked, **Platforms** per version,
   **Extension pack** and **Dependencies** with each one's decision (R-VSX-021), **Signature** (R-VSX-015), **Install** (the setup's line of
@@ -651,6 +903,30 @@ Status: **Not built** (package VSX-9).
 Acceptance criteria:
 
 - Renders `vsx-*` and `setup-vsx-*`; the manual's setup shot.
+
+### R-VSX-034 · The screens and the setup of a local and a virtual repository
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package VSX-13).
+
+- **New VS Code extension repository** offers local, remote and virtual (R-UI-067). The local's plain path is the key; the virtual's the
+  key, **Members** and **Deploy target**. Claims, pin rules and reservations stay in the details.
+- **Upload extension** on a local and on a virtual with a deploy target (R-VSX-029), beside the setup's `ovsx publish` line.
+- **The setup** of a local and a virtual gains the tab **ovsx publish**: `export OVSX_PAT="$QUADER_TOKEN"`, then `npx ovsx@1.5.0 publish
+  <file>.vsix --registryUrl <repo>`, with `--skip-duplicate` named for a pipeline that may publish a version again; no token's value and
+  no `--pat` on a command line, which a process list shows. The editors' tabs of R-VSX-024 stand with the repository's URL; the virtual's
+  setup says it is the URL to give the editors, and the level line names the members as well: "These editors send no credential: this
+  repository and every member must be Public" (R-VSX-033). One line in the details: "To keep your publisher name from public extensions,
+  claim `<ns>.*` in the repository's settings", linking the claims (R-REPO-023).
+- **An extension's page** of a local shows **Not signed** and who uploaded each version (Q-VSX-29); of a virtual, each version's member
+  where the caller may read it (R-REPO-019).
+- Rendered before landing as R-VSX-025 says, with the three creation flows, a local extension of three versions, the upload dialog with a
+  refusal, and a virtual's extension with versions from a local and a remote member.
+
+Acceptance criteria:
+
+- Unit (`vsx`, `setup_test.go`): the ovsx tab and the virtual's level line; web unit: the upload dialog; renders `new-vsx-*`,
+  `repository-vsx-*`, `setup-vsx-*`.
 
 ## Tests
 
@@ -665,6 +941,8 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 |---|---|---|---|
 | Unit and kit | IDs, versions, platforms, the query's parser and renderer, the `.vsix` and `.sigzip` readers, the Ed25519 check, the hints, the snippets, the control manifest, the release age; the kit's checks | `.vsix` files of under 2 KB and keys generated in the test | about 4 |
 | Integration `vsxremote` | R-VSX-002, R-VSX-006 to R-VSX-023 | the counting stub `test/vsxstub`: three extensions of one or two versions, one for two platforms, signed with a key the stub generates | about 8 |
+| Integration `vsxlocal` | R-VSX-027 to R-VSX-030, with ovsx's and code-server's requests as logged | `.vsix` files of under 2 KB built in the test | about 4 |
+| Integration `vsxvirtual` | R-VSX-031 to R-VSX-033 | a local and a remote of the stub, two extensions each | about 4 |
 | e2e `e2e (vsx)` | two cases (Q-VSX-24) | the client image with code-server 4.151.0; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
 
 - **The e2e cases**, in the client pod with the stack's CA: (1) a `private` remote of the stub and `EXTENSIONS_GALLERY` with the token:
@@ -672,6 +950,9 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
   fails; (2) the same remote at `public`, without the token: the install succeeds, and at `private` again it fails as "not found".
 - The set is `vsx`; it runs on a push only when the format's own files change (the word rule of `.github/scripts/e2e-legs.sh`; `vsx` matches
   no tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-vsx`.
+- **No e2e case for the local and the virtual class**: the gallery a virtual answers has the shape a remote's has, which the e2e cases
+  show with code-server; the publish is ovsx's requests as logged, proven in `vsxlocal` and `vsxvirtual`; ovsx is not in the client image.
+  The leg gains no second and no image.
 - **Not a test**: VSCodium's, Kiro's and ovsx's requests were logged on 2026-12-20 [V-run] and are proven in the integration tier with the
   requests as they send them.
 
@@ -679,17 +960,17 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); `VSCode` in R-VULN-003's list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md));
-the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the plan's checklist): R-ARCH-003's tree,
+the page's rows in [spec/README.md](../README.md); with the local class, R-SIG-044's row of the receipt attestation
+([signatures.md](../signatures.md)). Made by the packages that build the format (the plan's checklist): R-ARCH-003's tree,
 R-ARCH-005's route row, R-API-079's row, R-AUTH-033's rows for code-server and the editors without a credential, and R-STOR-071's row (no
 editor checks a digest of a `.vsix` it downloads [I]) (VSX-3); R-MAL-016's row,
 R-SIG-003's scheme `openvsx-ed25519` (VSX-6); R-REPO-065's probe row, R-REPO-066's preset repository, R-CUR-023's row and R-OPS-049's row
-(VSX-8); R-VULN-038's list of formats without a runtime (VSX-6).
+(VSX-8); R-VULN-038's list of formats without a runtime (VSX-6); R-AUTH-033's row for `ovsx publish` (VSX-11).
 
 ## Deferred
 
 | Catalog ID | Priority | Note |
 |---|---|---|
-| — | — | The classes `local` (an organization's own extensions, published with `ovsx publish` or on the page) and `virtual` (one gallery URL over a local and the remote): out by the owner's decision of 2026-12-20 (Q-VSX-2); an editor reads one gallery, so a local is of use only with a virtual over it. The plan asks the owner whether both follow the remote. |
 | — | — | VS Code through the policy `ExtensionGalleryServiceUrl` for organizations whose accounts VS Code admits (R-VSX-005, H-4430). |
 | PKG-AI-020 | P2 | JetBrains plugins: a format of its own, not planned here. |
 
@@ -727,12 +1008,21 @@ R-SIG-003's scheme `openvsx-ed25519` (VSX-6); R-REPO-065's probe row, R-REPO-066
   `X-Market-User-Id` [V-run], so the request log of a repository says which developer machine runs which extensions. The headers are not
   stored beyond the request log's retention.
 - **No credential in a URL** (R-VSX-006), and code-server's token stays in the environment of its process.
-- **A `.vsix` is untrusted input**: read through the bounded zip, JSON and XML readers, never extracted (R-VSX-014).
+- **A `.vsix` is untrusted input**: read through the bounded zip, JSON and XML readers, never extracted (R-VSX-014), a published one as a
+  filled one (R-VSX-028).
+- **An organization's own IDs and a public registry** (dependency confusion): anyone may publish `acme.internal-tool` to open-vsx.org,
+  where unclaimed namespaces were taken before (the 77 counterfeit extensions above). In a virtual repository the local's first publish
+  of a name claims it, so the remote is never asked for it again (R-REPO-023); a claim of `<ns>.*` keeps a whole namespace away from the
+  remote before its first publish, and a first publish of a name the remote already serves needs `manage` (R-REPO-048, R-VSX-032). Who may
+  publish under a namespace is the claim's reservation; Quader keeps no namespaces of its own (Q-VSX-27).
+- **A gallery without a credential shows the organization's extensions too**: an editor that sends none reads a virtual only when every
+  member is `public` (R-VSX-033), so the local's extensions are readable by whoever reaches the endpoint; the endpoint and its exposure
+  decide who that is (R-VSX-006).
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options, but Q-VSX-2, which is the owner's; the choices stand
-until the owner objects.
+Each question below was decided by the development agent from the listed options, but Q-VSX-2 and Q-VSX-19, which are the owner's; the
+choices stand until the owner objects.
 
 ### Q-VSX-1 · A format of its own, `vsx`, named "VS Code extensions"
 
@@ -750,20 +1040,21 @@ galleries".
 
 **Choice:** (a). **Applied in the spec:** R-VSX-001, R-VSX-025, R-VSX-026.
 
-### Q-VSX-2 · The class remote alone
+### Q-VSX-2 · The classes remote, local and virtual, local and virtual after the remote
 
-Status: **Decided by the owner** on 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen", taking the recommendation: remote only,
-Open VSX as the upstream).
+Status: **Decided by the owner** on 2026-12-20, in two answers: first "CRAN, Editor-Erweiterungen und Hex so einplanen", taking the
+recommendation of the remote alone with Open VSX as the upstream; then, asked whether local and virtual repositories should follow the
+remote, "Ja, lokal und virtuell nach VSX-10 einplanen".
 
 Context: an editor reads one gallery URL [V-doc], so an organization's own extensions in a local repository reach an editor only through a
 virtual repository over the local and the remote.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Remote only (chosen by the owner) | The need named: control, caching and scanning of public extensions | No place for an organization's own extensions |
-| (b) Remote, local and virtual | One gallery for public and own extensions | More work before the first use; the plan asks the owner whether they follow |
+| (a) Remote only | The need named: control, caching and scanning of public extensions | No place for an organization's own extensions |
+| (b) Remote, local and virtual, local and virtual planned after the remote's last package VSX-10 (chosen by the owner) | One gallery for public and own extensions; the remote's rows, renderers and checks serve all three | More work: VSX-11 to VSX-13 of the plan |
 
-**Choice:** (a). **Applied in the spec:** R-VSX-001, Deferred.
+**Choice:** (b). **Applied in the spec:** R-VSX-001, R-VSX-002, R-VSX-027 to R-VSX-034.
 
 ### Q-VSX-3 · The repository URL is an Open VSX registry URL
 
@@ -980,19 +1271,19 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 
 ### Q-VSX-19 · A minimum release age of 7 days
 
-Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects. The plan
-asks the owner to confirm it, since the platform's minimum release age is parked ([FULL.md](../../projektplan/FULL.md) G).
+Status: **Decided by the owner** on 2026-12-20: asked, since the platform's minimum release age is parked
+([FULL.md](../../projektplan/FULL.md) G), to choose among the three options below, the owner answered "Option A".
 
 Context: the editors update extensions automatically by default; the takeovers of 2026 shipped as updates (R-VSX-019); the reports read
 (the security notes) describe removals within days of a campaign's discovery, and none says how long after publication [I].
 
 | Option | For | Against |
 |---|---|---|
-| (a) A setting of the remote, 7 days in the field, in the details (chosen) | Holds back a compromised update until the registry or OSV has caught it; one number to change | A security fix of an extension waits 7 days unless the setting is lowered |
+| (a) A setting of the remote, 7 days in the field, in the details (chosen by the owner) | Holds back a compromised update until the registry or OSV has caught it; one number to change | A security fix of an extension waits 7 days unless the setting is lowered |
 | (b) 0 in the field | Nothing held back | The protection is off unless an administrator knows to switch it on |
 | (c) A condition of the delivery rules for every format | One mechanism | A platform change outside this format, parked by the owner |
 
-**Choice:** (a). **Applied in the spec:** R-VSX-022.
+**Choice:** (a). **Applied in the spec:** R-VSX-022, R-VSX-033 (Q-VSX-33: in a virtual, each remote member's own setting).
 
 ### Q-VSX-20 · The control manifest lists extensions and publishers, never versions
 
@@ -1053,6 +1344,148 @@ the family [V-doc].
 | (b) VSCodium | The desktop editor | Electron's libraries in the image; no credential path |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-026.
+
+### Q-VSX-25 · A local takes Open VSX's publish route and the page's upload, no deploy by path
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: ovsx 1.5.0 publishes through `api/version`, `api/-/size-limit` and `POST api/-/publish` [V-doc, V-run]; a `ScreenPublisher`
+names a client's publish route for the page's upload [V]; a format without a `RawDeployer` takes nothing through `/files/` [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Open VSX's routes (`api/version`, `api/-/size-limit`, `api/-/publish`, `api/<ns>/<ext>/delete`), the page's upload through `api/-/publish`, no deploy by path (chosen) | ovsx and every pipeline written for Open VSX publish unchanged; one route and one set of checks for both ways in | A generic upload to `/files/` does not publish; `verify-pat` is not served, so ovsx's prompt for a token cannot check it (the setup sets `OVSX_PAT`) |
+| (b) (a) and a deploy by path at the `.vsix`'s canonical path (`RawDeployer`) | A generic upload tool works | A second way in at a path no tool of the ecosystem knows |
+| (c) The page's upload alone | Less to build | No pipeline can publish |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-001, R-VSX-027, R-VSX-029.
+
+### Q-VSX-26 · A version once per platform; a retry succeeds; no tombstone
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: Open VSX refuses every second publish of a version and keeps a removed version's number reserved [V-doc]; ovsx's
+`--skip-duplicate` reads its sentence [V-doc]; no editor checks a digest of a `.vsix` it downloads (R-STOR-071's row [I]); pub keeps a
+tombstone for 90 days because `pubspec.lock` names the SHA-256 (formats/pub.md Q-PUB-9).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same bytes again a success, other bytes `409` with Open VSX's sentence, a version back with any bytes once purged from the trash (chosen) | A pipeline's retry and `--skip-duplicate` work; a version published by mistake can be replaced after its purge | Two machines may hold different bytes under one version where one was replaced |
+| (b) Open VSX's rule: a number reserved for ever | No version ever changes its bytes | Contradicts the trash can's restore and purge; a mistaken number is lost for ever |
+| (c) pub's tombstone of 90 days | Familiar on Quader | Protects a digest no editor checks |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-028.
+
+### Q-VSX-27 · No namespaces; `create-namespace` answers a success
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: Open VSX refuses a publish to a namespace that was not created, with "Use the 'create-namespace' command" [V-doc]; Quader decides
+who publishes a new name under a pattern by a claim's reservation (R-REPO-023) and who publishes a name by package ownership
+(R-AUTHZ-018) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) No namespaces; `create-namespace` answers `201` without effect to a caller who may deploy; a claim of `<ns>.*` with a reservation decides who publishes under it (chosen) | A script written for Open VSX runs on; the platform's claims are the namespace's ownership, with no second mechanism | ovsx prints "Created namespace <ns>" though nothing was created |
+| (b) `create-namespace` writes the claim `<ns>.*` | The client's command does the work | A client command that changes the repository's configuration needs `manage`; a pipeline's deploy token fails at it |
+| (c) `404` | Says plainly there are none | A script that creates its namespace first fails |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-029.
+
+### Q-VSX-28 · 256 MiB per `.vsix`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 256 MiB, answered by `api/version` and `api/-/size-limit` (chosen) | open-vsx.org's own bound [V-live]: what it takes, a local takes; ovsx refuses a larger file before sending it | Not adjustable |
+| (b) A setting of the repository | Adjustable | A setting only an expert needs, for a bound the public registry holds too |
+| (c) The platform's artifact bound, 10 GiB by default | No new number | A 10 GiB body before any check; ovsx's own check says nothing useful |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-027.
+
+### Q-VSX-29 · No registry signature of Quader's on a local `.vsix`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects. By the
+owner's rule of 2026-11-19 (R-SIG-044) a registry signature that a client checks with one command comes back to the owner as a decision
+of its own; `ovsx verify` is such a command, so the plan asks the owner (vsx-plan.md, question 4).
+
+Context: Open VSX signs with pure Ed25519 over the whole `.vsix`, its key at `api/-/public-key` [V-doc]; Quader's signing identity is
+ECDSA or RSA and refuses Ed25519 (R-SIG-045) [V]; no editor of R-VSX-004 checks a registry signature (H-4432); `ovsx verify` checks Open
+VSX's form [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) None; the receipt attestation of stage 2 for every `.vsix`; the version shows **Not signed** and its uploader (chosen) | Nothing made that no editor reads; no key per repository | `ovsx verify` against Quader fails for a local version (H-4446), and a remote of this repository stores it **Not signed** |
+| (b) A key per repository, Ed25519, in Open VSX's form | `ovsx verify` and a remote of another Quader check it | A key per repository with its rotation, a new scheme and the worker's signing, for one command and no editor |
+| (c) The installation's identity | One key | Its key types are not Ed25519, and Open VSX's form knows no other |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-028, R-VSX-030, R-VSX-033.
+
+### Q-VSX-30 · The virtual merges by version and platform; the newest version's member gives the facts
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-REPO-020 takes each version's entry from the member tier resolution picks; with automatic claims a name a local holds is
+asked of no remote at all (R-REPO-023), so the two options differ for names without a claim and for two remotes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The union, each version and platform from the first member in tier order, the facts from the member of the newest version (chosen) | The platform's rule; a version pinned in any member is found; the facts shown belong to the version shown | The facts move between members as the newest version does |
+| (b) The first member that holds the extension serves it whole | Simple | A remote's newer versions of an unclaimed name stay hidden behind a local's older ones |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-031.
+
+### Q-VSX-31 · The virtual's search lists the local members' hits first
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The local members' hits, then the remote members', claims and pins applied, each ID once (chosen) | The organization's extensions are found first; a remote's hit of a claimed name is never shown | No ranking across members (H-4449) |
+| (b) The remote's search alone | One ranking | The organization's own extensions are never found by a search |
+| (c) Interleaved by a score | One list | The members' scores do not compare: the upstream's is its own |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-031.
+
+### Q-VSX-32 · The virtual's control manifest lists only what the virtual serves nothing of
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: an editor removes every installed extension the manifest names, and an entry without a `.` names a whole publisher [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) An extension or publisher only where every remote member the virtual would ask blocks it and no local member holds or claims it; extensions whose every listed version is malicious (chosen) | An editor never removes what the virtual still serves, the organization's own extensions included | A publisher blocked in the remote whose namespace a local also uses is not removed (H-4447) |
+| (b) The union of the members' manifests | Every block reaches the editors | A remote's block of a namespace the organization publishes under would remove the organization's extensions from every editor |
+| (c) None in a virtual | Simple | Nothing blocked after an install is ever removed through a virtual |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-033.
+
+### Q-VSX-33 · The release age in a virtual is each remote member's own
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: the owner chose a setting of the remote (Q-VSX-19).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each remote member's setting for what it contributes; none for a local member; no setting of the virtual (chosen) | One place, the one the owner chose; an organization's own fix is installable at once | Two remotes with different settings hold one version back differently |
+| (b) A setting of the virtual as well | Another age per audience | A second place the owner's choice does not name |
+| (c) The remote's setting for a local member's versions too | One rule | Holds back the organization's own releases for a week |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-022, R-VSX-030, R-VSX-033.
+
+### Q-VSX-34 · A local's versions match OSV's records in both spellings
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both spellings, as a remote of open-vsx.org (chosen) | A public extension published again under its own ID is checked | An organization's ID equal to a public one gets the public one's findings, which a triager dismisses |
+| (b) None | An organization's own extension has no public record | A public extension published again is unchecked |
+
+**Choice:** (a). **Applied in the spec:** R-VSX-019, R-VSX-028.
 
 ## What this does not cover
 
@@ -1134,3 +1567,30 @@ passes the gate; the release age and the malicious records are what hold it.
 
 Component: R-VSX-025. Subject: a namespace open-vsx.org marks verified. **Live**: Quader shows the mark as the upstream's and checks nothing
 of a namespace's owner.
+
+### H-4446 · A local `.vsix` carries no registry signature
+
+Component: R-VSX-028 (Q-VSX-29). Subject: every version of a local repository. **Dormant** until the local class is built (VSX-11), then
+**live**: `ovsx verify <id> --registryUrl <repo>` answers "is not signed by the registry - there is nothing to verify." [V-doc], and a remote
+of another Quader stores the version **Not signed**. The receipt attestation of stage 2 is the evidence of what Quader received; no editor
+checks either (H-4432).
+
+### H-4447 · A publisher blocked in a remote member stays installed where a local member uses its namespace
+
+Component: the virtual's control manifest (R-VSX-033, Q-VSX-32). Subject: a publisher `<ns>` that a remote member blocks by `<ns>.*` while
+a local member of the same virtual holds or claims names below `<ns>.`. **Dormant** until VSX-12, then **live** in such a virtual: the
+manifest does not name the publisher, so VSCodium and code-server do not remove what they installed of it from the remote; its downloads
+and updates are refused.
+
+### H-4448 · Open VSX's publish checks and trusted publishing are not a local's
+
+Component: R-VSX-028, R-VSX-027. Subject: Open VSX 1.5.0's checks at a publish (secrets by gitleaks rules, similar names, namespace
+ownership, blocklists, malicious zips, the classes of `scanning/` [V-doc]) and ovsx's `--trusted-publishing`, which trades a pipeline's
+OIDC token at `api/-/trusted-publishing/token` [V-doc]. **Dormant** until VSX-11, then **live**: a local's publish runs the untrusted
+reader, the identity's checks and, after the commit, the malware gate and OSV's records alone; a pipeline publishes with a Quader token.
+
+### H-4449 · The virtual's search ranks no hits across its members
+
+Component: R-VSX-031 (Q-VSX-31). Subject: a search of an editor's extensions view through a virtual. **Dormant** until VSX-12, then
+**live**: the local members' hits stand before the remote's whatever their match; a remote hit that a claim keeps away or that a local
+member also holds is left out of its page, which is then shorter, and `TotalCount` counts it.

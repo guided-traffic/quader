@@ -23181,15 +23181,15 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-24 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+34 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 24 questions</summary>
+<summary>Q-VSX: 34 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
 | [Q-VSX-1](spec/formats/vsx.md#q-vsx-1--a-format-of-its-own-vsx-named-vs-code-extensions) | A format of its own, `vsx`, named "VS Code extensions" | Decided by the development agent on 2026-12-20 | (a) ID `vsx`, display name "VS Code extensions", "New VS Code extension repository" | — |
-| [Q-VSX-2](spec/formats/vsx.md#q-vsx-2--the-class-remote-alone) | The class remote alone | Decided by the owner on 2026-12-20 ("CRAN, Editor-Erweiterungen und Hex so einplanen", taking the recommendation: remote only, Open VSX as the upstream) | (a) Remote only (chosen by the owner) | — |
+| [Q-VSX-2](spec/formats/vsx.md#q-vsx-2--the-classes-remote-local-and-virtual-local-and-virtual-after-the-remote) | The classes remote, local and virtual, local and virtual after the remote | Decided by the owner on 2026-12-20, in two answers | (b) Remote, local and virtual, local and virtual planned after the remote's last package VSX-10 (chosen by the owner) | — |
 | [Q-VSX-3](spec/formats/vsx.md#q-vsx-3--the-repository-url-is-an-open-vsx-registry-url) | The repository URL is an Open VSX registry URL | Decided by the development agent on 2026-12-20 | (a) Open VSX's own paths below `<repo>/`: `vscode/gallery`, `vscode/asset`, `vscode/item`, `vscode/unpkg`, `api/…` | — |
 | [Q-VSX-4](spec/formats/vsx.md#q-vsx-4--the-editors-quader-offers) | The editors Quader offers | Decided by the development agent on 2026-12-20 | (a) The editors that take the URL from a setting, a policy or the environment: VSCodium, code-server, Kiro, Devin Desktop, Theia, and ovsx's reads | — |
 | [Q-VSX-5](spec/formats/vsx.md#q-vsx-5--vs-code-is-not-offered) | VS Code is not offered | Decided by the development agent on 2026-12-20 | (a) No VS Code setup; the setup says why in one sentence | — |
@@ -23206,12 +23206,22 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-16](spec/formats/vsx.md#q-vsx-16--no-token-in-the-gallery-url) | No token in the gallery URL | Decided by the development agent on 2026-12-20 | (a) Refused: Bearer where the editor sends one, the level `public` where it does not | — |
 | [Q-VSX-17](spec/formats/vsx.md#q-vsx-17--which-osv-records-match) | Which OSV records match | Decided by the development agent on 2026-12-20 | (a) A remote of open-vsx.org matches both spellings; another upstream the plain records | — |
 | [Q-VSX-18](spec/formats/vsx.md#q-vsx-18--the-error-shape) | The error shape | Decided by the development agent on 2026-12-20 | (a) `{"error": <text>}`, the Bastion's `npm` shape | — |
-| [Q-VSX-19](spec/formats/vsx.md#q-vsx-19--a-minimum-release-age-of-7-days) | A minimum release age of 7 days | Decided by the development agent on 2026-12-20 | (a) A setting of the remote, 7 days in the field, in the details | — |
+| [Q-VSX-19](spec/formats/vsx.md#q-vsx-19--a-minimum-release-age-of-7-days) | A minimum release age of 7 days | Decided by the owner on 2026-12-20 | (a) A setting of the remote, 7 days in the field, in the details (chosen by the owner) | — |
 | [Q-VSX-20](spec/formats/vsx.md#q-vsx-20--the-control-manifest-lists-extensions-and-publishers-never-versions) | The control manifest lists extensions and publishers, never versions | Decided by the development agent on 2026-12-20 | (a) `block` rules of an extension or a publisher, and extensions whose every version carries a malicious finding | — |
 | [Q-VSX-21](spec/formats/vsx.md#q-vsx-21--ids-compared-without-case) | IDs compared without case | Decided by the development agent on 2026-12-20 | (a) Folded to lower case for every comparison, kept in the upstream's spelling | — |
 | [Q-VSX-22](spec/formats/vsx.md#q-vsx-22--no-statistics) | No statistics | Decided by the development agent on 2026-12-20 | (a) No install count, rating or review | — |
 | [Q-VSX-23](spec/formats/vsx.md#q-vsx-23--the-connection-tests-stages) | The connection test's stages | Decided by the development agent on 2026-12-20 | (a) `api/version`, then one extension document with the rate limit read | — |
 | [Q-VSX-24](spec/formats/vsx.md#q-vsx-24--code-servers-cli-in-the-e2e-set) | code-server's CLI in the e2e set | Decided by the development agent on 2026-12-20 | (a) code-server 4.151.0 | — |
+| [Q-VSX-25](spec/formats/vsx.md#q-vsx-25--a-local-takes-open-vsxs-publish-route-and-the-pages-upload-no-deploy-by-path) | A local takes Open VSX's publish route and the page's upload, no deploy by path | Decided by the development agent on 2026-12-20 | (a) Open VSX's routes (`api/version`, `api/-/size-limit`, `api/-/publish`, `api/<ns>/<ext>/delete`), the page's upload through `api/-/publish`, no deploy by path | — |
+| [Q-VSX-26](spec/formats/vsx.md#q-vsx-26--a-version-once-per-platform-a-retry-succeeds-no-tombstone) | A version once per platform; a retry succeeds; no tombstone | Decided by the development agent on 2026-12-20 | (a) The same bytes again a success, other bytes `409` with Open VSX's sentence, a version back with any bytes once purged from the trash | — |
+| [Q-VSX-27](spec/formats/vsx.md#q-vsx-27--no-namespaces-create-namespace-answers-a-success) | No namespaces; `create-namespace` answers a success | Decided by the development agent on 2026-12-20 | (a) No namespaces; `create-namespace` answers `201` without effect to a caller who may deploy; a claim of `<ns>.*` with a reservation decides who publishes under it | — |
+| [Q-VSX-28](spec/formats/vsx.md#q-vsx-28--256-mib-per-vsix) | 256 MiB per `.vsix` | Decided by the development agent on 2026-12-20 | (a) 256 MiB, answered by `api/version` and `api/-/size-limit` | — |
+| [Q-VSX-29](spec/formats/vsx.md#q-vsx-29--no-registry-signature-of-quaders-on-a-local-vsix) | No registry signature of Quader's on a local `.vsix` | Decided by the development agent on 2026-12-20 | (a) None; the receipt attestation of stage 2 for every `.vsix`; the version shows **Not signed** and its uploader | — |
+| [Q-VSX-30](spec/formats/vsx.md#q-vsx-30--the-virtual-merges-by-version-and-platform-the-newest-versions-member-gives-the-facts) | The virtual merges by version and platform; the newest version's member gives the facts | Decided by the development agent on 2026-12-20 | (a) The union, each version and platform from the first member in tier order, the facts from the member of the newest version | — |
+| [Q-VSX-31](spec/formats/vsx.md#q-vsx-31--the-virtuals-search-lists-the-local-members-hits-first) | The virtual's search lists the local members' hits first | Decided by the development agent on 2026-12-20 | (a) The local members' hits, then the remote members', claims and pins applied, each ID once | — |
+| [Q-VSX-32](spec/formats/vsx.md#q-vsx-32--the-virtuals-control-manifest-lists-only-what-the-virtual-serves-nothing-of) | The virtual's control manifest lists only what the virtual serves nothing of | Decided by the development agent on 2026-12-20 | (a) An extension or publisher only where every remote member the virtual would ask blocks it and no local member holds or claims it; extensions whose every listed version is malicious | — |
+| [Q-VSX-33](spec/formats/vsx.md#q-vsx-33--the-release-age-in-a-virtual-is-each-remote-members-own) | The release age in a virtual is each remote member's own | Decided by the development agent on 2026-12-20 | (a) Each remote member's setting for what it contributes; none for a local member; no setting of the virtual | — |
+| [Q-VSX-34](spec/formats/vsx.md#q-vsx-34--a-locals-versions-match-osvs-records-in-both-spellings) | A local's versions match OSV's records in both spellings | Decided by the development agent on 2026-12-20 | (a) Both spellings, as a remote of open-vsx.org | — |
 
 </details>
 
