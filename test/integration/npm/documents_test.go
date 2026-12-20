@@ -5,7 +5,6 @@ package npm
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"sort"
@@ -350,7 +349,7 @@ func TestR_NPM_010_ThousandVersions(t *testing.T) {
 	}
 	// Five misses, each on a revision nobody rendered (the revision moves between them), and a conditional
 	// request for each right after it: one sample is the load of one moment, the median of five is not.
-	gated := os.Getenv("QUADER_PERF_GATE") == "1"
+	gated := testenv.PerfGate()
 	var misses, conds []time.Duration
 	size := 0
 	for range 5 {

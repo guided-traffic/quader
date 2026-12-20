@@ -5,7 +5,6 @@ package npm
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -185,7 +184,7 @@ func TestR_NPM_030_AVirtualDocumentAnotherReplicaHasCachedShowsAPublishAtOnce(t 
 // 100 of 100 runs on three replicas, with Valkey running and with Valkey stopped. A hundred runs of a behaviour the push tests show
 // once are a measurement of its tail, so only the nightly runs it (make test-performance).
 func TestR_NPM_030_APublishToTheTargetIsVisibleThroughTheVirtualRepositoryOnAnotherReplica(t *testing.T) {
-	if os.Getenv("QUADER_PERF_GATE") != "1" {
+	if !testenv.PerfGate() {
 		t.Skip("200 publishes on three replicas: runs with QUADER_PERF_GATE=1 (make test-performance, the nightly) only")
 	}
 	for _, valkey := range []bool{true, false} {

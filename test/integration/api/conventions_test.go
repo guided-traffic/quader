@@ -3,13 +3,13 @@
 package api
 
 import (
-	"os"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 func newWidgetTable(e *env) { e.exec(widgetSchema) }
@@ -174,7 +174,7 @@ func TestIdempotentCreate(t *testing.T) {
 			// The 1.5 s of R-API-014 is enforced with QUADER_PERF_GATE=1 (the nightly performance run; Q-ARCH-220): on the
 			// CPU-limited runners 50 duplicates on three in-process replicas took up to 1.59 s. Per change the bound is
 			// 2.5 s, which still fails a duplicate that waits for the first request, held here until the end of the test.
-			if bound := 2500 * time.Millisecond; r.d > bound || (os.Getenv("QUADER_PERF_GATE") == "1" && r.d > 1500*time.Millisecond) {
+			if bound := 2500 * time.Millisecond; r.d > bound || (testenv.PerfGate() && r.d > 1500*time.Millisecond) {
 				t.Errorf("duplicate %d took %s, want at most 1.5 s (2.5 s without QUADER_PERF_GATE=1)", i, r.d)
 			}
 		}

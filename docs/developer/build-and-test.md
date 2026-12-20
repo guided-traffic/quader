@@ -253,7 +253,8 @@ mechanism ([Q-ARCH-1394](../spec/architecture.md#q-arch-1394--a-tail-or-a-median
 | an index | the rows the statement reads, planned again with the values the replica sent | `Stack.RowsRead`, `Stack.SubPlanLoops`, `RequestTransactions.Ran` |
 | a call that must not wait | a count of slow calls, one stall stops one | the test's own |
 
-`testenv.CheckTail` logs the tail on a push and fails it with the switch; `testenv.Percentile` is the nearest rank, also for `perf/vuln`. Samples taken in
+`testenv.CheckTail` logs the tail on a push and fails it with the switch; `testenv.Percentile` is the nearest rank, also for `perf/vuln`, and
+every integration test reads the switch through `testenv.PerfGate` (a unit test and an end-to-end test read the variable, Q-ARCH-1394). Samples taken in
 parallel share a stall, so a one-in-ten rule does not fit them: their bound keeps a margin per change instead (`TestIdempotentCreate`,
 `TestR_HA_057_SlowValkeyBoundsEachRequest`).
 
