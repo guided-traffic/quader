@@ -252,8 +252,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Deleted on 2026-12-20 after checking each against main (by patch, or by subject where a conflict was resolved): `docs-dev`,
   `docs-manual`, `syft-up`, `theme-1`, `theme-contrast`, `theme-fu`, `theme-sev`, `landing-chain51`, `landing-chain54`,
   `landing-chain55`, `landing-chain55-b`, `landing-chain56`, `landing-chain56-b`, and `theme-warm` (the experiment THEME-1 replaced).
-  Not deleted, not in his word: the builders' branches (`conan-2`, `conan-4`, `perfgate`, `pub-10`, `pub-fold`, `sync-edit`, `vuln-q`:
-  all landed by subject; `render-race`: two commits not found on main by subject), `stab/*`, `p7-*` and the older ones. The 32 unused
+  On his word of the same evening ("Lösch auch die Builder-Branches, die auf main sind") 27 more, every commit of each on main: `conan-2`,
+  `conan-4`, `perfgate`, `pub-10`, `pub-fold`, `sync-edit`, `vuln-q`, `p7-e55`, `p7-e55b`, `p7-j1`, `p7-pitr`, `t24-r2-delivery-rules`,
+  `w17-version-sort-key` and 14 `stab/*`. Kept, commits not on main: `render-race` (2: an earlier form of its fix and an unfinished
+  `wip`), `p7-e510` (3), `p7-e59` (8), `p7-f119` (1), `stab/oom` (3), `stab/pooler-drain` (1), `stab/pooler-drain-red` (1 of 3), `t16-oci`
+  (2 of 3); `coverage`, `gh-pages`, `plan-close` and Renovate's branch are in use. The 32 unused
   render uploads: the forms' comparison page `68135283-…` and the High mark's `265cf73b-…` (and `bcd2878f-…`) were made in another
   session's account and are not found from this one; the owner deletes them in claude.ai, or a session of that account does.
   **OLL-FACTS, the owner's order of 2026-12-20**, with a picture of the tab Upstream of an Ollama model: "'In den Cache laden' ist für mich
