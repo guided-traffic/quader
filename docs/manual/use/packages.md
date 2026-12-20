@@ -13,14 +13,14 @@ hold it, counted only from the versions you may see. Generic files have no packa
 |---|---|
 | **Filter packages** | Keeps the packages whose name or description holds the text |
 | **Filters** | A panel: **Package type**, **Repository** (a virtual one stands for its members), **Keyword**, **State** (**Deprecated only**), **Created** (a period); each set filter becomes a chip |
-| A row | The package's name with its format after it and its description under it; **Latest**, the latest version, and under it when it was published (point at it for the exact time) |
-| The headings **Package**, **Latest**, **Security** | Sort the whole list; **Latest** sorts by the time under the version; a second click reverses (**Security** twice for the worst grade first). A namespace's page and a repository's list sort the same way; the search's packages by the best match or **Security** |
+| A row | Name, format and description; **Latest**, the latest version, with when it was published under it |
+| The headings **Package**, **Latest**, **Security** | Sort the whole list (**Latest** by its time); a second click reverses (**Security** twice for the worst first). A namespace's page and a repository's list sort alike; the search's packages by best match or **Security** |
 | **Recently opened** | Your last 10 packages, in this browser |
 | **Saved views** | Up to 8 named filters and sorts, in this browser; **Make default** opens **Packages** with one |
 | **Security** at a row | The latest version's [grade](../security/vulnerabilities.md) and under it its [malware scan](../security/malware-scanning.md); open either for its details. Without grades the column is **Malware scan** |
 | The terminal sign at a row (**Install**, **Pull**) | The command of the latest version ([below](#the-command-of-a-version)) |
 
-Filters, sort and tab stand in the address, so a link shows a colleague the same list of what they may read.
+Filters, sort and tab stand in the address: a link shows a colleague the same list.
 
 ## A package's page
 
@@ -28,26 +28,26 @@ The address is `/ui/<locale>/projects/<project>/packages/<format>/<name>`.
 
 | Format | The name opens |
 |---|---|
-| npm, NuGet, Ansible | The newest version (no pre-release, unless there are only those) on its **README** or **Documentation**; the button with the version lists the ten newest and **All N versions** |
-| OCI, Debian | The table of every version, `…/<name>/-/versions` |
+| npm, NuGet, Ansible | The newest version (no pre-release, unless there are only those) on its **README** or **Documentation**; the button with the version lists the ten newest and **All N versions** (`…/<name>/-/versions`) |
+| Every other format | The table of every version |
 
-The table of versions lists the versions you may see, highest first, 50 at a time. **Filter versions** matches a version or a tag
+The table lists the versions you may see, highest first, 50 at a time. **Filter versions** matches a version or a tag
 (`4.0`, `rc`, `latest`); sort by a heading, **Security** twice for the worst grade first.
 
 | Column | Shows |
 |---|---|
 | **Version** (**Tag** for an image) | Opens the version; npm tags and **Pre-release** as badges; under it the size (beside an image's digest), **≥** where an image's platforms are fetched in part, a dash before any |
-| **Security** | The [grade](../security/vulnerabilities.md#grades) with the open findings and how many have a fix, and under it the [malware scan](../security/malware-scanning.md); Ansible and Debian, which have no grades, show **Malware scan** |
+| **Security** | The [grade](../security/vulnerabilities.md#grades) with the open findings and how many have a fix, and under it the [malware scan](../security/malware-scanning.md); a [format without grades](../security/vulnerabilities.md#what-quader-checks) shows **Malware scan** |
 | **Published** (an image's **Pushed**, **Copied**, **Fetched**) | When; point at it for the exact time |
-| **Last download** | When and how often a client fetched the version's installable file: the tarball, the package, the image manifest; metadata reads do not count |
-| **Repositories** | Which hold it, where the rows differ |
+| **Last download** | When and how often a client fetched the version's installable file (tarball, package, image manifest), not its metadata |
+| **Repositories** | Which hold it, where rows differ |
 
 An image's row is one image with all its tags (a version, its short forms, `latest`, a commit tag), led by the highest version, and
 its signature badge.
 
 **Details** at the end name the package's owners in each local repository that checks package ownership: only they and whoever
-manages the repository publish its next version. An owner who may publish, or whoever manages the repository, adds an owner from the
-person search or removes one; only whoever manages releases the last. They also open **Who may publish the next version**: each person,
+manages the repository publish its next version. An owner who may publish, or a manager, adds or removes an owner; only a manager
+releases the last. They also open **Who may publish the next version**: each person,
 group, account and CI mapping with the right, and why. A namespace's page names a reservation's owners and lists who may start a new name.
 
 ## A version's page
@@ -59,7 +59,8 @@ group, account and CI mapping with the right, and why. A namespace's page names 
 The head holds the version switch and **Install** or **Pull**; where no client can install it, a sentence says why. Under the name
 stand the facts (grade, published, size, last download, licences) and the declared links, which open in a new tab. The head also says
 **Runs a script of the package when it is installed** (npm), **Deprecated.**, **Blocked in** a repository, or **Malware found in** a
-file, each with its reason. Its menu offers **Copy to…**: the version, whole, into another repository you may deploy to (npm today).
+file, each with its reason. Its menu offers **Copy to…**: the version, whole, into another repository you may deploy to, in every format
+but generic files, Terraform, Hugging Face, Alpine, Conda and RPM.
 
 | Tab | Shows |
 |---|---|
@@ -69,7 +70,7 @@ file, each with its reason. Its menu offers **Copy to…**: the version, whole, 
 | **Signatures** | The version's signatures and whether they verify ([Signatures](../security/signatures.md)) |
 | **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and the repositories that hold it |
 
-**Used by** (npm, NuGet, APT, Ansible collections) lists the packages you may read that depend on the package, each by its newest version
+**Used by** (npm, NuGet, Debian, Ansible, PyPI, Helm, Go, Maven, Conda, Cargo, Composer, RubyGems) lists the packages you may read that depend on the package, each by its newest version
 whose range includes the version on the page. A line is marked only where that is not so. **other version**: its range asks for another
 version, and no version of it uses this one. **range not read**: the range is no version range the client reads, such as npm's `latest`.
 Point at the mark for the range and the version it was held against.
@@ -79,8 +80,8 @@ Point at the mark for the range and the version it was held against.
 1. Select **Install** (**Pull** for an image) in the head, or the terminal sign at a row.
 2. Under **Repository**, choose where to install from; Quader offers only repositories that deliver the version and preselects a virtual
    one. Under **From**, choose this installation or a Bastion that distributes the repository.
-3. Choose your client's tab (**npm**, **pnpm**, **Yarn Berry**, **Yarn Classic**; **.NET CLI**, **NuGet CLI**, **Visual Studio**;
-   **Docker**, **Podman**), and copy the command.
+3. Choose your client's tab (such as **npm**, **pnpm**, **Yarn Berry**; **.NET CLI**, **Visual Studio**; **Docker**, **Podman**), and
+   copy the command.
 
 The command holds no token: **Set up client**, at the end of the tabs, configures your client once
 ([Connecting a package client](../formats/client-setup.md)). When a remote's rules do not deliver the version, a note names the
@@ -94,8 +95,8 @@ yanks is **Yanked**: still found and downloaded, installed only when asked for e
 
 **Who:** the deploy permission on the package, and its ownership where it has owners
 
-On a version of a local repository, the head's menu offers **Deprecate version** (npm, NuGet) or **Deprecate collection** (Ansible),
-then **Change deprecation** and **Undo deprecation**. For a format that yanks, it offers **Yank version** with an optional reason,
+On a version of a local repository, the head's menu offers **Deprecate version** (npm, NuGet, Helm), **Deprecate collection** (Ansible) or
+**Mark as abandoned** (Composer), then the change and the undo. For a format that yanks, it offers **Yank version** with an optional reason,
 then **Change reason** and **Undo yank**.
 
 | Format | You enter | Clients |
@@ -103,6 +104,8 @@ then **Change reason** and **Undo yank**.
 | npm | A message | `npm install` warns; a range picks a version that is not deprecated |
 | NuGet | Reasons, a message, the package to use instead | Visual Studio and `dotnet list package --deprecated` show the reasons and the alternative |
 | Ansible | A message, or Galaxy's `PATCH` | Shown on Quader's pages only |
+| Helm | Nothing: the flag alone | The index carries it; no client prints it |
+| Composer | The package to use instead, for the whole package | Composer warns at every install |
 
-`npm deprecate` sets the same message; a Helm chart is deprecated by `deprecated: true` in its `Chart.yaml`. npm distribution tags
+`npm deprecate` sets the same message; a Helm chart is also deprecated by `deprecated: true` in its `Chart.yaml`. npm distribution tags
 change with your client (`npm dist-tag add @team-a/ui@1.4.0 next`), with the same permission.

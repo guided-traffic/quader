@@ -10,7 +10,8 @@ Let a tool such as npm, docker or curl act as you without your password, with on
   is disabled, it does not work.
 - Its **value is shown once**. Quader keeps only a hash; nobody can show it again.
 - A client sends it as a bearer token (`Authorization: Bearer <token>`) or as the password of HTTP Basic authentication with any user
-  name, unless an administrator switched Basic off. Your browser session needs no token.
+  name, unless an administrator switched Basic off. Ansible's Galaxy clients send `Token <token>`, Cargo and RubyGems the token
+  alone. Your browser session needs no token.
 
 | Prefix | Type | Created by |
 |---|---|---|

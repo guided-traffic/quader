@@ -14,15 +14,17 @@ A repository is local, remote or virtual; the class is chosen when it is created
 | **Remote** | A cache of an upstream registry, filled when a client first asks | Read; Quader fetches for you and serves the cache while the upstream is down |
 | **Virtual** | Nothing of its own: its members, in an order an administrator sets | Read through one address; a publish goes to its deployment target, a local member |
 
+Each format's page names what its local repositories refuse; three examples:
+
 | Format | A local repository refuses |
 |---|---|
-| npm, NuGet | A version number that was published or deleted before; NuGet accepts the identical package again |
+| npm | A version number that was published or deleted before |
 | Debian | Other bytes for the same package, version and architecture; the same bytes only add suites and components |
 | Generic | Nothing: other bytes at a path replace the file, for holders of the overwrite permission |
 
 A remote keeps serving what it cached when its upstream deletes it, unless an administrator chose otherwise. When Quader notices the
 deletion while it fetches anyway, the version carries **No longer upstream**; pointing at the mark shows the date. Quader never asks the
-upstream only for this, so the mark can come late, and a Debian or generic remote never shows it. Opening a package
+upstream only for this, so the mark can come late, and a Debian, RPM, Alpine, Conda or generic remote never shows it. Opening a package
 or version of a remote renews the upstream's page of it in the background once the stored one is older than the metadata period. A new
 mark, yank or deprecation then shows by itself a few seconds later. Through a virtual repository you
 read only the members you may read; a name a local member claims is served only from it, so a public package never replaces an
@@ -42,27 +44,27 @@ are always Private, offer no **Set up client**, and answer `404` to every client
 A repository is named by its project's key and its own: `web/npm-internal`. Its key is unique within the project, never renamed, 2 to
 64 lower-case letters and digits, separated by `.`, `_`, `__` or any number of `-`, starting and ending with a letter or digit.
 
-| Format | Address for your client | Raw files |
-|---|---|---|
-| npm | `https://quader.example.com/api/npm/<project>/<key>/` | `/files/<project>/<key>/` |
-| NuGet | `https://quader.example.com/api/nuget/<project>/<key>/v3/index.json` | `/files/<project>/<key>/` |
-| OCI | `quader.example.com/<project>/<key>/<image>:<tag>` | `/files/<project>/<key>/`, download and delete |
-| Debian | `https://quader.example.com/api/deb/<project>/<key>/` with a suite | `/files/<project>/<key>/`, download and delete |
-| Ansible | `https://quader.example.com/api/ansible/<project>/<key>/` | none |
-| Generic | `https://quader.example.com/files/<project>/<key>/` | the same |
+| Format | Address for your client |
+|---|---|
+| OCI | `quader.example.com/<project>/<key>/<image>:<tag>` |
+| Generic | `https://quader.example.com/files/<project>/<key>/` |
+| Every other format | `https://quader.example.com/api/<format>/<project>/<key>/`, such as `/api/npm/…`; NuGet's ends in `v3/index.json`, Debian's takes a suite |
+
+Every repository's raw files are at `/files/<project>/<key>/`, to download and delete. A deploy there goes only into generic files and
+npm, PyPI, Helm, Go, Maven, Alpine, Conda, Composer, RubyGems and pub, which publish what arrives.
 
 The raw files of a virtual repository of a package format are the files its members store: the first member that holds the file and that
 you may read serves it. Nothing is fetched from an upstream there; a file no member has stored yet comes through the client address.
 
 **Set up client** shows the address with this installation's host and your client's configuration
-([Connecting a package client](../formats/client-setup.md)). A repository moved to another project changes its address; the old one
+([Connecting a package client](../formats/client-setup.md)). A repository moved to another project changes its address; the old
 answers `404`.
 
 ## What you see
 
 Quader shows only what you may read: any other repository is listed nowhere and answers `404`, or `403` where an administrator chose not
-to hide it. Its page then reads **Not found, or no access** for a `404`, which never says which, or **No access** for a `403`. It
-shows the repository by itself once you may read it.
+to hide it. Its page then reads **Not found, or no access** (`404`) or **No access** (`403`), and shows the repository by itself
+once you may read it.
 
 | What you hold | What you see and do |
 |---|---|
@@ -71,8 +73,8 @@ shows the repository by itself once you may read it.
 | Only the level | **Internal** admits everyone signed in but external users, **Public** everyone; a list of repositories shows it in its column **Visibility** |
 | Nothing, without signing in | Public projects and repositories, read only |
 
-A repository's wiki, its README and documentation, can have a lower level than the repository, so a package may install and show no
-README. Ask an Owner of the project for what you miss.
+A repository's wiki (README and documentation) can have a lower level than the repository: a package may install and show no
+README. Ask a project Owner for what you miss.
 
 ## The content of a repository
 
@@ -94,7 +96,7 @@ it or its project holds 80 % of its quota ([Storage quotas](../administer/storag
 An image's row is one image with all its tags (`5.4.7 · 5.4 · 5 · latest`). A remote lists only what clients or a mirror fetched;
 a virtual repository lists what its members hold. The **Security** column shows the [grade](../security/vulnerabilities.md#grades)
 and the open findings, and under them the [malware scan](../security/malware-scanning.md). Sorting by it orders the whole list by grade,
-the worst first or last; a package whose grade is not stored yet (seconds after a push or a scan) comes last. An empty repository says who fills it.
+the worst first or last; a package whose grade is not stored yet comes last. An empty repository says who fills it.
 
 ## Distribute a repository through a Bastion
 
