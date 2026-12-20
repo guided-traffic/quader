@@ -14,8 +14,8 @@ export default defineConfig({
   testDir: './renders',
   // The checks' fixtures (the check `tall-page` in a file of its own), the calls the render run's `settle` waits for
   // (requests.spec.ts), the rule of which screens a push renders (selection.spec.ts), the masks of a docs shot's fingerprint
-  // (docs-shots-mask.spec.ts) and the contact sheet of a pass (sheet.spec.ts).
-  testMatch: ['layout-checks.spec.ts', 'tall-page.spec.ts', 'requests.spec.ts', 'selection.spec.ts', 'docs-shots-mask.spec.ts', 'sheet.spec.ts'],
+  // (docs-shots-mask.spec.ts), the contact sheet of a pass (sheet.spec.ts) and the writes a screen may not let reach the server (writes.spec.ts).
+  testMatch: ['layout-checks.spec.ts', 'tall-page.spec.ts', 'requests.spec.ts', 'selection.spec.ts', 'docs-shots-mask.spec.ts', 'sheet.spec.ts', 'writes.spec.ts'],
   outputDir: '../../.out/ui-layout-test',
   workers: 2,
   fullyParallel: true,

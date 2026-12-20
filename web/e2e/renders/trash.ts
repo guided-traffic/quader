@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
+import { answer } from './answer';
 import { expectStatus, mainProject, patient, pushImage } from './seed';
 
 /*
@@ -9,7 +10,7 @@ import { expectStatus, mainProject, patient, pushImage } from './seed';
  * (`guides/brand-guide.pdf`: uploaded, deleted, uploaded again with other bytes), so that its restore meets the taken path; in `images`,
  * an image deleted with its tag (`portal/legacy:0.9.0`), named by its tag (Q-API-540). A few dozen bytes each. A run of the seed that
  * finds a deletion in the trash can leaves it as it is; one that finds it gone (restored, or purged after 14 days) makes it again.
- * The walks restore only the taken path, which the server skips, so a walk changes nothing.
+ * The walk that restores answers the restore in the browser, so the trash can stays as it is.
  */
 
 export const trashSeed = {
@@ -103,16 +104,28 @@ async function details(page: Page, name: string): Promise<void> {
   await expect(page.locator('main [data-testid="trash-details"] ul.files li').first()).toBeVisible();
 }
 
-/** The repository's trash can with the folder and the taken path; the folder's details; the restore of the taken path, refused. */
+/**
+ * The repository's trash can with the folder and the taken path; the folder's details; the restore of the taken path, refused: the walk
+ * answers it as the server answers a path another file holds.
+ */
 export async function* repositoryTrash(page: Page): AsyncGenerator<string> {
   await listed(page, trashSeed.folder);
   await expect(row(page, trashSeed.taken)).toBeVisible();
   yield '';
   await details(page, trashSeed.folder);
   yield 'details';
+  const restores = '**/api/v1/trash-can/restorations';
+  await page.route(restores, (r) =>
+    answer<'TrashRestoreResult'>(r, {
+      restored: 0,
+      skipped: 1,
+      messages: [{ level: 'error', path: trashSeed.taken, code: 'exists', text: 'Another file holds the path and overwrite is false.' }],
+    }),
+  );
   await row(page, trashSeed.taken).locator('[data-testid="trash-restore"]').click();
   await expect(page.locator('main [data-testid="trash-answer"] [data-testid="trash-replace"]')).toBeVisible();
   yield 'restore-taken';
+  await page.unroute(restores);
 }
 
 /** The folder's details with the link of the count, then the page of every file of the deletion it leads to (Q-UI-2091). */

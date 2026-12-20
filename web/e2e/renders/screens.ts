@@ -62,6 +62,7 @@ import { linkedFile, linkedFilePage, shareByLink, shareFromRow } from './file-li
 import { descriptionOpened, repositoryItems } from './descriptions';
 import { gradedPackage, manyVersionsPackage, publicGradedPackage, runtimeEndedPackage } from './advisories';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
+import { answerUploadToken } from './upload-token';
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
 import { malwarePackage, modelFiles, quarantine, sharedBytes } from './malware';
@@ -666,9 +667,8 @@ const userChips = async (drawer: Locator): Promise<void> => {
  * by their place, so that the German pass walks it too.
  */
 /**
- * Upload package on a local NuGet repository (R-NUGET-006, Q-UI-1364), against the profile's own server: the dialog with a package and its
- * symbol package chosen, then the result of the real push with the upload token (the bytes the seed pushed first, screen-upload.ts,
- * so the push replays in every run), and the version's link.
+ * Upload package on a local NuGet repository (R-NUGET-006, Q-UI-1364): the dialog with a package and its symbol package chosen, then the
+ * result of the push, which the walk answers as the server answers the package the seed pushed (screen-upload.ts), and the version's link.
  */
 async function* nugetUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
@@ -683,16 +683,24 @@ async function* nugetUpload(page: Page): AsyncGenerator<string> {
     { name: `${id}.${screenUpload.version}.snupkg`, mimeType: 'application/octet-stream', buffer: screenUploadSymbols() },
   ]);
   yield 'upload';
+  const base = `/api/nuget/${otherProject}/nuget-internal/v3`;
+  const tokenEnds = await answerUploadToken(page, `${base}/package`, `${base}/symbolpackage`);
+  const push = `**${base}/*package`;
+  await page.route(push, (r) =>
+    r.request().method() === 'PUT' ? r.fulfill({ status: 201, headers: { 'Quader-Package': id, 'Quader-Version': screenUpload.version } }) : r.fallback(),
+  );
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="nuget-upload-outcome"]')).toBeVisible();
   yield 'completed';
+  await page.unroute(push);
+  await tokenEnds();
   await page.keyboard.press('Escape');
 }
 
 /**
  * Upload package on a local npm repository (R-NPM-036, Q-UI-1879): the page with the act in the toolbar of its packages, the dialog with a
- * seeded version's tarball chosen, the result of its publish with the latest guard's npm-notice (the walk answers the deploy, so the
- * seed's repository stays as it is), and the server's real refusal of other bytes for that stored version (R-NPM-008), through the upload token and the deploy under /files/.
+ * seeded version's tarball chosen, the result of its publish with the latest guard's npm-notice, and the refusal of other bytes for that
+ * stored version (R-NPM-008). The walk answers the upload token and the deploys as the server does, so the seed's repository stays as it is.
  */
 async function* npmUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
@@ -708,6 +716,7 @@ async function* npmUpload(page: Page): AsyncGenerator<string> {
   // The latest guard's npm-notice (R-NPM-016), as the server words it (publish.go latestKeptNotice): a higher version holds latest.
   const latestKept = `latest stays at ${Number(seeded.version.split('.')[0]) + 1}.0.0; move it with npm dist-tag add`;
   const deploy = `**/files/${mainProject}/npm-internal/**`;
+  const tokenEnds = await answerUploadToken(page, `/files/${mainProject}/npm-internal/`);
   await page.route(deploy, (r) =>
     r.request().method() === 'PUT'
       ? answer<'Item'>(
@@ -724,11 +733,20 @@ async function* npmUpload(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await act.click();
-  // The same version with a README the stored one does not have: other bytes, refused by the server.
+  // The same version with a README the stored one does not have: other bytes, refused as the server refuses them (publish.go).
+  const requestId = '3cdd38d713ad472494f36caf4447c790';
+  const detail = `${seeded.name}@${seeded.version} is published already; a version is never accepted again with other bytes.`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? problem(r, { type: 'about:blank', title: 'Conflict', status: 409, code: 'npm_version_exists', detail, requestId }, { headers: { 'X-Request-Id': requestId } })
+      : r.fallback(),
+  );
   await dialog.locator('input[type=file]').setInputFiles({ name: file, mimeType: 'application/gzip', buffer: npmTarball({ ...seeded, readme: '# @acme/eslint-config\n' }) });
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('quader-error-notice')).toBeVisible();
   yield 'refused';
+  await page.unroute(deploy);
+  await tokenEnds();
   await page.keyboard.press('Escape');
 }
 
@@ -750,6 +768,7 @@ async function* helmUpload(page: Page): AsyncGenerator<string> {
   ]);
   yield 'upload';
   const deploy = `**/files/${otherProject}/${helmRepos.local}/**`;
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${helmRepos.local}/`);
   const path = `charts/${helmChart.name}/${archive}`;
   await page.route(deploy, (r) =>
     r.request().method() === 'PUT'
@@ -762,6 +781,7 @@ async function* helmUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="helm-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
+  await tokenEnds();
   await page.keyboard.press('Escape');
 }
 
@@ -780,6 +800,7 @@ async function* goUpload(page: Page): AsyncGenerator<string> {
   await dialog.locator('input[type=file]').setInputFiles({ name: `ledger-${version}.zip`, mimeType: 'application/zip', buffer: moduleZip(goModule.name, version) });
   yield 'upload';
   const deploy = `**/files/${otherProject}/${goRepos.local}/**`;
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${goRepos.local}/`);
   const path = `${goModule.name}/@v/${version}.zip`;
   await page.route(deploy, (r) =>
     r.request().method() === 'PUT'
@@ -792,6 +813,7 @@ async function* goUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="go-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
+  await tokenEnds();
   await page.keyboard.press('Escape');
 }
 
@@ -816,6 +838,7 @@ async function* composerUpload(page: Page): AsyncGenerator<string> {
   await version.fill('1.4.0');
   yield 'version';
   const deploy = `**/files/${otherProject}/${composerRepos.local}/**`;
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${composerRepos.local}/`);
   const path = 'acme/billing/1.4.0.zip';
   await page.route(deploy, (r) =>
     r.request().method() === 'PUT'
@@ -828,6 +851,7 @@ async function* composerUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="composer-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
+  await tokenEnds();
   await page.keyboard.press('Escape');
 }
 
@@ -847,6 +871,7 @@ async function* gemUpload(page: Page): AsyncGenerator<string> {
   await dialog.locator('input[type=file]').setInputFiles({ name: `${full}.gem`, mimeType: 'application/octet-stream', buffer: gemFile(rubygemsUpload) });
   yield 'upload';
   const deploy = `**/files/${otherProject}/${rubygemsRepos.local}/**`;
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${rubygemsRepos.local}/`);
   await page.route(deploy, (r) =>
     r.request().method() === 'PUT'
       ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${rubygemsRepos.local}/content/gems/${full}.gem`, r.request().url())), {
@@ -858,6 +883,7 @@ async function* gemUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="rubygems-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
+  await tokenEnds();
   await page.keyboard.press('Escape');
 }
 
@@ -895,18 +921,8 @@ async function* hfUpload(page: Page): AsyncGenerator<string> {
   await kind.nth(0).click();
   await dialog.locator('#hf-upload-model').fill('acme/support-chat-1b');
   await dialog.locator('[data-testid="hf-upload-chooser"]').setInputFiles(modelFiles);
-  const at = '2026-12-14T09:41:07Z';
-  const tokens = '**/api/v1/projects/*/repositories/*/upload-tokens';
-  const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a9';
   const protocol = `**/api/huggingface/${otherProject}/${localModel.key}/**`;
-  await page.route(tokens, (r) =>
-    answer<'UploadToken'>(
-      r,
-      { id: '9c1e0000-0000-4000-8000-0000000000a9', token: 'qdr_pat_render', expiresAt: at, publishPath: `/api/huggingface/${otherProject}/${localModel.key}/`, symbolsPath: null },
-      { status: 201 },
-    ),
-  );
-  await page.route(revoke, (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 204 }) : r.fallback()));
+  const tokenEnds = await answerUploadToken(page, `/api/huggingface/${otherProject}/${localModel.key}/`);
   await page.route(protocol, (r) => {
     const path = new URL(r.request().url()).pathname;
     const asked = path.includes('/preupload/') ? (r.request().postDataJSON() as { files: { path: string }[] }).files : null;
@@ -922,7 +938,8 @@ async function* hfUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="hf-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.keyboard.press('Escape');
-  for (const u of [protocol, tokens, revoke]) await page.unroute(u);
+  await page.unroute(protocol);
+  await tokenEnds();
 }
 
 /**
@@ -1017,6 +1034,7 @@ async function* mavenUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="maven-upload-coordinates"]')).toBeVisible();
   yield 'upload';
   const deploy = `**/files/${otherProject}/${mavenRepos.local}/**`;
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${mavenRepos.local}/`);
   const files = `/files/${otherProject}/${mavenRepos.local}/`;
   await page.route(deploy, (r) => {
     const url = new URL(r.request().url());
@@ -1029,6 +1047,7 @@ async function* mavenUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('a.btn-confirm')).toBeVisible();
   yield 'completed';
   await page.unroute(deploy);
+  await tokenEnds();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await act.click();
@@ -1105,15 +1124,10 @@ async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
   yield 'signature';
   const at = '2026-11-26T09:41:07Z';
   const id = '6f1c0000-0000-4000-8000-0000000000a2';
-  const tokens = '**/api/v1/projects/*/repositories/*/upload-tokens';
   const publish = '**/api/ansible/*/*/v3/artifacts/collections/';
   const tasks = '**/api/v1/projects/*/repositories/*/ansible/imports/*';
   const sign = '**/api/v1/projects/*/repositories/*/ansible/collections/*/versions/*/signatures';
-  const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a2';
-  await page.route(tokens, (r) =>
-    answer<'UploadToken'>(r, { id: '9c1e0000-0000-4000-8000-0000000000a2', token: 'qdr_pat_render', expiresAt: at, publishPath: '/api/ansible/platform/collections/v3/artifacts/collections/', symbolsPath: null }, { status: 201 }),
-  );
-  await page.route(revoke, (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 204 }) : r.fallback()));
+  const tokenEnds = await answerUploadToken(page, '/api/ansible/platform/collections/v3/artifacts/collections/');
   // answer-untyped: the Galaxy client's own publish route answers in Galaxy's shape, which no schema of the API describes.
   await page.route(publish, (r) => r.fulfill({ status: 202, json: { task: `https://quader.example/api/ansible/platform/collections/v3/imports/collections/${id}/` } }));
   await page.route(tasks, (r) =>
@@ -1134,7 +1148,8 @@ async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="ansible-upload-signed"]')).toBeVisible();
   yield 'completed';
   await page.keyboard.press('Escape');
-  for (const u of [publish, tokens, tasks, sign, revoke, doc]) await page.unroute(u);
+  for (const u of [publish, tasks, sign, doc]) await page.unroute(u);
+  await tokenEnds();
 }
 
 /**
@@ -1238,19 +1253,9 @@ async function* collectionUpload(page: Page): AsyncGenerator<string> {
     ],
   };
   // The three calls of the upload (R-ANS-061): the upload token, the client's publish route with it, and the task.
-  const tokens = '**/api/v1/projects/*/repositories/*/upload-tokens';
+  const tokenEnds = await answerUploadToken(page, '/api/ansible/platform/collections/v3/artifacts/collections/');
   const publish = '**/api/ansible/*/*/v3/artifacts/collections/';
   const tasks = '**/api/v1/projects/*/repositories/*/ansible/imports/*';
-  await page.route(tokens, (r) =>
-    answer<'UploadToken'>(
-      r,
-      { id: '9c1e0000-0000-4000-8000-0000000000a1', token: 'qdr_pat_render', expiresAt: at, publishPath: '/api/ansible/platform/collections/v3/artifacts/collections/', symbolsPath: null },
-      { status: 201 },
-    ),
-  );
-  // The dialog revokes the token once the publish answered.
-  const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a1';
-  await page.route(revoke, (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 204 }) : r.fallback()));
   // answer-untyped: the Galaxy client's own publish route answers in Galaxy's shape, which no schema of the API describes.
   await page.route(publish, (r) => r.fulfill({ status: 202, json: { task: `https://quader.example/api/ansible/platform/collections/v3/imports/collections/${id}/` } }));
   await page.route(tasks, (r) => answer<'AnsibleImportTask'>(r, task));
@@ -1274,9 +1279,8 @@ async function* collectionUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('quader-error-notice')).toBeVisible();
   yield 'refused';
   await page.unroute(publish);
-  await page.unroute(tokens);
   await page.unroute(tasks);
-  await page.unroute(revoke);
+  await tokenEnds();
 }
 
 /**
@@ -2731,7 +2735,7 @@ async function openHeaded(page: Page, heading: string): Promise<void> {
 
 /**
  * **Settings › Storage** (R-UI-200): as the stack answers (the switch off, the profile's one connection); Details open; a test link of
- * the connection's endpoint from the server; the switch on with that connection; four connections of which one failed its link check and
+ * the connection's endpoint; the switch on with that connection; four connections of which one failed its link check and
  * two are encrypted, one a Bastion reads and one under a host of Quader it cannot (Q-UI-990), Details open; the encrypted one's test link
  * (Q-UI-958); no connection that can serve a link (an address under
  * a host of Quader and an encrypted one);
@@ -2743,6 +2747,13 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
   yield '';
   await openHeaded(page, 'Details');
   yield 'details';
+  // A test writes a probe to the object store: the walk answers it as the API does, with a link at the address that was sent.
+  const test = '**/api/v1/download-links/test';
+  await page.route(test, (route) => {
+    const { publicAddress } = route.request().postDataJSON() as Schema<'DownloadLinkTestRequest'>;
+    const url = `${publicAddress}/quader-blobs/quader/_probe/link-test-4f1c?X-Amz-Expires=60&X-Amz-Signature=5e3d`;
+    return answer<'DownloadLinkTest'>(route, { url, expiresAt: new Date(Date.now() + 60_000).toISOString(), command: `curl -fsS '${url}'` });
+  });
   await page.getByRole('button', { name: opening(ui('links.test', locale)) }).first().click();
   await expect(page.locator('main [data-testid^="links-test-"] quader-address-field').first()).toBeVisible();
   yield 'test';
@@ -2776,13 +2787,7 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
   }));
   await openHeaded(page, 'Details');
   yield 'several';
-  // The encrypted connection's test link, for a Bastion's network (R-STOR-096, Q-UI-958); the profile has no such connection, so
-  // the test is answered in the browser as the API answers it.
-  const test = '**/api/v1/download-links/test';
-  await page.route(test, (route) => {
-    const url = 'https://objects.archive.internal.example.com/quader-blobs/quader/_probe/link-test-4f1c?X-Amz-Expires=60&X-Amz-Signature=5e3d';
-    return answer<'DownloadLinkTest'>(route, { url, expiresAt: new Date(Date.now() + 60_000).toISOString(), command: `curl -fsS '${url}'` });
-  });
+  // The encrypted connection's test link, for a Bastion's network (R-STOR-096, Q-UI-958).
   await page.getByRole('button', { name: `${ui('links.test', locale)} (archive)` }).click();
   await expect(page.locator('main [data-testid="links-test-archive"] quader-address-field')).toBeVisible();
   yield 'encrypted-test';
@@ -5897,11 +5902,9 @@ export const screens: readonly Screen[] = [
     walk: collectionUploadGated,
     de: true,
   },
-  // NuGet's Upload package (R-NUGET-006, Q-UI-1364): the real push with the upload token, its package and its symbols.
-  // One kind of user: the first publisher owns the ID, and another's push of it is refused (R-AUTHZ-018), which is not this screen's.
+  // NuGet's Upload package (R-NUGET-006, Q-UI-1364): a package and its symbols, the pushes answered by the walk.
   { id: 'repository-nuget-upload', path: `${O}/repositories/nuget-internal`, kinds: ['power'], walk: nugetUpload, de: true },
-  // npm's Upload package (R-NPM-036, Q-UI-1879): a publish the walk answers, and the server's refusal of other bytes for a stored version.
-  // The publisher of the seed's packages, who owns them (R-AUTHZ-018): another's upload of one is refused before its bytes.
+  // npm's Upload package (R-NPM-036, Q-UI-1879): a publish and the refusal of other bytes for a stored version, both answered by the walk.
   {
     id: 'repository-npm-upload',
     path: `${P}/repositories/npm-internal`,
@@ -5933,7 +5936,7 @@ export const screens: readonly Screen[] = [
   { id: 'repository-composer-upload', path: `${O}/repositories/${composerRepos.local}`, kinds: ['power'], walk: composerUpload, de: true },
   // A Composer virtual's packages (formats/composer.md R-COMPOSER-019): those of its local member, whose uploads it takes.
   { id: 'repository-composer-virtual', path: `${O}/repositories/${composerRepos.virtual}`, kinds: ['power'], de: true },
-  // Debian's Upload package (R-DEB-006, Q-DEB-152): the real upload with the upload token, of a version the seed holds there already.
+  // Debian's Upload package (R-DEB-006, Q-DEB-152): a version the seed holds there already, the upload answered by the walk.
   { id: 'repository-deb-upload', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: debUpload, de: true },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
   // sorted by grade and by time): the format after the name, the time under the version (the owner's "Paketliste bei 1024 px:

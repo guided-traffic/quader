@@ -18,6 +18,38 @@ const IN_FLIGHT_MS = 15_000;
 /** A page's `replaceRoutes`, set by {@link awaitAnswersOnUnroute}. */
 const replacers = new WeakMap<Page, (register: () => Promise<void>) => Promise<void>>();
 
+/** Whether the answer a walk's handler gave a request was taken (`route.fulfill`, `route.abort`), and the writes it sent to the server. */
+const answered = new WeakMap<Request, Promise<boolean>>();
+const fetched = new WeakSet<Request>();
+
+/**
+ * Whether a walk's handler answered the write in the browser and never sent it to the server (writes.ts): `route.fulfill` or
+ * `route.abort` without a `route.fetch` of the write before. A handler that fetches the server's answer and changes it let the write
+ * reach the server; one that reads the stored object instead (`route.fetch({ method: 'GET' })`) did not. An answer given after the
+ * request had gone on to the server fails and is none.
+ */
+export async function answeredInBrowser(request: Request): Promise<boolean> {
+  return !fetched.has(request) && ((await answered.get(request)) ?? false);
+}
+
+/** The route as the walk's handler sees it, with its answer recorded for {@link answeredInBrowser}. */
+function recorded(rt: Route, request: Request): Route {
+  const fulfill = rt.fulfill.bind(rt);
+  const abort = rt.abort.bind(rt);
+  const fetch = rt.fetch.bind(rt);
+  const given = (answer: Promise<void>): Promise<void> => {
+    answered.set(request, answer.then(() => true, () => false));
+    return answer;
+  };
+  rt.fulfill = (options) => given(fulfill(options));
+  rt.abort = (code) => given(abort(code));
+  rt.fetch = (options) => {
+    if ((options?.method ?? request.method()) !== 'GET') fetched.add(request);
+    return fetch(options);
+  };
+  return rt;
+}
+
 /**
  * Makes the page's `unroute` wait for the walk's answers in flight before it takes their handlers away (R-UI-213).
  *
@@ -45,7 +77,7 @@ export function awaitAnswersOnUnroute(page: Page): void {
       calls,
       wrapped: (rt, request) => {
         if (r.stopped) return rt.fallback();
-        const call = Promise.resolve(handler(rt, request));
+        const call = Promise.resolve(handler(recorded(rt, request), request));
         calls.add(call);
         const done = (): void => void calls.delete(call);
         call.then(done, done);

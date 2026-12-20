@@ -607,6 +607,8 @@ export const nugetPackage = {
 } as const;
 /** A Debian package of the platform project (W-7): two versions in the suite stable. */
 export const debPackage = { format: 'deb', repo: longDebKey, name: 'acme-agent', versions: ['1.2.0-1', '1.3.0-1'] } as const;
+/** The suites of its newest version; the one before it is in the first alone. */
+export const debSuites = ['stable', 'bookworm', 'bullseye-security'] as const;
 /** An Ansible collection of the platform project (W-7): two versions. */
 // The second version is 1.2.0 since the collection holds a fragment, a role's argument specs and a changelog (R-ANS-051 to R-ANS-053): an
 // instance that holds an older 1.1.0 keeps it, and the screens read the version that has them.
@@ -1254,7 +1256,7 @@ async function publishNuget(ctx: APIRequestContext, auth: Record<string, string>
     );
     await expectStatus(res, [200, 201, 202, 409], `nuget push ${nugetPackage.name} ${version}`);
   }
-  // The package the screen's upload pushes (screen-upload.ts), with the same bytes: there from the start of every run.
+  // The package the walk of the screen's upload chooses (screen-upload.ts).
   for (const [resource, data] of [['package', screenUploadPackage()], ['symbolpackage', screenUploadSymbols()]] as const) {
     const res = await patient(() =>
       ctx.put(`/api/nuget/${otherProject}/nuget-internal/v3/${resource}`, { data, headers: { ...auth, 'Content-Type': 'application/octet-stream' } }),
@@ -1304,7 +1306,7 @@ export function deb(name: string, version: string): Buffer {
 async function publishDeb(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
   for (const version of debPackage.versions) {
     const file = `${debPackage.name}_${version}_amd64.deb`;
-    const suites = version === debPackage.versions.at(-1) ? ['stable', 'bookworm', 'bullseye-security'] : ['stable'];
+    const suites = version === debPackage.versions.at(-1) ? debSuites : debSuites.slice(0, 1);
     const query = `${suites.map((s) => `distribution=${s}`).join('&')}&component=main`;
     const res = await patient(() =>
       ctx.put(`/api/deb/${otherProject}/${debPackage.repo}/upload/${file}?${query}`, {

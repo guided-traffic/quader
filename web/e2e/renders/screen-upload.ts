@@ -1,10 +1,8 @@
 import { zipArchive } from './advisories';
 
 /**
- * The NuGet package the walk of `repository-nuget-upload` pushes through the screen's dialog (R-NUGET-006), and the seed pushes first
- * through the same routes with the same bytes. The package then exists from the start of every run: the walk's push is a replay, and no
- * screen of a run adds a package the screens after it count or list (the Bastion's packages, the malware scan's waiting artifacts). Before
- * the seed pushed it, a fresh instance had it only once the walk had run, and every later run on the instance had it from the start.
+ * The NuGet package the walk of `repository-nuget-upload` chooses in the screen's dialog (R-NUGET-006). The seed pushes it with the same
+ * bytes, so the version the walk's answer names is stored and its link opens it.
  */
 export const screenUpload = { id: 'Acme.Platform.ScreenUpload', version: '1.0.0' } as const;
 

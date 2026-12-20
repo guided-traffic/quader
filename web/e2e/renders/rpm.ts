@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
-import { amend, answer, read, Schema } from './answer';
+import { amend, answer, answerAs, read, Schema } from './answer';
 import { TestResult, exchange, passedTest, stage, testStream } from './upstream-test';
 import { locale } from './paths';
 import { expectStatus, otherProject, patient } from './seed';
 import { changeReal } from './deb-member-dates';
+import { answerUploadToken } from './upload-token';
 import { ui } from '../texts';
 
 /*
@@ -34,7 +35,7 @@ export const rpmPackage = {
   versions: ['1.2.0-1.el9', '1.3.0-1.el10'],
 } as const;
 
-/** The folder the upload walk sends to, and the file it sends: a replay of the seed's bytes, which adds nothing. */
+/** The folder the upload walk names, and the file it chooses: the seed's own. */
 export const rpmUploadFile = {
   folder: 'el10/x86_64',
   name: 'acme-collector-1.3.0-1.el10.x86_64.rpm',
@@ -584,10 +585,22 @@ export async function* rpmVirtualForm(page: Page): AsyncGenerator<string> {
   yield 'members';
 }
 
+/** The answer of the publish route (R-RPM-009), which the API's document does not describe: `RpmPublished` of rpm-api.ts. */
+interface RpmPublished {
+  readonly path: string;
+  readonly root: string;
+  readonly nevra: string;
+  readonly name: string;
+  readonly evr: string;
+  readonly arch: string;
+  readonly sha256: string;
+  readonly size: number;
+}
+
 /**
  * Upload package on the local repository (R-RPM-026, Q-RPM-73): the dialog as it opens, with the folder published last in its field and
- * the repository's folders offered, then the seed's own file chosen, and the result of the real upload with the upload token. The bytes
- * are the seed's to the folder that holds them, so the upload is a replay that adds nothing. Found by place, for the German pass.
+ * the repository's folders offered, then the seed's own file chosen, and the result of the upload, which the walk answers as the server
+ * answers a replay of the seed's bytes. Found by place, for the German pass.
  */
 export async function* rpmUpload(page: Page): AsyncGenerator<string> {
   const act = page.locator('quader-repository-items .files-actions button');
@@ -607,10 +620,32 @@ export async function* rpmUpload(page: Page): AsyncGenerator<string> {
       buffer: rpmUploadBytes(),
     });
   yield 'upload';
+  const publishPath = `/api/rpm/${otherProject}/${rpmRepos.local}/`;
+  const tokenEnds = await answerUploadToken(page, publishPath);
+  const path = `${rpmUploadFile.folder}/${rpmUploadFile.name}`;
+  const upload = `**${publishPath}${path}`;
+  const bytes = rpmUploadBytes();
+  const evr = rpmPackage.versions[1];
+  await page.route(upload, (r) =>
+    r.request().method() === 'PUT'
+      ? answerAs<RpmPublished>(r, {
+          path,
+          root: rpmUploadFile.folder,
+          nevra: `${rpmPackage.name}-0:${evr}.x86_64`,
+          name: rpmPackage.name,
+          evr,
+          arch: 'x86_64',
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          size: bytes.length,
+        })
+      : r.fallback(),
+  );
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="rpm-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.keyboard.press('Escape');
+  await page.unroute(upload);
+  await tokenEnds();
 }
 
 /** Waits until every finite animation of the page has run: a section that opens animates. */
