@@ -1894,10 +1894,10 @@ package that has a newer one. The withdrawn record is gone from Quader's screens
 
 ### H-4322 · `dart pub token add` keeps the token in a file of the user's configuration
 
-Component: the setup (R-PUB-025). Subject: a person or CI job that stores a token with `dart pub token add`. Live once PUB-4 lands. The
+Component: the setup (R-PUB-025). Subject: a person or CI job that stores a token with `dart pub token add`. Live. The
 client writes it in plain text into `pub-tokens.json` of Dart's configuration directory [V-doc]; any process that reads the home directory
 has it. What makes it real: a shared machine or a CI image that keeps the home directory. The guide's CI form `--env-var` stores only the
-variable's name.
+variable's name, and so do the snippets unless a token is pasted into them (Q-PUB-55).
 
 ### H-4323 · A version is published before the client's finalize
 
