@@ -18,9 +18,9 @@ import (
 // dashboard's searches (Q-UI-130): by alias, by canonical identifier, by package, by package prefix, by project, and the aggregate view
 // over a project. Per change the list statement of each, planned again with the values the replica sent (listPlan), runs a subplan
 // at most once per row of the page, and a search by advisory, package or package prefix reads its findings by an index (Q-VULN-393,
-// Q-HA-511); so does the export's count of a search by advisory. The V-7 target (300 ms, the median of five requests) is a target of
-// the reference environment, enforced with the switch of testenv.PerfGate (Q-ARCH-1394): the alias search's median was 327 ms against
-// it once at a load average of 37.
+// Q-HA-511), a search by advisory the advisory records as well (vuln_advisory_id); so does the export's count of a search by advisory.
+// The V-7 target (300 ms, the median of five requests) is a target of the reference environment, enforced with the switch of
+// testenv.PerfGate (Q-ARCH-1394): the alias search's median was 327 ms against it once at a load average of 37.
 func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	e := newEnvWith(t, func(st *testenv.Stack) {
 		st.Repository("shop/shop-npm", "local", "npm", `{}`)
@@ -88,10 +88,14 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 		}
 		median := testenv.Percentile(samples, 0.5)
 		if c.items >= 0 {
-			read, loops := e.listPlan(rt, id)
-			t.Logf("%s: %s (median of %d); the list read %.0f rows of vuln_finding, a subplan ran at most %.0f times", c.name, median, n, read, loops)
+			plan, loops := e.listPlan(rt, id)
+			read, records := plan["vuln_finding"], plan["vuln_advisory"]
+			t.Logf("%s: %s (median of %d); the list read %.0f rows of vuln_finding and %.0f of vuln_advisory, a subplan ran at most %.0f times", c.name, median, n, read, records, loops)
 			if c.indexed && read > findingsReadByAnIndex {
 				t.Errorf("%s: the list read %.0f rows of vuln_finding for %d findings, want at most %d: it does not read by the filter's index", c.name, read, c.items, findingsReadByAnIndex)
+			}
+			if c.indexed && records > advisoriesReadByAnIndex {
+				t.Errorf("%s: the list read %.0f rows of vuln_advisory, want at most %d: it does not look the identifier up by an index", c.name, records, advisoriesReadByAnIndex)
 			}
 			if loops > 51 {
 				t.Errorf("%s: a subplan of the list ran %.0f times for a page of 50: once per row it passes", c.name, loops)
@@ -106,9 +110,11 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	if rows := strings.Count(string(a.Body), "\n") - 1; a.Status != 200 || rows != 20 {
 		t.Fatalf("export of the alias: %d, %d rows\n%s", a.Status, rows, a.Body)
 	}
-	read, loops := e.plan(rt, a.Header.Get("X-Request-Id"), "VulnFindingsCount")
-	t.Logf("export of the alias: the count read %.0f rows of vuln_finding, a subplan ran at most %.0f times", read, loops)
-	if read > findingsReadByAnIndex || loops > 1 {
-		t.Errorf("the export's count of the alias read %.0f rows of vuln_finding, a subplan ran %.0f times: want at most %d and once", read, loops, findingsReadByAnIndex)
+	plan, loops := e.plan(rt, a.Header.Get("X-Request-Id"), "VulnFindingsCount")
+	read, records := plan["vuln_finding"], plan["vuln_advisory"]
+	t.Logf("export of the alias: the count read %.0f rows of vuln_finding and %.0f of vuln_advisory, a subplan ran at most %.0f times", read, records, loops)
+	if read > findingsReadByAnIndex || records > advisoriesReadByAnIndex || loops > 1 {
+		t.Errorf("the export's count of the alias read %.0f rows of vuln_finding and %.0f of vuln_advisory, a subplan ran %.0f times: want at most %d, %d and once",
+			read, records, loops, findingsReadByAnIndex, advisoriesReadByAnIndex)
 	}
 }

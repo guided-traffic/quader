@@ -66,7 +66,8 @@ func TestR_VULN_020_TheFirstPageAtScale(t *testing.T) {
 				id = a.Header.Get("X-Request-Id")
 			}
 			median := testenv.Percentile(samples, 0.5)
-			read, loops := e.listPlan(rt, id)
+			plan, loops := e.listPlan(rt, id)
+			read := plan["vuln_finding"]
 			t.Logf("%s sort=%s: first page %s (median of %d); the list read %.0f rows of vuln_finding, a subplan ran at most %.0f times", who.name, sort, median, n, read, loops)
 			if who.reads > 0 && read > who.reads {
 				t.Errorf("%s sort=%s: the list read %.0f rows of vuln_finding for a page of 50, want at most %.0f: it does not read by the sort's index", who.name, sort, read, who.reads)
@@ -219,21 +220,25 @@ func withoutIdentityLoads(c testenv.RequestCost) testenv.RequestCost {
 // walks another index or the table reads tens of thousands.
 const findingsReadByAnIndex = 1000
 
-// listPlan is what the findings list of the request with the ID read of vuln_finding and the most loops one of its subplans ran.
-func (e *env) listPlan(rt *testenv.RequestTransactions, id string) (rows, loops float64) {
+// advisoriesReadByAnIndex is the most rows of the 5,000 advisory records of the search test a search by advisory reads: the records
+// the identifier names and those of the page (2 and 60 for an alias of 20 findings); a scan of the table reads all of them.
+const advisoriesReadByAnIndex = 1000
+
+// listPlan is what the findings list of the request with the ID read of each table and the most loops one of its subplans ran.
+func (e *env) listPlan(rt *testenv.RequestTransactions, id string) (read map[string]float64, loops float64) {
 	e.t.Helper()
 	return e.plan(rt, id, "VulnFindingsList")
 }
 
-// plan is what the first statement with the name that the request with the ID ran read of vuln_finding and the most loops one of
+// plan is what the first statement with the name that the request with the ID ran read of each table and the most loops one of
 // its subplans ran: the statement planned again with the values the replica sent it with (testenv.Stack.RowsRead).
-func (e *env) plan(rt *testenv.RequestTransactions, id, name string) (rows, loops float64) {
+func (e *env) plan(rt *testenv.RequestTransactions, id, name string) (read map[string]float64, loops float64) {
 	e.t.Helper()
 	st, ok := rt.Ran(id, name)
 	if !ok {
 		e.t.Fatalf("request %s ran no %s: %s", id, name, describeCost(rt.Of(id)))
 	}
-	return e.st.RowsRead(st.SQL, st.Args...)["vuln_finding"], e.st.SubPlanLoops(st.SQL, st.Args...)
+	return e.st.RowsRead(st.SQL, st.Args...), e.st.SubPlanLoops(st.SQL, st.Args...)
 }
 
 func describeCost(c testenv.RequestCost) string {

@@ -1,0 +1,13 @@
+-- quader:phase expand
+--
+-- Vulnerability scanning (R-VULN-020, Q-VULN-393): an index of vuln_advisory by the identifier alone. A search of the findings by
+-- advisory finds the records an identifier names with `id = X OR aliases @> ARRAY[X] OR upstream @> ARRAY[X]` and the records that
+-- name it with `id = X OR aliases @> ARRAY[X]`; a bitmap of the arms needs an index for each, and the primary key leads with the
+-- ecosystem. PostgreSQL 16 and 17 have no skip scan and read the whole key for `id = X`; PostgreSQL 18 has one, but without
+-- statistics of the ecosystem (00042) it costs it as the whole key as well. Both scanned the table twice per search: 238,400 records,
+-- 25 to 66 ms per search on 16.16 and 18.7. With the index each lookup reads the records it finds. Not unique: the primary key is
+-- (ecosystem, id), and one identifier can stand in more than one ecosystem.
+--
+-- The index is built in the step's transaction, under SHARE on the table: about 0.1 s for 238,400 records (9.5 MB), during which an
+-- import of advisory records waits.
+CREATE INDEX vuln_advisory_id ON vuln_advisory (id);

@@ -974,6 +974,14 @@ choices ([api-and-ui.md](../spec/api-and-ui.md) R-UI-293, Q-UI-2421): the column
 nullable column without a default rewrite no row; no data moves, as the stage allows. The installation's theme is no column: it is the
 `system_state` key `theme` ([sysstate/theme.go](../../internal/sysstate/theme.go)), as the time format's.
 
+## The advisory records by identifier (00321)
+
+[00321_vuln_advisory_id](../../internal/meta/postgres/migrations/00321_vuln_advisory_id.sql) is an expand step of R-VULN-020
+([Q-VULN-393](../spec/vulnerability-scanning.md#q-vuln-393--a-search-by-advisory-reads-the-ids-of-the-advisorys-findings-first-and-the-list-reads-them-by-the-primary-key)):
+the index `vuln_advisory_id` on `vuln_advisory (id)`, not unique. The search by advisory looks the identifier up with `id = X OR
+aliases @> … OR upstream @> …`, a bitmap of three indexes; the primary key leads with the ecosystem, so without it every supported version
+scanned the table. `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` bounds the records the search reads.
+
 ## The upstream CVEs of an advisory (00309)
 
 [00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006
