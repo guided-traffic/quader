@@ -125,7 +125,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `npm` | the status of the package document |
 | `nuget` | a probe document of its own (`ShadowProber`) |
 | `oci` | the status of the package document |
-| `ollama` | the status of the package document, then the catalogue host's list (`ShadowLister`); the document is a folder |
+| `ollama` | the status of the package document; the document is a folder |
 | `pypi` | the status of the package document |
 | `rpm` | the rows of the remote's indexes |
 | `rubygems` | the status of the package document |
@@ -140,7 +140,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `cargo` | yes | – | – | yes | yes | – | yes | – |
 | `clamav` | – | – | – | – | – | – | – | – |
 | `composer` | yes | package | yes | – | yes | – | yes | – |
-| `conan` | yes | – | – | – | – | – | – | – |
+| `conan` | yes | – | yes | – | yes | – | yes | – |
 | `conda` | – | – | – | – | yes | – | yes | – |
 | `pub` | yes | package | yes | yes | yes | – | yes | – |
 | `deb` | yes | – | – | – | – | yes | yes | yes |
@@ -211,7 +211,7 @@ Upload on its page: the set `UPLOAD_FORMATS` of the UI, and the generic format's
 | `cargo` | packages, versions | – | – | yes | – | – | – | yes | yes | the cksum of the version's line in the index file |
 | `clamav` | the repository or paths | – | – | – | – | – | – | – | – | – |
 | `composer` | packages, versions | – | yes | yes | – | – | – | yes | yes | the shasum of the version's dist entry, the archive's SHA-1, which a local's dist always names |
-| `conan` | – | – | – | yes | – | – | – | yes | yes | – |
+| `conan` | packages, versions, documents cut to the view | – | – | yes | – | – | – | yes | yes | – |
 | `conda` | – | – | – | – | – | – | – | yes | yes | – |
 | `pub` | packages, versions, documents cut to the view | – | yes | yes | – | – | – | yes | yes | the archive\_sha256 of the version's object in the package's listing |
 | `deb` | – | – | – | – | yes | – | – | yes | yes | – |
@@ -362,7 +362,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `oci` | `quay` | Quay | `https://quay.io/` | – | – | – |
 | `oci` | `ghcr` | GitHub (ghcr.io) | `https://ghcr.io/` | – | – | – |
 | `oci` | `gitlab` | GitLab | `https://registry.gitlab.com/` | `gitlab.com` | – | – |
-| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | – | yes | – |
+| `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | – | yes | yes |
 | `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | – | – | – |
 | `pypi` | `pypi` | PyPI | `https://pypi.org/simple/` | `files.pythonhosted.org` | yes | – |
 | `rpm` | `rocky` | Rocky Linux | `https://dl.rockylinux.org/pub/rocky/` | – | yes | – |

@@ -70,7 +70,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Ansible Galaxy | yes | the whole package | – | yes | yes |
 | Cargo | yes | – | yes | yes | yes |
 | Composer | yes | the whole package | – | yes | yes |
-| Conan | yes | – | – | – | – |
+| Conan | yes | – | – | yes | yes |
 | Conda | – | – | – | yes | yes |
 | Dart and Flutter (pub) | yes | the whole package | yes | yes | yes |
 | Debian (APT) | yes | – | – | yes | – |
@@ -98,7 +98,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Ansible Galaxy | – | yes | – | – | yes |
 | Cargo | by name and version | – | – | yes | – |
 | Composer | by name and version | – | – | yes | yes |
-| Conan | – | yes | – | – | – |
+| Conan | – | yes | – | yes | – |
 | Conda | – | – | – | – | – |
 | Dart and Flutter (pub) | by name and version | – | – | yes | yes |
 | Debian (APT) | by name and version | yes | yes | – | – |
