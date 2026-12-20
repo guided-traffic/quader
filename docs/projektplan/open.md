@@ -236,9 +236,12 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), 2026-12-20, 21:00:** the lander's gate of chain 56; PUB-11 (`pub-11`, the e2e set `pub` with the real `dart pub`; Q-PUB-58
-  to 61, H-4398, H-4399, Q-ARCH-1404, ADR-817, Q-UI-2429); the joining of CONAN-5 and CONAN-6 into `conan-57` on chain 56 (ADR-818, Q-CONAN-57, 58); OLL-FACTS (`oll-facts`, below; Q-OLL-71 to 76, Q-CUR-305, 306, Q-UI-2426 to 2428,
-  H-4393, H-4394, H-4397, ADR-815, 816, migration 00326 if needed). Next in the queue: CONAN-7, CONAN-9, DOCS-GEN, SW-14.
+- **In work (builders), 2026-12-20, 21:20:** CONAN-7 (`conan-7` on `5de66ab22`; the preset's repository, connection test, search, mirror, the
+  reader of a pasted command for Conan and pub; Q-CONAN-59 to 62, H-4400, 4401, Q-ARCH-1406, ADR-820, Q-PUB-58, Q-UI-2431, migration 00329 if
+  needed); the joining of CONAN-5 and CONAN-6 into `conan-57` (worktree `conan-5`; ADR-818, Q-CONAN-57, 58); OLL-FACTS (`oll-facts`, below;
+  Q-OLL-71 to 76, Q-CUR-305, 306, Q-UI-2426 to 2428, H-4393, H-4394, H-4397, ADR-815, 816, migration 00326 if needed); DOCS-GEN (`docs-gen`,
+  what each format can do generated into one page, `HELP_TOPICS`, the developer page of Hugging Face; Q-ARCH-1405, Q-UI-2430, ADR-819). Next
+  in the queue: CONAN-9 (on the joined `conan-57`), CONAN-8, CONAN-10, CONAN-11, SW-14.
   **OLL-FACTS, the owner's order of 2026-12-20**, with a picture of the tab Upstream of an Ollama model: "'In den Cache laden' ist für mich
   nicht klar genug als Button erkennbar. Außerdem hätte ich es lieber als kleinen Download Button ganz rechts mit dem tooltip 'In den Cache
   laden'.", "Mir fehlt eine Spalte für den ungefähren Speicherplatz der Artefakte", and the model's size and MLX or GGUF in the list. Found
@@ -259,6 +262,11 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   fetches every recipe file (closes H-4392 for mirrored names), the connection test's hint, a lookup that reads `zlib/1.3.1` and a pasted
   `conan install --requires=…` (pub has no such reader either); to CONAN-8: the class virtual, its probe routes; to CONAN-9: the property
   `conan.unchecked` on a screen (H-4391); to CONAN-10: a version's files grouped by revision, without hashes.
+  **Built for chain 57 too** (picked on `landing-chain57`): PUB-11 (`pub-11`, `7178c106b`, 5 commits; the e2e set `pub` with `dart pub` 3.14.4:
+  publish, get, retraction, a revoked token, an altered archive, the sentence of a virtual without a target; Q-UI-2429: a search cut by the
+  upstream says so; unused: Q-PUB-58 to 61, H-4398, H-4399, Q-ARCH-1404, ADR-817). pub is whole with it. Left: the leg's minutes on CI and the
+  nightly's `format-pub` (9 is an estimate), the PowerShell snippet, `flutter pub` itself; two sections 81 and two 82 in test-cost.md are
+  renumbered at landing.
   **Built beside it:** CONAN-5 (`conan-5`, `fcc84f0a3`, 2 commits, no migration; removing, restoring, copying and the signing plugin's mark,
   run with Conan 2.35.0; Q-CONAN-53 to 56, H-4395, Q-ARCH-1403; H-4384 and H-4385 closed). Left to CONAN-9 and CONAN-10: a trash entry names
   a revision's time; **Delete** on the revision and binary blocks; a version's Files and Signatures tabs without hashes (R-UI-283).

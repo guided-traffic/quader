@@ -314,7 +314,7 @@ all four columns green.
 | AI agent packages (APM) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Agent skills | ⚪ | ⚪ | ⚪ | ⚪ |
 | Vagrant | ⚪ | ⚪ | ⚪ | ⚪ |
-| Nix | ⚪ | ⚪ | ⚪ | ⚪ |
+| Nix: deduplicated at least as well as Attic, by the owner's word of 2026-12-20 ([decisions.md](decisions.md#2026-12-20--a-nix-registry-deduplicates-at-least-as-well-as-attic)) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Bazel modules | ⚪ | ⚪ | ⚪ | ⚪ |
 
 - Debian / APT: built — local, remote (`pullThrough` and `mirror`) and virtual repositories; uploads with suites and components;

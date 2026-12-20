@@ -5,6 +5,19 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-20 · A Nix registry deduplicates at least as well as Attic
+
+The owner, after the answer why a Nix cache takes so much space (every package brings its run-time closure, a small change low in the
+graph gives everything above it a new hash, and equal-looking archives differ by the hashes inside them): "Wenn wir irgendwann die
+Registry für nix bauen erwarte ich dass wir mindestens wie Attic deduplizieren."
+
+What it means for the plan of that format, which is not scheduled: Attic stores an equal NAR once over all caches and cuts every other
+into content-defined chunks (FastCDC), each stored once. Quader stores whole files only, by content address, for every format (Xet
+uploads of Hugging Face are put together again before they are stored, [huggingface.md](../spec/formats/huggingface.md)). So the format
+needs a chunked form in the blob store first, with its answers for verification, scanning, quota, encryption, signed links, replicas and
+garbage collection. The archives arrive compressed, so they are chunked after decompression. The plan starts with a measurement on a
+real project: the bytes a build adds with whole files, and with chunks.
+
 ## 2026-12-19 · Terraform state backend, version-control archives and Git LFS are not offered
 
 The owner: "Folgende Formate die ich in der README.md gesehen habe, habe ich nicht vor zu unterstützen. Sie sollen bitte aus unseren
