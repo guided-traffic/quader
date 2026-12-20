@@ -7,11 +7,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 ## 1 · Next, in this order
 
 **Resume here.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
-wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; %s). In this order:
+wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
 
 1. **Check chain 54** if this line does not say it was checked: its run's jobs (a red job is ours, also after the release), the
    owner's installation on the new version (namespace `quader`), quader-docs on it with Warm as its theme.
-2. **RENDER-RACE** (branch `render-race`, worktree `.claude/worktrees/render-race`): %s
+2. **RENDER-RACE** (branch `render-race`, worktree `.claude/worktrees/render-race`, base `e1e0559d3`): two causes of docs shots that
+   differ between seeds. Built as `e5fcfb5b3`: a finding's id counts on within a replica, so findings of equal level and score list
+   in the order they were found (R-VULN-020). Built as the unfinished `75adc6cb4`: the assistant's two fills answer their saves in
+   the browser, and `web/e2e/renders/writes.ts` fails a screen whose page or walk let a write reach the server. Not recorded by the
+   session before: which gates ran on it. Left: rebase on `main`, every walk that writes found and answered in the browser, the gates,
+   a commit message that says what it does.
 3. **Chain 55**, the branches built on 2026-12-20 night (below, "Built, on pushed branches"): ADV-SEARCH-2, PERFGATE, PUB-FOLD,
    CONAN-1 and CONAN-2, VULN-Q. Their migrations 00320 and 00321 become 00321 and 00322 at landing (00320 is THEME-1's, on main);
    check that a pub remote's defaults no longer answer 422 with PUB-7's preset and that no remote without a preset does; reconcile
