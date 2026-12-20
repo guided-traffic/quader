@@ -125,7 +125,7 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   ([serve.go](../../internal/formats/serve.go), Q-EP-60). It would tell that the repository proxies an upstream, when an item was
   fetched, and a negative entry's `404` from a hidden item's (`TestR_EP_018_NoCacheStatusOnAnEndpointWithRules`).
 - **A format without a filter is not served.** A format without the exposure adapter (today Debian, Ansible Galaxy, Terraform, Hugging
-  Face, Ollama, PyPI, Helm and Conda) answers every read on an endpoint with rules with the `404` of a missing resource and every
+  Face, Ollama, PyPI, Helm, Conda and Conan) answers every read on an endpoint with rules with the `404` of a missing resource and every
   write with `403 endpoint_read_only`, and its repositories take no rule (Q-EP-57). Generic and ClamAV have an adapter that decides
   paths alone; the other formats narrow versions too (the table of [H-295](#h-295--a-version-list-no-kit-fixture-names-is-filtered-only-where-its-handler-calls-the-filter)).
 

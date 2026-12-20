@@ -625,6 +625,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   rubygems: false,
   // A pub package's name is the identity as written; a repository holds one spelling per name ignoring case (formats/pub.md R-PUB-003).
   pub: false,
+  // A recipe's name is in lower case by Conan's rule (formats/conan.md R-CONAN-003): nothing is folded.
+  conan: false,
 };
 
 /**

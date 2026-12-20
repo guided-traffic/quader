@@ -59,7 +59,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"rubygems": {search: "search", built: true},
 		// A lookup by exact name over the package's listing and the search through the upstream's api/search; a package name has no
 		// levels (formats/pub.md R-PUB-017).
-		"pub": {search: "search", built: true},
+		"pub":   {search: "search", built: true},
+		"conan": nil, // no class remote yet (formats/conan.md R-CONAN-017, package CONAN-6)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

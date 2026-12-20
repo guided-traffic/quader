@@ -386,7 +386,7 @@ func TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused(t *testing.T) {
 		"a damaged xz":       {"conan_package.txz", build(t, "txz", file("a", "a\n"))[:60], "not a valid xz-compressed tar"},
 		"a damaged zstd":     {"conan_package.tzst", build(t, "tzst", file("a", "a\n"))[:20], "not a valid Zstandard-compressed tar"},
 		"gzip read as xz":    {"conan_package.txz", good, "not a valid xz-compressed tar"},
-		"a ratio bomb":       {"conan_package.tgz", build(t, "tgz", file("zeros", strings.Repeat("\x00", 1<<20))), `entry "zeros" compresses by more than 100:1`},
+		"a ratio bomb":       {"conan_package.tgz", build(t, "tgz", file("zeros", strings.Repeat("\x00", 1<<20))), `the archive compresses by more than 100:1 at entry "zeros"`},
 		"a declared 2 GiB+1": {"conan_package.tgz", build(t, "tgz", entry{name: "big", kind: tar.TypeReg, size: MaxInflated + 1}), "unpacks to more than 2147483648 bytes"},
 	} {
 		_, err := readFile(t, c.file, c.data)

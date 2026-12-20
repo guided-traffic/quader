@@ -5604,6 +5604,9 @@ Priority: **P1** · Covers: quader-only
   repository whose upstream holds the fixture's documents, and every case of the `Merge` fixture on a virtual repository whose resolver
   answers the document the format's virtual adapter merges from the case's members. An answer of `400` or more there compares nothing; a
   `Remote` fixture none of whose documents is served fails.
+- *Amended on 2026-12-20 ([ADR-813](../decisions.md#adr-813--kit-check-21-compares-nothing-while-a-format-has-no-read-built)):* a format whose
+  every `Metadata` and `Download` route stands in `Fixture.NoContent`, none of its reads built yet, has no answer to compare and passes.
+  Check 7 refuses the entry of a route a case serves, so the first read that is built ends it.
 - The kit's host records `MayRead`, `PathsAllowed` and `WikiReadable` besides `Authorize`, and the status line; the duties are the row of
   R-BAS-058's table and [developer/formats.md](../developer/formats.md#what-a-bastion-needs-of-a-format).
 

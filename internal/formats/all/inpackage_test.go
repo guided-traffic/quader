@@ -117,6 +117,15 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 			inside: []string{"packages/http/versions/1.2.0.tar.gz", "packages/http/versions/2.0.0-beta.1+build.7.tar.gz"},
 			taken:  []string{"packages/http/versions/**", "packages/http/**", "packages/**", "api/packages/http", "api/packages/**", "**"},
 		},
+		// A revision's files lie below <name>/<version>/<user>/<channel>/<rrev>/; the document that stands for a package is its recipe
+		// search (formats/conan.md R-CONAN-005).
+		"conan": {
+			inside: []string{
+				"zlib/1.3.1/_/_/cac0f6daea041b0ccf42934163defb20/export/conanfile.py",
+				"zlib/1.3.1/_/_/cac0f6daea041b0ccf42934163defb20/package/da39a3ee5e6b4b0d3255bfef95601890afd80709/33cfeacc1d2e3f405162738495a6b7c8/conan_package.tgz",
+			},
+			taken: []string{"zlib/1.3.1/**", "zlib/**", "v2/conans/search/zlib", "v2/conans/search/**", "**"},
+		},
 	}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
@@ -151,7 +160,7 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 // (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
 // definitions; every other format with package names has a document per package and takes path patterns as before.
 func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
-	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false, "apk": true, "conda": true, "rpm": true, "cargo": false, "composer": false, "rubygems": false, "pub": false}
+	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false, "apk": true, "conda": true, "rpm": true, "cargo": false, "composer": false, "rubygems": false, "pub": false, "conan": false}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
 		want, ok := without[string(e.ID)]

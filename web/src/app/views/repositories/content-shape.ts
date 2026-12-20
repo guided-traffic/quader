@@ -122,6 +122,9 @@ export function notScannedText(format: string | null | undefined): string {
       // A pub version is matched against OSV's Pub once the format declares it (formats/pub.md R-PUB-021, package PUB-8): until then the
       // sentence below.
       break;
+    case 'conan':
+      // No public advisory source holds data of Conan (formats/conan.md Q-CONAN-32).
+      return $localize`:@@repo.content.no-scanning.conan:Conan packages are not checked for vulnerabilities: no public advisory source lists them.`;
     case 'rubygems':
       // A gem version is matched against OSV's RubyGems (formats/rubygems.md R-GEMS-025): the sentence below stands only where the
       // installation does not import it.

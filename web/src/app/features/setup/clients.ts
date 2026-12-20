@@ -124,6 +124,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // dart, flutter and curl come with their snippets (formats/pub.md R-PUB-024, R-PUB-025, package PUB-10).
   pub: [],
+  // conan comes with its snippets (formats/conan.md R-CONAN-023, R-CONAN-025, package CONAN-10).
+  conan: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

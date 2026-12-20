@@ -796,6 +796,7 @@ quader/
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
 │   │   ├── apk/                 # Alpine's and OpenWrt's apk repositories: the routes, the upload by PUT (formats/alpine.md); apkfile/ adb/ apkindex/ version/ apk's file formats and order, rows/ the data port's row types (leaf layer)
+│   │   ├── conan/               # Conan 2 remotes for C and C++: the ping, the login, the upload file by file and the completion of a revision (formats/conan.md); refs/ version/ manifest/ conaninfo/ archive/ recipe/ Conan's rules and readers, rows/ the data port's row types (leaf layer), conantest/ recipes and binaries for the tests
 │   │   ├── conda/               # conda channels: the sharded and the classic index, the upload by PUT (formats/conda.md); condapkg/ version/ repodata/ conda's file formats, order and indexes, rows/ the data port's row types (leaf layer)
 │   │   ├── generic/
 │   │   ├── go/                  # Go modules below the module proxy protocol (formats/go.md); modpath/ version/ gomodfile/ modzip/ x/mod's rules, rows/ the data port's row types (leaf layer)
@@ -840,6 +841,7 @@ quader/
 │   ├── formatdata/              # store ports of the formats, implemented over the generated queries (Q-ARCH-193)
 │   │   ├── cargo/               # cargo_versions, a row per crate version with its index line, its yank, the publish's facts and the tombstone of a removed one (formats/cargo.md R-CARGO-006, R-CARGO-011)
 │   │   ├── composer/            # composer_versions, a row per version with its entry, its archive's SHA-1 and SHA-256 and its sort key (formats/composer.md R-COMPOSER-005, R-COMPOSER-009, R-COMPOSER-011)
+│   │   ├── conan/               # conan_revisions, a row per recipe and package revision, pending or complete, and conan_files, a row per file of one (formats/conan.md R-CONAN-005, R-CONAN-014)
 │   │   ├── conda/               # conda_records, a row per package file, conda_shards, a name's shard per subdir, and conda_index_revisions (formats/conda.md R-CONDA-005, R-CONDA-010)
 │   │   ├── go/                  # gomod_versions, a row per module version with its two h1: hashes, its facts and the tombstone of a deleted one (formats/go.md R-GO-007)
 │   │   ├── helm/                # helm_versions, a row per chart version and the tombstone of a deleted one, and helm_index_revisions (formats/helm.md R-HELM-006, R-HELM-010)
@@ -7444,7 +7446,7 @@ Priority: **MVP** · Covers: quader-only
   file-system paths, and nothing is unpacked to disk. Defaults, which a format can only tighten:
   - 10,000 entries;
   - 64 MiB of uncompressed bytes read;
-  - a compression ratio of 100:1 per entry;
+  - a compression ratio of 100:1 per entry, over the whole stream so far for a pass of `PassBounds`;
   - 1 MiB per manifest entry;
   - a 30 s context deadline.
 - The bounds the list leaves open have defaults of their own, which a format can only tighten
@@ -7471,8 +7473,8 @@ Priority: **MVP** · Covers: quader-only
   npm's `dist.unpackedSize`. That pass uses the format's own finite limits, declared on its spec
   page ([formats/npm.md](formats/npm.md) R-NPM-007, [formats/nuget.md](formats/nuget.md)
   R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets them on the tar reader with
-  `PassBounds` (its entries and inflated bytes; what it reads into memory stays bounded as above,
-  [formats/conan.md](formats/conan.md) Q-CONAN-39).
+  `PassBounds` (its entries and inflated bytes; its ratio holds over the whole stream so far, since xz and Zstandard decode ahead of the
+  entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type.
@@ -17760,6 +17762,26 @@ Conan archive has no digest of its own before it is read; its members are held t
 
 **Choice:** (a). A reserved check type is passed over, as liblzma does; a filter other than a lone LZMA2 stays refused, as in the blocks
 reader. **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-1401 · A pass that digests every entry holds the ratio over the whole stream
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3 — selected from the options below; it stands
+until the owner objects. Built: `PassBounds` and `Stream` of [tar.go](../../internal/formats/untrusted/tar.go); test
+`TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream`.
+
+Context: the ratio of an entry is measured on the compressed bytes the decoder consumed while the entry was read. Gzip is consumed as it
+is read. xz and Zstandard decode a block of many entries at once, so most entries consume nothing of their own. ConanCenter's package of
+`boost/1.86.0`, packed again as `.txz` and `.tzst`, which Conan 2 can write, was refused at a header file by the ratio of an entry
+(measured on 2026-12-20); the package compresses 16:1 with xz as a whole.
+
+| Option | For | Against |
+|---|---|---|
+| (a) For a pass of `PassBounds`, the inflated bytes so far against the compressed bytes consumed so far (chosen) | Holds for every codec; a bomb is stopped at 100:1 of what it sent, and by the pass's inflated bound | A small bomb behind many ordinary entries inflates up to 100 times everything before it, within the inflated bound and the deadline |
+| (b) The ratio of an entry with a larger read-ahead allowance for xz and Zstandard | One rule | The allowance has to cover a whole block of the codec, megabytes: no bound for most archives |
+| (c) No ratio for a pass | The inflated bound and the deadline are left | A small upload inflates to 2 GiB |
+
+**Choice:** (a). A reader without `PassBounds`, which holds what it reads, keeps the ratio of an entry. **Applied in the spec:**
+R-ARCH-028; [formats/conan.md](formats/conan.md) R-CONAN-012.
 
 ### Q-ARCH-1384 · The contract gains the repository's host rule in a probe's answer and the search hint `pubSearch`, as additions
 

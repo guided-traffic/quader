@@ -218,6 +218,12 @@ export interface DocPages {
     | 'publish-a-version'
     | 'refusals'
     | 'retract-discontinue-and-delete';
+  'formats/conan':
+    | 'configure-the-client'
+    | 'create-a-repository'
+    | 'refusals'
+    | 'upload-a-recipe-and-its-binaries'
+    | 'what-works-today';
   'formats/files':
     | 'browse'
     | 'copy-and-move'

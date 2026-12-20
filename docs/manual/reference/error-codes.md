@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>146 codes</summary>
+<summary>148 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -40,7 +40,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `conan_invalid_conaninfo` | **Invalid Conan conaninfo.txt.** A binary's conaninfo.txt is sections \[name\] of lines, as Conan writes them, at most 1 MiB. The detail names the line Conan does not read. The revision stays unfinished. |
 | `conan_invalid_manifest` | **Invalid Conan manifest.** conanmanifest.txt is the time in seconds on its first line, then one line \<path\>: \<md5\> per file of the revision with 32 lower-case hexadecimal digits, each path relative with / between segments, none empty, . or .., without \\, listed once; at most 100,000 lines and 16 MiB. The detail names the line. The revision stays unfinished. |
 | `conan_invalid_reference` | **Invalid Conan reference.** A reference is name/version, with @user or @user/channel after it, each part of lower-case ASCII letters, digits, \_, +, . and -, starting with a letter, a digit or \_, 2 to 101 characters long, and the whole at most 200 characters; \_ alone stands for no user or channel in a path and is no user or channel of its own. Nothing was stored. |
+| `conan_invalid_upload` | **Invalid Conan upload.** The file is none Conan uploads to a recipe revision (conanfile.py, conan\_export, conan\_sources, conanmanifest.txt, metadata/\<path\>) or to a package revision (conaninfo.txt, conan\_package, conanmanifest.txt, metadata/\<path\>), its bytes are not those of the X-Checksum-Sha1 the client sent, or the recipe revision of the binary is not in the repository: upload the recipe first. Nothing was stored. |
 | `conan_invalid_version_range` | **Invalid Conan version range.** The version range is not one Conan reads (\>=1.0 \<2, ~1.2, ^1.2, 1.2.\*, \*, \>=1.0 \<2 \|\| \>=3, an option include\_prerelease after a comma). The detail names the part Conan does not read. |
+| `conan_revision_complete` | **Conan revision complete.** The revision is complete, and its files never change: a lockfile that pins it names these bytes. New content of a recipe or a binary is a new revision, which conan makes itself. Only a file below metadata/ is replaced, with the permission overwrite. Nothing was stored. |
 | `conan_revision_mismatch` | **Conan revision mismatch.** The revision's files are not what its identity says: the revision is not the hash of its manifest, the package ID not the SHA-1 of conaninfo.txt, a file or a member of an archive not listed in the manifest with its MD5, a listed path no file holds, or two archives of one kind. The detail names the file. The revision stays unfinished; the client uploads it again from its cache. |
 | `conda_invalid_package` | **Invalid conda package.** The file is not a conda package Quader reads: a file name that is not \<name\>-\<version\>-\<build\>.conda or .tar.bz2 by CEP-26, a zip or a tar it cannot read or that crosses a bound, no info/index.json or two, an index.json without its name, version, build, build\_number or subdir, or one that names another file or another subdir than the path. The detail names the first. Nothing was stored. |
 | `condition_invalid` | **Condition invalid.** The condition exceeds depth 4, 64 leaves, 256 values in an in list, 512 characters of a regular expression, 1,024 characters of a literal or a glob, 256 characters of a claim name or path member, 16 path members or 64 KiB in all, or a leaf has no or several operators, an invalid glob or a regular expression that does not compile. |

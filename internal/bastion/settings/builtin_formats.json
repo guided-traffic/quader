@@ -60,6 +60,19 @@
     "matrixParameters": false
   },
   {
+    "id": "conan",
+    "registryRoot": false,
+    "replayHeaders": [
+      "X-Conan-Server-Capabilities"
+    ],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "text",
+    "readWithBody": [],
+    "matrixParameters": false
+  },
+  {
     "id": "conda",
     "registryRoot": false,
     "replayHeaders": [],

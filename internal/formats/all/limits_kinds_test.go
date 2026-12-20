@@ -340,6 +340,29 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"pub.publish.upload":   formats.Upload,
 			"pub.publish.finalize": formats.Upload,
 		},
+		// A file of a revision never changes under its path, which carries the revision (R-CONAN-005); the JSON answers are documents; the
+		// login and the search answer for the caller and the query (formats/conan.md R-CONAN-002).
+		"conan": {
+			"conan.ping.get":           formats.Computed,
+			"conan.users.authenticate": formats.Volatile,
+			"conan.users.check":        formats.Volatile,
+			"conan.search.get":         formats.Volatile,
+			"conan.recipe.latest":      formats.Metadata,
+			"conan.recipe.revisions":   formats.Metadata,
+			"conan.recipe.binaries":    formats.Metadata,
+			"conan.recipe.delete":      formats.Delete,
+			"conan.recipe.files":       formats.Metadata,
+			"conan.recipe.file":        formats.Download,
+			"conan.recipe.upload":      formats.Upload,
+			"conan.revision.binaries":  formats.Metadata,
+			"conan.packages.delete":    formats.Delete,
+			"conan.package.latest":     formats.Metadata,
+			"conan.package.revisions":  formats.Metadata,
+			"conan.package.delete":     formats.Delete,
+			"conan.package.files":      formats.Metadata,
+			"conan.package.file":       formats.Download,
+			"conan.package.upload":     formats.Upload,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

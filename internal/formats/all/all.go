@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cargo"
 	"github.com/guided-traffic/quader/internal/formats/clamav"
 	"github.com/guided-traffic/quader/internal/formats/composer"
+	"github.com/guided-traffic/quader/internal/formats/conan"
 	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/generic"
@@ -52,4 +53,5 @@ func init() {
 	formats.Register(composer.New())
 	formats.Register(rubygems.New())
 	formats.Register(pub.New())
+	formats.Register(conan.New())
 }

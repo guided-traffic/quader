@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"math/rand/v2"
 	"strings"
 	"testing"
 
@@ -280,6 +281,53 @@ func TestR_ARCH_028_APassReadsWithinItsOwnBounds(t *testing.T) {
 	}
 	if _, err := tr.ReadEntry(1 << 20); !untrusted.IsTooLarge(err) {
 		t.Fatalf("an entry read into memory past UncompressedBytes: %v", err)
+	}
+}
+
+// TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream: an entry whose compressed bytes the decoder consumed before it began reads as a bomb
+// by itself and is taken by a pass with bounds of its own, whose ratio is the stream's (Q-ARCH-1401); a stream that is a bomb stays
+// refused. Milliseconds; a Zstandard tar of about 70 KiB that holds 400 KiB.
+func TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream(t *testing.T) {
+	noise := make([]byte, 64<<10)
+	_, _ = rand.NewChaCha8([32]byte{}).Read(noise)
+	build := func(first []byte) []byte {
+		var b bytes.Buffer
+		zw, err := zstd.NewWriter(&b, zstd.WithEncoderConcurrency(1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tw := tar.NewWriter(zw)
+		file(t, tw, "noise", string(first))
+		file(t, tw, "table", strings.Repeat("0, ", 120_000))
+		if err := errors.Join(tw.Close(), zw.Close()); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	stream := func(data []byte, opts ...untrusted.TarOption) error {
+		tr := untrusted.NewTarGz(t.Context(), bytes.NewReader(data), untrusted.Limits{}, append(opts, untrusted.ZstdCompressed())...)
+		for {
+			e, err := tr.Next()
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			if err == nil && !e.Dir {
+				_, err = tr.Stream(io.Discard)
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	pass := untrusted.PassBounds(10, 1<<30)
+	if err := stream(build(noise)); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), `entry "table" compresses by more than`) {
+		t.Fatalf("the entry by itself: %v", err)
+	}
+	if err := stream(build(noise), pass); err != nil {
+		t.Fatalf("a pass over the same archive: %v", err)
+	}
+	if err := stream(build(nil), pass); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), `the archive compresses by more than 100:1 at entry "table"`) {
+		t.Fatalf("a pass over a bomb: %v", err)
 	}
 }
 

@@ -15816,6 +15816,25 @@ screen would tell the reader that a searching upstream has no search.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1384; [formats/pub.md](spec/formats/pub.md) R-PUB-017;
 [remote-curation.md](spec/remote-curation.md) Q-CUR-166.
 
+### ADR-813 · Kit check 21 compares nothing while a format has no read built
+
+**Status:** Decided by the development agent on 2026-12-20, building package CONAN-3; it stands until the owner objects.
+
+**Context.** Check 21 ([spec/bastion.md](spec/bastion.md) R-BAS-086) compares the answer of a package's reader with that of a
+repository's reader and fails a format with package names whose cases compare nothing. Conan lands its uploads (CONAN-3) before its reads
+(CONAN-4): every read answers `404`, so no case can be compared, and no fixture can satisfy the check.
+
+**Decision.** A format passes check 21 without a comparison when each of its `Metadata` and `Download` routes stands in
+`Fixture.NoContent` with its reason (`readsNotBuilt` of [checks_package.go](../internal/formats/formattest/checks_package.go)).
+
+**Consequences.** Check 7 refuses the `NoContent` entry of a route a case serves, so the exemption ends with the first read that is built and
+no later change can fall back to it unseen. No other check changes, and the format contract does not either.
+
+**Alternatives considered.** `Skip` for check 21: a format with routes or package names cannot skip it, and a skip outlives its reason. One
+read built ahead of its package: its list filter and its `ETag` belong with the others.
+
+**Spec:** [spec/bastion.md](spec/bastion.md) R-BAS-086; [developer/formats.md](developer/formats.md).
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16385,10 +16404,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-387 questions on [spec/architecture.md](spec/architecture.md).
+388 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 387 questions</summary>
+<summary>Q-ARCH: 388 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16779,6 +16798,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1395](spec/architecture.md#q-arch-1395--the-zeros-after-a-tars-end-are-held-to-the-ratio-of-an-entry-and-compared-a-chunk-at-a-time) | The zeros after a tar's end are held to the ratio of an entry and compared a chunk at a time | Decided by the development agent on 2026-12-19 in building package PUB-4-FIX | (a) The zeros compared with a block of zeros 32 KiB at a time, and held to the ratio of an entry with its 128 KiB of read-ahead allowance; past it `413` | — |
 | [Q-ARCH-1396](spec/architecture.md#q-arch-1396--every-formats-kit-test-runs-in-make-test-kit-bounds-and-an-architecture-test-holds-the-names-to-its-pattern) | Every format's kit test runs in `make test-kit-bounds`, and an architecture test holds the names to its pattern | Decided by the development agent on 2026-12-20 in building package KIT-BOUNDS | (b) The pattern `TestR_ARCH_010\|_Conformance$`, which selects both names in use | — |
 | [Q-ARCH-1397](spec/architecture.md#q-arch-1397--the-performance-switch-and-the-percentile-are-a-leaf-under-test-that-every-test-reads) | The performance switch and the percentile are a leaf under `test/` that every test reads | Decided by the development agent on 2026-12-20 in building package PERFGATE | (a) A leaf `test/perfgate`, the standard library only, beside `test/cputime` | — |
+| [Q-ARCH-1401](spec/architecture.md#q-arch-1401--a-pass-that-digests-every-entry-holds-the-ratio-over-the-whole-stream) | A pass that digests every entry holds the ratio over the whole stream | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) For a pass of `PassBounds`, the inflated bytes so far against the compressed bytes consumed so far | — |
 
 </details>
 
@@ -18055,10 +18075,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-41 questions on [spec/formats/conan.md](spec/formats/conan.md).
+45 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 41 questions</summary>
+<summary>Q-CONAN: 45 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18100,9 +18120,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-36](spec/formats/conan.md#q-conan-36--exposure-by-name-version-and-conan-range) | Exposure by name, version and Conan range | Decided by the development agent on 2026-12-19 | (a) Names, versions with user and channel, ranges of R-CONAN-004, pre-releases; no tags | — |
 | [Q-CONAN-37](spec/formats/conan.md#q-conan-37--the-e2e-set-two-cases-the-client-in-the-pypi-sets-python-image) | The e2e set: two cases, the client in the PyPI set's Python image | Decided by the development agent on 2026-12-19 | (a) Two cases with header-only recipes, an image built from the PyPI set's Python pin with Conan pinned | — |
 | [Q-CONAN-38](spec/formats/conan.md#q-conan-38--the-integration-tiers-use-a-counting-stub-of-a-conan-remote) | The integration tiers use a counting stub of a Conan remote | Decided by the development agent on 2026-12-19 | (a) `test/conanstub`: ConanCenter's answers for two tiny recipes, a binary each, a `404` in its form, held and changed states by control | — |
-| [Q-CONAN-39](spec/formats/conan.md#q-conan-39--the-reads-of-a-revision-have-bounds-of-their-own-well-past-conancenters-boost) | The reads of a revision have bounds of their own, well past ConanCenter's boost | Decided by the development agent on 2026-12-20 in building package CONAN-2 | (a) The manifest at 16 MiB and 100,000 lines; the archive pass at 100,000 members and 2 GiB inflated (R-ARCH-028's bound of a pass that keeps nothing), 100:1 per member and 30 s; `conaninfo.txt` at 1 MiB | — |
+| [Q-CONAN-39](spec/formats/conan.md#q-conan-39--the-reads-of-a-revision-have-bounds-of-their-own-well-past-conancenters-boost) | The reads of a revision have bounds of their own, well past ConanCenter's boost | Decided by the development agent on 2026-12-20 in building package CONAN-2 | (a) The manifest at 16 MiB and 100,000 lines; the archive pass at 100,000 members and 2 GiB inflated (R-ARCH-028's bound of a pass that keeps nothing), 100:1 over the stream (Q-ARCH-1401) and 30 s; `conaninfo.txt` at 1 MiB | — |
 | [Q-CONAN-40](spec/formats/conan.md#q-conan-40--a-link-the-manifest-leaves-out-must-point-at-a-folder-of-the-archive) | A link the manifest leaves out must point at a folder of the archive | Decided by the development agent on 2026-12-20 in building package CONAN-2 | (a) An unlisted link passes only when it resolves, through the archive's links, to a folder the archive holds; a member beneath a link is refused | — |
 | [Q-CONAN-41](spec/formats/conan.md#q-conan-41--a-recipe-the-reader-cannot-read-has-no-facts-and-is-not-refused) | A recipe the reader cannot read has no facts and is not refused | Decided by the development agent on 2026-12-20 in building package CONAN-2 | (a) No facts, the upload accepted | — |
+| [Q-CONAN-42](spec/formats/conan.md#q-conan-42--a-versions-lead-file-is-the-recipe-of-its-newest-revision) | A version's lead file is the recipe of its newest revision | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) `conanfile.py` of the newest recipe revision; a completed one moves it | — |
+| [Q-CONAN-43](spec/formats/conan.md#q-conan-43--an-errors-body-starts-with-its-code) | An error's body starts with its code | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) `<code>: <sentence>`, as NuGet, RPM and RubyGems answer | — |
+| [Q-CONAN-44](spec/formats/conan.md#q-conan-44--one-table-of-revisions-and-a-binary-is-no-row) | One table of revisions, and a binary is no row | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) `conan_revisions` for both kinds, `conan_files` by item | — |
+| [Q-CONAN-45](spec/formats/conan.md#q-conan-45--a-revisions-time-is-the-databases-read-under-the-packages-lock) | A revision's time is the database's, read under the package's lock | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) The database's clock, read once the package's row is locked | — |
 
 </details>
 

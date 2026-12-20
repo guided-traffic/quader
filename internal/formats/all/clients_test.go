@@ -39,6 +39,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"rubygems": {"bundler", "gem"},
 		// dart, flutter and curl come with their snippets (formats/pub.md R-PUB-024, R-PUB-025, package PUB-10)
 		"pub": nil,
+		// conan comes with its snippets (formats/conan.md R-CONAN-023, package CONAN-10)
+		"conan": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

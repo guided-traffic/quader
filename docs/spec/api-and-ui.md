@@ -2233,6 +2233,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchLeadFile` | Cargo | the `.crate` ([formats/cargo.md](formats/cargo.md) R-CARGO-001) | `config.json`, the index files, the search |
   | `FetchLeadFile` | Composer | the archive `<vendor>/<package>/<version>.zip` ([formats/composer.md](formats/composer.md) R-COMPOSER-001) | `packages.json`, the metadata documents |
   | `FetchLeadFile` | pub | the archive `packages/<name>/versions/<version>.tar.gz` ([formats/pub.md](formats/pub.md) R-PUB-001) | the listing, a version's document, the advisories |
+  | `FetchLeadFile` | Conan | `conanfile.py` of the version's newest recipe revision, which every install reads first ([formats/conan.md](formats/conan.md) R-CONAN-001, Q-CONAN-42) | the JSON answers, the manifest, a revision's other files, the binaries |
   | `FetchAnyFile` | RubyGems | the `.gem` of every platform linked to the version ([formats/rubygems.md](formats/rubygems.md) R-GEMS-001, Q-GEMS-37) | `versions`, `info`, `names`, the specs files, the `.rz`, the attestations kept beside a `.gem` |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 
@@ -3061,6 +3062,7 @@ reads the format's own stored row where that row is written, in the same transac
 | Maven | `compile`, `provided`, `runtime`, `test`, `system`, `import`: the scope of each POM dependency (`compile` for none); the version as written, a property the POM defines resolved, "" for one its parent manages | `groupId:artifactId` as written | the deploy's commit, from the version's facts (`PutVersionFacts` of `internal/formatdata/maven`) | the fill's commit, the same way ([formats/maven.md](formats/maven.md) R-MVN-023) |
 | RubyGems | `runtime`: each runtime dependency of the specifications of the version's live files, once; a development dependency reaches no consumer | the gem's name as written | the push's, delete's, restore's and copy's commit (`PutVersionFacts` of `internal/formatdata/rubygems`) | with the remote class ([formats/rubygems.md](formats/rubygems.md) R-GEMS-025) |
 | pub | one list (kind `""`): each entry of the pubspec's `dependencies` on the default host, its constraint as written (none: any version); a Git, path or SDK dependency, one on another hosted URL and the `dev_dependencies` are shown on the version's page and not kept | the package's name as written | the publish's and copy's commit (`PutVersionFacts` of `internal/formatdata/pub`) | the archive's fill's commit, an archive Quader does not read from its listing's pubspec ([formats/pub.md](formats/pub.md) R-PUB-021) |
+| Conan | none yet: a recipe's `requires` by kind come with the view data ([formats/conan.md](formats/conan.md) R-CONAN-027, package CONAN-9) | — | — | — |
 | OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-chart-in-an-oci-repository-lists-its-dependencies-as-text)) | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — |
 
@@ -3185,7 +3187,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | RPM | graded from Rocky Linux's or AlmaLinux's advisories by `<major>/<name>` in a remote of either ([formats/rpm.md](formats/rpm.md) R-RPM-027); any other repository **N/A · Not scanned** (H-4003) | yes | yes |
 | Composer | graded from Packagist's advisories, Drupal's among them, by the name in lower case, the end of life of the PHP its `require.php` names ([formats/composer.md](formats/composer.md) R-COMPOSER-026) | yes | yes |
 | apk | graded from Alpine's advisories by `<branch>/<origin>` ([formats/alpine.md](formats/alpine.md) R-APK-023); a version in no branch's directory **N/A · Not checked**, a remote of OpenWrt **N/A · Not scanned** (H-4022) | yes | yes |
-| Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | yes |
+| Ansible Galaxy, ClamAV, Conan, generic files | **N/A · Not scanned** | yes | yes |
 
 - **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate
   on it, so every caller is the endpoint's anonymous one, a presented credential is neither checked nor a `401`, and it falls in the

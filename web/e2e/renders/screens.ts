@@ -3308,6 +3308,9 @@ const terraformCreate: Screen[] = [
   // A pub local's creation form as it stands before its screens are built (formats/pub.md R-PUB-026). The manual's shot of the format
   // (docs/manual/formats/pub.md).
   { id: 'new-pub-local', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: createForm('Local') },
+  // A Conan local's creation form as it stands before its screens are built (formats/conan.md R-CONAN-026): the one class. The manual's
+  // shot of the format (docs/manual/formats/conan.md).
+  { id: 'new-conan-local', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: createForm('Local') },
   // A new pub remote (formats/pub.md R-PUB-017): pub.dev in the field, its connection test, and a server whose archives lie on a host the
   // repository may not reach.
   { id: 'new-pub-remote', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: pubRemoteForm, de: true },

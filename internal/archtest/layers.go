@@ -342,6 +342,9 @@ func layerTable() []layerRule {
 		{"internal/formats/conan/conaninfo", layerLeaf},
 		{"internal/formats/conan/archive", layerLeaf},
 		{"internal/formats/conan/recipe", layerLeaf},
+		// The values that cross the Conan data port; the format (edge) and internal/formatdata/conan (domain) import it and neither
+		// imports the other.
+		{"internal/formats/conan/rows", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the

@@ -56,6 +56,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   rubygems: 'Bundler',
   // dart pub's constraints decide a package's dependents (formats/pub.md R-PUB-003).
   pub: 'dart pub',
+  // Conan's version ranges decide a recipe's dependents (formats/conan.md R-CONAN-004).
+  conan: 'Conan',
 };
 
 /**

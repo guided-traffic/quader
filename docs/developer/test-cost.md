@@ -3200,3 +3200,20 @@ on the development machine (`darwin/arm64`, beside other sessions' runs at a loa
 | Render | `new-pub-virtual` (admin: the form with its members and its deploy target), in English and German, in pub's budget | 24 pictures a language (four states, light and dark, at 1440, 1024 and 390 px), no finding; about 10.5 s a language on the loaded machine [V] | the seed's two pub repositories | the job `ui-layout`: about 9 s a language at 0.378 s a picture [I] |
 
 No e2e leg is added (PUB-11 is the format's). With 25 formats the cost stays the same: the cases are pub's own and run in its area only.
+
+## 81. What the Conan format's write path adds (CONAN-3, 2026-12-20)
+
+The format with the class `local`: the ping, the login, the upload file by file and the completion of a revision (formats/conan.md
+R-CONAN-001, R-CONAN-002, R-CONAN-005, R-CONAN-007 to R-CONAN-014, R-CONAN-016). Measured on the development machine (`darwin/arm64`,
+beside other sessions' runs at a load average of 40 to 70) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/conan` | `TestR_CONAN_001_Conformance`, the fuzz seed of its routes and eleven tests of the paths, the login, the errors, each refusal, the checks, two uploads at once, a complete revision and a pending file | the kit 0.06 s, the package 0.25 to 0.36 s [V] | recipes and binaries under 1 KB built in the test | the job `unit tests`: nothing measurable [I] |
+| Unit, `untrusted` and the kit | `TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream`; `TestR_BAS_086_KitCheck21AcceptsAFormatWhoseReadsAreNotBuilt` | 0.01 and 0.06 s [V] | tars of zeros built in the test | nothing measurable [I] |
+| Integration, area `conanlocal` | `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`: one stack, one replica, the requests as `conan` sends them | 7.9 s, of which the cases 3.2 s and the stack the rest; the package 9.3 s at a load of 70 [V]; about 5 s on a free runner [I] | recipes and binaries under 1 KB | the shard holding `conanlocal`: about 5 s [I] |
+| Render | `new-conan-local` (the creation form), in English and German; the docs shot `new-conan` is taken locally | 6 pictures a language [I] | none of its own | a push that changes Conan's own code and the nightly: about 2 s a language [I] |
+
+No e2e leg is added (CONAN-11 is the format's). With 25 formats the cost stays the format's own: every case is in the format's package or
+area. The check of a large package is a measurement, run once and written down in
+[H-4355](../spec/formats/conan.md#h-4355--a-package-past-the-bounds-of-the-archive-check-is-refused), not a test.

@@ -50,6 +50,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		// environment.sdk and environment.flutter constrain the SDK a consumer builds with; the package ships no runtime (formats/pub.md
 		// R-PUB-021, Q-PUB-28)
 		"pub": nil,
+		// required_conan_version names the client, not a runtime with an end of life (formats/conan.md R-CONAN-027, Q-CONAN-33)
+		"conan": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

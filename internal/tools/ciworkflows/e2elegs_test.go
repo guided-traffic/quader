@@ -866,10 +866,11 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
-// database, which no client fetches; pub has none until its client's cases (formats/pub.md R-PUB-027, package PUB-11).
+// database, which no client fetches; pub and conan have none until their clients' cases (formats/pub.md R-PUB-027, package
+// PUB-11; formats/conan.md R-CONAN-030, package CONAN-11).
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "pub": true}
+	without := map[string]bool{"generic": true, "clamav": true, "pub": true, "conan": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)

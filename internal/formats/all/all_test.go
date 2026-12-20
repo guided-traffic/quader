@@ -53,6 +53,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// The archive; a listing and a version's document, which a resolution reads of many packages, are none (formats/pub.md
 		// R-PUB-001).
 		"pub": formats.FetchLeadFile,
+		// conanfile.py of the newest recipe revision, which every install of the version reads first; a binary's files are none
+		// (formats/conan.md R-CONAN-001, Q-CONAN-42).
+		"conan": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -128,6 +131,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"rubygems": {"HEAD rubygems.gem.get file"},
 		// A HEAD of a remote's archive names its version; a listing is no probe (formats/pub.md R-PUB-017).
 		"pub": {"HEAD pub.archive.get"},
+		// No class remote yet (formats/conan.md R-CONAN-017, package CONAN-6).
+		"conan": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -230,6 +235,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"rubygems": formats.DownloadUnitVersion,
 		// A version is one archive (formats/pub.md R-PUB-001).
 		"pub": formats.DownloadUnitVersion,
+		// No class remote yet: the row of R-OPS-049 comes with the remote (formats/conan.md R-CONAN-017, package CONAN-6).
+		"conan": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -294,6 +301,8 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// An archive: dart pub checks it against the listing's archive_sha256 and follows a redirect to another origin without its token
 		// (formats/pub.md R-PUB-002).
 		"pub": {"pub.archive.get"},
+		// No file is served yet: what the client checks of one is decided with the reads (formats/conan.md R-CONAN-006, package CONAN-4).
+		"conan": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

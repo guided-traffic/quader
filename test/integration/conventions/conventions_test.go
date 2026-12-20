@@ -83,6 +83,8 @@ var (
 		"composer_abandoned", "composer_versions",
 		// The packages of a pub repository; their versions cascade from them (formats/pub.md R-PUB-007, migration 00319).
 		"pub_packages",
+		// The revisions of a Conan repository; their files cascade from them (formats/conan.md R-CONAN-011, migration 00323).
+		"conan_revisions",
 	}
 	kept = []string{
 		// The architecture directories of a local or virtual apk repository, which no remote has (formats/alpine.md R-APK-009).

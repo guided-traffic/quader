@@ -21,7 +21,7 @@ A signed version carries a badge beside its number and in its page's head; a sig
 Without a badge the details say **Not checked yet** (seconds), **Scheme not supported** or **No signature**. A registry's own signature
 (npm's, nuget.org's countersignature) reads "Origin confirmed by registry" and never carries the badge.
 
-The tab **Signatures** names where the artifact came from, then each signature with its signer, time, certificate, anchor and, for an
+The tab **Signatures** names where the artifact came from, then each signature with signer, time, certificate, anchor and, for an
 attestation, its CI job (**Published from**). Repositories stand apart, a virtual one with each member you may read.
 
 | Format | What is checked |
@@ -38,7 +38,7 @@ attestation, its CI job (**Published from**). Repositories stand apart, a virtua
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
 | Alpine, RPM | The package's own signature |
 | Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
-| Cargo, Composer, Conda, Go, Hugging Face, Ollama, pub | None |
+| Cargo, Composer, Conan, Conda, Go, Hugging Face, Ollama, pub | None |
 
 ## Repositories that serve only verified artifacts
 

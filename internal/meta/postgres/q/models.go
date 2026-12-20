@@ -1015,6 +1015,26 @@ type ComposerVersion struct {
 	RemovedAt         pgtype.Timestamptz
 }
 
+type ConanFile struct {
+	ItemID     int64
+	RevisionID int64
+	Path       string
+}
+
+type ConanRevision struct {
+	ID         int64
+	RepoID     int64
+	Name       string
+	Version    string
+	Rrev       string
+	PackageID  string
+	Prev       string
+	State      string
+	RevisedAt  pgtype.Timestamptz
+	Conaninfo  []byte
+	LastFileAt pgtype.Timestamptz
+}
+
 type CondaBuild struct {
 	ID                pgtype.Int8
 	RepoID            int64

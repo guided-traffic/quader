@@ -492,7 +492,7 @@ and objects to `RemoveOrphans`; `artifact_origins` goes with the items it remove
 | Helm ([signatures.go](../../internal/formats/helm/signatures.go)) | a stored `<archive>.prov` | One per OpenPGP packet, `publisher`, subject the archive whose SHA-256 the signed text names (checked at the upload, R-HELM-023), signed content the cleartext; `sibling` |
 | Maven ([signatures.go](../../internal/formats/maven/signatures.go)) | a stored file; an `.asc` | An `.asc`: one per OpenPGP packet (`unknown` for one that is none), `publisher`, subject the file beside it by path; every file: the `.asc` that may stand beside it, by path; `sibling` |
 | RPM ([signatures.go](../../internal/formats/rpm/signatures.go)) | a stored package | One per OpenPGP signature of its signature header (lead and header read, at most 64 KiB), `publisher`, subject the package, signed content its header (Q-SIG-510); `embedded` |
-| ClamAV definitions, Hugging Face, Ollama, Go, Conda, Cargo, Composer, pub | none | `NoSignatures` with the reason of the format's row of R-SIG-002 (ClamAV's container signature is checked by the malware scanning's import and shown as the version's verification, Q-SIG-96) |
+| ClamAV definitions, Hugging Face, Ollama, Go, Conda, Cargo, Composer, pub, Conan | none | `NoSignatures` with the reason of the format's row of R-SIG-002 (ClamAV's container signature is checked by the malware scanning's import and shown as the version's verification, Q-SIG-96) |
 
 ## What the later packages build
 

@@ -34,6 +34,8 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		// {"error": {"code", "message"}} and the sentence in the challenge: dart pub retries a 5xx seven times, a 403 not, and prints
 		// the challenge's sentence (formats/pub.md R-PUB-021, Q-PUB-47)
 		"pub": http.StatusForbidden,
+		// One line of text; conan prints the status and repeats the upload once (formats/conan.md R-CONAN-010)
+		"conan": 507,
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

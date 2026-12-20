@@ -232,6 +232,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   rubygems: true,
   // A dependency names a package, which a pub repository holds by its name as written (formats/pub.md R-PUB-003).
   pub: true,
+  // A requirement names a recipe, which a Conan repository holds by its name (formats/conan.md R-CONAN-003).
+  conan: true,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -756,6 +758,9 @@ export class PackageVersionView {
       case 'pub':
         // A version's dependencies come with the format's view data (formats/pub.md R-PUB-021, package PUB-8).
         return [];
+      case 'conan':
+        // A recipe's dependencies come with the format's view data (formats/conan.md R-CONAN-027, package CONAN-9).
+        return [];
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -813,8 +818,10 @@ export class PackageVersionView {
         return terraformFacts(d.metadata);
       case 'pypi':
         return pypiFacts(d.metadata);
-      // The pubspec's facts come with the format's view data (formats/pub.md R-PUB-008, package PUB-8).
+      // The pubspec's facts come with the format's view data (formats/pub.md R-PUB-008, package PUB-8), a recipe's with Conan's
+      // (formats/conan.md R-CONAN-027, package CONAN-9).
       case 'pub':
+      case 'conan':
       case 'generic':
       case 'clamav':
       case 'huggingface':

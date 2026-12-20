@@ -1353,8 +1353,8 @@ const (
 	CodePubVersionExists = "pub_version_exists"
 )
 
-// Codes of the Conan format's rule libraries (formats/conan.md R-CONAN-003, R-CONAN-004). The format answers each as the one sentence
-// of its detail, which the client prints (R-CONAN-010).
+// Codes of the Conan format (formats/conan.md R-CONAN-003, R-CONAN-004, R-CONAN-011 to R-CONAN-013). The format answers each as one line
+// "<code>: <sentence>", which the client prints (R-CONAN-010).
 const (
 	// CodeConanInvalidReference: conan_invalid_reference (Invalid), a reference outside Conan's rule (R-CONAN-003).
 	CodeConanInvalidReference = "conan_invalid_reference"
@@ -1369,6 +1369,12 @@ const (
 	// CodeConanRevisionMismatch: conan_revision_mismatch (Invalid), a revision's files that are not what its identity says
 	// (R-CONAN-012).
 	CodeConanRevisionMismatch = "conan_revision_mismatch"
+	// CodeConanInvalidUpload: conan_invalid_upload (Invalid), a file Conan does not upload to a revision, one that arrived with another
+	// SHA-1 than the client sent, or a binary whose recipe revision the repository does not hold (R-CONAN-011).
+	CodeConanInvalidUpload = "conan_invalid_upload"
+	// CodeConanRevisionComplete: conan_revision_complete (Invalid), other bytes for a file of a complete revision (R-CONAN-013). It is a
+	// 400 as every refusal of an upload's file, because the client shows no other status's body (Q-CONAN-7).
+	CodeConanRevisionComplete = "conan_revision_complete"
 )
 
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008, R-MVN-028). A deploy answers each as one line of text,
@@ -2011,6 +2017,8 @@ var registry = []CodeInfo{
 	{CodeConanInvalidConaninfo, Invalid, "Invalid Conan conaninfo.txt", "A binary's conaninfo.txt is sections [name] of lines, as Conan writes them, at most 1 MiB. The detail names the line Conan does not read. The revision stays unfinished."},
 	{CodeConanInvalidArchive, Invalid, "Invalid Conan archive", "An archive of the revision (conan_export, conan_sources or conan_package, each .tgz, .txz or .tzst) is not one Quader reads: a damaged stream, a bound crossed (100,000 members, 2 GiB inflated, a member compressed by more than 100:1), a link out of the archive, a hard link, a path Conan does not write or a member beneath a link. The detail names the member. The revision stays unfinished."},
 	{CodeConanRevisionMismatch, Invalid, "Conan revision mismatch", "The revision's files are not what its identity says: the revision is not the hash of its manifest, the package ID not the SHA-1 of conaninfo.txt, a file or a member of an archive not listed in the manifest with its MD5, a listed path no file holds, or two archives of one kind. The detail names the file. The revision stays unfinished; the client uploads it again from its cache."},
+	{CodeConanInvalidUpload, Invalid, "Invalid Conan upload", "The file is none Conan uploads to a recipe revision (conanfile.py, conan_export, conan_sources, conanmanifest.txt, metadata/<path>) or to a package revision (conaninfo.txt, conan_package, conanmanifest.txt, metadata/<path>), its bytes are not those of the X-Checksum-Sha1 the client sent, or the recipe revision of the binary is not in the repository: upload the recipe first. Nothing was stored."},
+	{CodeConanRevisionComplete, Invalid, "Conan revision complete", "The revision is complete, and its files never change: a lockfile that pins it names these bytes. New content of a recipe or a binary is a new revision, which conan makes itself. Only a file below metadata/ is replaced, with the permission overwrite. Nothing was stored."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},
