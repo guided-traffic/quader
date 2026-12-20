@@ -16,8 +16,9 @@ import (
 // TestR_PUB_010_And_R_PUB_013_DeleteRestoreCopyAndMove: a delete leaves the version out of the listing, refuses its publish naming the
 // trash, and the trash's restore brings it back with the same archive_sha256 and publish time; a delete for good leaves the tombstone,
 // which refuses other bytes and takes the same bytes again; a copy to a second local serves the same bytes with the same archive_sha256,
-// and is refused where the target holds the version with other bytes; a move leaves the source the tombstone (R-PUB-010, R-PUB-013). One
-// installation, about thirty requests, archives of about a kilobyte.
+// and is refused where the target holds the version with other bytes; a copy is found in the target by its description and by what it
+// depends on (R-PUB-021); a move leaves the source the tombstone (R-PUB-010, R-PUB-013). One installation, about thirty-five requests,
+// archives of about a kilobyte.
 func TestR_PUB_010_And_R_PUB_013_DeleteRestoreCopyAndMove(t *testing.T) {
 	e := newEnv(t)
 	spec := func(v string) pubtest.Spec { return pubtest.Spec{Name: "acme_core", Version: v} }
@@ -122,6 +123,22 @@ func TestR_PUB_010_And_R_PUB_013_DeleteRestoreCopyAndMove(t *testing.T) {
 		if _, dst := e.listingOf(release, "acme_core"); versionsOf(dst) != "1.1.0 2.0.0" ||
 			dst.Versions[1].SHA256 != pubtest.SHA256(pubtest.Archive(pubtest.Spec{Name: "acme_core", Version: "2.0.0", Readme: "other bytes\n"})) {
 			t.Fatalf("after the refused copy the target's listing %+v", dst.Versions)
+		}
+	})
+
+	t.Run("a copy is found by its description and depends on what its source depends on", func(t *testing.T) {
+		e := e.at(t)
+		web := pubtest.Spec{Name: "acme_web", Version: "1.0.0", Pubspec: []string{"dependencies:", "  acme_core: ^1.0.0"}}
+		e.mustPublish(repo, e.tokA, web)
+		op := "/api/v1/projects/" + project + "/repositories/" + repo + "/packages/acme_web/versions/1.0.0/copy"
+		if a := e.st.Do(e.r, http.MethodPost, op, e.tokA, map[string]any{"target": project + "/" + release}); a.Status != http.StatusOK {
+			t.Fatalf("the copy: %d %s", a.Status, a.Body)
+		}
+		in := "/api/v1/packages?format=pub&repository=" + url.QueryEscape(project+"/"+release) + "&"
+		for _, q := range []string{"q=" + url.QueryEscape("acme_web of the tests"), "dependsOn=acme_core"} {
+			if l := e.st.Do(e.r, http.MethodGet, in+q, e.tokC, nil); l.Status != http.StatusOK || !bytes.Contains(l.Body, []byte(`"name":"acme_web"`)) {
+				t.Errorf("the target's packages by %s: %d %s", q, l.Status, l.Body)
+			}
 		}
 	})
 

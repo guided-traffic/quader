@@ -509,15 +509,15 @@ expiry of a discontinuation in [discontinue.go](../../../internal/formats/pub/di
   discontinuation behind for 90 days, so that a new version keeps the mark until someone clears it; the first version after them starts
   without it. A remote's archive takes its row the same way, and its next fill makes the row live again.
 - The trash can restores the archive and its row (R-STOR-022, `ItemsRestorer`); a copy or a move to another local pub repository
-  (`ItemsCopier`) carries the row with its pubspec, texts, retraction and publish time, not the package's discontinuation, and runs the
-  publish's checks in the target: another spelling of the name is `pub_name_taken`, the version with other bytes, in the trash or in a
-  tombstone younger than 90 days `pub_version_exists`, also for a caller with `overwrite`. `RemovalLocker` keeps a delete and a commit of
-  one version apart.
+  (`ItemsCopier`) carries the row with its pubspec, texts, retraction and publish time, the search's attributes and the dependencies
+  (R-PUB-021), not the package's discontinuation, and runs the publish's checks in the target: another spelling of the name is
+  `pub_name_taken`, the version with other bytes, in the trash or in a tombstone younger than 90 days `pub_version_exists`, also for a
+  caller with `overwrite`. `RemovalLocker` keeps a delete and a commit of one version apart.
 
 Acceptance criteria:
 
 - Integration (`publocal`): delete, restore, a copy, a copy refused by other bytes in the target (without and with `overwrite`), a
-  move that leaves the source the tombstone.
+  copy found in the target by its description and by what it depends on, a move that leaves the source the tombstone.
 
 ## The remote class
 
@@ -609,7 +609,8 @@ what it stored.
   than its path is `502 upstream_package_mismatch` and is not stored; one Quader does not read, past a bound or a rule of R-PUB-004, is
   stored as it came (Q-PUB-41) with the minimal row of its listing's entry (Q-PUB-44): the name and version of its path, the listing's
   pubspec, retraction and publish time, the stored SHA-256, no README, CHANGELOG, license or SDK constraint, and the property
-  `pub.unread` with the reader's code (`pub_invalid_archive`, or `payload_too_large` past a bound of size). The row holds it when the
+  `pub.unread` with the reader's code (`pub_invalid_archive`, or `payload_too_large` past a bound of size); the search's attributes, the
+  dependencies and the screens read the listing's pubspec as they read an archive's (R-PUB-021). The row holds it when the
   upstream drops the version (R-PUB-015); an archive whose version the stored listing no longer names when it is committed records no
   row (H-4327).
 

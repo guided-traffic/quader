@@ -14,12 +14,14 @@ import (
 )
 
 // What a remote records of an archive it stores (R-PUB-015, R-PUB-016, Q-PUB-33): the archive read as a publish reads it (InspectFill),
-// then in the fill's transaction the version with the archive as its lead, the archive's properties, and the version's row with its
-// pubspec, the README, CHANGELOG and license kept of it, the stored archive's SHA-256 and the time and the retraction its listing names,
-// so that the screens, the held versions of the listing and the cleanup rules see a remote's archives as a local's. An archive nothing
+// then in the fill's transaction the version with the archive as its lead and the search's attributes of its pubspec, the dependencies,
+// the archive's properties, and the version's row with its pubspec, the README, CHANGELOG and license kept of it, the stored archive's
+// SHA-256 and the time and the retraction its listing names, so that the screens, the search, the dependents, the held versions of the
+// listing and the cleanup rules see a remote's archives as a local's. An archive nothing
 // held to a SHA-256, as its listing named none, carries the property pub.unchecked. An archive Quader does not read, past a bound or a
-// rule of R-PUB-004, gets the minimal row of its listing's facts (Q-PUB-44): its name and version from the path, the listing's pubspec,
-// the SHA-256 and the publish time, no texts and no fact the archive alone gives, and the property pub.unread with the reader's code. No
+// rule of R-PUB-004, gets the minimal row of its listing's facts (Q-PUB-44): its name and version from the path, the listing's pubspec
+// (which the attributes and the dependencies are read from), the SHA-256 and the publish time, no texts and no fact the archive alone
+// gives, and the property pub.unread with the reader's code. No
 // event is recorded and nothing is claimed: no one in Quader published anything.
 //
 //	archive fill ─▶ InspectFill: archive.Read, the path its pubspec's ─▶ OnCommit: the package, the version, the properties, the row,
@@ -130,11 +132,17 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	id, err := joinFilled(ctx, c, pkg, live, version, fa.a.Pubspec.JSON)
+	// The pubspec the row keeps: the archive's, or for one Quader does not read the listing's (Q-PUB-44), which the search's attributes and
+	// the dependencies are read from too.
+	spec := fa.a.Pubspec.JSON
+	if fa.unread != "" {
+		spec = listed.pubspec
+	}
+	id, err := joinFilled(ctx, c, pkg, live, version, spec)
 	if err != nil {
 		return err
 	}
-	if err := st.PutVersionFacts(ctx, tx, int64(id), fa.a.Pubspec.JSON); err != nil {
+	if err := st.PutVersionFacts(ctx, tx, int64(id), spec); err != nil {
 		return err
 	}
 	_, at, err := c.Packages.BumpRevision(ctx, pkg)
@@ -143,14 +151,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	row := rows.Version{
 		RepoID: c.Repo.ID, Fold: names.Fold(name), Name: name, Version: version, Canonical: fa.v.Canonical(), SortKey: pubver.Key(version),
-		Size: c.Size, State: rows.StateLive, PublishedAt: at,
+		Size: c.Size, Pubspec: spec, State: rows.StateLive, PublishedAt: at,
 	}
 	props := map[string]string{"pub.name": name, "pub.version": version}
 	if fa.unread != "" {
 		// The listing's facts alone (Q-PUB-44): the pubspec dart pub reads, no text and no constraint of the archive.
-		row.Pubspec, props[propUnread] = listed.pubspec, fa.unread
+		props[propUnread] = fa.unread
 	} else {
-		row.Pubspec, row.SDK, row.Flutter = fa.a.Pubspec.JSON, fa.a.Pubspec.SDK, fa.a.Pubspec.Flutter
+		row.SDK, row.Flutter = fa.a.Pubspec.SDK, fa.a.Pubspec.Flutter
 		row.Readme, row.Changelog, row.License = text(fa.a.Readme), text(fa.a.Changelog), text(fa.a.License)
 		props = properties(fa.a.Pubspec)
 	}

@@ -25,8 +25,9 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //     R-PUB-010), the same archive at the same version being the same copy again; a version in the target's trash, other bytes and a
 //     tombstone of other bytes younger than 90 days refuse it, as they refuse a publish;
 //   - the package's ownership and, for its first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762);
-//   - the version with the archive as its lead, the source's row with its pubspec, the texts kept of the archive, its retraction and its
-//     publish time, and package.published with the source repository. The archive keeps the properties the platform copied with it, the
+//   - the version with the archive as its lead and the source's attributes (the search's description and topics), the dependencies of
+//     its pubspec (R-API-086), the source's row with its pubspec, the texts kept of the archive, its retraction and its publish time,
+//     and package.published with the source repository. The archive keeps the properties the platform copied with it, the
 //     format's own of the same bytes (pub.unchecked of a remote's archive included).
 //
 // The bytes do not change, so the target's listing names the same archive_sha256 and every pubspec.lock that pinned the version holds
@@ -57,7 +58,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	}
 	name := e.TargetPackage
 	in := &incoming{
-		a:    archive.Archive{Pubspec: pubspec.Pubspec{Name: name, Version: src.Version, SDK: src.SDK, Flutter: src.Flutter}, SHA256: src.SHA256},
+		a: archive.Archive{
+			Pubspec: pubspec.Pubspec{Name: name, Version: src.Version, SDK: src.SDK, Flutter: src.Flutter, JSON: src.Pubspec}, SHA256: src.SHA256,
+		},
 		v:    v,
 		fold: names.Fold(name),
 		path: lead.Target.Path,
@@ -102,9 +105,13 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 		}
 		claim = res.String()
 	}
-	if _, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	id, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: in.version(), DisplayVersion: in.version(), LeadItem: &lead.Target, Attributes: e.SourceVersion.Attributes, CreatedBy: e.Actor,
-	}); err != nil {
+	})
+	if err != nil {
+		return err
+	}
+	if err := st.PutVersionFacts(ctx, tx, int64(id), in.a.Pubspec.JSON); err != nil {
 		return err
 	}
 	if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {

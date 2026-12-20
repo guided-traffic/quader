@@ -96,7 +96,8 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 }
 
 // Describe reads what the screens show of versions (the table at the top of this file) in one statement, the texts only for what the
-// version's page reads. A version without a live row (a virtual's, a remote's archive Quader did not read, Q-PUB-41) describes nothing.
+// version's page reads, for a local's and a remote's version alike. A version without a live row (a virtual's) describes nothing; a remote's
+// archive Quader did not read is described by its listing's pubspec, without texts (Q-PUB-44).
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	keys := make([]rows.VersionKey, 0, len(vs))
@@ -127,28 +128,6 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		}
 	}
 	return out, nil
-}
-
-// heldYank is a version's retraction as the screens mark it (R-PUB-012, R-API-085): the reason the retraction keeps; nil for a version
-// that is not retracted.
-func heldYank(retracted bool, reason string) *formats.Yank {
-	if !retracted {
-		return nil
-	}
-	return &formats.Yank{Reason: reason}
-}
-
-// heldDiscontinuation is a package's discontinuation as the screens mark every version of it (R-PUB-012, R-API-085): the package as a
-// whole, with the package its listing names as the replacement; nil for a package that is not discontinued.
-func heldDiscontinuation(p rows.Package) *formats.Deprecation {
-	if !p.Discontinued {
-		return nil
-	}
-	d := &formats.Deprecation{Package: true}
-	if p.ReplacedBy != "" {
-		d.Alternate = &formats.DeprecationAlternate{Package: p.ReplacedBy}
-	}
-	return d
 }
 
 // The members of a version's metadata (R-PUB-026).

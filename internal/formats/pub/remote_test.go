@@ -371,6 +371,16 @@ func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T
 		!row.PublishedAt.Equal(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)) {
 		t.Errorf("the row %+v, want the listing's pubspec, time and retraction with the stored SHA-256 and no text", row)
 	}
+	// The screens and the search read the listing's pubspec as they read a read archive's (R-PUB-021).
+	_, gv, ok := h.VersionRows(kitPackage, kitRefused)
+	if !ok || string(gv.Attributes) != `{"description":"The package `+kitPackage+` of the tests."}` {
+		t.Errorf("the version %+v, want the search's attributes of the listing's pubspec", gv)
+	}
+	vv := formats.ViewVersion{ID: gv.ID, Repo: h.Ref(), Package: kitPackage, Version: kitRefused}
+	got, err := New().View().Describe(ctx, h, []formats.ViewVersion{vv}, formats.ViewSummary, nil)
+	if d := got[gv.ID]; err != nil || d.Description != "The package "+kitPackage+" of the tests." || d.Yanked == nil {
+		t.Errorf("the summary %+v %v, want the listing's description and the retraction", d, err)
+	}
 	// A version the stored listing does not name has no pubspec to record.
 	odd9 := pubtest.Archive(pubtest.Spec{Name: kitPackage, Version: "9.9.9", Extra: map[string]string{`lib/a:b.dart`: "// odd\n"}})
 	p9 := formats.Path{Path: archivePath(kitPackage, "9.9.9")}
