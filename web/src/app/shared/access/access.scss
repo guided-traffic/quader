@@ -150,28 +150,6 @@ fieldset.form-grid {
   clip-path: inset(50%);
 }
 
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--quader-space-2);
-  list-style: none;
-  margin: 0 0 var(--quader-space-4);
-  padding: 0;
-
-  a {
-    display: inline-block;
-    padding: var(--quader-space-1) var(--quader-space-3);
-    border-radius: var(--quader-radius-full);
-    color: var(--quader-accent);
-
-    &.active {
-      background: var(--quader-accent-container);
-      color: var(--quader-on-accent-container);
-      font-weight: 600;
-    }
-  }
-}
-
 // The avatar of a user on the administrator's detail screen: the round image of the top bar at 48 px. It is the fact's content, and
 // its word or its button beside it stands on its middle (R-UI-175: the picture is the row's content).
 .user-avatar {
