@@ -9,14 +9,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 **Resume here.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
 
-1. **Chain 55 is checked** (2026-12-20, v0.372.0): run 50667740304 ended with every job green at the first attempt, `e2e (vuln)` with the
-   analyser's new version included; the owner's installation, its Bastion and quader-docs run v0.372.0, all Deployments ready. Its
-   stored images are analysed again once since then.
+1. **Chains 55 and 56 are checked** (2026-12-20, v0.372.0 and v0.373.0): every job green but chain 56's `e2e (access-long)`, whose 76 tests
+   passed and whose upload of the k6 logs failed on the artifact service's `ECONNRESET`; fixed in chain 57 (diagnostic uploads carry
+   `continue-on-error`, `uploads_test.go`). The owner's installation, its Bastion and quader-docs run v0.373.0, all Deployments ready.
 2. **What RENDER-RACE left** (landed, v0.371.1: findings of equal severity list last found first; a render fails when its screen changes
    something on the server): reads that change something, such as the images of a model's card, which count as downloads, are not watched;
    answer them in the browser when a shot flips.
-3. **Chain 56** (`landing-chain56-b`): CONAN-3, CONAN-4, SYNC-EDIT, PUB-10; in the gate. **Chain 57** after it: CONAN-6 and CONAN-5 joined
-   (`conan-57`), OLL-FACTS once the owner has seen its page, PUB-11.
+3. **Chain 57** (`landing-chain57` in worktree `landing3`, in the gate since 21:50): PUB-11, CONAN-6 and CONAN-5 joined, the upload fix,
+   DOCS-GEN, the generated pages again and the test cost sections numbered once each. OLL-FACTS follows as chain 58, after the owner has
+   seen its page.
 4. Then at low priority CONAN-7 to CONAN-11; the follow-ups DOCS-GEN (the per-format tables generated from `formats.CapabilitiesOf`), `HELP_TOPICS` for every format, a developer
    page for Hugging Face, and the other "Left:" lines of the notes below; SW-14 (pin the `apps/quader` digests in the owner's Flux
    repository; delta is back since 2026-12-20).
@@ -236,12 +237,14 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), 2026-12-20, 21:20:** CONAN-7 (`conan-7` on `5de66ab22`; the preset's repository, connection test, search, mirror, the
-  reader of a pasted command for Conan and pub; Q-CONAN-59 to 62, H-4400, 4401, Q-ARCH-1406, ADR-820, Q-PUB-58, Q-UI-2431, migration 00329 if
-  needed); the joining of CONAN-5 and CONAN-6 into `conan-57` (worktree `conan-5`; ADR-818, Q-CONAN-57, 58); OLL-FACTS (`oll-facts`, below;
-  Q-OLL-71 to 76, Q-CUR-305, 306, Q-UI-2426 to 2428, H-4393, H-4394, H-4397, ADR-815, 816, migration 00326 if needed); DOCS-GEN (`docs-gen`,
-  what each format can do generated into one page, `HELP_TOPICS`, the developer page of Hugging Face; Q-ARCH-1405, Q-UI-2430, ADR-819). Next
-  in the queue: CONAN-9 (on the joined `conan-57`), CONAN-8, CONAN-10, CONAN-11, SW-14.
+- **In work (builders), 2026-12-20, 21:55:** the lander's gate of chain 57; CONAN-7 (`conan-7` on `5de66ab22`; the preset's repository,
+  connection test, search, mirror, the reader of a pasted command for Conan and pub; Q-CONAN-59 to 62, H-4400, 4401, Q-ARCH-1406, ADR-820,
+  Q-PUB-58, Q-UI-2431, migration 00329 if needed); CONAN-9 (`conan-9` on `d4d1aa84d`; view data, dependencies, exposure, the revision's time
+  in the trash, the unchecked mark; Q-CONAN-63 to 66, H-4402, 4403, Q-ARCH-1407, ADR-821, Q-UI-2432, migration 00330 if needed); OLL-FACTS
+  (`oll-facts`, below; Q-OLL-71 to 76, Q-CUR-305, 306, Q-UI-2426 to 2428, H-4393, H-4394, H-4397, ADR-815, 816, migration 00326 if needed).
+  Next in the queue: CONAN-8, CONAN-10, CONAN-11, SW-14. To ask the owner when he writes, after the open question of the next registries:
+  apk and Conda declare an upload API (`ScreenPublisher`) but have no **Upload** button on the page (DOCS-GEN found it) — one line and a render
+  either way.
   **OLL-FACTS, the owner's order of 2026-12-20**, with a picture of the tab Upstream of an Ollama model: "'In den Cache laden' ist für mich
   nicht klar genug als Button erkennbar. Außerdem hätte ich es lieber als kleinen Download Button ganz rechts mit dem tooltip 'In den Cache
   laden'.", "Mir fehlt eine Spalte für den ungefähren Speicherplatz der Artefakte", and the model's size and MLX or GGUF in the list. Found
