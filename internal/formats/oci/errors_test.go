@@ -13,8 +13,8 @@ import (
 )
 
 // TestR_REPO_072_APlaceholdersSentenceIsTheMessageOfTheRegistrysCode: OCI walks the members of a plan itself, so the plan words its
-// not-found answer (formats.VirtualPlan.Unknown); the code stays the registry's own (MANIFEST_UNKNOWN for a manifest, NAME_UNKNOWN for
-// the engine's 404) and the sentence is the message docker prints (R-OCI-008).
+// not-found answer (formats.VirtualPlan.Unknown); the code stays the registry's own (MANIFEST_UNKNOWN for a manifest, BLOB_UNKNOWN for a
+// blob) and the sentence is the message docker prints (R-OCI-008). The engine's 404 is the kit's check 7 for every format (ADR-819).
 func TestR_REPO_072_APlaceholdersSentenceIsTheMessageOfTheRegistrysCode(t *testing.T) {
 	member := qname.Repo{Project: wellknown.ProjectKey, Key: "docker-hub"}
 	sentence := repository.PlaceholderSentence(member, wellknown.StateNotSwitchedOn, 0)
@@ -26,7 +26,6 @@ func TestR_REPO_072_APlaceholdersSentenceIsTheMessageOfTheRegistrysCode(t *testi
 	}{
 		{"a manifest of a walk over the members", plan.Unknown(errManifestUnknown()), codeManifestUnknown},
 		{"a blob of a walk over the members", plan.Unknown(errBlobUnknown()), codeBlobUnknown},
-		{"the engine's 404", repository.PlaceholderNotFound(member, wellknown.StateNotSwitchedOn, 0), codeNameUnknown},
 	} {
 		t.Run("R-REPO-072 "+c.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

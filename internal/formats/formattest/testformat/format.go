@@ -249,6 +249,9 @@ const (
 	// DropsChallenge renders a refusal without a credential as 401 without the WWW-Authenticate the error carries: a client is never told
 	// to authenticate. Check 7 (identity-and-authentication.md R-AUTH-002).
 	DropsChallenge Defect = "drops-challenge"
+	// HidesPlaceholder renders every 404 with a fixed text: the sentence that names a member of the project upstream that is not in use,
+	// and its state, never reaches the client. Check 7 (repositories-and-proxy.md R-REPO-072, ADR-819).
+	HidesPlaceholder Defect = "hides-placeholder"
 	// CatalogueRawVersions answers the catalogue's versions as the document spells them, with a "v" before each, instead of in the version
 	// canon: a rule written on a version would never meet the catalogue's row. Check 22 (remote-curation.md R-CUR-006, R-CUR-007).
 	CatalogueRawVersions Defect = "catalogue-raw-versions"
@@ -474,6 +477,11 @@ var (
 
 // WriteError implements [formats.Format]: the core's problem+json, or with RendersBareErrors the status and the text alone.
 func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
+	if f.has(string(HidesPlaceholder)) {
+		if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
+			err = errs.E(e.Kind, e.Code, "Not found.")
+		}
+	}
 	if f.has(string(DropsChallenge)) {
 		if e, ok := errs.As(err); ok && e.Kind == errs.Unauthenticated {
 			http.Error(w, e.Detail, http.StatusUnauthorized)

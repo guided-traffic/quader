@@ -154,6 +154,10 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 			"R-AUTH-002 a format whose 401 drops the challenge the error carries fails check 7", testformat.DropsChallenge, formattest.CheckHeaders,
 			"want 401 with a challenge", nil,
 		},
+		{
+			"R-REPO-072 a format whose 404 drops the sentence of a member that is not in use fails check 7", testformat.HidesPlaceholder,
+			formattest.CheckHeaders, "the client prints the sentence that names the member", nil,
+		},
 		{"R-CUR-007 a catalogue whose versions are not canonical fails check 22", testformat.CatalogueRawVersions, formattest.CheckCatalogue, "which is not canonical", nil},
 		{"R-SIG-022 a format whose signature becomes a version fails check 18", testformat.SignatureVersion, formattest.CheckSignatures, "a signature is never a version", nil},
 		{"R-SIG-063 a format that names a signature file an artifact fails check 18", testformat.GatesAttachment, formattest.CheckSignatures, "Gate names GateArtifact", nil},
@@ -221,7 +225,7 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 		{"a format whose WriteError caps the wait it does not declare (R-BAS-091)", testformat.CapsRetryAfterUndeclared, `wait Retry-After "30" and catalog.Facts.Bastion says 86400`, nil},
 		{"a format that declares a cap its WriteError does not apply (R-BAS-091)", testformat.DeclaresRetryAfterCap, `wait Retry-After "86400" and catalog.Facts.Bastion says 30`, nil},
 		{"a format whose WriteError renders without the request (R-BAS-099)", testformat.IgnoresTheForward, "names the member repository of a remote's failure in the answer to a forward of a Bastion", nil},
-		{"a format that declares another error shape than WriteError renders (R-BAS-095), which check 17 reads a gate's refusal of a download in and check 27 a refused write", testformat.DeclaresAnotherErrorShape, "which is not the declared error shape npm", []formattest.Check{formattest.CheckMalware, formattest.CheckWriteRefusals}},
+		{"a format that declares another error shape than WriteError renders (R-BAS-095), which check 7 reads a placeholder's 404 in, check 17 a gate's refusal of a download and check 27 a refused write", testformat.DeclaresAnotherErrorShape, "which is not the declared error shape npm", []formattest.Check{formattest.CheckHeaders, formattest.CheckMalware, formattest.CheckWriteRefusals}},
 		{"a refusal of a download's checks with a header the format does not declare", testformat.UndeclaredRefusalHeader, "with the header " + testformat.UndeclaredHeader + ", which a Bastion does not pass on", nil},
 		{"a declared read route with a body no route serves (R-BAS-095)", testformat.StaleReadWithBody, `lists POST "/-/search", which matches the example of no route`, nil},
 	} {

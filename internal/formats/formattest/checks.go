@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/httpserver/content"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/rowfilter"
 )
@@ -936,6 +937,34 @@ func (r *run) headers() {
 		}
 	}
 	r.challenge()
+	r.placeholder()
+}
+
+// placeholder is the duty of WriteError that check 7 holds for every format with the class virtual (repositories-and-proxy.md R-REPO-072,
+// ADR-819): the 404 of a request a member of the project upstream that is not in use would have answered keeps the status and carries
+// the sentence that names the member and its state as the message the format's client prints, read in the shape the format declares
+// (catalog.Facts.Bastion.ErrorShape). A format that renders a fixed text for a 404 tells the person nothing of the member to switch on.
+func (r *run) placeholder() {
+	if !r.d.Supports(formats.Virtual) || r.d.Bastion.ErrorShape == "" {
+		return // no virtual repository holds a placeholder; an undeclared shape is check 19's finding
+	}
+	// The project upstream and the state "not switched on" as the store names them (wellknown.ProjectKey, wellknown.StateNotSwitchedOn),
+	// spelled out: the kit reaches the core only through the format contract (R-ARCH-008).
+	const notSwitchedOn = "not-switched-on"
+	member := qname.Repo{Project: "upstream", Key: "registry"}
+	sentence := repository.PlaceholderSentence(member, notSwitchedOn, 1)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, DefaultBaseURL+"/", nil)
+	r.f.WriteError(rec, req, repository.PlaceholderNotFound(member, notSwitchedOn, 1))
+	got, err := errs.ReadShape(r.d.Bastion.Shape(), rec.Header().Get("Content-Type"), rec.Body.Bytes())
+	switch {
+	case rec.Code != http.StatusNotFound:
+		r.failf("WriteError answers the 404 of a member of the project upstream that is not in use with %d, want 404: the format's not-found status stays (R-REPO-072)", rec.Code)
+	case err != nil:
+		r.failf("WriteError renders the 404 of a member that is not in use %q, which is not the declared error shape %s: %v", rec.Body.String(), r.d.Bastion.Shape(), err)
+	case got.Detail != sentence:
+		r.failf("WriteError renders the 404 of a member that is not in use with the message %q, want %q: the client prints the sentence that names the member and its state (R-REPO-072)", got.Detail, sentence)
+	}
 }
 
 // challenge is the duty of WriteError that check 7 holds for every format with routes (identity-and-authentication.md R-AUTH-002): a

@@ -2637,7 +2637,8 @@ repository is not there stays as a placeholder and takes effect again when the r
   [routing.go](../../internal/repository/routing.go)), so a first publish while a member is off asks nothing of it.
 - **The settings page** shows each placeholder with its state and one sentence (R-UI-189).
 
-Acceptance criteria (unit, `internal/virtual`, table test under 1 s; one case per format in its error-writer test, milliseconds each;
+Acceptance criteria (unit, `internal/virtual`, table test under 1 s; for every format with the class virtual the duty `placeholder` of
+the format contract's kit, check 7, milliseconds per format ([ADR-819](../decisions.md#adr-819--the-placeholders-sentence-in-a-formats-404-is-a-duty-of-the-kit));
 integration area `upstream`, about 3 s with the stub npm upstream):
 
 - `web/npm-all` lists `npm-local` (without `left-pad`) and `upstream/npmjs` (`not-switched-on`): `npm view left-pad --registry

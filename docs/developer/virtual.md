@@ -435,7 +435,8 @@ engine says why where it could have changed the answer (R-REPO-072, Q-REPO-382, 
 - A 404 of step 7 (every consulted member said "not found", or none was consulted) of `Artifact`, of a `Merge` and of a `FirstMatch` is
   `Plan.notFound`: the kind and the code of every other 404, so each format keeps its own not-found code and status, with the sentence of
   `repository.PlaceholderSentence` as its message, which each format renders in its error shape (npm's `error` and `message`, NuGet's one
-  line, Ansible Galaxy's `detail`, the problem `detail` of Debian and of `/files/`). A 404 of the virtual repository's own patterns names nothing.
+  line, Ansible Galaxy's `detail`, the problem `detail` of Debian and of `/files/`); the kit's check 7 holds every format with the class
+  virtual to it (the duty `placeholder`, ADR-819). A 404 of the virtual repository's own patterns names nothing.
 - A format that walks the plan's members itself (OCI, [oci.md](oci.md)) reads the sentence from `formats.VirtualPlan.NotFound`
   (`Plan.NotFoundMessage`) and puts it into its own not-found error with `VirtualPlan.Unknown`, which keeps the format's code
   (`MANIFEST_UNKNOWN`, `BLOB_UNKNOWN`, `NAME_UNKNOWN`). Debian's `members/<key>/` path is the exception: APT reads no body, and a member it names

@@ -15876,6 +15876,33 @@ holds: the files are linked by then and the report names them copied. A cut by t
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1403; [storage.md](spec/storage.md) R-STOR-019;
 [formats/conan.md](spec/formats/conan.md) R-CONAN-015.
 
+### ADR-819 · The placeholder's sentence in a format's 404 is a duty of the kit
+
+**Status:** Decided by the development agent on 2026-12-20 (package DOCS-GEN). A duty of check 7 of the conformance kit, not of the
+contract: `ContractVersion` stays as it is.
+
+**Context.** A virtual repository whose member of the project upstream is not in use answers a request that member would have answered
+with `404` and the sentence that names the member and its state ([spec/repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-072). Whether the client prints that sentence depends on the format's `WriteError`. Six formats proved it each with a test of their
+own (npm, NuGet, OCI, Debian, Ansible Galaxy, generic); the fourteen other formats with the class virtual proved nothing.
+
+**Decision.**
+
+- Check 7 of [formattest/checks.go](../internal/formats/formattest/checks.go) (`placeholder`) hands every format with the class virtual and
+  a declared error shape the error of `repository.PlaceholderNotFound` and wants `404` and, read in the format's shape
+  (`errs.ReadShape`), the message `repository.PlaceholderSentence`.
+- The defect `testformat.HidesPlaceholder` (a `WriteError` that renders every `404` with a fixed text) shows that the check fails.
+- The six formats' own tests of the sentence are deleted; OCI keeps its test of the registry's own `404` codes, which the kit does not
+  read.
+
+**Consequences.** Every format with the class virtual, and every format added with it, is held to the sentence once, at the kit's tier,
+in microseconds. A format that renders a fixed text for a `404` fails its kit test before it lands.
+
+**Alternatives considered.** Keep a test per format: one more file per format that one test in the kit replaces, and fourteen formats
+without one. An integration test through a virtual repository per format: a stack for a property of one function.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-072.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
