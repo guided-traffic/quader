@@ -1,7 +1,7 @@
 # pub · Dart and Flutter packages in the local, remote and virtual class
 
 > **State (2026-12-20):** specified; PUB-1 to PUB-3 built (chain 45); PUB-4 to PUB-6 and PUB-4-FIX (pub's kit within its time bound under the race detector) landed with chain 50; the manual's page
-> with chain 51 (PUB-10 extends it); PUB-7 and PUB-8 built and folded (PUB-FOLD), to land with chain 52. Specified in this change:
+> with chain 51 (PUB-10 extends it); PUB-7 and PUB-8 built and folded (PUB-FOLD), to land with chain 53. Specified in this change:
 > [formats/pub.md](../../spec/formats/pub.md) (R-PUB-001 to R-PUB-027, Q-PUB-1 to Q-PUB-33, H-4320 to H-4326) and on the owning pages
 > the preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-SIG-002's row
 > ([signatures.md](../../spec/signatures.md)) and the ecosystem `Pub` in R-VULN-003
