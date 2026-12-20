@@ -249,8 +249,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   CONAN-7 (`c966adab0`), CONAN-8 (`e755ae4ff` on `dae75f6a8`: virtual Conan repositories, Q-CONAN-67, 68; Conan 2.35.0 run through a
   virtual over a local and a remote; left: a deploy-only user's first upload of a name a remote member serves needs CONAN-7's
   `ShadowProber`, one subtest after both land; the files tab names files by hash paths, R-UI-283, for CONAN-10; test-cost §89 collides
-  with CONAN-7's). CONAN-8's slot is not refilled: README-1 ran as the fifth. Planners: CRAN (`plan-cran`) still writing; editor
-  extensions and Hex landed in the plan (below). Research done: nuget.org has been under the combined Marketplace and NuGet.org terms since January 2025, not since
+  with CONAN-7's). CONAN-8's slot is not refilled: README-1 ran as the fifth. Planners: CRAN, editor extensions and Hex landed in the plan
+  (below); the editor extensions planner adds local and virtual (VSX-11 onwards). Research done: nuget.org has been under the combined Marketplace and NuGet.org terms since January 2025, not since
   December 2026; the December change binds nothing Quader does; one sentence of §3 (Microsoft's own Offerings only in Microsoft's products)
   is open, H-4475 in [nuget.md](../spec/formats/nuget.md#h-4475--nugetorgs-terms-name-microsofts-own-offerings-for-microsofts-products-only);
   whether to ask support@nuget.org is the owner's call, asked after the open questions of editor extensions.
@@ -264,6 +264,12 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   fetch; OSV's `VSCode` ecosystem holds 21 malicious-package records. The owner, 2026-12-20: "Ja, lokal und virtuell nach VSX-10 einplanen" — the planner
   adds them as VSX-11 onwards. Questions for the owner, one at a time: a minimum release age of 7 days for this format (recommended, a remote setting in the details);
   an eligible account for one run of VS Code (recommended: VS Code not offered until such a run).
+- **CRAN planned** ([cran-plan.md](plans/cran-plan.md), [cran.md](../spec/formats/cran.md); R-CRAN-001–028, Q-CRAN-1–37,
+  H-4410–4427; CRAN-1 to CRAN-12, 30 builder-days, longest chain about 18 days; no question for the owner): R 4.6.2 with renv 1.3.1,
+  remotes 2.5.0 and pak 0.11.2 run against a logging stand-in; presets the CRAN cloud mirror (default) and Bioconductor 3.24's three
+  repositories, pinned and raised by a release (H-4415); a virtual takes each name from its first member (H-4423); the index lists the
+  newest version of each name, as CRAN does (H-4410); the client image (`r-base` 4.6.2, about 405 MB) loads only in CRAN's own leg and
+  the nightly. Not checked: pak's install of an older version by number, pak's `METADATA2.gz` against a private repository, amd64.
 - **Hex planned** ([hex-plan.md](plans/hex-plan.md), [hex.md](../spec/formats/hex.md); R-HEX-001–027, Q-HEX-1–39, H-4450–4465;
   HEX-1 to HEX-13, 29.5 builder-days, longest chain about 15.5 days; HEX-1 gives a remote its own signing key, ADR-835, contract raised):
   Mix 1.20.5 with Hex 2.8.0 and rebar3 3.28.1 run against a logging stand-in; rebar3 refuses a tarball without an `ETag`. Question for
