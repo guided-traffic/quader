@@ -191,6 +191,7 @@ func conformance() formattest.Fixture {
 			Refused:   []string{"", " ", "[>=1.2]", ">=1.2, 3", strings.Repeat("1", 300)},
 			Documents: []string{pathSearch + "?q=acme-core/*"},
 			Hidden:    "1.10",
+			Virtual:   exposedVirtual(),
 		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckWiki:  "no wiki content: a recipe holds no README (formats/conan.md R-CONAN-001)",

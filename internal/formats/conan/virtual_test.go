@@ -160,11 +160,55 @@ func holdRevisions(h *formattest.Host, m formats.RepoRef, revisions []string) er
 		if err := st.PutFile(ctx, nil, row.ID, item, manifest.FileName); err != nil {
 			return err
 		}
-		if err := st.Complete(ctx, nil, row.ID, vat(i+1), nil); err != nil {
+		if err := st.Complete(ctx, nil, row.ID, vat(i+1), nil, nil); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// memberPlan plans the virtual repository's local member for every path and keeps no name away from it (R-REPO-019, R-REPO-023).
+type memberPlan struct{ proceedResolver }
+
+func (memberPlan) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
+	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: vLocal, Tier: formats.TierLocal}}}, nil
+}
+
+func (memberPlan) KeepsAway(context.Context, *formats.Request, formats.RepoRef, string) (bool, error) {
+	return false, nil
+}
+
+// exposedVirtual is check 35's virtual case (R-CONAN-021, R-CONAN-028): the recipe search of a virtual repository over a local member
+// that holds acme-core 1.2 and 1.10, 1.10 hidden by the endpoint's rule. The merged documents of a reference list revisions, which name
+// no version, so the search is the virtual's one document that names versions.
+func exposedVirtual() *formattest.ExposedVirtual {
+	versions := []string{"1.2", "1.10"}
+	return &formattest.ExposedVirtual{
+		Edit: func(o *formattest.HostOptions) {
+			o.Members, o.Resolver = []repository.Repository{vrepo(vLocal)}, memberPlan{}
+		},
+		Seed: func(h *formattest.Host) error {
+			ctx := context.Background()
+			st := h.FormatData(ID).(*twin)
+			for i, v := range versions {
+				row, err := st.TakeRevision(ctx, nil, rows.Key{RepoID: vLocal.ID, Name: "acme-core", Version: v, RRev: vrev(i + 1)})
+				if err != nil {
+					return err
+				}
+				item := int64(1<<42) + int64(i) // of no other file of the host
+				stored := location{ref: conantest.Recipe("acme-core/"+v, "one").Ref, rrev: vrev(i + 1)}.stored(manifest.FileName)
+				st.note(item, stored, make([]byte, 32), 32)
+				if err := st.PutFile(ctx, nil, row.ID, item, manifest.FileName); err != nil {
+					return err
+				}
+				if err := st.Complete(ctx, nil, row.ID, vat(i+1), nil, nil); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+		Package: "acme-core", Versions: versions, Hidden: "1.10", Documents: []string{pathSearch + "?q=acme-core/*"},
+	}
 }
 
 // mergeFixture is check 5's fixture (R-CONAN-021): the revisions of a recipe merged from a local member and a remote one, and from two

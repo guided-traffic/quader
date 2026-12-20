@@ -984,9 +984,11 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 | `prereleases` | a version with a pre-release part |
 | `distTags` | none: Conan has no tags |
 
-- Filtered: every JSON answer (a hidden version is absent from the search and its routes answer `404`) and every file below it, on a local
-  and a remote alike: `readable` of [filter.go](../../../internal/formats/conan/filter.go) applies the endpoint's view to the local's
-  search and to the remote's search passed through, and a remote's file is decided by the view before it is fetched.
+- Filtered: every JSON answer (a hidden version is absent from the search and its routes answer `404`) and every file below it, on a
+  local, a remote and a virtual alike: `readable` of [filter.go](../../../internal/formats/conan/filter.go) applies the endpoint's view to
+  the local's search, to the remote's search passed through and to each member's search of a virtual, and a remote's file is decided by
+  the view before it is fetched. The kit's check 35 holds the virtual's search to it (`exposedVirtual` of
+  [virtual_test.go](../../../internal/formats/conan/virtual_test.go)).
 - A `range` takes the version part alone: `>=1.2 <2` admits `1.3.0@acme/stable`; globs over the version tell users and channels apart.
 
 Acceptance criteria:
