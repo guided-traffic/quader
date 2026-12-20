@@ -72,13 +72,23 @@ func (r *Reader) next() (Paragraph, error) {
 		cur  = -1
 		size int
 		seen = map[string]bool{}
+		// val gathers the value of the field at cur. Appending each continuation line to the field's string would copy the value
+		// once per line, quadratic in the number of lines (a field of 1 MiB in one-character lines took 22 s); the builder grows by
+		// doubling and the value is taken from it once, when the field ends.
+		val strings.Builder
 	)
+	flush := func() {
+		if cur >= 0 {
+			p.Fields[cur].Value = val.String()
+		}
+	}
 	for {
 		l, err := r.line()
 		if errors.Is(err, io.EOF) {
 			if len(p.Fields) == 0 {
 				return Paragraph{}, io.EOF
 			}
+			flush()
 			return p, nil
 		}
 		if err != nil {
@@ -88,6 +98,7 @@ func (r *Reader) next() (Paragraph, error) {
 			if len(p.Fields) == 0 {
 				continue // blank lines between paragraphs
 			}
+			flush()
 			return p, nil
 		}
 		if l[0] == '#' && r.comments {
@@ -104,7 +115,8 @@ func (r *Reader) next() (Paragraph, error) {
 			if size += len(rest) + 1; size > MaxFieldBytes {
 				return Paragraph{}, tooLarge("the field " + p.Fields[cur].Name + " is longer than 1 MiB")
 			}
-			p.Fields[cur].Value += "\n" + strings.TrimRight(rest, " \t")
+			val.WriteByte('\n')
+			val.WriteString(strings.TrimRight(rest, " \t"))
 			continue
 		}
 		name, value, ok := strings.Cut(l, ":")
@@ -122,8 +134,11 @@ func (r *Reader) next() (Paragraph, error) {
 			return Paragraph{}, tooLarge("a paragraph has more than 512 fields")
 		}
 		value = strings.TrimRight(strings.TrimLeft(value, " \t"), " \t")
-		p.Fields = append(p.Fields, Field{Name: name, Value: value})
+		flush()
+		p.Fields = append(p.Fields, Field{Name: name})
 		cur, size = len(p.Fields)-1, len(value)
+		val.Reset()
+		val.WriteString(value)
 		if size > MaxFieldBytes {
 			return Paragraph{}, tooLarge("the field " + name + " is longer than 1 MiB")
 		}

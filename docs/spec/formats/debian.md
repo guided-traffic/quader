@@ -1937,6 +1937,8 @@ Acceptance criteria:
 - The crafted inputs above are refused within 5 s, and the replica's memory stays within 512 MiB of its baseline (R-ARCH-028).
 - A remote `Packages` whose paragraph says `Filename: ../../../etc/shadow` is skipped and counted, and nothing outside the
   repository's paths is requested from the upstream.
+- A field at the bound in the most continuation lines it allows (524,287 lines of one character) parses in linear time: about 30 ms
+  on the development machine, where appending each line to the value took 22 s. One line more is the 413.
 
 ### R-DEB-035 · Test suites
 Priority: **P2** · Covers: quader-only

@@ -109,6 +109,25 @@ func TestBounds(t *testing.T) {
 	}
 }
 
+// A field at the bound of R-DEB-034 made of the most continuation lines the bound allows: one-character lines, each counting two bytes
+// with its newline, 524,287 of them. It parses to the expected value and one line more is refused. Reading is linear in the field: an
+// append per line copied the value once per line and took 22 s on this field; the linear reader takes about 30 ms, so a quadratic form
+// shows as a test that runs for many seconds without a time assertion.
+func TestR_DEB_034_AFieldOfTheMostContinuationLinesIsReadInLinearTime(t *testing.T) {
+	lines := (MaxFieldBytes - 1) / 2 // the first line "x" counts one byte
+	doc := "Description: x\n" + strings.Repeat(" b\n", lines)
+	p, err := Parse([]byte(doc))
+	if err != nil {
+		t.Fatalf("a field at the bound: %v", err)
+	}
+	if got, want := p.Value("Description"), "x"+strings.Repeat("\nb", lines); got != want {
+		t.Fatalf("the value has %d bytes, want %d", len(got), len(want))
+	}
+	if _, err := Parse([]byte(doc + " b\n")); !tooLargeErr(err) {
+		t.Errorf("one continuation line above the bound: %v", err)
+	}
+}
+
 func itoa(i int) string {
 	const digits = "0123456789"
 	if i == 0 {
