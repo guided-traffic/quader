@@ -13,9 +13,9 @@ The source of a column is the format's `Descriptor`, its `Facts`, the optional i
 | `cargo` | Cargo | local, remote, virtual | `/api/cargo/{project}/{key}/` | `cargo.` | Cargo 1 | – | `enforce` | – | – |
 | `clamav` | ClamAV definitions | local | `/api/clamav/{project}/{key}/` | `clamav.` | freshclam | – | – | – | yes |
 | `composer` | Composer | local, remote, virtual | `/api/composer/{project}/{key}/` | `composer.` | Composer 2 | yes | `enforce` | – | – |
-| `conan` | Conan | local | `/api/conan/{project}/{key}/` | `conan.` | – | – | `enforce` | – | – |
+| `conan` | Conan | local, remote | `/api/conan/{project}/{key}/` | `conan.` | – | – | `enforce` | – | – |
 | `conda` | Conda | local, remote, virtual | `/api/conda/{project}/{key}/` | `conda.` | conda 26; mamba and micromamba 2; pixi 0 | – | `enforce` | – | – |
-| `pub` | Dart and Flutter (pub) | local, remote, virtual | `/api/pub/{project}/{key}/` | `pub.` | Dart (dart pub); Flutter (flutter pub) | – | `enforce` | – | – |
+| `pub` | Dart and Flutter (pub) | local, remote, virtual | `/api/pub/{project}/{key}/` | `pub.` | Dart (dart pub) 3; Flutter (flutter pub) | – | `enforce` | – | – |
 | `deb` | Debian (APT) | local, remote, virtual | `/api/deb/{project}/{key}/` | `deb.` | APT (apt, apt-get) 2.4, 2.6, 2.7, 3.0 | yes | `enforce` | – | – |
 | `generic` | Generic | local, remote, virtual | `/files/{project}/{key}/` | – | curl; wget; PowerShell (Invoke-WebRequest) | yes | – | – | – |
 | `go` | Go | local, remote, virtual | `/api/go/{project}/{key}/` | `go.` | Go (go command) 1 | yes | `enforce` | – | – |
@@ -42,7 +42,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `cargo` | crates.io | `config.json` | – | yes | – | yes | yes | – | – |
 | `clamav` | – | – | – | – | – | – | – | – | – |
 | `composer` | Packagist, Drupal | `packages.json` | – | yes | – | yes | yes | – | – |
-| `conan` | – | – | – | – | – | – | – | – | – |
+| `conan` | ConanCenter | `v1/ping` | – | – | – | yes | – | – | – |
 | `conda` | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | `noarch/repodata.json` | – | yes | – | yes | yes | – | – |
 | `pub` | pub.dev | `api/packages/meta` | – | yes | – | yes | yes | – | – |
 | `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | – | yes | yes | suite, component, architecture | – |
@@ -67,6 +67,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 
 | Format | Reason the code gives |
 |---|---|
+| `conan` | the search of the catalogue comes with package CONAN-7 (formats/conan.md R-CONAN-020) |
 | `go` | no module proxy offers a search; a module is looked up by its path |
 | `maven` | the Maven 2 layout offers no search; an artifact is looked up by its groupId:artifactId |
 | `ollama` | registry.ollama.ai and Hugging Face's Ollama view answer no search; enter a model's name, such as library/llama3.2 |
@@ -84,7 +85,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `cargo` | yes | yes | – | yes | – | always verified | – |
 | `clamav` | – | – | – | – | – | – | – |
 | `composer` | yes | yes | – | yes | – | by policy; `require` refused | – |
-| `conan` | – | – | – | – | – | – | – |
+| `conan` | – | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conda` | – | – | – | – | – | always verified | read before it is stored; streams to the first client |
 | `pub` | yes | yes | – | – | – | always verified | read before it is stored; held back until then |
 | `deb` | yes | – | – | yes | – | by policy | read before it is stored; streams to the first client |
@@ -113,7 +114,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `cargo` | the status of the package document; each spelling of the name |
 | `clamav` | – |
 | `composer` | the status of the package document |
-| `conan` | – |
+| `conan` | the status of the package document |
 | `conda` | the rows of the remote's indexes |
 | `pub` | the status of the package document |
 | `deb` | the rows of the remote's indexes |
@@ -140,7 +141,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `cargo` | yes | – | – | yes | yes | – | yes | – |
 | `clamav` | – | – | – | – | – | – | – | – |
 | `composer` | yes | package | yes | – | yes | – | yes | – |
-| `conan` | – | – | – | – | – | – | – | – |
+| `conan` | yes | – | – | – | – | – | – | – |
 | `conda` | – | – | – | – | yes | – | yes | – |
 | `pub` | yes | package | yes | yes | yes | – | yes | – |
 | `deb` | yes | – | – | – | – | yes | yes | yes |
@@ -167,7 +168,6 @@ Version line: major and minor for the cleanup conditions over them. Dependency r
 |---|---|
 | `apk` | a copy of an apk package comes with the indexes of its directories (formats/alpine.md Q-APK-27) |
 | `clamav` | its one repository is a system repository that Quader writes |
-| `conan` | a copy of a Conan version takes every revision with its rows into the target, which comes with package CONAN-5 (formats/conan.md R-CONAN-015) |
 | `conda` | a copy of a conda file needs its record and its name's shard in the target channel, which are not written by a copy yet (formats/conda.md Q-CONDA-38) |
 | `huggingface` | A model's or a dataset's file exists only in a commit its client made; a copy brings no commit, branch or tag. |
 | `rpm` | a copy of an RPM package comes with the index builds of its roots (formats/rpm.md R-RPM-012, package RPM-5) |
@@ -265,7 +265,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `cargo` | – | every .crate | – | – |
 | `clamav` | – | – | – | – |
 | `composer` | – | every archive | – | – |
-| `conan` | – | – | – | – |
+| `conan` | package signing plugin (publisher) | every file of a revision but its metadata/ files | – | – |
 | `conda` | – | every package file (.conda and .tar.bz2) | – | – |
 | `pub` | – | every archive | – | – |
 | `deb` | release signature (registry) | every binary package (.deb, .udeb); never an index | openpgp, co-sign | – |
@@ -291,7 +291,6 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `cargo` | neither crates.io nor Cargo signs a crate: Cargo checks a .crate against the cksum of its index line, which is no signature (formats/cargo.md R-CARGO-026, Q-CARGO-22) |
 | `clamav` | ClamAV's signature of a container is part of its file format: the import checks it before the container is stored, and the version shows it as its verification. |
 | `composer` | neither Packagist nor Composer signs a package: Composer checks an archive against the shasum of its dist entry, which is no signature (formats/composer.md R-COMPOSER-028) |
-| `conan` | a Conan remote serves no signature the client checks by itself; what a package signing plugin writes into metadata/sign/ is the plugin's own scheme (formats/conan.md R-CONAN-029, Q-CONAN-34) |
 | `conda` | no channel in use publishes signatures of its files: CEP-27's attestations are named by a record and served beside a file, and conda and mamba check none (formats/conda.md R-CONDA-024, Q-CONDA-20) |
 | `pub` | neither pub.dev nor dart pub signs a package: the client checks the archive against the listing's archive\_sha256, which is no signature (formats/pub.md R-PUB-023, Q-PUB-31) |
 | `go` | Go has no signature of a module: the go command checks a module's h1: hashes against go.sum and the checksum database, a log its operator signs (formats/go.md Q-GO-18). |
@@ -337,6 +336,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `cargo` | `crates-io` | crates.io | `https://index.crates.io/` | `static.crates.io`, `crates.io` | yes | – |
 | `composer` | `packagist` | Packagist | `https://repo.packagist.org/` | `api.github.com`, `codeload.github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org` | yes | – |
 | `composer` | `drupal` | Drupal | `https://packages.drupal.org/8/` | `ftp.drupal.org` | – | – |
+| `conan` | `conancenter` | ConanCenter | `https://center2.conan.io/` | – | yes | – |
 | `conda` | `conda-forge` | conda-forge | `https://conda.anaconda.org/conda-forge/` | – | yes | – |
 | `conda` | `bioconda` | bioconda | `https://conda.anaconda.org/bioconda/` | – | – | – |
 | `conda` | `anaconda-main` | Anaconda main | `https://repo.anaconda.com/pkgs/main/` | – | – | yes |

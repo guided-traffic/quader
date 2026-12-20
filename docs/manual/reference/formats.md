@@ -14,7 +14,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 | Ansible Galaxy | local, remote, virtual | yes | yes |
 | Cargo | local, remote, virtual | – | – |
 | Composer | local, remote, virtual | yes | yes |
-| Conan | local | – | – |
+| Conan | local, remote | – | – |
 | Conda | local, remote, virtual | – | – |
 | Dart and Flutter (pub) | local, remote, virtual | yes | – |
 | Debian (APT) | local, remote, virtual | yes | yes |
@@ -42,6 +42,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Ansible Galaxy | Ansible Galaxy | yes | yes | yes | yes |
 | Cargo | crates.io | yes | yes | yes | yes |
 | Composer | Packagist, Drupal | yes | yes | yes | yes |
+| Conan | ConanCenter | yes | – | – | – |
 | Conda | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | yes | yes | – | – |
 | Dart and Flutter (pub) | pub.dev | yes | yes | yes | – |
 | Debian (APT) | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | yes | yes | yes | yes |
@@ -69,7 +70,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Ansible Galaxy | yes | the whole package | – | yes | yes |
 | Cargo | yes | – | yes | yes | yes |
 | Composer | yes | the whole package | – | yes | yes |
-| Conan | – | – | – | – | – |
+| Conan | yes | – | – | – | – |
 | Conda | – | – | – | yes | yes |
 | Dart and Flutter (pub) | yes | the whole package | yes | yes | yes |
 | Debian (APT) | yes | – | – | yes | – |
@@ -97,7 +98,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Ansible Galaxy | – | yes | – | – | yes |
 | Cargo | by name and version | – | – | yes | – |
 | Composer | by name and version | – | – | yes | yes |
-| Conan | – | – | – | – | – |
+| Conan | – | yes | – | – | – |
 | Conda | – | – | – | – | – |
 | Dart and Flutter (pub) | by name and version | – | – | yes | yes |
 | Debian (APT) | by name and version | yes | yes | – | – |

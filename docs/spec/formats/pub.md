@@ -972,7 +972,7 @@ Priority: **P2** · Covers: PKG-PUB-001
 Status: **Built** (PUB-11: the set `pub` of [pub_test.go](../../../test/e2e/pub_test.go), the e2e test upstream
 [test/pubstub/e2e.go](../../../test/pubstub/e2e.go) as its own process ([cmd/pubstub](../../../test/pubstub/cmd/pubstub/main.go),
 [pubstub.yaml](../../../deploy/dev/pubstub.yaml)), the leg `e2e (pub)` and the nightly's `format-pub`; go test 6.3 s, the step 40 s on a
-running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#83-what-the-pub-formats-e2e-leg-adds-pub-11-2026-12-20) has the
+running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#85-what-the-pub-formats-e2e-leg-adds-pub-11-2026-12-20) has the
 measurements). The leg's minutes in CI come with its first runs.
 
 Each behaviour once, at the cheapest tier (Q-PUB-32): the grammar, the pubspec and the archive reader in unit tests of the leaves; the

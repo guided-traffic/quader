@@ -3201,7 +3201,7 @@ on the development machine (`darwin/arm64`, beside other sessions' runs at a loa
 
 No e2e leg is added (PUB-11 is the format's). With 25 formats the cost stays the same: the cases are pub's own and run in its area only.
 
-## 81. What the Conan format's write path adds (CONAN-3, 2026-12-20)
+## 82. What the Conan format's write path adds (CONAN-3, 2026-12-20)
 
 The format with the class `local`: the ping, the login, the upload file by file and the completion of a revision (formats/conan.md
 R-CONAN-001, R-CONAN-002, R-CONAN-005, R-CONAN-007 to R-CONAN-014, R-CONAN-016). Measured on the development machine (`darwin/arm64`,
@@ -3218,7 +3218,7 @@ No e2e leg is added (CONAN-11 is the format's). With 25 formats the cost stays t
 area. The check of a large package is a measurement, run once and written down in
 [H-4355](../spec/formats/conan.md#h-4355--a-package-past-the-bounds-of-the-archive-check-is-refused), not a test.
 
-## 82. What the reads of a local Conan repository add (CONAN-4, 2026-12-20)
+## 83. What the reads of a local Conan repository add (CONAN-4, 2026-12-20)
 
 The JSON answers, the recipe search, the downloads and the filter of what a caller may read (formats/conan.md R-CONAN-005, R-CONAN-006,
 R-CONAN-013, R-CONAN-014, R-CONAN-024). Measured on the development machine (`darwin/arm64`, beside other sessions' runs at a load average
@@ -3234,7 +3234,7 @@ No render, no e2e leg and no installation is added; `TestR_BAS_086_KitCheck21Acc
 With 25 formats the cost stays the format's own. The cost of the search's statement is a measurement, run once and written down in
 [conan.md](conan.md#the-read-path), not a test.
 
-## 82. What the client setup and the screens of pub add (PUB-10, 2026-12-20)
+## 84. What the client setup and the screens of pub add (PUB-10, 2026-12-20)
 
 The snippets and the guide, the texts a lookup reads, **Upload package**, a version's page and its acts (formats/pub.md R-PUB-011, R-PUB-017,
 R-PUB-025, R-PUB-026). Measured on the development machine (`darwin/arm64`, beside other sessions' runs at a load average of 20 to 47) [V]
@@ -3251,7 +3251,7 @@ unless marked [I].
 No integration case and no e2e leg is added (PUB-11 is the format's): the screens' upload is the deploy by path, which `publocal` covers.
 With 25 formats the cost stays the same: every case is pub's own and runs with pub's screens only.
 
-## 83. What the pub format's e2e leg adds (PUB-11, 2026-12-20)
+## 85. What the pub format's e2e leg adds (PUB-11, 2026-12-20)
 
 The format's leg with one client image (`dart pub` of the official Dart image), the pub test upstream in the cluster, the nightly's
 `format-pub`, the walk of a pub remote's tab Upstream and one sentence of that tab (formats/pub.md R-PUB-017, R-PUB-024, R-PUB-027;
@@ -3275,7 +3275,7 @@ With 25 formats the cost stays a constant of the format's own: one leg started b
 and one job in the nightly's lane that ended first. Every case runs in a `HOME` and a `PUB_CACHE` of its own, so no case reads another's
 archives. Not measured: the leg on an amd64 runner and its minutes in CI; they come with its first runs.
 
-## 83. What the remote Conan repository adds (CONAN-6, 2026-12-20)
+## 86. What the remote Conan repository adds (CONAN-6, 2026-12-20)
 
 The class `remote`: the upstream's answers, the files held to their revision, the passed-through search, the restore's purger (formats/conan.md
 R-CONAN-017 to R-CONAN-020). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
@@ -3291,7 +3291,7 @@ R-CONAN-017 to R-CONAN-020). Measured on the development machine (`darwin/arm64`
 No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, stub, area or screen. The run of the
 client against ConanCenter is a measurement, run once and written down in [conan.md](conan.md#the-client-against-conancenter), not a test.
 
-## 84. What the removals, the trash can and the copies of a local Conan repository add (CONAN-5, 2026-12-20)
+## 87. What the removals, the trash can and the copies of a local Conan repository add (CONAN-5, 2026-12-20)
 
 `conan remove`, the restore, copy and move, and the mark of a signing plugin's file (formats/conan.md R-CONAN-013, R-CONAN-015,
 R-CONAN-029). Measured on the development machine (`darwin/arm64`, beside other sessions' runs at a load average of about 28) [V] unless
@@ -3308,7 +3308,7 @@ marked [I].
 No render and no e2e leg is added. With 25 formats the cost stays the format's own. The proof with the real client (Conan 2.35.0: `conan
 remove` of a package revision, a recipe revision and a version, then `conan list` and `conan install`) was run once and is not a test.
 
-## 83. What the generated pages of the formats and the kit's placeholder duty add (DOCS-GEN, 2026-12-20)
+## 88. What the generated pages of the formats and the kit's placeholder duty add (DOCS-GEN, 2026-12-20)
 
 What each format can do as two generated pages, every guide's documentation link, and the sentence of a member that is not in use as a
 duty of the kit (architecture.md Q-ARCH-1405, api-and-ui.md Q-UI-2430, repositories-and-proxy.md R-REPO-072). Measured on the development
