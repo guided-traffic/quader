@@ -240,9 +240,16 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
 - **In work (builders), 2026-12-20, 18:20:** RENDER-RACE (branch `render-race`, its own chain before chain 55; holds Q-ARCH-1398 and
-  Q-UI-2422); CONAN-3 (`conan-3`, the class local's write path; Q-CONAN-42 to Q-CONAN-45, H-4384 to H-4386, ADR-813, Q-ARCH-1401,
-  migration 00323); SYNC-EDIT (`sync-edit`, below); PUB-10 (`pub-10`, pub's screens and setup; Q-PUB-54 to Q-PUB-57, Q-UI-2424, Q-UI-2425,
-  H-4383, H-4389). Next in the queue: CONAN-4 (after CONAN-3), DOCS-GEN, PUB-11 (after PUB-10), SW-14.
+  Q-UI-2422); CONAN-4 (`conan-4`, the class local's reads; Q-CONAN-46 to Q-CONAN-49, H-4386, H-4390, Q-ARCH-1402); SYNC-EDIT (`sync-edit`, below); PUB-10 (`pub-10`, pub's screens and setup; Q-PUB-54 to Q-PUB-57, Q-UI-2424, Q-UI-2425,
+  H-4383, H-4389). Next in the queue: CONAN-5 and CONAN-6 (after
+  CONAN-4), DOCS-GEN, PUB-11 (after PUB-10), SW-14.
+  **Built, to land as chain 56 with CONAN-4** (branch `landing-chain56`, `707467b93`): CONAN-3 (the login and `conan upload` into a local
+  repository, Q-CONAN-42 to Q-CONAN-45, H-4384, H-4385, ADR-813, Q-ARCH-1401, migration 00323). It does not land alone: the creation form
+  offers every registered format, and every format before it landed with working reads (decided by the development agent, 2026-12-20).
+  A run of Conan 2.35.0 showed login, upload, a repeated upload, `--force`, an xz upload and the refusal's sentence; boost's real archive
+  (22.4 MB, 206 MB inflated) took 1.6 to 3.9 s, so the 30 s bound stays (H-4355). Left: CONAN-5 settles H-4384 (a manifest restored beside
+  an unfinished upload) and H-4385 (one file of a revision deleted by its path); CONAN-9 weighs a `400` for a full quota, since Conan hides
+  the body of the `507`.
   **Built and stacked on chain 55 besides the branches below:**
   - DOCS-55 (the cross-format pages against what PUB-7 and PUB-8 built; every one of the 20 formats with the class remote accepts its
     creation form's defaults, checked through `repository.validate`, not over HTTP). Left: `docs/developer/mirror.md` names only npm and
