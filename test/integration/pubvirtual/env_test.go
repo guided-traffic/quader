@@ -10,8 +10,8 @@
 // the discontinuation, the 304 and the listing's rendering are the unit tests' and the kit's (internal/formats/pub). The stub runs in the
 // test process on TLS; the replica reaches it through app.Options.DialOverride. Archives of about a kilobyte, built in the test.
 //
-// What these tests do not prove, and who does: that dart pub installs and publishes through a virtual repository, which is package
-// PUB-11's e2e set.
+// What these tests do not prove, and who does: that dart pub installs and publishes through a virtual repository, which is the
+// e2e set pub (test/e2e/pub_test.go).
 package pubvirtual
 
 import (

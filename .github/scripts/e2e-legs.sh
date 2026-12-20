@@ -19,7 +19,7 @@
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
-# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi, helm, go, maven, rpm, apk, conda, cargo, composer and rubygems (each format's own leg), bastion and vuln. The legs push,
+# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi, helm, go, maven, rpm, apk, conda, cargo, composer, rubygems and pub (each format's own leg), bastion and vuln. The legs push,
 # access-long and ci run on every change and are not decided here.
 #
 # 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
@@ -43,8 +43,8 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, and pub and
-#    conan until their legs, formats/pub.md R-PUB-027, formats/conan.md R-CONAN-030) render theirs. A dispatch renders
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, and conan
+#    until its leg, formats/conan.md R-CONAN-030) render theirs. A dispatch renders
 #    every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
@@ -53,7 +53,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm go maven rpm apk conda cargo composer rubygems"
+FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm go maven rpm apk conda cargo composer rubygems pub"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
@@ -93,7 +93,9 @@ list() {
 # own files of the shared packages (its wiring, its backup fix-up, its queries and migration, the test of its bare token) and no file of
 # another format; composer's word takes Composer's own files of the shared packages (its wiring, its backup fix-up, its queries and
 # migrations) and no file of another format; rubygems' word takes RubyGems' own files of the shared packages (its wiring, settings,
-# backup fix-up, queries and migrations) and no file of another format (Q-GEMS-1). A format's browser
+# backup fix-up, queries and migrations) and no file of another format (Q-GEMS-1); pub's word begins after a directory or an underscore
+# and never after a dot, as the public keys of apk and OpenPGP end in .pub, and takes pub's own files of the shared packages (its wiring,
+# backup fix-up, queries and migration). A format's browser
 # journeys (web/e2e/formats/<format>, Q-ARCH-1095) are its leg's own tests, as its e2e tests are; the harness they run on and the
 # screens they open are under web/ and start no format leg (web_no_format_leg).
 format_paths() {
@@ -306,6 +308,17 @@ EOF
 ^test/e2e/rubygemsclients/
 EOF
       ;;
+    pub)
+      list <<'EOF'
+^internal/formats/pub/
+^internal/formatdata/pub/
+^(internal|cmd)/(.*[/_])?pub([/_.]|$)
+^test/pubstub/
+^deploy/dev/(pubstub|pub-clients)\.yaml$
+^test/e2e/pub_
+^test/e2e/pubclients/
+EOF
+      ;;
   esac
 }
 
@@ -454,6 +467,7 @@ workflow_job_owner() {
     e2e-cargo) echo cargo ;;
     e2e-composer) echo composer ;;
     e2e-rubygems) echo rubygems ;;
+    e2e-pub) echo pub ;;
     e2e-bastion) echo bastion ;;
     e2e-vuln) echo vuln ;;
     header|image|e2e-scope) echo shared ;;
@@ -488,6 +502,7 @@ pin_owner() {
     E2E_CARGOCLIENTS_*) echo cargo ;;
     E2E_COMPOSERCLIENTS_*) echo composer ;;
     E2E_RUBYGEMSCLIENTS_*) echo rubygems ;;
+    E2E_PUBCLIENTS_*) echo pub ;;
     *) echo shared ;;
   esac
 }
@@ -511,6 +526,7 @@ format_paths conda; L_conda=$LIST
 format_paths cargo; L_cargo=$LIST
 format_paths composer; L_composer=$LIST
 format_paths rubygems; L_rubygems=$LIST
+format_paths pub; L_pub=$LIST
 shared_inside_format; L_shared_inside=$LIST
 no_format_leg; L_none=$LIST
 no_format_leg_except; L_none_except=$LIST
@@ -548,6 +564,7 @@ format_list() {
     cargo) LIST=$L_cargo ;;
     composer) LIST=$L_composer ;;
     rubygems) LIST=$L_rubygems ;;
+    pub) LIST=$L_pub ;;
   esac
 }
 
@@ -656,8 +673,6 @@ screen_format_paths() {
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
-^internal/formats/pub/
-^internal/formatdata/pub/
 ^internal/formats/conan/
 ^internal/formatdata/conan/
 EOF
@@ -683,7 +698,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav pub conan; do
+    for f in generic clamav conan; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0

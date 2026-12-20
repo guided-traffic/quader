@@ -106,3 +106,55 @@ func TestTheStubServesListingsAndTheArchivesTheyName(t *testing.T) {
 		t.Errorf("the counts %+v", c.Entries)
 	}
 }
+
+// TestTheE2EStubServesItsPackageOnOneHost: the stub of the e2e set, behind a Service on 443 and with one host for its listings and archives
+// as pub.dev has, names its package's archive on that host without a port and with its SHA-256, and serves the archive there. Milliseconds;
+// an archive under a kilobyte.
+func TestTheE2EStubServesItsPackageOnOneHost(t *testing.T) {
+	const host = "pubstub.ns.svc"
+	ss, err := stubkit.NewSelfSigned("pubstub", host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := NewE2E(Config{RepoHost: host, ArchiveHost: host, Port: "443"}).Start("127.0.0.1:0", ss.ServerConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = run.Close() })
+	tr := &http.Transport{TLSClientConfig: ss.ClientConfig(), DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, run.Addr)
+	}}
+	t.Cleanup(tr.CloseIdleConnections)
+	get := func(url string) []byte {
+		t.Helper()
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+		resp, err := (&http.Client{Transport: tr}).Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s: %v, %d %s", url, err, resp.StatusCode, b)
+		}
+		return b
+	}
+	var doc struct {
+		Versions []struct {
+			Version       string `json:"version"`
+			ArchiveURL    string `json:"archive_url"`
+			ArchiveSHA256 string `json:"archive_sha256"`
+		} `json:"versions"`
+	}
+	if b := get("https://" + host + "/" + E2ERegistry + "/api/packages/" + E2EPackage); json.Unmarshal(b, &doc) != nil || len(doc.Versions) != 1 {
+		t.Fatalf("the listing reads %s", b)
+	}
+	sum := sha256.Sum256(E2EBody())
+	v := doc.Versions[0]
+	if v.Version != E2EVersion || v.ArchiveSHA256 != hex.EncodeToString(sum[:]) || v.ArchiveURL != "https://"+host+ArchivePath(E2ERegistry, E2EPackage, E2EVersion) {
+		t.Errorf("the listing names %+v, want %s on %s without a port with the archive's SHA-256", v, E2EVersion, host)
+	}
+	if !bytes.Equal(get(v.ArchiveURL), E2EBody()) {
+		t.Errorf("the archive on %s is not E2EBody", host)
+	}
+}

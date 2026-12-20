@@ -13,7 +13,7 @@
 // the egress rules admit the loopback address the stub listens on, as an operator would. Archives of about a kilobyte built in the
 // test, listings below two kilobytes.
 //
-// What these tests do not prove, and who does: that dart pub get resolves through a remote, which is package PUB-11's e2e set.
+// What these tests do not prove, and who does: that dart pub get resolves through a remote, which is the e2e set pub (test/e2e/pub_test.go).
 package pubremote
 
 import (

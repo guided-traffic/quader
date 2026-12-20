@@ -3,7 +3,8 @@
 // to a conditional request, and the first page of pub.dev's search, and a second host that serves the archives the listings name, as a
 // pub server that keeps its archives in object storage does. Every request is counted by host, path and authorization scheme
 // (test/stubkit), and the Accept of every listing's request is kept, so a test asserts what the remote asked. It runs on TLS in the
-// test process of the integration areas pubremote and pubvirtual, where a client reaches its hosts through DialOverride.
+// test process of the integration areas pubremote and pubvirtual, where a client reaches its hosts through DialOverride, and as the program
+// cmd/pubstub behind one Service in the e2e set pub (NewE2E, deploy/dev/pubstub.yaml).
 //
 //	GET https://repo.pub.localhost/<reg>/api/packages/<name>          ─▶ the listing, an ETag, max-age=120, 304 on If-None-Match;
 //	                                                                     404 application/xml for an unknown package, as pub.dev's store
@@ -12,7 +13,7 @@
 //	GET https://archives.pub.localhost/<reg>/archives/<name>-<v>.tar.gz ─▶ the archive; Tampered: its last byte flipped
 //
 // A version's archive_sha256 is the SHA-256 of its archive, unless NoSHA leaves it out (the member is optional in the specification).
-// ForeignHost is a host a remote names in no extraHosts.
+// The repository's and the archives' host are the defaults of [Config]; ForeignHost is a host a remote names in no extraHosts.
 package pubstub
 
 import (
@@ -69,7 +70,7 @@ type Version struct {
 	// Retracted marks the version retracted; NoSHA leaves archive_sha256 out; Tampered serves bytes that differ from Body in their last
 	// byte.
 	Retracted, NoSHA, Tampered bool
-	// Host, when set, is the host of the version's archive_url in place of ArchiveHost.
+	// Host, when set, is the host of the version's archive_url in place of the archives' host.
 	Host string
 }
 
@@ -81,17 +82,54 @@ type Package struct {
 	ReplacedBy   string
 }
 
-// Server is the stub. Its zero value is not usable; call [New].
-type Server struct {
-	mu      sync.Mutex
-	regs    map[string]map[string]Package
-	port    string
-	counts  stubkit.Counter
-	accepts []string
+// Config names the stub's hosts and the port its listings name them with.
+type Config struct {
+	// RepoHost and ArchiveHost are the host names of the repository and of its archives, the same one for a repository that keeps its
+	// archives on its own origin as pub.dev does; empty is RepoHost and ArchiveHost.
+	RepoHost, ArchiveHost string
+	// Port is the port the listings name the archives' host with: empty is the listener's, "443" names none (a Service on 443 in front of
+	// the pod's listener).
+	Port string
 }
 
-// New creates a stub without registries.
-func New() *Server { return &Server{regs: map[string]map[string]Package{}} }
+// Server is the stub. Its zero value is not usable; call [New] or [NewWith].
+type Server struct {
+	mu        sync.Mutex
+	regs      map[string]map[string]Package
+	port      string
+	advertise string
+	repo      string
+	archives  string
+	counts    stubkit.Counter
+	accepts   []string
+}
+
+// New creates a stub of the default hosts without registries.
+func New() *Server { return NewWith(Config{}) }
+
+// NewWith creates a stub of the configuration without registries.
+func NewWith(cfg Config) *Server {
+	s := &Server{regs: map[string]map[string]Package{}, advertise: cfg.Port, repo: RepoHost, archives: ArchiveHost}
+	if cfg.RepoHost != "" {
+		s.repo = strings.ToLower(cfg.RepoHost)
+	}
+	if cfg.ArchiveHost != "" {
+		s.archives = strings.ToLower(cfg.ArchiveHost)
+	}
+	return s
+}
+
+// origin is "https://<host>[:<port>]" of a host as the listings name it: without a port when the configuration says 443.
+func (s *Server) origin(host string) string {
+	port := s.port
+	if s.advertise != "" {
+		port = s.advertise
+	}
+	if port == "443" {
+		return "https://" + host
+	}
+	return "https://" + net.JoinHostPort(host, port)
+}
 
 // SetPackage sets a package of a registry; DropPackage removes it, whose listing then answers 404.
 func (s *Server) SetPackage(reg string, p Package) {
@@ -183,11 +221,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reg, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 	kind := "other"
 	switch {
-	case strings.HasPrefix(rest, "api/packages/") && host == RepoHost:
+	case strings.HasPrefix(rest, "api/packages/") && host == s.repo:
 		kind = KindListing
 	case strings.HasPrefix(rest, "archives/") && strings.HasSuffix(rest, ".tar.gz"):
 		kind = KindArchive
-	case rest == "api/search" && host == RepoHost:
+	case rest == "api/search" && host == s.repo:
 		kind = KindSearch
 	}
 	w, done := s.counts.Record(w, r, kind)
@@ -274,7 +312,7 @@ func search(w http.ResponseWriter, r *http.Request, reg string, pkgs map[string]
 
 // entry is a version's object of a listing.
 func (s *Server) entry(reg, name string, v Version) map[string]any {
-	host := ArchiveHost
+	host := s.archives
 	if v.Host != "" {
 		host = v.Host
 	}
@@ -284,7 +322,7 @@ func (s *Server) entry(reg, name string, v Version) map[string]any {
 	}
 	e := map[string]any{
 		"version":     v.Version,
-		"archive_url": "https://" + net.JoinHostPort(host, s.port) + ArchivePath(reg, name, v.Version),
+		"archive_url": s.origin(host) + ArchivePath(reg, name, v.Version),
 		"pubspec":     pubspec,
 		"published":   "2026-12-01T10:00:00.000Z",
 	}

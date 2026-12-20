@@ -2,11 +2,11 @@
 
 Status: the Bastion's error shape `pub` (package PUB-1 of [pub-plan.md](../projektplan/plans/pub-plan.md)), the leaves (PUB-2, PUB-3),
 the format with its class `local` (PUB-4), the class `remote` (PUB-6, PUB-7), the writes beside the publish (PUB-5), the advisories,
-view data, dependencies, cleanup lines and exposure (PUB-8), the class `virtual` (PUB-9) and the client setup with the screens (PUB-10) are built: the listing, the archives, the errors, the credentials and the
+view data, dependencies, cleanup lines and exposure (PUB-8), the class `virtual` (PUB-9), the client setup with the screens (PUB-10) and the e2e set `pub` (PUB-11) are built: the listing, the archives, the errors, the credentials and the
 three requests of `dart pub publish`; the deploy by path, retraction, discontinuation, delete, restore, copy, move and the receipt
 attestation; a remote's listings and archives, the probe, the preset, the connection test, the catalogue's lookup and search, and the
 mirror; a virtual's merge by version and its deploy target; the advisories from Quader's data on every class; the snippets, the guide and
-the package's pages. The e2e set comes with PUB-11. The requirements are in [spec/formats/pub.md](../spec/formats/pub.md).
+the package's pages. The requirements are in [spec/formats/pub.md](../spec/formats/pub.md).
 
 ## The local class
 
@@ -207,11 +207,13 @@ flowchart LR
 | Unit, the setup | every class's snippets for both clients, private, public and with the token pasted; what the guide says ([setup_test.go](../../internal/formats/pub/setup_test.go)); the texts the lookup reads ([catalogue_read_test.go](../../internal/formats/pub/catalogue_read_test.go)) | under 0.1 | strings |
 | Web unit | [pub-api.spec.ts](../../web/src/app/api/pub-api.spec.ts), [pub-upload-dialog.spec.ts](../../web/src/app/features/repositories/content/pub-upload-dialog.spec.ts), [pub-facts.spec.ts](../../web/src/app/views/packages/pub-facts.spec.ts), the pub cases of [package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts), the dialogs' and the mark's specs | under 2 | an archive of a few hundred bytes |
 | Integration | [test/integration/publocal](../../test/integration/publocal): the routes and the paths that are none, `dart pub publish`'s three requests, the listing byte for byte with a retraction and a discontinuation and `304`, a version's document, the archive with a range, its digest and a signed link, the errors with the challenge and the `406`, a personal, a service-account and a CI token, an anonymous read of a public repository ([local_test.go](../../test/integration/publocal/local_test.go)); the publish's refusals as the client prints them, the deploy by path, the retraction and the discontinuation through the management API ([publish_test.go](../../test/integration/publocal/publish_test.go)); the delete with the restore and the tombstone, the copy (found in the target by its description and by what it depends on) and the move ([delete_test.go](../../test/integration/publocal/delete_test.go)); the advisories of two records of the scanning's test source, a claimed name and the data off, a version's page, the search and a dependent, and an endpoint's range ([advisories_test.go](../../test/integration/publocal/advisories_test.go), about 3.5 of its own) | 9.4 and 12.2 for the area on a loaded machine, of which 8.3 and 10.9 the cases | archives of about a kilobyte; the oversized upload declares 103 MiB and sends none of it |
+| Unit, the test upstream | [stub_test.go](../../test/pubstub/stub_test.go): the e2e stub's one package on one host, its archive's address without a port and its SHA-256 | under 0.1 | one archive below a kilobyte |
+| e2e | [pub_test.go](../../test/e2e/pub_test.go), the set `pub` ([e2e.md](e2e.md#the-pub-tests)): `dart pub` 3.14.4 runs the setup snippets as the setup API answers them against a local, a remote of the stub and a virtual, and refuses an altered archive behind a signed link | 6.3 for the set, 40 for the step with the client image in the cluster | archives below a kilobyte |
 
 Run the integration areas with `make integration-run ARGS="./test/integration/publocal/ ./test/integration/pubremote/
-./test/integration/pubvirtual/"`. The format has no e2e leg yet (R-PUB-027,
-PUB-11): a change of its files runs npm's reference leg as shared code and renders all its screens, any other change of the
+./test/integration/pubvirtual/"`, the e2e set with `make image-e2e && make dev-up && make e2e SET=pub`. A change of the format's files runs
+its own leg `e2e (pub)` and renders all its screens, any other change of the
 screens the list of pub in `BUDGET` of [selection.ts](../../web/e2e/renders/selection.ts): the forms, the repositories (`repository-pub-*`), the package's pages (`package-version-pub*`,
-`package-pub-versions`), the setup (`setup-pub-*`) and the guide, `cleanup-editor-pub` and `repository-pub-upstream-guide` (the tab Upstream while the search is off, with the name guide and a package looked up); the
+`package-pub-versions`), the setup (`setup-pub-*`) and the guide, `cleanup-editor-pub` and `repository-pub-upstream` (the tab Upstream: a search, a version's lookup and a name the upstream does not hold); the
 repositories they show are seeded by [web/e2e/renders/pub.ts](../../web/e2e/renders/pub.ts), the upstream's answers come from the
-browser ([upstream.ts](../../web/e2e/renders/upstream.ts) `upstreamPubGuideWalk`).
+browser ([upstream.ts](../../web/e2e/renders/upstream.ts) `upstreamPubWalk`).

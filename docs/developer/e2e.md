@@ -5739,13 +5739,70 @@ make e2e SET=rubygems                # the stub, the pod and every TestR_GEMS_02
 CI runs `rubygems` as the job `e2e (rubygems)` of Test and Release on every change of RubyGems' own files, and as `format-rubygems` in
 lane 2 of the nightly; it does not hold Semantic Release back.
 
+## The pub tests
+
+The pub format ([R-PUB-024](../spec/formats/pub.md#r-pub-024--dart-pub-and-flutter-pub),
+[R-PUB-027](../spec/formats/pub.md#r-pub-027--test-suites-and-their-cost)) has a set of its own, `pub`, with one client pod of the official
+Dart image: `dart pub` of the pin's release. One installation holds `pub-local`, `pub-remote` (a remote of the counting pub test upstream
+[test/pubstub](../../test/pubstub), its listings and archives on one host), `pub-all`, a virtual one over both whose deploy target is the
+local one, and `pub-no-target`, a virtual one without a target; a service account reads and deploys on `pub-*`. Each case has a `HOME` and a
+`PUB_CACHE` below `/tmp/quader-pub/` in the pod and runs the snippets `client-setup` renders, the token in `QUADER_TOKEN` from standard input
+and `<token>` in every output the test keeps. `PUB_MAX_HTTP_RETRIES=1` ends a refusal at once, where the client asks seven times by default.
+
+```mermaid
+flowchart LR
+  C["dart pub 3.14.4<br/>HOME, PUB_CACHE per case"] -- "https://localhost:&lt;edge port&gt;<br/>forwarder" --> E["edge"]
+  E --> V["pub-all (virtual)"]
+  V -- "member, deploy target" --> L["pub-local<br/>acme_e2e_core 1.0.0, 1.1.0"]
+  V -- "member" --> R["pub-remote"]
+  R -- "listing, archive" --> S["pubstub<br/>e2e_hello 1.0.0"]
+  E -- "307 to a signed link" --> O["the store<br/>pub-links' archive"]
+```
+
+| Part | What it is |
+|---|---|
+| pin | `E2E_PUBCLIENTS_IMAGE`, `dart:<release>` by digest. Renovate moves tag and digest with Dart's releases; the smoke test compares `dart --version` with the tag |
+| image | `make pub-clients-image` runs [build.sh](../../test/e2e/pubclients/build.sh): the forwarder of the npm clients for `linux/<arch>` and the [entrypoint](../../test/e2e/pubclients/entrypoint.sh) on the base, nothing installed. `quader-e2e-pubclients-dart:<tag>`, 980 MB on `linux/arm64`, a test image, never pushed |
+| reach and trust | `dart` reads neither `SSL_CERT_FILE` nor `SSL_CERT_DIR`, only the system's certificate store. The pod mounts the dev CA of the ConfigMap `quader-e2e-pub-ca` over the store's bundle `/etc/ssl/certs/ca-certificates.crt`; the entrypoint refuses to start without it and starts the forwarder on `127.0.0.1:<edge port>` |
+| pod | [deploy/dev/pub-clients.yaml](../../deploy/dev/pub-clients.yaml), rendered by `e2e.sh` (`named_clients_up pub`): `quader-e2e-pub-dart` in the namespace `quader-e2e-pub` under Pod Security `restricted`, user 1000, no capability, `HOME=/tmp` |
+| stub | [deploy/dev/pubstub.yaml](../../deploy/dev/pubstub.yaml), marker `PUB-11 pub` of `e2e.sh`, switch `QUADER_E2E_PUBSTUB=1`: one pod behind the Service `pubstub` on 443; `NewE2E` of [e2e.go](../../test/pubstub/e2e.go) serves `e2e_hello` 1.0.0, a library of one line. No control API |
+| tests | [pub_test.go](../../test/e2e/pub_test.go): `pubTry` and `pubMust` (a script through `kubectl exec`), `pubCase` (a case's empty `HOME` and `PUB_CACHE`), `newPubEnv` (the account, the four repositories), `pubSnippets` (the setup's snippets by ID), `pubEverywhere` (a grant, a revocation or a retraction seen by every `packages` replica), `pubLock` (the hosted packages of `pubspec.lock`) |
+
+| Test | What it proves |
+|---|---|
+| `TestR_PUB_024_PubClients` | Dart is the release the pin names; `dart pub get` reaches the edge with the certificate verified and stops on Quader's `401` |
+| `TestR_PUB_024_PubCases`, case 1 | the snippets of the token and of `publish_to`, then `dart pub publish --force` of two versions to `pub-all` ("Message from server: … is published in …/pub-all."); the same publish to `pub-no-target` prints the sentence of its `405` ("… has no deploy target; publish to a local repository.") and fails; `PUB_HOSTED_URL` at the virtual and `dart pub add` resolve both packages; `pubspec.lock` holds the virtual's address, the SHA-256 the listing names and no token, and neither does `pub-tokens.json`; after the retraction through the API `dart pub get --enforce-lockfile` with an empty cache installs the locked version, and a new project resolves the older one |
+| case 2 | a revoked token, the dependency named with `hosted:`: `dart pub get` prints "Invalid token for …/pub-all/ deleted." and Quader's "The token is not valid.", exits 69 and has no token left |
+| `TestR_PUB_024_R_STOR_071_PubChecksALink` | case 3, [the signed links' cases](#the-signed-links-cases): `dart pub` fetches an archive of a local repository through a link and refuses altered bytes ("had wrong content-hash"), exit 75 |
+
+Measured locally on `linux/arm64` on 2026-12-20 (`make e2e SET=pub` on the worktree's own cluster, beside other sessions' runs at a load
+average of about 16) [V]: the go test of the set 6.3 s: `TestR_PUB_024_PubClients` 0.2 s, `TestR_PUB_024_PubCases` 3.9 s (case 1 1.7 s,
+case 2 1.0 s, the rest the installation and the grant on every replica), the signed link's case 1.6 s. The whole step 40 s with the client
+image already in the cluster, 95 s the first time, which loads its 980 MB. Data: archives below 1 KB, three packed by `dart pub`, one by the test and the stub's one.
+
+`flutter pub` is not run: it calls the same `dart pub` of Flutter's SDK (R-PUB-024, Q-PUB-32). What the classes, the merge, the names, the
+bounds and every refusal do is tested once, in process, at the integration tier ([test/integration/publocal](../../test/integration/publocal),
+[pubremote](../../test/integration/pubremote), [pubvirtual](../../test/integration/pubvirtual)); the set shows only what `dart pub` does with
+Quader's answers.
+
+```shell
+make image-e2e && make dev-up
+make e2e SET=pub-clients        # build the client image, start the pod, run TestR_PUB_024_PubClients (the pod stays up)
+make e2e SET=pub-clients-down   # remove the pod and its namespace
+make e2e SET=pub                # the stub, the pod and every TestR_PUB_024_...
+```
+
+CI runs `pub` as the job `e2e (pub)` of Test and Release on every change of pub's own files, and as `format-pub` in lane 3 of the nightly; it
+does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,
 R-STOR-074; [download-links.md](download-links.md)): `TestOCI_R_STOR_071_ClientsCheckALink` in `oci` (Docker and Podman),
 `TestAnsible_R_STOR_071_ClientsCheckALink` in `ansible` (both ansible-core images), `TestTerraform_R_STOR_071_ClientsCheckALink` in
-`terraform` (its three clients, a provider zip), `TestR_CARGO_021_R_STOR_071_CargoChecksALink` in `cargo` (a `.crate`) and
-`TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` in `composer` (a local's archive). npm has none: its case showed Yarn 4 installing an
+`terraform` (its three clients, a provider zip), `TestR_CARGO_021_R_STOR_071_CargoChecksALink` in `cargo` (a `.crate`),
+`TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` in `composer` (a local's archive) and `TestR_PUB_024_R_STOR_071_PubChecksALink` in
+`pub` (a local's archive). npm has none: its case showed Yarn 4 installing an
 altered tarball, and npm's tarball route declares nothing since
 ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)). Each publishes a fresh one-file artifact of kilobytes, marks its blob `clean` with a statement (the
 case is about the clients' check, not the scanner), switches the delivery on with `driver links on` (off again when the test ends), waits

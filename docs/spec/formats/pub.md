@@ -4,7 +4,9 @@ Status: specified on 2026-12-19, the owner's order of the same day (after every 
 formats); of it, the Bastion's error shape (R-PUB-023, PUB-1), the leaves of names and versions (R-PUB-003, PUB-2), the readers of
 an archive (R-PUB-004, PUB-3), the class `local` with its listing, archives, errors and credentials and the three requests of a publish
 (PUB-4), its deploy, retraction, discontinuation and deletion (PUB-5), the class `remote` with its preset, connection test, catalogue
-and mirror (PUB-6, PUB-7), the advisories, the view data and the exposure (PUB-8) and the class `virtual` (PUB-9) are built. Every requirement names the package of [pub-plan.md](../../projektplan/plans/pub-plan.md) that
+and mirror (PUB-6, PUB-7), the advisories, the view data and the exposure (PUB-8), the class `virtual` (PUB-9), the setup and the screens
+(PUB-10) and the e2e set `pub` with the real client (PUB-11) are built. Every requirement names the package of
+[pub-plan.md](../../projektplan/plans/pub-plan.md) that
 builds it (`PUB-<n>`); one package changes the platform (PUB-1, a sixth error shape of the Bastion's own answers), and the plan's table
 says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
@@ -61,7 +63,9 @@ request and answered as this page specifies; [I] inferred, proven by the test th
 | `5xx`, `408`, `429`, an I/O error and a failed integrity check are retried, at most 7 attempts in all (`PUB_MAX_HTTP_RETRIES`), 16 requests at once | [V-doc] `http.dart` `retryForHttp`; [V-run] an archive of wrong bytes asked 7 times in 29 s | R-PUB-005, R-PUB-027 |
 | A token is stored per hosted URL by `dart pub token add <url>` (read from standard input, not echoed) or as the name of an environment variable (`--env-var`), in `pub-tokens.json` of Dart's configuration directory; it matches `^[a-zA-Z0-9._~+/=-]+$`; `https` is required except for `localhost`, `127.0.0.1` and `::1` | [V-doc] `token_add.dart`, `token_store.dart`, `credential.dart`; [V-run] | R-PUB-006, R-PUB-025, H-4322 |
 | The token is sent as `Authorization: Bearer <token>` to every URL whose lower case starts with the hosted URL's (both with a last slash); a redirect to another origin is followed without it | [V-doc] `credential.dart` `canAuthenticate`; [V-run] a `302` from the archive's address to another origin: the second request carried no `Authorization` | R-PUB-006, R-PUB-008 |
-| A `401` deletes the stored token ("Invalid token for <url> deleted."), a `403` keeps it; for either the client prints its own lines ("… package repository requested authentication!" or "Insufficient permissions to the resource at the … package repository", each with `dart pub token add <url>`) and then the `message` of a `WWW-Authenticate: Bearer realm="pub", message="…"`, nothing of the body; exit 69 | [V-doc] `authentication/client.dart`; [V-run] | R-PUB-005, R-PUB-006 |
+| The client trusts the certificate authorities of the machine's certificate store alone: `SSL_CERT_FILE`, `SSL_CERT_DIR` and the VM's `--root-certs-file` change nothing; an unknown authority ends in "Got TLS error trying to find package …", exit 69 | [V-run 3.14.4 on Debian, 2026-12-20] | R-PUB-025, R-PUB-027 |
+| Without `--force` a publish asks "Do you want to publish …"; with no one to answer it ends with "Package upload canceled.", exit 65 | [V-run, 2026-12-20] | R-PUB-025 |
+| A `401` deletes the stored token ("Invalid token for <url> deleted."), a `403` keeps it; for either the client prints its own lines ("… package repository requested authentication!" or "Insufficient permissions to the resource at the … package repository", each with `dart pub token add <url>`) and then the `message` of a `WWW-Authenticate: Bearer realm="pub", message="…"`, nothing of the body; exit 69 | [V-doc] `authentication/client.dart`; [V-run] against Quader on 2026-12-20: `401` of a revoked token, `403` of a reader's publish | R-PUB-005, R-PUB-006 |
 | The listing `GET <hosted>api/packages/<name>`: `name`, `isDiscontinued`, `replacedBy`, `advisoriesUpdated`, `latest`, `versions[]` with `version`, `retracted`, `archive_url`, `archive_sha256`, `pubspec`; wrong types end the run; `archive_url` is used as given and must be absolute; a cached listing's `ETag` is sent as `If-None-Match` and a `304` keeps it; a `404` is "could not find package"; any other status prints the status line, not the body | [V-doc] `hosted.dart`; [V-run] `If-None-Match: "v1"`, the `304` taken | R-PUB-007, R-PUB-015 |
 | The archive is a gzipped tar; the client compares its SHA-256 with `archive_sha256` and an `x-goog-hash: crc32c=` where the answer has one; a mismatch is "Downloaded archive for <name>-<version> had wrong content-hash." and is retried; `pubspec.lock` records the hosted URL and the `sha256` of each hosted package, and `--enforce-lockfile` refuses a mismatch | [V-doc] `hosted.dart`; [V-run] exit 75 after 7 attempts | R-PUB-008, R-PUB-016, R-PUB-027 |
 | The client's extraction refuses a duplicate path and a path outside the package, and skips a link whose target leaves it | [V-doc] `io.dart` `extractTarGz` | R-PUB-004 |
@@ -69,7 +73,7 @@ request and answered as this page specifies; [I] inferred, proven by the test th
 | An error of the upload's `POST` prints only the `<Code>`, `<Message>` and `<Details>` of a body that contains `<?xml`, then "Failed to upload the package."; an error of `versions/new` or of the finalize, the hosted URL's origin, prints `{"error": {"message"}}` as "Message from server: …" | [V-doc] `http.dart` `handleGCSError`, `handleJsonError`; [V-run] a JSON error at the upload printed nothing but "Failed to upload the package." | R-PUB-005, R-PUB-009 |
 | Before a publish the client asks the publish host for the package's listing (`404` is fine); its validators hint at an archive above 100 MiB and refuse a name outside `^[a-zA-Z_][a-zA-Z0-9_]*$` or a Dart reserved word (in lower case; `async`, `base`, `dynamic`, `extension`, `factory`, `get` allowed), and warn on upper case | [V-doc] `lish.dart`, `validator/{name,size}.dart`, `utils.dart` `reservedWords`; [V-run] | R-PUB-003, R-PUB-009 |
 | Advisories are asked (`GET <hosted>api/packages/<name>/advisories`) only when the listing carries `advisoriesUpdated`; the answer needs `advisories` and `advisoriesUpdated`, each advisory `id`, `summary`, `aliases` and `affected[]` with `package.name`, `package.ecosystem` (`pub`, any case) and `versions`; `database_specific.pub_display_url` is the link printed. A cached answer is used until the listing's `advisoriesUpdated` is later than the cached one's. The advisories are reported by `get`, `upgrade` and `outdated` and block nothing; a failed request on a host other than pub.dev is a warning | [V-doc] `hosted.dart`; [V-run] "+ foo 1.0.0 (affected by advisory: [^0])" | R-PUB-020 |
-| A version marked `retracted` is not picked by a new resolution; a discontinued package is warned about with its replacement | [V-doc] `hosted.dart` `PackageStatus` | R-PUB-012 |
+| A version marked `retracted` is not picked by a new resolution; a discontinued package is warned about with its replacement | [V-doc] `hosted.dart` `PackageStatus`; [V-run, 2026-12-20] "one_a 1.0.0 (discontinued replaced by one_c)" of `add`, `get` and `upgrade` | R-PUB-012 |
 | `flutter pub <command>` runs the Flutter SDK's `dart pub --suppress-analytics <command>` with `FLUTTER_ROOT`, `PUB_ENVIRONMENT` and `PUB_CACHE` set; pub adds no header for them, so both clients send the same requests | [V-doc] `flutter_tools` 3.50.3 `dart/pub.dart` | R-PUB-024 |
 | pub_semver: `<major>.<minor>.<patch>[-<pre>][+<build>]`; a pre-release sorts below its release, a version with build metadata above the same version without it; `^1.2.3` is `>=1.2.3 <2.0.0`, `^0.2.3` `>=0.2.3 <0.3.0`; an exclusive upper bound that is a release excludes its pre-releases; `Version.primary` is the highest release, else the highest version | [V-doc] pub_semver 2.2.0 | R-PUB-003 |
 | pub.dev: `api/packages/http` answers `200 application/json; charset="utf-8"`, `cache-control: public, max-age=120`, an `ETag`, 75,446 bytes (10,235 gzipped), 131 versions, `advisoriesUpdated`, each version with an absolute `archive_url` on `https://pub.dev/api/archives/` and `archive_sha256`, `published` beside them; `api/packages/meta` `200`, 119 versions, 9,210 bytes gzipped | [V-live] | R-PUB-014, R-PUB-017 |
@@ -81,19 +85,17 @@ request and answered as this page specifies; [I] inferred, proven by the test th
 ### R-PUB-001 · The pub format and its descriptor
 Priority: **P2** · Covers: PKG-PUB-001
 
-Status: **Partly built** (PUB-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
+Status: **Built** (PUB-4: the format registered with the class `local`, `name`, display name, `protocolBasePath`,
 `patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
-facts and the data port, [format.go](../../../internal/formats/pub/format.go), the kit `TestR_PUB_001_Conformance`; the classes `remote`
-and `virtual` with the preset, the probe path, the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified`
-and `Probes` join with the remote's and the virtual's adapters, as `Register` refuses a class whose adapter the format does not return;
-PUB-6: the class `remote` with the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified` and `Probes`
+facts and the data port, [format.go](../../../internal/formats/pub/format.go), the kit `TestR_PUB_001_Conformance`; PUB-6: the class `remote` with the periods, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `ChecksumAlwaysVerified` and `Probes`
 of [remote.go](../../../internal/formats/pub/remote.go), the kit with the class `remote`; PUB-5: `ItemsRestorer`, `RemovalLocker`,
 `Yanker`, `Deprecator`, `DeprecationFinder`, `RawDeployer`, `ScreenPublisher` and `ItemsCopier` (R-PUB-011 to R-PUB-013), `NoCopy`
 gone; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go) and the probe path of
 [probe_hint.go](../../../internal/formats/pub/probe_hint.go); PUB-8: `wiki`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter`
 and `Exposure`, the kit's view, wiki and exposure checks; PUB-9: the class `virtual` with its adapter, `virtualFacts` of
 [virtual.go](../../../internal/formats/pub/virtual.go), `pub` among `VirtualFormatName` of the API, the kit's check 5 over a local and a
-remote member and over two remotes; PUB-10: the clients `dart` and `flutter` with their snippets and the guide, the kit's setup check).
+remote member and over two remotes; PUB-10: the clients `dart` and `flutter` with their snippets and the guide, the kit's
+setup check; PUB-11: the major version 3 of the client `dart`, which the e2e set runs).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -179,13 +181,13 @@ Acceptance criteria:
 ### R-PUB-003 · Names and versions
 Priority: **P2** · Covers: PKG-PUB-015
 
-Status: **Partly built** (PUB-2: the grammar, [names.go](../../../internal/formats/pub/names/names.go),
+Status: **Built** (PUB-2: the grammar, [names.go](../../../internal/formats/pub/names/names.go),
 [version.go](../../../internal/formats/pub/pubver/version.go), [constraint.go](../../../internal/formats/pub/pubver/constraint.go), unit
 `TestR_PUB_003_*`; PUB-4: the `409` of a second spelling and of an equal version, `admissible` of
 [publish.go](../../../internal/formats/pub/publish.go) and the package's row locked by its folded name in
 [hooks.go](../../../internal/formats/pub/hooks.go), `latest` by [listing.go](../../../internal/formats/pub/listing.go), unit
 `TestR_PUB_003_ASecondSpellingOfANameIs409`, `TestR_PUB_010_AVersionIsPublishedOnce`, `TestR_PUB_007_LatestIsThePrimaryVersionNotRetracted`;
-the deploy by path is PUB-5's).
+PUB-5: the same checks at the deploy by path, R-PUB-011).
 
 Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `internal/formats/pub/pubver` (Q-PUB-6). Each refusal is
 `400` with its code: `pub_invalid_name`, `pub_invalid_version`, `pub_invalid_constraint`.
@@ -631,8 +633,8 @@ Status: **Built** (PUB-6: the probe, a `HEAD` of a remote's archive, unit `TestR
 [probe_hint.go](../../../internal/formats/pub/probe_hint.go), the search of [catalogue.go](../../../internal/formats/pub/catalogue.go),
 the mirror of [mirror.go](../../../internal/formats/pub/mirror.go); unit `TestR_PUB_017_*`, the kit's catalogue cases of
 `TestR_PUB_001_Conformance`, integration `pubremote` ([catalogue_test.go](../../../test/integration/pubremote/catalogue_test.go)),
-the render `new-pub-remote`; PUB-FOLD: the render `repository-pub-upstream-guide`, the tab Upstream while the search is off with the
-guide `pub` and a package looked up; PUB-10: a pasted command or page,
+the render `new-pub-remote`; the render `repository-pub-upstream`, the tab Upstream with a search, a version's lookup and a name the
+upstream does not hold; PUB-10: a pasted command or page,
 [catalogue_read.go](../../../internal/formats/pub/catalogue_read.go), unit `TestR_CUR_029_APubLookupReadsACopiedCommandOrPage`).
 
 - **The preset** `pub-dev`: "pub.dev", `https://pub.dev/`, no `extraHosts`, no terms (Q-PUB-21; R-REPO-062's row). The repository
@@ -875,7 +877,9 @@ Acceptance criteria:
 ### R-PUB-024 · `dart pub` and `flutter pub`
 Priority: **P2** · Covers: PKG-PUB-012, PKG-PUB-019
 
-Status: **Not built** (package PUB-11).
+Status: **Built** (PUB-11: the client image [test/e2e/pubclients](../../../test/e2e/pubclients), pinned as `E2E_PUBCLIENTS_IMAGE` in
+[tools/versions.env](../../../tools/versions.env), and the tests of [pub_test.go](../../../test/e2e/pub_test.go); Dart 3.14.4 asserted on
+`linux/arm64` [V-run]). `flutter pub` was not run; what is said of it stands on the source of `flutter_tools` [V-doc].
 
 The client is `dart pub` of the Dart SDK 3.14.4 as the official image `dart:3.14.4` ships it, the pin of the e2e set (R-PUB-027).
 `flutter pub` runs the Flutter SDK's own `dart pub` and sends the same requests [V-doc], so it is not run separately (Q-PUB-32). Token
@@ -892,7 +896,8 @@ Priority: **P2** · Covers: PKG-PUB-011, PKG-PUB-012
 Status: **Built** (PUB-10: the snippets of [setup.go](../../../internal/formats/pub/setup.go), the guide of
 [guide.go](../../../internal/formats/pub/guide.go) and [guide/](../../../internal/formats/pub/guide); unit `TestR_PUB_025_*`, the kit's
 setup and guide checks of `TestR_PUB_001_Conformance`; the words of [clients.ts](../../../web/src/app/features/setup/clients.ts) and
-[guide-titles.ts](../../../web/src/app/features/guides/guide-titles.ts); renders `setup-pub-*`, `guides-class-pub`).
+[guide-titles.ts](../../../web/src/app/features/guides/guide-titles.ts); renders `setup-pub-*`, `guides-class-pub`; PUB-11: the snippets of
+`dart` run by the client as printed, in the e2e set and once by hand, and the guide's line on a private certificate authority).
 
 The setup of a repository (R-API-030, R-UI-049) offers the clients `dart` and `flutter`, the same snippets under each client's command
 (Q-PUB-54):
@@ -917,12 +922,14 @@ The setup of a repository (R-API-030, R-UI-049) offers the clients `dart` and `f
   `deploy` on its target alone for a publisher (R-PUB-019).
 - **The guide** has the CI lines (the token in the CI's secret store, `--env-var`, `--enforce-lockfile`, `publish --force`), what
   `pubspec.lock` records (the hosted URL and each archive's SHA-256 [V-run]), retracting, discontinuing and deleting, and what the
-  client's messages mean.
+  client's messages mean, the one of a certificate authority the machine does not know among them.
 - Flutter's SDK downloads (`FLUTTER_STORAGE_BASE_URL`) are not this format's (H-4325).
 
 Acceptance criteria:
 
 - Unit (`pub`): every snippet for the three classes and a public repository; the host with a port.
+- e2e (`pub`): `TestR_PUB_024_PubCases` and `TestR_PUB_024_R_STOR_071_PubChecksALink` run `configure.env`, `configure.token`,
+  `configure.hosted`, `configure.hosted-local`, `install`, `install.local`, `publish.pubspec` and `publish` as client-setup answers them.
 
 ### R-PUB-026 · The screens of a pub repository
 Priority: **P2** · Covers: PKG-PUB-001, PKG-PUB-014
@@ -962,24 +969,34 @@ Acceptance criteria:
 ### R-PUB-027 · Test suites and their cost
 Priority: **P2** · Covers: PKG-PUB-001
 
-Status: **Not built** (package PUB-11).
+Status: **Built** (PUB-11: the set `pub` of [pub_test.go](../../../test/e2e/pub_test.go), the e2e test upstream
+[test/pubstub/e2e.go](../../../test/pubstub/e2e.go) as its own process ([cmd/pubstub](../../../test/pubstub/cmd/pubstub/main.go),
+[pubstub.yaml](../../../deploy/dev/pubstub.yaml)), the leg `e2e (pub)` and the nightly's `format-pub`; go test 6.3 s, the step 40 s on a
+running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#83-what-the-pub-formats-e2e-leg-adds-pub-11-2026-12-20) has the
+measurements). The leg's minutes in CI come with its first runs.
 
 Each behaviour once, at the cheapest tier (Q-PUB-32): the grammar, the pubspec and the archive reader in unit tests of the leaves; the
 routes, classes, merges, refusals, advisories and bounds in the integration areas `publocal`, `pubremote` and `pubvirtual` with the
 requests as `dart pub` sends them (logged on 2026-12-19 [V-run]); the e2e set `pub` only for what the client itself shows.
 
 - **The set `pub`**, one leg `e2e (pub)`, started by the format's own files alone (`e2e-legs.sh`'s word rule with `/` or `_` before the
-  word, since `.pub` ends key files of apk and OpenPGP test data; the rule matches no tracked file today [V], Q-PUB-1); the client image
-  `dart:3.14.4` by digest `sha256:d8305614715c7638d847ad57904cd96e4f407363b5cd11984010ec66ab8e0f47`, 345,954,416 bytes compressed for
-  amd64 [V-live] and 974,896,649 unpacked on arm64 [V-run], nothing installed; the stub `test/pubstub` with one package of one version.
-- **Case one**: a package of one line published to the virtual's deploy target by `dart pub publish --force` with the token from
-  `--env-var` ("Message from server: …"); a consumer with `PUB_HOSTED_URL` at the virtual over the local and the remote of the stub
-  resolves both with `dart pub get`; `pubspec.lock` holds no token and its `sha256` values equal Quader's; the version is retracted
-  through the API; `dart pub get --enforce-lockfile` still resolves it and a new project's `dart pub get` picks the older version.
-- **Case two**: a revoked token: `dart pub get` prints "Invalid token for <repo> deleted." and Quader's sentence, exit 69.
-- **Case three** (R-STOR-071): the archive through a signed link, then its object altered: `dart pub get` with `PUB_MAX_HTTP_RETRIES=1`
-  fails with "had wrong content-hash", exit 75 [V-run: the message and the exit; seven attempts without the variable].
-- **No size**: archives of one line under 2 KB; the bounds are unit cases of declared sizes.
+  word, since `.pub` ends key files of apk and OpenPGP test data; it names only the format's own files below `internal/`, `cmd/`, `test/`
+  and `deploy/` [V], Q-PUB-1); the client image `dart:3.14.4` by digest
+  `sha256:d8305614715c7638d847ad57904cd96e4f407363b5cd11984010ec66ab8e0f47`, 345,954,416 bytes compressed for amd64 [V-live] and
+  974,896,649 unpacked on arm64 [V-run], nothing installed, the dev CA mounted over the system's certificate bundle; the stub
+  `test/pubstub` with one package of one version.
+- **Case one**: every step runs a snippet of client-setup of the virtual, so the set fails when a snippet does. Two versions of a package
+  of one line that depends on the stub's, published to the virtual and so to its deploy target by `dart pub publish --force` with the token
+  from `--env-var` ("Message from server: … is published in …"); the same publish to a virtual without a deploy target prints the sentence of
+  its `405` and fails. A consumer with `PUB_HOSTED_URL` at the virtual over the local and the remote of the stub resolves both packages with
+  `dart pub add`; `pubspec.lock` holds no token and its `sha256` values equal Quader's. The newer version is retracted through the API;
+  `dart pub get --enforce-lockfile` with an empty cache still installs it and a new project's `dart pub get` picks the older version.
+- **Case two**: a revoked token, the dependency named with `hosted:`: `dart pub get` prints "Invalid token for <repo> deleted." and Quader's
+  sentence, exit 69.
+- **Case three** (R-STOR-071): the archive of a local repository through a signed link, then its object altered: `dart pub get` with
+  `PUB_MAX_HTTP_RETRIES=1` fails with "had wrong content-hash", exit 75 [V-run: the message and the exit; seven attempts without the
+  variable].
+- **No size**: archives of one line under 1 KB; the bounds are unit cases of declared sizes.
 
 Acceptance criteria:
 

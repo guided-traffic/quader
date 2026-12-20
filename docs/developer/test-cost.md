@@ -3250,3 +3250,27 @@ unless marked [I].
 
 No integration case and no e2e leg is added (PUB-11 is the format's): the screens' upload is the deploy by path, which `publocal` covers.
 With 25 formats the cost stays the same: every case is pub's own and runs with pub's screens only.
+
+## 83. What the pub format's e2e leg adds (PUB-11, 2026-12-20)
+
+The format's leg with one client image (`dart pub` of the official Dart image), the pub test upstream in the cluster, the nightly's
+`format-pub`, the walk of a pub remote's tab Upstream and one sentence of that tab (formats/pub.md R-PUB-017, R-PUB-024, R-PUB-027;
+Q-UI-2429). Measured on the development machine (the cluster `linux/arm64` in kind, the unit and integration tests `darwin/arm64`, beside
+other sessions' runs at a load average of 16 to 27) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/pubstub` | `TestTheE2EStubServesItsPackageOnOneHost`: the listing names the archive on the one host without a port and with its SHA-256, and the archive is served there | the package 0.26 s [V] | one archive below 1 KB | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; push cases (pub's stub, e2e test, client and manifests, its files of the shared packages and its pin start `pub`; a key file `*.pub` of other test data starts npm's leg alone) and one screens case; its job and its minutes in the lanes | the package 22.9 and 39.2 s in two runs [V], the cases under a second of it [I] | none | the job `unit tests`: under a second [I] |
+| Integration, unchanged | the areas `publocal`, `pubremote`, `pubvirtual`, which hold everything the client is not needed for | 12.2, 5.5 and 5.5 s [V] | as sections 79 to 81 | nothing: no case is added |
+| e2e, set `pub` | `TestR_PUB_024_PubClients` (the pin's release, the edge), `TestR_PUB_024_PubCases` (publish through the virtual, the `405`, resolve, lock, retraction; a revoked token), `TestR_PUB_024_R_STOR_071_PubChecksALink` (a link, altered bytes) | go test 6.3 s (0.2, 3.9 and 1.6 s); the step 40 s on a running cluster with the client image in it, 95 s the first time, which loads the image [V] | five archives below 1 KB: three packed by `dart pub`, one by the test, the stub's one | no other leg: `e2e (pub)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | `make dev-up` 2 min 45 s on a new cluster [V]; in CI about 9 runner minutes [I: `e2e (cargo)`'s, a client image of about the same size] | the client image of 980 MB unpacked | a push that changes the format: about 9 runner minutes [I] |
+| Client image | `quader-e2e-pubclients-dart`: the official image by digest with the forwarder and the entrypoint, nothing installed | built and loaded by `make e2e SET=pub` within its step [V]; in CI only when the key of the set `pub` changes [I] | 979,739,886 bytes on `linux/arm64` [V], of which the base 974,896,649; the base 345,954,416 bytes compressed for amd64 [V-live] | the job `clients images`, row `pub`: a lookup of about a minute on a hit [I], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-pubstub`: the stub as its own process | 2 to 4 s to build [V], built by `e2e.sh` in the leg | 9.3 MB | `e2e (pub)` only |
+| Nightly, `format-pub` | the same leg in lane 3 after `format-composer`: lane 3 ended at 206 minutes, lane 2 at 208, lane 1 at 260 (Q-ARCH-545) | 9 min [I] in `nightlyMinutes` | as above | lane 3: 206 to 215 minutes, still below lane 1's 260 |
+| Web unit | `R-CUR-009 a search cut by the window of an upstream that counts no hits says how far it reaches, and a whole one says nothing` | 0.08 s [V] | one hit in memory | the job `web`: nothing measurable [I] |
+| Render | `repository-pub-upstream` in place of `repository-pub-upstream-guide`: the search, its hits, a lookup and a name the upstream does not have, as the server answers today | 24 pictures a language, 18 before (four states, light and dark, at 1440, 1024 and 390 px), no finding [V]; about 2 s more a language at 0.378 s a picture [I] | the upstream's answers from the route | a push that changes pub's own code and the nightly; every other push nothing, as it stays out of pub's budget |
+
+With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
+and one job in the nightly's lane that ended first. Every case runs in a `HOME` and a `PUB_CACHE` of its own, so no case reads another's
+archives. Not measured: the leg on an amd64 runner and its minutes in CI; they come with its first runs.

@@ -3,14 +3,14 @@ package pub
 import "github.com/guided-traffic/quader/internal/formats"
 
 // The clients of the format (R-PUB-024): dart pub, and flutter pub, which runs the Flutter SDK's own dart pub under its own commands and
-// shares its configuration and tokens.
+// shares its configuration and tokens. The versions are what the e2e set ran (R-PUB-027): Dart 3; no Flutter SDK was run.
 const (
 	ClientDart    = "dart"
 	ClientFlutter = "flutter"
 )
 
 func clients() []formats.Client {
-	return []formats.Client{{ID: ClientDart, DisplayName: "Dart (dart pub)"}, {ID: ClientFlutter, DisplayName: "Flutter (flutter pub)"}}
+	return []formats.Client{{ID: ClientDart, DisplayName: "Dart (dart pub)", Versions: []string{"3"}}, {ID: ClientFlutter, DisplayName: "Flutter (flutter pub)"}}
 }
 
 // tokenCommand is the client's command that stores a token or its variable's name: it reads like a credential to kit check 8 and is none.
