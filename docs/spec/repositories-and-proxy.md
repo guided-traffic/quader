@@ -3151,6 +3151,7 @@ Priority: **MVP** · Covers: RMT-004
 | `conan` | `conancenter` | ConanCenter | `https://center2.conan.io/` | none: every recipe and binary file is served by the same host (no terms: ConanCenter publishes none for its remote, [formats/conan.md](formats/conan.md) R-CONAN-020, Q-CONAN-23) | yes |
 | `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | none (the archives its listings name are on its own origin; no terms: pub.dev's policy restricts no mirror and the packages carry their authors' licenses, [formats/pub.md](formats/pub.md) R-PUB-017, Q-PUB-21) | yes |
 | `vsx` | `open-vsx` | Open VSX | `https://open-vsx.org/` | `openvsx.eclipsecontent.org`, no credential (the host open-vsx.org redirects every file to; no terms: Open VSX's terms leave each extension under its publisher's licence and restrict no proxy, [formats/vsx.md](formats/vsx.md) R-VSX-016, Q-VSX-8) | yes |
+| `hex` | `hex-pm` | hex.pm | `https://repo.hex.pm/` | none (its tarballs and key lists are on the same host; carries hex.pm's three root keys as `hex.upstreamRootKeys`, which the remote checks its key lists and every registry file against; no terms: hex.pm's terms allow access through its published interfaces, [formats/hex.md](formats/hex.md) R-HEX-018, Q-HEX-25) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -3174,6 +3175,9 @@ The ConanCenter preset's probe, `v1/ping` at `https://center2.conan.io/`, answer
 capabilities, one request ([formats/conan.md](formats/conan.md) R-CONAN-020).
 The Open VSX preset's probe, `api/version` at `https://open-vsx.org/`, answered 200 on 2026-12-20 with the server version `v1.5.0-ef.1`,
 one request; a file of an extension answered `302` to `openvsx.eclipsecontent.org` ([formats/vsx.md](formats/vsx.md) R-VSX-016, R-VSX-017).
+The hex.pm preset's connection test reads `names`: it answered 200 on 2026-12-20 with 390,492 bytes gzipped, signed by hex.pm's RSA key and
+by a signing key its key lists name, with an `x-hex-freshness` header about 23 hours ahead, one request ([formats/hex.md](formats/hex.md)
+R-HEX-018).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a

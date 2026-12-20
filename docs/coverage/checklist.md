@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,043 specified, 1,165 open. 2,029 spec
-requirements: 1,213 cover catalog features, 816 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,060 specified, 1,148 open. 2,056 spec
+requirements: 1,229 cover catalog features, 827 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -69,7 +69,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [CRAN package format](#cran-package-format-pkg-cran) | `PKG-CRAN` | 16 | – | 0 | 16 |
 | [Debian package format](#debian-package-format-pkg-deb) | `PKG-DEB` | 28 | – | 23 | 5 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | `PKG-JVM` | 24 | – | 3 | 21 |
-| [Hex package format (Elixir and Erlang)](#hex-package-format-elixir-and-erlang-pkg-hex) | `PKG-HEX` | 18 | – | 0 | 18 |
+| [Hex package format (Elixir and Erlang)](#hex-package-format-elixir-and-erlang-pkg-hex) | `PKG-HEX` | 18 | – | 17 | 1 |
 | [Hugging Face models and datasets](#hugging-face-models-and-datasets-pkg-hf) | `PKG-HF` | 18 | – | 15 | 3 |
 | [LuaRocks package format](#luarocks-package-format-pkg-lua) | `PKG-LUA` | 18 | – | 0 | 18 |
 | [Nix package format](#nix-package-format-pkg-nix) | `PKG-NIX` | 20 | – | 0 | 20 |
@@ -2475,31 +2475,31 @@ Catalog page: [formats/jvm-other.md](../features/formats/jvm-other.md) · specif
 
 ## Hex package format (Elixir and Erlang) (PKG-HEX)
 
-Catalog page: [formats/hex.md](../features/formats/hex.md) · specified by priority: P2 0 of 18
+Catalog page: [formats/hex.md](../features/formats/hex.md) · specified by priority: P2 17 of 18
 
 <details>
-<summary>18 features: 0 specified, 18 open</summary>
+<summary>18 features: 17 specified, 1 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-HEX-001 | Hex repositories in all three repository classes | P2 | open | – |
-| PKG-HEX-002 | Repository URL and client-side repository name | P2 | open | – |
-| PKG-HEX-003 | Registry resources | P2 | open | – |
-| PKG-HEX-004 | Package tarballs | P2 | open | – |
-| PKG-HEX-005 | Installs metadata file | P2 | open | – |
+| PKG-HEX-001 | Hex repositories in all three repository classes | P2 | specified | [R-HEX-001](../spec/formats/hex.md) |
+| PKG-HEX-002 | Repository URL and client-side repository name | P2 | specified | [R-HEX-002](../spec/formats/hex.md) |
+| PKG-HEX-003 | Registry resources | P2 | specified | [R-HEX-004](../spec/formats/hex.md) |
+| PKG-HEX-004 | Package tarballs | P2 | specified | [R-HEX-005](../spec/formats/hex.md) |
+| PKG-HEX-005 | Installs metadata file | P2 | specified | [R-HEX-009](../spec/formats/hex.md) |
 | PKG-HEX-006 | Organization (private) packages | P2 | open | – |
-| PKG-HEX-007 | Repository signing key pair | P2 | open | – |
-| PKG-HEX-008 | Upstream public key on remote repositories | P2 | open | – |
-| PKG-HEX-009 | Public key download for clients | P2 | open | – |
-| PKG-HEX-010 | Mix client setup per repository class | P2 | open | – |
-| PKG-HEX-011 | Declaring dependencies | P2 | open | – |
-| PKG-HEX-012 | Supported clients, versions and commands | P2 | open | – |
-| PKG-HEX-013 | OAuth token exchange of newer Hex clients | P2 | open | – |
-| PKG-HEX-014 | Deploy package tarballs | P2 | open | – |
-| PKG-HEX-015 | Local repository layout and metadata generation | P2 | open | – |
-| PKG-HEX-016 | Remote Hex repositories | P2 | open | – |
-| PKG-HEX-017 | Virtual Hex repositories | P2 | open | – |
-| PKG-HEX-018 | Per-package permissions on layout folders | P2 | open | – |
+| PKG-HEX-007 | Repository signing key pair | P2 | specified | [R-HEX-006](../spec/formats/hex.md) |
+| PKG-HEX-008 | Upstream public key on remote repositories | P2 | specified | [R-HEX-016](../spec/formats/hex.md) |
+| PKG-HEX-009 | Public key download for clients | P2 | specified | [R-HEX-006](../spec/formats/hex.md) |
+| PKG-HEX-010 | Mix client setup per repository class | P2 | specified | [R-HEX-022](../spec/formats/hex.md) |
+| PKG-HEX-011 | Declaring dependencies | P2 | specified | [R-HEX-022](../spec/formats/hex.md) |
+| PKG-HEX-012 | Supported clients, versions and commands | P2 | specified | [R-HEX-021](../spec/formats/hex.md) |
+| PKG-HEX-013 | OAuth token exchange of newer Hex clients | P2 | specified | [R-HEX-007](../spec/formats/hex.md), [R-HEX-022](../spec/formats/hex.md) |
+| PKG-HEX-014 | Deploy package tarballs | P2 | specified | [R-HEX-011](../spec/formats/hex.md) |
+| PKG-HEX-015 | Local repository layout and metadata generation | P2 | specified | [R-HEX-012](../spec/formats/hex.md) |
+| PKG-HEX-016 | Remote Hex repositories | P2 | specified | [R-HEX-016](../spec/formats/hex.md), [R-HEX-017](../spec/formats/hex.md), [R-HEX-018](../spec/formats/hex.md) |
+| PKG-HEX-017 | Virtual Hex repositories | P2 | specified | [R-HEX-019](../spec/formats/hex.md) |
+| PKG-HEX-018 | Per-package permissions on layout folders | P2 | specified | [R-HEX-025](../spec/formats/hex.md) |
 
 </details>
 
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>816 requirements</summary>
+<summary>827 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3381,6 +3381,17 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-GO-023 | Test suites and their cost | P1 | [formats/go.md](../spec/formats/go.md) |
 | R-HELM-023 | Provenance, receipt attestations and the Bastion | P1 | [formats/helm.md](../spec/formats/helm.md) |
 | R-HELM-024 | Test suites and their cost | P1 | [formats/helm.md](../spec/formats/helm.md) |
+| R-HEX-003 | Package names, versions and requirements | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-008 | Errors and the API's term format | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-010 | Publishing with `mix hex.publish` | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-013 | Documentation tarballs | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-014 | Revert, retirement, removal and copies | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-015 | The package's information and the caller | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-020 | Virtual: publishes go to the deploy target | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-023 | The screens of a Hex repository | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-024 | Advisories, dependencies, cleanup, quotas, malware; no runtime | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-026 | Signatures and the Bastion | P2 | [formats/hex.md](../spec/formats/hex.md) |
+| R-HEX-027 | Test suites and their cost | P2 | [formats/hex.md](../spec/formats/hex.md) |
 | R-HF-015 | Replicas, backups, audit and metrics | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-016 | Limits for untrusted content | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-017 | Test suites | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |

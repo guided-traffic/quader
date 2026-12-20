@@ -115,10 +115,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// entries of PKG-CONAN-* but PKG-CONAN-004 and PKG-CONAN-009. formats/pub.md (R-PUB-001 to R-PUB-027, Dart and Flutter pub) lists
 	// the 17 P2 entries of PKG-PUB-* but PKG-PUB-007 and the Later entry PKG-PUB-008. formats/vsx.md (R-VSX-001 to R-VSX-026, VS Code
 	// extensions, the owner's order of 2026-12-20) lists the P2 entries PKG-AI-018 and PKG-AI-019 and the Later entry PKG-AI-021.
+	// formats/hex.md (R-HEX-001 to R-HEX-027, the owner's order of 2026-12-20) lists the 17 P2 entries of PKG-HEX-* but PKG-HEX-006.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {853, 221},
+		prioP2:    {853, 238},
 		prioLater: {374, 6},
 		prioOut:   {72, 0},
 	}
@@ -140,11 +141,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2208 {
 			t.Errorf("catalog entries: got %d, want 2208", got)
 		}
-		if got := m.countSpecified(m.Features); got != 1043 {
-			t.Errorf("listed entries: got %d, want 1043", got)
+		if got := m.countSpecified(m.Features); got != 1060 {
+			t.Errorf("listed entries: got %d, want 1060", got)
 		}
-		if got := m.countOpen(m.Features); got != 1165 {
-			t.Errorf("not listed entries: got %d, want 1165", got)
+		if got := m.countOpen(m.Features); got != 1148 {
+			t.Errorf("not listed entries: got %d, want 1148", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -362,9 +363,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// P2, not built): 1932 + 12. 1974 since Conan is specified (R-CONAN-001 to R-CONAN-030, all P2, not built; the owner's order of
 		// 2026-12-19): 1944 + 30. 2001 since Dart and Flutter pub is specified (R-PUB-001 to R-PUB-027, all P2, not built): 1974 + 27.
 		// 2003 since the themes Cold and Warm and the installation's theme (R-UI-293, R-UI-294, two P1 requirements). 2029 since VS Code
-		// extensions are specified (R-VSX-001 to R-VSX-026, all P2, not built; the owner's order of 2026-12-20): 2003 + 26.
-		if len(m.Reqs) != 2029 || count[prioMVP] != 754 || count[prioP1] != 843 || count[prioP2] != 431 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2029 (754, 843, 431)",
+		// extensions are specified (R-VSX-001 to R-VSX-026, all P2, not built; the owner's order of 2026-12-20): 2003 + 26. 2056 since Hex
+		// is specified (R-HEX-001 to R-HEX-027, all P2, not built; the owner's order of 2026-12-20): 2029 + 27.
+		if len(m.Reqs) != 2056 || count[prioMVP] != 754 || count[prioP1] != 843 || count[prioP2] != 458 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2056 (754, 843, 458)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

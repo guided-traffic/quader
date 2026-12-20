@@ -1,0 +1,1334 @@
+# Hex repositories
+
+Status: specified on 2026-12-20, the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"; Hex built after
+Conan, after the open security gaps of the following week, after CRAN and the editor extensions); nothing of it is built. Every
+requirement names the package of [hex-plan.md](../../projektplan/plans/hex-plan.md) that builds it (`HEX-<n>`); one package changes the
+platform (HEX-1: a remote repository of a format that declares it gets a signing key, R-HEX-006), and the plan's table says why. Facts
+marked [V] were read in the code at `d489f5349` (2026-12-20).
+
+This page specifies how Quader serves the packages of the BEAM languages (Elixir, Erlang, Gleam) to Mix and rebar3: the format `hex` with
+the classes `local`, `remote` and `virtual`; the Hex repository of registry v2 (the signed, gzipped Protocol Buffers resources `names`,
+`versions` and `packages/<name>`, the tarballs below `tarballs/`); the signing key each Quader repository signs its registry with and
+that the client is told to trust; the part of the Hex HTTP API that `mix hex.publish`, `mix hex.retire` and `mix hex.info` call; how a
+remote reads and verifies hex.pm; how a virtual repository merges its members per version; the screens, the setup and the tests.
+Mechanisms shared by all formats are owned by other pages and only refined here:
+
+| Topic | Owner |
+|---|---|
+| Repository model, classes, keys, patterns, the virtual resolution, claims and pins, the deploy target | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-003, R-REPO-019 to R-REPO-023) |
+| Remote request path, periods, the negative cache, integrity against announced digests, presets, the upstream test, the shadowing check, mirrors, a version the upstream no longer offers, the signing keys of a repository | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-041, R-REPO-048, R-REPO-051, R-REPO-062, R-REPO-079, R-REPO-080) |
+| Ingestion, raw deploy, copy and move, the trash can, quotas | [storage.md](../storage.md) (R-STOR-003, R-STOR-007, R-STOR-022, R-STOR-071) |
+| Credentials, the 401 challenge, sealed secrets | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002), [architecture.md](../architecture.md) (R-ARCH-021) |
+| Actions, name patterns, the cache fill, virtual repositories, hidden existence, visibility | [authorization.md](../authorization.md) (R-AUTHZ-005, R-AUTHZ-006, R-AUTHZ-008, R-AUTHZ-009, R-AUTHZ-033) |
+| Yanked versions, the dependencies of a version, client setup, guides, the connection test, hashes as details | [api-and-ui.md](../api-and-ui.md) (R-API-085, R-API-086, R-UI-049, R-UI-283, R-UI-288) |
+| Format contract, kit, untrusted input, the route table | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-028) |
+| Endpoint exposure | [endpoints.md](../endpoints.md) (R-EP-012, R-EP-018) |
+| Advisories, internal names, the runtimes' end of life | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-003, R-VULN-009, R-VULN-010, R-VULN-017, R-VULN-056) |
+| The malware gate, signatures, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002, R-SIG-044), [bastion.md](../bastion.md) (R-BAS-019) |
+
+Covers: [features/formats/hex.md](../../features/formats/hex.md) (`PKG-HEX-*`); `PKG-HEX-006` is deferred ([Deferred](#deferred)).
+
+External references, normative wherever this page does not say otherwise: the [Hex specifications](https://github.com/hexpm/specifications)
+(cited below as "the specifications": `registry-v2.md`, `registry-signing-keys.md`, `registry/*.proto`, `package_tarball.md`,
+`package_metadata.md`, `endpoints.md`), read at commit `714275f357d5` (2026-12-16); the Hex client for Mix
+([hexpm/hex](https://github.com/hexpm/hex)) and the library it vendors ([hexpm/hex_core](https://github.com/hexpm/hex_core)).
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<repo>` | The repository URL, `https://quader.example.com/api/hex/<p>/<r>` *(example)*: what the client takes as the repository's URL; every registry resource and tarball is below it |
+| `<api>` | `<repo>/api`: what `HEX_API_URL` names for a publish; every API route is below it |
+| `<p>/<r>` | The project key and the repository key; `hex-local`, `hex-remote`, `hex-all` are example keys of the three classes |
+| `<name>`, `<version>` | A package name and a version as Hex writes them: `jason`, `1.4.4` |
+
+"The client" is Mix with the Hex client 2.8.0 unless rebar3 is named. "hex.pm" is the public repository `https://repo.hex.pm` and its API
+`https://hex.pm/api`.
+
+Tags: [V] read in this repository's code at `d489f5349`; [V-doc] read on 2026-12-20 in the source of the Hex client 2.8.0 (tag `v2.8.0`
+of hexpm/hex, commit `a0e90d9519ae`, 2026-12-07: `lib/hex/{state,repo,auth,update_checker}.ex`, `lib/hex/registry/server.ex`,
+`lib/hex/remote_converger.ex`, `lib/hex/utils.ex`, `lib/mix/tasks/hex.{repo,publish,build,info,search,audit}.ex`), of hex_core 0.22.0
+(the version Hex 2.8.0 vendors, commit `e15d3a2e3ad6`: `src/{hex_core,hex_repo,hex_registry,hex_api,hex_api_release,hex_api_oauth,hex_cli_auth,hex_tarball}.erl`),
+of rebar3 3.28.1 (commit `bb0f19329970`: `apps/rebar/src/{rebar_hex_repos,rebar_pkg_resource,rebar_state}.erl`,
+`apps/rebar/src/vendored/r3_hex_core.erl`) and 3.27.0 (`619df55d9dab`, the diff of its vendored hex_core), of rebar3_hex 7.5.1
+(`src/rebar3_hex_{publish,client}.erl`), of Gleam 1.19.2 (`compiler-core/src/hex.rs`, `hexpm/src/lib.rs`, `compiler-cli/src/hex/auth.rs`),
+of the specifications as above and of hex.pm's server at `288b29d6f772` (`lib/hexpm/repository/{package,release_retirement}.ex`, its
+name rule and its retirement's rule); [V-live] one
+request to hex.pm, builds.hex.pm, OSV or endoflife.date on 2026-12-20; [V-run] Mix 1.20.5 with Hex 2.8.0 on Erlang/OTP 29.2 in
+`elixir:1.20.5-otp-29-slim` and rebar3 3.28.1 (its release escript) in `erlang:29.2-slim`, both `linux/arm64`, run on 2026-12-20 against a
+stand-in repository that signed its registry with an RSA key of its own, served the API routes this page names and logged every request;
+[I] inferred, proven by the test the requirement names.
+
+## Client behaviour this page relies on
+
+| Fact | Tag | Used by |
+|---|---|---|
+| Mix's dependency resolution reads `packages/<name>` of each dependency and `tarballs/<name>-<version>.tar` of each version it fetches; it reads neither `names` nor `versions`; an optional dependency's `packages/<name>` is read too, and its `404` is a warning ("Failed to fetch record for decimal from registry") | [V-run] | R-HEX-004, R-HEX-012 |
+| The client checks a `packages/<name>`: gunzip, decode `Signed`, verify the signature with the repository's configured public key (RSA, SHA-512, PKCS#1 v1.5, the field `signature`) or, for a repository configured with root keys, the `signatures` entries through the key lists, then decode `Package` and compare its `name` with the name asked for and its `repository` with the name the client configured the repository under | [V-doc] `hex_registry.erl`, `hex_repo.erl`; [V-run] | R-HEX-004, R-HEX-006, Q-HEX-6 |
+| A repository configured with one public key is verified with that key alone; the client reads no key list and no `x-hex-freshness` header of it (the stand-in served neither and Mix and rebar3 accepted its files) | [V-doc] `registry-signing-keys.md`; [V-run] | R-HEX-006, Q-HEX-3 |
+| `mix hex.repo set hexpm --url <url> --public-key <file> --no-oauth-exchange` stores the URL, the key's text and `oauth_exchange => false` for `hexpm` in `~/.hex/hex.config`; configuring `hexpm` with a key drops hex.pm's root keys | [V-run]; [V-doc] `hex.repo.ex`, `repo.ex` | R-HEX-022 |
+| `HEX_REPOS_KEY` is the key of the repository `hexpm` alone; Mix sends it as `Authorization: <key>` without a scheme on every request below the repository URL but `installs/hex-1.x.csv`; set to the empty string it sends `Authorization: ` with an empty value | [V-doc] `state.ex`, `repo.ex`; [V-run] | R-HEX-007, Q-HEX-8 |
+| Without `--no-oauth-exchange` (the default for the repository `hexpm`) Mix trades the repository key before its first request: `POST <api_url>/oauth/token`, `Content-Type: application/vnd.hex+erlang`, the key as `client_secret`; `api_url` is `https://hex.pm/api` unless `HEX_API_URL` names another; a failed exchange stops the resolution with "Failed to exchange API key for OAuth token" | [V-doc] `repo.ex`, `hex_cli_auth.erl`, `hex_api_oauth.erl`; [V-run] with `HEX_API_URL` at the stand-in | R-HEX-007, Q-HEX-9, H-4450 |
+| `HEX_MIRROR` and `HEX_TRUSTED_MIRROR` keep hex.pm's root keys for `hexpm`: Mix 2.8.0 then asks the mirror for `keys/intermediate` and stops: "A mirror has to serve the key lists and the freshness header of the repository" | [V-run] | Q-HEX-2, Q-HEX-33 |
+| rebar3 3.28.1 with `HEX_MIRROR` sets `repo_verify` and `repo_verify_origin` to false: it fetches from the mirror and checks no signature | [V-doc] `rebar_hex_repos.erl`; [V-run] | Q-HEX-33, H-4454 |
+| The update check of Mix reads `<hexpm url>/installs/hex-1.x.csv` without a credential, once in 24 hours; a failure prints "Failed to check for new Hex version" and the status; an empty body is "no newer version" | [V-doc] `update_checker.ex`, `repo.ex` `find_new_version_from_csv`; [V-run] | R-HEX-009 |
+| A registry resource answered with an `ETag` is asked again with `If-None-Match`, and a `304` is used from the cache | [V-run] | R-HEX-004 |
+| rebar3 3.28.1 takes a tarball's `200` only with an `etag` header: without one it fails with "Request for package … failed: status code 200" | [V-doc] `rebar_pkg_resource.erl`; [V-run] | R-HEX-004, Q-HEX-16 |
+| `mix.lock` records each package as `{:hex, :<name>, "<version>", "<inner checksum>", [<build tools>], [<deps>], "hexpm", "<outer checksum>"}`; `rebar.lock` records `pkg_hash` (inner) and `pkg_hash_ext` (outer); each is checked at a later fetch | [V-run] | R-HEX-005, R-HEX-017 |
+| `mix hex.publish package --yes` sends one `POST <api>/packages/<name>/releases?replace=false` with the tarball as the body, `Content-Type: application/octet-stream`, `Expect: 100-continue`, `Accept: application/vnd.hex+erlang` and `Authorization: <HEX_API_KEY>`; without `--yes` it first sends `GET <api>/repos/hexpm/packages/<name>` without a credential and, on a `404`, `GET <api>/users/me` with it | [V-run]; [V-doc] `hex.publish.ex`, `hex_api_release.erl` | R-HEX-010, R-HEX-015 |
+| The client decodes an API answer only when its `Content-Type` is `application/vnd.hex+erlang` (the Erlang external term format, read by a safe decoder); any other body is shown as the status's phrase; a `422` body `{"message", "errors"}` is printed as "Validation error(s)" and each error | [V-doc] `hex_api.erl`, `utils.ex`; [V-run] | R-HEX-008 |
+| After a publish Mix prints "Package published to <html_url or url> (<outer checksum>)" from the answer | [V-run] | R-HEX-010 |
+| `mix hex.publish` (package and docs) needs ExDoc and sends `POST <api>/packages/<name>/releases/<version>/docs` after the release; `mix hex.docs fetch` reads `<repo>/docs/<name>-<version>.tar.gz` with the repository key | [V-doc] `hex.publish.ex`; [V-run] | R-HEX-013 |
+| `mix hex.retire <name> <version> <reason> --message <text>` sends `POST <api>/packages/<name>/releases/<version>/retire` with a term body; `--unretire` sends `DELETE` to the same path; `mix hex.publish --revert <version>` sends `DELETE <api>/packages/<name>/releases/<version>` | [V-run] | R-HEX-014 |
+| `mix hex.info <name>` reads `GET <api>/packages/<name>` and prints `meta.description`, `releases`, `retirements`, `configs["mix.exs"]` and `downloads` | [V-doc] `hex.info.ex`; [V-run] | R-HEX-015 |
+| `mix hex.owner list` reads `GET <api>/packages/<name>/owners`; `mix hex.search` searches hexdocs.pm, not a repository | [V-run]; [V-doc] `hex.search.ex` | Q-HEX-20 |
+| `mix deps.get`, `mix hex.outdated` and `mix hex.audit` print a version's `advisories` and `retired` status from `packages/<name>`; `mix hex.audit` exits non-zero when a locked version has either | [V-doc] `remote_converger.ex`, `hex.audit.ex` | R-HEX-024 |
+| rebar3 3.28.1 forces the URL of a repository named `hexpm` to `rebar_packages_cdn` (default `https://repo.hex.pm`); a `{repos, [...]}` entry for `hexpm` is merged over hex_core's defaults, so `repo_public_key` with `repo_root_keys => undefined` verifies with one key; `HEX_REPOS_KEY` is sent as `Authorization: <key>` and is not traded | [V-doc] `rebar_hex_repos.erl`, `rebar_state.erl`; [V-run] | R-HEX-022, Q-HEX-32 |
+| rebar3 3.27.0, the version `erlang:29.2-slim` ships, vendors a hex_core without root keys; 3.28.1 vendors the one of this page | [V-doc] the diff of the two tags | R-HEX-021 |
+| Gleam 1.19.2 reads `https://repo.hex.pm/` and `https://hex.pm/api/` from constants and verifies with hex.pm's RSA key compiled in; it reads no variable for another repository | [V-doc] `hexpm/src/lib.rs`, `compiler-core/src/hex.rs` | R-HEX-021, H-4453 |
+| A package name is 2 to 63 bytes of `\A[a-z][a-z0-9_]*\z` and does not end with `_` (hex.pm's server) | [V-doc] hex.pm `package.ex` | R-HEX-003 |
+| hex.pm's `packages/jason`: 2,275 bytes gzipped, 2,851 decoded; `Signed` with the RSA `signature` (256 bytes) and one `signatures` entry (ECDSA, key id `3a82e611…`); `Package` with `name` "jason", `repository` "hexpm", 20 releases with the fields 1, 2, 3, 5 and 7; `Cache-Control: public, max-age=3600`; `x-hex-freshness: expires=…; key=…; sig=…` about 23 hours ahead | [V-live] | R-HEX-016, Q-HEX-21 |
+| hex.pm's `names` 390,492 bytes gzipped (682,731 decoded), `versions` 409,402 (1,818,760), both with `x-hex-freshness`; `keys/intermediate` 775 bytes, `keys/signing` 418; `public_key` hex.pm's RSA key of 2,048 bits (the one Gleam compiles in) | [V-live] | R-HEX-016, R-HEX-018 |
+| hex.pm's `tarballs/jason-1.4.4.tar`: 26,112 bytes, `Cache-Control: max-age=604800`; its outer SHA-256 `c5eb0cab…` and its `CHECKSUM` `B9226785…` are the two checksums Mix wrote into `mix.lock` | [V-live]; [V-run] | R-HEX-005, R-HEX-017 |
+| OSV's `ecosystems.txt` names `Hex`; `Hex/all.zip` was 1,509,436 bytes with 553 records (427 of the EEF's CNA, 126 GitHub advisories, 2 withdrawn) over 131 package names; 464 `affected` entries carry no `package` (ranges of a source repository, for Erlang/OTP itself); `purl` `pkg:hex/<name>`, ranges `SEMVER` | [V-live] | R-HEX-024, Q-HEX-34 |
+| `builds.hex.pm/installs/hex-1.x.csv` lists the Hex client's releases with a SHA-512 and the Elixir versions each supports (2.8.0 for Elixir 1.12.0 and later) | [V-live] | R-HEX-027 |
+
+## The format
+
+### R-HEX-001 · The Hex format and its descriptor
+Priority: **P2** · Covers: PKG-HEX-001
+
+Status: **Not built** (packages HEX-6, HEX-8, HEX-10).
+
+- **The format** `hex` (Q-HEX-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/hex/<p>/<r>/`, for Mix
+  with the Hex client and for rebar3 (Q-HEX-30). Every class is a Hex repository a client configures as its `hexpm` (Q-HEX-6).
+- **The descriptor** declares: the display name **Hex**; the OSV ecosystem `Hex` (R-HEX-024); signing keys of the kind `rsa` with the
+  rotation `announce`, for the remote class too (R-HEX-006, Q-HEX-4); the route kinds of R-HEX-002; the authentication scheme `bare` on
+  every route (R-HEX-007); the preset `hex-pm` and the connection test's probe of `names` (R-HEX-018); `ChecksumAlwaysVerified` and the
+  digest a remote announces before a tarball's fetch (R-HEX-017); a `RawDeployer` and a `ScreenPublisher` (R-HEX-011); a `Yanker`
+  (R-HEX-014); `VersionLiner`, `DependencyRanges`, `Exposure` (R-HEX-024, R-HEX-025); no runtime (Q-HEX-35); the probe of R-REPO-065,
+  a `HEAD` of a tarball (R-HEX-017); the Bastion's error shape `text` (Q-HEX-36).
+- **The package and its versions**: a package is a Hex name (R-HEX-003); a version is one release and one tarball.
+
+Acceptance criteria:
+
+- Kit `TestR_HEX_001_Conformance`: the descriptor, the three classes, every route of R-HEX-002 answered in each class.
+
+### R-HEX-002 · The repository URL, the client's repository name and the routes
+Priority: **P2** · Covers: PKG-HEX-002
+
+Status: **Not built** (package HEX-6 declares every route; HEX-7, HEX-8 and HEX-10 answer them per class).
+
+| Method and path below `<repo>/` | Kind | Classes | Answer |
+|---|---|---|---|
+| `GET`, `HEAD` `names` | Metadata | all | The `Names` resource (R-HEX-012) |
+| `GET`, `HEAD` `versions` | Metadata | all | The `Versions` resource (R-HEX-012) |
+| `GET`, `HEAD` `packages/<name>` | Metadata | all | The `Package` resource (R-HEX-012, R-HEX-016, R-HEX-019) |
+| `GET`, `HEAD` `tarballs/<name>-<version>.tar` | Download | all | The tarball (R-HEX-005, R-HEX-017) |
+| `GET`, `HEAD` `docs/<name>-<version>.tar.gz` | Download | all | The documentation tarball (R-HEX-013) |
+| `GET`, `HEAD` `public_key` | Computed | all | The repository's primary public key, PEM (R-HEX-006) |
+| `GET`, `HEAD` `installs/hex-1.x.csv` | Computed | all | An empty `200` (R-HEX-009) |
+| `POST` `api/packages/<name>/releases` | Upload | local, virtual | A publish (R-HEX-010) |
+| `DELETE` `api/packages/<name>/releases/<version>` | Delete | local, virtual | A revert (R-HEX-014) |
+| `POST`, `DELETE` `api/packages/<name>/releases/<version>/retire` | Admin | local, virtual | Retire, unretire (R-HEX-014) |
+| `POST`, `DELETE` `api/packages/<name>/releases/<version>/docs` | Upload; Delete | local, virtual | The documentation of a release (R-HEX-013) |
+| `GET` `api/packages/<name>`, `GET` `api/repos/hexpm/packages/<name>` | Computed | all | The package's information (R-HEX-015) |
+| `GET` `api/users/me` | Computed | all | The caller (R-HEX-015) |
+
+- **The client's name for the repository is `hexpm`** (Q-HEX-6): the setup replaces the client's default repository with the Quader
+  repository (R-HEX-022), so a dependency without `repo:` resolves through Quader, and a client uses one Quader repository; a virtual
+  repository joins locals and remotes behind that one URL (R-HEX-019).
+- **Every other path** below `<repo>/` answers `404`; below `<repo>/api/` with R-HEX-008's term body. Not served: `keys/intermediate`
+  and `keys/signing` (Q-HEX-3), `repos/<org>/…` (Q-HEX-27), `policies/<name>` (H-4461), `api/oauth/token` (Q-HEX-9), the API's owners,
+  search, keys, organizations and `publish` (Q-HEX-20).
+- The raw path `/files/<p>/<r>/…` serves the stored tarballs and documentation read-only and takes a deploy at
+  `tarballs/<name>-<version>.tar` alone (R-HEX-011).
+- The reindex of R-REPO-016 answers `405` for the format: every resource is rendered from rows (Q-HEX-16; PKG-HEX-015's recalculation).
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): each route answers its kind; `tarballs/jason-1.4.4.tar` reaches the download handler and
+  `tarballs/jason-1.4.4.tgz` answers `404`; `keys/intermediate` and `repos/acme/packages/x` answer `404`; the reindex `405`.
+
+### R-HEX-003 · Package names, versions and requirements
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-3).
+
+- **A name** (Q-HEX-15) is hex.pm's rule: 2 to 63 bytes of `[a-z][a-z0-9_]*`, not ending with `_` [V-doc]. A publish or a deploy of any
+  other name answers `422`; a route with another name answers `404`. Names are compared as written; hex.pm's reserved names are not
+  Quader's.
+- **A version** is a Semantic Version 2.0 as Elixir's `Version` reads it ([package_metadata.md](https://github.com/hexpm/specifications/blob/main/package_metadata.md)):
+  `<major>.<minor>.<patch>`, an optional pre-release after `-` and build metadata after `+`. Versions are ordered by Elixir's
+  `Version.compare`: the three numbers, a pre-release before its release, pre-release identifiers compared numerically or by bytes;
+  build metadata does not order. Two versions that differ only in build metadata are two versions, ordered by their bytes.
+- **A requirement** is Elixir's `Version.Requirement`: comparisons `==`, `!=`, `>`, `>=`, `<`, `<=` and `~>` joined by `and` and `or`, at
+  most 512 bytes; `~> 1.4` admits `>= 1.4.0 and < 2.0.0`, `~> 1.4.2` admits `>= 1.4.2 and < 1.5.0`; a pre-release is admitted only by a
+  requirement that names a pre-release of the same `<major>.<minor>.<patch>` (Elixir's rule).
+- The leaf `internal/formats/hex/hexver` holds the name rule, the version, the order and the requirement; nothing else in the format
+  parses them.
+
+Acceptance criteria:
+
+- Unit (`hex/hexver`): Elixir's own table of `Version.compare` and `Version.match?` cases (written down from the Elixir 1.20.5 tests, a
+  few hundred bytes); `~>` with two and three parts; `and`/`or`; a pre-release admitted and not; a name of 1, 2, 63 and 64 bytes, with an
+  upper-case letter, ending with `_`.
+
+### R-HEX-004 · The registry resources
+Priority: **P2** · Covers: PKG-HEX-003
+
+Status: **Not built** (package HEX-4 the encoding, HEX-6 the answers).
+
+- **Encoding** (the specifications' `registry-v2.md` and `registry/*.proto`): each of `names`, `versions` and `packages/<name>` is a
+  `Signed` message (`payload` = 1, `signature` = 2) whose payload is a `Names`, `Versions` or `Package` message, gzip-compressed.
+  `signature` is the RSA signature (PKCS#1 v1.5) of the payload's SHA-512 by the repository's primary key (R-HEX-006); the field
+  `signatures` (3) is not written (Q-HEX-3).
+- **`Package`**: `name`, `repository` = `hexpm` (Q-HEX-6) and per release `version`, `inner_checksum` (32 bytes), `outer_checksum` (32
+  bytes), `dependencies` (each `package`, `requirement`, `optional` when true, `app` when it differs from the name; no `repository`,
+  Q-HEX-7), `retired` (R-HEX-014), `advisory_indexes` into the package's `advisories` (R-HEX-024) and `published_at` (seconds and nanos
+  of the release's creation in Quader). Releases are written in R-HEX-003's order, oldest first.
+- **`Names`**: `repository` = `hexpm` and each package with `updated_at` (the newest change of its releases); **`Versions`**:
+  `repository` = `hexpm` and each package with its versions in order, the indexes of its retired ones and of those with advisories
+  (`with_advisories`). Both list what the caller may read (Q-HEX-16).
+- **Headers**: `Content-Type: application/octet-stream`; `Cache-Control: private, no-cache` (the specifications ask a repository whose
+  resources differ per user to keep shared caches out; Q-HEX-16); a strong `ETag` and `304` to a matching `If-None-Match`; a tarball's
+  `200` carries a strong `ETag` too, which rebar3 requires [V-run].
+- **Bounds** (hex_core's defaults, which a client applies [V-doc]): a decoded resource Quader renders stays below 16 MiB; a package with
+  more releases than fit answers `500` with an error in the log, never a cut resource (Q-HEX-16).
+- The leaf `internal/formats/hex/registry` encodes and decodes the five messages with `protowire`, keeps the fields it does not know when
+  it decodes (a remote's upstream adds fields), and signs and verifies.
+
+Acceptance criteria:
+
+- Unit (`hex/registry`): hex.pm's `packages/jason` (2,275 bytes, a fixture) decodes to its 20 releases and verifies with hex.pm's RSA key
+  and with its root keys (R-HEX-016); a payload encoded by the leaf decodes in hex_core 0.22.0's field order (golden bytes); an unknown
+  field kept; a signature over another payload refused.
+- Integration (`hexlocal`): the `ETag` and `304` of `packages/<name>` and of a tarball.
+
+### R-HEX-005 · The package tarball
+Priority: **P2** · Covers: PKG-HEX-004
+
+Status: **Not built** (package HEX-5; HEX-2 the term reader).
+
+- **The tarball** (the specifications' `package_tarball.md`) is an uncompressed tar of `VERSION` (`3`), `CHECKSUM`, `metadata.config`
+  and `contents.tar.gz`. Quader reads it as untrusted input in a stream (R-ARCH-028): at most 16 MiB, `contents.tar.gz` at most 128 MiB
+  decompressed (hex_core's limits [V-doc]), no other member, no member twice, `VERSION` `3` only (Q-HEX-14).
+- **The inner checksum** is the SHA-256 of `VERSION`, `metadata.config` and `contents.tar.gz` concatenated; `CHECKSUM` must hold it in
+  upper-case hexadecimal. **The outer checksum** is the SHA-256 of the whole tarball. Both are stored with the release and written into
+  `Package` (R-HEX-004); a tarball is stored as it came and never rebuilt.
+- **`metadata.config`** is a file of Erlang terms read by the bounded reader of the leaf `internal/formats/hex/erlterm` (Q-HEX-14): at
+  most 128 KiB, `{Key, Value}.` terms of binaries, strings, atoms, integers, lists and tuples, at most 32 levels deep. Read: `name`,
+  `version`, `app`, `description`, `licenses`, `links`, `build_tools`, `elixir`, `files`, `requirements` (both forms Hex has written: a
+  list of property lists with `name`, and `{Name, PropertyList}` pairs), `extra`. The name and version must be those of the tarball's path
+  and of R-HEX-003; every requirement names a valid name and a requirement of R-HEX-003.
+- `contents.tar.gz` is read only by the malware gate (R-HEX-024) and the screens' README (R-HEX-023); no path of it is ever written to a
+  disk.
+
+Acceptance criteria:
+
+- Unit (`hex/tarball`, `hex/erlterm`): hex.pm's `jason-1.4.4.tar` (26,112 bytes, a fixture) gives its metadata and both checksums as
+  `mix.lock` records them; a `CHECKSUM` that does not match, a fifth member, a member twice, `VERSION` `2`, a `contents.tar.gz` past its
+  bound (a declared size, no data), a term nested past 32 levels and a `metadata.config` past 128 KiB are refused; both requirement forms.
+
+### R-HEX-006 · The repository's signing key and its public key
+Priority: **P2** · Covers: PKG-HEX-007, PKG-HEX-009
+
+Status: **Not built** (package HEX-1 the platform's keys for a remote, HEX-6 the use).
+
+- **Every Hex repository of every class has its own RSA key** in the platform's custody (R-REPO-080; the kind `rsa`: generated with
+  4,096 bits in the transaction that creates the repository, importable as a PEM key of 2,048 to 8,192 bits, the private part a sealed
+  secret of R-ARCH-021) and signs every registry resource it serves with its primary key (Q-HEX-2, Q-HEX-3). The client is told to trust
+  that key and no other: a remote's upstream key decides only what the remote stores (R-HEX-016).
+- **A remote gets a key too** (Q-HEX-4): today the custody gives a key to a local and a virtual repository alone and refuses a remote
+  (`repokeys.lookup`, `OnCreated` and `repoRef.keyed` [V]; `formats.SigningKeys` "every repository of a declaring format but a remote"
+  [V]; the screens show the keys of a local and a virtual alone, `repository-detail.ts` [V]). HEX-1 adds to `formats.SigningKeys` the
+  declaration that the format's remotes sign too (`Remotes bool`), and the custody, the API's `FormatSigningKeys` and the screen honour
+  it; R-REPO-080's text and ADR-835 are written with it. No other format declares it.
+- **Rotation `announce`** (Q-HEX-5): a next key is generated or imported beside the primary and shown with its fingerprint; resources are
+  signed by the primary alone (a Hex client holds one key); the promotion switches the signing key at once, and every client must be set up
+  with the new key (H-4451). The key screen says so before the promotion.
+- **`<repo>/public_key`** answers the primary key's PEM (`SubjectPublicKeyInfo`, `text/plain`) to a caller who may read the repository
+  (Q-HEX-10); the API of R-REPO-080 serves the primary and the next key. The screens show the key's fingerprint as Mix prints it (`mix hex.repo show`:
+  `SHA256:` and the unpadded Base64 of the SHA-256 of the key's SSH encoding) beside the custody's, as a detail (R-UI-283).
+
+Acceptance criteria:
+
+- Unit (`formats`, `repokeys`): a format that declares `Remotes` gets a key for a remote at its creation; one that does not still refuses
+  a remote with `not_applicable`; the fingerprint of a key in Mix's form (the stand-in's key of 2026-12-20 and Mix's output as the case).
+- Integration (`hexlocal`, `hexremote`): a resource of each class verifies with its `public_key` and not with another repository's; after a
+  promotion the new key verifies and the old does not.
+
+### R-HEX-007 · Credentials and anonymous callers
+Priority: **P2** · Covers: PKG-HEX-013
+
+Status: **Not built** (package HEX-6).
+
+- **The token as Hex sends it** (Q-HEX-8): every route declares the scheme `bare` (`formats.AuthSchemeBare` [V]), so `Authorization:
+  <token>` is read as a Quader token besides `Bearer` and Basic; the Bastion's `bareTokenFormats` names `hex` ([credential.go](../../../internal/bastion/engine/credential.go) [V]).
+  An empty `Authorization` is no credential (the main installation's `credentialHeader` and the Bastion's `authorization` [V]): the caller
+  is anonymous.
+- **An anonymous caller** reads a public repository and an internal one only after it logs in (R-AUTHZ-033); otherwise a route answers
+  `401` with `WWW-Authenticate: Basic realm="quader"`, never `404`, so a private repository's names stay hidden (R-AUTHZ-009). Mix shows
+  a registry `401` as the dependency's failure to fetch [V-doc]. `installs/hex-1.x.csv` is the one route every caller reads (R-HEX-009).
+- **No OAuth exchange** is served (Q-HEX-9): `api/oauth/token` answers `404`; the setup turns the client's exchange off (R-HEX-022), so the
+  token is never sent to hex.pm (H-4450).
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): `Authorization: <token>`, `Bearer <token>` and Basic read the same caller; `Authorization: ` (empty) is
+  anonymous; an anonymous caller of a private repository gets `401` for `packages/<name>` of a name that exists and of one that does not.
+- Unit (`bastion/engine`): a bare token on `/api/hex/…` is read, on another format's path refused.
+
+### R-HEX-008 · Errors and the API's term format
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-2 the encoder and decoder, HEX-6 the answers).
+
+- **Below `<repo>/api/`** every answer, error or not, is `Content-Type: application/vnd.hex+erlang`: an Erlang external term (version
+  131) of a map with binary keys, encoded by the leaf `internal/formats/hex/etf` (Q-HEX-13). An error is `{"status": <code>, "message":
+  "<sentence>"}`, a refused publish `422` with `"errors": {"<field>": "<sentence>"}`, which Mix prints under "Validation error(s)"
+  [V-run].
+- **A request's term body** (the retire's reason and message) is decoded by the same leaf within bounds: at most 64 KiB, maps, lists,
+  binaries, small integers, booleans and atoms of at most 255 bytes, never an atom created or a fun or a reference read; anything else is
+  `400`.
+- **Below `<repo>/` but `api/`** an error is `text/plain` with the sentence; the client shows a registry failure by its status [V-doc].
+- The sentences name the cause in Quader's words: the publish's refusals (R-HEX-010), `403` with the action the caller lacks, `401`, the
+  quota and the malware gate (R-MAL-016's row).
+
+Acceptance criteria:
+
+- Unit (`hex/etf`): the encoder's bytes for a map of binaries, integers, lists and nested maps equal Erlang's `term_to_binary` (golden
+  bytes written down from OTP 29.2); the decoder reads hex_core 0.22.0's retire body (53 bytes, logged 2026-12-20) and refuses a fun, a
+  reference, a term past its bound, an atom past 255 bytes.
+- Integration (`hexlocal`): a refused publish's body decodes to `errors`.
+
+### R-HEX-009 · The installs file
+Priority: **P2** · Covers: PKG-HEX-005
+
+Status: **Not built** (package HEX-6).
+
+`<repo>/installs/hex-1.x.csv` answers `200`, `text/csv`, an empty body, to every caller of every repository, whatever its visibility and
+whether it exists (Q-HEX-19): Mix reads it without a credential once a day, and an empty list is "no newer Hex version" [V-doc]. Quader
+stores no such file and fetches none from an upstream; a deploy of it is refused (R-HEX-011).
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): an anonymous caller gets the empty `200` from a private repository and from a key that does not exist, with
+  the same headers.
+
+## The local class
+
+### R-HEX-010 · Publishing with `mix hex.publish`
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-6).
+
+- **`POST <api>/packages/<name>/releases`** (Q-HEX-11) by a holder of `deploy` on the name (R-AUTHZ-005): the body is spooled within
+  R-HEX-005's bound (`Expect: 100-continue` answered after the coarse check), read as R-HEX-005 says, and committed through the ingestion
+  of R-STOR-003 as `tarballs/<name>-<version>.tar` with its release row. The `<name>` of the path must be the tarball's.
+- **The answer** is `201` with `{"version", "html_url", "url"}`: `html_url` the version's page in Quader's UI, `url` the API path of the
+  release. Mix prints "Package published to <html_url> (<outer checksum>)" [V-run].
+- **A version once** (Q-HEX-12): a version the repository holds answers `201` again when the bytes are the same tarball and changes
+  nothing; other bytes answer `422` "acme_tiny 0.1.1 is published; a published version is never replaced", also with `replace=true`, for
+  every caller. A version in the trash counts as held until it is purged.
+- **Refusals** answer `422` with the field: a name or version of R-HEX-003 refused, the path's name not the tarball's, a broken tarball, a
+  requirement that names an invalid name or requirement; `403` without `deploy`; `413` past the bound; the quota of R-STOR-071; the malware
+  gate holds the version as for every upload (R-MAL-013).
+- `owner` in the query (`--organization`) is ignored: Quader's members decide who publishes (Q-HEX-20).
+- **rebar3_hex** sends the same request (`rebar3_hex_client:publish` calls `hex_api_release:publish` [V-doc]); a staged answer is never
+  sent (H-4460).
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): the request as Mix 2.8.0 sends it (headers and query of the log of 2026-12-20, a tarball of one module,
+  under 6 KB): `201`, the release listed in `packages/<name>` with both checksums; the same bytes again `201`; other bytes `422` with
+  `replace=true` too; a name of one letter `422`; without `deploy` `403`.
+
+### R-HEX-011 · Deploying a tarball by its path or on the screen
+Priority: **P2** · Covers: PKG-HEX-014
+
+Status: **Not built** (package HEX-6).
+
+- **`PUT /files/<p>/<r>/tarballs/<name>-<version>.tar`** (the format's `RawDeployer`) is the publish of R-HEX-010 with the files API's
+  answer; any other path, `installs/` and `docs/` included, answers `422` with the path the tarball belongs at.
+- **The screen's upload** (`ScreenPublisher`) takes a `.tar` file and publishes it the same way.
+- Both reach a virtual repository's deploy target (R-HEX-020).
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): a deploy by path lists the release; a deploy to `packages/x` and to `installs/hex-1.x.csv` answers `422`.
+
+### R-HEX-012 · The registry rendered from rows
+Priority: **P2** · Covers: PKG-HEX-015
+
+Status: **Not built** (package HEX-6).
+
+- **Rows**: a release row per version (the name, the version, both checksums, the metadata R-HEX-005 reads, the dependencies, the
+  retirement, the documentation's presence, the time of creation) in the format's tables; the tarball and the documentation are items of
+  the repository's storage at `tarballs/<name>-<version>.tar` and `docs/<name>-<version>.tar.gz`.
+- **Rendered per request** (Q-HEX-16): `names`, `versions` and `packages/<name>` are rendered from the rows the caller may read (a
+  release whose name a permission pattern hides is absent; a package without a visible release answers `404`), signed with the primary
+  key and served with R-HEX-004's headers. The `ETag` is the SHA-256 of the gzipped bytes; the rendering of the same rows with the same
+  key gives the same bytes (gzip without a time and a name, the RSA signature deterministic).
+- A release in the trash and one the malware gate holds are absent; a retired one is listed with its retirement (R-HEX-014).
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): three releases of a package, one in the trash: `packages/<name>` lists two, `versions` names two, `names`
+  the package; a caller whose permission excludes the name gets `404` and a `names` without it.
+
+### R-HEX-013 · Documentation tarballs
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-7).
+
+- **`POST <api>/packages/<name>/releases/<version>/docs`** (Q-HEX-17) by a holder of `deploy`: a gzipped tar of at most 16 MiB, 128 MiB
+  decompressed, read as untrusted input (R-ARCH-028) to check it is one; stored at `docs/<name>-<version>.tar.gz` beside the release.
+  `201` with `{"url"}`. A release that does not exist answers `404`. A second documentation replaces the first (documentation is not the
+  release: Mix republishes it with `mix hex.publish docs`).
+- **`DELETE …/docs`** by a holder of `delete` removes it to the trash.
+- **`GET <repo>/docs/<name>-<version>.tar.gz`** serves it for `mix hex.docs fetch`; the screens offer its download. Quader does not
+  render documentation (H-4458).
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): a documentation tarball of two HTML files (under 2 KB) published, fetched, replaced, deleted.
+
+### R-HEX-014 · Revert, retirement, removal and copies
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-7).
+
+- **Revert** (Q-HEX-18): `DELETE <api>/packages/<name>/releases/<version>` by a holder of `delete` moves the release and its
+  documentation to the trash (R-STOR-022), as the screen's delete does; `204`. A restore brings both back. hex.pm's time limits on a
+  revert are not Quader's.
+- **Retirement**: `POST …/retire` with `{"reason", "message"}` by a holder of `deploy` runs the format's `Yanker` (R-API-085): the
+  reason one of `other`, `invalid`, `security`, `deprecated`, `renamed` (Hex's `RetirementReason`), the message 3 to 140 characters
+  (hex.pm's rule [V-doc]) and the platform's yank reason; `DELETE …/retire` unretires; `204`. The platform's yank of a version is a
+  retirement with the reason `other` and its reason as the message, of which `Package` carries the first 140 characters. A retired
+  release is written with `retired` in `Package`; Mix warns of it and `mix hex.audit` fails on it [V-doc].
+- **A remote's retirement is its upstream's** (R-HEX-016); the operations answer `409 not_applicable` on a remote; a virtual's go to its
+  deploy target (R-HEX-020).
+- **Copy and move** between Hex repositories copy the tarball, the documentation and the release row (the target renders it); a
+  version the target holds with other bytes is refused as R-HEX-010 says.
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): revert and restore; retire with `security` and a message, the `Package` field, unretire; a copy to another
+  local listed there.
+
+### R-HEX-015 · The package's information and the caller
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-7).
+
+- **`GET <api>/packages/<name>`** and **`GET <api>/repos/hexpm/packages/<name>`**: `404` for a name the caller may not read or the
+  repository does not hold, else `200` with what `mix hex.info` prints [V-doc]: `name`, `repository` (`hexpm`), `html_url`,
+  `meta` (`description`, `licenses`, `links`), `releases` (each `version`, `url`, `inserted_at`, `has_docs`), `retirements` (version →
+  `{reason, message}`), `configs` (`mix.exs`: `{:<name>, "~> <newest version>"}`, `rebar.config`: `{<name>, "<newest version>"}`),
+  `downloads` (`{}`: Quader counts downloads on its own pages, not here).
+- **`GET <api>/users/me`**: `{"username", "email", "organizations": []}` of the caller; anonymous `401`. An empty organization list keeps
+  Mix from asking whom to publish for [V-doc].
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): both answers decoded and their fields; an anonymous `users/me` `401`.
+
+## The remote class
+
+### R-HEX-016 · Remote: what is read from the upstream and how it is checked
+Priority: **P2** · Covers: PKG-HEX-008, PKG-HEX-016
+
+Status: **Not built** (package HEX-8; HEX-4 the verification).
+
+- **The upstream** is a Hex repository URL (`https://repo.hex.pm/` by the preset, R-HEX-018). The remote reads `packages/<name>` when a
+  client asks it and the stored rows are older than the metadata period (R-REPO-025), and a tarball when a client asks one the remote
+  does not hold. It never forwards the client's credential (R-REPO-024).
+- **Verification before anything is stored** (Q-HEX-21): with the hex.pm preset, `signatures` through hex.pm's three root keys (ECDSA
+  P-384, threshold 2, the lowest key list version 3; carried by the preset as `hex.upstreamRootKeys`), the key lists `keys/intermediate`
+  and `keys/signing` (read and cached as the specifications' `registry-signing-keys.md` says, each list's own expiry kept) and the
+  `x-hex-freshness` header, whose `expires` must not have passed; for another upstream, `signature` through `hex.upstreamPublicKey`, the
+  RSA key the repository is set up with (required when the upstream is not hex.pm, PKG-HEX-008). Then `name` and `repository` are held to
+  the name asked and to `hex.upstreamRepositoryName` (`hexpm` by default). A resource that fails any check is `502` and stores nothing;
+  the remote keeps serving what it held (R-REPO-026).
+- **Stored as rows** (Q-HEX-22): each release of the verified `Package` with its checksums, dependencies, retirement and publication
+  time; the remote renders its own `Package` from them as R-HEX-012 does and signs it with its own key (R-HEX-006). A release the upstream
+  no longer lists stays listed while the remote holds its tarball (R-REPO-079, Q-REPO-494); a release it does not hold is dropped with the
+  upstream's listing. hex.pm's advisories are not copied (R-HEX-024).
+- **`names` and `versions`** of a remote list the packages and releases it holds (Q-HEX-24, H-4455).
+- **The upstream's credential** (`Authorization` as the upstream wants it, R-REPO-024) is sent as the repository's settings say; hex.pm's
+  public repository needs none.
+
+Acceptance criteria:
+
+- Integration (`hexremote`, the stub of R-HEX-027 with test root keys): a package read, verified, rendered under the remote's key; a
+  resource signed by an unknown key, one with an expired freshness header, one whose `repository` is another and one whose name is
+  another are `502` and store nothing; a release the stub drops stays listed while its tarball is held; an upstream with `hex.upstreamPublicKey`
+  read the same way.
+
+### R-HEX-017 · Remote: tarballs held to the outer checksum
+Priority: **P2** · Covers: PKG-HEX-016
+
+Status: **Not built** (package HEX-8).
+
+- A tarball is fetched from `<upstream>/tarballs/<name>-<version>.tar` only for a release the verified `Package` lists, and the
+  remote announces its outer checksum before the fetch (`ChecksumAlwaysVerified`, R-REPO-041): a tarball whose SHA-256 differs is `502`
+  and not stored (Q-HEX-23). The stored tarball is read as R-HEX-005 says and its inner checksum held to the release's.
+- `docs/<name>-<version>.tar.gz` of a remote is fetched from the upstream the same way, without a checksum to hold it to, and stored as a
+  document of the release.
+- **The probe** (R-REPO-065) is a `HEAD` of a tarball, as Cargo's, pub's and RubyGems' are [V]: it downloads that tarball. Mix and
+  rebar3 read `packages/<name>`, which names every release, and fetch the tarball themselves [V-run]; `packages/<name>` is no probe.
+
+Acceptance criteria:
+
+- Integration (`hexremote`): a tarball fetched once for two clients; one whose bytes the stub changes is `502` and the cache stays empty;
+  a `HEAD` of a tarball the remote does not hold answers and stores it in the background.
+
+### R-HEX-018 · Remote: the preset, the connection test, the catalogue, the mirror
+Priority: **P2** · Covers: PKG-HEX-016
+
+Status: **Not built** (package HEX-9).
+
+- **The preset** `hex-pm` (R-REPO-062, Q-HEX-25): **hex.pm** at `https://repo.hex.pm/`, the default, no extra host (its tarballs and key
+  lists are on the same host [V-live]), with `hex.upstreamRootKeys` of hex.pm and no terms. hex.pm's terms allow access through its
+  published interfaces, and the repository is one.
+- **The connection test** (R-UI-288, Q-HEX-26): the address, DNS, TCP or the proxy, TLS with the certificate, then `names`: its signature
+  checked as R-HEX-016 checks a package, the key lists read for root keys; the stage names the number of packages and the key that
+  verified it. A `404` of `names` says the URL is no Hex repository; a failed signature names the key it expected.
+- **The catalogue** (R-CUR-007) and **the mirror** (`discover.Lister`, method `names`) read the upstream's verified `names`, held an hour.
+- **The shadowing check** (R-REPO-048) is the platform's: a first publish of a name a remote of the same virtual serves needs `manage`.
+
+Acceptance criteria:
+
+- Integration (`hexremote`): the connection test's stages against the stub (a pass, a `404`, a bad signature); the mirror's discovery of
+  the stub's three names.
+
+## The virtual class
+
+### R-HEX-019 · Virtual: one registry over the members
+Priority: **P2** · Covers: PKG-HEX-017
+
+Status: **Not built** (package HEX-10).
+
+- **`packages/<name>`** (Q-HEX-28): the union by version of the members the caller may read in the virtual's order (R-REPO-019), the
+  first member that holds a version wins it; a name a local member claims (R-REPO-023) comes from the claiming members alone. The virtual
+  renders the union as R-HEX-012 does and signs it with its own key (R-HEX-006).
+- **A tarball** comes from the member that won its version, so its outer checksum is the one the virtual's `Package` names.
+- **`names` and `versions`**: the union over the members, by the same rules.
+- One client uses one virtual: its `hexpm` (R-HEX-022).
+
+Acceptance criteria:
+
+- Integration (`hexvirtual`): a local and a remote holding `1.0.0` of one name with other bytes: the virtual serves the local's; a
+  version the remote alone holds is listed; a claimed name hides the remote's versions; the resource verifies with the virtual's key.
+
+### R-HEX-020 · Virtual: publishes go to the deploy target
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-10).
+
+Every `POST`, `DELETE` and deploy of R-HEX-010, R-HEX-011, R-HEX-013 and R-HEX-014 to a virtual goes to its deploy target (R-REPO-021,
+Q-HEX-29); without one it answers `405` with a sentence that names the setting. The answer's `html_url` names the target's version page.
+
+Acceptance criteria:
+
+- Integration (`hexvirtual`): a publish through the virtual lands in the target and is served by the virtual at once.
+
+## Clients and screens
+
+### R-HEX-021 · The clients
+Priority: **P2** · Covers: PKG-HEX-012
+
+Status: **Not built** (package HEX-13 proves them).
+
+- **Mix with the Hex client 2.8.0** on Elixir 1.20.5 and Erlang/OTP 29.2 (Q-HEX-30): `mix deps.get`, `mix deps.update`, `mix hex.outdated`,
+  `mix hex.audit`, `mix hex.publish` (package and docs), `mix hex.retire`, `mix hex.publish --revert`, `mix hex.info`, `mix hex.docs fetch`.
+  A Hex client older than 2.8.0 is not tested.
+- **rebar3 3.28.1** for consuming (`rebar3 compile`, `rebar3 upgrade`); `rebar3 hex publish` of rebar3_hex 7.5.1 sends Mix's publish
+  request [V-doc] and is not tested apart. rebar3 3.27.0 is not tested.
+- **Gleam is not supported** (H-4453): it reads hex.pm's addresses and key from constants [V-doc].
+- Not served (Q-HEX-20): `mix hex.owner`, `mix hex.package search`, `mix hex.user` and `mix hex.organization`, which manage hex.pm's
+  accounts.
+
+Acceptance criteria:
+
+- e2e (set `hex`, R-HEX-027).
+
+### R-HEX-022 · Setup snippets and guide
+Priority: **P2** · Covers: PKG-HEX-010, PKG-HEX-011, PKG-HEX-013
+
+Status: **Not built** (package HEX-12).
+
+The setup of a repository (R-UI-049) shows, for every class (Q-HEX-31, Q-HEX-32):
+
+```shell
+# Mix: the token for the repository, from a secret store or the CI's secrets; Hex keeps it nowhere
+export HEX_REPOS_KEY="<token>"
+# the repository's public key, once
+curl -fsS -H "Authorization: $HEX_REPOS_KEY" -o quader-hex-all.pem https://quader.example.com/api/hex/acme/hex-all/public_key
+mix hex.repo set hexpm --url https://quader.example.com/api/hex/acme/hex-all \
+  --public-key quader-hex-all.pem --no-oauth-exchange
+mix deps.get
+```
+
+```erlang
+%% rebar3: ~/.config/rebar3/rebar.config; the token in HEX_REPOS_KEY as above
+{rebar_packages_cdn, "https://quader.example.com/api/hex/acme/hex-all"}.
+{hex, [{repos, [#{name => <<"hexpm">>,
+                  repo_public_key => <<"-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n">>,
+                  repo_root_keys => undefined,
+                  oauth_exchange => false}]}]}.
+```
+
+```shell
+# publishing from a local repository or a virtual with a deploy target
+HEX_API_URL=https://quader.example.com/api/hex/acme/hex-all/api HEX_API_KEY="$HEX_REPOS_KEY" mix hex.publish
+```
+
+- The key's text is the repository's primary key, written into the rebar3 snippet by the page; the fingerprint `mix hex.repo show hexpm`
+  prints stands beside it as a detail to compare (R-HEX-006).
+- `mix.exs` needs no change: `{:jason, "~> 1.4"}` resolves through Quader; a dependency with `repo:` or `organization:` names a repository
+  the setup does not configure (Q-HEX-27).
+- **`--no-oauth-exchange` is never left out** (Q-HEX-9): without it Mix sends the token to hex.pm's API [V-run]. The guide says so in one
+  sentence and says that `mix hex.repo set hexpm --auth-key` would store the token in `~/.hex/hex.config` in plain text (H-4462).
+- No snippet names `HEX_MIRROR`, `HEX_UNSAFE_REGISTRY` or `HEX_NO_VERIFY_REPO_ORIGIN` (Q-HEX-33).
+- The guide (R-UI-049) for Mix and for rebar3; the manual's page `docs/manual/` for the format with the setup's shot.
+
+Acceptance criteria:
+
+- Unit (`hex`): each snippet per class with the repository's URL and key; no snippet holds a token's value.
+- e2e (set `hex`): the cases run the snippets' commands as the page renders them.
+
+### R-HEX-023 · The screens of a Hex repository
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-12).
+
+- **New Hex repository** offers local, remote and virtual (R-UI-067). The remote's plain path is the key, **Upstream URL**
+  (`https://repo.hex.pm/` in the field; **hex.pm** as the one-click choice), **Authentication** at None and **Test connection** with its
+  stages (R-HEX-018). The upstream's public key (`hex.upstreamPublicKey`) is asked only when the URL is not hex.pm's, under the URL; the
+  repository name the upstream signs (`hex.upstreamRepositoryName`) stays behind the advanced settings.
+- **The signing key** of every class stands in the repository's settings (R-UI-290) with its fingerprint in both forms as a detail and
+  the rotation's warning (R-HEX-006).
+- **A package's page** lists its releases newest first, a retired one marked with its reason and message, a held one marked; **a
+  release's page** shows the README of `contents.tar.gz` when it has one, the description, **Licenses**, **Links**, **Build tools**,
+  **Requirements** (with `optional` marked), **Elixir** when declared, **Documentation** with its download, **Download**, and the lines
+  `{:<name>, "~> <version>"}` and `{<name>, "<version>"}`; the outer and inner checksums stand in the details with a copy action (R-UI-283).
+- A local repository offers the upload of a `.tar` beside its `mix hex.publish` lines.
+
+Acceptance criteria:
+
+- Renders `hex-*` and `setup-hex-*` (both schemes, wide and narrow): the three creation flows, a package with three releases and a
+  retired one, a release with README and twelve requirements, a remote's held release.
+
+## Scanning, exposure, signatures and the Bastion
+
+### R-HEX-024 · Advisories, dependencies, cleanup, quotas, malware; no runtime
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package HEX-11).
+
+- **Advisories** (Q-HEX-34): the format's `VulnerabilityAdapter` matches OSV's `Hex` records by `affected[].package.name` and their
+  `SEMVER` ranges and versions in R-HEX-003's order; an `affected` entry without a `package` is skipped [V-live]. `Hex` joins
+  `vulnerabilityEcosystems()` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]).
+- **In the registry**: while the installation answers from its own data (R-VULN-017) and `Hex` is complete, `packages/<name>` carries
+  `advisories` (`id`, `summary`, `html_url` `https://github.com/advisories/<GHSA>` for a GitHub record and `https://osv.dev/vulnerability/<id>`
+  else, `api_url` `https://api.osv.dev/v1/vulns/<id>`, `severity` from the record's CVSS score, `cvss_score`, `aliases`) and each
+  affected release's `advisory_indexes`, for every class; a name internal for the repository has none (R-VULN-010). A remote copies none
+  of hex.pm's; a virtual renders its own (H-4464). Mix shows them and `mix hex.audit` fails on them [V-doc]; the download policy and the
+  vulnerability block decide what Quader serves (R-VULN-015).
+- **Dependencies** (R-API-086): a release's requirements with `optional` marked; `DependencyRanges` answers `RangeHolds` for a candidate
+  the requirement admits.
+- **Cleanup**: `VersionLiner` gives major, minor and patch and the line `<major>.<minor>`; a rule removes a release with its
+  documentation. Quotas count the tarball and the documentation.
+- **Malware**: the tarball is scanned and gated as every stored file (R-MAL-013), the scanner unpacking `contents.tar.gz`; a held release
+  answers `403` with R-HEX-008's body.
+- **No runtime** (Q-HEX-35): `elixir` in `metadata.config` constrains the consumer's Elixir, as pub's SDK constraint does.
+
+Acceptance criteria:
+
+- Unit (`hex`): the adapter over two records of the EEF's CNA and GitHub (fixtures of a few hundred bytes), one with an `affected` entry
+  without a package; the rendering of `advisories` and `advisory_indexes`; `DependencyRanges` over `~> 1.4`, `>= 1.0.0 and < 2.0.0 or
+  ~> 3.0`.
+- Integration (`hexlocal`, the scanning's test source with two `Hex` records): `advisories` of an affected release in a remote and in a
+  local with `matchPublicAdvisories: always`; none when the data is off.
+
+### R-HEX-025 · Endpoint exposure and permissions by package
+Priority: **P2** · Covers: PKG-HEX-018
+
+Status: **Not built** (package HEX-11).
+
+- **Exposure** (R-EP-018, Q-HEX-37): `packages` globs over the name; `versions` globs over the version and `range`, a requirement of
+  R-HEX-003 at most 256 bytes; `prereleases` a version with a pre-release; no `distTags`. Filtered: every registry resource (a hidden
+  release is absent, a package without a visible one `404`), every tarball and documentation and the API's package information.
+- **Permissions by package**: a permission's name pattern (R-AUTHZ-006) applies to the package name in every route, so one pattern
+  (`abc*`) hides a package from `names`, `versions`, `packages/<name>`, its tarballs and its documentation; the catalog's three folder
+  patterns are not needed (PKG-HEX-018).
+
+Acceptance criteria:
+
+- Integration (`hexlocal`): an endpoint whose rule admits `~> 1.1` lists `1.1.0` and not `1.0.0`; a permission that excludes `abc*` hides
+  `abc_x` from all five.
+
+### R-HEX-026 · Signatures and the Bastion
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages HEX-6 and HEX-11).
+
+- **Signatures** (R-SIG-022): a Hex package carries none; the registry is signed by the repository (R-HEX-006), which R-SIG-002's row
+  states (made with this page). `Attests` "every tarball and documentation": Quader's receipt attestation of each (R-SIG-044's row).
+- **The Bastion** (bastion.md) serves a Hex repository by its rules alone: tarballs and documentation are Downloads, immutable, with
+  `Content-Length` and a strong `ETag` of their SHA-256; `names`, `versions` and `packages/<name>` are documents with their `ETag` and
+  `304`; `public_key` and `installs/hex-1.x.csv` are Computed; every `api/` route is `Volatile`, a publish refused `403 read_only` in the
+  shape `text` without the body being read (Q-HEX-36, H-4456).
+
+Acceptance criteria:
+
+- Kit: the signature declaration and the Bastion facts.
+
+## Tests
+
+### R-HEX-027 · Test suites and their cost
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (each package lands its own cases).
+
+By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
+
+| Tier | Cases | Data | Seconds [I] |
+|---|---|---|---|
+| Unit and kit | names, versions and requirements (Elixir's tables), the term reader and the term format, the registry's messages, signatures and key lists, the tarball and its checksums, the renderers, the merge, the snippets, the adapter, the Mix fingerprint; the kit's checks | strings and tarballs of a few hundred bytes built in the test; hex.pm's `packages/jason` (2,275 bytes) and `jason-1.4.4.tar` (26,112 bytes) as fixtures | about 6 |
+| Integration `hexlocal` | R-HEX-002 to R-HEX-015, R-HEX-024 to R-HEX-026 | tarballs of one module, under 6 KB, built in the test | about 10 |
+| Integration `hexremote` | R-HEX-016 to R-HEX-018 | the stub `test/hexstub`: three packages of one release each, signed with test root keys of its own and an RSA key | about 6 |
+| Integration `hexvirtual` | R-HEX-019, R-HEX-020 | the same | about 4 |
+| e2e `e2e (hex)` | two cases, one per client (R-HEX-021) | the client image; two packages of one module; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
+
+- **The e2e cases** (Q-HEX-38), in the client pod with the stack's CA in `HEX_CACERTS_PATH`, over the virtual repository (a local as
+  deploy target and a remote of the stub): (1) Mix: the setup's commands of R-HEX-022, `mix hex.publish package --yes` of `acme_hello`
+  (depending on the stub's `tiny`) through the virtual, a consumer's `mix deps.get` that brings both and writes both checksums into
+  `mix.lock`, `mix hex.retire` of the release and `mix hex.audit` failing on it; (2) rebar3 3.28.1 with the snippet's global
+  configuration: `rebar3 compile` of a consumer of an Erlang package published in case 1's set-up, the `rebar.lock` hashes.
+- The set is `hex`; it runs on a push only when Hex's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which matches no
+  tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-hex`. Its client image is `elixir:1.20.5-otp-29-slim`
+  by digest with the Hex 2.8.0 archive (`builds.hex.pm`, held to its SHA-512 of `hex-1.x.csv`) and the rebar3 3.28.1 escript (held to
+  its SHA-256) added (`test/e2e/hexclients`, the set `hex` of `.github/scripts/client-images.sh`, the pin `E2E_HEXCLIENTS_IMAGE`).
+- **Not a test**: the client's oauth exchange without `--no-oauth-exchange`, `HEX_MIRROR` with Mix and rebar3, the update check's
+  `404`, rebar3's refusal without an `ETag` and the anonymous package check before a publish were logged on 2026-12-20 [V-run]; the
+  integration tier holds Quader's side of each with the requests as the clients send them.
+
+## Changes to other pages
+
+Made in this change: the preset's row in R-REPO-062's table and the sentence on its probe
+([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); `Hex` in R-VULN-003's
+list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by
+the packages that build the format (the plan's checklist): R-REPO-080's text that a declaring format's remotes have keys, ADR-835 (HEX-1);
+R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row (HEX-6); R-MAL-016's row, R-SIG-044's row, R-STOR-071's
+row (HEX-6); R-REPO-065's probe row and R-OPS-049's row (HEX-8); R-REPO-066's preset repository (HEX-9); R-VULN-038's
+list of formats without a runtime and the formats R-EP-018 names (HEX-11).
+
+## Deferred
+
+| Catalog ID | Priority | Note |
+|---|---|---|
+| PKG-HEX-006 | P2 | Organization repositories of hex.pm (Q-HEX-27): hex.pm authorizes them with a token the organization's key is traded for at hex.pm's API, which Quader cannot verify without an organization; a remote of `https://repo.hex.pm/repos/<org>/` is not offered, and `organization:` dependencies do not resolve through Quader (H-4452). |
+
+## Security notes
+
+- **The client trusts Quader's key alone.** Every class signs what it serves with its own key (R-HEX-006); a remote verifies the
+  upstream's signatures, freshness and origin before it stores anything (R-HEX-016) and holds every tarball to the verified outer
+  checksum (R-HEX-017), so a client's check of Quader's signature and of the checksum in `mix.lock` covers the upstream's bytes too.
+- **The token stays in Quader's hands.** The setup sends the token to Quader alone: `--no-oauth-exchange` keeps Mix from trading it at
+  hex.pm (H-4450), `HEX_REPOS_KEY` keeps it out of `hex.config` (H-4462), and no snippet holds its value (R-HEX-022).
+- **A key's private part is a sealed secret** of R-ARCH-021 and never leaves the custody; a remote's key is generated in the remote's
+  creation like any other (Q-HEX-4).
+- **A version never changes** once published (Q-HEX-12); a revert moves it to the trash, where its version stays held.
+- **Dependency confusion.** A virtual answers a name a local claims from the local alone (R-HEX-019, R-REPO-023), and the first publish of
+  a name a remote serves is a `manage` holder's decision (R-REPO-048); the client asks Quader alone because Quader is its `hexpm`.
+- **Untrusted input**: the tarball, `metadata.config` and the API's term bodies are read in bounds by readers that create no atom and run
+  nothing (R-HEX-005, R-HEX-008).
+- **No freshness of Quader's own files** (H-4463): a client configured with one key cannot tell an old signed file Quader served from a
+  current one; TLS to Quader is what holds a replay out.
+- **Anonymous callers are challenged** for what they may not read (`401`, never `404`), so a private repository's names stay hidden
+  (R-HEX-007); only the empty `installs/hex-1.x.csv` answers every caller, and it says nothing of any repository.
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-HEX-1 · A format of its own `hex` at `/api/hex/`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: files of shared packages named after a format start its e2e leg by the word rule of `e2e-legs.sh`
+([e2e-legs.sh](../../../.github/scripts/e2e-legs.sh) [V]); the word `hex` matches no tracked file below `internal/` and `cmd/` today [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) ID `hex`, directories `internal/formats/hex` and `internal/formatdata/hex` (chosen) | The repository's own name, which Mix, rebar3 and the specifications use; one format for every BEAM language | — |
+| (b) `elixir` or `mix` | The best-known language and client | Erlang and Gleam packages are the same format; rebar3 is a client too |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-001, R-HEX-027.
+
+### Q-HEX-2 · Every class serves a registry Quader renders and signs; a remote never passes hex.pm's files
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: hex.pm signs with root keys and a freshness header that expires after about 23 hours [V-live]; Mix 2.8.0 refuses a mirror of
+hex.pm that does not serve hex.pm's key lists and header [V-run]. RPM and apk remotes pass the upstream's signed index unchanged
+([formats/rpm.md](rpm.md) Q-RPM-18, [formats/alpine.md](alpine.md) Q-APK-7). A remote keeps serving and listing what it holds when the
+upstream drops it or is gone ([Q-REPO-494](../repositories-and-proxy.md), the owner's rule).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each class renders `Package`, `names` and `versions` from its rows and signs them with its own key (chosen) | A remote lists held versions as Q-REPO-494 asks; works when hex.pm is unreachable for longer than a freshness period; the virtual signs anyway; one trust setup for every class | Each remote needs a key (Q-HEX-4); the client's trust in hex.pm's keys is replaced by trust in Quader's |
+| (b) A remote passes hex.pm's files, key lists and freshness header byte for byte | The client checks hex.pm's own signature | Every answer fails about a day after hex.pm becomes unreachable, the case a remote exists for; a dropped version disappears; a virtual cannot merge without re-signing anyway |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-006, R-HEX-012, R-HEX-016, R-HEX-019.
+
+### Q-HEX-3 · A single RSA public key per repository, not root keys
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: the specifications allow a repository either root keys (key lists, signing keys, a signed freshness header on every answer) or
+one public key; Mix and rebar3 accept one key with `--public-key` and `repo_public_key` [V-doc, V-run]. The custody knows RSA keys with a
+rotation model ([formats.go](../../../internal/formats/formats.go) `KeyKindRSA` [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One RSA key, `signature` only (chosen) | The custody's kind `rsa` as it is; both clients accept it; nothing is signed per answer | A key change reconfigures every client (H-4451); no freshness (H-4463) |
+| (b) Root keys with ECDSA key lists and a freshness header | Key changes without reconfiguring clients; freshness | A new key kind, two lists to keep, a signature per answer; the client is set up with several root keys and a threshold |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-004, R-HEX-006.
+
+### Q-HEX-4 · A remote of a format that declares it gets a signing key
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-REPO-080 gives keys to local and virtual repositories alone; the custody refuses a remote ([custody.go](../../../internal/repokeys/custody.go),
+[format.go](../../../internal/repokeys/format.go) [V]). Q-HEX-2 needs a key for a remote.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `formats.SigningKeys.Remotes`: a declaring format's remotes get a key as locals do; the custody, the API and the screen honour it; ADR-835 (chosen) | One custody, one screen, one rotation for every class; other formats unchanged | A change of the platform (HEX-1, about 1.5 builder-days) |
+| (b) The format keeps a remote's key in a setting of its own | No platform change | A private key outside the custody, its sealing and audit done twice |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-006 (HEX-1).
+
+### Q-HEX-5 · Rotation `announce`; the clients switch at the promotion
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: a Hex client holds one key; `Signed.signature` holds one signature [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `announce`: the next key shown and served by the API beside the primary, resources signed by the primary until the promotion (chosen) | An administrator can hand the next key out before the switch | Clients still fail until they take the new key (H-4451) |
+| (b) `co-sign` | — | One signature field: impossible |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-006.
+
+### Q-HEX-6 · Every resource names the repository `hexpm`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: the client compares `Package.repository` with the name it configured the repository under [V-doc]; `HEX_REPOS_KEY` applies to
+`hexpm` alone [V-doc]; `mix.lock` records the repository's name [V-run]; one client can replace `hexpm` with one URL.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `hexpm` for every repository; the setup replaces the client's `hexpm` (chosen) | `mix.exs` unchanged; the token by `HEX_REPOS_KEY`; `mix.lock` the same as with hex.pm; every dependency through Quader | One Quader repository per client (a virtual joins the rest) |
+| (b) The repository key; the client adds the repository by that name | Several Quader repositories side by side | Every dependency needs `repo:`; transitive dependencies name `hexpm`, which then goes to hex.pm itself; the token stored in `hex.config` |
+| (c) A setting per repository, `hexpm` by default | Both | A setting nobody needs on the plain path; (b)'s gaps when used |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-002, R-HEX-004, R-HEX-022.
+
+### Q-HEX-7 · A dependency's repository is not written
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: a `Dependency` without `repository` resolves in the repository of the package that names it [V-doc]; Mix writes
+`repository: hexpm` into `metadata.config` for an ordinary dependency [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Never written: every dependency resolves in the same Quader repository (chosen) | The client stays in Quader; `hexpm` and the client's own name agree anyway | A dependency on an organization's package resolves by its name alone (Q-HEX-27) |
+| (b) Written as the tarball names it | Faithful | `hexpm:<org>` sends the client to `<repo>/repos/<org>/`, which Quader does not serve |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-004.
+
+### Q-HEX-8 · The token as Hex sends it: without a scheme, besides Bearer and Basic
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: Mix and rebar3 send `HEX_REPOS_KEY` and `HEX_API_KEY` as `Authorization: <key>` [V-run]; Cargo and RubyGems routes read that form
+already (`AuthSchemeBare`, ADR-740 [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The scheme `bare` on every route; `hex` in the Bastion's list (chosen) | The clients' own variables, no prefix to remember | — |
+| (b) `Bearer` only; the setup writes `--auth-key "Bearer <token>"` | No new route declaration | The token stored in `hex.config`; `HEX_REPOS_KEY` and `HEX_API_KEY` unusable |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-007.
+
+### Q-HEX-9 · No OAuth exchange is served; the setup turns it off
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: Mix trades the `hexpm` key at `<api_url>/oauth/token` unless `--no-oauth-exchange` is set; `api_url` is hex.pm's unless
+`HEX_API_URL` names another [V-doc, V-run]. The body is an Erlang term.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `api/oauth/token` answers `404`; every snippet carries `--no-oauth-exchange` (chosen) | The token never travels to hex.pm by Quader's setup; no exchange to build | A setup without the flag fails, or sends the token to hex.pm when `HEX_API_URL` is not Quader's (H-4450) |
+| (b) Quader answers the exchange and hands the token back | A client with `HEX_API_URL` at Quader works without the flag | A client without `HEX_API_URL` still sends the token to hex.pm; a token issued without a purpose |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-007, R-HEX-022.
+
+### Q-HEX-10 · `public_key` follows the repository's read rule
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `mix hex.repo add --fetch-public-key` reads `<url>/public_key` with `--auth-key` only, which would store the token [V-doc];
+a private repository hides its existence from anonymous callers (R-AUTHZ-009).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The route answers who may read the repository; the setup fetches the key with the token by `curl` (chosen) | No existence leaks | Two commands in the setup |
+| (b) Every caller reads it | `--fetch-public-key` works without a token | An anonymous caller learns that a private repository exists |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-006, R-HEX-022.
+
+### Q-HEX-11 · Publishing with `mix hex.publish` is served
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: the catalog's source supports only a file upload (PKG-HEX-012); the publish is one request with the tarball [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `POST api/packages/<name>/releases`, beside the upload by path and on the screen (chosen) | The client's own command, from CI too; one request | A term encoder for the answers (Q-HEX-13) |
+| (b) The upload only | No API | Every publisher builds the tarball and uploads it by hand |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-010.
+
+### Q-HEX-12 · A published version is never replaced; the same bytes answer `201`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: Cargo refuses a second publish of a version for every caller ([formats/cargo.md](cargo.md) R-CARGO-010); hex.pm allows
+`--replace` within an hour [V-doc]; `mix.lock` records the outer checksum [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Never replaced; `replace=true` refused (chosen) | Every lock stays valid; a retry of the same publish succeeds | A broken release is fixed by a new version or a revert |
+| (b) `replace=true` with `overwrite` | hex.pm's behaviour | Every lock of the version breaks |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-010.
+
+### Q-HEX-13 · The API answers in the Erlang term format; request terms read within bounds
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: the client decodes an answer only with `Content-Type: application/vnd.hex+erlang` [V-doc]; a JSON body is shown as the status's
+phrase.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An encoder of maps, binaries, integers and lists, and a bounded decoder that creates no atom (chosen) | Mix prints Quader's sentences | A leaf of untrusted parsing |
+| (b) JSON | No new encoding | Every refusal reads "Unprocessable entity" |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-008.
+
+### Q-HEX-14 · `metadata.config` read by a bounded term reader, never evaluated
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `metadata.config` is a file of Erlang terms ([package_tarball.md](https://github.com/hexpm/specifications/blob/main/package_tarball.md)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A reader of the term syntax in Go within R-HEX-005's bounds (chosen) | Nothing is run; bounds are Quader's | A parser to keep |
+| (b) An Erlang runtime | Exact | A runtime in the server for one file |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-005.
+
+### Q-HEX-15 · Names by hex.pm's rule; versions by Elixir's `Version`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) hex.pm's name rule without its reserved names; Elixir's order and requirements (chosen) | What the clients and hex.pm accept; a package moves between hex.pm and Quader | — |
+| (b) Plain SemVer 2.0 | Shared code | Elixir orders pre-releases and reads `~>` its own way |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-003.
+
+### Q-HEX-16 · The registry rendered from rows per request, filtered per caller, with an `ETag`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: the specifications ask a repository whose resources differ per user to set cache headers accordingly; rebar3 needs an `ETag` on
+a tarball [V-doc, V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rendered per request from rows, `Cache-Control: private, no-cache`, a strong `ETag` and `304` (chosen) | Permissions apply to every resource; a `304` costs a rendering, not a transfer | A rendering and a signature per uncached request |
+| (b) Stored files rebuilt at each change | Cheap reads | One file for every caller: a hidden package leaks |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-004, R-HEX-012.
+
+### Q-HEX-17 · Documentation tarballs stored and served, not rendered
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `mix hex.publish` publishes the documentation after the release [V-doc]; a refusal fails the command.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Stored beside the release, served for `mix hex.docs fetch` (chosen) | `mix hex.publish` works as written; docs offline | No hosted site (H-4458) |
+| (b) Refused | Nothing to store | Every publisher must remember `mix hex.publish package` |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-013.
+
+### Q-HEX-18 · Revert is a delete; retirement is the platform's yank with Hex's reason
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Revert to the trash with `delete`; retire through the `Yanker` with `deploy`, the reason and message in the format's row (chosen) | The platform's operations, audit and restore | — |
+| (b) Not served | Less | `mix hex.retire` and `--revert` fail |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-014.
+
+### Q-HEX-19 · `installs/hex-1.x.csv` answers an empty `200` to every caller
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: Mix reads it without a credential daily and prints an error for a failure [V-doc, V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) An empty `200` everywhere (chosen) | No error line; reveals nothing | No hint of a new Hex version (H-4465) |
+| (b) `404` | Nothing to build | "Failed to check for new Hex version" daily |
+| (c) A remote passes hex.pm's | Update hints | An anonymous route that depends on the repository |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-009.
+
+### Q-HEX-20 · Package information and the caller answered; owners, search, keys and organizations not
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `mix hex.publish` without `--yes` reads the package anonymously and `users/me` [V-run]; `mix hex.info` reads the package [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `packages/<name>` and `users/me` answered (chosen) | The publish's prompt and `mix hex.info` work | Owners, keys and organizations fail with "Page not found" (H-4457) |
+| (b) Every route of hex.pm's API | Parity | Accounts and owners are Quader's members and tokens |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-002, R-HEX-015.
+
+### Q-HEX-21 · A remote verifies hex.pm with its root keys, another upstream with its RSA key
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Root keys, key lists and freshness for hex.pm (carried by the preset); `hex.upstreamPublicKey` for another (chosen) | What the client itself checks; a stale or foreign file is never stored | Key lists to read and cache |
+| (b) TLS only | Simple | A compromised CDN serves what it wants |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-22 · A remote keeps its rows: held versions stay listed
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: Q-REPO-494, R-REPO-079.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rows of the verified releases; a held release stays listed (chosen) | The owner's rule | — |
+| (b) The upstream's latest resource re-signed as it is | Simpler | A dropped version vanishes |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-23 · A remote's tarball held to the outer checksum before it is stored
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ChecksumAlwaysVerified` with the verified outer checksum (chosen) | The checksum the client locks is the one Quader held | — |
+| (b) The policy's choice | — | A tarball the signed registry does not name could be stored |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-017.
+
+### Q-HEX-24 · A remote's `names` and `versions` list what it holds
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: neither client reads them in a resolution [V-run]; hex.pm's `names` is 390 KB gzipped [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rendered from the held rows (chosen) | Cheap; consistent with `packages/<name>` | A tool that walks `names` sees the cache (H-4455) |
+| (b) The upstream's, re-signed | Complete | 1.8 MB decoded and signed per period, names the remote holds nothing of |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-016.
+
+### Q-HEX-25 · The preset hex.pm, no extra host, no terms
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: hex.pm's terms allow access through its published interfaces [V-live]; tarballs and key lists are on `repo.hex.pm` [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `hex-pm` at `https://repo.hex.pm/`, default, with the root keys, without terms (chosen) | One click | — |
+| (b) No preset | — | Every user types the URL and the keys |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-018.
+
+### Q-HEX-26 · The connection test reads `names` and checks its signature
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `names` with its signature (chosen) | Every Hex repository serves it; proves the key | 390 KB for hex.pm, once per test |
+| (b) `public_key` | Small | Optional in the specifications; proves no signature |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-018.
+
+### Q-HEX-27 · Organization repositories of hex.pm deferred
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: Hex 2.8.0 authorizes an organization repository with a token traded at hex.pm's API (`mix hex.organization auth --key`),
+and not with `HEX_REPOS_KEY` [V-doc]; verifying a remote of one needs an organization's key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Deferred (chosen) | Nothing built that cannot be tested | `organization:` dependencies do not resolve through Quader (H-4452) |
+| (b) A remote of `repos/<org>/` that trades the key | The catalog's PKG-HEX-006 | Unverified against hex.pm; a second credential flow |
+
+**Choice:** (a). **Applied in the spec:** the Deferred table, H-4452.
+
+### Q-HEX-28 · Virtual: union by version, the first member wins a version, signed with the virtual's key
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Union by version in member order, claims respected (chosen) | R-REPO-019; a lock's version is found | — |
+| (b) The first member that holds the name | Simple | A version only a later member holds is missing |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-019.
+
+### Q-HEX-29 · Publishes through a virtual go to its deploy target
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) To the deploy target (chosen) | One URL for reading and publishing | — |
+| (b) Refused | — | Two URLs in the setup |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-020.
+
+### Q-HEX-30 · Clients: Mix with Hex 2.8.0 and rebar3 3.28.1; not Gleam
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: the newest releases on 2026-12-20 [V-live]; Gleam has no repository setting [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Mix and rebar3, the newest of each (chosen) | Both run against the stand-in [V-run] | Gleam's users are left out (H-4453) |
+| (b) Mix only, as the catalog | One client | Erlang projects use rebar3 |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-021.
+
+### Q-HEX-31 · The Mix setup: `mix hex.repo set hexpm`, the key file, `--no-oauth-exchange`, the token in `HEX_REPOS_KEY`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As R-HEX-022 (chosen) | Run on 2026-12-20 [V-run]; the token kept nowhere by Hex | A variable to set in each shell and job |
+| (b) `--auth-key <token>` | One command | The token in `hex.config` in plain text |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-022.
+
+### Q-HEX-32 · rebar3's setup: the CDN setting and `hexpm`'s key in the global configuration
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: rebar3 forces `hexpm`'s URL to `rebar_packages_cdn` [V-doc]; the snippet ran [V-run]; rebar3 did not trade the key without
+`oauth_exchange => false`, which the snippet keeps against a client that would.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `rebar_packages_cdn` and a `hexpm` entry with the key, in `~/.config/rebar3/rebar.config` (chosen) | Every project of the user; verified | The key's text in the file |
+| (b) `HEX_MIRROR` | One variable | No signature checked at all (H-4454) |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-022.
+
+### Q-HEX-33 · No `HEX_MIRROR` in any setup
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Never offered (chosen) | Mix refuses it, rebar3 turns verification off [V-run] | — |
+| (b) Offered for rebar3 | Short | Unverified packages |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-022.
+
+### Q-HEX-34 · Advisories in `packages/<name>` from Quader's OSV `Hex` data
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: OSV publishes `Hex` [V-live]; pub answers advisories from Quader's data ([formats/pub.md](pub.md) Q-PUB-26).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Quader's data for every class (chosen) | One source with the installation's report and gate; local packages covered | None when the installation does not import `Hex` (H-4464) |
+| (b) hex.pm's passed through a remote | hex.pm's own view | Locals have none; two sources disagree |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-024.
+
+### Q-HEX-35 · The format declares no runtime
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) None (chosen) | `elixir` is a constraint, not a shipped runtime, as pub (Q-PUB-28) and RubyGems decided | — |
+| (b) Elixir's and Erlang/OTP's end of life | endoflife.date has both [V-live] | Says nothing of the package |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-024.
+
+### Q-HEX-36 · No Bastion error shape of its own
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shape `text` (chosen) | No change of the Bastion's interface | Through a Bastion Mix prints the status alone (H-4456) |
+| (b) A shape `hex` with a term body | Sentences through a Bastion | A term encoder in the Bastion for a read-only edge |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-026.
+
+### Q-HEX-37 · Exposure by name, version and requirement
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `packages`, `versions` with `range` as an Elixir requirement, `prereleases` (chosen) | What other formats offer | — |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-025.
+
+### Q-HEX-38 · The e2e set: one image with Mix and rebar3, two cases
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `elixir:1.20.5-otp-29-slim` is 138.7 MB compressed and 334 MB unpacked on arm64 [V-live, V-run]; rebar3 3.28.1 is an escript of
+872,698 bytes [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The Elixir image with the Hex archive and the rebar3 escript, one case per client (chosen) | One image pull; each client's own setup shown once | — |
+| (b) Two images | — | A second pull for one case |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-027.
+
+### Q-HEX-39 · The integration tiers use a stub of a Hex repository with test root keys
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `test/hexstub`: three packages, test root keys, key lists, freshness header, an RSA key, a switch that drops a release and one that changes a tarball (chosen) | Every check of R-HEX-016 without hex.pm | A stub to keep |
+| (b) hex.pm | Real | A test that depends on the internet |
+
+**Choice:** (a). **Applied in the spec:** R-HEX-027.
+
+## What this does not cover
+
+### H-4450 · A Mix setup without `--no-oauth-exchange` sends the token to hex.pm
+
+Component: the client's setup. Subject: a user's Quader token. **Live** whenever a user configures `hexpm` with Quader's URL by hand and
+omits the flag: Mix posts `HEX_REPOS_KEY` to `https://hex.pm/api/oauth/token` before its first request [V-doc, V-run]. Quader cannot see
+or stop it; its snippets always carry the flag and the guide says why (R-HEX-022).
+
+### H-4451 · A key change reconfigures every client
+
+Component: R-HEX-006. Subject: every client of a repository. **Live** at each promotion of a next key: clients fail until they take the
+new key; root keys (Q-HEX-3) would avoid it and are not served.
+
+### H-4452 · Organization repositories of hex.pm are not proxied
+
+Component: the remote class. Subject: `organization:` dependencies. **Live**: a project that depends on a private organization package of
+hex.pm cannot resolve it through Quader (Q-HEX-27).
+
+### H-4453 · Gleam cannot use Quader
+
+Component: R-HEX-021. Subject: Gleam projects. **Live**: Gleam 1.19.2 reads hex.pm's addresses and key from constants [V-doc].
+
+### H-4454 · `HEX_MIRROR` is no way to Quader
+
+Component: R-HEX-022. Subject: a user who sets it anyway. **Dormant** for Mix, which refuses [V-run]; **live** for rebar3, which then checks
+no signature [V-run].
+
+### H-4455 · A remote's `names` and `versions` list only what it holds
+
+Component: R-HEX-016. Subject: tools that walk a repository by `names`. **Live**; resolution is not affected [V-run].
+
+### H-4456 · Through a Bastion Mix prints only the status
+
+Component: R-HEX-026. Subject: a refusal at a Bastion. **Live**: the shape `text` is no term, so Mix shows "Forbidden" without Quader's
+sentence.
+
+### H-4457 · Owners, keys, organizations and package search of the API are not served
+
+Component: R-HEX-015. Subject: `mix hex.owner`, `mix hex.user key`, `mix hex.organization`, `mix hex.package search`. **Live**: they fail with
+"Page not found".
+
+### H-4458 · Documentation is stored, not rendered
+
+Component: R-HEX-013. Subject: browsing a package's documentation in Quader. **Live**.
+
+### H-4459 · Publishing with a Workload Identity is not served
+
+Component: R-HEX-010. Subject: CI that publishes with GitHub's OIDC token (`GET /oidc/audience`, the jwt-bearer exchange). **Live**: such a
+job needs `HEX_API_KEY`.
+
+### H-4460 · Staged publishing is not served
+
+Component: R-HEX-010. Subject: a release that waits for a person's approval. **Live**: Quader publishes at once; its own gates (malware,
+policy) decide what is served.
+
+### H-4461 · Organization dependency policies are not served
+
+Component: R-HEX-002. Subject: `policies/<name>` and `HEX_POLICY`. **Live**: a client set up to read a policy from Quader fails to.
+
+### H-4462 · A token passed with `--auth-key` is stored in plain text
+
+Component: the client's configuration. Subject: a user who stores the token with `mix hex.repo set hexpm --auth-key`. **Live** when a user
+chooses it; the setup uses `HEX_REPOS_KEY`.
+
+### H-4463 · Quader's files carry no freshness
+
+Component: R-HEX-006. Subject: a client between whom and Quader something replays an older signed file. **Dormant** while TLS reaches
+Quader; single-key mode has no freshness header.
+
+### H-4464 · No advisories without the installation's `Hex` data
+
+Component: R-HEX-024. Subject: an installation whose OSV source is off or narrowed without `Hex`. **Live** there: the client sees no
+advisory, although hex.pm publishes them.
+
+### H-4465 · No hint of a new Hex client
+
+Component: R-HEX-009. Subject: Mix users. **Live**: the empty `installs/hex-1.x.csv` never says that a newer Hex exists.
