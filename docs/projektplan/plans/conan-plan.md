@@ -1,6 +1,6 @@
 # Conan · C and C++ packages in the local, remote and virtual class
 
-> **State (2026-12-19):** specified, nothing built, no package in work; the third format of the owner's order of 2026-12-19, at low
+> **State (2026-12-20):** specified; CONAN-1 and CONAN-2 built (branch `conan-2`), to land with chain 52; CONAN-3 next; the third format of the owner's order of 2026-12-19, at low
 > priority after every other task. Specified in this change: [formats/conan.md](../../spec/formats/conan.md) (R-CONAN-001 to R-CONAN-030,
 > Q-CONAN-1 to Q-CONAN-38, H-4340 to H-4353) and on the owning pages the preset's row of R-REPO-062
 > ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)), R-SIG-002's row ([signatures.md](../../spec/signatures.md)) and Conan

@@ -48,7 +48,11 @@ These go into every subagent's brief.
    [docs/security/](../security/README.md), spec, and this plan. English for code, comments, commits and docs; German for
    messages to the owner. Docs are "so lang wie nötig, so kurz wie möglich" and illustrated (the owner, 2026-11-28: "Außerdem
    wünsche ich mir mehr Illustrationen auf den einzelnen Doku-Seiten, weil es sonst so leblos aussieht"): a page a change touches
-   is shortened where it says more than a reader needs, and a flow or a structure is shown as a table or a diagram.
+   is shortened where it says more than a reader needs, and a flow or a structure is shown as a table or a diagram. A change of what
+   a format does, and a new format, also updates every page that lists formats per mechanism (the manual, `docs/developer/`,
+   `docs/security/`; the checklist of [formats.md](../developer/formats.md) names them), and a format a user can create has its manual
+   page from its first package (the owner, 2026-12-20: "Es ist eine Pflichtaufgabe in jedem Feature oder Fix auch den docs-ordner und
+   natürlich auch die docs ebenfalls zu aktualisieren. Sonst läuft und das alles aus einandern."; `TestR_UI_050` holds the page).
 7. **No shortcuts to green.** Never skip, disable or weaken a test or a check, never `--no-verify`. A red CI job may be re-run up
    to three times (`gh run rerun <run-id> --failed`, the owner, 2026-11-09); the red runs of a job that turned green are a
    finding in [open.md](open.md). A job still red after the third re-run is fixed at its cause. Local runs are not repeated until

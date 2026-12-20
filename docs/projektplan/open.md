@@ -186,26 +186,35 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   00319; PUB-4-FIX: an archive followed by zeros is refused at once and a Dart package unpacking to more than 256 MiB as pub.dev refuses
   it, Q-ARCH-1395, Q-PUB-50; CI-TAIL: a stalled runner no longer fails a push on a latency tail, Q-ARCH-1394, Q-CI-148; KIT-BOUNDS:
   `make test-kit-bounds` runs every format's kit, Q-ARCH-1396; ADV-SEARCH: a search of the security dashboard by advisory reads that
-  advisory's findings, 40 rows where it read 100,000, Q-VULN-393; test-cost.md numbers each section once; v0.370.0). The RPM, apk, conda and
+  advisory's findings, 40 rows where it read 100,000, Q-VULN-393; test-cost.md numbers each section once; v0.370.0) and chain 51 (the documentation caught up with the code, the owner's order of
+  2026-12-20: the manual's page for Dart and Flutter packages; every page of the manual, `docs/developer/`, `docs/security/` and the
+  README that lists formats names all of them or says "every format"; `TestR_UI_050` fails when a registered format has no manual page;
+  the checklist "how to add a format" names the pages a format owes; DOCS-MANUAL and DOCS-DEV; v0.370.1). The RPM, apk, conda and
   Cargo plans are built whole; with chain 35 NuGet v2's plan too, with chain 36 sbt's and Composer's, with chain 37 RubyGems', and item
   10 with it.
 - **Scope of this session** (the owner, 2026-12-18, about 11:30: "Also wir machen alle Features und Fixes fertig die sich auf die
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **In work (builders):** ADV-SEARCH-2 (the advisory lookup by its identifier on the oldest supported PostgreSQL, an index if it
-  scans the table; the free-text search `q`, which reads all 100,000 findings of its test; every other read of `QUADER_PERF_GATE`
-  through `testenv.PerfGate`).
-  **In work, at low priority:** PUB-8 (pub's advisories, the view data with retraction and discontinuation, dependencies, exposure; on
-  PUB-6); PUB-7 (the preset `pub-dev`, the connection test's stage, search, shadowing, the mirror, a row for an archive Quader cannot
-  read, H-4327; on PUB-5). **Next:** PUB-9, then PUB-10 and PUB-11.
+- **Paused on 2026-12-20 at about 03:30** (the owner: "Lass die Agent die aktuellen Aufgaben noch fertig entwickeln und dann lass
+  uns erstmal eine Pause machen"): no package starts until he writes. On resuming: chain 52 (below), then the next packages.
+- **In work (builders):** none.
+  **Built, on pushed branches, to land as chain 52:** ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index for
+  the advisory lookup by identifier, Q-VULN-394, H-4378); PERFGATE (`perfgate`, `41d9429e2` on it: `test/perfgate`, one switch and one
+  nearest-rank percentile for every test, Q-ARCH-1397); PUB-FOLD (`pub-fold`, `bff2f6749`: PUB-7 and PUB-8 folded, ADR-811; its base
+  lacks main's `754f6d378`, pick by subject); CONAN-1 and CONAN-2 (`conan-2`, `650014ea9`, `08e07f46b`); VULN-Q (`vuln-q`, `4933251d7` and `b46546ec5` on ADV-SEARCH-2:
+  the free-text search reads the records and findings it matches through two `pg_trgm` indexes, migration 00321, Q-VULN-395, H-4379).
+  Chain 52's pages of `docs/developer/` (`vulnerabilities.md`, `build-and-test.md`, `database.md`, `formats.md`) were also changed by
+  chain 51: merge both sides.
+  **Next, at low priority:** PUB-9, then PUB-10 (it extends chain 51's manual page for pub, keeps the render id `new-pub-remote` that
+  PUB-7 and DOCS-MANUAL both added, takes the shot `new-pub` again) and PUB-11; CONAN-3.
   **On a branch for the owner, not for `main`:** THEME-WARM (branch `theme-warm`, `c659b2323`: a second theme, Warm, under
   Preferences > Theme beside Quader's own, both schemes, kept in the browser only). The owner asked for it on 2026-12-19 to compare
   with the current look ("Es ist nicht gesetzt, dass wir umstellen, ich will die beiden Varianten aber gerne mal vergleichen. Also
   aktuell gegen dieses."); it is presented on 2026-12-20 with a private page of the renders of both palettes. It lands only on his word;
   open if it does: the severity scale's high step beside the accent, the start page drawn in Quader's palette, the choice not kept
   with the account, the Bastion and the documentation site in Quader's palette.
-- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 to 50, more land with chain 51); item 9 next
+- **Next:** item 10 is built whole with chain 37 (its follow-ups landed with chains 38 to 51, more land with chain 52); item 9 next
   week (the owner, 2026-12-18: "Wir können morgen leider noch nicht an den Security-Tickets arbeiten. Das machen wir nächste Woche.");
   after every other task, at low priority, the formats Hugging Face datasets, Dart/Flutter pub and Conan, in this order (the owner,
   2026-12-19: "Ich folge deiner Empfehlung für die nächsten Pakete. Diese haben aber niedrige Priorität und kommen erst nach allen
@@ -259,7 +268,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   migration 00319; SIG-FOLLOW (built) Q-SIG-522, Q-ARCH-1391; COPY-NAME (built) none; SIG-HELD (built) Q-SIG-523; COMMIT-TAG-WORDS (built)
   Q-UI-2418; ATTEMPTS (built) Q-ARCH-1392, ADR-810; TODAY-WORDS (built) Q-UI-2419, Q-HF-183; KIND-DECL (built) none; PUB-6 (built)
   Q-PUB-41–43, H-4327, ADR-793; CI-TAIL (built) Q-ARCH-1394, Q-CI-148; NEXT-RUN (built) none; PUB-4-FIX (built) Q-PUB-50,
-  Q-ARCH-1395; KIT-BOUNDS (built) Q-ARCH-1396; PUB-5 (built) none of its own; ADV-SEARCH (built) Q-VULN-393; ADV-SEARCH-2 Q-VULN-394, Q-ARCH-1397, H-4378, migration 00320 if it needs one;
+  Q-ARCH-1395; KIT-BOUNDS (built) Q-ARCH-1396; PUB-5 (built) none of its own; ADV-SEARCH (built) Q-VULN-393; ADV-SEARCH-2 (built) Q-VULN-394, H-4378, migration 00320;
+  PERFGATE (built) Q-ARCH-1397; VULN-Q (built) Q-VULN-395, H-4379, migration 00321; PUB-FOLD (built) ADR-811;
+  CONAN-2 (built) Q-CONAN-39–41, H-4354, H-4355, Q-ARCH-1386; DOCS-MANUAL and DOCS-DEV (built) none;
   PUB-7 Q-PUB-44–46, H-4330–4332, Q-REPO-685, Q-ARCH-1384.
   **The low-priority formats' identifiers:** Hugging Face datasets' plan used R-HF-040–051, Q-HF-137–150, H-4300–4305, and the rest of
   its block stays with its packages (R-HF-052–069, Q-HF-151–180, H-4306–4319, ADR-790, ADR-791, Q-ARCH-1382, Q-ARCH-1383, Q-REPO-683,
@@ -270,9 +281,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   plan used R-CONAN-001–030, Q-CONAN-1–38, H-4340–4353, and
   the rest of its block stays with its packages (R-CONAN-031–040, Q-CONAN-39–50, H-4354–4359, ADR-794, ADR-795, Q-ARCH-1386,
   Q-ARCH-1387, Q-REPO-687, Q-REPO-688). Every other number of the planners' and the builders' blocks
-  is free again; a new block starts above ADR-810, Q-ARCH-1397, H-4378, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
+  is free again; a new block starts above ADR-811, Q-ARCH-1397, H-4379, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
   Q-UI-2419, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-46, Q-NPM-133, Q-HF-183, Q-CARGO-70, Q-PYPI-70,
-  Q-DEB-171, Q-SIG-523, Q-MAL-166, Q-CI-148, Q-VULN-394, migration 00320 and the shared numbers named here.
+  Q-DEB-171, Q-SIG-523, Q-MAL-166, Q-CI-148, Q-VULN-395, migration 00321 and the shared numbers named here.
 - **Open with the owner's word:** the project switcher's button has about 130 px for the project's name beside its letter, its
   visibility icon and its chevron, so "Platform engineering" reads "Platform engine…" (LABEL-SCOPE gave every cut name its whole text
   on hover). Asked on 2026-12-19: (a) the visibility icon leaves the button, about 22 px, names of about 20 characters fit
@@ -1441,6 +1452,39 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     Composer sets it) where R-PUB-001 says pub has none: PUB-8 decides it, following Composer. The quota still answers `507`; R-PUB-021's
     `403` is PUB-8's. The Postgres store has no unit test of its own; `publocal` covers it (left, the builder's recommendation). No
     `dart` or `flutter` client ran yet (PUB-11).
+  - DOCS-MANUAL and DOCS-DEV (landed with chain 51): each format's package had updated only its own pages; the pages that list formats
+    fell weeks behind and pub had no manual page. Left: generate the per-format tables (mirror, pass-through, copy, version lines,
+    exposure, signatures, vulnerability scanning, dependency ranges, probe hints) from `formats.CapabilitiesOf` into one reference page
+    held by `make generate-check` (DOCS-GEN, both builders' recommendation); `pypi` is missing from the vulnerability scanning's
+    `public_upstreams` (`internal/config/vulnerabilities.go`, the spec's default too), so a pypi.org remote is `not_covered` unless set to
+    `always` (VULN-PYPI); pub shows **Used by** (`LINKED_DEPENDENCIES`) but reads no dependency ranges (PUB-9); `HELP_TOPICS` has guide
+    lines for 6 formats (add the rest with a test shaped like the manual's guard); no developer page for Hugging Face; R-REPO-072's
+    error-writer test in 6 formats only (settle it in the kit); stale comments in `package-detail-view.ts:258` (Debian is scanned) and
+    `content-shape.ts` (Composer is declared); `setPackageDeprecation`'s description in `openapi.yaml` leaves out pub; R-VULN-038's
+    runtime list leaves out Java, Ruby and Conda's Python; R-SIG-002 has a row for Conan, not registered yet. Not checked page by page:
+    the manual's pages outside `formats/` beyond their format lists; seven security pages (stored-content-format, upstream-downloads,
+    deb-mirror, ui-asset-store, oci-uploads, legal-pages, status-badges). The machine has two Playwright pins (1.64.1 here, a newer one
+    elsewhere): the newer goes in place everywhere.
+  - PUB-FOLD (built, chain 52): the copy carried the search attributes already, not the dependencies (fixed); the fill built a row from a
+    nil pubspec for an archive Quader does not read (fixed). Left: the upstream lookup says "Yanked" for pub's retraction (PUB-10, a word
+    per format); pub reads no pasted `dart pub add`, `flutter pub add` or pub.dev address (PUB-10); a NUL in Composer's dependency names
+    (one unit case when Composer is next touched); each integration test starts its own stack (PUB-11).
+  - PERFGATE (built, chain 52): the old percentile copies were not nearest rank; some p99s are one rank stricter now. `e13_failover_test.go`
+    asserts the driver's P-13 and P-14 p99 on every push without the switch: watch the next nightly `e13`; if it flakes, that assertion
+    goes behind the switch. Hand-written medians and the measurement tools' own percentiles are left (no p99, no test).
+  - ADV-SEARCH-2 (built, chain 52): the lookup by identifier uses migration 00320's index on every supported PostgreSQL; the hash
+    join is left.
+  - VULN-Q (built, chain 52): a rare text reads 33 to 60 rows in under 1 ms where it read 100,000 findings in 142 to 247 ms; the advisory
+    import V-1 went from 0.50 to about 0.9 minutes (target 15); pg_trgm under the C classification makes no trigram of the Kelvin sign
+    and the long s, so `vuln_trgm_fold` folds them. Left: a text without a trigram (`zz`) tests each finding, 400 ms where it took about
+    150 (H-4378, accepted); the findings index costs 55 to 95 µs a written finding (try `fastupdate` on if an evaluation writes
+    thousands); a text whose trigrams every record holds reads every such record (H-4379, measure at the run's size first). V-4 on the
+    final build not measured.
+  - CONAN-1 and CONAN-2 (built, chain 52): a manifest is bounded at 16 MiB and 100,000 lines (boost's is 1.3 MB); Conan leaves links to
+    folders and empty folders out of its manifest (Q-CONAN-40). CONAN-3: an integration case with a hard-linked file (H-4354, the refusal
+    stays unless a real package trips it), boost's real xz archive read once before the 30 s bound moves (H-4355), and the path
+    `name/version/user/_`; CONAN-6 reads search results with `refs.ParseResult`; CONAN-9's `ViewAdapter.Compare` uses
+    `refs.CompareVersionTexts` and `VersionKey`, its ranges `Range.Contains`.
   - ADV-SEARCH (chain 50): PostgreSQL turns an `IN` subquery into a join before it simplifies `'' = ''`, so under the `OR` it stayed a
     subplan tested on every row of the sort index; the advisory's findings are now one array of identifiers, read by the primary key.
     Only PostgreSQL 18.7 ran; an advisory with tens of thousands of findings sorts all of them on every page (left, the accepted cost of
@@ -1586,7 +1630,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     their paths, and failed at its setup (the lander's slip, run again with the paths: green); gate 52 failed in pub's check 6 under the race
     detector (PUB-4 left the chain); gate 53's renders could not start: the UI instance's database held migration 00319 from gate 52, which
     the chain without PUB-4 does not know (instance purged, renders run again); gate 54's `test` stopped on the Hugging Face manual page,
-    1503 words against R-UI-276's 1500, after TODAY-WORDS named today's commit in its table (shortened by the lander); gate 55's `test` stopped on the checksum of migration 00319, whose comment the lander had mended (its line written again: 00319 had not reached main); chain 39's release stopped on the job `image`: the path explainer's screen imported
+    1503 words against R-UI-276's 1500, after TODAY-WORDS named today's commit in its table (shortened by the lander); gate 55's `test` stopped on the checksum of migration 00319, whose comment the lander had mended (its line written again: 00319 had not reached main); gate 56's `ui-layout-test` failed on every Firefox case: another project's newer Playwright had removed 1.64.1's Firefox and WebKit from the shared browser cache (installed again with `npx playwright install chromium firefox webkit`, the prerequisite `ui-layout-test` names), and its English renders on `new-pub-remote`: a pub remote's defaults answer 422 before PUB-7's preset (the manual's shot shows the local's form; checked with chain 52); gate 57 green; chain 39's release stopped on the job `image`: the path explainer's screen imported
     `internal/api/v1/explain_examples.json`, which the Containerfile's web stage did not copy, and every other web build ran in the
     whole checkout (copied by name, a unit test of R-ARCH-003 now reads the UI's imports that leave `web/`); gate 43's English renders stopped on the manual's assistant panel shot, stale after the lander's wording
     of the internal level (renewed); gate 35 also found the optional-interface count of R-ARCH-008 and the kit's lookup
@@ -1828,8 +1872,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     nightly shows whether it holds. Issues #58 and #59 are closed with the first green `vuln-perf` run's link: 49940575233 of
     2026-12-17 (above).
   - SW-14: the owner's installation pulled moving tags and runs Valkey 9.2.0 and an older build of PostgreSQL 18.7; its manifests
-    under `apps/quader` of his Flux repository are pinned to the same digests once `k8s-main-delta` is back (its Valkey, Sentinel
-    and PostgreSQL pods hang there terminating, and a rolling update could wait on them; NotReady since 2026-12-12).
+    under `apps/quader` of his Flux repository are pinned to the same digests now that `k8s-main-delta` is back (Ready
+    again on 2026-12-20, its pods running; the owner analyses the outage himself): due after the pause.
 
 - **What FC-54, RS-41, RS-40 and RS-39 left** (their builders, 2026-12-14):
   - A site link loses its search text on every remote that can protect a term (Q-CUR-279); accepted until someone asks for a
