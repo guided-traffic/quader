@@ -6,7 +6,35 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-**Resume here.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
+**Resume here.** The session that started on 2026-12-20 at about 17:00 runs through the night on the owner's order of 23:45: "Bau
+alles fertig, Fragen klären wir morgen. Arbeit die sich evtl darauß ergibt, wird dann nachgeholt. Ich gehe off und überprüfe morgen
+deine Arbeit." Read as: everything planned is built, CRAN, editor extensions and Hex included (the questions he defers are theirs), each
+open question on its recommended answer, and what his answer changes is done afterwards; item 9 still starts only on his word. The
+order: Conan to CONAN-11, DL-WHY, then CRAN, editor extensions, Hex.
+
+1. **Landed and checked:** chain 57 (v0.374.0: PUB-11, CONAN-6, CONAN-5, DOCS-GEN, the upload fix, Renovate's Syft and Grype group),
+   README-1 (`ff50493763`: the feature list cut to ten lines, the formats in work marked, the Bastion's banner "BY QUADER"), SW-14 in the
+   owner's Flux repository (`3b683cc`: Valkey and the Postgres image by digest, `dependsOn` back). The installation runs 0.374.0.
+2. **Chain 58** (CONAN-7, CONAN-8, the generated pages; worktree `landing58b`) is in the lander's gate.
+3. **Chain 59** (CONAN-9, OLL-FACTS, UI-SMALL) is being picked by a lander-builder in worktree `landing59`, on chain 58. The owner
+   approved OLL-FACTS's page ("OLL-FACTS freigegeben, mit CONAN-9 landen"). His MLX download of `muse-glimmer-1.5:30b-mlx-bf16` failed
+   on the layer bound that OLL-FACTS raises.
+4. **DL-WHY** (its plan, `plans/dl-why-plan.md`, is being written): a failed download from a remote says in the browser why, with
+   its technical details on demand; ordered by the owner on 2026-12-20 ("Es muss möglich sein, am Fehler zu erkennen, was das Problem
+   war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"). Built after chain 59.
+5. **In work:** FOLLOW-1 (the follow-ups of the notes below), CRAN-1. Then CONAN-10 (after chain 59; the files tab names files by hash
+   paths, R-UI-283), CONAN-11, the CONAN-8 subtest of a deploy-only user, CRAN-2 onwards, VSX-1 onwards, HEX-1 onwards.
+6. **For the owner tomorrow, one at a time:** the project switcher with and without its visibility icon, rendered (a private page);
+   the editor extensions' questions 3 (an eligible account for one VS Code run; recommended: VS Code not offered until such a run) and 4
+   (no registry signature on a local repository for now); Hex's organisation repositories (recommended: later); whether to ask
+   support@nuget.org about H-4475; the Conda upload's success sentence shows the build string `h1234567_0` (recommended: it stays, it is
+   how conda tells two builds apart); DL-WHY's questions once planned.
+7. **Follow-ups found tonight:** `UPLOAD_FORMATS` hand-kept in `repository-content.ts` (a refdocs unit test that every ScreenPublisher
+   format is in it); the render check `field-apart` passes 8 px where the rhythm is 12 px; the New user dialog's body scrolls inside
+   the dialog at 1440 and its request ID wraps one letter; the switcher's project mark is accent-filled in some renders and dark in
+   others.
+
+**The session before.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
 
 1. **Chains 55 and 56 are checked** (2026-12-20, v0.372.0 and v0.373.0): every job green but chain 56's `e2e (access-long)`, whose 76 tests
