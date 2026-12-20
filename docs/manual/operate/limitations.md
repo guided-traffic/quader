@@ -9,21 +9,18 @@ This page lists what a user meets; the open gaps with their causes end each page
 
 | Not done | Instead |
 |---|---|
-| A format without a page under Formats, such as Cargo or RubyGems | — |
-| Remote or virtual generic repositories | Local generic repositories |
 | npm's `adduser`, `search`, `token`, `access`, `org`, `team` and staged publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows, or `npm login` |
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |
-| Uploading an npm tarball or a Debian package on the screen | `npm publish`; Debian's [upload through the API](../formats/apt-packages.md#upload-and-install) |
-| Giving an Ansible collection's signature on the screen | [Post it through the API](../formats/ansible-collections.md#sign-a-collection), from CI for example |
+| Uploading on the screen to an OCI, Ollama, Cargo, pub, Terraform, Alpine or Conda repository | The client's push or publish, or a `PUT` ([Managing repositories](../administer/repositories.md#file-operations)) |
 | Mounting a container image layer from another repository while its malware or signature check is pending: the client uploads it again | — |
-| What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available) |
+| What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available), [Hugging Face](../formats/hugging-face.md#limits) |
 
 ## CI, scanning and the UI
 
 | Not done | Instead |
 |---|---|
 | CI issuers other than GitLab (`422 kind_not_available`), the `CI_JOB_TOKEN` fallback, webhooks | A narrow service-account token in a masked CI variable |
-| Checking Debian packages and Ansible collections for vulnerabilities; npm and NuGet packages match advisories by name and version, their content is not analysed | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
+| Checking Ansible collections, Conda, Helm charts, Hugging Face, Ollama, pub, Terraform, OpenWrt and generic files for vulnerabilities; the other formats match advisories by name and version, their content is not analysed | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
 | Telling ClamAV's false alarm on Go programs from content made to pass a scan limit: both are **Not checkable** | Release it with a reason ([Malware scanning](../security/malware-scanning.md#could-not-be-checked)) |
 | Advisories for internal names: an audit through the claiming repository, or a virtual repository that holds it, reports the names its claims cover as clean | Watch `quader_npm_audit_names_withheld_total` |
 | A search over files from the top bar, a warning before a session ends | A repository's file pages |
@@ -78,7 +75,6 @@ This page lists what a user meets; the open gaps with their causes end each page
 | More than eight object-store connections | — |
 | Live storage figures: the summary, damaged copies and `QuaderStorageCopyDamaged` lag up to an hour | — |
 | A safe backup while one rollout adds a connection and drains another | Two rollouts ([connections](maintenance.md#object-store-connections)) |
-| Quotas: a repository has no size limit | Grant deploy only to accounts that publish |
 
 ## Access, TLS and endpoints
 
@@ -93,7 +89,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Keeping the cloud SDK's default chain off the node's metadata service (the log names the provider it used, once per connection) | `credentials_source: static` or `webIdentity` |
 | Revocation checks of client certificates (no CRL, OCSP); reloading stored-secret key files without a restart | — |
 | A sign-in on the ops listener | The chart's NetworkPolicy; optionally `metrics.auth: static` |
-| Container images, Debian and Ansible on an endpoint with `exposure: rules` | An endpoint with `exposure: all` |
+| Debian, Ansible, Terraform, Hugging Face, Ollama, PyPI, Helm, Conda and pub on an endpoint with `exposure: rules` | An endpoint with `exposure: all` |
 | Separate credentials for endpoint pools: they hold those of every `api` and `packages` pod | — |
 | An unguessable address per file, an expiry or a withdrawal per file of an unlisted repository: its path is the secret | A random segment in the path; delete or move the file, which a Bastion may serve for ten more minutes |
 | Unlisting a repository of a package format: its clients read the listings | A generic repository |
