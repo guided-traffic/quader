@@ -2,6 +2,7 @@ package conan
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,24 +18,148 @@ import (
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
-// The upstream catalogue of a remote (R-CONAN-020, Q-CONAN-25, remote-curation.md R-CUR-007): the lookup of a package by its exact name
-// through the recipe search, and the probe of a version through its latest revision. The search by a part of a name is package CONAN-7's.
+// The upstream catalogue of a remote (R-CONAN-020, Q-CONAN-25, remote-curation.md R-CUR-007): a Conan remote names no package but in its
+// recipe search, which answers every reference a pattern matches in one answer [V-live: ConanCenter answers q=*a* with 4,121 references of
+// 833 names in 100 KB]. The lookup of a name asks <name>/*, the search of a text *<text>*, whose references the catalogue lists by name,
+// the name the text spells first; a version is probed through its latest revision.
+//
+//	Search(q)             ─▶ GET <url>v2/conans/search?q=*<q>* ─▶ the names, q itself first, the first 100, each with its newest version
+//	Package(name)         ─▶ GET <url>v2/conans/search?q=<name>/* ─▶ its versions, newest first by Conan's order
+//	VersionProbe(name, v) ─▶ u.Document(…/latest) ─▶ the revision's conanmanifest.txt and conanfile.py (a probe, R-CUR-011)
 
 // noLevels is the declaration's reason for no levels.
 const noLevels = "a Conan package name has no levels"
 
-var _ formats.Catalogue = remoteAdapter{}
+// searchWindow is the deepest hit the catalogue's search reaches (Q-CONAN-25): the first 100 names of the answer, in its order.
+const searchWindow = 100
 
-// CatalogueCaps implements [discover.Catalogue].
+// noSearchAnswer is why a remote whose recipe search answers no search offers none: the reason of the engine's refusal for the cache
+// period.
+const noSearchAnswer = "The Conan remote answers no recipe search at v2/conans/search."
+
+var (
+	_ formats.Catalogue     = remoteAdapter{}
+	_ formats.VersionProber = remoteAdapter{}
+)
+
+// CatalogueCaps implements [discover.Catalogue]: the search through the remote's recipe search, on its own host; no levels; a search names
+// no size; the guide of a package's name, for a remote whose search is off.
 func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
 	return discover.CatalogueCaps{
-		Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, Guide: discover.NameGuideConan, LevelsReason: noLevels, Sizes: "unknown",
+		Search: discover.SearchUpstream, SearchWindow: searchWindow, SearchHint: discover.SearchHintConanSearch, Guide: discover.NameGuideConan,
+		LevelsReason: noLevels, Sizes: "unknown",
 	}, nil
 }
 
-// Search implements [discover.Catalogue]: none until package CONAN-7.
-func (remoteAdapter) Search(context.Context, discover.Upstream, discover.SearchQuery) (discover.SearchPage, error) {
-	return discover.SearchPage{}, discover.ErrNotOffered
+// searchCursor is the position of a search: the names already answered.
+type searchCursor struct {
+	Offset int `json:"offset,omitempty"`
+}
+
+// Search implements [discover.Catalogue]: the names whose references the remote's recipe search answers for *<text>*, the name the text
+// spells first, then by name, each with its newest version; the first searchWindow of them, limit a call. The text is a part of a name, in
+// any case: one with a character no name has finds nothing and asks nobody, as a pattern character would ask another question. The answer
+// is whole, so the total is known.
+func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
+	text := strings.ToLower(strings.TrimSpace(q.Text))
+	limit := q.Limit
+	if limit <= 0 || limit > discover.MaxSearchHits {
+		limit = discover.MaxSearchHits
+	}
+	var cur searchCursor
+	if len(q.Cursor) > 0 {
+		if err := json.Unmarshal(q.Cursor, &cur); err != nil || cur.Offset < 0 || cur.Offset > searchWindow {
+			return discover.SearchPage{}, errs.E(errs.Invalid, errs.CodeInvalidCursor, "The search cursor is not one this format wrote.")
+		}
+	}
+	if !searchable(text) {
+		return discover.SearchPage{Done: true}, nil
+	}
+	found, ok, err := searchReferences(ctx, u, "*"+text+"*")
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	if !ok {
+		return discover.SearchPage{}, &discover.UnavailableError{Reason: noSearchAnswer, Hint: discover.SearchHintNoSearch}
+	}
+	hits := byName(found, text)
+	page := discover.SearchPage{Total: len(hits)}
+	window := hits[:min(len(hits), searchWindow)]
+	i := min(cur.Offset, len(window))
+	for ; i < len(window) && len(page.Hits) < limit; i++ {
+		page.Hits = append(page.Hits, window[i])
+	}
+	if i == len(window) {
+		page.Done, page.Truncated = true, len(hits) > len(window)
+		return page, nil
+	}
+	page.Cursor, _ = json.Marshal(searchCursor{Offset: i}) //nolint:errchkjson // a struct of an int always encodes
+	return page, nil
+}
+
+// searchable reports a text the search asks for: a part of a name, of the characters a name has.
+func searchable(text string) bool {
+	if text == "" || len(text) > refs.MaxLength {
+		return false
+	}
+	for _, c := range text {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' && c != '+' && c != '.' && c != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+// byName are the hits of the references: one per name with its newest version by Conan's order, the name first that the text spells, then
+// by name.
+func byName(found []refs.Ref, first string) []discover.Hit {
+	newest := map[string]string{}
+	for _, r := range found {
+		if v, ok := newest[r.Name]; !ok || refs.CompareVersionTexts(r.VersionText(), v) > 0 {
+			newest[r.Name] = r.VersionText()
+		}
+	}
+	hits := make([]discover.Hit, 0, len(newest))
+	for name, v := range newest {
+		hits = append(hits, discover.Hit{Name: name, Latest: v})
+	}
+	slices.SortFunc(hits, func(a, b discover.Hit) int {
+		switch {
+		case a.Name == first:
+			return -1
+		case b.Name == first:
+			return 1
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return hits
+}
+
+// searchReferences asks the remote's recipe search for a pattern and reads the references it answers; ok is false for a remote whose
+// search answers no search (404, 405, 501). Every other status but 200 fails.
+func searchReferences(ctx context.Context, u discover.Upstream, pattern string) (found []refs.Ref, ok bool, err error) {
+	target, err := upstreamurl.Path(u.Base(), pathSearch)
+	if err != nil {
+		return nil, false, err
+	}
+	target.RawQuery = url.Values{queryPattern: {pattern}}.Encode()
+	resp, err := u.Get(ctx, target, mediaJSON, maxAnswerBytes)
+	if err != nil {
+		return nil, false, err
+	}
+	switch resp.Status {
+	case http.StatusOK:
+	case http.StatusNotFound, http.StatusGone, http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		return nil, false, nil
+	default:
+		return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The Conan remote's search answered "+strconv.Itoa(resp.Status)+".")
+	}
+	if found, err = readResults(resp.Body); err != nil {
+		return nil, false, &discover.UnavailableError{
+			Reason: "The Conan remote's answer at v2/conans/search is no answer of a recipe search.", Hint: discover.SearchHintNoSearch, Shape: true,
+		}
+	}
+	return found, true, nil
 }
 
 // Children implements [discover.Catalogue]: a package name has no levels.
@@ -42,29 +167,14 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 	return discover.LevelPage{}, discover.ErrNotOffered
 }
 
-// Package implements [discover.Catalogue]: the versions the upstream's recipe search names for <name>/*, newest first by Conan's order.
+// Package implements [discover.Catalogue]: the versions the upstream's recipe search names for <name>/*, newest first by Conan's order; a
+// remote whose search answers none has no package.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	name = strings.TrimSpace(name)
 	if !validName(name) {
-		return discover.PackageInfo{}, formats.NameShapeError("A Conan lookup takes a package's name in lower case, for example zlib or boost.")
+		return discover.PackageInfo{}, lookupShape()
 	}
-	target, err := upstreamurl.Path(u.Base(), pathSearch)
-	if err != nil {
-		return discover.PackageInfo{}, err
-	}
-	target.RawQuery = url.Values{queryPattern: {name + "/*"}}.Encode()
-	resp, err := u.Get(ctx, target, mediaJSON, maxAnswerBytes)
-	if err != nil {
-		return discover.PackageInfo{}, err
-	}
-	switch resp.Status {
-	case http.StatusOK:
-	case http.StatusNotFound, http.StatusGone:
-		return discover.PackageInfo{}, nil
-	default:
-		return discover.PackageInfo{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The Conan remote's search answered "+strconv.Itoa(resp.Status)+".")
-	}
-	found, err := readResults(resp.Body)
+	found, _, err := searchReferences(ctx, u, name+"/*")
 	if err != nil {
 		return discover.PackageInfo{}, err
 	}

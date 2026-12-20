@@ -1,9 +1,8 @@
 # The Conan format
 
-Status: the classes `local` and `remote` are built (packages CONAN-1 to CONAN-6 of [conan-plan.md](../projektplan/plans/conan-plan.md)):
-the uploads, the reads, the deletes with the trash can, copy and move; another Conan remote's answers and files, and the copy out of it.
-The catalogue's search, the connection test's hint and the mirror, the virtual, the view data, the screens and the e2e set come with
-CONAN-7 to CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
+Status: the classes `local` and `remote` are built (packages CONAN-1 to CONAN-7 of [conan-plan.md](../projektplan/plans/conan-plan.md)):
+the uploads, the reads, the deletes with the trash can, copy and move; another Conan remote's answers and files, the copy out of it, its
+connection test, its catalogue and its mirror. The virtual, the view data, the screens and the e2e set come with CONAN-8 to CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
 
 Three facts to have in your head first:
 
@@ -72,6 +71,17 @@ flowchart TB
   q["v2/conans/search?q="] --> su["query.go searchUpstream<br/>a query kept 60 s, the held ones added"]
 ```
 
+The remote's other questions go to the upstream's ping and recipe search, each once per call:
+
+| Who asks | What | Read by |
+|---|---|---|
+| The connection test | `v1/ping`: a web page, no `X-Conan-Server-Capabilities`, no `revisions` fail with a hint; the capabilities are the stage's fact | `probe_hint.go` |
+| The tab Upstream's search | `search?q=*<text>*`: each name once with its newest version, the text's own name first, the first 100 names | `catalogue.go Search` |
+| The lookup | `search?q=<name>/*`, after `ReadLookup` read a reference, a command or a conan.io page as the name | `catalogue.go Package`, `catalogue_read.go` |
+| The shadowing check | `v2/conans/search/<name>`, which `UpstreamRequest` sends as `search?q=<name>/*`; served only for a reference of the name | `shadow.go` |
+| A mirror pass | `search?q=<name>/*`, then per kept version `latest` and the newest revision's `files`; every recipe file | `mirror.go` |
+| A download ahead | the probe's revision's `files`; every recipe file, as the mirror | `remote.go ProbeContent` |
+
 | Question | Answer |
 |---|---|
 | Which bytes of the upstream reach a client? | A revision's files and `metadata/` files. Every JSON answer is parsed and rendered anew by the local's renderers |
@@ -98,6 +108,21 @@ Run once on 2026-12-20 with Conan 2.35.0 over a remote of `https://center2.conan
 | the same with an empty client cache | 0 | from Quader's store |
 | the same with the lockfile | 2, the `revisions` of both | from Quader's store |
 | both again, `conan search` and `conan list` with the remote set to **Offline** | 0 | installed; the search and the list show what is stored |
+
+### The catalogue against ConanCenter
+
+Run once on 2026-12-20 through the remote adapter over a plain HTTPS client, one request each, no loop (the stack's own path is the
+integration tier's):
+
+| Call | Requests | Result |
+|---|---|---|
+| the connection test's ping, `https://center2.conan.io/v1/ping` | 1 | `200`, no body, the capabilities `complex_search, checksum_deploy, revisions, matrix_params`: no hint |
+| the same of `https://conan.io/center/` | 1 (a `308` followed) | `404`, a web page of 10,317 bytes: `conan_web_page` |
+| `Search` of `zlib` | 1 | 24 references, two names: `zlib` 1.4 first, then `zlib-ng` 2.3.3; 0.15 s |
+| `ReadLookup` of `conan install --requires=zlib/1.3.1` and of `https://conan.io/center/recipes/zlib?version=1.3.1` | 0 | `zlib`, version `1.3.1` |
+| `Package` of `zlib` | 1 | seven versions |
+| `MirrorPlan` of `zlib` with one version kept, then its files | 3, then 4 | `zlib/1.4`: manifest, `conan_export.tgz`, `conan_sources.tgz`, `conanfile.py`, 4,856 bytes |
+| a name ConanCenter lacks, `q=<name>/*` | 1 | `200` with `{"results":[]}`: the shadowing check reads the body (Q-CONAN-62) |
 
 ## Removing, restoring, copying
 
@@ -145,7 +170,9 @@ flowchart TB
 | [documents.go](../../internal/formats/conan/documents.go) | An upstream's JSON answers: read within bounds, joined with what is held, rendered; `metadata/` files |
 | [fill.go](../../internal/formats/conan/fill.go) | A fetched file: its manifest first, the check, its rows and its version |
 | [query.go](../../internal/formats/conan/query.go) | The recipe search passed through, and its answer without the upstream (R-CONAN-019) |
-| [catalogue.go](../../internal/formats/conan/catalogue.go), [presets.go](../../internal/formats/conan/presets.go) | The lookup by exact name and the probe of a version; the preset ConanCenter (R-CONAN-020) |
+| [catalogue.go](../../internal/formats/conan/catalogue.go), [catalogue_read.go](../../internal/formats/conan/catalogue_read.go), [presets.go](../../internal/formats/conan/presets.go) | The search, the lookup by exact name and the probe of a version; the lookup's reading of a copied text (Q-CONAN-59, Q-CONAN-60); the preset ConanCenter (R-CONAN-020) |
+| [probe_hint.go](../../internal/formats/conan/probe_hint.go) | The connection test's hint and fact from the ping's header (Q-CONAN-24) |
+| [mirror.go](../../internal/formats/conan/mirror.go), [shadow.go](../../internal/formats/conan/shadow.go) | The mirror's names and plan, the recipe files of a revision (Q-CONAN-61); the shadowing check's reading of the search (Q-CONAN-62) |
 | [remove.go](../../internal/formats/conan/remove.go) | `onRemoteRemoved`, what `OnItemsRemoved` does for a remote: the file goes alone, the version with its last one; a later request fetches it again |
 | [errors.go](../../internal/formats/conan/errors.go) | Every refusal as one line `<code>: <sentence>`; the format's own with `400`, the one status whose body Conan prints without a second request (R-CONAN-010) |
 | [view.go](../../internal/formats/conan/view.go) | The order of versions and the stored versions; the facts are CONAN-9's |
@@ -188,7 +215,8 @@ The migration [00323_conan.sql](../../internal/meta/postgres/migrations/00323_co
 | Unit, the read path | [reads_test.go](../../internal/formats/conan/reads_test.go): every body byte for byte, what is not held, the search with its order and bound, what a caller may read, an endpoint with rules | `conantest`; 10,001 rows without files |
 | Unit, the lifecycle | [delete_test.go](../../internal/formats/conan/delete_test.go), [copy_test.go](../../internal/formats/conan/copy_test.go): what each delete takes, each refusal of a restore, what a path copies, and a copy out of a remote | `conantest` |
 | Unit, the remote | [remote_test.go](../../internal/formats/conan/remote_test.go): ConanCenter's shapes rendered anew, what is refused and what is held, the checks of a file, the search; [probe_test.go](../../internal/formats/conan/probe_test.go) | `conantest` |
+| Unit, the catalogue | [probe_hint_test.go](../../internal/formats/conan/probe_hint_test.go), [catalogue_test.go](../../internal/formats/conan/catalogue_test.go), [catalogue_read_test.go](../../internal/formats/conan/catalogue_read_test.go): the hint, the search's names, the shadowing probe, the lookup's texts | ConanCenter's ping header and answers of a few hundred bytes |
 | Integration | [test/integration/conanlocal](../../test/integration/conanlocal/local_test.go): the requests as `conan` sends them against the stack, the uploads, in [reads_test.go](../../test/integration/conanlocal/reads_test.go) the reads, in [delete_test.go](../../test/integration/conanlocal/delete_test.go) the removals, the trash can and the copies | recipes and binaries under 1 KB |
-| Integration | [test/integration/conanremote](../../test/integration/conanremote/remote_test.go): a remote over the counting stub [test/conanstub](../../test/conanstub/stub.go): what is asked once, refused, held, copied and purged | recipes of one file, two binaries |
+| Integration | [test/integration/conanremote](../../test/integration/conanremote/remote_test.go): a remote over the counting stub [test/conanstub](../../test/conanstub/stub.go): what is asked once, refused, held, copied and purged; in [catalogue_test.go](../../test/integration/conanremote/catalogue_test.go) a mirror pass and the shadowing check | recipes of one file, two binaries |
 
 Run the areas with `make integration-run ARGS="./test/integration/conanlocal/ ./test/integration/conanremote/"`. The format has no e2e leg yet (R-CONAN-030, CONAN-11).

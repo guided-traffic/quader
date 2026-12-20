@@ -15,7 +15,7 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 |---|---|
 | `conan remote add`, `conan remote login`, `conan upload` | works |
 | `conan install`, also from a lockfile, `conan search`, `conan list`, `conan download` | works |
-| a remote repository of ConanCenter or another Conan 2 remote | works; no search of the upstream in the web interface and no mirror yet |
+| a remote repository of ConanCenter or another Conan 2 remote, its search on the tab **Upstream** and the mode **Mirror** | works |
 | the recipe's page in the web interface, its versions and files | works |
 | `conan remove`, the trash can, copy and move into another Conan repository | works |
 | a virtual repository | not yet: add the local and the remote one, each as a Conan remote |
@@ -91,7 +91,7 @@ conan install --requires="zlib/[>=1.3 <2]" -r center
 | A recipe or binary file | fetched once, checked against its revision, then served from Quader |
 | Lists, and which revision is the latest | asked again after five minutes, a search after one |
 | ConanCenter cannot be reached | a search finds the stored recipes, and what was installed through Quader before installs again |
-| ConanCenter dropped a revision | it stays listed and served, as far as clients had fetched its files |
+| ConanCenter dropped a revision | it stays listed and served, as far as Quader had fetched its files |
 | Login, upload | login as above; an upload goes to a local repository |
 
 ## Remove, restore, copy and move
@@ -115,6 +115,18 @@ conan remove "hello/1.0.0:*" -r quader -c         # every binary of the newest r
 
 Conan's package signing plugin works through Quader: its files are kept with the revision and reach every client, whose plugin checks them.
 Quader does not check them. The version's page shows the plugin's method and provider under **Scheme not supported**.
+
+**Test connection** asks the remote's `v1/ping` and lists the capabilities it names. It fails for a web page, such as
+`https://conan.io/center/`, and for a server without `revisions`, a requirement of Conan 2.
+
+The tab **Upstream** [searches ConanCenter](../security/remote-curation.md#the-tab-upstream) for a part of a name, the exact name first,
+and lists each recipe once with its newest version. **Look up by exact name** also takes a reference (`zlib/1.3.1`), a copied
+`conan install --requires=zlib/1.3.1` and a recipe's page on conan.io.
+
+In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores the recipes of the names **Mirror only these
+packages** names in full, and of those it already holds. For each version it keeps the newest recipe revision with every recipe file,
+`conan_sources.tgz` included, so the version builds from source after ConanCenter dropped it. Binaries are stored when a client installs
+them. A **Download** on the tab **Upstream** stores the same files of one version.
 
 ## Create a repository
 

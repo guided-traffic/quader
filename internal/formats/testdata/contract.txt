@@ -1357,6 +1357,7 @@ catalog.ProbeAnswer: field Address string
 catalog.ProbeAnswer: field Body []byte
 catalog.ProbeAnswer: field ContentType string
 catalog.ProbeAnswer: field Cut bool
+catalog.ProbeAnswer: field Header http.Header
 catalog.ProbeAnswer: field Key *ProbeAnswer
 catalog.ProbeAnswer: field MayReach func(*neturl.URL) bool
 catalog.ProbeAnswer: field Signature *ProbeAnswer
@@ -1765,6 +1766,7 @@ discover.SearchHintApkIndex: value SearchHint = "apkIndex"
 discover.SearchHintAptIndex: value SearchHint = "aptIndex"
 discover.SearchHintCargoSearch: value SearchHint = "cargoSearch"
 discover.SearchHintComposerSearch: value SearchHint = "composerSearch"
+discover.SearchHintConanSearch: value SearchHint = "conanSearch"
 discover.SearchHintCondaIndex: value SearchHint = "condaIndex"
 discover.SearchHintDockerHub: value SearchHint = "dockerHub"
 discover.SearchHintDockerHubUnavailable: value SearchHint = "dockerHubUnavailable"

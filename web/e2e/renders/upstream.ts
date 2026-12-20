@@ -1532,6 +1532,91 @@ export async function* upstreamPubWalk(p: Page): AsyncGenerator<string> {
   await leaveRoutes(p);
 }
 
+// ---- Conan: ConanCenter's recipe search and what conan.io offers to copy (formats/conan.md R-CONAN-020) ----
+
+/** The repository of the seed: a remote of ConanCenter, which fetches nothing in the profile. */
+export const conanRepos = { remote: 'conancenter' } as const;
+
+/** A Conan remote of ConanCenter: its recipe search on its own host, the names of the first 100, no levels, no sizes (Q-CONAN-59). */
+const conanCaps: Schema<'UpstreamCatalogue'> = {
+  ...npmCaps({ searchWindow: 100, searchHint: 'conanSearch', guide: 'conan', levels: [], levelsReason: 'a Conan package name has no levels', hosts: [] }),
+  mode: 'allExceptBlocked', rules: 0, openRequests: 0, queue: { waiting: 0, running: 0, failed: 0, done: 0 },
+};
+
+/**
+ * The hits of "ssl" on ConanCenter [V-live 2026-12-20]: 111 references of six names, each name once with its newest version by Conan's
+ * order; the recipe search names no description and no date.
+ */
+function sslHits(): Schema<'UpstreamHit'>[] {
+  const latest: Record<string, string> = {
+    boringssl: '0.20260508.0', libressl: '3.9.1', 'oatpp-libressl': '1.3.0', 'oatpp-openssl': '1.3.0.latest', openssl: '4.1.1', wolfssl: '5.9.4',
+  };
+  return Object.entries(latest).map(([name, v]) => ({
+    name, description: '', latest: v, updated: null, flags: [], delivery: allExceptBlocked, stored: name === 'openssl' ? 'partial' : 'none', request: null,
+  }));
+}
+
+/** zlib's versions on ConanCenter [V-live 2026-12-20], newest first by Conan's order, without a date or a size: the search names neither. */
+function zlibVersions(): Schema<'UpstreamVersion'>[] {
+  return ['1.4', '1.3.2', '1.3.1', '1.3', '1.2.13', '1.2.12', '1.2.11'].map((version) => ({
+    version,
+    published: null,
+    size: null,
+    unpackedSize: null,
+    flags: [],
+    platforms: [],
+    digest: null,
+    delivery: allExceptBlocked,
+    stored: version === '1.3.1' ? 'whole' : 'none',
+    queued: null,
+    request: null,
+  }));
+}
+
+/** The capabilities of the seed's ConanCenter remote, answered before the screen's first load so that its server asks no remote. */
+export async function answerConan(p: Page): Promise<void> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, conanCaps));
+}
+
+/**
+ * A Conan remote of ConanCenter (the seed's, answered in the browser as the server answers): the field with the recipe search and its
+ * hint; a search for ssl with its six names; a recipe's page on conan.io pasted, read as zlib, its versions newest first; and a name
+ * ConanCenter does not have.
+ */
+export async function* upstreamConanWalk(p: Page): AsyncGenerator<string> {
+  await answerConan(p);
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: sslHits(), total: 6, nextCursor: null, done: true, truncated: false, note: null, withheld: null }));
+  await p.route(packageUrl, (r) => {
+    const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+    // The server reads the pasted page as zlib (catalogue_read.go); the mock takes the text as it is sent.
+    if (name === 'zlib' || name.endsWith('/recipes/zlib')) {
+      const versions = zlibVersions();
+      return answer<'UpstreamPackage'>(r, {
+        askedVersion: null, partial: false, commitTags: 0, name: 'zlib', displayName: null, note: null, description: '', tags: {},
+        delivery: allExceptBlocked, stored: 'partial', request: null, versions, total: versions.length, nextCursor: null, done: true,
+      });
+    }
+    return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/${conanRepos.remote} does not have a package named ${name}.`);
+  });
+  await p.reload();
+  await expect(p.locator(`${tab} form.search`)).toBeVisible();
+  yield '';
+  await open(p, '?q=ssl');
+  await expect(p.locator(`${tab} quader-data-table tbody tr`).first()).toBeVisible();
+  yield 'search';
+  await open(p, `?name=${encodeURIComponent('https://conan.io/center/recipes/zlib')}`);
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('zlib');
+  yield 'found';
+  await open(p, '?name=acme-zlib');
+  await expect(p.locator(`${tab} [data-testid="upstream-not-found"]`)).toBeVisible();
+  yield 'not-found';
+  await leaveRoutes(p);
+}
+
 // ---- RPM and apk: the levels a lookup reads one after the other (Q-CUR-301, Q-UI-2394) ----
 
 /** What an RPM and an apk remote answer of their levels: the kind, the levels in the remote's order, and a package of a later level. */

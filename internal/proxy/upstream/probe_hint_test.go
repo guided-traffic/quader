@@ -47,7 +47,7 @@ func lastHinted(t *testing.T) catalog.ProbeAnswer {
 }
 
 // TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint: the upstream test hands the answer to the format's hook (ADR-329), with the
-// address asked, the status, the media type and the body bounded at 64 KiB, and a hint the format gives fails the stage Format with
+// address asked, the status, the media type, the header (Q-ARCH-1406) and the body bounded at 64 KiB, and a hint the format gives fails the stage Format with
 // its code and the format's sentence (api-and-ui.md R-UI-288), the answer folded beside it. An API answer gives no hint, and so does a
 // format without a hook. An answer the hint passes carries the facts the format names of it on the stage Format (R-UI-288).
 func TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint(t *testing.T) {
@@ -61,6 +61,7 @@ func TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint(t *testing.T) {
 			_, _ = w.Write([]byte(strings.Repeat("x", maxProbeBody+10)))
 		default:
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Api-Capabilities", "revisions")
 			_, _ = w.Write([]byte(`{"api":true}`))
 		}
 	}))
@@ -89,6 +90,9 @@ func TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint(t *testing.T) {
 
 	api := test(303, "hintfmt", "/api/")
 	wantPassed(t, api)
+	if a := lastHinted(t); a.Header.Get("X-Api-Capabilities") != "revisions" {
+		t.Errorf("the hook read the header %v, want the answer's", a.Header)
+	}
 	if i := slices.IndexFunc(api.Stages, func(s outbound.Stage) bool { return s.Name == StageFormat }); i < 0 ||
 		factOf(api.Stages[i], "api") != `{"api":true}` {
 		t.Errorf("the stage Format of an API answer: stages %+v, want the format's facts", api.Stages)

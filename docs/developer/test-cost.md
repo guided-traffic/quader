@@ -3284,7 +3284,7 @@ R-CONAN-017 to R-CONAN-020). Measured on the development machine (`darwin/arm64`
 |---|---|---|---|---|
 | Unit and kit, `internal/formats/conan` | `TestR_CONAN_017_*` (three), `TestR_CONAN_018_*` (four), `TestR_CONAN_019_TheSearchOfARemote`, `TestR_REPO_065_WhatAProbeOfConanIs`; `TestR_CONAN_001_Conformance` runs with the class remote | the package 0.65 to 0.76 s, before 0.55 to 0.59 s [V] | answers in ConanCenter's shapes of a few hundred bytes; revisions under 1 KB | the job `unit tests`: about 0.2 s [I] |
 | Unit, `test/conanstub` | `TestTheStubAnswersAsConanCenter` | 0.3 s [V] | one recipe under 1 KB | nothing measurable [I] |
-| Integration, area `conanremote` | `TestR_CONAN_017_To_R_CONAN_019_ARemoteReadsAConanRepository`, seven subtests over one stack, one replica and the counting stub | the test 3.3 s, its package 4.6 s [V] | recipes of one file and one binary, under 1 KB each | the shard holding `conanremote`: about 5 s [I] |
+| Integration, area `conanremote` | `TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository`, seven subtests over one stack, one replica and the counting stub | the test 3.3 s, its package 4.6 s [V] | recipes of one file and one binary, under 1 KB each | the shard holding `conanremote`: about 5 s [I] |
 | Render | `new-conan-remote` (power: the form with ConanCenter and its connection test), in English and German, in Conan's budget | 12 pictures a language (two states, light and dark, at 1440, 1024 and 390 px), no finding [V] | the test's answer from the route | a push that changes Conan's own code and the nightly: about 5 s a language at 0.378 s a picture [I] |
 | Web unit | a case of `repository-content.spec.ts` (no command button for a format without clients) and one of `upstream-project.spec.ts` (the guide) | under 0.1 s [V] | none | nothing measurable [I] |
 
@@ -3325,3 +3325,20 @@ machine (`darwin/arm64`, beside other sessions' runs and a render pass) [V] unle
 
 No integration case, no e2e leg and no render screen is added. With 25 formats the cost stays the same: a format is a row of the pages, a
 line of `HELP_TOPICS` and one `WriteError` in its own kit test.
+
+### Conan's remote: connection test, catalogue, shadowing check and mirror (package CONAN-7)
+
+The hint of the ping, the search, the lookup's reader, the shadowing check and the mirror (formats/conan.md R-CONAN-020). Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conan` | `TestR_CONAN_020_TheHintNamesAWebPageAndARemoteWithoutRevisions`, `…_TheSearchNamesEachPackageOnceTheExactNameFirst`, `…_AConanLookupReadsACopiedReferenceCommandOrPage`, `…_TheShadowingCheckReadsTheSearchOfTheName` | each under 10 ms; the package 0.9 to 1.2 s on a loaded machine [V] | ConanCenter's ping header, answers of a few hundred bytes | nothing measurable [I] |
+| Kit | check 22 with the search of a part of a name, check 28 with the mirror's plan | check 28 0.02 s [V] | three names' references; recipes under 1 KB | nothing measurable [I] |
+| Unit, `internal/proxy/upstream` | `TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint` also asserts the header | unchanged [V] | one header | nothing [I] |
+| Integration, area `conanremote` | two subtests of `TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository`: a mirror pass of `tiny`, the shadowing check of a first upload | 0.42 s and 0.14 s; the test 3.8 s, its package 5.1 s [V] | four recipes of one header, under 1 KB each | the shard holding `conanremote`: about 0.6 s [I] |
+| Render | `new-conan-remote` gains the failed test (`test-hint`); `repository-conan-upstream` (power: search, lookup of a conan.io page, an unknown name), both in English and German, in Conan's budget | 18 and 24 pictures a language, no finding [V] | the server's answers from the route; one seed repository | a push that changes Conan's own code |
+| Web unit | the three hints in `server-texts.spec.ts`, `conanSearch` in `remote-upstream.spec.ts` | under 0.1 s [I] | none | nothing measurable [I] |
+
+No e2e leg is added. The run against ConanCenter (the ping, the search, a lookup, a mirror plan of `zlib`'s newest version: 11 requests,
+16 KB) is a measurement written down in formats/conan.md's decisions, not a test.

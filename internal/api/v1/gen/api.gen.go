@@ -10087,6 +10087,7 @@ const (
 	UpstreamCatalogueSearchHintAptIndex             UpstreamCatalogueSearchHint = "aptIndex"
 	UpstreamCatalogueSearchHintCargoSearch          UpstreamCatalogueSearchHint = "cargoSearch"
 	UpstreamCatalogueSearchHintComposerSearch       UpstreamCatalogueSearchHint = "composerSearch"
+	UpstreamCatalogueSearchHintConanSearch          UpstreamCatalogueSearchHint = "conanSearch"
 	UpstreamCatalogueSearchHintCondaIndex           UpstreamCatalogueSearchHint = "condaIndex"
 	UpstreamCatalogueSearchHintDockerHub            UpstreamCatalogueSearchHint = "dockerHub"
 	UpstreamCatalogueSearchHintDockerHubUnavailable UpstreamCatalogueSearchHint = "dockerHubUnavailable"
@@ -10120,6 +10121,8 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintCargoSearch:
 		return true
 	case UpstreamCatalogueSearchHintComposerSearch:
+		return true
+	case UpstreamCatalogueSearchHintConanSearch:
 		return true
 	case UpstreamCatalogueSearchHintCondaIndex:
 		return true
@@ -18340,7 +18343,8 @@ type ConnectionTestStage struct {
 	// `conda_anaconda_terms`, `conda_channel_expected`, `cargo_sparse_index_expected`, `cargo_git_index`,
 	// `cargo_config_unreadable`, `composer_web_page`, `composer_v1_only`, `composer_root_unreadable`, `rpm_root_expected`,
 	// `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`,
-	// `pub_hosted_url_expected`, `pub_probe_package_absent`, `pub_listing_unreadable`, `pub_archive_host_not_allowed`.
+	// `pub_hosted_url_expected`, `pub_probe_package_absent`, `pub_listing_unreadable`, `pub_archive_host_not_allowed`,
+	// `conan_web_page`, `conan_no_capabilities`, `conan_no_revisions`.
 	Reason *string                  `json:"reason"`
 	State  ConnectionTestStageState `json:"state"`
 }
@@ -30181,7 +30185,8 @@ type UpstreamCatalogue struct {
 	// remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
 	// names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
 	// (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018); `pubSearch` the
-	// search API of a hosted pub repository (formats/pub.md R-PUB-017);
+	// search API of a hosted pub repository (formats/pub.md R-PUB-017); `conanSearch` a Conan remote's recipe search
+	// (formats/conan.md R-CONAN-020);
 	// `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
 	// upstream without a search and without a hint of its own.
 	// Null where the format names none.
@@ -30217,7 +30222,8 @@ type UpstreamCatalogueSearch string
 // remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
 // names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
 // (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018); `pubSearch` the
-// search API of a hosted pub repository (formats/pub.md R-PUB-017);
+// search API of a hosted pub repository (formats/pub.md R-PUB-017); `conanSearch` a Conan remote's recipe search
+// (formats/conan.md R-CONAN-020);
 // `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
 // upstream without a search and without a hint of its own.
 // Null where the format names none.

@@ -22665,7 +22665,8 @@ export interface components {
              *     `conda_anaconda_terms`, `conda_channel_expected`, `cargo_sparse_index_expected`, `cargo_git_index`,
              *     `cargo_config_unreadable`, `composer_web_page`, `composer_v1_only`, `composer_root_unreadable`, `rpm_root_expected`,
              *     `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`,
-             *     `pub_hosted_url_expected`, `pub_probe_package_absent`, `pub_listing_unreadable`, `pub_archive_host_not_allowed`.
+             *     `pub_hosted_url_expected`, `pub_probe_package_absent`, `pub_listing_unreadable`, `pub_archive_host_not_allowed`,
+             *     `conan_web_page`, `conan_no_capabilities`, `conan_no_revisions`.
              */
             reason: string | null;
             detail: string | null;
@@ -29771,13 +29772,14 @@ export interface components {
              *     remote's stored indexes (formats/alpine.md R-APK-017); `cargoSearch` the web API a Cargo registry's config.json
              *     names (formats/cargo.md R-CARGO-018); `composerSearch` the search a Composer repository's packages.json names
              *     (formats/composer.md R-COMPOSER-018); `rubygemsSearch` the search API of a gem source (formats/rubygems.md R-GEMS-018); `pubSearch` the
-             *     search API of a hosted pub repository (formats/pub.md R-PUB-017);
+             *     search API of a hosted pub repository (formats/pub.md R-PUB-017); `conanSearch` a Conan remote's recipe search
+             *     (formats/conan.md R-CONAN-020);
              *     `rpmIndex` an RPM remote's parsed roots (formats/rpm.md R-RPM-016); `noSearch` an
              *     upstream without a search and without a hint of its own.
              *     Null where the format names none.
              * @enum {string|null}
              */
-            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "nugetV2Search" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "cargoSearch" | "composerSearch" | "rubygemsSearch" | "rpmIndex" | "pubSearch" | "noSearch" | null;
+            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "nugetV2Search" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "condaIndex" | "apkIndex" | "cargoSearch" | "composerSearch" | "rubygemsSearch" | "rpmIndex" | "pubSearch" | "conanSearch" | "noSearch" | null;
             /**
              * @description The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
              *     Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every

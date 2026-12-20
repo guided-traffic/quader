@@ -52,9 +52,7 @@ func remoteFacts(d *formats.Descriptor) {
 	// No list of Conan's API names a digest of a file; the revision is the format's own check (R-CONAN-018).
 	d.ChecksumRequireUnsupported = true
 	d.Probes = []formats.ProbeRoute{{Route: routeRecipeFile, Method: http.MethodHead, What: "a HEAD of a recipe revision's conanfile.py"}}
-	d.Catalogue = formats.CatalogueDeclaration{
-		Lookup: true, NoSearch: "the search of the catalogue comes with package CONAN-7 (formats/conan.md R-CONAN-020)", NoLevels: noLevels,
-	}
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{}
 	// The files of a recipe and of a binary that one caller fetches at once for a version (R-OPS-049).
 	d.DownloadUnit = formats.DownloadUnitVersion
@@ -75,9 +73,13 @@ var (
 	_ formats.VersionLister = remoteAdapter{}
 )
 
-// UpstreamRequest maps a document's path and a file's stored path to the path a client asks for them at, below the upstream's URL.
+// UpstreamRequest maps a document's path and a file's stored path to the path a client asks for them at, below the upstream's URL, and
+// the document that stands for a package to the recipe search of its name (Q-CONAN-62).
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	target := p.Path
+	if name, ok := packageSearch(p); ok {
+		return upstreamGet(ctx, rc, pathSearch, searchOfName(name))
+	}
 	if l, ok := parseStored(p.Path); ok {
 		target = l.client(l.file)
 	} else if _, ok := documentOf(p); !ok {
@@ -250,9 +252,26 @@ func (d document) ofVersion() bool {
 	return (d.kind == docLatest || d.kind == docRevisions) && d.l.isRecipe()
 }
 
-// ProbeContent implements [formats.RemoteAdapter]: a probe names its files (R-REPO-065).
-func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p formats.Probe) ([]discover.Item, error) {
-	return formats.ProbeFiles(p), nil
+// ProbeContent implements [formats.RemoteAdapter] (R-REPO-065): a probe of a recipe revision is every recipe file of it, by its files
+// answer, so that a download ahead stores what a mirror pass stores of the version, conan_sources.tgz among them (Q-CONAN-61); a probe
+// whose revision the upstream does not list is its own files.
+func (remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p formats.Probe) ([]discover.Item, error) {
+	if len(p.Files) == 0 {
+		return nil, nil
+	}
+	l, ok := parseStored(p.Files[0].Path)
+	if !ok || !l.isRecipe() {
+		return formats.ProbeFiles(p), nil
+	}
+	files, found, err := recipeFiles(ctx, u, l)
+	if err != nil || !found || len(files) == 0 {
+		return formats.ProbeFiles(p), err
+	}
+	items := make([]discover.Item, len(files))
+	for i, f := range files {
+		items[i] = discover.Item{Version: p.Version, Path: f}
+	}
+	return items, nil
 }
 
 // versionCanon is the format's version canon (remote-curation.md R-CUR-006): a reference without its name, as Quader names a version.

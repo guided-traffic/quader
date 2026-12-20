@@ -193,7 +193,7 @@ addresses, source network and client certificate on Address, and with a `sourceN
 - **Format** (`format`) names the probe path or the file asked (Q-REPO-546) and gives the answer to the format's `catalog.Entry.Hint`,
   when the format has one and the stage Credential followed no Bearer challenge (a challenge is the registry's API, whatever page it
   carries: Quay's `/v2/` is `text/html`) (ADR-329): `formats.Register` derives it from the remote adapter's optional
-  `formats.ProbeHinter`, which reads a `catalog.ProbeAnswer` (the address asked, the status, the media type, at most 64 KiB of the body and `Cut` when there was more;
+  `formats.ProbeHinter`, which reads a `catalog.ProbeAnswer` (the address asked, the status, the media type, the header, at most 64 KiB of the body and `Cut` when there was more;
   `WebPage` tells a page for a browser) and gives `hint`, a code and a sentence. A hint fails the stage with its code; so does a `404` or
   `410` (`probe_not_found`) and another error status (`probe_error`). The hooks are the `probe_hint.go` of the formats with **Hint** in
   [format-capabilities.md](format-capabilities.md#the-upstream-of-a-remote).

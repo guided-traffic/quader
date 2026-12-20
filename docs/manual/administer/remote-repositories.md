@@ -68,13 +68,14 @@ decided; a failed stage names its reason, **Technical details** the upstream's a
 | Credential | the credential refused or needed; a registry's token service on a host not listed (offers **Allow**) |
 | Format | nothing at the address (a generic remote offers **Try a file**), or a wrong root, often a website |
 
-The reason then names the root the format expects, such as:
+The reason names the root the format expects:
 
 | Format | Address to enter |
 |---|---|
 | Ansible | `https://galaxy.ansible.com/api/` |
 | Cargo | `https://index.crates.io/` |
 | Composer | `https://repo.packagist.org/` |
+| Conan | `https://center2.conan.io/` |
 | Conda | `https://conda.anaconda.org/conda-forge/` |
 | Container images | `https://registry-1.docker.io/` |
 | Go | `https://proxy.golang.org/` |

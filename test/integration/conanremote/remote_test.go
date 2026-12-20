@@ -19,7 +19,7 @@ import (
 
 // Integration, area conanremote: one installation, two remotes over the stub and a local repository, recipes of one header and one binary of one file. The stub's
 // counts show what the remote asked, the rows what it stored.
-func TestR_CONAN_017_To_R_CONAN_019_ARemoteReadsAConanRepository(t *testing.T) {
+func TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository(t *testing.T) {
 	const (
 		before, after         = "2026-12-01T10:00:00.250+0000", "2026-12-02T10:00:00.500+0000"
 		beforeText, afterText = "2026-12-01T10:00:00.250000Z", "2026-12-02T10:00:00.500000Z"
@@ -215,4 +215,6 @@ func TestR_CONAN_017_To_R_CONAN_019_ARemoteReadsAConanRepository(t *testing.T) {
 		}
 		e.refused(remote, ref+"/latest", http.StatusNotFound, "not_found")
 	})
+
+	catalogueCases(t, e)
 }

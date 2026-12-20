@@ -286,7 +286,10 @@ import {
 } from './states';
 import {
   answerComposer,
+  answerConan,
+  conanRepos,
   upstreamComposerWalk,
+  upstreamConanWalk,
   upstreamRubyGemsWalk,
   answerRubyGems,
   upstreamCopiedWalk,
@@ -3766,14 +3769,18 @@ async function* rubygemsRemoteForm(page: Page): AsyncGenerator<string> {
   await page.unroute('**/upstream-tests');
 }
 
-/** A passed test of ConanCenter as the server answers it: the ping, whose answer has no body. */
+/** A passed test of ConanCenter as the server answers it: the ping, whose answer has no body and names its capabilities in a header. */
 const conanPassed = passedTest({
   asked: 'https://center2.conan.io/v1/ping',
   status: '200 OK',
-  format: { probePath: 'v1/ping' },
+  format: { probePath: 'v1/ping', capabilities: 'complex_search, checksum_deploy, revisions, matrix_params' },
 });
 
-/** A new Conan remote (formats/conan.md R-CONAN-017): ConanCenter in the field, tested in stages (answered by the route, so it is not contacted). */
+/**
+ * A new Conan remote (formats/conan.md R-CONAN-020): ConanCenter in the field, tested in stages, the stage Format naming the remote's
+ * capabilities; then ConanCenter's site typed, whose test fails with the format's hint. The tests are answered by the route, so no
+ * upstream is contacted, and nothing is created.
+ */
 async function* conanRemoteForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
   await page.locator('main input[name="class"][value="remote"]').check();
@@ -3784,6 +3791,20 @@ async function* conanRemoteForm(page: Page): AsyncGenerator<string> {
   await upstream.locator('.test > button').click();
   await expect(upstream.locator('[data-stage="format"]')).toBeVisible();
   yield 'test';
+  await page.unroute('**/upstream-tests');
+  await page.locator('#f-remote-url').fill('https://conan.io/center/');
+  const body = hintTest(
+    'https://conan.io/center/v1/ping',
+    '404 Not Found',
+    'text/html; charset=utf-8',
+    'conan_web_page',
+    "https://conan.io/center/v1/ping answered with a web page, not as a Conan remote. ConanCenter's remote is https://center2.conan.io/.",
+    'v1/ping',
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, body));
+  await upstream.locator('.test > button').click();
+  await hintShown(upstream);
+  yield 'test-hint';
   await page.unroute('**/upstream-tests');
 }
 
@@ -5925,6 +5946,9 @@ export const screens: readonly Screen[] = [
   { id: 'repository-terraform-upstream-guide', path: `${O}/repositories/terraform-registry/upstream`, kinds: ['power'], walk: upstreamTerraformGuideWalk, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-go-upstream-guide', path: `${O}/repositories/${goRepos.mirror}/upstream`, kinds: ['power'], walk: upstreamGoGuideWalk, expected: upstreamExpected, de: true },
   { id: 'repository-maven-upstream-guide', path: `${O}/repositories/${mavenRepos.central}/upstream`, kinds: ['power'], walk: upstreamMavenGuideWalk, expected: upstreamExpected, de: true },
+  // A Conan remote of ConanCenter (formats/conan.md R-CONAN-020, Q-CONAN-59, Q-CONAN-60): the recipe search and its names, a recipe's page
+  // on conan.io pasted and found with its versions, and a name ConanCenter does not have.
+  { id: 'repository-conan-upstream', path: `${O}/repositories/${conanRepos.remote}/upstream`, kinds: ['power'], walk: upstreamConanWalk, answers: answerConan, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-upstream-not-indexed', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamNotIndexedWalk, expected: upstreamGuideExpected, de: true },

@@ -1,15 +1,15 @@
 //go:build integration
 
 // Package conanremote tests the remote class of the Conan format against the integration stack and the counting upstream of
-// test/conanstub (formats/conan.md R-CONAN-017 to R-CONAN-019): an answer fetched once per freshness period and rendered anew, a 404
+// test/conanstub (formats/conan.md R-CONAN-017 to R-CONAN-020): an answer fetched once per freshness period and rendered anew, a 404
 // remembered, a file fetched once after its revision's manifest, a file that is not its revision's or not the one its answer states
 // refused and not stored, a file below metadata/ read again after the period, the upstream's 401, a revision the upstream dropped that
 // stays listed and served and its version's mark, the search with its period and its fallback, a copy into a local repository, which
-// fetches what the remote lacks (Q-CONAN-57), and the purge of a restore (R-BAK-008).
-// The reading and the rendering of the answers, every mismatch and the archive past the bounds are the unit tests' and the kit's
-// (internal/formats/conan). The stub runs in the test process on TLS as center.conan.localhost; the replica reaches it through
-// app.Options.DialOverride, and the egress rules admit the loopback address it listens on, as an operator would. Recipes of one header
-// and binaries of one file, each file below a kilobyte, built in the test.
+// fetches what the remote lacks (Q-CONAN-57), the purge of a restore (R-BAK-008), a mirror pass and the shadowing check of a first upload
+// (catalogue_test.go). The reading and the rendering of the answers, every mismatch, the archive past the bounds, the hint, the search and
+// the lookup are the unit tests' and the kit's (internal/formats/conan). The stub runs in the test process on TLS as
+// center.conan.localhost; the replica reaches it through app.Options.DialOverride, and the egress rules admit the loopback address it
+// listens on, as an operator would. Recipes of one header and binaries of one file, each file below a kilobyte, built in the test.
 package conanremote
 
 import (
@@ -46,6 +46,8 @@ type env struct {
 	stub  *conanstub.Server
 	r     *testenv.Replica
 	alice string
+	// uploader may upload to the local of the shadowing check (catalogue_test.go).
+	uploader string
 }
 
 // at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -78,6 +80,7 @@ func newEnv(t *testing.T) *env {
 	e.repo(remote, run.URL("hub"))
 	e.repo(denied, run.URL("denied"))
 	e.st.Repository(promoted, "local", "conan", "")
+	e.uploader = catalogueRepos(e, run.URL(catalogue))
 	alice := e.st.User("alice")
 	e.st.Policy("conan-remote-readers", []string{"read"}, []string{remote, denied}, alice)
 	e.st.Policy("conan-promoters", []string{"read", "deploy"}, []string{promoted}, alice)

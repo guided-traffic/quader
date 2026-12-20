@@ -579,6 +579,10 @@ type ProbeAnswer struct {
 	Address     string
 	Status      int
 	ContentType string
+	// Header is the answer's header, as the upstream sent it (a Conan remote names its capabilities in X-Conan-Server-Capabilities,
+	// formats/conan.md R-CONAN-020, architecture.md Q-ARCH-1406); nil where the test has none to hand. A hint reads it and never
+	// repeats it.
+	Header http.Header
 	// Body is the start of the answer's body, at most 64 KiB, the bound of every answer the test reads; Cut is true when the
 	// answer held more.
 	Body []byte

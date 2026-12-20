@@ -213,6 +213,9 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'pub_probe_package_absent',
       'pub_listing_unreadable',
       'pub_archive_host_not_allowed',
+      'conan_web_page',
+      'conan_no_capabilities',
+      'conan_no_revisions',
     ];
     const said = codes.filter((c) => reasonText(c) === general);
     expect(said).toEqual([]);

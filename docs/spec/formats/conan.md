@@ -683,12 +683,15 @@ Acceptance criteria:
 ### R-CONAN-020 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Partly built** (CONAN-6: the preset, [presets.go](../../../internal/formats/conan/presets.go), and with it the repository
-`upstream/conancenter`; the probe path, so the connection test passes on any `200` until the hint lands; the probe, unit
-`TestR_REPO_065_WhatAProbeOfConanIs`; the catalogue's lookup by exact name and `VersionProbe`,
-[catalogue.go](../../../internal/formats/conan/catalogue.go), with no search and the guide `conan`
-([ADR-814](../../decisions.md#adr-814--the-name-guides-gain-conan-and-the-kit-a-format-without-a-version-list)); the hint, the search, the
-shadowing check and the mirror are CONAN-7's).
+Status: **Built** (CONAN-6: the preset, [presets.go](../../../internal/formats/conan/presets.go), and with it the repository
+`upstream/conancenter`; the probe, unit `TestR_REPO_065_WhatAProbeOfConanIs`; the lookup by exact name and `VersionProbe`. CONAN-7: the
+hint and the stage's fact, [probe_hint.go](../../../internal/formats/conan/probe_hint.go); the search and the lookup's reader,
+[catalogue.go](../../../internal/formats/conan/catalogue.go) and [catalogue_read.go](../../../internal/formats/conan/catalogue_read.go); the
+shadowing check, [shadow.go](../../../internal/formats/conan/shadow.go); the mirror and the probe's content,
+[mirror.go](../../../internal/formats/conan/mirror.go) and `ProbeContent` of [remote.go](../../../internal/formats/conan/remote.go). Units
+`TestR_CONAN_020_TheHintNamesAWebPageAndARemoteWithoutRevisions`, `TestR_CONAN_020_TheSearchNamesEachPackageOnceTheExactNameFirst`,
+`TestR_CONAN_020_AConanLookupReadsACopiedReferenceCommandOrPage`, `TestR_CONAN_020_TheShadowingCheckReadsTheSearchOfTheName`; kit
+`TestR_CONAN_001_Conformance` checks 22 and 28; integration `conanremote`).
 
 - **The preset** (R-REPO-062, Q-CONAN-23), a switched-off repository of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -700,29 +703,40 @@ shadowing check and the mirror are CONAN-7's).
   It carries no terms: ConanCenter publishes none for its remote, and its documentation on using it in production advises keeping its
   packages on one's own server, which a remote does [V-live]. The client's own default remote is the same address [V-doc].
 - **The connection test** (R-UI-288) ends with the format's probe, `GET <url>v1/ping`: it passes when the answer is `200` with
-  `revisions` among the capabilities. The format's hint (`ProbeHinter`):
+  `revisions` among the capabilities, which the stage Format names as its fact `capabilities` (ConanCenter: `complex_search,
+  checksum_deploy, revisions, matrix_params` [V-live 2026-12-20]). The format's hint (`ProbeHinter`, reading the answer's header,
+  [architecture.md](../architecture.md) Q-ARCH-1406):
 
 | Code | When | The words (English) |
 |---|---|---|
 | `conan_web_page` | a success or `404` that is a web page, or the address `https://conan.io/center` | The address answered with a web page, not as a Conan remote. ConanCenter's remote is https://center2.conan.io/. |
 | `conan_no_capabilities` | a `200` without `X-Conan-Server-Capabilities` | The address answered, but not as a Conan remote: its ping names no capabilities. |
-| `conan_no_revisions` | capabilities without `revisions` | The remote does not support revisions, which Conan 2 needs. It may be a Conan 1 server. |
+| `conan_no_revisions` | capabilities without `revisions` | The remote does not support revisions, a requirement of Conan 2. It may be a server for Conan 1. |
 
 - **The probe** (R-REPO-065, Q-CONAN-52): `HEAD` of a recipe revision's `conanfile.py`; it names the revision's `conanmanifest.txt` and
-  `conanfile.py`.
-- **The catalogue** (R-CUR-007, Q-CONAN-25): `Lookup` by exact name through `v2/conans/search?q=<name>/*` (the name's versions), a name
-  outside R-CONAN-003 refused `400 validation_failed` before any request; `Search` through `q=*<term>*`, the first 100 references named by
-  name and version; `VersionProbe` reads the version's `latest` and names the revision's `conanmanifest.txt` and `conanfile.py`.
-- **The shadowing check** (R-REPO-048) asks the upstream's search for `<name>/*`.
-- **The mirror** (R-REPO-051): `names` only, the names the include patterns name literally; a pass's plan is every version's newest recipe
-  revision with its recipe files, newest version first, within the version bounds (R-REPO-052); binaries are fetched by clients, not by
-  the mirror (H-4350).
+  `conanfile.py`, and its download is every recipe file the revision's `files` answer names, the manifest first and `conan_sources.tgz`
+  among them (Q-CONAN-61).
+- **The catalogue** (R-CUR-007, Q-CONAN-25): `Lookup` by exact name through `v2/conans/search?q=<name>/*` (the name's versions, newest
+  first by Conan's order), its text read as a name, a reference, a command of the client or a recipe's page on conan.io (Q-CONAN-60), a
+  name outside R-CONAN-003 refused `422 validation_failed` before any request; `Search` through `q=*<term>*`, one request, each name once
+  with its newest version, the name the text spells first, then by name, the first 100 names with their total (Q-CONAN-59); a text with a
+  character no name has finds nothing and asks nothing; a remote whose search answers `404`, `405`, `410` or `501` offers none for the
+  cache period (R-CUR-008). `VersionProbe` reads the version's `latest` and names the revision's `conanmanifest.txt` and `conanfile.py`.
+- **The shadowing check** (R-REPO-048, Q-CONAN-62) asks the upstream's search for `<name>/*` and reads the answer: served when it holds a
+  reference of the name, not served when it holds none or answers `404` or `410` (ConanCenter answers `200` with no result for a name it
+  does not have [V-live 2026-12-20]), undetermined for anything else.
+- **The mirror** (R-REPO-051, Q-CONAN-61): `names` only, the names the include patterns name literally; a pass's plan is, for each version
+  the version bounds and the delivery rules keep (R-REPO-052), newest first by Conan's order, the newest recipe revision with every recipe
+  file its `files` answer names; a version outside the bounds costs no request. Binaries are fetched by clients, not by the mirror
+  (H-4350).
 
 Acceptance criteria:
 
-- Unit (`conan`): the hint for a web page, a `200` without the header, capabilities without `revisions`, ConanCenter's header (none).
-- Kit: the probe and the catalogue's cases. Integration (`conanremote`): a mirror pass with `include: ["tiny"]` stores its recipes and asks
-  for no other name; a first upload of a name the remote serves `403 shadows_remote_package`.
+- Unit (`conan`): the hint for a web page, a `200` without the header, capabilities without `revisions`, ConanCenter's header (none);
+  the search's names and its order; the lookup's texts; the shadowing probe's verdicts.
+- Kit: the probe and the catalogue's cases, the search of a part of a name among them; a mirror pass and a download ahead store the same.
+  Integration (`conanremote`): a mirror pass with `include: ["tiny"]` stores every recipe file and asks for no other name; a first upload
+  of a name the remote serves `403 shadows_remote_package`, one it does not serve taken.
 
 ## The virtual class
 
@@ -967,7 +981,8 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-5: the leaves, the kit, the renderers and the cases of
 [conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads, reads, removals, restores and copies; CONAN-6: the kit with
-the class remote and [conanremote](../../../test/integration/conanremote/remote_test.go), a copy out of the remote among its cases).
+the class remote and [conanremote](../../../test/integration/conanremote/remote_test.go), a copy out of the remote among its cases; CONAN-7: the catalogue's units and the cases of
+R-CONAN-020 in [conanremote](../../../test/integration/conanremote/catalogue_test.go)).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1003,7 +1018,9 @@ sentence of ecosystems OSV lacks ([vulnerability-scanning.md](../vulnerability-s
 [spec/README.md](../README.md). Made by CONAN-3: R-ARCH-003's tree, R-API-079's row, R-AUTH-033's row and R-AUTHZ-034's row. Made by
 CONAN-4: R-STOR-071's row. Made by CONAN-5: R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-019's list and the copy's path in
 R-ARCH-008's contract. Made by CONAN-6: R-REPO-079's row, R-REPO-065's probe row, R-REPO-066's preset repository, R-OPS-049's row, the
-guide `conan` and the lookup's row of R-CUR-029 ([remote-curation.md](../remote-curation.md)). Made by the packages that build the rest of
+guide `conan` and the lookup's row of R-CUR-029 ([remote-curation.md](../remote-curation.md)). Made by CONAN-7: R-OPS-049's mirror, the lookup's rows of R-CUR-029 and the hint `conanSearch` in
+Q-CUR-166's table ([remote-curation.md](../remote-curation.md)); the header of a probe's answer in R-ARCH-008's contract block
+([architecture.md](../architecture.md) Q-ARCH-1406). Made by the packages that build the rest of
 the format (the plan's checklist): R-VULN-038's list of formats without a runtime and the
 formats R-EP-018 names (CONAN-9).
 
@@ -1878,6 +1895,81 @@ revision without a file its manifest names is refused (R-CONAN-012).
 **Choice:** (a). An archive the remote stored past the bounds of the check (Q-CONAN-49) refuses the copy, as an upload of it is refused.
 **Applied in the spec:** R-CONAN-015, H-4392, H-4395.
 
+### Q-CONAN-59 · The search lists names, the exact name first
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+the owner objects. Built: `Search` of [catalogue.go](../../../internal/formats/conan/catalogue.go).
+
+Context: the recipe search answers references, one per version, in one answer without pages: `*a*` is 4,121 references of 833 names in
+100 KB, 0.25 s; `*ssl*` 111 references of six names; the name `zlib` comes after `zlib-ng` [V-live 2026-12-20]. A hit of the tab Upstream
+is a package (R-CUR-007).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One hit per name with its newest version by Conan's order, the name the text spells first, then by name; the first 100 names, the total known (chosen) | A package once, as every other format; the name typed is the first hit | The answer is read whole for one page |
+| (b) One hit per reference, in the upstream's order | The answer as it came | `openssl` 80 times; the name typed is not first |
+| (c) The name `<text>/*` alone | One small answer | No search: the part of a name finds nothing |
+
+**Choice:** (a). The text is lower case and of the characters a name has; another character finds nothing and asks nothing, as `*` or `?`
+would ask another question. A later page of the list asks the search again. The total is known, so the screen counts the hits. **Applied in the spec:** R-CONAN-020; [remote-curation.md](../remote-curation.md)
+Q-CUR-166's table.
+
+### Q-CONAN-60 · The lookup reads a reference, the client's commands and a recipe's page
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+the owner objects. Built: `ReadLookup` of [catalogue_read.go](../../../internal/formats/conan/catalogue_read.go).
+
+Context: what a person copies is a reference from a conanfile or a lockfile (`zlib/1.3.1`, `zlib/[>=1.2 <2]`, `zlib/1.3.1#<rrev>`), the
+command ConanCenter's page offers (`conan install --requires=zlib/1.3.1`) or the page's address
+(`https://conan.io/center/recipes/zlib?version=1.3.1`) [V-live 2026-12-20]. The lookup names a package and the version it pins
+(R-CUR-029, Q-CUR-286).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name before `/`, in lower case; the version after it with `@user/channel`, without `#revision` and `:package_id`; a range or a pattern no version; `--requires` and `--tool-requires` of any command, the first argument of `download`, `list`, `search`, `inspect`; the page's name and its `version` (chosen) | Every form a person copies opens the package; a pinned version filters the first page | A path argument (`conan install .`) is refused as no name |
+| (b) The name alone | Nothing to read | A copied reference is refused |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-020; [remote-curation.md](../remote-curation.md) R-CUR-029's tables.
+
+### Q-CONAN-61 · A mirror and a download ahead take every recipe file of the newest revision
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+the owner objects. Built: `MirrorPlan` and `recipeFiles` of [mirror.go](../../../internal/formats/conan/mirror.go), `ProbeContent` of
+[remote.go](../../../internal/formats/conan/remote.go).
+
+Context: a recipe revision is `conanmanifest.txt`, `conanfile.py`, `conan_export.tgz` and `conan_sources.tgz`, the last fetched by a client
+only to build from source; once the upstream drops the revision, what the remote did not fetch is lost (H-4392). ConanCenter's `zlib/1.4`
+is four files of 4,856 bytes, its sources 1,231 [V-live 2026-12-20]. Kit check 28 holds a mirror pass and a download ahead of a version to
+the same files.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both read the revision's `files` answer and take every recipe file in it, the manifest first (chosen) | A mirrored or downloaded version builds from source after the upstream dropped it | One request more for a probe's download |
+| (b) The manifest and `conanfile.py`, which make the revision complete | No extra request | The sources are lost with the revision |
+| (c) The mirror every file, the download ahead two | — | Check 28 refuses it; the two would store different versions |
+
+**Choice:** (a). The newest recipe revision of a version alone: an older one a lockfile pins stays the client's to fetch (H-4392). A
+version the bounds leave out is not read. **Applied in the spec:** R-CONAN-020; [operations-and-observability.md](../operations-and-observability.md)
+R-OPS-049's row.
+
+### Q-CONAN-62 · The shadowing check reads the search of the name
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+the owner objects. Built: [shadow.go](../../../internal/formats/conan/shadow.go), `UpstreamRequest` of
+[remote.go](../../../internal/formats/conan/remote.go).
+
+Context: the document that stands for a Conan package is its recipe search, `v2/conans/search/<name>`, which names no upstream path
+(`Format.PackageDocumentPath`), so the check found every name not served. ConanCenter answers `q=<name>/*` with `200` and
+`{"results":[]}` for a name it does not have [V-live 2026-12-20]: the status decides nothing (R-REPO-048, ADR-731).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The document asked as `q=<name>/*` and read by the format: served for a reference of the name, not served for none, `404` or `410` (chosen) | The question the client asks; every doubt refuses the upload with `503` | The answer of a name with many versions is read whole, at most 4 MiB |
+| (b) `latest` of a version | A `404` decides | Needs a version, and the name has many |
+| (c) No check for Conan | — | A local's name shadows a public recipe in a virtual (dependency confusion) |
+
+**Choice:** (a). A remote whose search answers `404` is read as not serving the name (H-4400). **Applied in the spec:** R-CONAN-020.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -1993,13 +2085,15 @@ packages on every remote: it is stored and served with the property `conan.unche
 manifest, `conanfile.py` and `conaninfo.txt` are checked, and the whole archive where the upstream states `X-Checksum-Sha256`, as
 ConanCenter does. No package of ConanCenter is known to be past a bound; its `boost/1.86.0` is far from each.
 
-### H-4392 · A revision the upstream dropped keeps only the files a client had fetched
+### H-4392 · A revision the upstream dropped keeps only the files Quader fetched
 
-Component: the held revisions (R-CONAN-017). Subject: a recipe revision whose `conan_sources.tgz` no client fetched, as only a build from
-source does, or a binary whose recipe's `conan_export.tgz` was not. **Live** once an upstream deletes the revision: its `files` answer names
-what the remote holds, so a build from source through Quader misses the exported sources and fails in the recipe. An install of a binary
-that was installed through Quader before has every file. To outlive the upstream, copy the version into a local
-repository: the copy fetches the missing files while the upstream has them, and is refused where it has them no longer (Q-CONAN-57).
+Component: the held revisions (R-CONAN-017). Subject: a recipe revision neither mirrored nor downloaded ahead, whose `conan_sources.tgz`
+no client fetched, as only a build from source does, or a binary whose recipe's `conan_export.tgz` was not; and an older recipe revision of
+a mirrored version, which a mirror does not take (Q-CONAN-61). **Live** once an upstream deletes the revision: its `files` answer names what
+the remote holds, so a build from source through Quader misses the exported sources and fails in the recipe. The newest revision of each
+version a mirror keeps, and of each version downloaded ahead, has every recipe file. A repository that must outlive its upstream mirrors
+its names, builds each pinned recipe once through Quader, or copies the version into a local repository: the copy fetches the missing
+files while the upstream has them, and is refused where it has them no longer (Q-CONAN-57).
 
 ### H-4395 · A copy out of a remote brings no `metadata/` file and looks for archives under their `.tgz` names alone
 
@@ -2007,3 +2101,10 @@ Component: the copy (R-CONAN-015, Q-CONAN-57). Subject: a version copied out of 
 `metadata/` of a remote are documents, which a copy does not take, so the files of a package signing plugin stay behind and the client's
 plugin finds the copied revision unsigned. An archive the upstream holds as `.txz` or `.tzst` and no client fetched is not found, and the
 copy is refused (`conan_not_cached`) until one `conan download` through the remote fetched it. ConanCenter has `.tgz` alone.
+
+### H-4400 · A remote whose search answers `404` shadows nothing
+
+Component: the shadowing check (R-CONAN-020, Q-CONAN-62). Subject: a remote whose server answers the recipe search with `404` or `410`.
+**Dormant** for ConanCenter, which serves the search [V-live 2026-12-20]; not verified for other servers. Such a remote is read as serving no name, so a local's first
+upload of a name it serves is taken and the local's recipe shadows the remote's in a virtual repository. The remote's search is off on its
+tab Upstream as well, which shows it.

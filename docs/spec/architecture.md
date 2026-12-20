@@ -2371,8 +2371,8 @@ func (r PageRefresh) StoredUpstream() discover.Upstream
 func RefreshDocument(ctx context.Context, r PageRefresh) error
 
 // ProbeHinter reads the answer of the upstream test's probe (ProbeAnswer = catalog.ProbeAnswer: the address asked, the status, the media
-// type, at most 64 KiB of the body and whether it held more, and MayReach, the repository's host rule for an address the answer names,
-// Q-ARCH-1384) and gives a hint (ProbeHint = catalog.ProbeHint: a stable code and an English sentence that names the address and never
+// type, the header (Q-ARCH-1406), at most 64 KiB of the body and whether it held more, and MayReach, the repository's host rule for an
+// address the answer names, Q-ARCH-1384) and gives a hint (ProbeHint = catalog.ProbeHint: a stable code and an English sentence that names the address and never
 // repeats the body) where its clients' documented root is often mistyped. It runs for every answer, whatever its status, and never
 // changes the verdict; Register derives catalog.Entry.Hint from it (ADR-329).
 type ProbeHinter interface {
@@ -17773,6 +17773,31 @@ Conan archive has no digest of its own before it is read; its members are held t
 
 **Choice:** (a). A reserved check type is passed over, as liblzma does; a filter other than a lone LZMA2 stays refused, as in the blocks
 reader. **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-1406 · The contract gains the header of a probe's answer and the search hint `conanSearch`, as additions
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+the owner objects. Built: `ProbeAnswer.Header` of [catalog.go](../../internal/formats/catalog/catalog.go), filled by the stage Format of
+[probe.go](../../internal/proxy/upstream/probe.go); `SearchHintConanSearch` of
+[catalogue.go](../../internal/mirror/discover/catalogue.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt).
+Tests: `TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint` (`proxy/upstream`), `TestR_CONAN_020_TheHintNamesAWebPageAndARemoteWithoutRevisions`
+(`formats/conan`).
+
+Context: a Conan remote's ping answers `200` with no body and names what it serves in the header `X-Conan-Server-Capabilities`; Conan 2
+needs `revisions` among them [V-live 2026-12-20, ConanCenter] ([formats/conan.md](formats/conan.md) R-CONAN-020). A hint read the address,
+the status, the media type and the body, never the header. Conan's search needs a hint of the closed list `discover.SearchHints`. The
+surface is frozen (R-ARCH-025).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ProbeAnswer.Header http.Header`, the answer's header as it came, and one list value; `ContractVersion` stays where it stands (chosen) | A format reads what its protocol says in a header, as its client does; a format that ignores the field behaves as before | One field and one value more on the surface |
+| (b) The header's value as one more field of its own | Narrow | A field per format's header |
+| (c) No check of the capabilities | No contract change | A Conan 1 server passes the test and fails at the client's first install |
+
+**Choice:** (a). A hint reads the header and never repeats it; both are additions, recorded in the frozen surface's file
+([ADR-820](../decisions.md#adr-820--the-format-contract-gains-the-header-of-a-probes-answer-and-conans-search-hint)). **Applied in the
+spec:** R-ARCH-008's contract block; [formats/conan.md](formats/conan.md) R-CONAN-020; [remote-curation.md](remote-curation.md) Q-CUR-166's
+table.
 
 ### Q-ARCH-1402 · The contract gains the guide `conan`, and the kit a format whose version list is no document
 

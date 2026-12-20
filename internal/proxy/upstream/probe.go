@@ -552,7 +552,7 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 	// carries: Quay answers /v2/ with 401, the challenge and a text/html body [V-live 2026-12-17]. The hint reads the other answers.
 	if p.hint != nil && !p.challenged {
 		a := catalog.ProbeAnswer{
-			Address: p.asked, Status: p.status, ContentType: ct, Body: p.body, Cut: p.cut,
+			Address: p.asked, Status: p.status, ContentType: ct, Header: p.header, Body: p.body, Cut: p.cut,
 			// The host rule of every fetch of the repository (Q-ARCH-1384): an address the answer names is reached as a fill reaches it.
 			MayReach: func(u *url.URL) bool { return p.cl.Allowed(u) == nil },
 		}

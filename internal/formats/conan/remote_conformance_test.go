@@ -53,6 +53,8 @@ func kitRemote(versions ...string) *formattest.MemRemote {
 	m.Queries = func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
 		return &formats.QueryResult{ContentType: mediaJSON, Body: conantest.ResultsJSON(refs...)}, nil
 	}
+	// The search of the name, as a mirror pass reads it (the package's document, which UpstreamRequest asks as q=<name>/*).
+	m.Docs[pathSearch+"/"+kitPackage] = conantest.ResultsJSON(refs...)
 	return m
 }
 
@@ -108,7 +110,7 @@ func holdRefused(h *formattest.Host) error {
 	return st.Complete(ctx, nil, row.ID, at, nil)
 }
 
-// remoteConformance adds the class remote's fixtures to the kit's: check 4 (a document stored as it came), 22 (the lookup by exact name), 23 and
+// remoteConformance adds the class remote's fixtures to the kit's: check 4 (a document stored as it came), 22 (the lookup by exact name and the search of a part of a name), 23 and
 // 24 (the delivery rules and a held version over the recipe search) and 28 (what a download ahead stores of a version).
 func remoteConformance(fx *formattest.Fixture) {
 	up := kitRemote(kitKept, kitRefused)
@@ -123,9 +125,15 @@ func remoteConformance(fx *formattest.Fixture) {
 	fx.Probes = []string{refused.Path("conanfile.py")}
 	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
 		Name: "a Conan remote", Base: kitUpstream, Limit: 1, Documents: up.Docs, Package: kitPackage, Absent: "kit_absent", Malformed: "Kit Core",
+		Search: "kit",
 		Answers: map[string]formattest.CannedAnswer{
 			kitUpstream + search: {
 				Body: conantest.ResultsJSON(kitPackage+"/1.0.0", kitPackage+"/"+kitKept, kitPackage+"/"+kitRefused), Header: http.Header{"Content-Type": {mediaJSON}},
+			},
+			// The search of a part of a name: the references of three names, in the upstream's order.
+			kitUpstream + pathSearch + "?q=%2Akit%2A": {
+				Body:   conantest.ResultsJSON("kitchen/0.3.0", kitPackage+"/1.0.0", kitPackage+"/"+kitKept, "kit_extras/2.1.0@acme/stable"),
+				Header: http.Header{"Content-Type": {mediaJSON}},
 			},
 		},
 	}}}
