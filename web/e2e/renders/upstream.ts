@@ -1446,14 +1446,20 @@ export const upstreamGoGuideWalk = guideWalk(guideCaps('goModule', [{ kind: 'pac
 /** Maven Central: its site's search and the guide of groupId:artifactId. */
 export const upstreamMavenGuideWalk = guideWalk(guideCaps('maven', [{ kind: 'packages', url: 'https://central.sonatype.com/search', query: 'q' }]));
 
-// ---- pub: a package's name as pub.dev shows it (formats/pub.md R-PUB-017, Q-PUB-42) ----
+// ---- pub: pub.dev's search and a package's name as pub.dev shows it (formats/pub.md R-PUB-017, Q-PUB-23, Q-PUB-42) ----
 
-/**
- * A pub remote while the engine has its search off: pub.dev's api/search is no documented API, and an answer of another shape turns the
- * search off for the cache period (R-CUR-008), so the tab offers the lookup by exact name with the hint noSearch and the guide pub. pub.dev
- * has no search of its own a link could take the field's text to: no site.
- */
-const pubGuideCaps: Schema<'UpstreamCatalogue'> = { ...guideCaps('pub', []), levelsReason: 'A package name has no levels.' };
+/** A pub remote of pub.dev: the search on the repository's own host, the ten names of its first page, and the guide pub. */
+const pubCaps: Schema<'UpstreamCatalogue'> = {
+  ...npmCaps({ searchWindow: 10, searchHint: 'pubSearch', guide: 'pub', levels: [], levelsReason: 'A package name has no levels.', hosts: [] }),
+  mode: 'allExceptBlocked', rules: 0, openRequests: 0, queue: { waiting: 0, running: 0, failed: 0, done: 0 },
+};
+
+/** The hits of "http": ten names of packages on pub.dev, the exact name first; pub.dev's page names neither a version nor a description. */
+function httpHits(): Schema<'UpstreamHit'>[] {
+  return ['http', 'dio', 'http_parser', 'http_interceptor', 'cronet_http', 'cupertino_http', 'shelf', 'http_multi_server', 'web_socket_channel', 'http_mock_adapter'].map(
+    (name, i) => ({ name, description: '', latest: null, updated: null, flags: [], delivery: allExceptBlocked, stored: i < 1 ? 'partial' : 'none', request: null }),
+  );
+}
 
 /** http's newest versions as the lookup answers them: as pub writes them, a pre-release and a retracted one flagged, without a size. */
 function httpVersions(): Schema<'UpstreamVersion'>[] {
@@ -1473,17 +1479,35 @@ function httpVersions(): Schema<'UpstreamVersion'>[] {
   }));
 }
 
-/**
- * A pub remote of pub.dev (the seed's, answered in the browser as the server answers while the search is off): the field with the sentence
- * of an upstream without a search; the guide opened, which sends the reader to the package's page on pub.dev; and a dart pub add line
- * pasted, read as http, its versions as pub writes them, a retracted one marked.
- */
-export async function* upstreamPubGuideWalk(p: Page): AsyncGenerator<string> {
+/** The capabilities of the seed's pub.dev remote, answered before the screen's first load so that its server asks no repository. */
+export async function answerPub(p: Page): Promise<void> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, pubGuideCaps));
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, pubCaps));
+}
+
+/**
+ * A pub remote of pub.dev (the seed's, answered in the browser as the server answers): the field with pub.dev's search and its hint; a
+ * search for http with its hits, the package of that exact name first and the sentence of a list cut at ten names (H-4330, Q-UI-2429); a dart pub add line pasted,
+ * read as http, its versions as pub writes them, a retracted one marked, each covered by the advisories of OSV's ecosystem Pub and none
+ * blocked; and a package pub.dev does not have.
+ */
+export async function* upstreamPubWalk(p: Page): AsyncGenerator<string> {
+  await answerPub(p);
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
-  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(verdictsUrl, (r) => {
+    const asked = r.request().postDataJSON() as Schema<'UpstreamVulnerabilitiesRequest'>;
+    return answer<'UpstreamVulnerabilities'>(r, {
+      notCovered: false,
+      versions: asked.versions.map((version) => {
+        const stored = httpVersions().some((v) => v.version === version && v.stored !== 'none');
+        return { version, stored, verdict: stored ? 'stored' : 'none', reason: null, advisoryId: null, enforced: false };
+      }),
+    });
+  });
+  await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: httpHits(), total: null, nextCursor: null, done: true, truncated: true, note: null, withheld: null }));
   await p.route(packageUrl, (r) => {
+    const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+    if (name.includes('unknown')) return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/pub-dev does not have a package named ${name}.`);
     const versions = httpVersions();
     return answer<'UpstreamPackage'>(r, {
       askedVersion: null, partial: false, commitTags: 0, displayName: null, name: 'http', note: null,
@@ -1492,14 +1516,19 @@ export async function* upstreamPubGuideWalk(p: Page): AsyncGenerator<string> {
     });
   });
   await p.reload();
-  await expect(p.locator(`${tab} [data-testid="upstream-search-hint"]`)).toBeVisible();
+  await expect(p.locator(`${tab} form.search`)).toBeVisible();
   yield '';
-  await openGuide(p);
-  yield 'guide';
+  await open(p, '?q=http');
+  await expect(p.locator(`${tab} quader-data-table tbody tr`).first()).toBeVisible();
+  await expect(p.locator(`${tab} .list-facts`)).toBeVisible();
+  yield 'search';
   await open(p, `?name=${encodeURIComponent('dart pub add http')}`);
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
   await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('http');
   yield 'lookup';
+  await open(p, '?name=http_unknown');
+  await expect(p.locator(`${tab} [data-testid="upstream-not-found"]`)).toBeVisible();
+  yield 'not-found';
   await leaveRoutes(p);
 }
 

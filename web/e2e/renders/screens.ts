@@ -297,7 +297,8 @@ import {
   upstreamLookupWalk,
   upstreamOllamaLookupWalk,
   upstreamMavenGuideWalk,
-  upstreamPubGuideWalk,
+  answerPub,
+  upstreamPubWalk,
   upstreamNotIndexedWalk,
   upstreamIndexLevelsExpected,
   upstreamApkDirectoriesWalk,
@@ -5892,14 +5893,15 @@ export const screens: readonly Screen[] = [
   // A RubyGems remote of rubygems.org (formats/rubygems.md R-GEMS-018, Q-GEMS-50): rubygems.org's search and its hits, a pasted gem install
   // found with its versions as RubyGems writes them and a gem rubygems.org does not have.
   { id: 'repository-rubygems-upstream', path: `${O}/repositories/${rubygemsRepos.remote}/upstream`, kinds: ['power'], walk: upstreamRubyGemsWalk, answers: answerRubyGems, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
+  // A pub remote of pub.dev (formats/pub.md R-PUB-017, Q-PUB-23, Q-PUB-42): pub.dev's search and its hits, a pasted dart pub add found with
+  // its versions as pub writes them and a package pub.dev does not have.
+  { id: 'repository-pub-upstream', path: `${O}/repositories/${pubRepos.remote}/upstream`, kinds: ['power'], walk: upstreamPubWalk, answers: answerPub, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-ollama-upstream-lookup', path: `${O}/repositories/${ollamaRepos.remote}/upstream`, kinds: ['power'], walk: upstreamOllamaLookupWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // An upstream without a search (R-CUR-029): the links to the provider's own search, the guide under the field, a name the upstream
   // does not have and one of no shape (a Terraform remote), and the guides of a Go and a Maven remote.
   { id: 'repository-terraform-upstream-guide', path: `${O}/repositories/terraform-registry/upstream`, kinds: ['power'], walk: upstreamTerraformGuideWalk, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
   { id: 'repository-go-upstream-guide', path: `${O}/repositories/${goRepos.mirror}/upstream`, kinds: ['power'], walk: upstreamGoGuideWalk, expected: upstreamExpected, de: true },
   { id: 'repository-maven-upstream-guide', path: `${O}/repositories/${mavenRepos.central}/upstream`, kinds: ['power'], walk: upstreamMavenGuideWalk, expected: upstreamExpected, de: true },
-  // A pub remote of pub.dev while its search is off (formats/pub.md R-PUB-017, Q-PUB-42): the guide pub, and a package looked up by its name.
-  { id: 'repository-pub-upstream-guide', path: `${O}/repositories/${pubRepos.remote}/upstream`, kinds: ['power'], walk: upstreamPubGuideWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-upstream-not-indexed', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamNotIndexedWalk, expected: upstreamGuideExpected, de: true },
