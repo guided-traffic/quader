@@ -3305,12 +3305,15 @@ const terraformCreate: Screen[] = [
   // members offered are its local repository and the remote of rubygems.org (formats/rubygems.md R-GEMS-024).
   { id: 'new-rubygems-local', path: `/ui/projects/${mainProject}/repositories/new/rubygems`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-rubygems-virtual', path: `/ui/projects/${otherProject}/repositories/new/rubygems`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
-  // A pub local's creation form as it stands before its screens are built (formats/pub.md R-PUB-026): no class virtual. The manual's
-  // shot of the format (docs/manual/formats/pub.md).
+  // A pub local's creation form as it stands before its screens are built (formats/pub.md R-PUB-026). The manual's shot of the format
+  // (docs/manual/formats/pub.md).
   { id: 'new-pub-local', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: createForm('Local') },
   // A new pub remote (formats/pub.md R-PUB-017): pub.dev in the field, its connection test, and a server whose archives lie on a host the
   // repository may not reach.
   { id: 'new-pub-remote', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: pubRemoteForm, de: true },
+  // A pub virtual (formats/pub.md R-PUB-018, R-PUB-019): its members and its deploy target, in the project of the seeded pub repositories,
+  // so the members offered are its local repository and the remote of pub.dev.
+  { id: 'new-pub-virtual', path: `/ui/projects/${otherProject}/repositories/new/pub`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // The remote's settings: its connection test in stages (R-UI-288).
   { id: 'repository-settings-rubygems-remote', path: `/ui/projects/${otherProject}/repositories/${rubygemsRepos.remote}/settings`, kinds: ['admin'], walk: rubygemsRemoteSettings, de: true },
   // A Composer virtual (formats/composer.md R-COMPOSER-019): its members and its deploy target, in the project of the seeded packages.

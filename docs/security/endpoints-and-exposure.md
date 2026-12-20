@@ -265,7 +265,6 @@ format fails the check with its filter taken out and passes it as built:
 | Cargo | the merged index file (the `Merge` fixture) | not recorded; the filter is `readable` of [filter.go](../../internal/formats/cargo/filter.go) |
 | Composer | the merged document of a package's releases (the `Merge` fixture) | not recorded; the filter is `readable` of [filter.go](../../internal/formats/composer/filter.go) |
 | RubyGems | the virtual's built `versions` and the gem's `info` file (`ExposureFixture.Virtual`) | not recorded; the filter is `readable` of [filter.go](../../internal/formats/rubygems/filter.go) |
-| pub | none: pub has no class virtual; a package's listing on the local and the remote class | not recorded; the filter is `readable` of [filter.go](../../internal/formats/pub/filter.go), which a version's document and the advisories read through the listing |
 | pub | the merged listing of a package, a version's document and the advisories (the `Merge` fixture) | `readable` in `memberReadable` of [virtual.go](../../internal/formats/pub/virtual.go) |
 
 NuGet's registration page, whose address names its bounds, is served on the local and the virtual class with a version between them

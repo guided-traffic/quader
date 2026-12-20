@@ -3186,3 +3186,17 @@ runs at a load average of 23 to 37) [V] unless marked [I].
 
 The areas `pubremote` (9.4 s), `composerlocal` (7.8 s) and `vulnsync` (158.5 s) ran green without a case added [V]. With 25 formats the
 cost stays the same: the cases are pub's and Composer's own and run in their areas only.
+
+## 81. What the class virtual of pub adds (PUB-9, 2026-12-20)
+
+A pub virtual repository's merge, its archives, its publish and its advisories (formats/pub.md R-PUB-018 to R-PUB-020, R-PUB-022). Measured
+on the development machine (`darwin/arm64`, beside other sessions' runs at a load average of about 23) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_018_EachVersionComesFromTheFirstMemberThatHasIt`, `TestR_PUB_018_TheListingIsServedOnTheVirtualsAddress`, `TestR_PUB_019_APublishWithoutADeployTargetNamesTheRepository`, `TestR_REPO_065_WhatAProbeOfPubIsThroughAVirtualRepository` | under 10 ms each [V] | listings of a few kilobytes, one archive of about a kilobyte | the job `unit tests`: nothing measurable [I] |
+| Kit, `TestR_PUB_001_Conformance` | check 5 (merge) now runs for pub, over a local and a remote member and over two remotes; check 35 serves the merged listing, a version's document and the advisories | under 0.02 s together [V] | the kit's listings | nothing measurable [I] |
+| Integration, `pubvirtual` | `TestR_PUB_018_R_PUB_019_AVirtualRepositoryMergesItsMembers`, eight subtests over one stack and one replica | the area 5.9 and 6.5 s in two runs, of which the subtests 1.8 s [V] | eight archives of about a kilobyte, two seeded records | the shard of `pubvirtual`: about 6 s [I] |
+| Render | `new-pub-virtual` (admin: the form with its members and its deploy target), in English and German, in pub's budget | 24 pictures a language (four states, light and dark, at 1440, 1024 and 390 px), no finding; about 10.5 s a language on the loaded machine [V] | the seed's two pub repositories | the job `ui-layout`: about 9 s a language at 0.378 s a picture [I] |
+
+No e2e leg is added (PUB-11 is the format's). With 25 formats the cost stays the same: the cases are pub's own and run in its area only.

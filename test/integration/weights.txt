@@ -79,6 +79,7 @@ projects 34
 proxy 174
 publocal 8 # not from that run, which predates the package: 6.3 and 9.1 s of two local runs with the writes beside the publish, until weights.sh next reads CI
 pubremote 7 # not from that run, which predates the package: 7.4 s of one local run with the catalogue's cases, until weights.sh next reads CI
+pubvirtual 6 # not from that run, which predates the package: 5.9 and 6.5 s of two local runs, until weights.sh next reads CI
 pypilocal 22
 pypiremote 12
 pypivirtual 7
