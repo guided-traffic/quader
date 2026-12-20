@@ -19,8 +19,8 @@ publishing. Dart 2.15 or later sends a token to it.
 ```sh
 # example: the repository platform/dart
 export PUB_HOSTED_URL=https://quader.example.com/api/pub/platform/dart/
-dart pub token add https://quader.example.com/api/pub/platform/dart/   # paste the token when asked
-dart pub get                                                           # or: flutter pub get
+dart pub token add "$PUB_HOSTED_URL"   # paste the token when asked
+dart pub get                           # or: flutter pub get
 ```
 
 | Line | Why |
@@ -80,11 +80,11 @@ drops stays listed while the remote holds it.
 
 ## Retract, discontinue and delete
 
-| Act | Where | What the client sees |
-|---|---|---|
-| Retract a version | **Yank version** in the version's menu; **Undo yank** | the listing marks it `retracted`: a lockfile that names it still resolves, a new resolution avoids it |
-| Discontinue a package | `PUT` of the package's `deprecation` in the [API](../reference/api.md), with `alternatePackage` for its replacement; `DELETE` undoes it | `isDiscontinued` and `replacedBy`; the client warns |
-| Delete a version | delete its archive among the repository's files; the [trash can](../use/trash-can.md) restores it | gone from the listing; for 90 days the same version takes only the same bytes |
+| Act | How, and what the client sees |
+|---|---|
+| Retract a version | **Yank version** in the version's menu, **Undo yank** to take it back. The listing marks it `retracted`: a lockfile that names it still resolves, a new resolution avoids it |
+| Discontinue a package | A `PUT` of the package's `deprecation` in the [API](../reference/api.md), with `alternatePackage` for its replacement; `DELETE` undoes it. The client warns of `isDiscontinued` and `replacedBy` |
+| Delete a version | Delete its archive among the repository's files; the [trash can](../use/trash-can.md) restores it. It is gone from the listing; for 90 days the same version takes only the same bytes |
 
 A remote's retraction and discontinuation are its upstream's. pub packages carry no signature and are not matched against advisories.
 

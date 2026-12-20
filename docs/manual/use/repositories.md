@@ -57,7 +57,7 @@ The raw files of a virtual repository of a package format are the files its memb
 you may read serves it. Nothing is fetched from an upstream there; a file no member has stored yet comes through the client address.
 
 **Set up client** shows the address with this installation's host and your client's configuration
-([Connecting a package client](../formats/client-setup.md)). A repository moved to another project changes its address; the old
+([Set up a client](../formats/client-setup.md)). A repository moved to another project changes its address; the old
 answers `404`.
 
 ## What you see

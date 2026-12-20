@@ -74,7 +74,7 @@ created with it. [Permissions](../administer/permissions.md) explains the action
 ## Use a token
 
 Keep the token in the environment variable `QUADER_TOKEN` and let the client read it, so no file holds the secret.
-**Set up client** on a repository shows how ([Connecting a package client](../formats/client-setup.md)).
+**Set up client** on a repository shows how ([Set up a client](../formats/client-setup.md)).
 
 ### With curl and the management API
 

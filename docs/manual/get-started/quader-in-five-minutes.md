@@ -84,7 +84,7 @@ A project or repository is **Private** (members and grants only), **Internal** (
 |---|---|
 | Sign in, find your way, set your language | [Sign in and find your way](sign-in-and-find-your-way.md) |
 | Find a repository or a package | [Search](search.md) |
-| Configure your package manager | [Connecting a package client](../formats/client-setup.md) |
+| Configure your package manager | [Set up a client](../formats/client-setup.md) |
 | Create a token for a tool | [Access tokens](../use/access-tokens.md) |
 | Publish from a CI pipeline without a stored token | [CI pipelines](../use/ci-pipelines.md) |
 | Install and run Quader | [How Quader runs](../operate/overview.md) |

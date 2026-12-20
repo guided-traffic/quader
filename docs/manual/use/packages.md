@@ -84,7 +84,7 @@ Point at the mark for the range and the version it was held against.
    copy the command.
 
 The command holds no token: **Set up client**, at the end of the tabs, configures your client once
-([Connecting a package client](../formats/client-setup.md)). When a remote's rules do not deliver the version, a note names the
+([Set up a client](../formats/client-setup.md)). When a remote's rules do not deliver the version, a note names the
 repository, the reason and its tab **Upstream**.
 
 ## Deprecated, yanked and unlisted versions
