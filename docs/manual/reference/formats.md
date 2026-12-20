@@ -42,7 +42,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Ansible Galaxy | Ansible Galaxy | yes | yes | yes | yes |
 | Cargo | crates.io | yes | yes | yes | yes |
 | Composer | Packagist, Drupal | yes | yes | yes | yes |
-| Conan | ConanCenter | yes | – | – | – |
+| Conan | ConanCenter | yes | yes | yes | – |
 | Conda | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | yes | yes | – | – |
 | Dart and Flutter (pub) | pub.dev | yes | yes | yes | – |
 | Debian (APT) | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | yes | yes | yes | yes |

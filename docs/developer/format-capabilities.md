@@ -42,7 +42,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `cargo` | crates.io | `config.json` | – | yes | – | yes | yes | – | – |
 | `clamav` | – | – | – | – | – | – | – | – | – |
 | `composer` | Packagist, Drupal | `packages.json` | – | yes | – | yes | yes | – | – |
-| `conan` | ConanCenter | `v1/ping` | – | – | – | yes | – | – | – |
+| `conan` | ConanCenter | `v1/ping` | – | yes | – | yes | yes | – | – |
 | `conda` | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | `noarch/repodata.json` | – | yes | – | yes | yes | – | – |
 | `pub` | pub.dev | `api/packages/meta` | – | yes | – | yes | yes | – | – |
 | `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | – | yes | yes | suite, component, architecture | – |
@@ -67,7 +67,6 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 
 | Format | Reason the code gives |
 |---|---|
-| `conan` | the search of the catalogue comes with package CONAN-7 (formats/conan.md R-CONAN-020) |
 | `go` | no module proxy offers a search; a module is looked up by its path |
 | `maven` | the Maven 2 layout offers no search; an artifact is looked up by its groupId:artifactId |
 | `ollama` | registry.ollama.ai and Hugging Face's Ollama view answer no search; enter a model's name, such as library/llama3.2 |
@@ -85,7 +84,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `cargo` | yes | yes | – | yes | – | always verified | – |
 | `clamav` | – | – | – | – | – | – | – |
 | `composer` | yes | yes | – | yes | – | by policy; `require` refused | – |
-| `conan` | – | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
+| `conan` | yes | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conda` | – | – | – | – | – | always verified | read before it is stored; streams to the first client |
 | `pub` | yes | yes | – | – | – | always verified | read before it is stored; held back until then |
 | `deb` | yes | – | – | yes | – | by policy | read before it is stored; streams to the first client |
@@ -114,7 +113,7 @@ Names for a mirror: `discover.Lister`; which of the methods feed, listing and na
 | `cargo` | the status of the package document; each spelling of the name |
 | `clamav` | – |
 | `composer` | the status of the package document |
-| `conan` | the status of the package document |
+| `conan` | a probe document of its own (`ShadowProber`) |
 | `conda` | the rows of the remote's indexes |
 | `pub` | the status of the package document |
 | `deb` | the rows of the remote's indexes |
