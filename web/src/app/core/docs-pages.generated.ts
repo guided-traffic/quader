@@ -210,6 +210,12 @@ export interface DocPages {
     | 'vulnerabilities-and-cleanup';
   'formats/conda': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/rubygems': 'a-gems-and-a-versions-page' | 'configure-the-client' | 'create-a-repository';
+  'formats/pub':
+    | 'configure-the-client'
+    | 'create-a-repository'
+    | 'publish-a-version'
+    | 'refusals'
+    | 'retract-discontinue-and-delete';
   'formats/files':
     | 'browse'
     | 'copy-and-move'
