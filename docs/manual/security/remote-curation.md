@@ -9,7 +9,7 @@ Choose what a remote repository delivers of its upstream, ask for a package that
 **Who:** Maintainers and Owners of the project and administrators set rules; whoever may read the repository asks
 **Formats:** all; [generic](../formats/files-remote-and-virtual.md) by paths, without requests
 
-Every remote repository has a delivery mode, set in the section **Delivery** of its settings by whoever may change its configuration
+Every remote repository has a delivery mode, set in the section **Delivery** of its settings
 ([Managing repositories](../administer/remote-repositories.md#delivery-of-a-remote-repository)).
 
 | Mode | A client gets |
@@ -39,16 +39,16 @@ flowchart TD
 | NuGet | `Contoso.*`, an ID prefix |
 | OCI, Ollama | `library/*`, a namespace |
 | Ansible Galaxy | `community.*`, a namespace |
-| Debian | `lib*` |
-| PyPI, Helm | `django-*`, `kube-*` |
-| Go | `golang.org/x/*`, a module path |
-| Maven | `org.apache.maven:*`, a group |
 | Terraform | `registry.terraform.io/hashicorp/*`, a namespace |
 | Hugging Face | `Qwen/*`, an organisation |
+| Go | `golang.org/x/*`, a module path |
+| Maven | `org.apache.maven:*`, a group |
+| Composer | `symfony/*`, a vendor |
+| Debian, Alpine, RPM, PyPI, Helm, Conda, Cargo, RubyGems, pub | `lib*`, `django-*`, `serde_*`, a name prefix |
 | Generic | `nightly/**`, a folder |
 
-The rules apply before Quader fetches from the upstream, when it serves a stored file, and in the version lists a client resolves a
-range from, so a range resolves to the newest delivered version. A rule binds administrators too. Through a virtual repository a
+The rules apply before a fetch from the upstream, when a stored file is served, and in the version lists, so a range resolves to the
+newest delivered version. A rule binds administrators too. Through a virtual repository a
 refused package counts as not found in that member.
 
 > [!NOTE]
@@ -69,12 +69,12 @@ Back to **Everything except what is blocked**, the allow rules stay.
 | Part | What it does |
 |---|---|
 | The line at the top | Names the mode; **Change** opens **Delivery**, **Rules** with their number opens the rule list |
-| **Search the upstream** | Searches where the registry can (npm, NuGet, Ansible Galaxy, Docker Hub, Quay); a Debian remote searches the indexes Quader read, **Names only** matches names alone |
+| **Search the upstream** | Asks the registry (npm, NuGet, Ansible Galaxy, Hugging Face, Cargo, Composer, RubyGems, Docker Hub, Quay); Debian, RPM, Alpine, Helm and Conda search the indexes Quader read, Debian's **Names only** names alone |
 | **Look up by exact name** | Opens one package by its name, a pasted install command or its page: the only way on ghcr.io and GitLab and for a package a search withholds |
 | Levels | A Debian remote's suites and components; type an npm scope or a Docker Hub namespace to open it |
 | A package's row | Newest version, state (**Delivered**, **Allowed**, **Blocked**, **Not allowed**, **Requested**) and **Stored** |
-| An opened package | Its versions, newest first, 100 at a time: published, size, state, the deciding rule, the cache's state and the verdicts |
-| What the registry tells | For npm, NuGet and Ansible Galaxy before a version is stored: deprecation, licence, links, **README** and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
+| An opened package | Its versions, newest first, 100 at a time: published, size, state, deciding rule, cache state, verdicts |
+| What the registry tells | For npm, NuGet, Ansible Galaxy and Hugging Face before a version is stored: deprecation, licence, links, **README** (a model's card) and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
 
 When the registry cannot be asked, the tab says why and until when.
 
@@ -83,7 +83,7 @@ Where only allowed packages are delivered, other readers see those and a count; 
 
 ### When the registry has no search
 
-Terraform, Go, Maven, PyPI, Ollama, Cargo, ghcr.io and GitLab answer no search, so the field is **Look up**:
+Terraform, Go, Maven, PyPI, Ollama, pub, ghcr.io and GitLab answer no search, so the field is **Look up**:
 
 ![A Terraform remote's tab Upstream: the links to the registry's searches and the guide under the field, open](../shots/remote-upstream-name-guide.light.png)
 
@@ -106,7 +106,7 @@ tags** finds a version by it. An image's tags are its versions.
 2. Select **Request** for a version, or **Request every version**, and say why you need it.
 3. Follow the request under **Your requests**: **Waiting for a decision**, **Allowed** or **Declined** with the reason. **Withdraw** takes back an open one.
 
-Quader usually fetches and scans it at once, charged to your download budget; you see it once it is allowed.
+Quader usually fetches and scans it at once, on your download budget; you see it once allowed.
 
 ## Allow and block
 
@@ -118,7 +118,7 @@ Quader usually fetches and scans it at once, charged to your download budget; yo
 | A version's switch | On delivers the version. Quader writes a rule only where your choice differs from the package's, and removes it when you switch back |
 | The package's switch | Decides every version without a setting of its own, future ones included; asks before it resets those |
 | **Limit versions…** | Delivers a range: from a version on, up to one (**included** or **below it**), or between two |
-| **Rules** | The repository's rules with their notes; adds a rule for a name pattern, removes rules |
+| **Rules** | The repository's rules and notes; adds a name-pattern rule, removes rules |
 
 Versions compare in the format's own order. A tag that names no version, such as an image's `latest`, lies outside every range:
 switch it on in its row if your clients pull it. Downloading ahead and keeping a package in sync are on
@@ -130,7 +130,7 @@ The client gets `403` with the code `not_allowed_in_repository` and a text that 
 reason and where to ask. For example: `left-pad any version is not allowed in web/npmjs: this repository delivers only what is allowed. Ask
 for it at https://quader.example.com/ui/projects/web/repositories/npmjs/upstream?name=left-pad`.
 
-The refusal is never cached, so an allow reaches every client within seconds, through a Bastion too. Measured on 2026-11-24:
+A refusal is never cached: an allow reaches every client within seconds, through a Bastion too. Measured on 2026-11-24:
 
 | Client | Prints | Exit |
 |---|---|---|

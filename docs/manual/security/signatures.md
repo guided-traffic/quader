@@ -2,8 +2,8 @@
 
 Read who signed an artifact and whether a trust anchor knows the signer, serve only verified artifacts, and set Quader's own signing identity.
 
-A signature says who signed an artifact, not that its content is safe: a trusted signer can sign malicious content, which the
-[malware scan](malware-scanning.md) and the [vulnerability findings](vulnerabilities.md) check.
+A signature says who signed an artifact, not that it is safe: a trusted signer can sign malicious content; the
+[malware scan](malware-scanning.md) and [vulnerability findings](vulnerabilities.md) check that.
 
 ## The badge
 
@@ -15,14 +15,14 @@ A signed version carries a badge beside its number and in its page's head; a sig
 |---|---|
 | **Verified · public** | The signature matches, and an anchor shipped with Quader knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
 | **Verified · internal** | The signature matches, and an anchor of your installation or project knows the signer |
-| **Signed** | No anchor knows the signer, no key of it is known yet, or an administrator blocked it (**Signed · signer not trusted**) |
+| **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
 Without a badge the details say **Not checked yet** (seconds), **Scheme not supported** or **No signature**. A registry's own signature
 (npm's, nuget.org's countersignature) reads "Origin confirmed by registry" and never carries the badge.
 
 The tab **Signatures** names where the artifact came from, then each signature with its signer, time, certificate, anchor and, for an
-attestation, its CI job (**Published from**). Each repository is listed apart, a virtual one with every member you may read.
+attestation, its CI job (**Published from**). Repositories stand apart, a virtual one with each member you may read.
 
 | Format | What is checked |
 |---|---|
@@ -30,9 +30,15 @@ attestation, its CI job (**Published from**). Each repository is listed apart, a
 | npm | The provenance attestation; npm's registry signature, and this installation's for a local version |
 | PyPI | PEP 740 attestations |
 | NuGet | The author signature; nuget.org's countersignature |
-| Debian | No badge: APT checks the signed index, so the details list the releases whose index names the package |
+| Debian | No badge: APT checks the signed index; the details list the releases whose index names the package |
 | Ansible Galaxy | A signature a CI job posted, or the upstream's |
+| Helm | The chart's provenance file `.prov` |
+| Maven | A file's OpenPGP signature `.asc` |
+| RubyGems | The `.gem`'s X.509 signature; `gem push --attestation`'s Sigstore attestation |
+| Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
+| Alpine, RPM | The package's own signature |
 | Generic | A file beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the signed file carries the badge |
+| Cargo, Composer, Conda, Go, Hugging Face, Ollama, pub | None |
 
 ## Repositories that serve only verified artifacts
 
@@ -40,13 +46,13 @@ attestation, its CI job (**Published from**). Each repository is listed apart, a
 **Formats:** every format but Debian
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
-**Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or the ones you tick. The section counts what passes
-now; before a change refuses anything, Quader asks with the numbers per reason and examples. **Set up client** then names the accepted
+**Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or the ones you tick. Before a change refuses anything,
+Quader asks, with the numbers per reason and examples. **Set up client** then names the accepted
 anchors.
 
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
-An unsigned Ansible collection offers **Add signature** to whoever may publish it. A multi-platform image's tab **Signatures** decides
-each platform apart: one that passes is still served by its digest. A version still being checked makes the client retry.
+An unsigned Ansible collection offers **Add signature** to whoever may publish it. A multi-platform image is decided
+per platform: one that passes is still served by its digest. A version still being checked makes the client retry.
 Whoever may push an image there may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
 **Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked later. A project Owner cannot
 release.
@@ -56,16 +62,16 @@ release.
 **Who:** holders of `content:metadata-read` (auditor, admin)
 
 **Security audit › Signatures** lists the **Refused downloads** per repository and artifact, each with **Release for this repository**.
-The closed **Releases** lists every release you may read, by repository and signer; below follow invalid signatures and those of
-blocked signers.
+The closed **Releases** lists every release you may read, by repository and signer; below stand invalid and blocked signers'
+signatures.
 
 ## Quader's receipt attestation
 
-With a signing identity, Quader signs a receipt of every artifact a repository receives: the bytes, when and from whom they came, and
-what the signatures, the malware scan and the vulnerability evaluation said. It says nothing about who made the content. It follows the
+With a signing identity, Quader signs a receipt of every artifact a repository receives: the bytes, when and from whom, and
+the verdicts of signatures, malware scan and vulnerabilities. It says nothing of who made the content. It follows the
 first verdicts, or an hour, and is renewed when the malware verdict changes.
 
-The step **Verify** of **Set up client** shows the command for your client; no internet is needed:
+**Set up client**'s step **Verify** shows the command; no internet is needed:
 
 ```shell
 # example: an image of the repository web/docker-local
@@ -79,8 +85,8 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-The receipt has no log entry and no timestamp, hence the two `--insecure-ignore-…` flags. What it must say is your policy, for cosign's
-`--policy` or your cluster's policy engine.
+The receipt has no log entry and no timestamp, hence the two `--insecure-ignore-…` flags. What it must say is your policy (cosign's
+`--policy`, your cluster's policy engine).
 
 ## Trust anchors
 
@@ -90,10 +96,10 @@ The receipt has no log entry and no timestamp, hence the two `--insecure-ignore-
 | Anchor | What you can do |
 |---|---|
 | Shipped with Quader | Switch it off and on |
-| From `signatures.anchors` of the Helm values | Nothing here; listed read-only |
+| From `signatures.anchors` of the Helm values | Read-only |
 | Added by an administrator | Switch it off and on, **Remove** |
 
-**Add trust anchor** takes a kind, a title and public material; badges follow a change within minutes.
+**Add trust anchor** takes a kind, a title and public material; badges follow within minutes.
 
 | Kind | For |
 |---|---|
@@ -105,10 +111,10 @@ The receipt has no log entry and no timestamp, hence the two `--insecure-ignore-
 cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads (**Scheme not supported**): sign with
 `--new-bundle-format=false`, or use Notation.
 
-**Project owners may add trust anchors for their project** (off by default) lets each Owner add anchors under the project's **Settings ›
-Trust anchors**. They only add, for that project's repositories. **Block signer** (a fingerprint, issuer and serial, key ID or Sigstore
-identity, with a reason) turns every signature of that signer into **Signed · signer not trusted** at once. Tick **Withdraw these
-releases** to withdraw the releases of its artifacts too. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
+**Project owners may add trust anchors for their project** (off by default) lets each Owner add anchors for the project's repositories under
+its **Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
+identity, with a reason) makes every signature of that signer **Signed · signer not trusted** at once. Tick **Withdraw these
+releases** to withdraw its artifacts' releases too. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
 
 ## Signing identity
 
@@ -118,7 +124,7 @@ Without one it signs nothing. Set it in the Helm values (`signing.identity.exist
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader. **Key type** under
    **More options** offers P-384 and RSA 3072; only the default P-256 signs npm packages.
 2. **Copy** or **Download** the **Certificate request** and have your CA issue a certificate with the use `codeSigning`.
-3. **Upload certificate** with its chain, root last. One Quader cannot use, such as one without `codeSigning`, is refused with the
+3. **Upload certificate** with its chain, root last. One without `codeSigning`, or otherwise unusable, is refused, naming the
    check.
 
 **Import key and certificate** under **More options** takes a pair your CA issued together. **Replace** starts a new key; the new identity
@@ -130,7 +136,7 @@ names a mirror.
 
 ## Signatures of a remote's content
 
-A remote repository asks its upstream for the signatures of what it fetched, in the background, at most 600 requests an hour. For an
+A remote asks its upstream in the background for the signatures of what it fetched, at most 600 requests an hour. For an
 image these are its referrers and cosign's `.sig` and `.att` tags, at most four manifests, asked by `HEAD`, which Docker Hub does not count
 as pulls. A tag pulled again is asked at most daily; a mirror asks for every tag it keeps. Switch **Fetch the upstream's
 signatures** in the repository's **Settings › Signatures** off for an upstream with tight rate limits.
