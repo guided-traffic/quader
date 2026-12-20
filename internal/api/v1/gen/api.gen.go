@@ -25209,9 +25209,13 @@ type RemoteDownloadPage struct {
 
 // RemoteDownloadPreview defines model for RemoteDownloadPreview.
 type RemoteDownloadPreview struct {
-	Bounds       RemoteDownloadBounds `json:"bounds"`
-	Bytes        *int64               `json:"bytes"`
-	NotDelivered int                  `json:"notDelivered"`
+	Bounds RemoteDownloadBounds `json:"bounds"`
+	Bytes  *int64               `json:"bytes"`
+
+	// BytesApprox The rounded sizes of the versions the upstream tells no exact one of, beside `bytes` and never in it, so the whole is "about"
+	// (formats/ollama.md Q-OLL-73); absent without such a version. `sizeUnknown` counts the versions of neither.
+	BytesApprox  *int64 `json:"bytesApprox,omitempty"`
+	NotDelivered int    `json:"notDelivered"`
 
 	// NotVersions The strings of the package the range left out because the format does not rank them, such as an OCI tag `latest` or `main` (Q-CUR-192); 0 without a range, where they are taken as before.
 	NotVersions int `json:"notVersions"`
@@ -30145,6 +30149,15 @@ type UpstreamArchiveKey struct {
 	UserId string `json:"userId"`
 }
 
+// UpstreamBuild One build of a version of the upstream.
+type UpstreamBuild struct {
+	// Format gguf, mlx (safetensors that Ollama's mlx runner runs) or safetensors, of an Ollama model; absent where nothing told.
+	Format *string `json:"format,omitempty"`
+
+	// Size The exact size of this build's download; absent where it is not known.
+	Size *int64 `json:"size,omitempty"`
+}
+
 // UpstreamCatalogue The upstream catalogue's capabilities of a remote repository (R-CUR-007, R-CUR-009): read per repository, since one format's
 // upstreams differ.
 type UpstreamCatalogue struct {
@@ -31114,6 +31127,13 @@ type UpstreamUnknownLevelRule string
 // UpstreamVersion A version of a package as the upstream tells it without a download, with the repository's state: `delivery` (the rules'
 // decision), `stored` (`none` or `whole`), `queued` and `request` (R-CUR-009). The version is canonical (R-CUR-006).
 type UpstreamVersion struct {
+	// Builds What the version holds for different programs, each a whole download of its own for the client it fits: an Ollama tag's GGUF and
+	// MLX models. `size` is then the sum, which a download into the cache stores; absent where the upstream does not tell.
+	Builds *[]UpstreamBuild `json:"builds,omitempty"`
+
+	// ContextWindow A model's context window as the upstream's page writes it (`128K`, `1M`); absent where it tells none.
+	ContextWindow *string `json:"contextWindow,omitempty"`
+
 	// Delivery The decision of R-CUR-001 and what made it.
 	Delivery DeliveryDecision `json:"delivery"`
 	Digest   *string          `json:"digest"`
@@ -31126,6 +31146,9 @@ type UpstreamVersion struct {
 
 	// Inherited The decision without the version's own rule, its package level's (R-CUR-024); only to whoever may set rules.
 	Inherited *DeliveryDecision `json:"inherited,omitempty"`
+
+	// Inputs What a model takes, as the upstream's page says it (`text`, `image`); absent where it tells none.
+	Inputs *[]string `json:"inputs,omitempty"`
 
 	// Malware The malware state of a stored version (R-MAL-039); absent for a version the repository does not hold and while the scanning is off.
 	Malware *MalwareSummary `json:"malware,omitempty"`
@@ -31146,8 +31169,12 @@ type UpstreamVersion struct {
 	Request *UpstreamRequestState `json:"request"`
 
 	// Size The download's size the upstream announces; null when it does not.
-	Size   *int64                `json:"size"`
-	Stored UpstreamVersionStored `json:"stored"`
+	Size *int64 `json:"size"`
+
+	// SizeApprox The rounded size the upstream's page shows, in bytes, where no exact one is known: what one client pulls of an Ollama tag
+	// (formats/ollama.md Q-OLL-73). Never summed with an exact size; absent where `size` is told, or nothing is.
+	SizeApprox *int64                `json:"sizeApprox,omitempty"`
+	Stored     UpstreamVersionStored `json:"stored"`
 
 	// UnpackedSize The unpacked files' size where the upstream tells only that (npm); never counted as a download's size.
 	UnpackedSize *int64 `json:"unpackedSize"`

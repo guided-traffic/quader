@@ -20,8 +20,8 @@ import (
 // internal/formats/untrusted, as strict as R-OCI-013 step 3. The standard decoder keeps the last of two equal keys, matches a key
 // against a field without regard to case, replaces an invalid byte and takes a number where an integer is meant; two readers that read
 // one document two ways is how a registry stores what a client reads otherwise. So the reader builds the tree itself and refuses what
-// could be read two ways. What it does not interpret (unknown members, a layer's from and name, a manifest's runner and format) stays in
-// the bytes, which are stored as they came.
+// could be read two ways. What it does not interpret (unknown members, a layer's from and name) stays in the bytes, which are stored as
+// they came.
 
 // The two manifest types a repository takes (R-OLL-004).
 const (
@@ -73,6 +73,10 @@ type Manifest struct {
 	Config   *Descriptor
 	Layers   []Descriptor
 	Children []Child
+	// Runner and Format are what a model says of itself ("mlx" and "safetensors", "llamacpp" and "gguf"), "" where it names none or names
+	// it in no text of at most 64 bytes: they decide nothing a client reads, so nothing is refused for them.
+	Runner string
+	Format string
 }
 
 // IsList reports whether the manifest is a model list.
@@ -175,6 +179,7 @@ func (m *Manifest) readModel(obj fields) error {
 		return err
 	}
 	m.Config = &c
+	m.Runner, m.Format = obj.word("runner"), obj.word("format")
 	layers, err := obj.array("layers")
 	if err != nil {
 		return err
@@ -326,6 +331,14 @@ func (o fields) text(key string, required bool) (string, bool, error) {
 		return "", false, invalidf("the member %s is not a string", key)
 	}
 	return n.s, true, nil
+}
+
+// word is a member that is a string of at most maxChildText bytes, "" for any other.
+func (o fields) word(key string) string {
+	if n := o[key]; n.kind == kindString && len(n.s) <= maxChildText {
+		return n.s
+	}
+	return ""
 }
 
 func (o fields) array(key string) ([]node, error) {

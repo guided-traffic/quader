@@ -559,6 +559,15 @@ describe('The tab Upstream of a remote repository', () => {
     expect(TestBed.inject(Router).url).toBe(`/projects/web/repositories/npmjs/downloads?bulk=${downloads.bulks.at(-1)!.id}`);
   });
 
+  it('R-CUR-010 a rounded size of the upstream makes the whole size of the preview "about"', async () => {
+    const { root, fixture, downloads } = await open({ manage: true, url: '/projects/web/repositories/npmjs/upstream?name=lodash' });
+    downloads.previewAnswer = { ...downloads.previewAnswer, bytes: 2 ** 30, bytesApprox: 19e9, sizeUnknown: 0, note: null };
+    button(root.querySelector('quader-upstream-package')!, 'Download every version').click();
+    await settle(fixture);
+    const size = [...dialog().querySelectorAll('[data-testid="download-preview"] dt')].find((e) => text(e) === 'Size')!.nextElementSibling!;
+    expect(text(size)).toBe('about 19 GiB');
+  });
+
   it('R-CUR-010 the preview takes a range of versions: the opened package\'s versions offered, a refused bound said at its field, the bulk started with the range', async () => {
     const { root, fixture, downloads } = await open({ manage: true, url: '/projects/web/repositories/npmjs/upstream?name=lodash' });
     downloads.previewError = (r) =>

@@ -72,6 +72,12 @@ const (
 // folded and once, in the page's order; the link to the model's own page, a link to another model and a text that is no tag are not.
 // Microseconds; the two pages of 2 and 6 KB.
 func TestR_OLL_016_ATagsPageListsTheModelsOwnTags(t *testing.T) {
+	tagsOfPage := func(page []byte, name string) (tags []string) {
+		for _, r := range tagsOfPage(page, name) {
+			tags = append(tags, r.Tag)
+		}
+		return tags
+	}
 	if got := tagsOfPage(readTestdata(t, "ollama-com-glm-5.4-tags.html"), "library/glm-5.4"); !slices.Equal(got, []string{"cloud"}) {
 		t.Errorf("glm-5.4's tags = %v, want [cloud]", got)
 	}
@@ -93,7 +99,7 @@ func TestR_OLL_016_ATagsPageListsTheModelsOwnTags(t *testing.T) {
 
 // TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists: at the preset `ollama`, a name without a tag lists the tags of its page on
 // ollama.com; latest is read for its size where the page lists it, a tag the page names as a cloud model is read with its config and
-// flagged without a size, every other listed tag has no size. A page that cannot be read, or lists nothing, leaves the lookup of latest;
+// flagged without a size, every other listed tag is read within the budget or has the page's rounded size. A page that cannot be read, or lists nothing, leaves the lookup of latest;
 // a typed tag reads its manifest alone; Hugging Face's preset reads no page. Microseconds; the recorded answers above, no network.
 func TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists(t *testing.T) {
 	cloudManifest, cloudConfig := readTestdata(t, "registry-ollama-glm-5.4-cloud.json"), readTestdata(t, "registry-ollama-glm-5.4-cloud-config.json")
@@ -152,10 +158,12 @@ func TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists(t *testing.T) {
 	t.Run("a model of many tags", func(t *testing.T) {
 		p, asked := lookup(t, siteUpstream{}, "ollama.com/library/llama3.2", "")
 		got := byTag(p)
-		if len(got) != 4 || got["latest"].Size != latestSize || got["3b"].Size != 0 || got["3b"].Digest != "" || len(got["3b"].Flags) != 0 {
-			t.Fatalf("versions = %+v, want the four tags, latest with its size", p.Versions)
+		if len(got) != 4 || got["latest"].Size != latestSize || got["3b"].Size != 0 || got["3b"].SizeApprox != 2e9 || got["3b"].Digest != "" ||
+			len(got["3b"].Flags) != 0 {
+			t.Fatalf("versions = %+v, want the four tags, latest with its size, 3b, which the registry lacks, with the page's", p.Versions)
 		}
-		if want := []string{"GET " + llamaPage, "DOC " + TagPath("library/llama3.2", "latest")}; !slices.Equal(asked, want) {
+		tag := func(t string) string { return "DOC " + TagPath("library/llama3.2", t) }
+		if want := []string{"GET " + llamaPage, tag("latest"), tag("1b"), tag("3b"), tag("1b-instruct-q2_k")}; !slices.Equal(asked, want) {
 			t.Errorf("asked %v, want %v", asked, want)
 		}
 	})

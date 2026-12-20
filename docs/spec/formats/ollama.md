@@ -640,7 +640,11 @@ OLL-LOOKUP): [library.go](../../../internal/formats/ollama/library.go), [cloud.g
 `TestR_OLL_016_ACloudModelIsReadFromItsConfig` (milliseconds, the recorded answers of
 [testdata](../../../internal/formats/ollama/testdata): two tags pages trimmed to 2 and 6 KB, a manifest of 264 bytes and its config of
 302 bytes); web unit "R-OLL-016 a cloud model of Ollama …" of `remote-upstream.spec.ts`; render `repository-ollama-upstream-lookup`. A
-refused manifest (OLL-FACTS): unit `TestR_OLL_016_ALookupSaysWhyATagIsNotTaken`, web unit "R-OLL-016 a tag Quader does not accept …".
+refused manifest (OLL-FACTS): unit `TestR_OLL_016_ALookupSaysWhyATagIsNotTaken`, web unit "R-OLL-016 a tag Quader does not accept …". The
+facts of each tag (OLL-FACTS): [facts.go](../../../internal/formats/ollama/facts.go); unit
+`TestR_OLL_016_ATagsPagesRowTellsItsFacts` (three pages recorded on 2026-12-20, cut to 2 to 4 KB),
+`TestR_OLL_016_ALookupSaysTheSizeAndTheFormatsOfEachTag`, `TestR_OLL_016_TheFormatOfAModel`; integration
+`TestR_OLL_012_ManifestsAndListsByTag` ("a held list tells its formats and the size of both").
 
 - **Catalogue** (R-CUR-007, Q-OLL-13): the lookup by exact name; no search (`NoSearch`: "registry.ollama.ai and Hugging Face's Ollama
   view answer no search; enter a model's name, such as library/llama3.2"); no levels (`NoLevels`: a name names its namespace and its
@@ -652,12 +656,21 @@ refused manifest (OLL-FACTS): unit `TestR_OLL_016_ALookupSaysWhyATagIsNotTaken`,
 
   | The lookup | Requests | Versions |
   |---|---|---|
-  | `name`, preset `ollama` | `GET https://ollama.com/<name>/tags` (at most 2 MiB, no credential, Q-OLL-65); the manifest of `latest` where the page lists it, of a filter that is a listed tag instead; the manifest of each tag the page names a cloud model's (`cloud`, `*-cloud`) and of a held tag no larger than a config, at most four (Q-OLL-67) | every tag the page links as `/<name>:<tag>`, in its order |
+  | `name`, preset `ollama` | `GET https://ollama.com/<name>/tags` (at most 2 MiB, no credential, Q-OLL-65); the manifest of `latest` where the page lists it, of a filter that is a listed tag instead; and at most four reads of what is still unknown (Q-OLL-74): the tags the page names a cloud model's (`cloud`, `*-cloud`), the config of a held stub, the children of a list, then tags without the mark MLX | every tag the page links as `/<name>:<tag>`, in its order |
   | `name`, the page unreadable or without a tag, or another upstream | the manifest of `latest`, or of the filter where it is a tag (Q-OLL-30) | that tag where the upstream has it |
   | `name:tag` | the manifest of the tag | that tag |
 
-  Sizes are `perVersion`: a tag's size is its config's and layers' sum, read from its manifest; a listed tag whose manifest the lookup
-  did not read has none (the page's rounded sizes are not read). A model whose manifest names no layer has no size, and is flagged
+  What the lookup says of a tag comes from the most exact place it read, and nothing is guessed
+  ([Q-OLL-73](#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read)):
+
+  | Fact (member of the API) | Manifest, read or held | The page's row | Neither |
+  |---|---|---|---|
+  | Size (`size`, `sizeApprox`) | exact: config and layers; of a list the sum of its children, which a download stores | rounded ("19GB"), one client's pull, never added to an exact one | none |
+  | Formats (`builds`) | `gguf`, `mlx` (safetensors for Ollama's mlx runner), `safetensors`, each with its size: from `format` and `runner`, else the layers' types | `mlx` where the row carries the mark; a missing mark says nothing | none |
+  | Context window, inputs (`contextWindow`, `inputs`) | | as the page writes them | none |
+
+  Tags of one manifest, by the 12 digits of the digest the page shows, share what is known of it, and so do a list's child and the tag
+  whose manifest it is. A held tag's facts come from the stored manifest and the rows of a list's stored children, without a request. A model whose manifest names no layer has no size, and is flagged
   `cloud` where its config, read from the registry and checked against its digest, names a `remote_host` (Q-OLL-66); a cloud tag's row
   offers no download into the cache, its Cache column says **Not stored** alone ([remote-curation.md](../remote-curation.md) R-CUR-024,
   Q-OLL-68). Hugging Face's
@@ -925,7 +938,8 @@ a mirror pass over a whole upstream namespace (no upstream lists a namespace's m
   run by Quader; a GGUF is checked by the model check (R-OLL-017). Ollama's `from` of a layer can name a file path of the machine that
   built the model; it is stored as it came and shown nowhere.
 - ollama.com's tags page is untrusted input read for a lookup and the shadowing check alone (Q-OLL-65, Q-OLL-69): at most 2 MiB, scanned
-  once for links of the model's own name, each tag held to the tag grammar of R-OLL-002, nothing else of the page kept or shown; the
+  once for links of the model's own name, each tag held to the tag grammar of R-OLL-002; of a row's text, at most 8 KiB, only a size, a
+  context window, inputs, a cut digest and the mark MLX in their fixed forms (Q-OLL-73), nothing else of the page kept or shown; the
   request carries no credential and follows a redirect only on ollama.com. Of a check, a page it cannot read refuses as an undetermined
   probe does, and a page that links no tag admits ([Q-OLL-70](#q-oll-70--a-tags-page-that-links-no-tag-of-the-name-does-not-serve-it)). A cloud model's host is shown as text from its config (at most 255 bytes, never a link).
 
@@ -1435,7 +1449,9 @@ without a credential and follow a redirect only on its own host, and a client's 
 nothing more for a client than before. The capabilities name it in `hosts`. The shadowing check's probe reads the same page there, under
 the same rules ([Q-OLL-69](#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests)).
 
-**Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001, H-3114.
+**Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001, H-3114. **Revised on 2026-12-20** (package
+OLL-FACTS): of each row the size, the context window, the inputs, the cut digest and the mark MLX are read too
+([Q-OLL-73](#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read)).
 
 ### Q-OLL-66 · A cloud model is marked by its config and has no size
 
@@ -1460,7 +1476,8 @@ local Ollama sends every request to ollama.com. Typed as `glm-5.4:cloud`, the lo
 ### Q-OLL-67 · Of the listed tags, the lookup reads latest and the ones ollama.com names as cloud models
 
 Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
-owner objects. **Built:** `askedTag`, `readMarks` of [catalogue.go](../../../internal/formats/ollama/catalogue.go).
+owner objects. **Built:** `askedTag` of [catalogue.go](../../../internal/formats/ollama/catalogue.go), `complete` of
+[facts.go](../../../internal/formats/ollama/facts.go).
 
 Context: the page names tags, not sizes a byte count can be taken from (it rounds, "2.0GB"), and not whether a tag is a cloud model.
 The catalogue spends 30 upstream requests per person and minute (R-CUR-008); llama3.2 lists 63 tags.
@@ -1472,7 +1489,8 @@ The catalogue spends 30 upstream requests per person and minute (R-CUR-008); lla
 | (c) No manifest beyond the page | One request | The default tag's size and every cloud mark lost |
 
 **Choice:** (a). A failure of these reads leaves the tag as listed; only the asked tag's failure fails the lookup, as before.
-**Applied in the spec:** R-OLL-016.
+**Applied in the spec:** R-OLL-016. **Revised on 2026-12-20** (package OLL-FACTS): the four reads not spent on cloud tags go to a list's
+children and to tags without a mark ([Q-OLL-74](#q-oll-74--the-four-further-reads-of-a-lookup-go-to-cloud-tags-then-lists-then-tags-without-a-mark)).
 
 ### Q-OLL-68 · A pull of a cloud model through a remote passes as any model's
 
@@ -1588,7 +1606,7 @@ Measured once on 2026-12-20 against the integration stack, layers of a few bytes
 
 Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS) — selected from the options below; it stands until the
 owner objects. **Built:** `refusedTag` of [catalogue.go](../../../internal/formats/ollama/catalogue.go), `VersionFacts.Refused`
-([ADR-815](../../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-why-a-version-is-refused)).
+([ADR-815](../../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds)).
 
 Context: a lookup read a refused manifest as a missing tag, so a model that `ollama run` pulls from ollama.com was "not found" at Quader.
 
@@ -1599,6 +1617,42 @@ Context: a lookup read a refused manifest as a missing tag, so a model that `oll
 | (c) The tag listed without a word | Nothing to build | A download that fails later, for a reason known already |
 
 **Choice:** (a).
+
+### Q-OLL-73 · A lookup says each tag's size and formats from the most exact place it read
+
+Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS), after the owner asked the same day for the size and for MLX
+or GGUF in the list ("wichtige Informationen mit denen wir die Darstellung deutlich verbessern könnten"), revising Q-OLL-65 and Q-OLL-67,
+which read nothing of the page but its links — it stands until the owner objects. **Built:** `tagsOfPage` of
+[library.go](../../../internal/formats/ollama/library.go), [facts.go](../../../internal/formats/ollama/facts.go),
+`VersionFacts.SizeApprox` and `Builds`
+([ADR-815](../../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds)).
+
+Context: measured on 2026-12-20, the tags page the lookup reads anyway shows of every tag a rounded size in decimal units, the context
+window, the inputs, 12 digits of the manifest's digest and, on some rows, "MLX". `muse-glimmer-1.5:latest` is a list of an MLX and a GGUF
+model (19,300,097,401 and 19,234,564,765 bytes); its row shows "19GB" and no mark, as does an image model in safetensors.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Exact facts from manifests, the page's rounded size in a member of its own, the mark MLX taken and its absence not (chosen) | Every tag has a size; a sum of exact bytes stays exact; nothing is said that nothing told | Two members for a size; an unread tag without a mark has no format |
+| (b) The page's size in `size` | One member | The preview of a download adds "19GB" to bytes and shows the sum as exact |
+| (c) No mark means GGUF | A badge on every row | Wrong for a tag of both formats and for an image model |
+
+A download into the cache stores every child of a list, so a list's `size` is the sum, and a rounded size counts once for each build in
+the preview (`StoredApprox`). **Choice:** (a). **Applied in the spec:** R-OLL-016, [remote-curation.md](../remote-curation.md) R-CUR-007,
+R-CUR-010.
+
+### Q-OLL-74 · The four further reads of a lookup go to cloud tags, then lists, then tags without a mark
+
+Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS, revising Q-OLL-67) — selected from the options below; it
+stands until the owner objects. **Built:** `complete` of [facts.go](../../../internal/formats/ollama/facts.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The bound of four stays; what it buys is ordered by what a person would miss most, and a filter leaves out the tags it hides (chosen) | No lookup sends more than one could before; `muse-glimmer-1.5` is told whole with three reads | A model of GGUF tags alone costs up to six requests instead of two, of the 30 a person has a minute; a tag after the fourth keeps the page's facts ([H-4394](#h-4394--a-listed-tag-the-lookup-did-not-read-may-hold-two-formats)) |
+| (b) The four for cloud tags alone | Two requests for most models | The list `latest`, the tag most people pull, has no exact size |
+| (c) Every unmarked tag | Every format | 63 requests for llama3.2 |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-016.
 
 ### Q-REPO-629 · The Ollama presets' test asks a small model's manifest
 
@@ -1695,11 +1749,11 @@ administrator whose configuration change the check reads (Q-REPO-502). What make
 
 Component: the lookup at the preset `ollama` (R-OLL-016, Q-OLL-65, Q-OLL-67). Subject: a person looking up a model by its name. Live.
 The page is a website, not an API: a markup that stops linking `/<name>:<tag>` lists nothing, and the lookup falls back to `latest`
-without an error, so a model without `latest` is again found only by a typed tag. A listed tag besides `latest` and the cloud-named ones
-shows no size until it is typed or filtered, and a cloud model whose tag ollama.com does not name `cloud` or `*-cloud` is marked only
+without an error, so a model without `latest` is again found only by a typed tag. A row whose words change loses the fact they told
+(the size, the context window, the inputs, the mark MLX), and the tag stays. A cloud model whose tag ollama.com does not name `cloud` or `*-cloud` is marked only
 once its manifest is read (a typed tag, a held one, its version page). The shadowing check reads the same page (Q-OLL-69): after such a
 change it counts the page as not served (Q-OLL-70), and a model without `latest` is again seen only by the pushed tag (H-3226). What makes
-it real: a redesign of ollama.com; the unit tests run on pages recorded on 2026-12-18 and cannot see one.
+it real: a redesign of ollama.com; the unit tests run on pages recorded on 2026-12-18 and 2026-12-20 and cannot see one.
 
 ### H-4271 · A first push beside an ollama.com remote waits on ollama.com
 
@@ -1721,3 +1775,10 @@ within about a second whatever `Retry-After` says [V-code `transfer/transfer.go`
 the push. What makes it real: layers that arrive faster than 25 a second, so a fast network or many small tensors; a push of more than 800
 layers within a few minutes. Measured: the push of 1,531 tiny layers was refused with `429` under the defaults. Until the defaults
 change, the operator gives the endpoint a larger class (`server.endpoint_rate_limits`, `rateLimitClass`) and raises `package_write`.
+
+### H-4394 · A listed tag the lookup did not read may hold two formats
+
+Component: the lookup at the preset `ollama` (Q-OLL-74) and the preview of a download (R-CUR-010). Subject: a person who reads the list of
+a model with more than five tags, or previews a download of every version. Live. Such a tag has the page's rounded size, which is one
+client's pull, and no format, as ollama.com's page does not say that a tag is a list. Where it is one, the download stores both models and
+the preview's "about" counts one. What makes it real: a model with several lists among its tags. A tag typed or filtered is read.

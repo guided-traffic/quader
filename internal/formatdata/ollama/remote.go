@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -168,7 +169,30 @@ func (s *Store) HeldTags(ctx context.Context, repoID int64, name string, limit i
 	for _, r := range rs {
 		h := rows.HeldTag{Tag: r.Tag, ContentSize: r.ContentSize, FetchedAt: r.FetchedAt.Time.UTC()}
 		copy(h.Digest[:], r.Digest)
+		if h.Children, err = heldChildren(r.Children); err != nil {
+			return nil, err
+		}
 		out = append(out, h)
+	}
+	return out, nil
+}
+
+// heldChildren reads the children of a held list as OllamaHeldTags answers them.
+func heldChildren(raw []byte) ([]rows.HeldChild, error) {
+	var cs []struct {
+		Digest string `json:"digest"`
+		Size   int64  `json:"size"`
+	}
+	if err := json.Unmarshal(raw, &cs); err != nil {
+		return nil, fmt.Errorf("ollama: the children of a held list: %w", err)
+	}
+	out := make([]rows.HeldChild, 0, len(cs))
+	for _, c := range cs {
+		sum, err := hex.DecodeString(c.Digest)
+		if err != nil || len(sum) != 32 {
+			return nil, fmt.Errorf("ollama: the digest %q of a held list's child", c.Digest)
+		}
+		out = append(out, rows.HeldChild{Digest: [32]byte(sum), ContentSize: c.Size})
 	}
 	return out, nil
 }

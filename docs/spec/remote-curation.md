@@ -592,6 +592,13 @@ Priority: **P1** · Covers: ART-044
       Flags     []string // deprecated, yanked, unlisted, prerelease, vulnerable, cloud (an Ollama cloud model, formats/ollama.md Q-OLL-66)
       Platforms []string
       Digest    string
+      // Of an Ollama model (formats/ollama.md Q-OLL-72, Q-OLL-73): a rounded size apart from Size, the builds the version holds, whose
+      // sizes Size sums, a model's facts as the upstream's page says them, and why Quader takes no such version.
+      SizeApprox    int64
+      Builds        []Build // Format, Size
+      ContextWindow string
+      Inputs        []string
+      Refused       string
   }
   type PackageInfo struct {
       Found                   bool
@@ -907,7 +914,7 @@ Priority: **P1** · Covers: RMT-027
 
   | Method and path | Body | Answer |
   |---|---|---|
-  | `POST downloads/preview` | `{"level": "version" \| "package" \| "section", "name"?, "version"?, "section"?, "maxVersions"?, "maxBytes"?, "includePrereleases"?, "fromVersion"?, "toVersion"?, "toInclusive"?}` | `200` `{"versions": <n> \| null, "packages": <n> \| null, "bytes": <n> \| null, "sizeUnknown": <n>, "stored": <n>, "notDelivered": <n>, "notVersions": <n>, "prereleases": <n>, "bounds": {…}, "note"}`; for a section whose size the upstream does not tell, `versions` and `bytes` are `null` and `note` says that the bound cuts while it runs (D10); `notVersions` counts the strings a range left out because the format does not rank them (Q-CUR-192), `prereleases` the pre-releases left out (Q-CUR-304) |
+  | `POST downloads/preview` | `{"level": "version" \| "package" \| "section", "name"?, "version"?, "section"?, "maxVersions"?, "maxBytes"?, "includePrereleases"?, "fromVersion"?, "toVersion"?, "toInclusive"?}` | `200` `{"versions": <n> \| null, "packages": <n> \| null, "bytes": <n> \| null, "sizeUnknown": <n>, "stored": <n>, "notDelivered": <n>, "notVersions": <n>, "prereleases": <n>, "bounds": {…}, "note"}`; for a section whose size the upstream does not tell, `versions` and `bytes` are `null` and `note` says that the bound cuts while it runs (D10); `bytes` sums the exact sizes alone, `bytesApprox`, present where an upstream's page tells only rounded ones, the others, and the screen says "about" the two ([formats/ollama.md](formats/ollama.md) Q-OLL-73); `notVersions` counts the strings a range left out because the format does not rank them (Q-CUR-192), `prereleases` the pre-releases left out (Q-CUR-304) |
   | `POST downloads` | the same | `202` with the queue row of a version, or the bulk `{"id", "state": "expanding", …}` and `Location` of `download-bulks/{id}`; `409 already_queued` names the row of a version that is waiting or running; `409 index_read_failed` the row of a read of the index whose level failed within the hour, with `retryAt` (Q-CUR-301) |
 
   The preview of a version or a package is one catalogue call (`Package`); of a section the level's count where the upstream tells it

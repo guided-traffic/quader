@@ -3612,7 +3612,7 @@ call never fails or changes the answer ([ADR-636](../decisions.md#adr-636--a-for
 formats/go.md Q-GO-45). `ProbeFiles` is the content of a probe whose files are
 all of it, which `ProbeContent` returns for the formats whose version is one file, and `MaxProbeFiles` (10,000) bounds the files of one
 background download. A format lists at most `ProbeFilesListed`, one file more, so that the run says `bounded` of a content it cuts
-([ADR-815](../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-why-a-version-is-refused)).
+([ADR-815](../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds)).
 `VirtualAdapter.Merge` returns a `MergeResult`: the merged document and, as `LeftOutMember`s, the remote members it left out because
 `LeavesOut` holds for what it met reading them (a member failure while the request goes on), each `Held` when the merge still lists the
 versions that member holds; the engine serves such a merge as partial, and answers the first failure only when every member was left

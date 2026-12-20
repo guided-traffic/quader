@@ -113335,5 +113335,14 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="size.about">
+      <notes>
+        <note category="location">src/app/features/packages/format-size.ts:19</note>
+      </notes>
+      <segment>
+        <source>about <ph id="0" equiv="size" disp="size"/></source>
+        <target>ca.&#160;<ph id="0" equiv="size" disp="size"/></target>
+      </segment>
+    </unit>
   </file>
 </xliff>

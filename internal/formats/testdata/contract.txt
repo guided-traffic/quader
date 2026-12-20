@@ -1536,6 +1536,8 @@ discover.About: field Links []Link
 discover.About: field Version string
 discover.About: method Empty() bool
 discover.Bounded: method VersionBounds() (int, bool)
+discover.Build: field Format string
+discover.Build: field Size int64
 discover.Catalogue: method CatalogueCaps(context.Context, Upstream) (CatalogueCaps, error)
 discover.Catalogue: method Children(context.Context, Upstream, LevelRequest) (LevelPage, error)
 discover.Catalogue: method Package(context.Context, Upstream, string, VersionsRequest) (PackageInfo, error)
@@ -1710,14 +1712,19 @@ discover.Upstream: method Get(context.Context, *url.URL, string, int64) (*Respon
 discover.Upstream: method Settings() json.RawMessage
 discover.Validators: field ETag string
 discover.Validators: field LastModified string
+discover.VersionFacts: field Builds []Build
+discover.VersionFacts: field ContextWindow string
 discover.VersionFacts: field Digest string
 discover.VersionFacts: field Flags []string
+discover.VersionFacts: field Inputs []string
 discover.VersionFacts: field Platforms []string
 discover.VersionFacts: field Published time.Time
 discover.VersionFacts: field Refused string
 discover.VersionFacts: field Size int64
+discover.VersionFacts: field SizeApprox int64
 discover.VersionFacts: field UnpackedSize int64
 discover.VersionFacts: field Version string
+discover.VersionFacts: method StoredApprox() int64
 discover.VersionsRequest: field Cursor Cursor
 discover.VersionsRequest: field Filter string
 discover.VersionsRequest: field Limit int

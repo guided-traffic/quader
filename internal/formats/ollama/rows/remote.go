@@ -30,7 +30,15 @@ type HeldTag struct {
 	Digest [32]byte
 	// ContentSize is the sum of a model's config and layers, 0 for a list.
 	ContentSize int64
-	FetchedAt   time.Time
+	// Children are the recorded manifests of a list's children, with the size of what each names.
+	Children  []HeldChild
+	FetchedAt time.Time
+}
+
+// HeldChild is a child of a list a remote holds.
+type HeldChild struct {
+	Digest      [32]byte
+	ContentSize int64
 }
 
 // keyType is the SSH name of an ed25519 key.

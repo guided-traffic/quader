@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -77,7 +78,13 @@ func (q *Queries) OllamaDownloadVersions(ctx context.Context, queries string) ([
 }
 
 const ollamaHeldTags = `-- name: OllamaHeldTags :many
-SELECT e.tag::text AS tag, e.blob_sha256::bytea AS digest, m.content_size, e.fetched_at
+SELECT e.tag::text AS tag, e.blob_sha256::bytea AS digest, m.content_size, e.fetched_at,
+       (CASE WHEN m.content_size = 0 THEN COALESCE((
+         SELECT jsonb_agg(jsonb_build_object('digest', encode(c.digest, 'hex'), 'size', c.content_size) ORDER BY c.digest)
+           FROM ollama_references r
+           JOIN ollama_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
+          WHERE r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest AND r.kind = 'child'), '[]'::jsonb)
+        ELSE '[]'::jsonb END)::jsonb AS children
   FROM remote_cache_entries e
   JOIN ollama_manifests m ON m.repo_id = e.repo_id AND m.name = e.tag_name AND m.digest = e.blob_sha256
  WHERE e.repo_id = $1::bigint AND e.tag_name = $2::text
@@ -97,11 +104,13 @@ type OllamaHeldTagsRow struct {
 	Digest      []byte
 	ContentSize int64
 	FetchedAt   pgtype.Timestamptz
+	Children    json.RawMessage
 }
 
 // The tags of a name a remote repository holds: its stored tag documents (`<name>/_tags/<tag>`, R-OLL-005), also those whose document the
 // upstream deleted, which stay served (repositories-and-proxy.md R-REPO-029, Q-REPO-494), each with the row of the manifest its fill
-// recorded. The most recently fetched first; the index remote_cache_entries_tag_time answers the name.
+// recorded. The most recently fetched first; the index remote_cache_entries_tag_time answers the name. children are the recorded manifests
+// among a list's children, a JSON array of {"digest": "<hex>", "size": <config and layers>}; a model, which has a size, names none.
 func (q *Queries) OllamaHeldTags(ctx context.Context, arg OllamaHeldTagsParams) ([]OllamaHeldTagsRow, error) {
 	rows, err := q.db.Query(ctx, ollamaHeldTags, arg.RepoID, arg.Name, arg.MaxRows)
 	if err != nil {
@@ -116,6 +125,7 @@ func (q *Queries) OllamaHeldTags(ctx context.Context, arg OllamaHeldTagsParams) 
 			&i.Digest,
 			&i.ContentSize,
 			&i.FetchedAt,
+			&i.Children,
 		); err != nil {
 			return nil, err
 		}

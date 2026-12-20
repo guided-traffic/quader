@@ -30,8 +30,15 @@ UPDATE ollama_remote_keys SET private_key = sqlc.arg(sealed)::text WHERE repo_id
 -- name: OllamaHeldTags :many
 -- The tags of a name a remote repository holds: its stored tag documents (`<name>/_tags/<tag>`, R-OLL-005), also those whose document the
 -- upstream deleted, which stay served (repositories-and-proxy.md R-REPO-029, Q-REPO-494), each with the row of the manifest its fill
--- recorded. The most recently fetched first; the index remote_cache_entries_tag_time answers the name.
-SELECT e.tag::text AS tag, e.blob_sha256::bytea AS digest, m.content_size, e.fetched_at
+-- recorded. The most recently fetched first; the index remote_cache_entries_tag_time answers the name. children are the recorded manifests
+-- among a list's children, a JSON array of {"digest": "<hex>", "size": <config and layers>}; a model, which has a size, names none.
+SELECT e.tag::text AS tag, e.blob_sha256::bytea AS digest, m.content_size, e.fetched_at,
+       (CASE WHEN m.content_size = 0 THEN COALESCE((
+         SELECT jsonb_agg(jsonb_build_object('digest', encode(c.digest, 'hex'), 'size', c.content_size) ORDER BY c.digest)
+           FROM ollama_references r
+           JOIN ollama_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
+          WHERE r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest AND r.kind = 'child'), '[]'::jsonb)
+        ELSE '[]'::jsonb END)::jsonb AS children
   FROM remote_cache_entries e
   JOIN ollama_manifests m ON m.repo_id = e.repo_id AND m.name = e.tag_name AND m.digest = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text

@@ -18,11 +18,10 @@ import (
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/ollama.md R-OLL-016, Q-OLL-13). No Ollama registry answers a
 // search, a catalogue or a name's tags. A name without a tag is looked up at the preset `ollama` on ollama.com's tags page of the model
 // (library.go, Q-OLL-65), and elsewhere, or where that page lists nothing, by the manifest of latest (Q-OLL-30); a name with a tag by that
-// tag's manifest alone. Its versions are the tags the remote holds (held.go), the tags the page lists and the tag asked for. A size is
-// read from a manifest only: a listed tag whose manifest the lookup does not read has none. A cloud model is flagged and has no size
-// (cloud.go, Q-OLL-66).
+// tag's manifest alone. Its versions are the tags the remote holds (held.go), the tags the page lists and the tag asked for; what is said
+// of each, its size, its formats and the rest, is facts.go's. A cloud model is flagged and has no size (cloud.go, Q-OLL-66).
 //
-//	Package(name)          ─▶ held tags ∪ GET ollama.com/<name>/tags ─▶ the listed tags; latest and the cloud-named ones read
+//	Package(name)          ─▶ held tags ∪ GET ollama.com/<name>/tags ─▶ the listed tags; latest read, and at most four more (facts.go)
 //	                          └▶ no page, or no tag on it: GET <name>/manifests/latest (u.Document, nothing stored)
 //	Package(name:tag)      ─▶ held tags ∪ GET <name>/manifests/<tag>
 //	a model of no layer    ─▶ GET <name>/blobs/<config> ─▶ remote_host: the flag cloud, no size
@@ -159,129 +158,57 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 	if err != nil {
 		return discover.PackageInfo{}, err
 	}
-	facts := map[string]discover.VersionFacts{}
+	l := newTagLookup(u, n)
 	if st, ider := a.f.boundPort(), repositoryOf(u); st != nil && ider != nil {
-		held, err := heldVersions(ctx, st, ider.RepositoryID(), n)
-		if err != nil {
+		if err := l.held(ctx, st, ider.RepositoryID()); err != nil {
 			return discover.PackageInfo{}, err
 		}
-		facts = held
 	}
-	smallHeld := stubSized(facts)
-	var listed []string
+	var listed []pageTag
 	if named == "" && presetOf(u.Base()) == presetOllama {
 		listed = listedTags(ctx, u, n)
 	}
-	if look, ok := askedTag(named, rq.Filter, listed); ok {
-		if _, held := facts[look]; !held {
-			v, found, err := tagFacts(ctx, u, n, look)
-			if refused, ok := refusedTag(look, err); ok && named == "" && len(facts)+len(listed) > 0 {
-				v, found, err = refused, true, nil // one tag of a list: its row says so, and the others stay
-			}
-			if err != nil {
-				return discover.PackageInfo{}, err
-			}
-			if found {
-				facts[look] = v
-			}
+	if look, ok := askedTag(named, rq.Filter, listed); ok && l.tags[look] == nil {
+		_, err := l.readTag(ctx, look)
+		if why, ok := refusedWhy(err); ok && named == "" && len(l.tags)+len(listed) > 0 {
+			l.tag(look).refused, err = why, nil // one tag of a list: its row says so, and the others stay
+		}
+		if err != nil {
+			return discover.PackageInfo{}, err
 		}
 	}
-	for _, tag := range listed {
-		if _, known := facts[tag]; !known {
-			facts[tag] = discover.VersionFacts{Version: tag}
-		}
-	}
-	readMarks(ctx, u, n, facts, append(cloudListed(facts, listed), smallHeld...))
-	if len(facts) == 0 {
+	l.listed(listed)
+	l.complete(ctx, rq.Filter)
+	if len(l.tags) == 0 {
 		return discover.PackageInfo{}, nil
 	}
 	info := discover.PackageInfo{Found: true, Name: n}
-	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(sortedVersions(facts), rq)
+	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(l.versions(), rq)
 	return info, nil
 }
 
 // askedTag is the tag whose manifest the lookup reads for its size: the tag typed after the name, else the filter where it is a tag, else
 // latest. Where ollama.com listed the name's tags, only a tag it lists is asked: the page answers already that another is not there.
-func askedTag(named, filter string, listed []string) (string, bool) {
+func askedTag(named, filter string, listed []pageTag) (string, bool) {
 	look := lookedUpTag
 	if named != "" {
 		look = named
 	} else if tag, ok := FoldTag(strings.TrimSpace(filter)); ok {
 		look = tag
 	}
-	return look, len(listed) == 0 || slices.Contains(listed, look)
+	return look, len(listed) == 0 || slices.ContainsFunc(listed, func(t pageTag) bool { return t.Tag == look })
 }
 
-// maxMarksRead bounds the tags a lookup reads beyond the one it asks for, to mark a cloud model (Q-OLL-66).
-const maxMarksRead = 4
-
-// stubSized are the tags among the held ones, in byte order, small enough to be no more than a config: a cloud model's stub, or a tiny
-// model.
-func stubSized(held map[string]discover.VersionFacts) []string {
-	var out []string
-	for tag, v := range held {
-		if v.Size > 0 && v.Size <= maxConfigBytes {
-			out = append(out, tag)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
-// cloudListed are the tags ollama.com lists that it names as cloud models and whose manifest the lookup has not read.
-func cloudListed(facts map[string]discover.VersionFacts, listed []string) []string {
-	var out []string
-	for _, tag := range listed {
-		if cloudNamed(tag) && facts[tag].Digest == "" {
-			out = append(out, tag)
-		}
-	}
-	return out
-}
-
-// readMarks reads, of at most maxMarksRead of the tags, the manifest and, of a model of no layer, the config, to flag a cloud model
-// (Q-OLL-66): the listed tags ollama.com names as cloud models, then the held tags small enough to be a stub, whose stored manifest
-// costs no request. A tag whose manifest is refused says so; one that cannot be read keeps what the lookup knows of it. Nothing here
-// fails the lookup.
-func readMarks(ctx context.Context, u discover.Upstream, name string, facts map[string]discover.VersionFacts, tags []string) {
-	for _, tag := range tags[:min(len(tags), maxMarksRead)] {
-		v, found, err := tagFacts(ctx, u, name, tag)
-		if refused, ok := refusedTag(tag, err); ok {
-			v, found, err = refused, true, nil
-		}
-		if err == nil && found {
-			facts[tag] = v
-		}
-	}
-}
-
-// refusedTag is a tag whose manifest the reader refuses, with the reason; ok is false for any other error, and for none (Q-OLL-72).
-func refusedTag(tag string, err error) (discover.VersionFacts, bool) {
+// refusedWhy is the reason of an error that says the reader refuses a tag's manifest; ok is false for any other error, and for none
+// (Q-OLL-72).
+func refusedWhy(err error) (string, bool) {
 	if !errors.Is(err, errRefused) {
-		return discover.VersionFacts{}, false
+		return "", false
 	}
-	why := err.Error()
 	if e, ok := errs.As(err); ok {
-		why = e.Detail
+		return e.Detail, true
 	}
-	return discover.VersionFacts{Version: tag, Refused: why}, true
-}
-
-// tagFacts are the facts of a tag read from its manifest through u (the stored copy where the remote holds one): its digest and the
-// size of what it names; a model of no layer has no size, and is flagged cloud where its config names the host it runs at.
-func tagFacts(ctx context.Context, u discover.Upstream, name, tag string) (discover.VersionFacts, bool, error) {
-	m, found, err := upstreamTag(ctx, u, name, tag)
-	if err != nil || !found {
-		return discover.VersionFacts{}, false, err
-	}
-	v := discover.VersionFacts{Version: tag, Size: m.ContentSize(), Digest: m.Digest}
-	if !m.IsList() && len(m.Layers) == 0 {
-		v.Size = 0
-		if runsRemotely(ctx, u, name, m) {
-			v.Flags = []string{flagCloud}
-		}
-	}
-	return v, true, nil
+	return err.Error(), true
 }
 
 // repositoryOf is the repository an upstream the product lends is for; nil for one that names none.

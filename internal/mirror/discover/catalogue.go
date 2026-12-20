@@ -412,6 +412,14 @@ type VersionsRequest struct {
 	Filter string
 }
 
+// Build is one of the builds a version holds (VersionFacts.Builds).
+type Build struct {
+	// Format names it: gguf, mlx or safetensors of an Ollama model; "" where nothing told.
+	Format string
+	// Size is the exact size of its download, 0 when unknown.
+	Size int64
+}
+
 // VersionFacts is what the upstream tells of one version without a download.
 type VersionFacts struct {
 	// Version is canonical (R-CUR-006).
@@ -419,6 +427,17 @@ type VersionFacts struct {
 	Published time.Time
 	// Size is the size of the version's download as the upstream announces it, 0 when unknown.
 	Size int64
+	// SizeApprox is the size the upstream's page shows rounded ("19GB"), in bytes, where nothing exact was read; 0 otherwise. It is what
+	// one client pulls, is never added to a sum of exact sizes, and a screen says "about" before it (formats/ollama.md Q-OLL-73).
+	SizeApprox int64
+	// Builds are what one version holds for different programs, each a whole download of its own for the client it fits: an Ollama tag of a
+	// GGUF and an MLX model. A version of one kind has one, a version whose kind nothing told none; Size is then the sum of all of them,
+	// which is what a download into the cache stores.
+	Builds []Build
+	// ContextWindow and Inputs are what the upstream's page says of a model: the context window as it writes it ("128K"), and what the
+	// model takes, in lower case ("text", "image").
+	ContextWindow string
+	Inputs        []string
 	// UnpackedSize is the size of the unpacked files where the upstream tells only that (npm's dist.unpackedSize), 0 otherwise; it is
 	// never counted as a download's size.
 	UnpackedSize int64
@@ -431,6 +450,10 @@ type VersionFacts struct {
 	// (an Ollama manifest, formats/ollama.md Q-OLL-72); "" for a version whose document was read or was not asked for.
 	Refused string
 }
+
+// StoredApprox is about what a download into the cache stores of a version of which only a rounded size is known: the rounded size is one
+// client's, and the download stores every build.
+func (v VersionFacts) StoredApprox() int64 { return v.SizeApprox * int64(max(1, len(v.Builds))) }
 
 // PackageInfo is a package looked up by its exact name and one page of its versions, newest first by the format's order.
 type PackageInfo struct {

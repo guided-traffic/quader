@@ -1354,14 +1354,10 @@ func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadReque
 			return nil, err
 		}
 	}
-	var bytes int64
-	unknown, held, refused := 0, 0, 0
+	var sizes previewSizes
+	held, refused := 0, 0
 	for _, v := range picked {
-		if v.Size > 0 {
-			bytes += v.Size
-		} else {
-			unknown++
-		}
+		sizes.add(v)
 		if _, ok := stored[info.Name][v.Version]; ok {
 			held++
 		}
@@ -1369,23 +1365,46 @@ func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadReque
 			refused++
 		}
 	}
-	out["versions"], out["packages"], out["sizeUnknown"], out["stored"], out["notDelivered"] = len(picked), 1, unknown, held, refused
+	out["versions"], out["packages"], out["sizeUnknown"], out["stored"], out["notDelivered"] = len(picked), 1, sizes.unknown, held, refused
 	if sync != nil {
 		if sync["versions"], err = s.firstRun(ctx, t, info.Name, picked); err != nil {
 			return nil, err
 		}
 	}
 	switch {
-	case unknown > 0 && unknown == len(picked): // no version at all is no byte, not an unknown size
+	case sizes.unknown > 0 && sizes.unknown == len(picked): // no version at all is no byte, not an unknown size
 		out["bytes"] = nil
 		out["note"] = previewNoteSizesUnannounced
+	case sizes.approx > 0 && sizes.exact == 0:
+		out["bytes"] = nil
 	default:
-		out["bytes"] = bytes
+		out["bytes"] = sizes.exact
+	}
+	if sizes.approx > 0 {
+		out["bytesApprox"] = sizes.approx
 	}
 	if !info.Done && in.Level == string(queue.LevelPackage) && len(picked) < b.MaxVersions {
 		out["note"] = previewNoteMoreVersions
 	}
 	return out, nil
+}
+
+// previewSizes sums what a preview's versions weigh: the exact sizes, apart from them the rounded ones an upstream's page shows
+// (formats/ollama.md Q-OLL-73), and how many versions have neither.
+type previewSizes struct {
+	exact, approx int64
+	unknown       int
+}
+
+func (p *previewSizes) add(v discover.VersionFacts) {
+	switch {
+	case v.Size > 0:
+		p.exact += v.Size
+	case v.SizeApprox > 0:
+		p.approx += v.StoredApprox()
+	default:
+		p.unknown++
+	}
 }
 
 // previewVersion is the version a preview of one version names, by one catalogue call of a page of limit filtered by the version.

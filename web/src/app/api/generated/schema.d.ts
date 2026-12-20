@@ -29585,6 +29585,12 @@ export interface components {
             packages: number | null;
             /** Format: int64 */
             bytes: number | null;
+            /**
+             * Format: int64
+             * @description The rounded sizes of the versions the upstream tells no exact one of, beside `bytes` and never in it, so the whole is "about"
+             *     (formats/ollama.md Q-OLL-73); absent without such a version. `sizeUnknown` counts the versions of neither.
+             */
+            bytesApprox?: number;
             sizeUnknown: number;
             stored: number;
             notDelivered: number;
@@ -29977,6 +29983,21 @@ export interface components {
             size: number | null;
             /**
              * Format: int64
+             * @description The rounded size the upstream's page shows, in bytes, where no exact one is known: what one client pulls of an Ollama tag
+             *     (formats/ollama.md Q-OLL-73). Never summed with an exact size; absent where `size` is told, or nothing is.
+             */
+            sizeApprox?: number;
+            /**
+             * @description What the version holds for different programs, each a whole download of its own for the client it fits: an Ollama tag's GGUF and
+             *     MLX models. `size` is then the sum, which a download into the cache stores; absent where the upstream does not tell.
+             */
+            builds?: components["schemas"]["UpstreamBuild"][];
+            /** @description A model's context window as the upstream's page writes it (`128K`, `1M`); absent where it tells none. */
+            contextWindow?: string;
+            /** @description What a model takes, as the upstream's page says it (`text`, `image`); absent where it tells none. */
+            inputs?: string[];
+            /**
+             * Format: int64
              * @description The unpacked files' size where the upstream tells only that (npm); never counted as a download's size.
              */
             unpackedSize: number | null;
@@ -30007,6 +30028,16 @@ export interface components {
             inherited?: components["schemas"]["DeliveryDecision"];
             /** @description The malware state of a stored version (R-MAL-039); absent for a version the repository does not hold and while the scanning is off. */
             malware?: components["schemas"]["MalwareSummary"];
+        };
+        /** @description One build of a version of the upstream. */
+        UpstreamBuild: {
+            /** @description gguf, mlx (safetensors that Ollama's mlx runner runs) or safetensors, of an Ollama model; absent where nothing told. */
+            format?: string;
+            /**
+             * Format: int64
+             * @description The exact size of this build's download; absent where it is not known.
+             */
+            size?: number;
         };
         /** @description A package looked up by its exact name and one page of its versions (R-CUR-007, R-CUR-009). */
         UpstreamPackage: {

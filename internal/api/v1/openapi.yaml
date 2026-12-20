@@ -57403,6 +57403,12 @@ components:
         bytes:
           type: [integer, "null"]
           format: int64
+        bytesApprox:
+          type: integer
+          format: int64
+          description: |
+            The rounded sizes of the versions the upstream tells no exact one of, beside `bytes` and never in it, so the whole is "about"
+            (formats/ollama.md Q-OLL-73); absent without such a version. `sizeUnknown` counts the versions of neither.
         sizeUnknown:
           type: integer
         stored:
@@ -58022,6 +58028,27 @@ components:
           type: [integer, "null"]
           format: int64
           description: The download's size the upstream announces; null when it does not.
+        sizeApprox:
+          type: integer
+          format: int64
+          description: |
+            The rounded size the upstream's page shows, in bytes, where no exact one is known: what one client pulls of an Ollama tag
+            (formats/ollama.md Q-OLL-73). Never summed with an exact size; absent where `size` is told, or nothing is.
+        builds:
+          type: array
+          description: |
+            What the version holds for different programs, each a whole download of its own for the client it fits: an Ollama tag's GGUF and
+            MLX models. `size` is then the sum, which a download into the cache stores; absent where the upstream does not tell.
+          items:
+            $ref: "#/components/schemas/UpstreamBuild"
+        contextWindow:
+          type: string
+          description: A model's context window as the upstream's page writes it (`128K`, `1M`); absent where it tells none.
+        inputs:
+          type: array
+          description: What a model takes, as the upstream's page says it (`text`, `image`); absent where it tells none.
+          items:
+            type: string
         unpackedSize:
           type: [integer, "null"]
           format: int64
@@ -58065,6 +58092,19 @@ components:
         malware:
           $ref: "#/components/schemas/MalwareSummary"
           description: The malware state of a stored version (R-MAL-039); absent for a version the repository does not hold and while the scanning is off.
+    UpstreamBuild:
+      type: object
+      additionalProperties: false
+      description: One build of a version of the upstream.
+      properties:
+        format:
+          type: string
+          description: |
+            gguf, mlx (safetensors that Ollama's mlx runner runs) or safetensors, of an Ollama model; absent where nothing told.
+        size:
+          type: integer
+          format: int64
+          description: The exact size of this build's download; absent where it is not known.
     UpstreamPackage:
       type: object
       additionalProperties: false

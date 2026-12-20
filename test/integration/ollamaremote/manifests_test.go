@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +69,57 @@ func TestR_OLL_012_ManifestsAndListsByTag(t *testing.T) {
 			e.repoID(t, project, "reg"), strings.TrimPrefix(child.Digest, "sha256:"))
 		if n != 1 {
 			t.Fatalf("the child is recorded %d times", n)
+		}
+	})
+
+	t.Run("R-OLL-016 a held list tells its formats and the size of both", func(t *testing.T) {
+		e := e.at(t)
+		list := e.manifest(ollamastub.ModelList, "latest")
+		child := func(i int) (blobs int64) {
+			var m struct {
+				Config ollamastub.Descriptor
+				Layers []ollamastub.Descriptor
+			}
+			if err := json.Unmarshal(e.blob(list.Children[i].Digest), &m); err != nil {
+				t.Fatal(err)
+			}
+			blobs = m.Config.Size
+			for _, l := range m.Layers {
+				blobs += l.Size
+			}
+			return blobs
+		}
+		gguf, mlx := child(0), child(1)
+		// Subtests run beside this one, so only what the remote holds already is counted: the tag's list and its first child.
+		asked := func() int {
+			c := e.stub.Counts()
+			return c.Requests("GET", "/v2/"+manifestPath(ollamastub.ModelList, "latest")) + c.Requests("GET", "/v2/"+blobPath(ollamastub.ModelList, list.Children[0].Digest))
+		}
+		before := asked()
+		if before != 2 {
+			t.Fatalf("the list and its first child were read %d times before, want once each", before)
+		}
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/reg/upstream/package?name="+url.QueryEscape(ollamastub.ModelList), e.admin, nil)
+		var p struct {
+			Versions []struct {
+				Version string
+				Size    int64
+				Builds  []struct {
+					Format string
+					Size   int64
+				}
+			}
+		}
+		if err := json.Unmarshal(a.Body, &p); a.Status != http.StatusOK || err != nil || len(p.Versions) != 1 {
+			t.Fatalf("the lookup: %d %v %s", a.Status, err, a.Body)
+		}
+		// The first child is recorded, so its size costs no request; the second, which no client pulled yet, is read as Ollama reads it.
+		v := p.Versions[0]
+		if v.Size != gguf+mlx || len(v.Builds) != 2 || v.Builds[0].Format != "gguf" || v.Builds[0].Size != gguf || v.Builds[1].Format != "mlx" || v.Builds[1].Size != mlx {
+			t.Fatalf("%+v, want gguf %d and mlx %d", v, gguf, mlx)
+		}
+		if n := asked() - before; n != 0 {
+			t.Errorf("the lookup asked %d times for what the remote holds", n)
 		}
 	})
 

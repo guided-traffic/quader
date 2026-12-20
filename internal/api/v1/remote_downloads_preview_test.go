@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"reflect"
 	"testing"
 
 	_ "github.com/guided-traffic/quader/internal/formats/all"
@@ -71,5 +72,42 @@ func TestR_CUR_010_WhatCountsAsAPreReleaseIsTheFormatsOwnRule(t *testing.T) {
 				t.Errorf("%d pre-releases counted, want %d", pick.Prereleases, len(tc.pre))
 			}
 		})
+	}
+}
+
+// TestR_CUR_010_APreviewKeepsARoundedSizeApart: the exact sizes are summed, the rounded ones of an upstream's page apart from them, once
+// for every build a download stores, and a version of neither is counted as unknown (formats/ollama.md Q-OLL-73). Unit, microseconds.
+func TestR_CUR_010_APreviewKeepsARoundedSizeApart(t *testing.T) {
+	var got previewSizes
+	for _, v := range []discover.VersionFacts{
+		{Size: 19_300_000_001},
+		{Size: 5, SizeApprox: 7},
+		{SizeApprox: 19e9},
+		{SizeApprox: 1e9, Builds: []discover.Build{{Format: "mlx"}, {Format: "gguf", Size: 4}}},
+		{},
+	} {
+		got.add(v)
+	}
+	if want := (previewSizes{exact: 19_300_000_006, approx: 21e9, unknown: 1}); got != want {
+		t.Errorf("sizes = %+v, want %+v", got, want)
+	}
+}
+
+// TestR_OLL_016_AVersionsRowSaysOnlyWhatIsTold: the members only some upstreams tell stand in a version's row where they are told, the
+// rounded size only without an exact one. Unit, microseconds.
+func TestR_OLL_016_AVersionsRowSaysOnlyWhatIsTold(t *testing.T) {
+	row := map[string]any{}
+	if modelFacts(row, discover.VersionFacts{Version: "1.0.0", Size: 5, SizeApprox: 7}); len(row) != 0 {
+		t.Errorf("a version of another format = %v, want nothing added", row)
+	}
+	modelFacts(row, discover.VersionFacts{
+		SizeApprox: 19e9, Builds: []discover.Build{{Format: "mlx", Size: 3}, {}}, ContextWindow: "1M", Inputs: []string{"text"}, Refused: "no",
+	})
+	want := map[string]any{
+		"sizeApprox": int64(19e9), "builds": []map[string]any{{"format": "mlx", "size": int64(3)}, {}}, "contextWindow": "1M",
+		"inputs": []string{"text"}, "refused": "no",
+	}
+	if !reflect.DeepEqual(row, want) {
+		t.Errorf("row = %v, want %v", row, want)
 	}
 }

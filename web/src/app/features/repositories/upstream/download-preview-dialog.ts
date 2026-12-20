@@ -18,7 +18,7 @@ import { Checkbox } from '../../../shared/ui/checkbox';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
-import { formatSize } from '../../packages/format-size';
+import { formatApproxSize, formatSize } from '../../packages/format-size';
 import { syncIntervalSentence, syncRunning } from '../downloads/download-words';
 import { Loading } from '../../../shared/ui/loading';
 
@@ -210,13 +210,16 @@ function count(n: number): string {
                   }
                   <dt i18n="@@upstream.preview.size">Size</dt>
                   <dd>
-                    @if (p.bytes !== null && (p.bytes > 0 || p.versions === 0)) {
+                    @if (p.bytesApprox; as rounded) {
+                      <!-- Rounded sizes of the upstream's page among them (formats/ollama.md Q-OLL-73): the whole is "about". -->
+                      {{ approxSize((p.bytes ?? 0) + rounded) }}
+                    } @else if (p.bytes !== null && (p.bytes > 0 || p.versions === 0)) {
                       {{ size(p.bytes) }}
                     } @else if (p.sizeUnknown === 0) {
                       <span i18n="@@upstream.preview.size-unknown">Not told by the upstream</span>
                     }
                     @if (p.sizeUnknown > 0) {
-                      <span [class.secondary]="p.bytes !== null && p.bytes > 0" i18n="@@upstream.preview.size-unknown-of">{p.sizeUnknown, plural, =1 {Size of 1&nbsp;version not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.} other {Size of {{ p.sizeUnknown }}&nbsp;versions not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.}}</span>
+                      <span [class.secondary]="!!p.bytes || !!p.bytesApprox" i18n="@@upstream.preview.size-unknown-of">{p.sizeUnknown, plural, =1 {Size of 1&nbsp;version not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.} other {Size of {{ p.sizeUnknown }}&nbsp;versions not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.}}</span>
                     }
                   </dd>
                   <dt i18n="@@upstream.preview.stored">Stored already</dt>
@@ -672,6 +675,7 @@ export class DownloadPreviewDialog {
   }
   protected readonly noteText = previewNoteText;
   protected readonly size = formatSize;
+  protected readonly approxSize = formatApproxSize;
 
   protected gib(bytes: number): string {
     return String(Math.round((bytes / GIB) * 100) / 100);

@@ -554,9 +554,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 			"delivery": toDeliveryDecision(s.catalogueDecider().Decide(c.ctx, repoID, name, v.Version), mode), "stored": st,
 			"queued": queuedRow(queued, v.Version), "request": requestRow(openOf(open, v.Version)),
 		}
-		if v.Refused != "" {
-			row["refused"] = v.Refused
-		}
+		modelFacts(row, v)
 		if c.manager {
 			row["inherited"] = toDeliveryDecision(c.repo.Delivery().Inherited(name, v.Version), mode)
 		}
@@ -589,6 +587,36 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 	popularity(out, info.Popularity)
 	switchFacts(c, out, name)
 	return out, nil
+}
+
+// modelFacts adds what only some upstreams tell of a version, each absent where it is not told: the rounded size, the builds, a model's
+// context window and inputs (formats/ollama.md Q-OLL-73), and why the repository takes no such version (Q-OLL-72).
+func modelFacts(row map[string]any, v discover.VersionFacts) {
+	if v.SizeApprox > 0 && v.Size == 0 {
+		row["sizeApprox"] = v.SizeApprox
+	}
+	if len(v.Builds) > 0 {
+		builds := make([]map[string]any, len(v.Builds))
+		for i, b := range v.Builds {
+			builds[i] = map[string]any{}
+			if b.Format != "" {
+				builds[i]["format"] = b.Format
+			}
+			if b.Size > 0 {
+				builds[i]["size"] = b.Size
+			}
+		}
+		row["builds"] = builds
+	}
+	if v.ContextWindow != "" {
+		row["contextWindow"] = v.ContextWindow
+	}
+	if len(v.Inputs) > 0 {
+		row["inputs"] = v.Inputs
+	}
+	if v.Refused != "" {
+		row["refused"] = v.Refused
+	}
 }
 
 // upstreamMalware reads the malware state of the page's stored versions (R-MAL-039), in the page's order; nil for a version the

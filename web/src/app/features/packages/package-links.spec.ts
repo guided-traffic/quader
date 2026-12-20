@@ -1,4 +1,4 @@
-import { formatSize } from './format-size';
+import { formatApproxSize, formatSize } from './format-size';
 import { relativeTime } from './format-time';
 import { Route, UrlMatchResult, UrlSegment, UrlSegmentGroup } from '@angular/router';
 import { packageCommands, safeHttpUrl, splitVersion, versionCommands } from './package-links';
@@ -81,5 +81,11 @@ describe('package links', () => {
     // The decimal mark is the locale's (seen in the German renders of the tab Downloads: "46.0 MiB").
     expect(formatSize(48213, 'de')).toBe('47,1\u00a0KiB');
     expect(formatSize(1023.95 * 1024 * 1024, 'de')).toBe('1024,0\u00a0MiB');
+  });
+
+  it('R-OLL-016 a size the upstream rounded reads as about so much, in the units of every other size', () => {
+    expect(formatApproxSize(19e9)).toBe('about 18\u00a0GiB');
+    expect(formatApproxSize(5.2e9, 'de')).toBe('about 4,8\u00a0GiB');
+    expect(formatApproxSize(638e6)).toBe('about 608\u00a0MiB');
   });
 });
