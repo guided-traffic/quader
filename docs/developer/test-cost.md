@@ -3378,3 +3378,20 @@ development machine (`darwin/arm64`, beside other sessions' runs) [V] unless mar
 
 No e2e leg is added. With 25 formats the cost stays the same: every case but the size column's is Ollama's own, and the column is tested
 once on npm's tab.
+
+## 91. What a Conan version's facts and an endpoint's rules add (CONAN-9, 2026-12-20)
+
+The recipe's facts and dependencies on a version's page, binaries named by their configuration, the version line, a quota's answer, the
+mark of an archive stored unchecked, the trash can's time of a revision, and a Conan repository on an endpoint with rules
+(formats/conan.md R-CONAN-026 to R-CONAN-028, Q-CONAN-63 to Q-CONAN-66, api-and-ui.md Q-UI-2432). Measured at the landing of chain 59 on
+the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/conan` | `TestR_CONAN_027_TheDependenciesOfARecipeAreItsRequirements` | under 0.01 s, the package 0.29 s [V] | recipes of a few lines | the job `unit tests`: nothing measurable [I] |
+| Unit and kit, `internal/formats/conan` | `TestR_CONAN_027_AVersionIsDescribedByItsNewestRecipe`, `…_TheNewestRecipeRevisionDescribesItsVersion`, `…_ARemoteKeepsTheFactsOfTheRecipeItFetched`, `…_ABinaryIsNamedByItsConfiguration`; the kit's exposure checks now run for Conan, check 35 over a virtual repository's search | each under 0.01 s, the kit 0.24 s, the package 0.59 s [V] | recipes and binaries below a kilobyte, in the package's twin | nothing measurable [I] |
+| Integration, area `conanlocal` | `TestR_CONAN_027_To_R_CONAN_028_TheFactsOfARecipeAndAnEndpoint`, two subtests over one stack; the trash can's time of each revision, three assertions more in the delete test | the test 4.5 s with its stack's start, the subtests 0.20 s and 0.09 s [V] | a few recipes and binaries, each under 1 KB | the shard holding `conanlocal`: under 1 s [I] |
+| Web unit | three tests of `The facts of a Conan recipe`, one of the trash model | under a millisecond each [V] | the fakes' versions | nothing measurable [I] |
+| Render | `package-version-conan`, `-details`, `-deprecated`, `-unchecked` (plain) and `trash-conan` (power), in English and German, in Conan's budget of 12 pairs; the seed's repository `native-libraries` and its recipes (`web/e2e/renders/conan.ts`) | 5 screens, 48 pictures a language (6 to 18 each), no finding [V] | recipes and binaries under 1 KB | a push that changes Conan's own code and the nightly: about 18 s a language at 0.378 s a picture [I] |
+
+No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, area or screen.
