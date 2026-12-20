@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
 import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, panelOverflow, panelSideways, sidebarScroll, stackedFits } from './layout';
-import { inShard, locale, manifestDir, outDir, passId } from './paths';
+import { edge, inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
+import { watchWrites } from './writes';
 import { egressDenied } from './egress';
 import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
 import { staleDocsShots, uncomparedDocsShots } from './docs-shots';
@@ -73,6 +74,8 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       // A walk's answers changed in the browser end with their own calls: a view's read of itself in flight when the walk unroutes
       // is answered before the handler goes (routes.ts).
       awaitAnswersOnUnroute(page);
+      // The seed is the renders' one writer: a write the screen's load or walk let reach the server fails the screen (writes.ts).
+      const writes = watchWrites(page, new URL(edge).origin);
       // Every width shows the screen as a first visit: the Details a walk opened at the width before are not reopened from the
       // browser's memory (Q-UI-967), unless the walk asks to keep them for its next load (KEEP_OPEN).
       await page.addInitScript((keep) => {
@@ -170,6 +173,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
         const where = `${shot.width} px, ${shot.scheme}${shot.tab ? `, ${shot.tab}` : ''}`;
         failures.notices.push(...shot.findings.map((f) => findingLine(f, where)));
       }
+      failures.notices.push(...writes());
       const failed = await failures.list();
       record(kind, screen, shots, failed);
       expect(failed, `${screen.id} as ${kind}: ${screen.path}`).toEqual([]);

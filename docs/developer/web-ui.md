@@ -453,6 +453,22 @@ body past them unless it carries `answer-untyped: <why>` ([render-answers-rule.m
 [Q-ARCH-1108](../spec/architecture.md#q-arch-1108--a-renders-answer-is-type-checked-against-the-apis-schemas)). The flag may name kinds
 (`de: ['plain']`): the German pass renders the screen as those only, where one kind shows what the pass is for (an Ansible
 collection's version, 42 pictures instead of 126, [Q-UI-1090](../spec/api-and-ui.md#q-ui-1090--a-tab-strip-takes-its-tabs-closer-before-it-scrolls)).
+**The seed is the one writer.** The workers render screens side by side, so a walk that stores or deletes something changes what
+another screen shows at that moment: the issuer the assistant's fill saved stood in the list of issuers and in its docs shot (lander
+gate 62, 2026-12-20). A walk answers every act it pictures in the browser, a create and the reads of the new object's page too
+([assistant-saves.ts](../../web/e2e/renders/assistant-saves.ts)). [writes.ts](../../web/e2e/renders/writes.ts) fails a screen when
+a write (`POST`, `PUT`, `PATCH`, `DELETE`) of its page, or of its walk through `page.context().request`, reached the installation and
+was carried out (answered below 400):
+
+| Write | Counts as |
+|---|---|
+| Fulfilled or aborted by a walk's handler (`answer`, `problem`, `route.abort`) | answered in the browser |
+| Passed on, or fetched by its handler (`amend`, `route.fetch`) | reached the server |
+| One of `NOTHING_SHOWN` (a permission, policy or scope check, a link shown again, the lookup of the walk's own device login) | changes nothing a screen shows |
+| Sent by a client the walk opens itself (`request.newContext`: the command-line logins of [cli-login.ts](../../web/e2e/renders/cli-login.ts)) | not watched |
+
+[writes.spec.ts](../../web/e2e/renders/writes.spec.ts) holds the table on a fixture server (`make ui-layout-test`, 0.1 to 1.1 s an engine).
+
 **Parts.** `SHARD=i/n` (`UI_RENDERS_SHARD` of [paths.ts](../../web/e2e/renders/paths.ts)) renders every n-th pair of screen and kind
 of user, from the i-th, in the order of `render.spec.ts` (the screens of `screens.ts`, each with its kinds): the parts of one n hold
 each pair exactly once, differ by one pair at most, and a new screen joins one by its place in `screens.ts`, without a list to edit.
@@ -627,7 +643,8 @@ server it finds running keeps its own watch). Then Playwright with
    answers 4xx or 5xx, when the console reports an error or a warning of Angular's or `@angular/aria`'s own development checks (an
    `NG0…` code, and aria's `Violations found on element` with the violations that follow it; other warnings are no failure), when its
    walk or a tab stops (`stopped at <width> px: …`, with the
-   pictures it took so far), or when a layout check finds a defect (below); the pictures are taken first. Playwright lists the
+   pictures it took so far), when the server carried out a write of its page or walk (**The seed is the one writer**, above), or when a
+   layout check finds a defect (below); the pictures are taken first. Playwright lists the
    failures and exits non-zero; `failures.txt` has one line per failure, the contact sheet marks the rows and lists the layout
    findings at its top. A screen whose normal state includes such an answer lists it in `expected` of `screens.ts` with its reason; a
    walk that answers a failure in the browser to render an error state (`repositories-unavailable`: the shared error notice in each of

@@ -1,14 +1,15 @@
-import { Page, Route, expect } from '@playwright/test';
-import { Schema } from './answer';
+import { Page, Request, Route, expect } from '@playwright/test';
+import { Schema, answer, read } from './answer';
 import { afterFill } from './assistant-panel';
 import { edge, locale } from './paths';
-import { Api, expectStatus } from './seed';
+import { Api, ciIssuer, serviceAccount } from './seed';
 
 /*
- * The assistant's fill of a form the page opens through its opener, and of a hook by hand, live on the stack (agent.md R-AGENT-011,
+ * The assistant's fill of a form the page opens through its opener, and of a hook by hand, on the stack (agent.md R-AGENT-011,
  * R-AGENT-014): the walk answers the turns in the browser as the stub of assistant-panel.ts does, the browser fills the form, the walk
- * saves it with the form's own button and reads the stored object back through the API. What it created it deletes again, so every
- * width starts from the seed.
+ * saves it with the form's own button and checks that the save sends the filled values. The save and the new object's reads are answered
+ * in the browser, so nothing is stored: the list of service accounts, the list of issuers and their documentation shots, rendered by
+ * other workers at the same moment, show the seed alone (writes.ts). The server's create is the integration tests' (`ci`, `serviceaccounts`).
  */
 
 const TURNS = '**/api/v1/agent/turns';
@@ -74,22 +75,53 @@ async function fillThroughPanel(page: Page, form: string, values: Record<string,
 
 const account = { name: 'live-fill-bot', description: words.accountDescription };
 
-/** A new service account: the page's opener opens the dialog, the helper's map fills it, Create service account stores it. */
+/** The body of the create the save sent. */
+async function sentBody(saved: Promise<Request>): Promise<unknown> {
+  return (await saved).postDataJSON() as unknown;
+}
+
+/**
+ * A new service account: the page's opener opens the dialog, the helper's map fills it, Create service account sends it. The create is
+ * answered with the account as the server stores one, made of the seed's instance account, and so are the reads of its page.
+ */
 export async function* assistantSavesServiceAccount(page: Page): AsyncGenerator<string> {
   const api = await Api.of(page.context().request, edge);
-  await expectStatus(await api.delete(`/api/v1/service-accounts/${account.name}`), [204, 404], 'the account of an earlier width');
+  const base = await read<'ServiceAccount'>(await api.get(`/api/v1/service-accounts/${serviceAccount}`));
+  const stored: Schema<'ServiceAccount'> = {
+    ...base,
+    id: '0193f1a0-7c4e-7d21-9a3b-5e6f7a8b9c01',
+    ...account,
+    reference: `sa:${account.name}`,
+    status: 'active',
+    createdAt: new Date().toISOString(),
+    technicalTokens: 0,
+    version: 1,
+  };
+  const at = `/api/v1/service-accounts/${account.name}`;
+  const saves = (route: Route): Promise<void> =>
+    route.request().method() === 'POST' ? answer<'ServiceAccount'>(route, stored, { status: 201, headers: { Location: at } }) : route.fallback();
+  const reads = (route: Route): Promise<void> => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (new URL(route.request().url()).pathname === at) return answer<'ServiceAccount'>(route, stored);
+    return answer<'TechnicalTokenList'>(route, { items: [], nextCursor: null });
+  };
+  await page.route('**/api/v1/service-accounts', saves);
+  await page.route(`**${at}`, reads);
+  await page.route(`**${at}/technical-tokens*`, reads);
   await expect(page.locator('main table')).toBeVisible();
   await fillThroughPanel(page, 'createServiceAccount', account);
   const dialog = page.locator('quader-service-account-create-dialog');
   await expect(dialog.locator('quader-agent-mark.on')).toHaveCount(2);
   yield 'filled';
+  const saved = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/service-accounts');
   await dialog.locator('button[type="submit"]').click();
+  expect(await sentBody(saved)).toEqual(account);
   await expect(page.locator('quader-agent-mark.on')).toHaveCount(0);
-  const stored = await api.get(`/api/v1/service-accounts/${account.name}`);
-  await expectStatus(stored, [200], 'the account the fill created');
-  expect(await stored.json()).toMatchObject(account);
+  await page.waitForURL(new RegExp(`/ui/admin/service-accounts/${account.name}`));
   yield 'saved';
-  await expectStatus(await api.delete(`/api/v1/service-accounts/${account.name}`), [204], 'the account the fill created');
+  await page.unroute(`**${at}/technical-tokens*`, reads);
+  await page.unroute(`**${at}`, reads);
+  await page.unroute('**/api/v1/service-accounts', saves);
 }
 
 /** The issuer of the renders' kind: disabled and with an address that resolves nowhere, so that nothing fetches its keys. */
@@ -102,10 +134,30 @@ const issuer = {
   validate: false,
 };
 
-/** A new CI issuer: the hook by hand fills the form, opens More settings for the clock skew, Create issuer stores it. */
+/**
+ * A new CI issuer: the hook by hand fills the form, opens More settings for the clock skew, Create issuer sends it. The create is answered
+ * with the issuer as the server stores one, made of the seed's GitLab issuer with the filled values, and so are the reads of its page: a
+ * disabled issuer whose keys were never fetched.
+ */
 export async function* assistantSavesIssuer(page: Page): AsyncGenerator<string> {
   const api = await Api.of(page.context().request, edge);
-  await expectStatus(await api.delete(`/api/v1/ci/issuers/${issuer.name}`), [204, 404], 'the issuer of an earlier width');
+  const base = await read<'CiIssuer'>(await api.get(`/api/v1/ci/issuers/${ciIssuer}`));
+  const { validate: _validate, ...kept } = issuer;
+  const now = new Date().toISOString();
+  const { keys: _keys, ...unread } = base;
+  const stored: Schema<'CiIssuer'> = { ...unread, kind: 'gitlab', ...kept, source: 'api', removedFromConfiguration: false, mappingCount: 0, version: 1, createdAt: now, updatedAt: now };
+  const at = `/api/v1/ci/issuers/${issuer.name}`;
+  const saves = (route: Route): Promise<void> =>
+    route.request().method() === 'POST' ? answer<'CiIssuer'>(route, stored, { status: 201, headers: { Location: at } }) : route.fallback();
+  const reads = (route: Route): Promise<void> => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (new URL(route.request().url()).pathname === at) return answer<'CiIssuer'>(route, stored);
+    return answer<'CiKeyStatus'>(route, { issuer: issuer.issuer, jwksUri: null, keys: [], fetchedAt: null, nextRefreshAt: null, lastError: null, lastErrorAt: null });
+  };
+  await page.route('**/api/v1/ci/issuers?*', saves);
+  await page.route('**/api/v1/ci/issuers', saves);
+  await page.route(`**${at}`, reads);
+  await page.route(`**${at}/keys`, reads);
   await expect(page.locator('main form[data-agent-form~="createCiIssuer"]')).toBeVisible();
   await fillThroughPanel(page, 'createCiIssuer', { kind: 'gitlab', ...issuer });
   // kind, name, issuer, description, enabled, validate, and the one line of More settings.
@@ -113,12 +165,13 @@ export async function* assistantSavesIssuer(page: Page): AsyncGenerator<string> 
   yield 'filled';
   // The person saves with the panel closed.
   if (await page.locator('[data-testid="agent-close"]').isVisible()) await page.locator('[data-testid="agent-close"]').click();
+  const saved = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/ci/issuers');
   await page.locator('main form[data-agent-form~="createCiIssuer"] button[type="submit"]').click();
-  await page.waitForURL(/\/ui\/admin\/ci\/live-fill-gitlab/);
-  const stored = await api.get(`/api/v1/ci/issuers/${issuer.name}`);
-  await expectStatus(stored, [200], 'the issuer the fill created');
-  const { validate: _validate, ...kept } = issuer;
-  expect(await stored.json()).toMatchObject({ kind: 'gitlab', ...kept });
+  expect(await sentBody(saved)).toMatchObject({ kind: 'gitlab', ...kept });
+  await page.waitForURL(new RegExp(`/ui/admin/ci/${issuer.name}`));
   yield 'saved';
-  await expectStatus(await api.delete(`/api/v1/ci/issuers/${issuer.name}`), [204], 'the issuer the fill created');
+  await page.unroute(`**${at}/keys`, reads);
+  await page.unroute(`**${at}`, reads);
+  await page.unroute('**/api/v1/ci/issuers', saves);
+  await page.unroute('**/api/v1/ci/issuers?*', saves);
 }

@@ -25,7 +25,7 @@ const shotsCheck = process.env['UI_DOCS_SHOTS'] === 'check';
 export default defineConfig({
   testDir: './renders',
   // The harness's own fixtures run in `make ui-layout-test` (playwright.layout.config.ts), without the stack and the seed.
-  testIgnore: ['layout-checks.spec.ts', 'requests.spec.ts', 'selection.spec.ts', 'docs-shots-mask.spec.ts', 'sheet.spec.ts', ...(docsShots || shotsCheck ? [] : ['docs-shots.spec.ts'])],
+  testIgnore: ['layout-checks.spec.ts', 'requests.spec.ts', 'selection.spec.ts', 'docs-shots-mask.spec.ts', 'sheet.spec.ts', 'writes.spec.ts', ...(docsShots || shotsCheck ? [] : ['docs-shots.spec.ts'])],
   // A part of the screens (UI_RENDERS_SHARD) holds the screens alone: the measurements (live-cost, slow-loads) run with the whole set and
   // their GREP, and a spec file a part leaves out shows as missing in `make ui-renders-parts-check`, never as rendered in every leg.
   ...(docsShots ? { testMatch: 'docs-shots.spec.ts' } : shard.total > 1 ? { testMatch: 'render.spec.ts' } : {}),

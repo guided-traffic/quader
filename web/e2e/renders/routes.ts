@@ -18,6 +18,38 @@ const IN_FLIGHT_MS = 15_000;
 /** A page's `replaceRoutes`, set by {@link awaitAnswersOnUnroute}. */
 const replacers = new WeakMap<Page, (register: () => Promise<void>) => Promise<void>>();
 
+/** The requests a walk's handler answered or aborted in the browser, and those whose handler asked the server (`route.fetch`). */
+const answered = new WeakSet<Request>();
+const fetched = new WeakSet<Request>();
+
+/**
+ * Whether a walk's handler answered the request in the browser and never passed it to the server (writes.ts): `route.fulfill` or
+ * `route.abort` without a `route.fetch` before. A handler that fetches the server's answer and changes it let the request reach the server.
+ */
+export function answeredInBrowser(request: Request): boolean {
+  return answered.has(request) && !fetched.has(request);
+}
+
+/** The route as the walk's handler sees it, with its answer recorded for {@link answeredInBrowser}. */
+function recorded(rt: Route, request: Request): Route {
+  const fulfill = rt.fulfill.bind(rt);
+  const abort = rt.abort.bind(rt);
+  const fetch = rt.fetch.bind(rt);
+  rt.fulfill = (options) => {
+    answered.add(request);
+    return fulfill(options);
+  };
+  rt.abort = (code) => {
+    answered.add(request);
+    return abort(code);
+  };
+  rt.fetch = (options) => {
+    fetched.add(request);
+    return fetch(options);
+  };
+  return rt;
+}
+
 /**
  * Makes the page's `unroute` wait for the walk's answers in flight before it takes their handlers away (R-UI-213).
  *
@@ -45,7 +77,7 @@ export function awaitAnswersOnUnroute(page: Page): void {
       calls,
       wrapped: (rt, request) => {
         if (r.stopped) return rt.fallback();
-        const call = Promise.resolve(handler(rt, request));
+        const call = Promise.resolve(handler(recorded(rt, request), request));
         calls.add(call);
         const done = (): void => void calls.delete(call);
         call.then(done, done);
