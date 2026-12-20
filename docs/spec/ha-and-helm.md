@@ -1990,7 +1990,7 @@ Routing reads to replicas is Deferred.
 | WAL archiving | Required for point-in-time recovery (R-HA-023) | Restore to a point in time |
 | Synchronous replication | Recommended, with one synchronous standby | Without it, a failover can lose transactions that were acknowledged as `201`. With CloudNativePG: `postgresql.synchronous: {method: any, number: 1, dataDurability: required}` ([replication](https://cloudnative-pg.io/docs/1.30/replication)); `required` pauses writes when no standby is available, `preferred` keeps writing and risks that loss. With `required`, run at least three instances, so that a drained or lost standby still leaves a synchronous standby and a node drain never pauses writes (R-HA-059) |
 | `default_tablespace` | Empty or a tablespace created for the purpose | Partitioned tables cannot be created in `pg_global` |
-| Extensions | None required | Any page that needs one MUST add it to this table |
+| Extensions | `pg_trgm` (contrib, trusted; created by migration 00214, [R-HA-014](#r-ha-014--database-provisioning-roles-and-privileges)) | The trigram indexes of the file and package search (api-and-ui.md Q-API-274) and of the findings' free-text search ([vulnerability-scanning.md](vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes) Q-VULN-395). Any page that needs another MUST add it to this table |
 | `idle_in_transaction_session_timeout`, `statement_timeout`, `lock_timeout` | Not required at server level; Quader sets them per session (R-HA-015) | Works on managed services without parameter-group changes |
 
 - Quader sets `TimeZone=UTC` and its `search_path` per session and stores time as `timestamptz`, so

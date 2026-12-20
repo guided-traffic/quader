@@ -37,7 +37,7 @@ func TestR_VULN_028_ThePackagePrefixReadsItsIndex(t *testing.T) {
 		"severities": "'{}'", "statuses": "'{}'", "kind": "''", "has_known_exploited": "false", "known_exploited": "false",
 		"has_fix_available": "false", "fix_available": "false", "has_blocked": "false", "blocked": "false", "enabled_repos": "'{}'",
 		"malicious_repos": "'{}'", "block_reason": "''", "has_from": "false", "detected_from": "''", "has_to": "false", "detected_to": "''",
-		"ids": "'{}'", "q": "''", "q_pattern": "''", "q_cve": "''", "with_upstream": "false", "sort": "'severity'", "descending": "true", "has_after": "false", "after_num": "0",
+		"ids": "'{}'", "q_like": "''", "q_trgm": "''", "q_found": "'{}'", "q_walk": "false", "q_pattern": "''", "q_ids": "'{}'", "q_ecosystems": "'{}'", "q_keys": "'{}'", "q_each": "false", "q_cve": "''", "with_upstream": "false", "sort": "'severity'", "descending": "true", "has_after": "false", "after_num": "0",
 		"after_txt": "''", "after_id": "'00000000-0000-0000-0000-000000000000'", "max_rows": "51", "cap": "10001",
 		"epss_on": "false", "epss_rows": "false", "has_epss_from": "false", "epss_from": "0",
 	}

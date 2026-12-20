@@ -5,6 +5,7 @@ package vulnapi
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -15,10 +16,12 @@ import (
 )
 
 // TestR_VULN_028_TheSearchesOfTheDashboardAtScale: 100,000 findings in two projects, 5,000 advisories each with an alias; the
-// dashboard's searches (Q-UI-130): by alias, by canonical identifier, by package, by package prefix, by project, and the aggregate view
-// over a project. Per change the list statement of each, planned again with the values the replica sent (listPlan), runs a subplan
-// at most once per row of the page, and a search by advisory, package or package prefix reads its findings by an index (Q-VULN-393,
-// Q-HA-511), a search by advisory the advisory records as well (vuln_advisory_id); so does the export's count of a search by advisory.
+// dashboard's searches (Q-UI-130): by alias, by canonical identifier, by package, by package prefix, by project, by text, and the
+// aggregate view over a project. Per change the list statement of each, planned again with the values the replica sent (listPlan), runs
+// a subplan at most once per row of the page, and a search by advisory, package or package prefix reads its findings by an index
+// (Q-VULN-393, Q-HA-511), a search by advisory the advisory records as well (vuln_advisory_id); a search text reads the records it
+// matches first and then its matches or the walk to a page of them (Q-VULN-395); so does the export's count of a search by advisory and
+// of a rare text.
 // The V-7 target (300 ms, the median of five requests) is a target of the reference environment, enforced with the switch of
 // testenv.PerfGate (Q-ARCH-1394): the alias search's median was 327 ms against it once at a load average of 37.
 func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
@@ -54,20 +57,42 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 		name, path string
 		items      int  // the items of the page; -1 for the summary, which is no list
 		indexed    bool // the list reads its findings by the filter's index
+		// reads is the most rows of vuln_finding and of vuln_advisory the list may read where it is not findingsReadByAnIndex and
+		// advisoriesReadByAnIndex: a search text whose matches are too many for an index and too few for a page at the start of the
+		// walk reads them, or the walk to a page of them and the record of each finding it passes.
+		reads float64
+		// records is the most rows of vuln_advisory a search text's VulnSearchRecords reads; 0 for a text without a trigram, whose
+		// records are not read first: its walk looks up the record of each finding it passes (q_each), a subplan run per finding.
+		records float64
 	}{
-		{"alias", list + q("advisory", "CVE-2099-17", "limit", "50"), 20, true},
-		{"canonical", list + q("advisory", "GHSA-scale-17", "limit", "50"), 20, true},
-		{"alias and project", list + q("advisory", "CVE-2099-17", "project", "shop", "limit", "50"), 20, true},
-		{"alias and another project", list + q("advisory", "CVE-2099-17", "project", "it", "limit", "50"), 0, true},
-		{"alias sorted by detected", list + q("advisory", "CVE-2099-17", "sort", "-detectedAt", "limit", "50"), 20, true},
-		{"unknown identifier", list + q("advisory", "CVE-1999-0000", "limit", "50"), 0, true},
-		{"package", list + q("package", "pkg-4711", "limit", "50"), 1, true},
-		{"package prefix", list + q("packagePrefix", "pkg-4711", "limit", "50"), 11, true},
+		{"alias", list + q("advisory", "CVE-2099-17", "limit", "50"), 20, true, 0, 0},
+		{"canonical", list + q("advisory", "GHSA-scale-17", "limit", "50"), 20, true, 0, 0},
+		{"alias and project", list + q("advisory", "CVE-2099-17", "project", "shop", "limit", "50"), 20, true, 0, 0},
+		{"alias and another project", list + q("advisory", "CVE-2099-17", "project", "it", "limit", "50"), 0, true, 0, 0},
+		{"alias sorted by detected", list + q("advisory", "CVE-2099-17", "sort", "-detectedAt", "limit", "50"), 20, true, 0, 0},
+		{"unknown identifier", list + q("advisory", "CVE-1999-0000", "limit", "50"), 0, true, 0, 0},
+		{"package", list + q("package", "pkg-4711", "limit", "50"), 1, true, 0, 0},
+		{"package prefix", list + q("packagePrefix", "pkg-4711", "limit", "50"), 11, true, 0, 0},
 		// Sorted by -severity the project's first page passes the other project's 25,000 critical findings (25,051 rows read): the
 		// seed gives shop only high and low ones. Its rows are logged, not bounded.
-		{"project", list + q("project", "shop", "limit", "50"), 50, false},
-		{"project sorted by detected", list + q("project", "shop", "sort", "-detectedAt", "limit", "50"), 50, false},
-		{"summary of a project", "/api/v1/vulnerabilities/summary" + q("project", "shop"), -1, false},
+		{"project", list + q("project", "shop", "limit", "50"), 50, false, 0, 0},
+		{"project sorted by detected", list + q("project", "shop", "sort", "-detectedAt", "limit", "50"), 50, false, 0, 0},
+		{"summary of a project", "/api/v1/vulnerabilities/summary" + q("project", "shop"), -1, false, 0, 0},
+		// The free-text search (Q-VULN-395): a rare text reads its matches by the trigram indexes and the records it matches, a
+		// frequent one walks to a page of them. "47" has no trigram, and "advisory" and "scale" match more than
+		// store.SearchRecords records: their walk looks up the record of each finding it passes.
+		{"text of a package", list + q("q", "pkg-4711", "limit", "50"), 11, true, 0, advisoriesReadByAnIndex},
+		{"text of a package sorted by detected", list + q("q", "pkg-4711", "sort", "-detectedAt", "limit", "50"), 11, true, 0, advisoriesReadByAnIndex},
+		{"text of a finding's identifier", list + q("q", "GHSA-scale-4711", "limit", "50"), 20, true, 0, advisoriesReadByAnIndex},
+		{"text of an alias", list + q("q", "CVE-2099-4711", "limit", "50"), 20, true, 0, advisoriesReadByAnIndex},
+		{"text of a summary", list + q("q", "scale advisory 4711", "limit", "50"), 20, true, 0, advisoriesReadByAnIndex},
+		{"text nothing holds", list + q("q", "zzzz", "limit", "50"), 0, true, 0, advisoriesReadByAnIndex},
+		{"text of 111 summaries", list + q("q", "scale advisory 17", "limit", "50"), 50, true, textReads, everySeedRecord},
+		{"text of every package", list + q("q", "pkg", "limit", "50"), 50, true, 0, advisoriesReadByAnIndex},
+		{"text of every package sorted by detected", list + q("q", "pkg", "sort", "-detectedAt", "limit", "50"), 50, true, 0, advisoriesReadByAnIndex},
+		{"text of every summary", list + q("q", "advisory", "limit", "50"), 50, true, 0, searchRecordsRead},
+		{"text of every finding's identifier", list + q("q", "scale", "limit", "50"), 50, true, 0, searchRecordsRead},
+		{"text of two digits", list + q("q", "47", "limit", "50"), 50, true, textReads, 0},
 	} {
 		var samples []time.Duration
 		var id string
@@ -91,30 +116,77 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 			plan, loops := e.listPlan(rt, id)
 			read, records := plan["vuln_finding"], plan["vuln_advisory"]
 			t.Logf("%s: %s (median of %d); the list read %.0f rows of vuln_finding and %.0f of vuln_advisory, a subplan ran at most %.0f times", c.name, median, n, read, records, loops)
-			if c.indexed && read > findingsReadByAnIndex {
-				t.Errorf("%s: the list read %.0f rows of vuln_finding for %d findings, want at most %d: it does not read by the filter's index", c.name, read, c.items, findingsReadByAnIndex)
+			mostFindings, mostRecords := float64(findingsReadByAnIndex), float64(advisoriesReadByAnIndex)
+			if c.reads > 0 {
+				mostFindings, mostRecords = c.reads, c.reads
 			}
-			if c.indexed && records > advisoriesReadByAnIndex {
-				t.Errorf("%s: the list read %.0f rows of vuln_advisory, want at most %d: it does not look the identifier up by an index", c.name, records, advisoriesReadByAnIndex)
+			if c.indexed && read > mostFindings {
+				t.Errorf("%s: the list read %.0f rows of vuln_finding for %d findings, want at most %.0f: it does not read by the filter's index", c.name, read, c.items, mostFindings)
 			}
-			if loops > 51 {
+			if c.indexed && records > mostRecords {
+				t.Errorf("%s: the list read %.0f rows of vuln_advisory, want at most %.0f: it does not look the identifier up by an index", c.name, records, mostRecords)
+			}
+			text := textOf(c.path)
+			noTrigram := text != "" && c.records == 0
+			if loops > 51 && !noTrigram {
 				t.Errorf("%s: a subplan of the list ran %.0f times for a page of 50: once per row it passes", c.name, loops)
+			}
+			if _, ran := rt.Ran(id, "VulnSearchRecords"); noTrigram && ran {
+				t.Errorf("%s: the text %q has no trigram, yet the request read its advisory records first", c.name, text)
+			}
+			if text != "" && !noTrigram {
+				// The records the text matches are read first, by the trigram index or until the statement's limit.
+				if st, ok := rt.Ran(id, "VulnSearchRecords"); !ok {
+					t.Errorf("%s: the request read no advisory records for the text %q: %s", c.name, text, describeCost(rt.Of(id)))
+				} else if records := e.st.RowsRead(st.SQL, st.Args...)["vuln_advisory"]; records > c.records {
+					t.Errorf("%s: the records of the text read %.0f rows of vuln_advisory, want at most %.0f: it does not read by the trigram index or stop at its limit", c.name, records, c.records)
+				} else {
+					t.Logf("%s: the records of the text: %.0f rows of vuln_advisory", c.name, records)
+				}
 			}
 		} else {
 			t.Logf("%s: %s (median of %d)", c.name, median, n)
 		}
 		testenv.CheckTail(t, fmt.Sprintf("%s: the median of %d (V-7)", c.name, n), median, 300*time.Millisecond)
 	}
-	// The export counts what it would stream before it streams (VulnFindingsCount), with the list's filter.
-	a := e.get(web, "/api/v1/vulnerabilities/findings/export"+q("advisory", "CVE-2099-17"), e.tokOlga)
-	if rows := strings.Count(string(a.Body), "\n") - 1; a.Status != 200 || rows != 20 {
-		t.Fatalf("export of the alias: %d, %d rows\n%s", a.Status, rows, a.Body)
+	// The export counts what it would stream before it streams (VulnFindingsCount), with the list's filter: a search by advisory and a
+	// rare search text.
+	for _, c := range []struct{ name, query string }{
+		{"the alias", q("advisory", "CVE-2099-17")},
+		{"the text of a summary", q("q", "scale advisory 4711")},
+	} {
+		a := e.get(web, "/api/v1/vulnerabilities/findings/export"+c.query, e.tokOlga)
+		if rows := strings.Count(string(a.Body), "\n") - 1; a.Status != 200 || rows != 20 {
+			t.Fatalf("export of %s: %d, %d rows\n%s", c.name, a.Status, rows, a.Body)
+		}
+		plan, loops := e.plan(rt, a.Header.Get("X-Request-Id"), "VulnFindingsCount")
+		read, records := plan["vuln_finding"], plan["vuln_advisory"]
+		t.Logf("export of %s: the count read %.0f rows of vuln_finding and %.0f of vuln_advisory, a subplan ran at most %.0f times", c.name, read, records, loops)
+		if read > findingsReadByAnIndex || records > advisoriesReadByAnIndex || loops > 1 {
+			t.Errorf("the export's count of %s read %.0f rows of vuln_finding and %.0f of vuln_advisory, a subplan ran %.0f times: want at most %d, %d and once",
+				c.name, read, records, loops, findingsReadByAnIndex, advisoriesReadByAnIndex)
+		}
 	}
-	plan, loops := e.plan(rt, a.Header.Get("X-Request-Id"), "VulnFindingsCount")
-	read, records := plan["vuln_finding"], plan["vuln_advisory"]
-	t.Logf("export of the alias: the count read %.0f rows of vuln_finding and %.0f of vuln_advisory, a subplan ran at most %.0f times", read, records, loops)
-	if read > findingsReadByAnIndex || records > advisoriesReadByAnIndex || loops > 1 {
-		t.Errorf("the export's count of the alias read %.0f rows of vuln_finding and %.0f of vuln_advisory, a subplan ran %.0f times: want at most %d, %d and once",
-			read, records, loops, findingsReadByAnIndex, advisoriesReadByAnIndex)
+}
+
+// textReads is the most rows of vuln_finding of the search test a search text whose matches are neither few nor most of the scope
+// reads: its matches (2,220 for the text of 111 summaries) or the walk to a page of them (1,620 to 1,781 for a text of two digits), a
+// tenth of the 100,000 the scope holds; and as many rows of vuln_advisory, one per finding the walk passes.
+const textReads = 10000
+
+// searchRecordsRead is the most rows of vuln_advisory VulnSearchRecords reads for a text more than store.SearchRecords records match:
+// the statement stops at one more, and its checks pass over some rows on the way.
+const searchRecordsRead = 2 * (store.SearchRecords + 1)
+
+// everySeedRecord is what VulnSearchRecords reads for "scale advisory 17": every one of the seed's 5,000 records holds the trigrams of
+// "scale advisory", and "17" has none, so the index narrows nothing, and the checks keep 111.
+const everySeedRecord = 5000
+
+// textOf is the search text of a list's path, "" for none.
+func textOf(path string) string {
+	u, err := url.Parse(path)
+	if err != nil {
+		return ""
 	}
+	return u.Query().Get("q")
 }

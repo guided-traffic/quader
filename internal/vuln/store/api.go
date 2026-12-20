@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -89,7 +91,8 @@ type Filter struct {
 	DetectedFrom, DetectedTo     *time.Time
 	IDs                          []string
 	// Q is a text that occurs in the package name, the advisory identifier, one of its aliases or the summary, in any case; a Q
-	// that is one CVE identifier also finds the advisories that name it upstream, exactly (Q-VULN-391).
+	// that is one CVE identifier also finds the advisories that name it upstream, exactly (Q-VULN-391). The list and the count read the
+	// advisory records and the findings it matches first ([SearchRecords], [SearchFindings], Q-VULN-395).
 	Q string
 	// Upstream says that each row carries its advisory's upstream CVEs (Row.Upstream); the export asks for them, a page does not.
 	Upstream bool
@@ -302,6 +305,91 @@ func (a *API) PackageCandidates(ctx context.Context, repoIDs []int64, format, na
 	return out, err
 }
 
+// SearchRecords is the most advisory records a free-text search hands on as parameters (VulnSearchRecords, Q-VULN-395): the planner
+// estimates an array it is planned with by its length, a walk hashes it, and an index of the findings reads its identifiers. A text
+// that matches more records, and one without a trigram ([readsRecords]), looks up and tests the record of each finding the walk passes
+// instead (q_each).
+const SearchRecords = 1000
+
+// SearchFindings is the most findings a free-text search reads by their IDs (VulnSearchFindings, q_found): a text that matches more
+// findings in the whole table is walked, and the planner weighs the indexes of its parts against the walk by its estimate.
+const SearchFindings = 1000
+
+// textRecords are the advisory records a free-text search matches, in the parameters of the list and the count: the distinct canonical
+// identifiers, their ecosystems and the "<ecosystem>\x1f<identifier>" keys, or each when the statement tests every finding's record.
+type textRecords struct {
+	ids, ecosystems, keys []string
+	each                  bool
+}
+
+// readsRecords reports whether a folded search text is looked up in the advisory records before the list: it has a trigram, three
+// ASCII letters or digits in a row, which pg_trgm reads under the database's C classification (Q-HA-510); a text without one would
+// read the whole index.
+func readsRecords(folded string) bool {
+	run := 0
+	for i := range len(folded) {
+		if c := folded[i]; ('0' > c || c > '9') && ('a' > c || c > 'z') {
+			run = 0
+		} else if run++; run == 3 {
+			return true
+		}
+	}
+	return false
+}
+
+// trgmPattern is a textfold.Pattern without the two code points outside ASCII that share a class with ASCII letters, the Kelvin sign
+// (k) and the long s (s): the statements compare it with vuln_trgm_fold of a text (00322), which writes them as k and s, and pg_trgm,
+// which reads no trigram through a class with a member that is no letter to it, then reads one in every run of three letters or digits.
+var trgmPattern = strings.NewReplacer(`\u212a`, "", `\u017f`, "").Replace
+
+// textRecordsOf is what VulnSearchRecords returned, as the statements take it: more than SearchRecords rows are tested per finding.
+func textRecordsOf(rows []q.VulnSearchRecordsRow) textRecords {
+	if len(rows) > SearchRecords {
+		return textRecords{ids: []string{}, ecosystems: []string{}, keys: []string{}, each: true}
+	}
+	ids, ecosystems, keys := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, r := range rows {
+		ids[r.CanonicalID], ecosystems[r.Ecosystem], keys[r.Ecosystem+"\x1f"+r.CanonicalID] = true, true, true
+	}
+	sorted := func(m map[string]bool) []string { return slices.Sorted(maps.Keys(m)) }
+	return textRecords{ids: nn(sorted(ids)), ecosystems: nn(sorted(ecosystems)), keys: nn(sorted(keys))}
+}
+
+// readText reads what the filter's free-text search matches before the list or the count, in the read or the transaction that then
+// runs it, and sets p's form of the search (Q-VULN-395): a text with a trigram reads its advisory records (VulnSearchRecords) and, with
+// at most SearchRecords of them, the findings it matches in the whole table (VulnSearchFindings); at most SearchFindings of them are
+// q_found, more are walked with the records as values (q_walk). A filter without a text keeps p as listParams made it, and a text
+// without a trigram or of more records is walked testing each finding's record (q_each).
+func readText(ctx context.Context, qs *q.Queries, f Filter, p *q.VulnFindingsListParams) error {
+	fo := f.folded()
+	if !readsRecords(fo.q) {
+		return nil
+	}
+	rows, err := qs.VulnSearchRecords(ctx, q.VulnSearchRecordsParams{
+		QTrgm: p.QTrgm, QPattern: p.QPattern, QCve: p.QCve, MaxRows: SearchRecords + 1,
+	})
+	if err != nil {
+		return err
+	}
+	t := textRecordsOf(rows)
+	if t.each {
+		return nil
+	}
+	p.QIds, p.QEcosystems, p.QKeys, p.QEach = t.ids, t.ecosystems, t.keys, false
+	found, err := qs.VulnSearchFindings(ctx, q.VulnSearchFindingsParams{
+		QLike: p.QLike, QTrgm: p.QTrgm, QIds: p.QIds, QEcosystems: p.QEcosystems, QKeys: p.QKeys, MaxRows: SearchFindings + 1,
+	})
+	if err != nil {
+		return err
+	}
+	if len(found) <= SearchFindings {
+		p.QFound, p.QWalk = nn(found), false
+	}
+	return nil
+}
+
+// listParams are the list's parameters of the filter in the scope. A free-text search is walked testing the record of each finding
+// (q_walk, q_each) until readText has read what it matches.
 func (f Filter) listParams(sc Scope) q.VulnFindingsListParams {
 	hasKE, ke := tri(f.KnownExploited)
 	hasFix, fix := tri(f.FixAvailable)
@@ -314,7 +402,8 @@ func (f Filter) listParams(sc Scope) q.VulnFindingsListParams {
 		HasKnownExploited: hasKE, KnownExploited: ke, HasFixAvailable: hasFix, FixAvailable: fix, HasBlocked: hasBl, Blocked: bl,
 		EnabledRepos: nid(f.EnabledRepos), MaliciousRepos: nid(f.MaliciousRepos), BlockReason: f.BlockReason,
 		HasFrom: f.DetectedFrom != nil, DetectedFrom: stamp(f.DetectedFrom), HasTo: f.DetectedTo != nil, DetectedTo: stamp(f.DetectedTo),
-		Ids: nn(f.IDs), Q: fo.q, QPattern: fo.qPattern, QCve: fo.qCVE, WithUpstream: f.Upstream,
+		Ids: nn(f.IDs), QLike: textfold.Contains(fo.q), QTrgm: trgmPattern(fo.qPattern), QPattern: fo.qPattern, QIds: []string{}, QEcosystems: []string{}, QKeys: []string{},
+		QFound: []string{}, QWalk: fo.q != "", QEach: fo.q != "", QCve: fo.qCVE, WithUpstream: f.Upstream,
 		EpssOn: f.EPSS, EpssRows: f.EPSS && f.EPSSFrom != nil, HasEpssFrom: f.EPSS && f.EPSSFrom != nil, EpssFrom: deref(f.EPSSFrom),
 	}
 }
@@ -339,7 +428,11 @@ func (a *API) List(ctx context.Context, sc Scope, f Filter, o Order, after *Afte
 	}
 	var rows []q.VulnFindingsListRow
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
-		rows, err = q.New(db).VulnFindingsList(ctx, p)
+		qs := q.New(db)
+		if err := readText(ctx, qs, f, &p); err != nil {
+			return err
+		}
+		rows, err = qs.VulnFindingsList(ctx, p)
 		return err
 	})
 	if err != nil {
@@ -361,6 +454,9 @@ func (a *API) ListTx(ctx context.Context, tx meta.Tx, sc Scope, f Filter, o Orde
 	p := f.listParams(sc)
 	p.Sort, p.Descending, p.MaxRows = o.Sort, o.Desc, rows32(max)
 	p.EpssRows = p.EpssRows || sortedByEPSS(f, o)
+	if err := readText(ctx, qs, f, &p); err != nil {
+		return nil, err
+	}
 	rows, err := qs.VulnFindingsList(ctx, p)
 	if err != nil {
 		return nil, err
@@ -394,21 +490,30 @@ func rowOf(r q.VulnFindingsListRow) Row {
 // Count returns the number of findings the filter selects in scope, at most cap.
 func (a *API) Count(ctx context.Context, sc Scope, f Filter, limit int) (int64, error) {
 	lp := f.listParams(sc)
-	p := q.VulnFindingsCountParams{
+	var n int64
+	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
+		qs := q.New(db)
+		if err := readText(ctx, qs, f, &lp); err != nil {
+			return err
+		}
+		n, err = qs.VulnFindingsCount(ctx, countParams(lp, limit))
+		return err
+	})
+	return n, err
+}
+
+// countParams are the count's parameters of the list's, at most limit.
+func countParams(lp q.VulnFindingsListParams, limit int) q.VulnFindingsCountParams {
+	return q.VulnFindingsCountParams{
 		Whole: lp.Whole, Rows: lp.Rows, PackageRows: lp.PackageRows, WithheldRows: lp.WithheldRows, WithheldPackages: lp.WithheldPackages, HasRepos: lp.HasRepos, Repos: lp.Repos, Formats: lp.Formats, Packages: lp.Packages,
 		NugetPackages: lp.NugetPackages, PackagePrefix: lp.PackagePrefix, Versions: lp.Versions, Ecosystem: lp.Ecosystem, Advisory: lp.Advisory,
 		Severities: lp.Severities, Statuses: lp.Statuses, Kind: lp.Kind, HasKnownExploited: lp.HasKnownExploited,
 		KnownExploited: lp.KnownExploited, HasFixAvailable: lp.HasFixAvailable, FixAvailable: lp.FixAvailable,
 		HasBlocked: lp.HasBlocked, Blocked: lp.Blocked, EnabledRepos: lp.EnabledRepos, MaliciousRepos: lp.MaliciousRepos,
 		BlockReason: lp.BlockReason, HasFrom: lp.HasFrom, DetectedFrom: lp.DetectedFrom, HasTo: lp.HasTo, DetectedTo: lp.DetectedTo,
-		Ids: lp.Ids, Q: lp.Q, QPattern: lp.QPattern, QCve: lp.QCve, EpssRows: lp.EpssRows, HasEpssFrom: lp.HasEpssFrom, EpssFrom: lp.EpssFrom, Cap: rows32(limit),
+		Ids: lp.Ids, QLike: lp.QLike, QTrgm: lp.QTrgm, QPattern: lp.QPattern, QIds: lp.QIds, QEcosystems: lp.QEcosystems, QKeys: lp.QKeys, QFound: lp.QFound, QWalk: lp.QWalk, QEach: lp.QEach,
+		QCve: lp.QCve, EpssRows: lp.EpssRows, HasEpssFrom: lp.HasEpssFrom, EpssFrom: lp.EpssFrom, Cap: rows32(limit),
 	}
-	var n int64
-	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
-		n, err = q.New(db).VulnFindingsCount(ctx, p)
-		return err
-	})
-	return n, err
 }
 
 // Event is one row of a finding's history.

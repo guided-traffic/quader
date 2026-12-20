@@ -982,6 +982,23 @@ the index `vuln_advisory_id` on `vuln_advisory (id)`, not unique. The search by 
 aliases @> … OR upstream @> …`, a bitmap of three indexes; the primary key leads with the ecosystem, so without it every supported version
 scanned the table. `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` bounds the records the search reads.
 
+## The trigram indexes of the findings' search (00322)
+
+[00322_vuln_text_search](../../internal/meta/postgres/migrations/00322_vuln_text_search.sql) is an expand step of R-VULN-020
+([Q-VULN-395](../spec/vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes)),
+on pg_trgm of 00214:
+
+| Object | What it serves |
+|---|---|
+| `vuln_trgm_fold(t)` | `t` with the Kelvin sign and the long s written as `k` and `s`: the two code points outside ASCII that share a class of `textfold.Pattern` with an ASCII letter, and through which pg_trgm, under the C classification, reads no trigram. The statements compare it with `q_trgm`, the pattern without them, which matches exactly when the pattern matches `t` |
+| `vuln_advisory_text(summary, id, aliases)` | the record's searched text in one value, the parts joined by U+001F and folded the same way; `IMMUTABLE` and not inlined, so a query calls it to use the index; its body names only functions of `pg_catalog`, which PostgreSQL 17 and later require of an index expression in `ANALYZE` and `REINDEX` |
+| `vuln_advisory_text_trgm` | GIN `gin_trgm_ops` on that function, without a pending list: `VulnSearchRecords` reads the records whose text matches `q_trgm` and checks each part with `textfold.Pattern(q)` |
+| `vuln_finding_text_trgm` | GIN `gin_trgm_ops` on `vuln_finding (package_fold, vuln_trgm_fold(advisory_id))`, without a pending list: the `LIKE` of the folded package name and the pattern of the finding's identifier, in `VulnSearchFindings` and the list's walk |
+
+A `q` without three ASCII letters or digits in a row has no trigram and reads no records first
+([H-4378](../security/vulnerability-scanning.md#h-4378--a-search-text-without-three-ascii-letters-or-digits-in-a-row-or-matched-by-more-than-1000-advisory-records-tests-each-finding-of-the-scope)).
+`TestR_VULN_028_TheSearchesOfTheDashboardAtScale` bounds the rows each `q` reads.
+
 ## The upstream CVEs of an advisory (00309)
 
 [00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006

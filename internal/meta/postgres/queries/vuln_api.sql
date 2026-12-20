@@ -23,9 +23,11 @@
 -- only to filter and count.
 -- Case is folded by the caller, never here (ha-and-helm.md Q-HA-511): packages are exact names and nuget_packages the same names
 -- folded by NuGet's rule (ASCII letters only, R-NUGET-003), compared with a NuGet finding's stored ID; package_prefix is the folded
--- prefix, compared with package_fold through its index; q is the folded text, a part of package_fold, and q_pattern its
--- textfold.Pattern, which finds it in the advisory's identifier, summary and aliases in any case; q_cve is q in upper case when it is
--- one CVE identifier, '' otherwise, and finds the advisories that name it upstream.
+-- prefix, compared with package_fold through its index; q_like is the folded text q between two % (textfold.Contains), a part of
+-- package_fold, and q_pattern its textfold.Pattern, which finds it in the advisory's identifier, summary and aliases in any case;
+-- q_trgm is q_pattern without the Kelvin sign and the long s, for a text vuln_trgm_fold (00322) wrote them in as k and s, so that its
+-- trigrams serve an index; q_cve is q in upper case when it is one CVE identifier, '' otherwise, and finds the advisories that name it
+-- upstream.
 
 -- name: VulnFindingFoldsPending :many
 -- The findings without package_fold (rows a step added the column to or cleared, or a fixture inserted by SQL), at most max_rows in id
@@ -90,6 +92,38 @@ SELECT p.repo_id, p.name, pv.version
    AND p.name = sqlc.arg(name)::text
    AND (sqlc.arg(version)::text = '' OR pv.version = sqlc.arg(version)::text)
  ORDER BY p.repo_id, pv.version
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: VulnSearchRecords :many
+-- The advisory records a free-text search matches (R-VULN-020, Q-VULN-395), read before VulnSearchFindings, the list and the count
+-- take them as q_ids, q_ecosystems and q_keys: q_trgm in the record's folded text, through vuln_advisory_text_trgm (00322), and
+-- q_pattern in its summary, identifier or an alias, part by part, so that no match spans two parts; and, for a CVE-shaped q, the
+-- records that name it upstream, through vuln_advisory_upstream. At most max_rows rows, with repeats and in no order: the caller asks
+-- for one more than it passes on.
+SELECT a.ecosystem, a.canonical_id
+  FROM vuln_advisory a
+ WHERE vuln_advisory_text(a.summary, a.id, a.aliases) ~ sqlc.arg(q_trgm)::text
+   AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
+        OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text))
+UNION ALL
+SELECT u.ecosystem, u.canonical_id
+  FROM vuln_advisory u
+ WHERE sqlc.arg(q_cve)::text <> '' AND u.upstream @> ARRAY[sqlc.arg(q_cve)::text]
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: VulnSearchFindings :many
+-- The findings a free-text search matches in the whole table, in no order and at most max_rows, read after VulnSearchRecords and before
+-- the list and the count (Q-VULN-395): the parts of the list's q_walk, through vuln_finding_text_trgm and vuln_finding_advisory_key. The
+-- caller asks for one more than it passes on as q_found; a text that matches more is walked. The limit keeps the plan on the indexes
+-- for a rare text whatever the statistics say: a scan would read the whole table before it reached it.
+SELECT f.id::text
+  FROM vuln_finding f
+ WHERE f.package_fold LIKE sqlc.arg(q_like)::text
+    OR vuln_trgm_fold(f.advisory_id) ~ sqlc.arg(q_trgm)::text
+    OR (cardinality(sqlc.arg(q_ids)::text[]) > 0 AND f.advisory_id = ANY(sqlc.arg(q_ids)::text[])
+        AND f.ecosystem = ANY(sqlc.arg(q_ecosystems)::text[])
+        AND (cardinality(sqlc.arg(q_ecosystems)::text[]) = 1
+             OR concat_ws(chr(31), f.ecosystem, f.advisory_id) = ANY(sqlc.arg(q_keys)::text[])))
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: VulnFindingsList :many
@@ -163,16 +197,34 @@ WITH base AS NOT MATERIALIZED (
      AND (NOT sqlc.arg(has_from)::boolean OR f.detected_at >= NULLIF(sqlc.arg(detected_from)::text, '')::timestamptz)
      AND (NOT sqlc.arg(has_to)::boolean OR f.detected_at < NULLIF(sqlc.arg(detected_to)::text, '')::timestamptz)
      AND (cardinality(sqlc.arg(ids)::text[]) = 0 OR f.id::text = ANY(sqlc.arg(ids)::text[]))
-     AND (sqlc.arg(q)::text = ''
-          OR position(sqlc.arg(q)::text in f.package_fold) > 0
-          OR f.advisory_id ~ sqlc.arg(q_pattern)::text
-          OR EXISTS (SELECT 1 FROM vuln_advisory a
-                      WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
-                        AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
-                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text)))
-          -- A CVE-shaped q also finds the advisories that name it upstream (Q-VULN-391), exactly, through the GIN index of upstream.
-          OR (sqlc.arg(q_cve)::text <> '' AND (f.ecosystem, f.advisory_id) IN (
-              SELECT u.ecosystem, u.canonical_id FROM vuln_advisory u WHERE u.upstream @> ARRAY[sqlc.arg(q_cve)::text])))
+     -- The free-text search (Q-VULN-395), in one of three forms the caller chose by what it read before (readText). q_found: the IDs
+     -- of every finding q matches, at most 1,000, which VulnSearchFindings read; the statement reads them by the primary key and sorts
+     -- them, whatever the statistics say. q_walk: q matches more, and the planner weighs the parts' indexes against the walk of the
+     -- sort's index by its estimate; the parts are a part of the folded package name (q_like) and a pattern of the finding's identifier
+     -- (q_trgm in its vuln_trgm_fold), through vuln_finding_text_trgm (00322), and the findings of the advisory records q matches,
+     -- which VulnSearchRecords read (their canonical identifiers, ecosystems and "<ecosystem>\x1f<identifier>" keys; the identifier
+     -- and the ecosystem are the key when one ecosystem holds them all). q_each as well, for a text without a trigram or of more than
+     -- 1,000 records: each finding the walk passes looks its record up and tests it, by a scalar subquery, which PostgreSQL never
+     -- hashes, as it would an EXISTS that then reads every record once.
+     AND (sqlc.arg(q_like)::text = ''
+          OR (cardinality(sqlc.arg(q_found)::text[]) > 0 AND f.id = ANY(sqlc.arg(q_found)::text[]::uuid[]))
+          OR (sqlc.arg(q_walk)::boolean
+              AND (f.package_fold LIKE sqlc.arg(q_like)::text
+                   OR vuln_trgm_fold(f.advisory_id) ~ sqlc.arg(q_trgm)::text
+                   OR (cardinality(sqlc.arg(q_ids)::text[]) > 0 AND f.advisory_id = ANY(sqlc.arg(q_ids)::text[])
+                       AND f.ecosystem = ANY(sqlc.arg(q_ecosystems)::text[])
+                       AND (cardinality(sqlc.arg(q_ecosystems)::text[]) = 1
+                            OR concat_ws(chr(31), f.ecosystem, f.advisory_id) = ANY(sqlc.arg(q_keys)::text[])))
+                   OR (sqlc.arg(q_each)::boolean
+                       AND ((SELECT true FROM vuln_advisory a
+                              WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
+                                AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
+                                     OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text))
+                              LIMIT 1) IS NOT NULL
+                            -- A CVE-shaped q also finds the advisories that name it upstream (Q-VULN-391), through the GIN index of
+                            -- upstream.
+                            OR (sqlc.arg(q_cve)::text <> '' AND (f.ecosystem, f.advisory_id) IN (
+                                SELECT u.ecosystem, u.canonical_id FROM vuln_advisory u WHERE u.upstream @> ARRAY[sqlc.arg(q_cve)::text])))))))
 ), p AS (
   (SELECT b.*, (b.severity_rank::bigint * 1000 + (COALESCE(b.cvss_raw, 0) * 10)::bigint)::bigint AS k_num, ''::text AS k_txt FROM base b
     WHERE sqlc.arg(sort)::text = 'severity' AND NOT sqlc.arg(descending)::boolean
@@ -344,16 +396,26 @@ SELECT count(*)::bigint AS n
      AND (NOT sqlc.arg(has_from)::boolean OR f.detected_at >= NULLIF(sqlc.arg(detected_from)::text, '')::timestamptz)
      AND (NOT sqlc.arg(has_to)::boolean OR f.detected_at < NULLIF(sqlc.arg(detected_to)::text, '')::timestamptz)
      AND (cardinality(sqlc.arg(ids)::text[]) = 0 OR f.id::text = ANY(sqlc.arg(ids)::text[]))
-     AND (sqlc.arg(q)::text = ''
-          OR position(sqlc.arg(q)::text in f.package_fold) > 0
-          OR f.advisory_id ~ sqlc.arg(q_pattern)::text
-          OR EXISTS (SELECT 1 FROM vuln_advisory a
-                      WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
-                        AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
-                             OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text)))
-          -- A CVE-shaped q also finds the advisories that name it upstream (Q-VULN-391), exactly, through the GIN index of upstream.
-          OR (sqlc.arg(q_cve)::text <> '' AND (f.ecosystem, f.advisory_id) IN (
-              SELECT u.ecosystem, u.canonical_id FROM vuln_advisory u WHERE u.upstream @> ARRAY[sqlc.arg(q_cve)::text])))
+     -- The free-text search, as VulnFindingsList's (Q-VULN-395).
+     AND (sqlc.arg(q_like)::text = ''
+          OR (cardinality(sqlc.arg(q_found)::text[]) > 0 AND f.id = ANY(sqlc.arg(q_found)::text[]::uuid[]))
+          OR (sqlc.arg(q_walk)::boolean
+              AND (f.package_fold LIKE sqlc.arg(q_like)::text
+                   OR vuln_trgm_fold(f.advisory_id) ~ sqlc.arg(q_trgm)::text
+                   OR (cardinality(sqlc.arg(q_ids)::text[]) > 0 AND f.advisory_id = ANY(sqlc.arg(q_ids)::text[])
+                       AND f.ecosystem = ANY(sqlc.arg(q_ecosystems)::text[])
+                       AND (cardinality(sqlc.arg(q_ecosystems)::text[]) = 1
+                            OR concat_ws(chr(31), f.ecosystem, f.advisory_id) = ANY(sqlc.arg(q_keys)::text[])))
+                   OR (sqlc.arg(q_each)::boolean
+                       AND ((SELECT true FROM vuln_advisory a
+                              WHERE a.ecosystem = f.ecosystem AND a.canonical_id = f.advisory_id
+                                AND (a.summary ~ sqlc.arg(q_pattern)::text OR a.id ~ sqlc.arg(q_pattern)::text
+                                     OR EXISTS (SELECT 1 FROM unnest(a.aliases) al WHERE al ~ sqlc.arg(q_pattern)::text))
+                              LIMIT 1) IS NOT NULL
+                            -- A CVE-shaped q also finds the advisories that name it upstream (Q-VULN-391), through the GIN index of
+                            -- upstream.
+                            OR (sqlc.arg(q_cve)::text <> '' AND (f.ecosystem, f.advisory_id) IN (
+                                SELECT u.ecosystem, u.canonical_id FROM vuln_advisory u WHERE u.upstream @> ARRAY[sqlc.arg(q_cve)::text])))))))
          LIMIT sqlc.arg(cap)::int) c;
 
 -- name: VulnFindingsLock :many
