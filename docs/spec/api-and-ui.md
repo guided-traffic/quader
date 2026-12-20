@@ -1456,8 +1456,8 @@ Data model:
 CREATE TABLE user_preferences (
   user_id            uuid PRIMARY KEY REFERENCES app_user (principal_id) ON DELETE CASCADE,  -- Q-API-15
   locale             text CHECK (locale IN ('en', 'de')),
-  scheme             text CHECK (scheme IN ('light', 'dark')),  -- the mode; named theme before migration 00322
-  theme              text CHECK (theme IN ('cold', 'warm')),    -- R-UI-293, migration 00322
+  scheme             text CHECK (scheme IN ('light', 'dark')),  -- the mode; named theme before migration 00320
+  theme              text CHECK (theme IN ('cold', 'warm')),    -- R-UI-293, migration 00320
   time_format        text CHECK (time_format IN ('dmy-weekday', 'dmy', 'iso', 'dmy-slash', 'mdy', 'locale')),  -- R-UI-250, migration 00149
   keyboard_shortcuts boolean NOT NULL DEFAULT true,  -- Q-API-280, migration 00076
   revision           bigint  NOT NULL DEFAULT 1,
@@ -15931,7 +15931,7 @@ Built (2026-12-20, package THEME-1): the shared forms of [_tokens.scss](../../we
 [theme-store.ts](../../web/src/app/core/theme-store.ts), the mode in
 [preferences-store.ts](../../web/src/app/core/preferences-store.ts), the control in
 [preferences.ts](../../web/src/app/features/profile/preferences.ts); the preferences' `scheme` and `theme` in
-[preferences_api.go](../../internal/api/v1/preferences_api.go) (migration 00322); the first paint in
+[preferences_api.go](../../internal/api/v1/preferences_api.go) (migration 00320); the first paint in
 [ui_theme.go](../../internal/app/ui_theme.go), [webui.go](../../internal/webui/webui.go) (`ThemeSlot`) and
 [docserver.go](../../internal/docserver/docserver.go) (`Look`).
 
@@ -45021,7 +45021,7 @@ schemes, Cold's dark one in its existing field outline grey: with it every form 
 Status: **Decided by the development agent on 2026-12-20** (package THEME-1) — selected from the options below; it stands until the owner
 objects. Built: `data-scheme` and `scheme` of [preferences-store.ts](../../web/src/app/core/preferences-store.ts), the documentation's
 [scheme.ts](../../web/src/docs/scheme.ts) and the Bastion's [app.ts](../../web/src/bastion/app.ts); `data-theme` of
-[theme-store.ts](../../web/src/app/core/theme-store.ts); migration 00322.
+[theme-store.ts](../../web/src/app/core/theme-store.ts); migration 00320.
 
 Context: `data-theme` and the preference `theme` (R-API-021) held the mode, light or dark. The new axis, Cold or Warm, needed a name that
 code, API, configuration and UI never mix up with it. Before the first stable release a rename costs no client anything.

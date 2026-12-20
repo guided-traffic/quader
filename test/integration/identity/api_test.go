@@ -768,7 +768,7 @@ func TestAPIOperations(t *testing.T) {
 		}
 		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"scheme": "dark"}, "If-Match", `"1"`), 412, "precondition_failed")
 		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"scheme": "blue"}, "If-Match", `"2"`), 422, "validation_failed")
-		// The theme is the colours, cold or warm, never the mode (R-UI-293, migration 00322).
+		// The theme is the colours, cold or warm, never the mode (R-UI-293, migration 00320).
 		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"theme": "dark"}, "If-Match", `"2"`), 422, "validation_failed")
 		want(t, next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"bogus": 1}, "If-Match", `"2"`), 400, "malformed_request")
 		rp = next(t).call(patch, "/api/v1/users/me/preferences", p.Secret, map[string]any{"locale": nil, "scheme": "dark", "theme": "cold"}, "If-Match", "*")
