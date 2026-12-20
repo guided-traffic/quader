@@ -376,6 +376,10 @@ The button has `aria-expanded` and `aria-controls`. A closed region is `visibili
   `<quader-visibility-level>` beside a sentence of two lines (its box shrank to 13 px and pulled its option 3 px left, 2026-11-25).
   What the box does is its `help` (with `about`, the label's words), behind the sign after the label; the line under it is only one
   that stays visible: why the box is off or does not act now, what it gives away ([Q-UI-1628](../spec/api-and-ui.md#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)).
+- The controls of a form stand 12 px apart, one under the other: a field keeps that room below itself; a check box and a group in a
+  `fieldset` keep none, so the boxes of a group stand close, and the global rule of [_controls.scss](../../web/src/styles/_controls.scss)
+  gives them the field's room where a field follows ([Q-UI-2451](../spec/api-and-ui.md#q-ui-2451--a-check-box-or-a-group-that-a-field-follows-keeps-a-fields-room-before-it)).
+  A screen does not space them by hand; the layout check `field-apart` finds two controls less than 8 px apart.
 - A thing that is on or off and changes at once, without a save (a public registry of **Upstream registries**), is a switch,
   `<quader-switch [checked] [label] (checkedChange)>` ([switch.ts](../../web/src/app/shared/ui/switch.ts),
   [Q-UI-830](../spec/api-and-ui.md#q-ui-830--upstream-registries-is-one-list-grouped-by-format-with-a-switch-and-a-level-in-each-row)).

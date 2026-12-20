@@ -3816,3 +3816,35 @@ test.describe('contrast: a text and an icon keep their contrast on what they sta
     expect(found).toEqual([]);
   });
 });
+
+// ---- The owner's New user (2026-12-20): the select "Link to the identity provider" against the box "External user" ------------------
+
+test.describe('the controls of a form stand a field\'s room apart (field-apart)', () => {
+  /** A field as quader-text-field and quader-select-field build it: the label above the input, 12 px below the field. */
+  const field = (label: string): string =>
+    `<quader-select-field style="display:block"><div class="field" style="display:flex;flex-direction:column;gap:4px;margin-block-end:12px">` +
+    `<label class="field-label">${label}</label><select class="select-input"><option>Dex</option></select></div></quader-select-field>`;
+  const box = (label: string): string =>
+    `<quader-checkbox style="display:block"><label class="check-row"><input type="checkbox" /><span>${label}</span></label></quader-checkbox>`;
+  const mark = '<quader-agent-mark></quader-agent-mark>';
+  const form = (body: string): string => `<form style="inline-size:480px">${body}</form>`;
+
+  test("R-UI-176 the owner's dialog is found without the form's rhythm, and passes with it", async ({ page }) => {
+    const body = form(field('Email') + box('External user') + mark + field('Link to the identity provider'));
+    const bare = only(await check(page, body), 'field-apart');
+    expect(bare.map((f) => f.detail), describe(bare)).toEqual([expect.stringMatching(/the field starts [0-7] px below the check box before it/)]);
+    const ruled = only(await check(page, body, '', true), 'field-apart');
+    expect(ruled, describe(ruled)).toEqual([]);
+  });
+
+  test('R-UI-176 a field before a group of boxes, the group and controls side by side pass; a group of radio buttons against a field is found', async ({ page }) => {
+    const group = form(field('Name') + box('Read') + box('Write') + `<div style="display:flex;gap:16px">${box('One')}${field('Two')}</div>`);
+    const fine = only(await check(page, group), 'field-apart');
+    expect(fine, describe(fine)).toEqual([]);
+    const radios = form(`<fieldset style="padding:0;border:0"><legend>Kind</legend><label><input type="radio" /> A</label></fieldset>${field('Name')}`);
+    const found = only(await check(page, radios), 'field-apart');
+    expect(found.map((f) => f.detail), describe(found)).toEqual([expect.stringMatching(/the field starts [0-7] px below the group before it/)]);
+    const ruled = only(await check(page, radios, '', true), 'field-apart');
+    expect(ruled, describe(ruled)).toEqual([]);
+  });
+});

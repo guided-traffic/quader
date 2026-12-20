@@ -45770,6 +45770,28 @@ name that is not the format's, and for apk the architecture `noarch`, which the 
 its own architecture). **Applied in the spec:** [formats/alpine.md](formats/alpine.md) R-APK-022, [formats/conda.md](formats/conda.md)
 R-CONDA-022.
 
+### Q-UI-2451 · A check box or a group that a field follows keeps a field's room before it
+
+Status: **Decided by the development agent on 2026-12-20** (package UI-SMALL) — selected from the options below; it stands until the
+owner objects. Built: the form's rhythm in [_controls.scss](../../web/src/styles/_controls.scss), the layout check `field-apart` of
+[layout.ts](../../web/e2e/renders/layout.ts). Tests: the fixtures of `field-apart` in `layout-checks.spec.ts`; `make ui-states`.
+
+Context: the owner, 2026-12-20, at **New user** in German: "Es fehlt Platz zwischen 'Externer Benutzer' und 'Mit dem Identitätsanbieter
+verknüpfen'. Bitte nochmal überprüfen". A field (`quader-text-field`, `quader-select-field`, a `.field`) keeps 12 px below itself; a check box
+keeps none, so that the boxes of a group stand close, and the select's label stood against the box. Four screens had given their boxes a
+margin of their own; the others had none to miss.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One rule of the global styles: a check box or a `fieldset` that a field follows keeps 12 px below it, at the lowest weight, and a layout check that measures it on every picture (chosen)** | Every form gets it, also the next; a screen's own rule still wins; the check finds what a screen overrides | One rule that reads the next sibling |
+| (b) Every check box keeps 12 px below itself | Simplest rule | The boxes of a group stand a field apart; a box before a button doubles the room |
+| (c) Fix the dialog | One line | The next form misses it again |
+
+**Choice:** (a). `field-apart` fails a picture where two controls of a form, stacked as siblings, stand less than 8 px apart, measured from
+the earlier one's last pixel; two check boxes of one group are left out. In `make ui-states` it found New user and no other dialog.
+**Applied in the spec:** none; the developer pages [ui-style-guide.md](../developer/ui-style-guide.md#forms) and
+[web-ui.md](../developer/web-ui.md).
+
 ### Q-UI-2460 · A failed download's stages and a connection test's share one display
 
 Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner

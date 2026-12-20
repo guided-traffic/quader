@@ -12,7 +12,8 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `card-overflow`, `clipped`, `label-cut`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`, `sidebar-scroll`,
+   * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `field-apart`, `hash-primary`,
+   * `sidebar-scroll`,
    * `contrast` (contrast.ts).
    */
   readonly check: string;
@@ -2427,6 +2428,44 @@ export function layoutFindings(): LayoutFinding[] {
         break;
       }
     }
+  }
+
+  // ---- field-apart: the controls of a form stand a field's room apart (Q-UI-2451, the owner, 2026-12-20) -----------------------
+  // "Es fehlt Platz zwischen 'Externer Benutzer' und 'Mit dem Identitätsanbieter verknüpfen'": a field keeps 12 px below itself, a check
+  // box none, and New user's select stood against the box above it. Of two controls of a form that follow each other as siblings (a
+  // field, a check box, a group in a fieldset; a line of the assistant between them that shows nothing is left out), stacked one under the
+  // other, the later one starts at least 8 px below the earlier one's last pixel. Two check boxes of a group stand closer by design and
+  // are not measured; controls side by side are no column.
+  const FIELD = 'quader-text-field, quader-select-field, quader-size-field, quader-principal-field, .field';
+  const CONTROL = `${FIELD}, quader-checkbox, fieldset`;
+  for (const el of document.querySelectorAll(CONTROL)) {
+    // The `.field` inside a field's component is the component; a control inside a check box's row is the box.
+    if (el.parentElement?.closest('quader-text-field, quader-select-field, quader-size-field, quader-principal-field, quader-checkbox')) continue;
+    if (!shown(el)) continue;
+    let prev = el.previousElementSibling;
+    while (prev && (prev.tagName === 'QUADER-AGENT-MARK' || prev.tagName === 'TEMPLATE') && !shown(prev)) prev = prev.previousElementSibling;
+    if (!prev || !prev.matches(CONTROL) || !shown(prev)) continue;
+    if (prev.tagName === 'QUADER-CHECKBOX' && el.tagName === 'QUADER-CHECKBOX') continue;
+    const a = prev.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    if (b.top < a.top + a.height / 2 || Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 0) continue;
+    // The earlier control's last pixel, not its box: a host of `display: inline-block` (quader-select-field) holds its field's margin.
+    let bottom = a.top;
+    for (const d of [prev, ...prev.querySelectorAll('*')]) {
+      if (d !== prev && !shown(d)) continue;
+      const r = d.getBoundingClientRect();
+      if (r.height > 0 && (d !== prev || prev.children.length === 0)) bottom = Math.max(bottom, r.bottom);
+    }
+    const gap = b.top - bottom;
+    if (gap >= 8) continue;
+    const kind = (x: Element): string => (x.tagName === 'QUADER-CHECKBOX' ? 'check box' : x.tagName === 'FIELDSET' ? 'group' : 'field');
+    add(
+      'field-apart',
+      el,
+      visibleText(el),
+      `the ${kind(el)} starts ${Math.round(gap)} px below the ${kind(prev)} before it: controls of a form keep at least 8 px between them, ` +
+        'a field 12 px below itself',
+    );
   }
 
   return [...found.values()];

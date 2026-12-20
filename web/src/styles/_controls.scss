@@ -613,6 +613,16 @@ span.bad:has(> .material-icons) {
   font-weight: 600;
 }
 
+// The rhythm of a form (Q-UI-2451): a field keeps var(--quader-space-3) below itself (`.field` of quader-text-field,
+// quader-select-field and a field written by hand), a check box and a group of radio buttons (`fieldset`) none, so that the boxes of
+// one group stand close. A box or a group that a field follows keeps the field's room before it, wherever the form stands: New user's
+// "Link to the identity provider" stood against the box "External user" above it (the owner, 2026-12-20). A line of the assistant
+// between them (quader-agent-mark) has no room of its own while it is off. `:where` keeps the rule below a screen's own.
+$form-field: 'quader-text-field, quader-select-field, quader-size-field, quader-principal-field, .field';
+:where(quader-checkbox, fieldset):where(:has(+ :is(#{$form-field})), :has(+ quader-agent-mark:not(.on) + :is(#{$form-field}))) {
+  margin-block-end: var(--quader-space-3);
+}
+
 input[type='checkbox'],
 input[type='radio'] {
   inline-size: 1rem;
