@@ -30,7 +30,7 @@ building and auditing go to builders, briefed, landed and reported; a decision a
 real renders of each option, never as values in a message; a `docs:` chain releases nothing (only `fix` and `feat` do), so a
 docs-only change reaches quader-docs with the next release. Decided by him on 2026-12-20 ([decisions.md](decisions.md)): the formats CRAN, editor extensions
 and Hex are planned; Renovate proposes Syft and Grype on any day (with chain 57); the landed remote branches are deleted (14, see
-the in-work note); the apk and Conda **Upload** button and the project switcher without its visibility icon are the package UI-SMALL;
+the in-work note); the apk and Conda **Upload** button is the package UI-SMALL, the project switcher without its visibility icon is rendered for him first and changes only on his look;
 the points under "Open with the owner's
 word" below. The workstation: after a restart the integration stack needs `make integration-up` in the main checkout; another
 project's Playwright can remove 1.64.1's browsers (`cd web && npx playwright install chromium firefox webkit`); a landing worktree
@@ -247,8 +247,10 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   (`plan-cran`; R-CRAN, Q-CRAN, H-4410–4429, Q-ARCH-1410–1414, ADR-825–829, Q-UI-2435–2439), editor extensions (`plan-vsx`; R-VSX,
   Q-VSX, H-4430–4449, Q-ARCH-1415–1419, ADR-830–834, Q-UI-2440–2444), Hex (`plan-hex`; R-HEX, Q-HEX, H-4450–4469, Q-ARCH-1420–1424,
   ADR-835–839, Q-UI-2445–2449). Next in the queue: UI-SMALL (the **Upload** button for apk and Conda, which declare `ScreenPublisher`
-  but are missing from `UPLOAD_FORMATS`; the project switcher without its visibility icon, option (a); renders and a preview page to the
-  owner before landing), CONAN-10, CONAN-11, SW-14. The Renovate change is `ea10c199f` in worktree `small-items` and joins chain 57.
+  but are missing from `UPLOAD_FORMATS`; and, apart from it, renders of the project switcher with and without its visibility icon, option (a), on a
+  private page for the owner; the owner, 2026-12-20: "Das Symbol in der Seitenleiste bleibt, solange ich das nicht visuell bestätigen
+  kann." The icon stays on main until he confirms on the renders; the switcher's change lands only then, the button for apk and Conda
+  does not wait for it), CONAN-10, CONAN-11, SW-14. The Renovate change is `ea10c199f` in worktree `small-items` and joins chain 57.
   Deleted on 2026-12-20 after checking each against main (by patch, or by subject where a conflict was resolved): `docs-dev`,
   `docs-manual`, `syft-up`, `theme-1`, `theme-contrast`, `theme-fu`, `theme-sev`, `landing-chain51`, `landing-chain54`,
   `landing-chain55`, `landing-chain55-b`, `landing-chain56`, `landing-chain56-b`, and `theme-warm` (the experiment THEME-1 replaced).
@@ -398,7 +400,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   is free again; a new block starts above ADR-811, Q-ARCH-1397, H-4381, Q-REPO-691, Q-CUR-302, Q-NUGET-258, Q-OLL-70, Q-OCI-357,
   Q-UI-2421, Q-BAS-590, Q-COMPOSER-55, Q-GEMS-55, Q-MVN-62, Q-RPM-102, Q-APK-78, Q-GO-46, Q-NPM-133, Q-HF-183, Q-CARGO-70, Q-PYPI-70,
   Q-DEB-171, Q-SIG-523, Q-MAL-166, Q-CI-148, Q-VULN-395, migration 00322 and the shared numbers named here.
-- **Decided on 2026-12-20, option (a), package UI-SMALL:** the project switcher's button has about 130 px for the project's name beside its letter, its
+- **Waits for the owner's look at renders (2026-12-20), option (a) of UI-SMALL:** the project switcher's button has about 130 px for the project's name beside its letter, its
   visibility icon and its chevron, so "Platform engineering" reads "Platform engine…" (LABEL-SCOPE gave every cut name its whole text
   on hover). Asked on 2026-12-19: (a) the visibility icon leaves the button, about 22 px, names of about 20 characters fit
   (recommended: visibility is a detail of the project, not its name); (b) a wider sidebar, 15 to 16.5 rem; (c) the name on two lines;

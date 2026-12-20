@@ -15,7 +15,8 @@ They are built after Conan and after the open `H-…` gaps (item 9), in that ord
 
 Then, of the four points that waited for his word: "Auch Punkt 2,3 und 4 einplanen". That is: (2) apk and Conda get the **Upload**
 button on the page their upload API already offers; (3) the project switcher drops its visibility icon so a name of about 20 characters
-fits (option (a) of 2026-12-19); (4) Renovate proposes Syft and Grype on any day, as it does the release image's base; the remote branches
+fits (option (a) of 2026-12-19), and then, asked which icon: "Das Symbol in der Seitenleiste bleibt, solange ich das nicht visuell
+bestätigen kann." So the icon stays until he has seen renders with and without it; (4) Renovate proposes Syft and Grype on any day, as it does the release image's base; the remote branches
 whose work is on main are deleted; the 32 unused render uploads of the forms' comparison page are deleted.
 
 ## 2026-12-20 · A Nix registry deduplicates at least as well as Attic
