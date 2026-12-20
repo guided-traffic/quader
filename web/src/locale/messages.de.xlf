@@ -35873,8 +35873,8 @@
     </unit>
     <unit id="profile.pref.mode">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:60,61</note>
-        <note category="location">src/app/features/profile/preferences.ts:255</note>
+        <note category="location">src/app/features/profile/preferences.ts:61,62</note>
+        <note category="location">src/app/features/profile/preferences.ts:256</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -35883,8 +35883,8 @@
     </unit>
     <unit id="profile.pref.theme">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:73,74</note>
-        <note category="location">src/app/features/profile/preferences.ts:257</note>
+        <note category="location">src/app/features/profile/preferences.ts:74,75</note>
+        <note category="location">src/app/features/profile/preferences.ts:258</note>
       </notes>
       <segment>
         <source>Theme</source>
@@ -35893,8 +35893,8 @@
     </unit>
     <unit id="profile.pref.locale">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:84</note>
-        <note category="location">src/app/features/profile/preferences.ts:251</note>
+        <note category="location">src/app/features/profile/preferences.ts:85</note>
+        <note category="location">src/app/features/profile/preferences.ts:252</note>
       </notes>
       <segment>
         <source>Language</source>
@@ -35903,8 +35903,8 @@
     </unit>
     <unit id="profile.pref.time-format">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:88,90</note>
-        <note category="location">src/app/features/profile/preferences.ts:262</note>
+        <note category="location">src/app/features/profile/preferences.ts:89,91</note>
+        <note category="location">src/app/features/profile/preferences.ts:263</note>
       </notes>
       <segment>
         <source>Time format</source>
@@ -35913,8 +35913,8 @@
     </unit>
     <unit id="profile.pref.shortcuts">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:95,96</note>
-        <note category="location">src/app/features/profile/preferences.ts:266</note>
+        <note category="location">src/app/features/profile/preferences.ts:96,97</note>
+        <note category="location">src/app/features/profile/preferences.ts:267</note>
       </notes>
       <segment>
         <source>Keyboard shortcuts with a single key, such as / for the search</source>
@@ -35923,7 +35923,7 @@
     </unit>
     <unit id="profile.pref.save">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:99,101</note>
+        <note category="location">src/app/features/profile/preferences.ts:100,102</note>
       </notes>
       <segment>
         <source>Save preferences</source>
@@ -35932,7 +35932,7 @@
     </unit>
     <unit id="profile.pref.loading">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:103,106</note>
+        <note category="location">src/app/features/profile/preferences.ts:104,107</note>
       </notes>
       <segment>
         <source>Loading your preferences.</source>
@@ -35941,7 +35941,7 @@
     </unit>
     <unit id="profile.pref.heading">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:120</note>
+        <note category="location">src/app/features/profile/preferences.ts:121</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -35950,7 +35950,7 @@
     </unit>
     <unit id="profile.pref.description">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:121</note>
+        <note category="location">src/app/features/profile/preferences.ts:122</note>
       </notes>
       <segment>
         <source>How Quader looks and reads for you, kept with your account in every browser.</source>
@@ -35959,7 +35959,7 @@
     </unit>
     <unit id="profile.pref.mode.light">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:141</note>
+        <note category="location">src/app/features/profile/preferences.ts:142</note>
       </notes>
       <segment>
         <source>Light</source>
@@ -35968,7 +35968,7 @@
     </unit>
     <unit id="profile.pref.mode.dark">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:142</note>
+        <note category="location">src/app/features/profile/preferences.ts:143</note>
       </notes>
       <segment>
         <source>Dark</source>
@@ -35977,7 +35977,7 @@
     </unit>
     <unit id="profile.pref.mode.system">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:143</note>
+        <note category="location">src/app/features/profile/preferences.ts:144</note>
       </notes>
       <segment>
         <source>System</source>
@@ -35986,7 +35986,7 @@
     </unit>
     <unit id="profile.pref.theme.installation">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:151</note>
+        <note category="location">src/app/features/profile/preferences.ts:152</note>
       </notes>
       <segment>
         <source>Default (<ph id="0" equiv="theme" disp="THEME_NAMES[this.themes.installation()]"/>)</source>
@@ -35995,7 +35995,7 @@
     </unit>
     <unit id="profile.pref.locale.browser">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:156</note>
+        <note category="location">src/app/features/profile/preferences.ts:157</note>
       </notes>
       <segment>
         <source>Follow the browser</source>
@@ -36004,16 +36004,16 @@
     </unit>
     <unit id="profile.pref.time-format.installation">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:169</note>
+        <note category="location">src/app/features/profile/preferences.ts:170</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="example" disp="formatTime(now, { format: this.times.installation() })"/> — Installation default</source>
-        <target><ph id="0" equiv="example" disp="formatTime(now, { format: this.times.installation() })"/> — Standard der Installation</target>
+        <source><ph id="0" equiv="example" disp="formatTime(now, { format: this.times.installation() })"/> — Default</source>
+        <target><ph id="0" equiv="example" disp="formatTime(now, { format: this.times.installation() })"/> — Standard</target>
       </segment>
     </unit>
     <unit id="profile.pref.saved">
       <notes>
-        <note category="location">src/app/features/profile/preferences.ts:241</note>
+        <note category="location">src/app/features/profile/preferences.ts:242</note>
       </notes>
       <segment>
         <source>Preferences saved.</source>
@@ -66678,7 +66678,7 @@
     </unit>
     <unit id="general.theme.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:142</note>
+        <note category="location">src/app/features/settings/general-settings.ts:143</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.ui.default_theme).</source>
@@ -66687,7 +66687,7 @@
     </unit>
     <unit id="general.visibility.default-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:189</note>
+        <note category="location">src/app/features/settings/general-settings.ts:190</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default.</source>
@@ -66696,7 +66696,7 @@
     </unit>
     <unit id="general.visibility.restrict-default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:195</note>
+        <note category="location">src/app/features/settings/general-settings.ts:196</note>
       </notes>
       <segment>
         <source>This is the default project visibility, which cannot be restricted.</source>
@@ -66705,7 +66705,7 @@
     </unit>
     <unit id="general.visibility.summary-internal">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:202</note>
+        <note category="location">src/app/features/settings/general-settings.ts:203</note>
       </notes>
       <segment>
         <source>New projects are internal.</source>
@@ -66714,7 +66714,7 @@
     </unit>
     <unit id="general.visibility.summary-public">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:205</note>
+        <note category="location">src/app/features/settings/general-settings.ts:206</note>
       </notes>
       <segment>
         <source>New projects are public.</source>
@@ -66723,7 +66723,7 @@
     </unit>
     <unit id="general.visibility.summary-private">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:208</note>
+        <note category="location">src/app/features/settings/general-settings.ts:209</note>
       </notes>
       <segment>
         <source>New projects are private.</source>
@@ -66732,7 +66732,7 @@
     </unit>
     <unit id="general.visibility.summary-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:213</note>
+        <note category="location">src/app/features/settings/general-settings.ts:214</note>
       </notes>
       <segment>
         <source>Restricted to administrators: <ph id="0" equiv="levels" disp="names"/>.</source>
@@ -66741,7 +66741,7 @@
     </unit>
     <unit id="general.mode.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:220</note>
+        <note category="location">src/app/features/settings/general-settings.ts:221</note>
       </notes>
       <segment>
         <source>Read-only mode is on: every write is refused.</source>
@@ -66750,7 +66750,7 @@
     </unit>
     <unit id="general.mode.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:221</note>
+        <note category="location">src/app/features/settings/general-settings.ts:222</note>
       </notes>
       <segment>
         <source>Refuse every write during a migration or an incident.</source>
@@ -66759,7 +66759,7 @@
     </unit>
     <unit id="general.banner.severity.info">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:225</note>
+        <note category="location">src/app/features/settings/general-settings.ts:226</note>
       </notes>
       <segment>
         <source>Notice</source>
@@ -66768,7 +66768,7 @@
     </unit>
     <unit id="general.banner.severity.warning">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:226</note>
+        <note category="location">src/app/features/settings/general-settings.ts:227</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -66777,7 +66777,7 @@
     </unit>
     <unit id="general.banner.severity.critical">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:227</note>
+        <note category="location">src/app/features/settings/general-settings.ts:228</note>
       </notes>
       <segment>
         <source>Critical</source>
@@ -66786,7 +66786,7 @@
     </unit>
     <unit id="general.base-url.config">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:261</note>
+        <note category="location">src/app/features/settings/general-settings.ts:262</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.server.base_url).</source>
@@ -66795,7 +66795,7 @@
     </unit>
     <unit id="general.base-url.request">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:262</note>
+        <note category="location">src/app/features/settings/general-settings.ts:263</note>
       </notes>
       <segment>
         <source>Derived from the request, because config.server.base_url is not set. This is for development only.</source>
@@ -66804,7 +66804,7 @@
     </unit>
     <unit id="general.banner.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:265</note>
+        <note category="location">src/app/features/settings/general-settings.ts:266</note>
       </notes>
       <segment>
         <source>Plain text. A link is written [text](https://example.com). Other links stay text. At most <ph id="0" equiv="max" disp="MESSAGE_MAX"/> characters.</source>
@@ -66813,7 +66813,7 @@
     </unit>
     <unit id="general.mode.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:266</note>
+        <note category="location">src/app/features/settings/general-settings.ts:267</note>
       </notes>
       <segment>
         <source>Shown to every user and sent with every refused write. At most <ph id="0" equiv="max" disp="MAINTENANCE_MESSAGE_MAX"/> characters.</source>
@@ -66822,7 +66822,7 @@
     </unit>
     <unit id="general.visibility.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:377</note>
+        <note category="location">src/app/features/settings/general-settings.ts:378</note>
       </notes>
       <segment>
         <source>Visibility settings saved.</source>
@@ -66831,7 +66831,7 @@
     </unit>
     <unit id="general.time-format.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:466</note>
+        <note category="location">src/app/features/settings/general-settings.ts:467</note>
       </notes>
       <segment>
         <source>Time format saved.</source>
@@ -66840,7 +66840,7 @@
     </unit>
     <unit id="general.theme.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:494</note>
+        <note category="location">src/app/features/settings/general-settings.ts:495</note>
       </notes>
       <segment>
         <source>Theme saved.</source>
@@ -66849,7 +66849,7 @@
     </unit>
     <unit id="general.banner.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:546</note>
+        <note category="location">src/app/features/settings/general-settings.ts:547</note>
       </notes>
       <segment>
         <source>Banner saved.</source>
@@ -66858,7 +66858,7 @@
     </unit>
     <unit id="general.mode.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:576</note>
+        <note category="location">src/app/features/settings/general-settings.ts:577</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is on.</source>
@@ -66867,7 +66867,7 @@
     </unit>
     <unit id="general.mode.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:577</note>
+        <note category="location">src/app/features/settings/general-settings.ts:578</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is off.</source>
@@ -66876,7 +66876,7 @@
     </unit>
     <unit id="general.mode.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:589</note>
+        <note category="location">src/app/features/settings/general-settings.ts:590</note>
       </notes>
       <segment>
         <source>Switch to read-only maintenance mode?</source>
@@ -66885,7 +66885,7 @@
     </unit>
     <unit id="general.mode.confirm-1">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:591</note>
+        <note category="location">src/app/features/settings/general-settings.ts:592</note>
       </notes>
       <segment>
         <source>Every user&apos;s writes are refused with 503 until you switch the mode off again: publishing, pushing, deleting and every change of the configuration.</source>
@@ -66894,7 +66894,7 @@
     </unit>
     <unit id="general.mode.confirm-2">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:592</note>
+        <note category="location">src/app/features/settings/general-settings.ts:593</note>
       </notes>
       <segment>
         <source>Downloads, sign-in, creating and revoking tokens, and this switch keep working.</source>
@@ -66903,7 +66903,7 @@
     </unit>
     <unit id="general.mode.confirm">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:594</note>
+        <note category="location">src/app/features/settings/general-settings.ts:595</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -95600,25 +95600,25 @@
     </unit>
     <unit id="time-format.dmy-weekday">
       <notes>
-        <note category="location">src/app/shared/time-format-options.ts:7</note>
+        <note category="location">src/app/shared/time-format-options.ts:10</note>
       </notes>
       <segment>
-        <source>With the weekday</source>
+        <source>With weekday</source>
         <target>Mit Wochentag</target>
       </segment>
     </unit>
     <unit id="time-format.dmy">
       <notes>
-        <note category="location">src/app/shared/time-format-options.ts:9</note>
+        <note category="location">src/app/shared/time-format-options.ts:12</note>
       </notes>
       <segment>
-        <source>Without the weekday</source>
+        <source>Without weekday</source>
         <target>Ohne Wochentag</target>
       </segment>
     </unit>
     <unit id="time-format.iso">
       <notes>
-        <note category="location">src/app/shared/time-format-options.ts:11</note>
+        <note category="location">src/app/shared/time-format-options.ts:14</note>
       </notes>
       <segment>
         <source>ISO 8601</source>
@@ -95627,7 +95627,7 @@
     </unit>
     <unit id="time-format.dmy-slash">
       <notes>
-        <note category="location">src/app/shared/time-format-options.ts:13</note>
+        <note category="location">src/app/shared/time-format-options.ts:16</note>
       </notes>
       <segment>
         <source>British</source>
@@ -95636,7 +95636,7 @@
     </unit>
     <unit id="time-format.mdy">
       <notes>
-        <note category="location">src/app/shared/time-format-options.ts:15</note>
+        <note category="location">src/app/shared/time-format-options.ts:18</note>
       </notes>
       <segment>
         <source>American</source>
@@ -95645,11 +95645,11 @@
     </unit>
     <unit id="time-format.locale">
       <notes>
-        <note category="location">src/app/shared/time-format-options.ts:17</note>
+        <note category="location">src/app/shared/time-format-options.ts:20</note>
       </notes>
       <segment>
-        <source>Your language&apos;s own</source>
-        <target>Wie Ihre Sprache es schreibt</target>
+        <source>Your language</source>
+        <target>Ihre Sprache</target>
       </segment>
     </unit>
     <unit id="conntest.stage.address">

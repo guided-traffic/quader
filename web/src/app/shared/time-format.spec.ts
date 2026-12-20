@@ -199,7 +199,7 @@ describe('R-UI-250 one formatter writes every time in the form the reader chose'
   it("offers every form in the choice with today's time as its example", () => {
     const options = timeFormatOptions(Date.parse(AT));
     expect(options.map((o) => o.value)).toEqual([...TIME_FORMATS]);
-    expect(options[0]!.label).toMatch(/^26\.11\.2026 \d\d:39:22 \(Thu\.\) — With the weekday$/);
+    expect(options[0]!.label).toMatch(/^26\.11\.2026 \d\d:39:22 \(Thu\.\) — With weekday$/);
     expect(options[2]!.label).toMatch(/^2026-11-26 \d\d:39:22 — ISO 8601$/);
   });
 });

@@ -13545,9 +13545,10 @@ a slip for 2026: his example is that minute.)
   | `locale` (the language's own) | what `Intl` writes for the reader's language: `Nov 26, 2026, 9:39:22 PM`, `26.11.2026, 21:39:22` | `Nov 26, 2026` | `9:39:22 PM` |
 
   The weekday is the reader's language's abbreviation with one dot. Times stand in the browser's zone, as before.
-- **Where the reader chooses**: the page **Preferences** of the user settings (R-UI-029), the field **Time format** after the language: today's time in the installation's form with "— Installation default"
-  first, then each form as today's time in it and its name ("2026-11-26 21:39:22 — ISO 8601"), the example first so that a closed field
-  at 390 px, which cuts the end, still shows it. The choice is the member `timeFormat` of the preferences (R-API-021), kept with the account; it is in
+- **Where the reader chooses**: the page **Preferences** of the user settings (R-UI-029), the field **Time format** after the language: today's time in the installation's form with "— Default"
+  first, then each form as today's time in it and its short name ("2026-11-26 21:39:22 — ISO 8601"): **With weekday**, **Without
+  weekday**, **ISO 8601**, **British**, **American**, **Your language**. The example comes first, and every option reads whole in the
+  closed field at 390 px, in English and German. The choice is the member `timeFormat` of the preferences (R-API-021), kept with the account; it is in
   force on every screen at once after **Save preferences**, and a reader without a choice of their own reads the installation's default
   (R-UI-251, [Q-UI-1560](#q-ui-1560--the-form-of-a-time-is-the-readers-preference-else-the-installations-default-else-the-owners-form)).
 - **Seconds** ([Q-UI-1563](#q-ui-1563--seconds-stand-everywhere-but-on-the-usage-historys-five-minute-grid)): every time shows its

@@ -160,14 +160,14 @@ export class Preferences {
   ];
   /**
    * The forms of a time, each with today's time as its example (R-UI-250, Q-UI-1561); the first option follows the installation's
-   * default and names it.
+   * default, shows it and is called "Default", as the theme's is (R-UI-293): every option reads whole in the select at 390 px.
    */
   protected readonly timeFormatOptions = computed<readonly SelectOption[]>(() => {
     const now = Date.now();
     return [
       {
         value: '',
-        label: $localize`:@@profile.pref.time-format.installation:${formatTime(now, { format: this.times.installation() })}:example: — Installation default`,
+        label: $localize`:@@profile.pref.time-format.installation:${formatTime(now, { format: this.times.installation() })}:example: — Default`,
       },
       ...timeFormatOptions(now),
     ];

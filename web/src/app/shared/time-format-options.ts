@@ -1,12 +1,15 @@
 import { TIME_FORMATS, TimeFormat, formatTime } from './time-format';
 
-/** The name of a form in the choice (Q-UI-1561). */
+/**
+ * The name of a form in the choice (Q-UI-1561): short, so that the example and the name read whole in a closed select at 390 px, in
+ * English and German (R-UI-250).
+ */
 export function timeFormatName(format: TimeFormat): string {
   switch (format) {
     case 'dmy-weekday':
-      return $localize`:@@time-format.dmy-weekday:With the weekday`;
+      return $localize`:@@time-format.dmy-weekday:With weekday`;
     case 'dmy':
-      return $localize`:@@time-format.dmy:Without the weekday`;
+      return $localize`:@@time-format.dmy:Without weekday`;
     case 'iso':
       return $localize`:@@time-format.iso:ISO 8601`;
     case 'dmy-slash':
@@ -14,7 +17,7 @@ export function timeFormatName(format: TimeFormat): string {
     case 'mdy':
       return $localize`:@@time-format.mdy:American`;
     case 'locale':
-      return $localize`:@@time-format.locale:Your language's own`;
+      return $localize`:@@time-format.locale:Your language`;
   }
 }
 

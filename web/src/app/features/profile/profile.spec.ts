@@ -212,7 +212,7 @@ describe('Preferences (R-UI-029, R-API-021)', () => {
     const select = root.querySelector<HTMLSelectElement>('select[name="timeFormat"]')!;
     // The installation's default first, then every form with today's time as its example.
     expect([...select.options].map((o) => o.value)).toEqual(['', 'dmy-weekday', 'dmy', 'iso', 'dmy-slash', 'mdy', 'locale']);
-    expect(select.options[0]!.textContent).toMatch(/^\d\d\.\d\d\.\d{4} \d\d:\d\d:\d\d \(\w{3}\.\) — Installation default$/);
+    expect(select.options[0]!.textContent).toMatch(/^\d\d\.\d\d\.\d{4} \d\d:\d\d:\d\d \(\w{3}\.\) — Default$/);
     expect(select.options[3]!.textContent).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d — ISO 8601$/);
     typeInto(root, 'Time format', 'iso');
     await settle(fixture);

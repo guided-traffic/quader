@@ -15,13 +15,13 @@
   - option "Deutsch"
 - text: Time format
 - combobox "Time format":
-  - option "<time> — Installation default" [selected]
-  - option "<time> — With the weekday"
-  - option "<time> — Without the weekday"
+  - option "<time> — Default" [selected]
+  - option "<time> — With weekday"
+  - option "<time> — Without weekday"
   - option "<time> — ISO 8601"
   - option "<time> — British"
   - option "<time> — American"
-  - option "<time> — Your language's own"
+  - option "<time> — Your language"
 - checkbox "Keyboard shortcuts with a single key, such as / for the search" [checked]
 - text: Keyboard shortcuts with a single key, such as / for the search
 - button "Save preferences"
