@@ -1,9 +1,10 @@
 # The Conan format
 
-Status: the classes `local`, `remote` and `virtual` are built (packages CONAN-1 to CONAN-8 of
+Status: the classes `local`, `remote` and `virtual` are built (packages CONAN-1 to CONAN-9 of
 [conan-plan.md](../projektplan/plans/conan-plan.md)): the uploads, the reads, the deletes with the trash can, copy and move; another Conan
-remote's answers and files, the copy out of it, its connection test, its catalogue and its mirror; the merge of both behind one URL. The
-view data, the screens and the e2e set come with CONAN-9 to CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
+remote's answers and files, the copy out of it, its connection test, its catalogue and its mirror; the merge of both behind one URL; what a
+version's page knows (the recipe's facts, the binaries by configuration, the dependencies, the deprecation), the cleanup's version lines and
+the exposure on an endpoint. The other screens and the e2e set come with CONAN-10 and CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
 
 Three facts to have in your head first:
 
@@ -88,9 +89,9 @@ The remote's other questions go to the upstream's ping and recipe search, each o
 | Which bytes of the upstream reach a client? | A revision's files and `metadata/` files. Every JSON answer is parsed and rendered anew by the local's renderers |
 | When is a remote's revision complete? | When its manifest and its `conanfile.py` or `conaninfo.txt` are stored, in whatever order: `completeFetched`. The archives join it as they are fetched (H-4392) |
 | What is its time? | The upstream's, read from the stored `latest` or `revisions` in the commit (`storedTime`); it never changes after |
-| Where does `conaninfo.txt` come from in the commit? | From `Inspection.Payload`: the blob cannot be read inside the transaction that stores it |
+| Where do `conaninfo.txt` and a recipe's facts come from in the commit? | From `Inspection.Payload`: the blob cannot be read inside the transaction that stores it |
 | What happens after the upstream's `404`? | The engine sets `RemoteDocument.GoneAt`; `handleDocument` then answers what is held, the old copy only where nothing is (Q-CONAN-51), and the version gets R-REPO-079's mark |
-| What is stored unchecked? | An archive past the bounds of the check, with the property `conan.unchecked` (Q-CONAN-49). `pastBounds` looks at the cause the archive check wraps |
+| What is stored unchecked? | An archive past the bounds of the check, with the property `conan.unchecked` (Q-CONAN-49). `pastBounds` looks at the cause the archive check wraps. The version's page marks it (Q-CONAN-66) |
 
 After a restore from a backup without the remote caches, the purger `conan-remote`
 ([fixup/conan.go](../../internal/backup/fixup/conan.go)) empties every Conan remote; its files are fetched again.
@@ -162,6 +163,28 @@ upstream, `acme-hello/1.0.0` through the virtual, both made by `conan new header
 | `conan remove "acme-hello/1.0.0" -r quader -c` | removed from the local member; `conan list` names `tiny` alone |
 | `conan remove "tiny/1.0.0" -r quader -c` | `Recipe not found`: the deploy target does not hold it, and the remote member and its upstream still list it |
 
+## What a version's page knows
+
+```mermaid
+flowchart LR
+  up["an upload's or a fetch's<br/>conanfile.py"] --> rf["view.go recipeFacts<br/>recipe.Read, never run"] --> col[("conan_revisions.recipe<br/>JSON, recipe rows only")]
+  col --> vv["ViewVersions<br/>newest held recipe revision"] --> de["view.go Describe<br/>summary, details, facts"]
+  bi[("held binaries<br/>conaninfo")] --> vb["ViewBinaries<br/>500, 4 MiB"] --> de
+  col --> pd["PutDependencies<br/>after a revision completes or goes"] --> dep[("package_dependencies")]
+  de --> ui["the version's page<br/>conan-facts.ts, conan-binaries.ts"]
+```
+
+| Question | Answer |
+|---|---|
+| Whose facts does a version show? | Those of its newest held recipe revision (`ConanViewVersions`); an older revision's are read by nobody (H-4402) |
+| When are the facts read? | Once, when the revision completes: `complete.go` for an upload, `Inspection.Payload` for a remote's fetch, as `conaninfo.txt`. A recipe the reader cannot read stores no facts and is accepted (Q-CONAN-41) |
+| What names a binary? | `Configuration`: os, arch, compiler with its version, build type, the options that differ from the recipe's defaults (Q-CONAN-31, H-4403). The package ID and the package revision stand in its details |
+| What do the dependencies hold? | Every requirement of the facts with its kind (`requires`, `build_requires`, `tool_requires`, `test_requires`); `RangeHolds` reads its range with Conan's own reader (`refs.Holds`) |
+| Which versions are deprecated? | Those whose newest recipe sets `deprecated`; `Find` searches the description and the topics the same way |
+| How are downloads counted? | `FetchLeadName`: every recipe revision's `conanfile.py` (Q-CONAN-42, Q-ARCH-1407) |
+| What is a version's line? | `VersionLine` in [cleanup.go](../../internal/formats/conan/cleanup.go): the first three numbers, the user and channel the line (Q-CONAN-65) |
+| What does an endpoint filter? | `exposure.go`: names, versions and a range over the version part; `readable` applies the view to every list, local and remote |
+
 ## Removing, restoring, copying
 
 ```mermaid
@@ -214,17 +237,18 @@ flowchart TB
 | [virtual.go](../../internal/formats/conan/virtual.go) | The virtual adapter: `virtualFacts`, a member's part (`LocalDocument`, `remotePart`), the merge, `writeTarget` (R-CONAN-021, R-CONAN-022) |
 | [virtual_read.go](../../internal/formats/conan/virtual_read.go) | The reads of a virtual: the merged answers, a file through the engine's walk, the recipe search over the members |
 | [remove.go](../../internal/formats/conan/remove.go) | `onRemoteRemoved`, what `OnItemsRemoved` does for a remote: the file goes alone, the version with its last one; a later request fetches it again |
-| [errors.go](../../internal/formats/conan/errors.go) | Every refusal as one line `<code>: <sentence>`; the format's own with `400`, the one status whose body Conan prints without a second request (R-CONAN-010) |
-| [view.go](../../internal/formats/conan/view.go) | The order of versions and the stored versions; the facts are CONAN-9's |
+| [errors.go](../../internal/formats/conan/errors.go) | Every refusal as one line `<code>: <sentence>`; the format's own with `400`, the one status whose body Conan prints without a second request, a full quota too (R-CONAN-010, Q-CONAN-64) |
+| [view.go](../../internal/formats/conan/view.go) | The order of versions, the stored versions, `Describe` with the facts and the binaries, `Find`, `DeprecatedVersions`, `Configuration` (R-CONAN-026, R-CONAN-027) |
+| [dependencies.go](../../internal/formats/conan/dependencies.go), [cleanup.go](../../internal/formats/conan/cleanup.go), [exposure.go](../../internal/formats/conan/exposure.go) | `RangeHolds` of a requirement; `VersionLine` for the cleanup rules; the dimensions and the range of an endpoint's rules (R-CONAN-028) |
 | [signatures.go](../../internal/formats/conan/signatures.go), [bastion.go](../../internal/formats/conan/bastion.go) | No signature Quader verifies, a signing plugin's file marked, the receipt attestation's files (R-CONAN-029); the Bastion's shape `text` and the replay header `X-Conan-Server-Capabilities` |
-| [store.go](../../internal/formats/conan/store.go) | The data port `Store`, implemented by [formatdata/conan](../../internal/formatdata/conan/store.go) over [conan.sql](../../internal/meta/postgres/queries/conan.sql); its row types in [rows](../../internal/formats/conan/rows/rows.go) |
+| [store.go](../../internal/formats/conan/store.go) | The data port `Store`, implemented by [formatdata/conan](../../internal/formatdata/conan/store.go) over [conan.sql](../../internal/meta/postgres/queries/conan.sql), the view's reads and the dependencies in [facts.go](../../internal/formatdata/conan/facts.go); its row types in [rows](../../internal/formats/conan/rows/rows.go) |
 | [conantest](../../internal/formats/conan/conantest/conantest.go) | Recipes and binaries under 1 KB with a true manifest, revision and package ID, for the tests of the format and of the integration tier; `center.go` answers for them as ConanCenter does |
 
 The leaves hold Conan's own rules and import nothing of Quader but `errs`, `untrusted` and each other:
 
 | Leaf | What it answers |
 |---|---|
-| `refs` | References, their two forms, the search's pattern, the order of versions with a user and channel (R-CONAN-003) |
+| `refs` | References, their two forms, the search's pattern, the order of versions with a user and channel (R-CONAN-003), a requirement and whether a version holds it |
 | `version` | Conan's versions and ranges (R-CONAN-004) |
 | `manifest` | `conanmanifest.txt` and the recipe revision as its hash (R-CONAN-012) |
 | `conaninfo` | `conaninfo.txt` and the package ID as its hash |
@@ -234,7 +258,8 @@ The leaves hold Conan's own rules and import nothing of Quader but `errs`, `untr
 
 ## The tables
 
-The migration [00323_conan.sql](../../internal/meta/postgres/migrations/00323_conan.sql):
+The migrations [00323_conan.sql](../../internal/meta/postgres/migrations/00323_conan.sql) and
+[00325_conan_recipe.sql](../../internal/meta/postgres/migrations/00325_conan_recipe.sql):
 
 | Table | Column | What it holds |
 |---|---|---|
@@ -242,6 +267,7 @@ The migration [00323_conan.sql](../../internal/meta/postgres/migrations/00323_co
 | | `state` | `pending` or `complete` |
 | | `revised_at` | the revision's time, the database's clock read under the package's lock (Q-CONAN-45); "latest" is the newest |
 | | `conaninfo` | a package revision's `conaninfo.txt`, which the binary searches answer from |
+| | `recipe` | a recipe revision's facts as JSON (`recipe.Facts`), at most 2 MiB; empty where the reader read none (Q-CONAN-63) |
 | | `last_file_at` | when the last file arrived |
 | `conan_files` | `item_id`, `revision_id`, `path` | a file of a revision; the row goes with its item and stays while the item is in the trash |
 
@@ -254,9 +280,10 @@ The migration [00323_conan.sql](../../internal/meta/postgres/migrations/00323_co
 | Unit, the write path | [upload_test.go](../../internal/formats/conan/upload_test.go): each refusal, the checks, two uploads at once, a complete revision, a pending file | `conantest` |
 | Unit, the read path | [reads_test.go](../../internal/formats/conan/reads_test.go): every body byte for byte, what is not held, the search with its order and bound, what a caller may read, an endpoint with rules | `conantest`; 10,001 rows without files |
 | Unit, the lifecycle | [delete_test.go](../../internal/formats/conan/delete_test.go), [copy_test.go](../../internal/formats/conan/copy_test.go): what each delete takes, each refusal of a restore, what a path copies, and a copy out of a remote | `conantest` |
+| Unit, the view | [view_test.go](../../internal/formats/conan/view_test.go): the newest recipe describes the version, a remote keeps its facts, a binary's configuration; [facts_test.go](../../internal/formatdata/conan/facts_test.go): the requirements as dependencies | `conantest` |
 | Unit, the remote | [remote_test.go](../../internal/formats/conan/remote_test.go): ConanCenter's shapes rendered anew, what is refused and what is held, the checks of a file, the search; [probe_test.go](../../internal/formats/conan/probe_test.go) | `conantest` |
 | Unit, the catalogue | [probe_hint_test.go](../../internal/formats/conan/probe_hint_test.go), [catalogue_test.go](../../internal/formats/conan/catalogue_test.go), [catalogue_read_test.go](../../internal/formats/conan/catalogue_read_test.go): the hint, the search's names, the shadowing probe, the lookup's texts | ConanCenter's ping header and answers of a few hundred bytes |
-| Integration | [test/integration/conanlocal](../../test/integration/conanlocal/local_test.go): the requests as `conan` sends them against the stack, the uploads, in [reads_test.go](../../test/integration/conanlocal/reads_test.go) the reads, in [delete_test.go](../../test/integration/conanlocal/delete_test.go) the removals, the trash can and the copies | recipes and binaries under 1 KB |
+| Integration | [test/integration/conanlocal](../../test/integration/conanlocal/local_test.go): the requests as `conan` sends them against the stack, the uploads, in [reads_test.go](../../test/integration/conanlocal/reads_test.go) the reads, in [delete_test.go](../../test/integration/conanlocal/delete_test.go) the removals, the trash can and the copies, in [view_test.go](../../test/integration/conanlocal/view_test.go) the facts, the search, the dependents, the downloads and an endpoint with a range | recipes and binaries under 1 KB |
 | Unit, the virtual | [virtual_test.go](../../internal/formats/conan/virtual_test.go): each merge over fakes, a member left out, a restricted member, a held revision, the answers, the probe's routes, a write without a deploy target; the kit's check of the merge over `mergeFixture` | `conantest` |
 | Integration | [test/integration/conanremote](../../test/integration/conanremote/remote_test.go): a remote over the counting stub [test/conanstub](../../test/conanstub/stub.go): what is asked once, refused, held, copied and purged; in [catalogue_test.go](../../test/integration/conanremote/catalogue_test.go) a mirror pass and the shadowing check | recipes of one file, two binaries |
 | Integration | [test/integration/conanvirtual](../../test/integration/conanvirtual/virtual_test.go): a virtual over a local and a remote of the stub: the merge, a claimed name never asked, the search, an upload and a delete at the deploy target, a virtual without one | recipes of one file, one binary |

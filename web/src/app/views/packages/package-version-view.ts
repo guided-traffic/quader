@@ -124,6 +124,9 @@ import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks
 import { KeptText, pubDependencies, pubFacts, pubLinks, pubRequires, pubText } from './pub-facts';
 import { KeptTextBlock } from './kept-text';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
+import { ConanBinariesTable } from './conan-binaries';
+import { conanBinaries, conanDependencies, conanFacts, conanLinks, conanUnchecked } from './conan-facts';
+import { ConanUncheckedMark } from './conan-unchecked-mark';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
 import { wasmOf, wasmWord } from './wasm-facts';
@@ -234,8 +237,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   rubygems: true,
   // A dependency names a package, which a pub repository holds by its name as written (formats/pub.md R-PUB-003).
   pub: true,
-  // Until a recipe's requirements are read (formats/conan.md R-CONAN-027, package CONAN-9), **Used by** would say that nothing uses it.
-  conan: false,
+  // A requirement names a recipe, which a Conan repository holds by its name (formats/conan.md R-CONAN-003, R-CONAN-027).
+  conan: true,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -292,6 +295,8 @@ interface TabEntry {
   imports: [
     CleanupBadge,
     CondaUnverifiedMark,
+    ConanBinariesTable,
+    ConanUncheckedMark,
     DeprecationMark,
     EarlierImagesBlock,
     MavenBuildsBlock,
@@ -762,8 +767,7 @@ export class PackageVersionView {
       case 'pub':
         return pubDependencies(m);
       case 'conan':
-        // A recipe's dependencies come with the format's view data (formats/conan.md R-CONAN-027, package CONAN-9).
-        return [];
+        return conanDependencies(m);
       case 'apk':
         return apkDependencies(m);
       case 'go':
@@ -821,8 +825,8 @@ export class PackageVersionView {
         return terraformFacts(d.metadata);
       case 'pypi':
         return pypiFacts(d.metadata);
-      // A recipe's facts come with the format's view data (formats/conan.md R-CONAN-027, package CONAN-9).
       case 'conan':
+        return conanFacts(d.metadata);
       case 'generic':
       case 'clamav':
       case 'huggingface':
@@ -871,6 +875,13 @@ export class PackageVersionView {
    * said under the facts with a warning pill and the repositories whose copy it is, where a person decides whether to trust the version.
    * The mark is each repository's own, so the page shows it whichever repository's row its details describe.
    */
+  /**
+   * A Conan version's binaries of its newest recipe revision (formats/conan.md R-CONAN-026), each named by its configuration; null for every
+   * other format and before the page's facts arrive.
+   */
+  protected readonly conanBinaries = computed(() => (this.format() === 'conan' ? conanBinaries(this.metadata()) : null));
+  /** A live archive of the Conan version a remote stored past the bounds of its check (Q-CONAN-49, H-4391): the note under the head says so. */
+  protected readonly conanUnchecked = computed(() => this.format() === 'conan' && conanUnchecked(this.metadata()));
   protected readonly unencryptedSource = computed(() => {
     const repos = (this.detail()?.repositories ?? []).filter((r) => r.marks?.includes('unencryptedSource')).map((r) => r.key);
     if (repos.length === 0) return null;
@@ -1099,6 +1110,7 @@ export class PackageVersionView {
     if (d.format === 'conda') return condaLinks(d.metadata);
     if (d.format === 'rubygems') return rubygemsLinks(d.metadata);
     if (d.format === 'pub') return pubLinks(d.metadata);
+    if (d.format === 'conan') return conanLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses;
     // a Chocolatey package's five addresses after them (R-NUGET-049).
     return d.format === 'nuget'

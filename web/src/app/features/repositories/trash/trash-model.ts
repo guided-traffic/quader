@@ -1,5 +1,6 @@
 import { TrashOperation, TrashRestoreResult, TrashSettings } from '../../../api/trash-api';
 import { fileWords } from '../../../shared/blob-name';
+import { formatTime } from '../../../shared/time-format';
 
 /*
  * The pure part of the trash screens (api-and-ui.md R-UI-014, Q-UI-2076): what a deletion is named by, how long it is kept, what a
@@ -54,19 +55,25 @@ function conanPart(path: string): ConanPart | null {
 
 /**
  * Which part of a version a deletion took, where a version goes in parts: a Conan recipe revision with its binaries, or binaries alone
- * (formats/conan.md R-CONAN-015), which share the version's name and differ by hashes only (R-UI-283). One file that took more with it
- * took its whole revision. Null for every other deletion.
+ * (formats/conan.md R-CONAN-015), which share the version's name and differ by hashes only (R-UI-283), so the part is named by the time
+ * of its revision where the server sends it (`revisedAt`, Q-UI-2432): a binary by its package revision's, the rest by its recipe
+ * revision's. One file that took more with it took its whole revision. Null for every other deletion.
  */
-export function deletedPart(op: Pick<TrashOperation, 'package' | 'version' | 'path' | 'items'>): string | null {
+export function deletedPart(op: Pick<TrashOperation, 'package' | 'version' | 'path' | 'items'> & { readonly revisedAt?: string | null }): string | null {
   const part = op.package && op.version ? conanPart(op.path) : null;
   if (!part || (part.within && op.items === 1)) return null;
+  const at = formatTime(op.revisedAt);
   switch (part.kind) {
     case 'recipe':
-      return $localize`:@@trash.part.conan-recipe:Recipe revision`;
+      return at
+        ? $localize`:@@trash.part.conan-recipe-at:Recipe revision of ${at}:time:`
+        : $localize`:@@trash.part.conan-recipe:Recipe revision`;
     case 'binaries':
-      return $localize`:@@trash.part.conan-binaries:Every binary of a recipe revision`;
+      return at
+        ? $localize`:@@trash.part.conan-binaries-at:Every binary of the recipe revision of ${at}:time:`
+        : $localize`:@@trash.part.conan-binaries:Every binary of a recipe revision`;
     default:
-      return $localize`:@@trash.part.conan-binary:Binary`;
+      return at ? $localize`:@@trash.part.conan-binary-at:Binary of ${at}:time:` : $localize`:@@trash.part.conan-binary:Binary`;
   }
 }
 

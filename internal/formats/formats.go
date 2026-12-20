@@ -990,7 +990,7 @@ func checkView(f Format, d Descriptor) error {
 	if CapabilitiesOf(f).ModuleLayout != nil {
 		return fmt.Errorf("%q has a package view and reads modules by a layout", d.ID)
 	}
-	if d.VersionFetch == FetchUndeclared || d.VersionFetch > FetchDocument {
+	if d.VersionFetch == FetchUndeclared || d.VersionFetch > FetchLeadName {
 		return fmt.Errorf("%q has a package view and declares no VersionFetch", d.ID)
 	}
 	return nil

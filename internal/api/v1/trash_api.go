@@ -121,7 +121,7 @@ func trashOperationRep(op items.TrashOperation) gen.TrashOperation {
 	return gen.TrashOperation{
 		Id: id, Repository: op.Repo.Name.String(), Path: op.Path, Cause: gen.TrashOperationCause(op.Cause), Package: optString(op.Package),
 		Version: optString(op.Version), Items: op.Items, Bytes: op.Bytes, TrashedAt: op.TrashedAt.UTC(), TrashedBy: optString(op.TrashedBy),
-		ExpiresAt: op.ExpiresAt.UTC(),
+		ExpiresAt: op.ExpiresAt.UTC(), RevisedAt: optTime(op.RevisedAt),
 	}
 }
 

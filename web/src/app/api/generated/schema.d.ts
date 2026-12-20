@@ -15001,6 +15001,11 @@ export interface components {
              * @description When a collection run removes the deletion for good under the retention in force.
              */
             expiresAt: string;
+            /**
+             * Format: date-time
+             * @description The time of the revision the deletion took, in a format whose versions have revisions (Q-UI-2432): a Conan binary's package revision, or the recipe revision a deletion of a recipe revision or of its binaries took (formats/conan.md R-CONAN-015); `null` for every other deletion. The screens name such a deletion by this time, never by the revision's hash.
+             */
+            revisedAt?: string | null;
         };
         TrashEntryList: {
             items: components["schemas"]["TrashEntry"][];

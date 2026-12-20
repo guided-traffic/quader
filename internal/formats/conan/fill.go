@@ -1,9 +1,11 @@
 package conan
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conan/archive"
 	"github.com/guided-traffic/quader/internal/formats/conan/conaninfo"
 	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
+	"github.com/guided-traffic/quader/internal/formats/conan/recipe"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -161,11 +164,11 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		return nil, nil
 	}
 	out := &formats.Inspection{Package: l.ref.Name, Version: l.ref.VersionText()}
-	info, err := a.hold(ctx, rc, l, sp)
+	read, err := a.hold(ctx, rc, l, sp)
 	switch e, refused := errs.As(err); {
 	case err == nil:
-		if info != nil {
-			out.Payload = info
+		if read != nil {
+			out.Payload = read
 		}
 		return out, nil
 	case l.kind() == fileArchive && pastBounds(ctx, err):
@@ -184,9 +187,14 @@ func pastBounds(ctx context.Context, err error) bool {
 	return untrusted.IsTooLarge(errors.Unwrap(err)) || errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil
 }
 
-// hold runs the checks of R-CONAN-012 that one file allows, and returns the text of a conaninfo.txt, which the commit keeps in the
-// revision's row.
-func (a remoteAdapter) hold(ctx context.Context, rc formats.RemoteContext, l location, sp formats.Spooled) ([]byte, error) {
+// namedFacts is what the check of a named file read for the commit, which keeps it in the revision's row: a conaninfo.txt's text, or the
+// facts of a conanfile.py (Q-CONAN-63). The commit cannot read the file's blob in the transaction that stores it.
+type namedFacts struct {
+	conaninfo, recipe []byte
+}
+
+// hold runs the checks of R-CONAN-012 that one file allows, and returns what the commit keeps of a named file.
+func (a remoteAdapter) hold(ctx context.Context, rc formats.RemoteContext, l location, sp formats.Spooled) (*namedFacts, error) {
 	if l.kind() == fileManifest {
 		_, err := readManifest(l, sp)
 		return nil, err
@@ -206,10 +214,15 @@ func (a remoteAdapter) hold(ctx context.Context, rc formats.RemoteContext, l loc
 	if len(sum) == 0 {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "conan: a fetched file has no MD5")
 	}
-	if err := rev.Named(l.file, hex.EncodeToString(sum)); err != nil || l.isRecipe() {
+	if err := rev.Named(l.file, hex.EncodeToString(sum)); err != nil {
 		return nil, err
 	}
-	return readConaninfo(l, sp.Open)
+	if l.isRecipe() {
+		facts, err := recipeFacts(sp.Open)
+		return &namedFacts{recipe: facts}, err
+	}
+	info, err := readConaninfo(l, sp.Open)
+	return &namedFacts{conaninfo: info}, err
 }
 
 // holdArchive holds an archive's members to the manifest, and for a package, whose one archive holds every line but conaninfo.txt's, the
@@ -281,16 +294,37 @@ func commitFill(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEv
 			return err
 		}
 	}
+	completed := false
 	if !r.Complete {
 		if r.Complete, err = completeFetched(ctx, tx, st, l, key, r.ID, c.Inspection); err != nil {
 			return err
 		}
+		completed = r.Complete
 	}
 	if err := linkFetched(ctx, tx, st, c, l, pkg, live, r.Complete); err != nil {
 		return err
 	}
+	if completed && l.isRecipe() {
+		if err := putVersionDependencies(ctx, tx, st, c.Packages, pkg, l.ref.VersionText()); err != nil {
+			return err
+		}
+	}
 	_, _, err = c.Packages.BumpRevision(ctx, pkg)
 	return err
+}
+
+// putVersionDependencies writes the dependencies of a live version from its newest recipe revision, which a commit may have changed
+// (R-API-086); a version that is gone has none to write.
+func putVersionDependencies(ctx context.Context, tx formats.Tx, st Store, w formats.PackageWriter, pkg formats.PackageRef, version string) error {
+	live, err := w.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(live, func(v formats.VersionRow) bool { return v.Version == version })
+	if i < 0 {
+		return nil
+	}
+	return st.PutDependencies(ctx, tx, int64(live[i].ID))
 }
 
 // completeFetched completes a revision whose manifest and named file are stored, at the time the upstream's documents give it. The gate
@@ -307,21 +341,38 @@ func completeFetched(ctx context.Context, tx formats.Tx, st Store, l location, k
 	if !holds(manifest.FileName) || !holds(l.named()) {
 		return false, nil
 	}
-	var info []byte
-	if ins != nil {
-		info, _ = ins.Payload.([]byte)
-	}
-	if !l.isRecipe() && info == nil {
-		var found bool
-		if info, found, err = st.StoredFile(ctx, tx, key.RepoID, l.stored(conaninfo.FileName), conaninfo.MaxBytes); err != nil || !found {
-			return false, err
-		}
+	read, err := namedRead(ctx, tx, st, key.RepoID, l, ins)
+	if err != nil || read == nil {
+		return false, err
 	}
 	at, err := storedTime(ctx, tx, st, key.RepoID, l)
 	if err != nil {
 		return false, err
 	}
-	return true, st.Complete(ctx, tx, id, at, info)
+	return true, st.Complete(ctx, tx, id, at, read.conaninfo, read.recipe)
+}
+
+// namedRead is what the commit keeps of the revision's named file: what its inspection read when the commit stores it, else its stored blob
+// read again, which an earlier transaction committed. nil for a conaninfo.txt that is gone since.
+func namedRead(ctx context.Context, tx formats.Tx, st Store, repoID int64, l location, ins *formats.Inspection) (*namedFacts, error) {
+	if ins != nil {
+		if read, ok := ins.Payload.(*namedFacts); ok {
+			return read, nil
+		}
+	}
+	if l.isRecipe() {
+		data, found, err := st.StoredFile(ctx, tx, repoID, l.stored(recipe.FileName), recipe.MaxBytes+1)
+		if err != nil || !found {
+			return &namedFacts{}, err
+		}
+		facts, err := recipeFacts(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil })
+		return &namedFacts{recipe: facts}, err
+	}
+	info, found, err := st.StoredFile(ctx, tx, repoID, l.stored(conaninfo.FileName), conaninfo.MaxBytes)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &namedFacts{conaninfo: info}, nil
 }
 
 // storedTime is the time of the location's revision by the remote's stored latest or revisions.

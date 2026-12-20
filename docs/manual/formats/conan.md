@@ -17,7 +17,8 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 | `conan remote add`, `conan remote login`, `conan upload` | works |
 | `conan install`, also from a lockfile, `conan search`, `conan list`, `conan download` | works |
 | a remote repository of ConanCenter or another Conan 2 remote, its search on the tab **Upstream** and the mode **Mirror** | works |
-| the recipe's page in the web interface, its versions and files | works |
+| the recipe's page in the web interface: its versions, facts, binaries, dependencies and files | works |
+| cleanup rules that keep the newest versions of each line, an endpoint that serves only some recipes or versions | works |
 | `conan remove`, the trash can, copy and move into another Conan repository | works |
 | a virtual repository over local and remote ones, uploads and removals through it | works |
 
@@ -119,6 +120,24 @@ conan upload "hello/1.0.0" -r quader -c          # lands in the deploy target
 Conan asks whether a revision exists before it uploads it. A revision a remote member already lists is skipped as "already in server":
 to copy one into your local repository, use **Copy to…** or upload to the local repository's own URL.
 
+## The version's page
+
+A version's page shows what its newest recipe revision says, read from `conanfile.py` without running it:
+
+| Part | What it shows |
+|---|---|
+| Summary | the description, the topics, the license, and **Deprecated** with the replacement where the recipe sets `deprecated` |
+| Facts | user and channel, package type, the Conan version it needs, author, settings, options with their defaults, how many recipe revisions there are and when the newest was made |
+| Links | homepage and recipe source |
+| Dependencies | `requires`, `build_requires`, `tool_requires` and `test_requires` with their ranges; a version another recipe requires lists it under **Used by** |
+| Binaries | one row per binary, named by its configuration: `Linux x86_64 gcc 13 Release fPIC`, options only where they differ from the recipe's defaults. The package ID, its revision and every setting stand in the row's details, with a copy action |
+| Downloads | each install counts once, whichever recipe revision it read |
+
+A binary whose archive was too large to check when a remote fetched it is marked **Not checked**, in its row and under the version's
+head. A recipe Quader cannot read shows no facts; the upload is still accepted.
+
+In the [trash can](../use/trash-can.md) a revision is named by the time it was made: "Recipe revision of 19.12.2026 11:37:00 (Sat.)".
+
 ## Remove, restore, copy and move
 
 `conan remove` needs **delete** on the repository:
@@ -177,3 +196,10 @@ another MD5.`
 | `conan_recipe_missing` | a binary is restored or copied where its recipe revision is missing: restore or copy that first |
 | `conan_not_cached` | a copy out of a remote needs a file the remote never fetched and could not fetch now: copy the folder of a revision it holds whole |
 | `shadows_remote_package` | a remote repository serves a recipe of this name |
+| `quota_exceeded` | the repository or the project is full; the sentence names the limit and who can raise it. Conan shows it as `400`, the one status whose sentence it prints |
+
+## On a customer endpoint
+
+An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by the recipe's name, the version (`1.3.1`, `1.3.1@acme/stable`)
+and a Conan range such as `>=1.2 <2`, which reads the version part alone. A hidden version is missing from every search and list, and
+its files answer `404`.

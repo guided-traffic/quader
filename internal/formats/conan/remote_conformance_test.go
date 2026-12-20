@@ -107,7 +107,7 @@ func holdRefused(h *formattest.Host) error {
 		return err
 	}
 	at, _ := parseTime(kitTime)
-	return st.Complete(ctx, nil, row.ID, at, nil)
+	return st.Complete(ctx, nil, row.ID, at, nil, nil)
 }
 
 // remoteConformance adds the class remote's fixtures to the kit's: check 4 (a document stored as it came), 22 (the lookup by exact name and the search of a part of a name), 23 and

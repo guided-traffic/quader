@@ -81,9 +81,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // A version with a pre-release part is a pre-release (formats/pub.md R-PUB-003); one release line per package, the three numbers of the
   // version, a pre-release in its release's line (formats/pub.md R-PUB-021).
   pub: { versioned: true, lines: true, prereleases: true },
-  // A version with a pre-release part is a pre-release (formats/conan.md R-CONAN-004); the release line comes with the format's version
-  // lines (formats/conan.md R-CONAN-027, package CONAN-9).
-  conan: { versioned: true, lines: false, prereleases: true },
+  // The first three numbers of the main part, a user and a channel a line of their own; a version with a pre-release part is a
+  // pre-release (formats/conan.md R-CONAN-004, R-CONAN-027).
+  conan: { versioned: true, lines: true, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

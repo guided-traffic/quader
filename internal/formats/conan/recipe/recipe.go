@@ -44,40 +44,41 @@ func kinds() [4]Kind { return [...]Kind{Requires, BuildRequires, TestRequires, T
 
 // Requirement is one requirement as the recipe declares it: its kind and the reference with its range, as written.
 type Requirement struct {
-	Kind Kind
-	Ref  string
+	Kind Kind   `json:"kind"`
+	Ref  string `json:"ref"`
 }
 
 // Option is an option of the recipe and the values it allows, each as Python's str() writes it ("True", "None", "ANY").
 type Option struct {
-	Name   string
-	Values []string
+	Name   string   `json:"name"`
+	Values []string `json:"values"`
 }
 
 // Default is an option's default value, as Python's str() writes it.
 type Default struct {
-	Name  string
-	Value string
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
-// Facts are what a recipe declares. A fact the recipe does not write, or computes, is empty.
+// Facts are what a recipe declares. A fact the recipe does not write, or computes, is empty. The JSON of Facts is what a recipe revision
+// keeps of its recipe (formats/conan.md Q-CONAN-63): a change of its names is a change of what is stored.
 type Facts struct {
-	RequiredConanVersion string // the module's required_conan_version
-	Name                 string
-	Version              string
-	Description          string // with strings written side by side joined, as Python joins them
-	Homepage             string
-	URL                  string
-	Author               string
-	PackageType          string
-	License              []string // a string, or a tuple or list of them
-	Topics               []string
-	Settings             []string
-	Options              []Option
-	DefaultOptions       []Default
-	Deprecated           bool   // deprecated is True or names a replacement
-	Replacement          string // the name deprecated names
-	Requirements         []Requirement
+	RequiredConanVersion string        `json:"requiredConanVersion,omitempty"` // the module's required_conan_version
+	Name                 string        `json:"name,omitempty"`
+	Version              string        `json:"version,omitempty"`
+	Description          string        `json:"description,omitempty"` // with strings written side by side joined, as Python joins them
+	Homepage             string        `json:"homepage,omitempty"`
+	URL                  string        `json:"url,omitempty"`
+	Author               string        `json:"author,omitempty"`
+	PackageType          string        `json:"packageType,omitempty"`
+	License              []string      `json:"license,omitempty"` // a string, or a tuple or list of them
+	Topics               []string      `json:"topics,omitempty"`
+	Settings             []string      `json:"settings,omitempty"`
+	Options              []Option      `json:"options,omitempty"`
+	DefaultOptions       []Default     `json:"defaultOptions,omitempty"`
+	Deprecated           bool          `json:"deprecated,omitempty"`  // deprecated is True or names a replacement
+	Replacement          string        `json:"replacement,omitempty"` // the name deprecated names
+	Requirements         []Requirement `json:"requirements,omitempty"`
 }
 
 // Read reads the facts of a recipe. An error is ErrTooLarge or ErrSyntax: the recipe has no facts to show.

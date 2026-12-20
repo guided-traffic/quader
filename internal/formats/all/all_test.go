@@ -53,9 +53,9 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		// The archive; a listing and a version's document, which a resolution reads of many packages, are none (formats/pub.md
 		// R-PUB-001).
 		"pub": formats.FetchLeadFile,
-		// conanfile.py of the newest recipe revision, which every install of the version reads first; a binary's files are none
-		// (formats/conan.md R-CONAN-001, Q-CONAN-42).
-		"conan": formats.FetchLeadFile,
+		// conanfile.py of every recipe revision, which every install of the version reads first; a binary's files are none
+		// (formats/conan.md R-CONAN-001, Q-CONAN-42, architecture.md Q-ARCH-1407).
+		"conan": formats.FetchLeadName,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

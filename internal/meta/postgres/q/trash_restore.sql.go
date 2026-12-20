@@ -64,11 +64,22 @@ const listTrashOperations = `-- name: ListTrashOperations :many
 SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format,
        o.path::text AS path, o.cause, o.package, o.version, o.items, o.bytes, o.trashed_at,
        COALESCE(CASE tb.kind WHEN 'ci_mapping' THEN 'ci' ELSE tb.kind END || ':' || tb.name, '')::text AS trashed_by,
-       (o.trashed_at + make_interval(days => $1::integer))::timestamptz AS expires_at
+       (o.trashed_at + make_interval(days => $1::integer))::timestamptz AS expires_at,
+       rv.revised_at::timestamptz AS revised_at
   FROM trash_operations o
   JOIN repositories r ON r.id = o.repo_id
   JOIN project pr ON pr.id = r.project_id
   LEFT JOIN principal tb ON tb.id = o.trashed_by
+  LEFT JOIN LATERAL (
+       SELECT CASE WHEN count(DISTINCT c.id) = 1 THEN max(c.revised_at)
+                   WHEN count(DISTINCT c.rrev) = 1 THEN max(rr.revised_at) END AS revised_at
+         FROM items ti
+         JOIN conan_files f ON f.item_id = ti.id
+         JOIN conan_revisions c ON c.id = f.revision_id
+         LEFT JOIN conan_revisions rr ON rr.repo_id = c.repo_id AND rr.name = c.name AND rr.version = c.version AND rr.rrev = c.rrev
+                                      AND rr.package_id = ''
+        WHERE r.format = 'conan' AND ti.trash_operation = o.id
+  ) rv ON true
  WHERE ($2::bigint = 0 OR o.repo_id = $2::bigint)
    AND ($3::text = '' OR o.path = $3::text OR starts_with(o.path, $3::text || '/'))
    AND ($4::text = '' OR o.id = NULLIF($4::text, '')::uuid)
@@ -105,13 +116,16 @@ type ListTrashOperationsRow struct {
 	TrashedAt  pgtype.Timestamptz
 	TrashedBy  string
 	ExpiresAt  pgtype.Timestamptz
+	RevisedAt  pgtype.Timestamptz
 }
 
 // The trash can's listing, restore and permanent removal (storage.md R-STOR-023, Q-STOR-747, Q-STOR-748). Every statement here reads or
 // writes trashed rows on purpose; each says so for the rule of Q-STOR-750.
 // One page of the deletions of the trash can, newest first (Q-STOR-748): of one repository (repo_id 0: of every repository), whose
 // named path is the prefix or lies below it (” for any), the one deletion an id names (” for any, Q-UI-2091), after the cursor (the last row's time and id). expires_at is the deletion's
-// time plus the retention in force (R-STOR-022). A repository being deleted is left out. trash: lists the trash operations.
+// time plus the retention in force (R-STOR-022). revised_at is the time of the revision the deletion took, in a format whose versions have
+// revisions (Q-UI-2432): of a Conan package revision where its files are one's, else of the recipe revision they lie below (formats/conan.md
+// R-CONAN-015); NULL for every other format. A repository being deleted is left out. trash: lists the trash operations.
 func (q *Queries) ListTrashOperations(ctx context.Context, arg ListTrashOperationsParams) ([]ListTrashOperationsRow, error) {
 	rows, err := q.db.Query(ctx, listTrashOperations,
 		arg.Days,
@@ -146,6 +160,7 @@ func (q *Queries) ListTrashOperations(ctx context.Context, arg ListTrashOperatio
 			&i.TrashedAt,
 			&i.TrashedBy,
 			&i.ExpiresAt,
+			&i.RevisedAt,
 		); err != nil {
 			return nil, err
 		}

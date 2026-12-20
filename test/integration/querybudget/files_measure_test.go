@@ -270,7 +270,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 			"exact_format": "''", "names": "'{}'", "keyword": "''", "keyword_ids": "'{}'", "depends": "false", "depends_ids": "'{}'",
 			"has_from": "false", "created_from": "''", "has_to": "false", "created_to": "''", "signed": "false", "deprecated": "false",
 			"deprecated_ids": "'{}'", "sort": "'relevance'", "after_time": "''", "after_relevance": "0", "after_grade": "0", "max_rows": "51",
-			"any_file": "'{}'", "document": "'{}'",
+			"any_file": "'{}'", "lead_name": "'{}'", "document": "'{}'",
 		}
 	}
 	plan("package list q=plugin", testenv.QueryText(t, "package_view.sql", "PackageViewList", list("plugin", textfold.Contains("plugin"))))

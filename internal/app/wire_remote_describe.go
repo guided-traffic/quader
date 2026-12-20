@@ -9,6 +9,7 @@ import (
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	cargodata "github.com/guided-traffic/quader/internal/formatdata/cargo"
 	composerdata "github.com/guided-traffic/quader/internal/formatdata/composer"
+	conandata "github.com/guided-traffic/quader/internal/formatdata/conan"
 	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
@@ -25,6 +26,7 @@ import (
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
 	cargoformat "github.com/guided-traffic/quader/internal/formats/cargo"
 	composerformat "github.com/guided-traffic/quader/internal/formats/composer"
+	conanformat "github.com/guided-traffic/quader/internal/formats/conan"
 	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
@@ -246,5 +248,6 @@ func dependencySources() map[string]dependents.Source {
 		string(rubygemsformat.ID): rubygemsdata.DependencySource,
 		string(composerformat.ID): composerdata.DependencySource,
 		string(pubformat.ID):      pubdata.DependencySource,
+		string(conanformat.ID):    conandata.DependencySource,
 	}
 }

@@ -35,6 +35,11 @@ const (
 	removed = "conan-removed"
 	release = "conan-release"
 	base    = "/api/conan/" + project + "/" + repo + "/"
+
+	// customers is an endpoint of the replica that exposes a part of the private repository (R-CONAN-028, R-EP-018) and accepts the
+	// tokens bound to it (R-EP-010).
+	customersHost     = "conan.acme.test"
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
 )
 
 // env is one installation with a private and a public local Conan repository, one the test of the reads fills and two of the removals and the
@@ -72,7 +77,7 @@ func newEnv(t *testing.T) *env {
 	e.alice, e.carol = st.Token(alice, scope.Scope{Inherit: true}), st.Token(carol, scope.Default())
 	e.dave = st.Token(dave, scope.Scope{Inherit: true})
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	return e
 }
 

@@ -869,7 +869,7 @@ func (s *Service) withheld(ctx context.Context, sc Scope, formats []string, repo
 // packages runs the list statement and decorates its rows.
 func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListParams, withheld []int64, hasRepos bool, repos []int64) ([]Package, error) {
 	var rows []q.PackageViewListRow
-	p.AnyFile, p.Document = s.fetchRules()
+	p.AnyFile, p.LeadName, p.Document = s.fetchRules()
 	// A list of ids (a search's matches, a keyword's, the deprecated versions, the dependents of dependsOn) is planned for its values: a
 	// generic plan, which a prepared statement takes after its fifth run, knows neither its length nor the clause it makes void, and the
 	// list filtered by 5,000 dependents ran 1.5 s with it and 0.15 s planned for its values (Q-API-459, docs/developer/packages.md). So
@@ -1023,10 +1023,10 @@ func newer(x, y q.PackageViewVersionsRow) bool {
 	return x.Version >= y.Version
 }
 
-// fetchRules names the formats whose versions are fetched as any of their files and those fetched as their document; every other
-// format counts the lead file (R-API-079). The statements count a version's downloads by them.
-func (s *Service) fetchRules() (anyFile, document []string) {
-	anyFile, document = []string{}, []string{}
+// fetchRules names the formats whose versions are fetched as any of their files, those fetched as any file under the lead file's name and
+// those fetched as their document; every other format counts the lead file (R-API-079). The statements count a version's downloads by them.
+func (s *Service) fetchRules() (anyFile, leadName, document []string) {
+	anyFile, leadName, document = []string{}, []string{}, []string{}
 	for _, f := range s.adapters.Formats() {
 		a, ok := s.adapters.For(f)
 		if !ok {
@@ -1035,22 +1035,24 @@ func (s *Service) fetchRules() (anyFile, document []string) {
 		switch a.Fetch() {
 		case FetchAnyFile:
 			anyFile = append(anyFile, f)
+		case FetchLeadName:
+			leadName = append(leadName, f)
 		case FetchDocument:
 			document = append(document, f)
 		}
 	}
-	return anyFile, document
+	return anyFile, leadName, document
 }
 
 // versionRows reads the visible rows of the given versions of the packages with the given ids, with the per-row size and downloads:
 // the rows of one page of a version list, or of one version (Q-API-417). versions empty reads every version of the packages.
 func (s *Service) versionRows(ctx context.Context, sc Scope, pkgIDs []int64, versions []string, withSize bool, withheld []int64) ([]q.PackageViewVersionsRow, error) {
 	var rows []q.PackageViewVersionsRow
-	anyFile, document := s.fetchRules()
+	anyFile, leadName, document := s.fetchRules()
 	err := s.read(ctx, func(qs *q.Queries) (err error) {
 		rows, err = qs.PackageViewVersions(ctx, q.PackageViewVersionsParams{
 			WithSize: withSize, PackageIds: ids(pkgIDs), Versions: keys(versions), Withheld: ids(withheld),
-			Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(), AnyFile: anyFile, Document: document,
+			Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(), AnyFile: anyFile, LeadName: leadName, Document: document,
 		})
 		return err
 	})

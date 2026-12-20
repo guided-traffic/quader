@@ -1111,6 +1111,7 @@ formats.ErrOffline: value = errors.New("formats: the remote repository may not c
 formats.FetchAnyFile: value = (repeated, place 2 of its group)
 formats.FetchDocument: value = (repeated, place 3 of its group)
 formats.FetchLeadFile: value = (repeated, place 1 of its group)
+formats.FetchLeadName: value = (repeated, place 4 of its group)
 formats.FetchUndeclared: value VersionFetch = iota (place 0 of its group)
 formats.FillByFetchTime: value FillDecision = iota (place 0 of its group)
 formats.FillKeepStored: value = (repeated, place 1 of its group)

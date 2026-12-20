@@ -141,8 +141,8 @@ import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
+import { conanBinaryDetails, conanCachedPackage, conanDeprecated, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanTrash, conanUnchecked } from './conan';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
-import { conanCachedPackage, conanLocalPackage, conanRepos } from './conan';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
@@ -6461,9 +6461,18 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-pub-long', path: ver(O, pubLongName, pubLongName.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-pub-versions', path: table(O, pubPackage), kinds: ['plain'], de: true, tables: versionList },
   // A Conan version of each member of the virtual (formats/conan.md R-CONAN-021, conan.ts): the local member's, and the one the remote
-  // member fetched through the virtual. The version page's own facts are package CONAN-10's.
+  // member fetched through the virtual.
   { id: 'package-version-conan-local', path: ver(O, conanLocalPackage, conanLocalPackage.version), kinds: ['power'], de: true },
   { id: 'package-version-conan-cached', path: ver(O, conanCachedPackage, conanCachedPackage.version), kinds: ['power'], de: true },
+  // A Conan version (formats/conan.md R-CONAN-026, R-CONAN-027, conan.ts): its summary from the newest recipe; the details with the
+  // recipe's facts, eight requirements of four kinds, one held here and linked, and four binaries named by their configuration, one
+  // binary's package ID and settings opened; a deprecated recipe; the mark of an archive a remote stored unchecked (Q-CONAN-66); the trash
+  // can with a recipe revision and a binary named by their time (Q-UI-2432).
+  { id: 'package-version-conan', path: ver(P, conanRecipe, conanRecipe.version), kinds: ['plain'], de: true },
+  { id: 'package-version-conan-details', path: `${ver(P, conanRecipe, conanRecipe.version)}?tab=details`, kinds: ['plain'], walk: conanBinaryDetails, de: true },
+  { id: 'package-version-conan-deprecated', path: ver(P, conanDeprecated, conanDeprecated.version), kinds: ['plain'], walk: asOpened, de: true },
+  { id: 'package-version-conan-unchecked', path: ver(P, conanRecipe, conanRecipe.version), kinds: ['plain'], walk: conanUnchecked, de: true },
+  { id: 'trash-conan', path: `${P}/repositories/${conanNativeRepos.local}/trash`, kinds: ['power'], walk: conanTrash, de: true, tables: 'quader-trash-list' },
   // A gem's version (formats/rubygems.md R-GEMS-024, R-GEMS-025, rubygems.ts): nokogiri of three platforms, its details with its runtime
   // dependencies, one only the pure gem declares and one held here and linked, the Ruby and the RubyGems it requires, its platforms and its
   // links; rails with thirteen dependencies; the team's gem with its development dependencies; the yanked version with its banner.

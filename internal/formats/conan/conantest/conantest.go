@@ -112,8 +112,13 @@ func Ref(s string) refs.Ref {
 // Recipe is a recipe revision of a header-only library whose header holds note: another note is another revision.
 func Recipe(ref, note string) Revision {
 	r := Ref(ref)
-	conanfile := "from conan import ConanFile\n\n\nclass Recipe(ConanFile):\n    name = \"" + r.Name + "\"\n    version = \"" + r.Version +
-		"\"\n    exports_sources = \"include/*\"\n"
+	return RecipeOf(ref, "from conan import ConanFile\n\n\nclass Recipe(ConanFile):\n    name = \""+r.Name+"\"\n    version = \""+r.Version+
+		"\"\n    exports_sources = \"include/*\"\n", note)
+}
+
+// RecipeOf is a recipe revision of a header-only library with the conanfile.py given, whose header holds note.
+func RecipeOf(ref, conanfile, note string) Revision {
+	r := Ref(ref)
 	header := "// " + note + "\n"
 	file := "include/" + r.Name + ".h"
 	return Sealed(Revision{Ref: r, Files: []File{
@@ -130,7 +135,12 @@ func Binary(recipe Revision, system, content string) Revision {
 
 // BinaryOf is a package revision whose archive has the members and whose manifest names the files by their content.
 func BinaryOf(recipe Revision, system string, files map[string]string, members ...Member) Revision {
-	info := "[settings]\narch=x86_64\nos=" + system + "\n"
+	return BinaryInfo(recipe, "[settings]\narch=x86_64\nos="+system+"\n", files, members...)
+}
+
+// BinaryInfo is a package revision with the conaninfo.txt given, whose archive has the members and whose manifest names the files by
+// their content.
+func BinaryInfo(recipe Revision, info string, files map[string]string, members ...Member) Revision {
 	lines := map[string]string{"conaninfo.txt": info}
 	for p, body := range files {
 		lines[p] = body

@@ -152,9 +152,11 @@ func (s *Store) Files(ctx context.Context, tx meta.Tx, revisionID int64) ([]rows
 }
 
 // Complete implements the port.
-func (s *Store) Complete(ctx context.Context, tx meta.Tx, revisionID int64, at time.Time, conaninfo []byte) error {
+func (s *Store) Complete(ctx context.Context, tx meta.Tx, revisionID int64, at time.Time, conaninfo, recipe []byte) error {
 	return s.run(ctx, tx, func(qs *q.Queries) error {
-		return qs.ConanCompleteRevision(ctx, q.ConanCompleteRevisionParams{ID: revisionID, RevisedUs: at.UnixMicro(), Conaninfo: conaninfo})
+		return qs.ConanCompleteRevision(ctx, q.ConanCompleteRevisionParams{
+			ID: revisionID, RevisedUs: at.UnixMicro(), Conaninfo: conaninfo, Recipe: recipe,
+		})
 	})
 }
 

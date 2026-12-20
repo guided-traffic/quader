@@ -50,8 +50,9 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-rubygems',
     'package-version-rubygems-details',
   ],
-  // The forms of the three classes, the remote's tab Upstream, the virtual's packages, a version of each of its members and its setup;
-  // the other screens come with them (formats/conan.md R-CONAN-020, R-CONAN-021, R-CONAN-026, package CONAN-10).
+  // The forms of the three classes, the remote's tab Upstream, the virtual's packages, a version of each of its members and its setup, a
+  // version's page with its facts and binaries, and the trash can; the other screens come with them (formats/conan.md R-CONAN-020,
+  // R-CONAN-021, R-CONAN-026, R-CONAN-027, package CONAN-10).
   conan: [
     'new-conan-local',
     'new-conan-remote',
@@ -61,6 +62,11 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-conan-local',
     'package-version-conan-cached',
     'setup-conan-virtual',
+    'package-version-conan',
+    'package-version-conan-details',
+    'package-version-conan-deprecated',
+    'package-version-conan-unchecked',
+    'trash-conan',
   ],
   conda: [
     'new-conda-local',

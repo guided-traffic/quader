@@ -30016,8 +30016,11 @@ type TrashOperation struct {
 	Path string `json:"path"`
 
 	// Repository The qualified name `<projectKey>/<repoKey>` of the repository the deletion was made in.
-	Repository string    `json:"repository"`
-	TrashedAt  time.Time `json:"trashedAt"`
+	Repository string `json:"repository"`
+
+	// RevisedAt The time of the revision the deletion took, in a format whose versions have revisions (Q-UI-2432): a Conan binary's package revision, or the recipe revision a deletion of a recipe revision or of its binaries took (formats/conan.md R-CONAN-015); `null` for every other deletion. The screens name such a deletion by this time, never by the revision's hash.
+	RevisedAt *time.Time `json:"revisedAt,omitempty"`
+	TrashedAt time.Time  `json:"trashedAt"`
 
 	// TrashedBy The principal that deleted, `<kind>:<name>`; `null` for none.
 	TrashedBy *string `json:"trashedBy"`

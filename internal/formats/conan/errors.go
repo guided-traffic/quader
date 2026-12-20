@@ -23,9 +23,14 @@ const challenge = `Basic realm="quader"`
 //	conan_invalid_upload (R-CONAN-011), conan_revision_complete (R-CONAN-013)
 //	conan_invalid_manifest, conan_invalid_conaninfo, conan_invalid_archive, conan_revision_mismatch (R-CONAN-012)
 //
-// beside the platform's, whose kind fixes the status in internal/errs. A 401 offers Basic alone, whoever refused.
+// beside the platform's, whose kind fixes the status in internal/errs. A full storage quota is 400 as well (Q-CONAN-64): its 507 is
+// an upload's status the client neither explains nor ends at, since it prints the status line without the body and repeats the upload. A
+// 401 offers Basic alone, whoever refused.
 func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	p, e := errs.ProblemFor(r, err, "")
+	if e.Kind == errs.InsufficientStorage {
+		p.Status = http.StatusBadRequest
+	}
 	text := p.Detail
 	if text == "" {
 		text = p.Title

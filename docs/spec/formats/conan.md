@@ -121,8 +121,8 @@ documents of at most 16 MiB and `ChecksumRequireUnsupported`; CONAN-8: the class
   `conancenter` (R-CONAN-020); no digest announced before a fetch and `ChecksumRequireUnsupported` (R-CONAN-018); no `RawDeployer` and no
   `ScreenPublisher` (Q-CONAN-14); the deprecation read from the recipe (R-CONAN-027); no signature scheme Quader verifies (R-CONAN-029); no
   runtime (Q-CONAN-33); the Bastion's error shape `text` (R-CONAN-010) and the replay header `X-Conan-Server-Capabilities`, without which
-  the client refuses the ping a Bastion answers from its copy; a fetch of the version counts with its lead file, `conanfile.py` of its
-  newest recipe revision (Q-CONAN-42); the copy of a version, a revision or a binary (R-CONAN-015).
+  the client refuses the ping a Bastion answers from its copy; a fetch of the version is a download of `conanfile.py` of any of its recipe
+  revisions, the lead file's name (`FetchLeadName`, Q-CONAN-42); the copy of a version, a revision or a binary (R-CONAN-015).
 - **The package and its versions**: a package is a Conan name; a version is a reference without its revision, `<version>`,
   `<version>@<user>` or `<version>@<user>/<channel>` (R-CONAN-003); a version holds recipe revisions and each recipe revision binaries
   (R-CONAN-005).
@@ -389,8 +389,9 @@ Status: **Built** (CONAN-3: [errors.go](../../../internal/formats/conan/errors.g
   the challenge, `403` a permission, `404` absent, `405` a method the class does not offer, `413` too large, `429` and `503` with
   `Retry-After`.
 - **Every refusal of an upload's file answers `400`** with the sentence, because the client shows a `400`'s body and does not repeat it,
-  and shows no other status's body [V-doc, V-run] (Q-CONAN-7). The platform's own refusals keep their status: `401`, `403` (a permission,
-  the shadowing check's `shadows_remote_package`), `409`, `413`, `429`, `503` and a storage quota's `507` (R-STOR-029).
+  and shows no other status's body [V-doc, V-run] (Q-CONAN-7). A full storage quota answers `400` as well, with its sentence (Q-CONAN-64,
+  R-STOR-029). The platform's other refusals keep their status: `401`, `403` (a permission, the shadowing check's
+  `shadows_remote_package`), `409`, `413`, `429` and `503`.
 
 Acceptance criteria:
 
@@ -652,7 +653,8 @@ Status: **Built** (CONAN-6: `BeforeArtifact`, `InspectFill` and `commitFill` of 
   fetched; a mismatch stores nothing and answers `502` "The upstream's file does not match its revision." An answer that states
   `X-Checksum-Sha256` (ConanCenter's do [V-live]) is also checked against it as it passes (`AcceptResponse`).
 - **An archive past the bounds of the check** (Q-CONAN-39) is stored unchecked with the property `conan.unchecked` (Q-CONAN-49, H-4391); one
-  that does not read, or that differs from its manifest, is refused as above.
+  that does not read, or that differs from its manifest, is refused as above. The version's page marks it: a note under its head and the
+  mark **Not checked** on its binary (Q-CONAN-66).
 - **No digest before a fetch**: the upstream's lists name no digest, so the format announces none (`BeforeArtifact`) and declares
   `ChecksumRequireUnsupported` (R-REPO-041); the revision check above is the format's own.
 - **`metadata/…` files** of a remote are documents with the metadata period, at most 16 MiB each, as they may change upstream without a
@@ -878,7 +880,10 @@ Acceptance criteria:
 ### R-CONAN-026 · The screens of a Conan repository
 Priority: **P2** · Covers: PKG-CONAN-001
 
-Status: **Not built** (package CONAN-10; the view data CONAN-9).
+Status: **Partly built** (CONAN-9: the view data and, on the version's tab **Details**, **Package details** with the recipe's facts, the
+links, **Dependencies** by kind, **Used by**, **Binaries** of the newest recipe revision named by their configuration and the mark of an
+unchecked archive, [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts),
+[conan-binaries.ts](../../../web/src/app/views/packages/conan-binaries.ts); the rest is package CONAN-10's).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -915,9 +920,13 @@ Acceptance criteria:
 ### R-CONAN-027 · Recipe facts, dependencies, cleanup, quotas, malware; no advisories and no runtime
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/formats/conan/recipe/recipe.go),
+Status: **Built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/formats/conan/recipe/recipe.go),
 [tokens.go](../../../internal/formats/conan/recipe/tokens.go), [literal.go](../../../internal/formats/conan/recipe/literal.go), unit
-`TestR_CONAN_027_*`; the facts and dependencies on the screens and the rest of the requirement are package CONAN-9's).
+`TestR_CONAN_027_*`; CONAN-9: the facts kept per recipe revision, the view data, the search, the deprecation, the dependencies,
+[view.go](../../../internal/formats/conan/view.go), [dependencies.go](../../../internal/formats/conan/dependencies.go),
+[cleanup.go](../../../internal/formats/conan/cleanup.go), [facts.go](../../../internal/formatdata/conan/facts.go), unit
+`TestR_CONAN_027_*` of the format and of `formatdata/conan`, the kit's ranges and lines, integration
+`TestR_CONAN_027_To_R_CONAN_028_TheFactsOfARecipeAndAnEndpoint`).
 
 - **Recipe facts** (Q-CONAN-30) are read from `conanfile.py` as written, never run: a bounded reader of Python's tokens (at most 1 MiB of
   UTF-8, 200 brackets open, 65,536 tokens a statement, strings of every Python form with f-strings as Python 3.12 reads them, comments,
@@ -927,15 +936,22 @@ Status: **Partly built** (CONAN-2: the recipe reader, [recipe.go](../../../inter
   `deprecated`, each only when its value is a literal (strings, numbers, `True`, `False`, `None`, tuples, lists, dicts and sets of them; an
   f-string without a field is its text). The last assignment at the class's level wins; a value computed by code, and an attribute
   assigned under a condition or changed in place at the class's level, is left out (H-4348). A recipe the reader cannot read has no facts
-  and is never refused for it (Q-CONAN-41).
+  and is never refused for it (Q-CONAN-41). The facts are kept as JSON in the recipe revision's row when it completes, from the
+  `conanfile.py` the check read; a copy takes the source's (Q-CONAN-63). A version's facts, its search by description and topic, its
+  deprecation and its dependencies are those of its newest recipe revision the repository holds (H-4402).
 - **Dependencies** (R-API-086): the literal entries of `requires`, `tool_requires`, `test_requires` and `build_requires` attributes and the
   calls `self.requires("…")`, `self.tool_requires("…")`, `self.test_requires("…")` and `self.build_requires("…")` whose first argument is
   a literal string, Conan's traits after it as keywords (`self.requires("fmt/10.2.1", transitive_headers=True)`), anywhere in the file,
   each with its kind and its range, each kind and reference once, shown "as declared in the recipe", conditions not evaluated.
-  `DependencyRanges` answers `RangeHolds` for a candidate the range admits and `RangeOutside` for one it does not (R-CONAN-004).
+  `DependencyRanges` answers `RangeHolds` for a candidate the range admits and `RangeOutside` for one it does not (R-CONAN-004): a range in
+  brackets by its conditions and its own `include_prerelease`, a version by its text, a requirement and a candidate of one user and channel.
+  A row keeps the version or the range with `@user/channel` and without the revision. The rows are written when the newest recipe revision
+  of a version may change: its completion, a remote's fill, a removal, a restore and a copy.
 - **Deprecation**: `deprecated = True` or a replacement's name marks the version deprecated (R-API-085), read-only: the recipe says it.
-- **Cleanup rules** read R-CONAN-004's order; `VersionLiner` gives major, minor and patch and the line `<major>.<minor>`; a version with user
-  and channel is its own line per user and channel. A rule removes a version with every revision; revisions within a version are removed
+- **Cleanup rules** read R-CONAN-004's order; `VersionLiner` gives major, minor and patch, the first three items of the main part that are
+  numbers (`1.2` is `1.2.0`; `1.2.x` is major 1, minor 2), and a version with user and channel is a line of its own per user and channel
+  (`acme/stable`), since Conan resolves a requirement only among one user and channel (Q-CONAN-65). A version whose first item is no number
+  has no line. A rule removes a version with every revision; revisions within a version are removed
   with `conan remove` or the screen (H-4344). Quotas count every file.
 - **Malware**: every stored file is scanned and gated as every stored file (R-MAL-013); the scanner unpacks the gzip, xz and Zstandard streams
   of the archives ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]). A held file answers `403` with R-CONAN-010's body (R-MAL-016's row).
@@ -948,12 +964,16 @@ Acceptance criteria:
 
 - Unit (`conan/recipe`): ConanCenter's `zlib` `conanfile.py` (4,160 bytes, MIT) gives its facts; a computed attribute left out; a
   `self.requires` with a variable left out; triple-quoted, raw and f-strings; the bounds. Unit (`conan`): the kit's ranges and lines,
-  `DependencyRanges` over `[>=1.2 <2]`, `[~1.2]`, `[^1.2 || >=3]`.
+  `DependencyRanges` over `[>=1.2 <2]`, `[~1.2]`, `[^1.2 || >=3]`; the view data of a recipe with two binaries; the newest revision; a
+  remote's fill; the configuration's name. Unit (`formatdata/conan`): the rows of the dependencies.
+- Integration (`conanlocal`): the version's facts, the search by description, topic and deprecation, the dependents of a required
+  version, and the downloads of every recipe revision's `conanfile.py`.
 
 ### R-CONAN-028 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package CONAN-9).
+Status: **Built** (CONAN-9: [exposure.go](../../../internal/formats/conan/exposure.go), the kit's checks 29 and 35, integration
+`TestR_CONAN_027_To_R_CONAN_028_TheFactsOfARecipeAndAnEndpoint`).
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-CONAN-36):
 
@@ -964,7 +984,10 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 | `prereleases` | a version with a pre-release part |
 | `distTags` | none: Conan has no tags |
 
-- Filtered: every JSON answer (a hidden version is absent from the search and its routes answer `404`) and every file below it.
+- Filtered: every JSON answer (a hidden version is absent from the search and its routes answer `404`) and every file below it, on a local
+  and a remote alike: `readable` of [filter.go](../../../internal/formats/conan/filter.go) applies the endpoint's view to the local's
+  search and to the remote's search passed through, and a remote's file is decided by the view before it is fetched.
+- A `range` takes the version part alone: `>=1.2 <2` admits `1.3.0@acme/stable`; globs over the version tell users and channels apart.
 
 Acceptance criteria:
 
@@ -1011,7 +1034,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | references, versions and ranges (Conan's tables), the manifest and its hash, `conaninfo.txt`, the archive check, the recipe reader, the renderers, the search's pattern rule, the merges, the hint, the snippets, the range; the kit's checks | strings, manifests and tars of a few hundred bytes built in the test; ConanCenter's `zlib` recipe and manifest (4,349 bytes), a revision Conan 2.35.0 wrote in three compressions (4,228 bytes) and a recipe of every form the reader reads (2,204 bytes) as fixtures | about 5 |
-| Integration `conanlocal` | R-CONAN-002 to R-CONAN-016, R-CONAN-028, R-CONAN-029 | recipes of one header and binaries of one file, under 1 KB each, built in the test | about 6 |
+| Integration `conanlocal` | R-CONAN-002 to R-CONAN-016, R-CONAN-027 (the facts, the search, the dependents, the downloads), R-CONAN-028, R-CONAN-029 | recipes of one header and binaries of one file, under 1 KB each, built in the test | about 7 |
 | Integration `conanremote` | R-CONAN-017 to R-CONAN-020 | the counting stub `test/conanstub` with two recipes of one file and one binary each | about 4 |
 | Integration `conanvirtual` | R-CONAN-021, R-CONAN-022, R-CONAN-024 | the same, a local member and three uploads | 4.9 [V] |
 | e2e `e2e (conan)` | two cases, one per thing the client does differently (R-CONAN-023) | the client image (Python and Conan 2.35.0); two header-only recipes; the stub as upstream | the step about 60 s; the leg about 8 runner-minutes |
@@ -1042,9 +1065,11 @@ CONAN-4: R-STOR-071's row. Made by CONAN-5: R-MAL-016's row, R-SIG-044's and R-S
 R-ARCH-008's contract. Made by CONAN-6: R-REPO-079's row, R-REPO-065's probe row, R-REPO-066's preset repository, R-OPS-049's row, the
 guide `conan` and the lookup's row of R-CUR-029 ([remote-curation.md](../remote-curation.md)). Made by CONAN-7: R-OPS-049's mirror, the lookup's rows of R-CUR-029 and the hint `conanSearch` in
 Q-CUR-166's table ([remote-curation.md](../remote-curation.md)); the header of a probe's answer in R-ARCH-008's contract block
-([architecture.md](../architecture.md) Q-ARCH-1406). Made by the packages that build the rest of
-the format (the plan's checklist): R-VULN-038's list of formats without a runtime and the
-formats R-EP-018 names (CONAN-9).
+([architecture.md](../architecture.md) Q-ARCH-1406). Made by CONAN-9: the formats R-EP-018 names
+([endpoints.md](../endpoints.md)); R-API-079's row and the fetch rule `FetchLeadName` of R-ARCH-008's contract
+([architecture.md](../architecture.md) Q-ARCH-1407); the trash can's `revisedAt` ([api-and-ui.md](../api-and-ui.md) Q-UI-2432); the
+quota's answer of R-STOR-029 ([storage.md](../storage.md)). R-VULN-038 needs no change: the format declares no runtime, the row `conan: nil`
+of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
 ## Deferred
 
@@ -1062,8 +1087,8 @@ formats R-EP-018 names (CONAN-9).
 - **A revision is what its identity says.** Quader checks a revision's manifest against its hash, `conanfile.py` and `conaninfo.txt`
   against the manifest and every archive member against it, at an upload and at a remote's fill (R-CONAN-012, R-CONAN-018), so a
   lockfile's pin names the bytes Quader serves. Conan's identity rests on MD5: the check finds damage and a mismatched upload, not a
-  collision someone crafted; who can upload can upload any new revision anyway (`deploy`). One exception carries a mark: a remote's
-  archive past the bounds of the check (H-4391).
+  collision someone crafted; who can upload can upload any new revision anyway (`deploy`). One exception carries a mark, which the
+  version's page shows: a remote's archive past the bounds of the check (H-4391, Q-CONAN-66).
 - **An upstream's answers are untrusted input**: read within 4 MiB and 100,000 entries, every name, reference and revision held to
   Conan 2's form, rendered anew and never passed on; an error names the reference asked for, never the upstream's address.
 - **A revision never changes** once complete (R-CONAN-013); only its `metadata/` files do, with `overwrite`.
@@ -1671,10 +1696,11 @@ than Python where it bounds (1 MiB, 200 brackets, 65,536 tokens a statement) and
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-027.
 
-### Q-CONAN-42 · A version's lead file is the recipe of its newest revision
+### Q-CONAN-42 · A version's lead file is the recipe of its newest revision; its downloads are every revision's recipe
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3 — selected from the options below; it stands until
-the owner objects. Built: `joinVersion` of [hooks.go](../../../internal/formats/conan/hooks.go).
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3, revisited in building package CONAN-9 the same
+day — selected from the options below; it stands until the owner objects. Built: `joinVersion` of
+[hooks.go](../../../internal/formats/conan/hooks.go), `FetchLeadName` of [format.go](../../../internal/formats/conan/format.go).
 
 Context: a version has one lead file, whose fetches are the version's downloads (R-API-079) and whose item its page opens; a Conan version
 holds several recipe revisions and binaries.
@@ -1684,8 +1710,10 @@ holds several recipe revisions and binaries.
 | (a) `conanfile.py` of the newest recipe revision; a completed one moves it (chosen) | Every install reads it first, and it is what "latest" answers | An install pinned to an older revision is not counted |
 | (b) `conanfile.py` of the first recipe revision | Never moves | Once a second revision is there, nobody reads it |
 | (c) Any file of the version | Every fetch counts | One install of a binary counts six files |
+| (d) The lead as (a); the downloads are those of `conanfile.py` of every recipe revision, a fetch rule of the contract (CONAN-9, chosen) | A new revision keeps the version's number, an install a lockfile pins counts, one install counts once | A rule of the contract for one format ([architecture.md](../architecture.md) Q-ARCH-1407) |
 
-**Choice:** (a). **Applied in the spec:** R-CONAN-001; [api-and-ui.md](../api-and-ui.md) R-API-079.
+**Choice:** (a) for the lead file, (d) for the downloads; (d) closed the gap H-4386 of (a), whose number said "Never" after each upload of a
+new revision. **Applied in the spec:** R-CONAN-001; [api-and-ui.md](../api-and-ui.md) R-API-079.
 
 ### Q-CONAN-43 · An error's body starts with its code
 
@@ -2025,6 +2053,74 @@ with `overwrite` (R-CONAN-013), and the engine serves documents by `FirstMatch` 
 **Choice:** (a). A name a local member holds is claimed, so no remote member answers a file of it (R-REPO-023). **Applied in the spec:**
 R-CONAN-021.
 
+### Q-CONAN-63 · A recipe revision keeps its recipe's facts in its row
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands until
+the owner objects. Built: the column `recipe` of [00325_conan_recipe.sql](../../../internal/meta/postgres/migrations/00325_conan_recipe.sql),
+`recipeFacts` of [view.go](../../../internal/formats/conan/view.go), `namedRead` of [fill.go](../../../internal/formats/conan/fill.go).
+
+Context: a version's page, the search and the dependents read the recipe's facts (R-CONAN-027) of many versions at once. A version holds
+several recipe revisions, each with its own `conanfile.py`; a remote's file cannot be read back inside the transaction that stores it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The facts as JSON in the recipe revision's row, read from the checked `conanfile.py` when the revision completes; a remote's through `Inspection.Payload`, as `conaninfo.txt` reaches it; a copy takes the source's (chosen) | Read once; one statement answers a page; the newest revision's facts are a join, never a copy that can fall behind | A column of 2 MiB at most per recipe revision |
+| (b) The facts as attributes of the version (`formats.PackageWriter`) | The core's search reads them as every format's | The newest revision changes with a removal, a restore and an upload: every one would write them again |
+| (c) Read `conanfile.py` from the object store at each view | No column | A read per version of a list |
+
+**Choice:** (a). A recipe the reader cannot read keeps no facts (Q-CONAN-41). **Applied in the spec:** R-CONAN-027.
+
+### Q-CONAN-64 · A full storage quota answers `400` with its sentence
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands until
+the owner objects. Built: `WriteError` of [errors.go](../../../internal/formats/conan/errors.go), unit
+`TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape`.
+
+Context: R-STOR-029 refuses an upload past a quota with `507`. Conan's upload of a file prints a `400`'s body and stops; any other status
+it prints as its status line without the body, and it repeats the upload (Q-CONAN-7 [V-doc, V-run]). With `507` the user reads "507 Server
+Error: Insufficient Storage" and never learns which limit is reached or who can raise it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `400` with the line `quota_exceeded: <sentence>` (chosen) | The user reads the limit and who raises it; no repeated upload | The status says "your request" for a limit of the repository |
+| (b) `507` as every format | One status for every client | The client hides the reason and repeats a refusal that cannot pass |
+| (c) `403` as pub (Q-PUB-47) | Not repeated | A `403` says that a permission is missing, which a full quota is not |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-010; [storage.md](../storage.md) R-STOR-029.
+
+### Q-CONAN-65 · The version line is the first three numbers, one line per user and channel
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands until
+the owner objects. Built: `VersionLine` of [cleanup.go](../../../internal/formats/conan/cleanup.go), the kit's `Lines`.
+
+Context: the cleanup's conditions "not in the current major" and "older patch of an older minor" read major, minor and patch (R-STOR-038).
+A Conan version is any text; ConanCenter's are mostly `1.3.1`, also `2024.01` and `1.2.x`. A version with user and channel
+(`1.3.1@acme/stable`) is a reference Conan resolves only among its own user and channel.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first three items that are numbers; the user and channel as the line (chosen) | The order Conan compares; a team's channel is not cut by another's newer version | A version whose first item is a word (`cci.20240101`) has no line, so the two conditions never select it |
+| (b) One line for every version, the user and channel ignored | One line | `1.0@acme/testing` would make `0.9@acme/stable` an older major |
+| (c) No `VersionLiner` | Nothing to explain | The two conditions are not available for Conan |
+
+**Choice:** (a). The spec's earlier "the line `<major>.<minor>`" named the grouping, not a line. **Applied in the spec:** R-CONAN-027.
+
+### Q-CONAN-66 · The version's page marks an archive stored unchecked
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands until
+the owner objects. Built: the member `unchecked` of the view data, [conan-unchecked-mark.ts](../../../web/src/app/views/packages/conan-unchecked-mark.ts).
+
+Context: an archive past the bounds of the check is stored with `conan.unchecked` (Q-CONAN-49, H-4391). A property shows on the file's
+page; a person who decides whether to use the version looks at the version's page.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A note under the version's head with the mark **Not checked**, and the mark on the binary it belongs to (chosen) | Seen where a person decides, and the binary named | A note for a case no known package reaches |
+| (b) The property on the file's page alone | Nothing new | Nobody opens the archive's page before an install |
+| (c) Refuse such an archive | Nothing unchecked is served | The large packages of ConanCenter would not install (Q-CONAN-49) |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-018, R-CONAN-026, H-4391.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2126,17 +2222,10 @@ packed from the same tar):
 By these rates (derived, not measured) an xz archive reaches 30 s at about 1.6 GB inflated, so the time is crossed before the 2 GiB for xz
 alone.
 
-### H-4386 · A new recipe revision starts a version's download number again
-
-Component: the lead file (R-CONAN-001, Q-CONAN-42). Subject: a version with more than one recipe revision. **Live** there: the screens'
-number and time of a version's downloads are those of `conanfile.py` of its newest recipe revision, so after an upload of a new revision
-they say "Never", and an install a lockfile pins to an older one does not show. Every fetch is still counted at its file, and a cleanup
-rule's last download reads every file of the version, so no rule removes a version that lockfiles still install.
-
 ### H-4391 · A remote's archive past the bounds of the check is not compared with its manifest
 
 Component: the remote's fill (R-CONAN-018, Q-CONAN-49). Subject: an archive of an upstream past the bounds of H-4355. **Live** for such
-packages on every remote: it is stored and served with the property `conan.unchecked`, which no screen shows yet (package CONAN-9). Its
+packages on every remote: it is stored and served with the property `conan.unchecked`, which the version's page marks (Q-CONAN-66). Its
 manifest, `conanfile.py` and `conaninfo.txt` are checked, and the whole archive where the upstream states `X-Checksum-Sha256`, as
 ConanCenter does. No package of ConanCenter is known to be past a bound; its `boost/1.86.0` is far from each.
 
@@ -2163,3 +2252,17 @@ Component: the shadowing check (R-CONAN-020, Q-CONAN-62). Subject: a remote whos
 **Dormant** for ConanCenter, which serves the search [V-live 2026-12-20]; not verified for other servers. Such a remote is read as serving no name, so a local's first
 upload of a name it serves is taken and the local's recipe shadows the remote's in a virtual repository. The remote's search is off on its
 tab Upstream as well, which shows it.
+
+### H-4402 · A version shows the facts of its newest recipe revision alone
+
+Component: the view data (R-CONAN-027, Q-CONAN-63). Subject: a version with more than one recipe revision. **Live** there: its description,
+topics, deprecation, dependencies and binaries on the page, and the search by description and topic, are those of its newest recipe
+revision; an older revision's binaries are listed by `conan list` and served, not shown. A newest recipe the reader cannot read shows no
+facts, even where an older one had them (Q-CONAN-41).
+
+### H-4403 · A binary's name leaves out the settings a person rarely picks it by
+
+Component: the binaries' names (R-CONAN-026, Q-CONAN-31). Subject: two binaries of one recipe revision that differ only in a setting the
+name leaves out (`compiler.cppstd`, `compiler.libcxx`, `compiler.runtime`). **Live** there: they read alike on the page; their details
+list every setting and option. An option whose default the recipe does not write as a literal is always named, since its default is not
+known.

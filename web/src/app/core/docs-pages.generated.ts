@@ -224,9 +224,11 @@ export interface DocPages {
     | 'create-a-repository'
     | 'install'
     | 'one-url-for-everything-a-virtual-repository'
+    | 'on-a-customer-endpoint'
     | 'package-signatures'
     | 'refusals'
     | 'remove-restore-copy-and-move'
+    | 'the-versions-page'
     | 'upload-a-recipe-and-its-binaries'
     | 'use-conancenter-through-quader'
     | 'what-works-today';

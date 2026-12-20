@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,6 +39,7 @@ type twinRevision struct {
 	key       rows.Key
 	row       rows.Revision // Held is computed
 	conaninfo []byte
+	recipe    []byte      // the facts of a recipe revision's recipe
 	files     []rows.File // of live items and of items in the trash
 }
 
@@ -206,20 +208,109 @@ func (t *twin) Files(_ context.Context, _ formats.Tx, revisionID int64) ([]rows.
 	return t.live(t.byID(revisionID)), nil
 }
 
-func (t *twin) Complete(_ context.Context, _ formats.Tx, revisionID int64, at time.Time, conaninfo []byte) error {
+func (t *twin) Complete(_ context.Context, _ formats.Tx, revisionID int64, at time.Time, conaninfo, recipe []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	r := t.byID(revisionID)
-	r.row.Complete, r.row.RevisedAt, r.conaninfo = true, at, conaninfo
+	r.row.Complete, r.row.RevisedAt, r.conaninfo, r.recipe = true, at, conaninfo, recipe
 	return nil
 }
 
 func (t *twin) CompleteCopy(ctx context.Context, tx formats.Tx, revisionID, sourceID int64, at time.Time) error {
 	t.mu.Lock()
-	conaninfo := t.byID(sourceID).conaninfo
+	src := t.byID(sourceID)
+	conaninfo, recipe := src.conaninfo, src.recipe
 	t.mu.Unlock()
-	return t.Complete(ctx, tx, revisionID, at, conaninfo)
+	return t.Complete(ctx, tx, revisionID, at, conaninfo, recipe)
 }
+
+// newest is the newest held revision of a version's recipe, and how many it holds.
+func (t *twin) newest(k rows.ViewKey) (*twinRevision, int) {
+	var out *twinRevision
+	n := 0
+	for _, r := range t.revisions {
+		if r.key.RepoID != k.RepoID || r.key.Name != k.Name || r.key.Version != k.Version || !r.key.IsRecipe() || !t.held(r) {
+			continue
+		}
+		n++
+		if out == nil || cmp.Or(r.row.RevisedAt.Compare(out.row.RevisedAt), cmp.Compare(r.key.RRev, out.key.RRev)) > 0 {
+			out = r
+		}
+	}
+	return out, n
+}
+
+func (t *twin) hasUnchecked(r *twinRevision) bool {
+	return t.unchecked != "" && slices.ContainsFunc(t.live(r), func(f rows.File) bool { return f.Stored == t.unchecked })
+}
+
+func (t *twin) ViewVersions(_ context.Context, keys []rows.ViewKey) ([]rows.ViewVersion, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.ViewVersion
+	for i, k := range keys {
+		r, n := t.newest(k)
+		if r == nil {
+			continue
+		}
+		v := rows.ViewVersion{At: i, RRev: r.key.RRev, RevisedAt: r.row.RevisedAt, Recipe: r.recipe, Revisions: n}
+		for _, o := range t.revisions {
+			if o.key.RepoID == k.RepoID && o.key.Name == k.Name && o.key.Version == k.Version && t.hasUnchecked(o) {
+				v.Unchecked = true
+			}
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+func (t *twin) ViewBinaries(_ context.Context, k rows.Key, limit int, maxBytes int64) ([]rows.ViewBinary, int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	byID := map[string]*rows.ViewBinary{}
+	for _, r := range t.revisions {
+		if r.key.IsRecipe() || r.key.Recipe() != k || !t.held(r) {
+			continue
+		}
+		b := byID[r.key.PackageID]
+		if b == nil {
+			b = &rows.ViewBinary{PackageID: r.key.PackageID}
+			byID[r.key.PackageID] = b
+		}
+		b.Revisions++
+		if b.PRev == "" || cmp.Or(r.row.RevisedAt.Compare(b.RevisedAt), cmp.Compare(r.key.PRev, b.PRev)) > 0 {
+			b.PRev, b.RevisedAt, b.Conaninfo, b.Unchecked, b.Size = r.key.PRev, r.row.RevisedAt, r.conaninfo, t.hasUnchecked(r), 0
+			for _, f := range t.live(r) {
+				if strings.HasPrefix(f.Path, "conan_package.") {
+					b.Size += f.Size
+				}
+			}
+		}
+	}
+	out := make([]rows.ViewBinary, 0, len(byID))
+	for _, b := range byID {
+		out = append(out, *b)
+	}
+	slices.SortFunc(out, func(a, b rows.ViewBinary) int { return cmp.Compare(a.PackageID, b.PackageID) })
+	total := len(out)
+	for i, n := 0, int64(0); i < len(out); i++ {
+		if i == limit || n > maxBytes {
+			return out[:i], total, nil
+		}
+		n += int64(len(out[i].Conaninfo))
+	}
+	return out, total, nil
+}
+
+// ViewFind, ViewDeprecated and PutDependencies work on the version rows, which the kit's host keeps to itself: test/integration/conanlocal
+// tests them.
+func (t *twin) ViewFind(context.Context, []string, string, string, int) ([]int64, error) {
+	return nil, nil
+}
+
+func (t *twin) ViewDeprecated(context.Context, []string, int) ([]int64, error) { return nil, nil }
+
+func (t *twin) PutDependencies(context.Context, formats.Tx, int64) error { return nil }
 
 func (t *twin) Pending(_ context.Context, itemID int64) (bool, error) {
 	t.mu.Lock()

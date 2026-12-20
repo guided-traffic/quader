@@ -1,4 +1,5 @@
 import { restoreResult, trashOperation } from '../../../api/testing/fakes-trash';
+import { formatTime } from '../../../shared/time-format';
 import { causeText, conanAlsoDeleted, daysLeft, deleteFate, deletedPart, deletionName, keptText, restoreOutcome, restoreRefusalText, trashApplies } from './trash-model';
 
 // The pure part of the trash screens (api-and-ui.md R-UI-014, Q-UI-2076): a deletion's name, the days it is kept, a restore's outcome and
@@ -31,6 +32,14 @@ describe('The trash model', () => {
     expect(file(`hello/1.0.0/_/_/${recipe}/export/conanfile.py`, 1)).toBeNull();
     expect(file(`hello/1.0.0/_/_/${recipe}/export/metadata/sign`, 2)).toBeNull();
     expect(deletedPart(trashOperation({ path: `a/b/c/d/${recipe}` }))).toBeNull();
+    // With the revision's time the server sends, the part is named by it, never by its hash (Q-UI-2432).
+    const at = '2026-12-19T11:37:00Z';
+    const timed = (path: string) => deletedPart(trashOperation({ package: 'hello', version: '1.0.0', path, revisedAt: at }));
+    const shown = formatTime(at);
+    expect(timed(`hello/1.0.0/_/_/${recipe}`)).toBe(`Recipe revision of ${shown}`);
+    expect(timed(`hello/1.0.0/_/_/${recipe}/package`)).toBe(`Every binary of the recipe revision of ${shown}`);
+    expect(timed(`hello/1.0.0/_/_/${recipe}/package/${binary}/${recipe}`)).toBe(`Binary of ${shown}`);
+    expect(timed(`hello/1.0.0/_/_/${recipe}`)).not.toContain(recipe);
     expect(restoreRefusalText('conan_recipe_missing')).toBe('The recipe revision of this binary is not in the repository: restore that first.');
   });
 

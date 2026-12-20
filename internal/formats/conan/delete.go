@@ -267,8 +267,8 @@ func (c *change) mayMove(e formats.ItemsEvent, b rows.FileBelow) error {
 }
 
 // settle brings the version to what the repository holds of it now: the lead file is conanfile.py of the newest recipe revision
-// (Q-CONAN-42), without one the version goes, for good or with the trash, and a trashed version nothing in the trash belongs to any more
-// goes for good.
+// (Q-CONAN-42) and its dependencies are that revision's, without one the version goes, for good or with the trash, and a trashed version
+// nothing in the trash belongs to any more goes for good.
 func (c *change) settle(permanent bool) error {
 	live, err := c.packages.Versions(c.ctx, c.pkg)
 	if err != nil {
@@ -283,6 +283,10 @@ func (c *change) settle(permanent bool) error {
 			err = c.packages.TrashOrDeleteVersion(c.ctx, live[i].ID, permanent)
 		case lead.ID != live[i].LeadItem:
 			err = c.packages.LinkItem(c.ctx, lead, live[i].ID, true)
+		}
+		if err == nil && lead.ID != 0 {
+			// The version requires what its newest recipe revision requires, whichever way that changed (R-API-086).
+			err = c.st.PutDependencies(c.ctx, c.tx, int64(live[i].ID))
 		}
 		if err != nil {
 			return err

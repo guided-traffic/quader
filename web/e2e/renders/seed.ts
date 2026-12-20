@@ -31,7 +31,7 @@ import { condaRepos, seedConda } from './conda';
 import { rubygemsRepos, seedRubygems } from './rubygems';
 import { pubRepos, seedPub } from './pub';
 import { conanCenterRepos } from './upstream';
-import { conanRepos, seedConan } from './conan';
+import { conanNativeRepos, conanRepos, seedConan, seedConanRecipes } from './conan';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
@@ -380,6 +380,9 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: conanRepos.upstream, format: 'conan', class: 'local', description: 'The upstream of cpp-center.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: otherProject, key: conanRepos.remote, format: 'conan', class: 'remote', description: 'The recipes of cpp-upstream, cached.', url: `${edge}/api/conan/${otherProject}/${conanRepos.upstream}/` },
   { project: otherProject, key: conanRepos.virtual, format: 'conan', class: 'virtual', members: [conanRepos.local, conanRepos.remote], description: 'C and C++ libraries of the platform team and of the upstream in one place.' },
+  // The C and C++ recipes of the native client (formats/conan.md R-CONAN-026, conan.ts), at Internal, in the project where the power user
+  // deletes: a version's facts, binaries and dependencies, a deprecated recipe, and two deletions in its trash can named by their time.
+  { project: mainProject, key: conanNativeRepos.local, format: 'conan', class: 'local', description: 'C and C++ libraries of the native client.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // The Alpine packages of the platform team (formats/alpine.md R-APK-022, apk.ts) in two architecture directories, a remote of Alpine's
   // mirror (the preset, offline in the profile), one of OpenWrt's downloads that fetches nothing, and the one address of the local
   // repository and Alpine's, the local one its deploy target (R-APK-018).
@@ -1090,6 +1093,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedRubygems(ctx, otherProject, token);
   await seedPub(ctx, otherProject, token);
   await seedConan(ctx, otherProject, token);
+  await seedConanRecipes(ctx, mainProject, token);
   await seedNugetOutsideLimits(ctx, token);
 }
 

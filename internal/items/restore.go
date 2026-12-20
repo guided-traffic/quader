@@ -650,6 +650,9 @@ type TrashOperation struct {
 	TrashedAt time.Time
 	TrashedBy string
 	ExpiresAt time.Time
+	// RevisedAt is the time of the revision the deletion took, in a format whose versions have revisions (a Conan recipe revision or
+	// binary, Q-UI-2432); zero for none.
+	RevisedAt time.Time
 }
 
 // TrashOperationsQuery is one page of the deletions: of a repository (RepoID 0 for every one), at a path prefix, the one deletion
@@ -688,7 +691,7 @@ func (s *Store) TrashOperations(ctx context.Context, in TrashOperationsQuery) ([
 			out[i] = TrashOperation{
 				ID: r.ID, Repo: RepoRef{ID: r.RepoID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: r.Class, Format: r.Format},
 				Path: r.Path, Cause: r.Cause, Package: r.Package, Version: r.Version, Items: r.Items, Bytes: r.Bytes,
-				TrashedAt: r.TrashedAt.Time, TrashedBy: r.TrashedBy, ExpiresAt: r.ExpiresAt.Time,
+				TrashedAt: r.TrashedAt.Time, TrashedBy: r.TrashedBy, ExpiresAt: r.ExpiresAt.Time, RevisedAt: r.RevisedAt.Time,
 			}
 		}
 		return nil

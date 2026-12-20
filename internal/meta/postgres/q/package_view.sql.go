@@ -1293,7 +1293,8 @@ WITH walk AS (
             FROM holders h
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN item_download_stats s ON s.item_id = pv.lead_item_id
-           WHERE NOT (h.format = ANY($40::text[]) OR h.format = ANY($41::text[]))
+           WHERE NOT (h.format = ANY($40::text[]) OR h.format = ANY($41::text[])
+                      OR h.format = ANY($42::text[]))
              AND NOT (pv.id = ANY($6::bigint[]))
              AND (h.repo_id = ANY($7::bigint[])
                   OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
@@ -1301,13 +1302,15 @@ WITH walk AS (
                   OR ($9::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
                       AND row_readable(h.repo_id, h.pname, pv.version, $9::jsonb)))
           UNION ALL
-          -- any file of a visible version
+          -- any file of a visible version, or any under its lead file's name
           SELECT h.format, h.name, s.downloads
             FROM holders h
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN items i ON i.version_id = pv.id AND i.kind = 'file'
             JOIN item_download_stats s ON s.item_id = i.id
-           WHERE h.format = ANY($40::text[])
+           WHERE (h.format = ANY($40::text[])
+                  OR h.format = ANY($42::text[])
+                     AND substring(i.path from '[^/]*$') = (SELECT substring(l.path from '[^/]*$') FROM items l WHERE l.id = pv.lead_item_id))
              AND NOT (pv.id = ANY($6::bigint[]))
              AND (h.repo_id = ANY($7::bigint[])
                   OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY($8::text[])
@@ -1407,6 +1410,7 @@ type PackageViewListParams struct {
 	AfterGrade     int64
 	AnyFile        []string
 	Document       []string
+	LeadName       []string
 }
 
 type PackageViewListRow struct {
@@ -1446,7 +1450,8 @@ type PackageViewListRow struct {
 //
 // A version's downloads and its last download are those of the items whose downloads are fetches of it (R-API-079), by the rule its
 // format declares (formats.VersionFetch), passed in as the formats of each rule: any_file names the formats whose every file of a
-// version is a fetch of it (Debian), document those whose version is fetched as its document by its name or by its digest (OCI: the
+// version is a fetch of it (Debian), lead_name those whose every file of a version under the lead file's name is (Conan: conanfile.py of
+// each recipe revision, Q-ARCH-1407), document those whose version is fetched as its document by its name or by its digest (OCI: the
 // items of the package that hold the same bytes and belong to no other version, the tag item and the manifest under its digest);
 // every other format counts the version's lead file.
 // A repository in neither list contributes no row. The scope parameters (formats,
@@ -1541,6 +1546,7 @@ func (q *Queries) PackageViewList(ctx context.Context, arg PackageViewListParams
 		arg.AfterGrade,
 		arg.AnyFile,
 		arg.Document,
+		arg.LeadName,
 	)
 	if err != nil {
 		return nil, err
@@ -2846,10 +2852,15 @@ SELECT pv.id AS version_id, r.format, p.name, p.display_name, pv.version, pv.cre
          FROM item_download_stats s
         WHERE s.item_id IN (
               SELECT pv.lead_item_id
-               WHERE NOT (r.format = ANY($2::text[]) OR r.format = ANY($3::text[]))
+               WHERE NOT (r.format = ANY($2::text[]) OR r.format = ANY($3::text[])
+                          OR r.format = ANY($4::text[]))
               UNION
               SELECT i.id FROM items i
                WHERE r.format = ANY($2::text[]) AND i.version_id = pv.id AND i.kind = 'file'
+              UNION
+              SELECT i.id FROM items i
+               WHERE r.format = ANY($4::text[]) AND i.version_id = pv.id AND i.kind = 'file'
+                 AND substring(i.path from '[^/]*$') = (SELECT substring(l.path from '[^/]*$') FROM items l WHERE l.id = pv.lead_item_id)
               UNION
               SELECT i.id FROM items i
                WHERE r.format = ANY($3::text[]) AND i.repo_id = p.repo_id AND i.kind = 'file'
@@ -2857,14 +2868,14 @@ SELECT pv.id AS version_id, r.format, p.name, p.display_name, pv.version, pv.cre
                  AND starts_with(i.path, p.name || '/') AND (i.version_id IS NULL OR i.version_id = pv.id))
   ) st ON true
  WHERE pv.trashed_at IS NULL
-   AND pv.package_id = ANY($4::bigint[])
-   AND (cardinality($5::text[]) = 0 OR pv.version = ANY($5::text[]))
-   AND NOT (pv.id = ANY($6::bigint[]))
-   AND (p.repo_id = ANY($7::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[])
-        OR p.id IN (SELECT readable_packages($9::jsonb))
-        OR ($9::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
-            AND row_readable(p.repo_id, p.name, pv.version, $9::jsonb)))
+   AND pv.package_id = ANY($5::bigint[])
+   AND (cardinality($6::text[]) = 0 OR pv.version = ANY($6::text[]))
+   AND NOT (pv.id = ANY($7::bigint[]))
+   AND (p.repo_id = ANY($8::bigint[])
+        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($9::text[])
+        OR p.id IN (SELECT readable_packages($10::jsonb))
+        OR ($10::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+            AND row_readable(p.repo_id, p.name, pv.version, $10::jsonb)))
  ORDER BY pv.created_at, pv.id
 `
 
@@ -2872,6 +2883,7 @@ type PackageViewVersionsParams struct {
 	WithSize   bool
 	AnyFile    []string
 	Document   []string
+	LeadName   []string
 	PackageIds []int64
 	Versions   []string
 	Withheld   []int64
@@ -2906,6 +2918,7 @@ func (q *Queries) PackageViewVersions(ctx context.Context, arg PackageViewVersio
 		arg.WithSize,
 		arg.AnyFile,
 		arg.Document,
+		arg.LeadName,
 		arg.PackageIds,
 		arg.Versions,
 		arg.Withheld,

@@ -934,13 +934,13 @@ func TestR_API_029_ViewAdapterNeedsPackageNames(t *testing.T) {
 func TestR_API_079_AFormatWithAPackageViewDeclaresWhatAFetchOfAVersionIs(t *testing.T) {
 	d := valid("fetcher")
 	d.PackageNames, d.Names = true, identity{}
-	for _, bad := range []VersionFetch{FetchUndeclared, FetchDocument + 1} {
+	for _, bad := range []VersionFetch{FetchUndeclared, FetchLeadName + 1} {
 		d.VersionFetch = bad
 		if err := Validate(fake{d: d, view: noView{}}); err == nil || !strings.Contains(err.Error(), "declares no VersionFetch") {
 			t.Errorf("VersionFetch %d: %v", bad, err)
 		}
 	}
-	for _, ok := range []VersionFetch{FetchLeadFile, FetchAnyFile, FetchDocument} {
+	for _, ok := range []VersionFetch{FetchLeadFile, FetchAnyFile, FetchDocument, FetchLeadName} {
 		d.VersionFetch = ok
 		if err := Validate(fake{d: d, view: noView{}}); err != nil {
 			t.Errorf("VersionFetch %s: %v", ok, err)

@@ -149,8 +149,31 @@ func conformance() formattest.Fixture {
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme-core", Prereleases: []string{"1.2.3-rc.1"},
-			NoVersionLine:  "the version lines of Conan's ranges come with the view data of package CONAN-9 (formats/conan.md R-CONAN-026)",
-			NoDependencies: "the dependencies of a recipe come with the view data of package CONAN-9 (formats/conan.md R-CONAN-026)",
+			// The first three numbers of the main part; a user and a channel are a line of their own (R-CONAN-027).
+			Lines: map[string]formattest.Line{
+				"1.2": {Major: "1", Minor: "2", Patch: "0"}, "1.2.3-rc.1": {Major: "1", Minor: "2", Patch: "3"}, "1.2.3": {Major: "1", Minor: "2", Patch: "3"},
+				"1.2.3@acme": {Major: "1", Minor: "2", Patch: "3", Line: "acme"}, "1.2.3@acme/stable": {Major: "1", Minor: "2", Patch: "3", Line: "acme/stable"},
+				"1.2.10": {Major: "1", Minor: "2", Patch: "10"}, "1.10": {Major: "1", Minor: "10", Patch: "0"},
+			},
+			// Conan's ranges (R-CONAN-004): a pre-release only by include_prerelease, a user and a channel matched as written.
+			Ranges: []formattest.RangeCase{
+				{Range: "[>=1.2 <2]", Version: "1.10", Want: formats.RangeHolds},
+				{Range: "[>=1.2 <2]", Version: "1.2.3-rc.1", Want: formats.RangeOutside},
+				{Range: "[>=1.2 <2]", Version: "2.0", Want: formats.RangeOutside},
+				{Range: "[~1.2]", Version: "1.2.10", Want: formats.RangeHolds},
+				{Range: "[~1.2]", Version: "1.10", Want: formats.RangeOutside},
+				{Range: "[^1.2 || >=3]", Version: "1.10", Want: formats.RangeHolds},
+				{Range: "[^1.2 || >=3]", Version: "3.1", Want: formats.RangeHolds},
+				{Range: "[^1.2 || >=3]", Version: "2.0", Want: formats.RangeOutside},
+				{Range: "[>=1.0, include_prerelease]", Version: "1.2.3-rc.1", Want: formats.RangeHolds},
+				{Range: "1.2.3", Version: "1.2.3", Want: formats.RangeHolds},
+				{Range: "1.2.3", Version: "1.2.3@acme", Want: formats.RangeOutside},
+				{Range: "[>=1.0]@acme/stable", Version: "1.2.3@acme/stable", Want: formats.RangeHolds},
+				{Range: "[>=1.0]@acme/stable", Version: "1.2.3", Want: formats.RangeOutside},
+				{Range: "", Version: "1.2", Want: formats.RangeUnknown},
+				{Range: "[>=1.2", Version: "1.2", Want: formats.RangeUnknown},
+				{Range: "[>=1.2 <2]", Version: "1.2 beta", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := uploaded(conantest.Recipe("acme-core/"+v, "one"))(h); err != nil {
@@ -159,6 +182,15 @@ func conformance() formattest.Fixture {
 				}
 				return nil
 			},
+		},
+		Exposure: &formattest.ExposureFixture{
+			Ranges: []formattest.ExposureRange{
+				{Range: ">=1.2 <1.3", In: []string{"1.2", "1.2.3", "1.2.10", "1.2.3@acme/stable"}, Out: []string{"1.10", "1.2.3-rc.1"}},
+				{Range: ">=1.2.3, include_prerelease", In: []string{"1.2.3-rc.1", "1.10"}, Out: []string{"1.2"}},
+			},
+			Refused:   []string{"", " ", "[>=1.2]", ">=1.2, 3", strings.Repeat("1", 300)},
+			Documents: []string{pathSearch + "?q=acme-core/*"},
+			Hidden:    "1.10",
 		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckWiki:  "no wiki content: a recipe holds no README (formats/conan.md R-CONAN-001)",

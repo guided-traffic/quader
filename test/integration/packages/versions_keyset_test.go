@@ -74,7 +74,7 @@ func TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit(t *testing.T) {
 		t.Errorf("the latest version read %v version rows, want one release and one pre-release", read)
 	}
 	list := testenv.QueryText(t, "package_view.sql", "PackageViewList", map[string]string{
-		"any_file": "'{deb}'", "document": "'{oci}'", "withheld": "'{}'", "formats": "'{npm}'", "has_repos": "true", "repos": "'{" + repo + "}'",
+		"any_file": "'{deb}'", "lead_name": "'{conan}'", "document": "'{oci}'", "withheld": "'{}'", "formats": "'{npm}'", "has_repos": "true", "repos": "'{" + repo + "}'",
 		"name_prefix": "''", "exact_name": "''", "exact_format": "''", "whole": "'{" + repo + "}'", "rows": "'{}'", "readable": "'{}'", "q": "''",
 		"q_like": "''", "q_word": "''", "q_similar": "''", "q_ids": "'{}'", "q_ranks": "'{}'", "signed": "false", "after_relevance": "0", "after_grade": "0", "keyword": "''", "keyword_ids": "'{}'", "has_from": "false",
 		"created_from": "''", "has_to": "false", "created_to": "''", "deprecated": "false", "deprecated_ids": "'{}'", "depends": "false", "depends_ids": "'{}'", "has_after": "false",

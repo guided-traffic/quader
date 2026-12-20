@@ -21,7 +21,8 @@
 --
 -- A version's downloads and its last download are those of the items whose downloads are fetches of it (R-API-079), by the rule its
 -- format declares (formats.VersionFetch), passed in as the formats of each rule: any_file names the formats whose every file of a
--- version is a fetch of it (Debian), document those whose version is fetched as its document by its name or by its digest (OCI: the
+-- version is a fetch of it (Debian), lead_name those whose every file of a version under the lead file's name is (Conan: conanfile.py of
+-- each recipe revision, Q-ARCH-1407), document those whose version is fetched as its document by its name or by its digest (OCI: the
 -- items of the package that hold the same bytes and belong to no other version, the tag item and the manifest under its digest);
 -- every other format counts the version's lead file.
 -- A repository in neither list contributes no row. The scope parameters (formats,
@@ -273,7 +274,8 @@ WITH walk AS (
             FROM holders h
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN item_download_stats s ON s.item_id = pv.lead_item_id
-           WHERE NOT (h.format = ANY(sqlc.arg(any_file)::text[]) OR h.format = ANY(sqlc.arg(document)::text[]))
+           WHERE NOT (h.format = ANY(sqlc.arg(any_file)::text[]) OR h.format = ANY(sqlc.arg(document)::text[])
+                      OR h.format = ANY(sqlc.arg(lead_name)::text[]))
              AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
              AND (h.repo_id = ANY(sqlc.arg(whole)::bigint[])
                   OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY(sqlc.arg(rows)::text[])
@@ -281,13 +283,15 @@ WITH walk AS (
                   OR (sqlc.arg(readable)::jsonb -> h.repo_id::text ->> 'v' IS NOT NULL
                       AND row_readable(h.repo_id, h.pname, pv.version, sqlc.arg(readable)::jsonb)))
           UNION ALL
-          -- any file of a visible version
+          -- any file of a visible version, or any under its lead file's name
           SELECT h.format, h.name, s.downloads
             FROM holders h
             JOIN package_versions pv ON pv.package_id = h.package_id AND pv.trashed_at IS NULL
             JOIN items i ON i.version_id = pv.id AND i.kind = 'file'
             JOIN item_download_stats s ON s.item_id = i.id
-           WHERE h.format = ANY(sqlc.arg(any_file)::text[])
+           WHERE (h.format = ANY(sqlc.arg(any_file)::text[])
+                  OR h.format = ANY(sqlc.arg(lead_name)::text[])
+                     AND substring(i.path from '[^/]*$') = (SELECT substring(l.path from '[^/]*$') FROM items l WHERE l.id = pv.lead_item_id))
              AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
              AND (h.repo_id = ANY(sqlc.arg(whole)::bigint[])
                   OR concat_ws(chr(31), h.repo_id::text, h.pname, pv.version) = ANY(sqlc.arg(rows)::text[])
@@ -367,10 +371,15 @@ SELECT pv.id AS version_id, r.format, p.name, p.display_name, pv.version, pv.cre
          FROM item_download_stats s
         WHERE s.item_id IN (
               SELECT pv.lead_item_id
-               WHERE NOT (r.format = ANY(sqlc.arg(any_file)::text[]) OR r.format = ANY(sqlc.arg(document)::text[]))
+               WHERE NOT (r.format = ANY(sqlc.arg(any_file)::text[]) OR r.format = ANY(sqlc.arg(document)::text[])
+                          OR r.format = ANY(sqlc.arg(lead_name)::text[]))
               UNION
               SELECT i.id FROM items i
                WHERE r.format = ANY(sqlc.arg(any_file)::text[]) AND i.version_id = pv.id AND i.kind = 'file'
+              UNION
+              SELECT i.id FROM items i
+               WHERE r.format = ANY(sqlc.arg(lead_name)::text[]) AND i.version_id = pv.id AND i.kind = 'file'
+                 AND substring(i.path from '[^/]*$') = (SELECT substring(l.path from '[^/]*$') FROM items l WHERE l.id = pv.lead_item_id)
               UNION
               SELECT i.id FROM items i
                WHERE r.format = ANY(sqlc.arg(document)::text[]) AND i.repo_id = p.repo_id AND i.kind = 'file'

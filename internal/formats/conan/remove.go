@@ -34,9 +34,13 @@ func onRemoteRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) e
 				return err
 			}
 			if len(files) == 0 {
-				if err := e.Packages.TrashOrDeleteVersion(ctx, id, e.Reason != "trash"); err != nil {
-					return err
-				}
+				err = e.Packages.TrashOrDeleteVersion(ctx, id, e.Reason != "trash")
+			} else {
+				// The newest recipe revision the remote holds may be another now (R-API-086).
+				err = st.PutDependencies(ctx, tx, int64(id))
+			}
+			if err != nil {
+				return err
 			}
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {

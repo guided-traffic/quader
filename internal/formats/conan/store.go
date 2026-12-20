@@ -24,8 +24,9 @@ type Store interface {
 	PutFile(ctx context.Context, tx formats.Tx, revisionID, itemID int64, path string) error
 	// Files reads the files a revision holds, by their path.
 	Files(ctx context.Context, tx formats.Tx, revisionID int64) ([]rows.File, error)
-	// Complete completes a revision in tx at its time, with the conaninfo.txt of a package revision (nil for a recipe revision).
-	Complete(ctx context.Context, tx formats.Tx, revisionID int64, at time.Time, conaninfo []byte) error
+	// Complete completes a revision in tx at its time, with the conaninfo.txt of a package revision or the facts of a recipe revision
+	// (Q-CONAN-63; nil for none).
+	Complete(ctx context.Context, tx formats.Tx, revisionID int64, at time.Time, conaninfo, recipe []byte) error
 	// Pending reports whether an item is a file of a revision the repository does not hold (R-CONAN-014).
 	Pending(ctx context.Context, itemID int64) (bool, error)
 	// FilesBelow lists the live files of a revision and, of a recipe revision, of every binary below it, by their stored path.
@@ -55,6 +56,24 @@ type Store interface {
 	// RecordPublished records package.published of a completed revision in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	remoteStore
+	viewStore
+}
+
+// viewStore is what the screens, the search and the dependencies read and write through the data port (view.go, R-CONAN-026, R-CONAN-027).
+type viewStore interface {
+	// ViewVersions reads, of each version a key names, its newest recipe revision the repository holds, with the facts of its recipe; a
+	// version without one is absent. Each answer names its key's place in keys.
+	ViewVersions(ctx context.Context, keys []rows.ViewKey) ([]rows.ViewVersion, error)
+	// ViewBinaries reads at most limit binaries of the key's recipe revision the repository holds, by package ID, ending with the first
+	// whose conaninfo.txt takes the sum past maxBytes; total counts every binary it holds.
+	ViewBinaries(ctx context.Context, k rows.Key, limit int, maxBytes int64) (bs []rows.ViewBinary, total int, err error)
+	// ViewFind returns at most limit ids of live versions of the repositories (by key) whose newest recipe's description contains text in
+	// any case or whose topics hold topic; one of the two is set.
+	ViewFind(ctx context.Context, repos []string, text, topic string, limit int) ([]int64, error)
+	// ViewDeprecated returns at most limit ids of live versions of the repositories (by key) whose newest recipe deprecates them.
+	ViewDeprecated(ctx context.Context, repos []string, limit int) ([]int64, error)
+	// PutDependencies writes in tx the rows of the dependencies of a version from the facts of its newest recipe revision (R-API-086).
+	PutDependencies(ctx context.Context, tx formats.Tx, versionID int64) error
 }
 
 // remoteStore is what a remote reads and writes through the data port beyond a local's (fill.go, remove.go).

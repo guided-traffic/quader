@@ -150,6 +150,10 @@ const (
 	// tag's manifest); its fetch by digest is the download of a file of the package that holds the same bytes and is linked to no
 	// other version. The documents below it (an index's platform manifests) and the blobs they name are no fetch of the version.
 	FetchDocument
+	// FetchLeadName: a download of any file linked to the version under the lead file's name, each of which is the version's lead in
+	// one of its revisions (Conan's conanfile.py of each recipe revision, formats/conan.md Q-CONAN-42; architecture.md Q-ARCH-1407). The
+	// other files of a revision are no fetch.
+	FetchLeadName
 )
 
 // String is the name of the rule as the package view passes it to its statements.
@@ -161,6 +165,8 @@ func (v VersionFetch) String() string {
 		return "any-file"
 	case FetchDocument:
 		return "document"
+	case FetchLeadName:
+		return "lead-name"
 	}
 	return "undeclared"
 }

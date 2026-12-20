@@ -73,7 +73,7 @@ func TestR_API_029_ThePackageListInTheOrderOfTheNameReadsItsPageAlone(t *testing
 		for _, p := range pages {
 			stmt := func(walk bool) string {
 				return testenv.QueryText(t, "package_view.sql", "PackageViewList", map[string]string{
-					"any_file": "'{deb}'", "document": "'{oci}'", "withheld": "'" + c.withheld + "'::bigint[]", "formats": "'{npm,nuget}'",
+					"any_file": "'{deb}'", "lead_name": "'{conan}'", "document": "'{oci}'", "withheld": "'" + c.withheld + "'::bigint[]", "formats": "'{npm,nuget}'",
 					"has_repos": "false", "repos": "'{}'", "name_prefix": "''", "exact_name": "''", "exact_format": "''",
 					"whole": "'" + c.whole + "'::bigint[]", "rows": "'" + c.rows + "'::text[]", "readable": "'{}'", "q": "''", "q_like": "''", "q_word": "''", "q_similar": "''", "q_ids": "'{}'", "q_ranks": "'{}'",
 					"signed": "false", "after_relevance": "0", "after_grade": "0", "keyword": "''", "keyword_ids": "'{}'", "has_from": "false", "created_from": "''",

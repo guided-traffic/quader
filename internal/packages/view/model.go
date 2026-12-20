@@ -36,8 +36,8 @@ type Adapter interface {
 	Fetch() FetchRule
 }
 
-// FetchRule says which downloads are fetches of a version: of its lead file, of any of its files, or of its document by its name
-// or its digest (formats.VersionFetch).
+// FetchRule says which downloads are fetches of a version: of its lead file, of any of its files, of any under the lead file's name, or
+// of its document by its name or its digest (formats.VersionFetch).
 type FetchRule string
 
 // The rules, as the statements of the view read them.
@@ -45,6 +45,7 @@ const (
 	FetchLeadFile FetchRule = "lead-file"
 	FetchAnyFile  FetchRule = "any-file"
 	FetchDocument FetchRule = "document"
+	FetchLeadName FetchRule = "lead-name"
 )
 
 // Embedder is the optional part of an Adapter that reads a file a version's package embeds for the screens (formats/nuget.md

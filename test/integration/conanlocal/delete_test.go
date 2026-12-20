@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
 	"github.com/guided-traffic/quader/internal/packages/view"
@@ -43,6 +44,13 @@ func (e *env) removals() {
 		e.remove(two.Dir())
 		if got := e.revisions(ref); len(got) != 1 || got[0] != before[1] {
 			t.Fatalf("the recipe revisions: %+v, want %+v", got, before[1:])
+		}
+		// The trash can names each deletion by the time of its revision (Q-UI-2432): a binary by its package revision's, every binary of a
+		// recipe revision and the recipe revision itself by the recipe revision's.
+		for _, c := range []struct{ deleted, timed conantest.Revision }{{rebuilt, rebuilt}, {linux, one}, {two, two}} {
+			if got, want := e.revisedAt(c.deleted), e.revisionTime(c.timed); !got.Equal(want) {
+				t.Errorf("the trash can's time of %s: %v, want %v", c.deleted.Dir(), got, want)
+			}
 		}
 		e.remove(one.Dir())
 		refused(t, e.get(e.carol, ref+"/latest"), http.StatusNotFound, "not_found", "")
@@ -183,6 +191,40 @@ func (e *env) operation(r conantest.Revision) string {
 	e.t.Helper()
 	return e.st.Text(`SELECT i.trash_operation::text FROM items i JOIN repositories r ON r.id = i.repo_id
 		WHERE r.key = $1 AND i.path = $2 AND i.trashed_at IS NOT NULL`, removed, r.Stored("conanmanifest.txt"))
+}
+
+// revisedAt is the time the trash can's list names the entry that holds a revision's manifest by.
+func (e *env) revisedAt(r conantest.Revision) time.Time {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/trash-can/operations?repository="+url.QueryEscape(project+"/"+removed), e.admin, nil)
+	var list struct {
+		Items []struct {
+			ID        string     `json:"id"`
+			RevisedAt *time.Time `json:"revisedAt"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(a.Body, &list); a.Status != http.StatusOK || err != nil {
+		e.t.Fatalf("the trash can: %d %s (%v)", a.Status, a.Body, err)
+	}
+	id := e.operation(r)
+	for _, op := range list.Items {
+		if op.ID == id && op.RevisedAt != nil {
+			return *op.RevisedAt
+		}
+	}
+	e.t.Fatalf("no time for the entry %s of %s: %s", id, r.Dir(), a.Body)
+	return time.Time{}
+}
+
+// revisionTime is the time of a revision's row.
+func (e *env) revisionTime(r conantest.Revision) time.Time {
+	e.t.Helper()
+	at, err := time.Parse(time.RFC3339Nano, e.st.Text(`SELECT to_char(revised_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') FROM conan_revisions
+		WHERE repo_id = (SELECT id FROM repositories WHERE key = $1) AND rrev = $2 AND package_id = $3 AND prev = $4`, removed, r.RRev, r.PkgID, r.PRev))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return at
 }
 
 func (e *env) restore(r conantest.Revision) testenv.Answer {

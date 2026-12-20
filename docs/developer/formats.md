@@ -157,6 +157,7 @@ latest-version lookup ranks a module's (generic's `moduleLayout`, R-GENERIC-012)
 | Composer | the first three of the four numbers; a dev branch is a line `dev-<branch>` of its own | none | the archive (lead) |
 | RubyGems | the first three numbers of the release, a missing one `0` | none | the `.gem` of every platform |
 | pub | the three numbers, one line; a pre-release and a build count in their release's ([cleanup.go](../../internal/formats/pub/cleanup.go)) | none | the archive (lead) |
+| Conan | the first three numbers of the version part, one line per user and channel (`1.2.3@acme/stable` is line `acme/stable`); a version whose first item is no number has none ([cleanup.go](../../internal/formats/conan/cleanup.go), Q-CONAN-65) | none | every file of every recipe revision and binary, the newest recipe revision's `conanfile.py` the lead |
 
 The files of a version are the items linked to it (`items.version_id`); removing all of them in one `RemoveIn` keeps each format's
 documents consistent, which `TestR_<FMT>_…_TheRemovalOf…WithoutARequest…` in the format's integration area shows (npm, NuGet, Debian,
@@ -170,7 +171,7 @@ for `Lookup` and `List`. It panics on:
 - an invalid or reserved ID, a duplicate ID;
 - a `ContractVersion` that is not the contract's;
 - a package view (`View()` not nil) without `Descriptor.VersionFetch`: which downloads are fetches of a version (`FetchLeadFile`, `FetchAnyFile`,
-  `FetchDocument`; R-API-079, ADR-205), the rule the package view counts a version's downloads and its last download by;
+  `FetchDocument`, `FetchLeadName`; R-API-079, ADR-205, ADR-821), the rule the package view counts a version's downloads and its last download by;
 - a class without its adapter (`Remote` listed and `Remote()` nil) or an adapter without its class;
 - the class `remote` without `Descriptor.Probes` (the requests that name exactly one version or file without fetching it, whose handlers call
   `Host.Remote().Probed`, R-REPO-065, ADR-207) or a `NoProbe` reason, and a probe on a route the format does not have, that serves neither

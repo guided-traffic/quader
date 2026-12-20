@@ -36,17 +36,18 @@ WHERE f.revision_id = sqlc.arg(revision_id)::bigint
 ORDER BY f.path;
 
 -- name: ConanCompleteRevision :exec
--- Completes a revision at the time of its manifest's commit, in microseconds since the epoch, with a binary's conaninfo.txt.
+-- Completes a revision at the time of its manifest's commit, in microseconds since the epoch, with a binary's conaninfo.txt or a recipe's
+-- facts (Q-CONAN-63).
 UPDATE conan_revisions
    SET state = 'complete', revised_at = timestamptz 'epoch' + sqlc.arg(revised_us)::bigint * interval '1 microsecond',
-       conaninfo = sqlc.narg(conaninfo)::bytea
+       conaninfo = sqlc.narg(conaninfo)::bytea, recipe = sqlc.narg(recipe)::jsonb
  WHERE id = sqlc.arg(id)::bigint;
 
 -- name: ConanCompleteCopy :exec
--- Completes a revision a copy brought, with the conaninfo.txt of the source's row (R-CONAN-015).
+-- Completes a revision a copy brought, with the conaninfo.txt and the recipe's facts of the source's row (R-CONAN-015).
 UPDATE conan_revisions r
    SET state = 'complete', revised_at = timestamptz 'epoch' + sqlc.arg(revised_us)::bigint * interval '1 microsecond',
-       conaninfo = s.conaninfo
+       conaninfo = s.conaninfo, recipe = s.recipe
   FROM conan_revisions s
  WHERE r.id = sqlc.arg(id)::bigint AND s.id = sqlc.arg(source_id)::bigint;
 
@@ -200,3 +201,123 @@ CROSS JOIN LATERAL (
      WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = refs.name AND r.version = refs.version AND r.package_id = '' AND r.state = 'complete'
      LIMIT 1) held
 LIMIT sqlc.arg(max_rows)::int;
+
+-- name: ConanViewVersions :many
+-- What the screens show of versions, each named by its repository, its package and its version (R-CONAN-026, R-CONAN-027): its newest
+-- recipe revision the repository holds with its time and its facts, how many recipe revisions it holds, and whether a live file of the
+-- version is an archive a remote stored unchecked (Q-CONAN-49). A version without a held recipe revision has no row; ord is the key's place
+-- in the arrays, from 1. The keys' names and versions are COLLATE "C", as the table's.
+SELECT k.ord::bigint AS ord, n.rrev, n.revised_at, COALESCE(n.recipe::text, '')::text AS recipe,
+       (SELECT count(*) FROM conan_revisions c
+         WHERE c.repo_id = k.repo_id AND c.name = k.name COLLATE "C" AND c.version = k.version COLLATE "C" AND c.package_id = '' AND c.state = 'complete'
+           AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                        WHERE f.revision_id = c.id AND f.path = sqlc.arg(manifest)::text))::bigint AS revisions,
+       EXISTS (SELECT 1 FROM conan_revisions c
+                 JOIN conan_files f ON f.revision_id = c.id
+                 JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                 JOIN item_properties ip ON ip.item_id = i.id AND ip.key = sqlc.arg(unchecked)::text
+                WHERE c.repo_id = k.repo_id AND c.name = k.name COLLATE "C" AND c.version = k.version COLLATE "C")::boolean AS unchecked
+FROM (SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(names)::text[]) AS name,
+             unnest(sqlc.arg(versions)::text[]) AS version, generate_subscripts(sqlc.arg(versions)::text[], 1) AS ord) k
+CROSS JOIN LATERAL (
+    SELECT r.rrev, r.revised_at, r.recipe
+      FROM conan_revisions r
+     WHERE r.repo_id = k.repo_id AND r.name = k.name COLLATE "C" AND r.version = k.version COLLATE "C" AND r.package_id = '' AND r.state = 'complete'
+       AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                    WHERE f.revision_id = r.id AND f.path = sqlc.arg(manifest)::text)
+     ORDER BY r.revised_at DESC, r.rrev DESC
+     LIMIT 1) n
+ORDER BY k.ord;
+
+-- name: ConanViewBinaries :many
+-- The binaries of a recipe revision the repository holds, by package ID, each with its newest package revision, its time, its
+-- conaninfo.txt, how many package revisions it has, the size of its archive and whether a file of it is marked unchecked: the binaries of a
+-- version's page (R-CONAN-026). The rows end at max_rows, or with the first whose text takes the sum of the texts past max_bytes, as
+-- ConanBinaries; total counts them all.
+SELECT b.package_id, b.prev, b.revised_at, b.conaninfo, b.revisions, b.total,
+       COALESCE((SELECT sum(i.size) FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                  WHERE f.revision_id = b.id AND starts_with(f.path, 'conan_package.')), 0)::bigint AS size,
+       EXISTS (SELECT 1 FROM conan_files f
+                 JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                 JOIN item_properties ip ON ip.item_id = i.id AND ip.key = sqlc.arg(unchecked)::text
+                WHERE f.revision_id = b.id)::boolean AS unchecked
+FROM (SELECT d.id, d.package_id, d.prev, d.revised_at, d.conaninfo, d.revisions,
+             count(*) OVER () AS total,
+             row_number() OVER (ORDER BY d.package_id) AS n,
+             sum(octet_length(d.conaninfo)) OVER (ORDER BY d.package_id) - octet_length(d.conaninfo) AS bytes_before
+        FROM (SELECT DISTINCT ON (r.package_id) r.id, r.package_id, r.prev, r.revised_at, r.conaninfo,
+                     count(*) OVER (PARTITION BY r.package_id) AS revisions
+                FROM conan_revisions r
+               WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.version = sqlc.arg(version)::text
+                 AND r.rrev = sqlc.arg(rrev)::text AND r.package_id <> '' AND r.state = 'complete'
+                 AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                              WHERE f.revision_id = r.id AND f.path = sqlc.arg(manifest)::text)
+               ORDER BY r.package_id, r.revised_at DESC, r.prev DESC) d) b
+WHERE b.bytes_before <= sqlc.arg(max_bytes)::bigint AND b.n <= sqlc.arg(max_rows)::bigint
+ORDER BY b.package_id;
+
+-- name: ConanViewFind :many
+-- Versions of the given Conan repositories (qualified names, <project>/<key>) whose newest held recipe revision's description contains
+-- the text in any case (text is textfold.Pattern of it, Q-HA-511) or whose topics hold the keyword; one of text and keyword is set. At most
+-- max_rows rows; the caller asks for one more than it accepts and intersects the ids with what the subject may read.
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ CROSS JOIN LATERAL (
+       SELECT c.recipe
+         FROM conan_revisions c
+        WHERE c.repo_id = p.repo_id AND c.name = p.name COLLATE "C" AND c.version = pv.version COLLATE "C" AND c.package_id = ''
+          AND c.state = 'complete'
+          AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                       WHERE f.revision_id = c.id AND f.path = sqlc.arg(manifest)::text)
+        ORDER BY c.revised_at DESC, c.rrev DESC
+        LIMIT 1) n
+ WHERE pv.trashed_at IS NULL AND r.format = 'conan'
+   AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
+   AND ((sqlc.arg(text)::text <> '' AND COALESCE(n.recipe ->> 'description', '') ~ sqlc.arg(text)::text)
+     OR (sqlc.arg(keyword)::text <> '' AND jsonb_typeof(n.recipe -> 'topics') = 'array'
+         AND (n.recipe -> 'topics') @> to_jsonb(sqlc.arg(keyword)::text)))
+ ORDER BY pv.id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: ConanVersionRecipes :many
+-- The facts of the newest recipe revision each of the given versions holds, for the rows of its dependencies (R-API-086): a version
+-- without a held recipe revision, or whose newest has no facts, has no row.
+SELECT pv.id, n.recipe::text AS recipe
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+ CROSS JOIN LATERAL (
+       SELECT c.recipe
+         FROM conan_revisions c
+        WHERE c.repo_id = p.repo_id AND c.name = p.name COLLATE "C" AND c.version = pv.version COLLATE "C" AND c.package_id = ''
+          AND c.state = 'complete'
+          AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                       WHERE f.revision_id = c.id AND f.path = sqlc.arg(manifest)::text)
+        ORDER BY c.revised_at DESC, c.rrev DESC
+        LIMIT 1) n
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND n.recipe IS NOT NULL;
+
+-- name: ConanViewDeprecated :many
+-- The versions of the given Conan repositories whose newest held recipe revision's recipe deprecates it (R-API-085), at most max_rows;
+-- the caller intersects them with what the subject may read.
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ CROSS JOIN LATERAL (
+       SELECT c.recipe
+         FROM conan_revisions c
+        WHERE c.repo_id = p.repo_id AND c.name = p.name COLLATE "C" AND c.version = pv.version COLLATE "C" AND c.package_id = ''
+          AND c.state = 'complete'
+          AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                       WHERE f.revision_id = c.id AND f.path = sqlc.arg(manifest)::text)
+        ORDER BY c.revised_at DESC, c.rrev DESC
+        LIMIT 1) n
+ WHERE pv.trashed_at IS NULL AND r.format = 'conan'
+   AND (rp.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
+   AND n.recipe -> 'deprecated' = 'true'::jsonb
+ ORDER BY pv.id
+ LIMIT sqlc.arg(max_rows)::int;

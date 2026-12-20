@@ -1,18 +1,35 @@
 import { createHash } from 'node:crypto';
-import { APIRequestContext } from '@playwright/test';
-import { expectStatus, patient, tarGz } from './seed';
+import { gzipSync } from 'node:zlib';
+import { APIRequestContext, Page } from '@playwright/test';
+import { amend } from './answer';
+import { expectStatus, patient, tarEntry, tarGz } from './seed';
 
 /*
- * The Conan repositories and packages of the renders (formats/conan.md R-CONAN-021, R-CONAN-022), in the other project: a local repository
- * the seed uploads to as `conan upload` does, file by file and the manifest last; a public local repository that stands for ConanCenter, the
- * upstream of a remote, since the profile reaches no registry; and the virtual over the local and the remote, the local one its deploy
- * target. The seed reads one recipe through the virtual, so that the remote holds it on the pictures. Each revision is a header-only recipe
- * of two files and a binary of two, under a kilobyte, with a fixed manifest time, so its revision is the same on every machine. The same
- * file again is no change (R-CONAN-013).
+ * The Conan repositories and packages of the renders. Each revision is uploaded as `conan upload` does: file by file to
+ * `v2/conans/<ref>/revisions/<rrev>/files/<file>`, the manifest last, with the revision the hash of the manifest and a binary's package ID
+ * the hash of its conaninfo.txt (R-CONAN-012). A fixed manifest time and fixed archive headers keep the bytes the same on every machine;
+ * the same file again is no change (R-CONAN-013).
+ *
+ * The virtual (formats/conan.md R-CONAN-021, R-CONAN-022), in the other project: a local repository, a public local repository that
+ * stands for ConanCenter, the upstream of a remote, since the profile reaches no registry; and the virtual over the local and the remote,
+ * the local one its deploy target. The seed reads one recipe through the virtual, so that the remote holds it on the pictures. Each
+ * revision is a header-only recipe of two files and a binary of two, under a kilobyte.
  *
  *   acme-net 2.1.0    the platform team's own library, in the local member
  *   zlib 1.3.1        the remote member's, read through the virtual
+ *
+ * A version's page (R-CONAN-026, R-CONAN-027), in the main project: a local repository of recipes whose conanfile.py declares every fact,
+ * and binaries of a gzipped tar of one library each.
+ *
+ *   acme-net 2.4.1   every fact a recipe declares, eight requirements of four kinds (acme-log of this repository, so its name links)
+ *                    and four binaries, one with an option off its default; two recipe revisions
+ *   acme-net 2.3.0   two recipe revisions; the older one is deleted, and one binary of the newer: the trash can names both by their time
+ *   acme-log 1.2.0   the dependency acme-net names in this repository
+ *   acme-tls 1.0.0   deprecated, replaced by acme-net
  */
+
+const md5 = (data: string | Buffer): string => createHash('md5').update(data).digest('hex');
+const sha1 = (data: string | Buffer): string => createHash('sha1').update(data).digest('hex');
 
 /** The repositories: the local one the seed uploads to, the upstream of the remote, the remote and the virtual over the local and the remote. */
 export const conanRepos = { local: 'cpp-libs', upstream: 'cpp-upstream', remote: 'cpp-center', virtual: 'cpp' } as const;
@@ -21,16 +38,13 @@ export const conanRepos = { local: 'cpp-libs', upstream: 'cpp-upstream', remote:
 export const conanLocalPackage = { format: 'conan', name: 'acme-net', repo: conanRepos.local, version: '2.1.0' } as const;
 export const conanCachedPackage = { format: 'conan', name: 'zlib', repo: conanRepos.remote, version: '1.3.1' } as const;
 
-interface Revision {
+interface HeldRevision {
   readonly dir: string;
   readonly files: readonly { readonly name: string; readonly data: Buffer }[];
 }
 
-const md5 = (s: string): string => createHash('md5').update(s).digest('hex');
-const sha1 = (s: string | Buffer): string => createHash('sha1').update(s).digest('hex');
-
 /** The manifest of the contents and the revision that is its hash, as Conan writes them. */
-function sealed(contents: Readonly<Record<string, string>>): { manifest: string; revision: string } {
+function sealedRevision(contents: Readonly<Record<string, string>>): { manifest: string; revision: string } {
   const lines = Object.entries(contents)
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([p, body]) => `${p}: ${md5(body)}\n`)
@@ -39,7 +53,7 @@ function sealed(contents: Readonly<Record<string, string>>): { manifest: string;
 }
 
 /** A recipe and its one binary for Linux, a static library of one line in its archive. */
-function recipe(name: string, version: string, description: string): readonly Revision[] {
+function headerRecipe(name: string, version: string, description: string): readonly HeldRevision[] {
   const conanfile = [
     'from conan import ConanFile',
     '',
@@ -52,12 +66,12 @@ function recipe(name: string, version: string, description: string): readonly Re
     '    settings = "os", "arch"',
     '',
   ].join('\n');
-  const r = sealed({ 'conanfile.py': conanfile });
+  const r = sealedRevision({ 'conanfile.py': conanfile });
   const ref = `${name}/${version}/_/_/revisions/${r.revision}`;
   const info = '[settings]\narch=x86_64\nos=Linux\n';
   const library = `lib/lib${name}.a`;
   const body = `${name} ${version} for Linux\n`;
-  const p = sealed({ 'conaninfo.txt': info, [library]: body });
+  const p = sealedRevision({ 'conaninfo.txt': info, [library]: body });
   const text = (data: string): Buffer => Buffer.from(data);
   // Conan sends a revision's files in the order of their names, the manifest last.
   return [
@@ -73,7 +87,7 @@ function recipe(name: string, version: string, description: string): readonly Re
   ];
 }
 
-async function upload(ctx: APIRequestContext, project: string, repo: string, token: string, revisions: readonly Revision[]): Promise<void> {
+async function uploadAll(ctx: APIRequestContext, project: string, repo: string, token: string, revisions: readonly HeldRevision[]): Promise<void> {
   for (const r of revisions) {
     for (const f of r.files) {
       const path = `/api/conan/${project}/${repo}/v2/conans/${r.dir}/files/${f.name}`;
@@ -86,9 +100,9 @@ async function upload(ctx: APIRequestContext, project: string, repo: string, tok
 
 /** Uploads acme-net into the local member and zlib into the upstream, then reads zlib through the virtual as an install does. */
 export async function seedConan(ctx: APIRequestContext, project: string, token: string): Promise<void> {
-  await upload(ctx, project, conanRepos.local, token, recipe(conanLocalPackage.name, conanLocalPackage.version, 'The network layer of the platform services.'));
-  const zlib = recipe(conanCachedPackage.name, conanCachedPackage.version, 'A massively spiffy yet delicately unobtrusive compression library.');
-  await upload(ctx, project, conanRepos.upstream, token, zlib);
+  await uploadAll(ctx, project, conanRepos.local, token, headerRecipe(conanLocalPackage.name, conanLocalPackage.version, 'The network layer of the platform services.'));
+  const zlib = headerRecipe(conanCachedPackage.name, conanCachedPackage.version, 'A massively spiffy yet delicately unobtrusive compression library.');
+  await uploadAll(ctx, project, conanRepos.upstream, token, zlib);
   const headers = { Authorization: `Bearer ${token}` };
   const virtual = `/api/conan/${project}/${conanRepos.virtual}/v2/conans`;
   await expectStatus(await patient(() => ctx.get(`${virtual}/zlib/1.3.1/_/_/latest`, { headers })), [200], 'latest of zlib through the virtual');
@@ -98,4 +112,226 @@ export async function seedConan(ctx: APIRequestContext, project: string, token: 
       await expectStatus(res, [200], `${r.dir}/${f.name} through the virtual`);
     }
   }
+}
+
+/** The repository, in the main project, where the power user may delete: a local one at Internal. */
+export const conanNativeRepos = { local: 'native-libraries' } as const;
+
+/** The recipes as the screens open them: a package is the recipe's name (R-CONAN-026). */
+export const conanRecipe = { format: 'conan', name: 'acme-net', repo: conanNativeRepos.local, version: '2.4.1', older: '2.3.0' } as const;
+export const conanDeprecated = { format: 'conan', name: 'acme-tls', repo: conanNativeRepos.local, version: '1.0.0' } as const;
+
+interface File {
+  readonly name: string;
+  readonly data: Buffer;
+}
+
+interface Revision {
+  readonly ref: string;
+  readonly rrev: string;
+  readonly pkgId?: string;
+  readonly prev?: string;
+  readonly files: readonly File[];
+}
+
+/** The manifest of the contents by their path, and the revision that is its hash (the lines without the time). */
+function sealed(contents: Readonly<Record<string, string>>): { manifest: File; rev: string } {
+  const lines = Object.keys(contents)
+    .sort()
+    .map((p) => `${p}: ${md5(contents[p] ?? '')}\n`)
+    .join('');
+  return { manifest: { name: 'conanmanifest.txt', data: Buffer.from(`1766142000\n${lines}`) }, rev: md5(lines) };
+}
+
+/** A recipe revision of the conanfile.py given. */
+function recipe(ref: string, conanfile: string): Revision {
+  const { manifest, rev } = sealed({ 'conanfile.py': conanfile });
+  return { ref, rrev: rev, files: [{ name: 'conanfile.py', data: Buffer.from(conanfile) }, manifest] };
+}
+
+/** A gzipped tar with a fixed time and system in its header. */
+function tgz(name: string, body: string): Buffer {
+  const out = gzipSync(Buffer.concat([tarEntry(name, Buffer.from(body)), Buffer.alloc(1024)]), { level: 9 });
+  out.writeUInt32LE(0, 4);
+  out[9] = 0xff;
+  return out;
+}
+
+/** A binary of the recipe revision: its configuration is conaninfo.txt, its one library's content its revision. */
+function binary(r: Revision, settings: Readonly<Record<string, string>>, options: Readonly<Record<string, string>>, content: string): Revision {
+  // Conan writes a section only where the binary has settings or options of it.
+  const section = (name: string, kv: Readonly<Record<string, string>>): string =>
+    Object.keys(kv).length === 0
+      ? ''
+      : `[${name}]\n${Object.keys(kv)
+          .sort()
+          .map((k) => `${k}=${kv[k]}\n`)
+          .join('')}`;
+  const info = section('settings', settings) + section('options', options);
+  const lib = `lib/lib${r.ref.split('/')[0]?.replace(/-/g, '_')}.a`;
+  const { manifest, rev } = sealed({ 'conaninfo.txt': info, [lib]: content });
+  return {
+    ref: r.ref,
+    rrev: r.rrev,
+    pkgId: sha1(info),
+    prev: rev,
+    files: [{ name: 'conan_package.tgz', data: tgz(lib, content) }, { name: 'conaninfo.txt', data: Buffer.from(info) }, manifest],
+  };
+}
+
+const dir = (r: Revision): string =>
+  `v2/conans/${r.ref}/_/_/revisions/${r.rrev}` + (r.pkgId ? `/packages/${r.pkgId}/revisions/${r.prev}` : '');
+
+const NET = (note: string): string => `from conan import ConanFile
+from conan.tools.cmake import CMake, cmake_layout
+
+required_conan_version = ">=2.0"
+
+
+class AcmeNetConan(ConanFile):
+    name = "acme-net"
+    description = ("The HTTP and WebSocket client of the platform team: connection pools, retries with backoff, "
+                   "TLS through OpenSSL and a small event loop for embedded Linux.")
+    license = "MIT"
+    author = "Platform team <platform@example-company.com>"
+    url = "https://git.example-company.com/platform/conan-recipes"
+    homepage = "https://git.example-company.com/platform/acme-net"
+    topics = ("http", "websocket", "networking", "tls")
+    package_type = "library"
+    settings = "os", "arch", "compiler", "build_type"
+    options = {"shared": [True, False], "fPIC": [True, False], "with_brotli": [True, False]}
+    default_options = {"shared": False, "fPIC": True, "with_brotli": False}
+    requires = "zlib/[>=1.2.11 <2]", "openssl/[>=3.0 <4]"
+    tool_requires = "cmake/[>=3.24]", "ninja/1.12.1"
+    test_requires = "gtest/1.15.0"
+
+    def requirements(self):
+        self.requires("acme-log/[>=1.2 <2]")
+        self.requires("fmt/11.0.2", transitive_headers=True)
+        self.requires("brotli/1.1.0")
+
+    def layout(self):
+        cmake_layout(self)
+
+    def build(self):
+        # ${note}
+        cmake = CMake(self)
+        cmake.configure()
+        cmake.build()
+`;
+
+const LOG = `from conan import ConanFile
+
+
+class AcmeLogConan(ConanFile):
+    name = "acme-log"
+    description = "Structured logging of the platform team, to stderr and journald."
+    license = "MIT"
+    homepage = "https://git.example-company.com/platform/acme-log"
+    topics = ("logging",)
+    package_type = "header-library"
+    exports_sources = "include/*"
+`;
+
+const TLS = `from conan import ConanFile
+
+
+class AcmeTlsConan(ConanFile):
+    name = "acme-tls"
+    description = "The TLS wrapper of the first services."
+    license = "MIT"
+    package_type = "library"
+    settings = "os", "arch", "compiler", "build_type"
+    deprecated = "acme-net"
+    requires = "openssl/1.1.1w"
+`;
+
+const linux = { os: 'Linux', arch: 'x86_64', compiler: 'gcc', 'compiler.version': '13', 'compiler.libcxx': 'libstdc++11', 'compiler.cppstd': '17', build_type: 'Release' };
+const arm = { ...linux, arch: 'armv8' };
+const windows = { os: 'Windows', arch: 'x86_64', compiler: 'msvc', 'compiler.version': '194', 'compiler.runtime': 'dynamic', 'compiler.cppstd': '17', build_type: 'Release' };
+const mac = { os: 'Macos', arch: 'armv8', compiler: 'apple-clang', 'compiler.version': '16', 'compiler.libcxx': 'libc++', 'compiler.cppstd': '17', build_type: 'Debug' };
+const defaults = { fPIC: 'True', shared: 'False', with_brotli: 'False' };
+
+const net241old = recipe('acme-net/2.4.1', NET('first build'));
+const net241 = recipe('acme-net/2.4.1', NET('builds with ninja'));
+const net230old = recipe('acme-net/2.3.0', NET('first build of 2.3'));
+const net230 = recipe('acme-net/2.3.0', NET('2.3 with ninja'));
+const net230arm = binary(net230, arm, defaults, 'acme-net 2.3.0 armv8');
+
+/** The revisions in the order they are uploaded: the older revision of a version first, so the newer one is "latest". */
+const UPLOADS: readonly Revision[] = [
+  recipe('acme-log/1.2.0', LOG),
+  binary(recipe('acme-log/1.2.0', LOG), {}, {}, 'acme-log 1.2.0'),
+  net241old,
+  net241,
+  binary(net241, linux, defaults, 'acme-net 2.4.1 linux'),
+  binary(net241, arm, defaults, 'acme-net 2.4.1 armv8'),
+  binary(net241, windows, { shared: 'True', with_brotli: 'False' }, 'acme-net 2.4.1 windows'),
+  binary(net241, mac, { ...defaults, with_brotli: 'True' }, 'acme-net 2.4.1 macos'),
+  recipe('acme-tls/1.0.0', TLS),
+];
+
+/** The revisions the trash can names: uploaded, then deleted, while the trash can holds nothing of the repository. */
+const DELETED: readonly Revision[] = [net230old, net230arm];
+
+async function upload(ctx: APIRequestContext, base: string, headers: Record<string, string>, r: Revision): Promise<void> {
+  for (const f of r.files) {
+    const res = await patient(() =>
+      ctx.put(`${base}/${dir(r)}/files/${f.name}`, { data: f.data, headers: { ...headers, 'Content-Type': 'application/octet-stream', 'X-Checksum-Sha1': sha1(f.data) } }),
+    );
+    await expectStatus(res, [200, 201], `upload ${dir(r)}/files/${f.name}`);
+  }
+}
+
+/** Uploads the recipes and binaries; makes the two deletions when the trash can of the repository is empty. */
+export async function seedConanRecipes(ctx: APIRequestContext, project: string, token: string): Promise<void> {
+  const headers = { Authorization: `Bearer ${token}` };
+  const base = `/api/conan/${project}/${conanNativeRepos.local}`;
+  const q = new URLSearchParams({ repository: `${project}/${conanNativeRepos.local}` });
+  const trash = await patient(() => ctx.get(`/api/v1/trash-can/operations?${q}`, { headers }));
+  await expectStatus(trash, [200], `trash can of ${conanNativeRepos.local}`);
+  const deleted = ((await trash.json()) as { items: unknown[] }).items.length > 0;
+  for (const r of deleted ? UPLOADS : [net230old, net230, net230arm, binary(net230, linux, defaults, 'acme-net 2.3.0 linux'), ...UPLOADS]) {
+    await upload(ctx, base, headers, r);
+  }
+  if (deleted) return;
+  for (const r of DELETED) {
+    const res = await patient(() => ctx.delete(`${base}/${dir(r)}`, { headers }));
+    await expectStatus(res, [200], `delete ${dir(r)}`);
+  }
+}
+
+/**
+ * The version's page with an archive a remote stored unchecked (Q-CONAN-66): the seed's local repository cannot store one, so the
+ * version's answer is marked in the browser, and its first binary with it.
+ */
+export async function* conanUnchecked(page: Page): AsyncGenerator<string> {
+  await page.route('**/api/v1/packages/*/versions/*', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return amend<'PackageVersion'>(route, (body) => {
+      const md: Record<string, unknown> = { ...(body.metadata ?? {}) };
+      const binaries = Array.isArray(md['binaries']) ? (md['binaries'] as Record<string, unknown>[]) : [];
+      return { ...body, metadata: { ...md, unchecked: true, binaries: binaries.map((b, i) => (i === 0 ? { ...b, unchecked: true } : b)) } };
+    });
+  });
+  await page.reload();
+  await page.locator('[data-testid="conan-unchecked-note"]').waitFor();
+  yield '';
+}
+
+/** The version's details: the facts, the dependencies and the binaries; then one binary's package ID and settings, opened (R-UI-283). */
+export async function* conanBinaryDetails(page: Page): AsyncGenerator<string> {
+  const table = page.locator('main [data-testid="conan-binaries"]');
+  await table.waitFor();
+  yield '';
+  await table.locator('quader-hash-details button').first().click();
+  await page.locator('.cdk-overlay-container .hash-facts code').first().waitFor();
+  yield 'binary';
+}
+
+/** The repository's trash can: the older recipe revision of acme-net 2.3.0 and one binary of the newer, each named by its time. */
+export async function* conanTrash(page: Page): AsyncGenerator<string> {
+  await page.locator('main [data-testid="trash-row"]').nth(1).waitFor();
+  await page.waitForLoadState('networkidle');
+  yield '';
 }

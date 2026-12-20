@@ -82,7 +82,7 @@ func TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse(t *testi
 				Sort: "name", MaxRows: 10, Deprecated: true, DeprecatedIds: ids,
 				WalkRepos: []int64{}, Withheld: []int64{}, Whole: []int64{repo}, Rows: []string{}, Readable: json.RawMessage(`{}`),
 				Formats: []string{}, Repos: []int64{}, QIds: []int64{}, Names: []string{}, QRanks: []int32{}, KeywordIds: []int64{},
-				DependsIds: []int64{}, AnyFile: []string{}, Document: []string{"oci"},
+				DependsIds: []int64{}, AnyFile: []string{}, LeadName: []string{}, Document: []string{"oci"},
 			})
 			if err != nil {
 				t.Fatal(err)

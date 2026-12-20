@@ -2,22 +2,42 @@ package conan
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conan/conaninfo"
+	"github.com/guided-traffic/quader/internal/formats/conan/recipe"
 	"github.com/guided-traffic/quader/internal/formats/conan/refs"
+	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/conan/version"
 )
 
-// The package screens of the format (R-CONAN-026): a version row is a reference without its name, 1.3.1 or 1.3.1@acme/stable (Q-CONAN-8),
-// ordered by Conan's version order and then by user and channel (R-CONAN-003). The recipe's facts, the revisions, the binaries and the
-// dependencies are package CONAN-9's.
+// The package screens of the format (R-CONAN-026, R-CONAN-027): a version row is a reference without its name, 1.3.1 or 1.3.1@acme/stable
+// (Q-CONAN-8), ordered by Conan's version order and then by user and channel (R-CONAN-003), and described by its newest recipe revision the
+// repository holds: the facts its row keeps of its conanfile.py (Q-CONAN-63) and its binaries.
+//
+//	summary  the recipe's description and topics; its deprecation (deprecated = True, or the replacement's name)
+//	details  + its licences; kind "conan-recipe"; recipe (the facts as written: name, version, user and channel, the links, the author, the
+//	         package type, the Conan version it needs, settings and options with their defaults); revision (the newest recipe revision,
+//	         a detail by R-UI-283, its time and how many the repository holds); dependencies (each requirement with its kind, its name and
+//	         its range as written); unchecked (a live file of the version is an archive a remote stored past the bounds of its check,
+//	         Q-CONAN-49, H-4391)
+//	facts    + binaries of the newest recipe revision, each named by its configuration (Q-CONAN-31) with its package ID and newest package
+//	         revision as details, its time, its archive's size and its own mark unchecked; binariesTotal
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
 
-var _ formats.ViewAdapter = viewAdapter{}
+var (
+	_ formats.ViewAdapter       = viewAdapter{}
+	_ formats.DeprecationFinder = (*Format)(nil)
+)
 
 // Compare orders versions as [refs.CompareVersionTexts] does.
 func (viewAdapter) Compare(a, b string) int { return refs.CompareVersionTexts(a, b) }
@@ -50,16 +70,288 @@ func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]for
 	return nil, nil
 }
 
-// Find has nothing to search beyond the name until the recipe's facts of package CONAN-9.
-func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
-	return nil, nil
+// Find returns the versions whose newest recipe's description contains the text or whose topics hold the keyword (R-CONAN-026, R-API-062).
+func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.ViewFind, limit int) ([]formats.VersionID, error) {
+	if (f.Text == "") == (f.Keyword == "") || len(f.Repos) == 0 {
+		return nil, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := st.ViewFind(ctx, f.Repos, f.Text, f.Keyword, limit+1)
+	return versionIDs(ids), err
 }
 
-// Describe has nothing to add to a version's row until the view data of package CONAN-9.
-func (viewAdapter) Describe(_ context.Context, _ formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+// DeprecatedVersions returns the versions whose newest recipe deprecates them (R-API-085): a recipe's own word, which Quader does not set.
+func (*Format) DeprecatedVersions(ctx context.Context, ports formats.DataPorts, repos []string, limit int) ([]formats.VersionID, error) {
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := st.ViewDeprecated(ctx, repos, limit+1)
+	return versionIDs(ids), err
+}
+
+func versionIDs(ids []int64) []formats.VersionID {
+	out := make([]formats.VersionID, len(ids))
+	for i, id := range ids {
+		out[i] = formats.VersionID(id)
+	}
+	return out
+}
+
+// The bounds of the binaries a version's page reads (R-CONAN-026): the binaries of ConanCenter's recipes are a few dozen, each
+// conaninfo.txt about a kilobyte; past either bound the page says how many there are.
+const (
+	maxViewBinaries     = 500
+	maxViewBinaryBytes  = 4 << 20
+	memberKind          = "kind"
+	kindRecipe          = "conan-recipe"
+	memberRecipe        = "recipe"
+	memberRevision      = "revision"
+	memberDependencies  = "dependencies"
+	memberBinaries      = "binaries"
+	memberBinariesTotal = "binariesTotal"
+	memberUnchecked     = "unchecked"
+)
+
+// Describe reads what the screens show of versions (the table at the top of this file) in one statement, and the binaries of a version's
+// newest recipe revision for the version's own page; a local's and a remote's versions alike. A version without a held recipe revision (a
+// virtual's) describes nothing.
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
+	keys := make([]rows.ViewKey, 0, len(vs))
+	asked := make([]formats.ViewVersion, 0, len(vs))
 	for _, v := range vs {
-		out[v.ID] = formats.ViewData{}
+		if v.Repo.Class != formats.Virtual {
+			keys, asked = append(keys, rows.ViewKey{RepoID: v.Repo.ID, Name: v.Package, Version: v.Version}), append(asked, v)
+		}
+	}
+	if len(keys) == 0 {
+		return out, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
+	}
+	rs, err := st.ViewVersions(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rs {
+		if r.At < 0 || r.At >= len(asked) {
+			continue
+		}
+		v := asked[r.At]
+		d := describe(v, r, want)
+		if want.Has(formats.ViewDetails | formats.ViewFacts) {
+			if err := describeBinaries(ctx, st, keys[r.At], r, d.Metadata); err != nil {
+				return nil, err
+			}
+		}
+		out[v.ID] = d
 	}
 	return out, nil
+}
+
+// recipeView is the member recipe: the facts of the recipe as it writes them, with the reference's user and channel.
+type recipeView struct {
+	Name                 string           `json:"name"`
+	Version              string           `json:"version"`
+	User                 string           `json:"user,omitempty"`
+	Channel              string           `json:"channel,omitempty"`
+	Homepage             string           `json:"homepage,omitempty"`
+	URL                  string           `json:"url,omitempty"`
+	Author               string           `json:"author,omitempty"`
+	PackageType          string           `json:"packageType,omitempty"`
+	RequiredConanVersion string           `json:"requiredConanVersion,omitempty"`
+	Settings             []string         `json:"settings,omitempty"`
+	Options              []recipe.Option  `json:"options,omitempty"`
+	DefaultOptions       []recipe.Default `json:"defaultOptions,omitempty"`
+	Replacement          string           `json:"replacement,omitempty"`
+}
+
+// revisionView is the member revision: the newest recipe revision, a detail (R-UI-283), its time and how many the repository holds.
+type revisionView struct {
+	Revision string    `json:"revision"`
+	Time     time.Time `json:"time"`
+	Count    int       `json:"count"`
+}
+
+// dependencyView is one requirement of the recipe as it declares it: its kind, the package's name and its version or range with the user
+// and the channel; ref is the requirement as written.
+type dependencyView struct {
+	Kind  string `json:"kind"`
+	Name  string `json:"name"`
+	Range string `json:"range"`
+	Ref   string `json:"ref"`
+}
+
+// binaryView is one binary of the newest recipe revision: its configuration's parts (Q-CONAN-31), every setting and option of its
+// conaninfo.txt, its package ID and newest package revision (details, R-UI-283), its time, its package revisions, its archive's size and its
+// mark unchecked.
+type binaryView struct {
+	Configuration []string    `json:"configuration"`
+	Settings      []settingKV `json:"settings"`
+	Options       []settingKV `json:"options"`
+	PackageID     string      `json:"packageId"`
+	Revision      string      `json:"revision"`
+	Time          time.Time   `json:"time"`
+	Revisions     int         `json:"revisions"`
+	Size          int64       `json:"size"`
+	Unchecked     bool        `json:"unchecked,omitempty"`
+	Requires      []string    `json:"requires,omitempty"`
+}
+
+// settingKV is a setting or an option of a binary's conaninfo.txt.
+type settingKV struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// describe is what the screens show of one version from its newest recipe revision.
+func describe(v formats.ViewVersion, r rows.ViewVersion, want formats.ViewFields) formats.ViewData {
+	facts := readFacts(r.Recipe)
+	d := formats.ViewData{Description: facts.Description, Keywords: facts.Topics}
+	if facts.Deprecated {
+		d.Deprecation = &formats.Deprecation{}
+		if facts.Replacement != "" {
+			d.Deprecation.Alternate = &formats.DeprecationAlternate{Package: facts.Replacement}
+		}
+	}
+	if !want.Has(formats.ViewDetails) {
+		return d
+	}
+	d.Licenses = facts.License
+	ref, _ := refs.ParseVersionText(v.Package, v.Version)
+	md := map[string]any{
+		memberKind: kindRecipe,
+		memberRecipe: recipeView{
+			Name: v.Package, Version: ref.Version, User: ref.User, Channel: ref.Channel, Homepage: facts.Homepage, URL: facts.URL,
+			Author: facts.Author, PackageType: facts.PackageType, RequiredConanVersion: facts.RequiredConanVersion, Settings: facts.Settings,
+			Options: facts.Options, DefaultOptions: facts.DefaultOptions, Replacement: facts.Replacement,
+		},
+		memberRevision:     revisionView{Revision: r.RRev, Time: r.RevisedAt, Count: r.Revisions},
+		memberDependencies: dependenciesOf(facts),
+	}
+	if r.Unchecked {
+		md[memberUnchecked] = true
+	}
+	d.Metadata = md
+	return d
+}
+
+// readFacts is the facts a revision's row keeps; none for a recipe the reader could not read (Q-CONAN-41).
+func readFacts(raw []byte) recipe.Facts {
+	var f recipe.Facts
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &f) // the row holds what recipeFacts wrote
+	}
+	return f
+}
+
+// dependenciesOf is the member dependencies: each requirement the reader took, in the recipe's order, its name and range as Conan cuts
+// them; one whose name is no Conan name keeps its text alone.
+func dependenciesOf(f recipe.Facts) []dependencyView {
+	out := make([]dependencyView, 0, len(f.Requirements))
+	for _, r := range f.Requirements {
+		name, rng, _ := refs.SplitRequirement(r.Ref)
+		out = append(out, dependencyView{Kind: string(r.Kind), Name: name, Range: rng, Ref: r.Ref})
+	}
+	return out
+}
+
+// describeBinaries adds the binaries of the version's newest recipe revision to its metadata.
+func describeBinaries(ctx context.Context, st Store, k rows.ViewKey, r rows.ViewVersion, md map[string]any) error {
+	if md == nil {
+		return nil
+	}
+	bs, total, err := st.ViewBinaries(ctx, rows.Key{RepoID: k.RepoID, Name: k.Name, Version: k.Version, RRev: r.RRev}, maxViewBinaries,
+		maxViewBinaryBytes)
+	if err != nil {
+		return err
+	}
+	defaults := readFacts(r.Recipe).DefaultOptions
+	out := make([]binaryView, 0, len(bs))
+	for _, b := range bs {
+		out = append(out, binaryOf(b, defaults))
+	}
+	md[memberBinaries], md[memberBinariesTotal] = out, total
+	return nil
+}
+
+// binaryOf reads a binary's conaninfo.txt for its row.
+func binaryOf(b rows.ViewBinary, defaults []recipe.Default) binaryView {
+	out := binaryView{
+		PackageID: b.PackageID, Revision: b.PRev, Time: b.RevisedAt, Revisions: b.Revisions, Size: b.Size, Unchecked: b.Unchecked,
+		Settings: []settingKV{}, Options: []settingKV{}, Configuration: []string{},
+	}
+	info, err := conaninfo.Parse(b.Conaninfo)
+	if err != nil {
+		return out
+	}
+	out.Settings, out.Options, out.Requires = settingKVs(info.Settings()), settingKVs(info.Options()), info.Requires()
+	if c := Configuration(info, defaults); c != nil {
+		out.Configuration = c
+	}
+	return out
+}
+
+func settingKVs(kvs []conaninfo.KV) []settingKV {
+	out := make([]settingKV, len(kvs))
+	for i, kv := range kvs {
+		out[i] = settingKV{Name: kv.Key, Value: kv.Value}
+	}
+	return out
+}
+
+// Configuration names a binary by what a person picks it by (Q-CONAN-31): the operating system, the architecture, the compiler with its
+// version, the build type, then each option whose value is not the recipe's default, an option that is True by its name alone, another
+// as name=value. A default the recipe does not write as a literal is not known, so its option is named. Settings a person rarely picks a
+// binary by (the C++ standard, the runtime) are no part of it: two binaries that differ only there read alike, and their details tell them
+// apart. An empty list is a binary of no settings and no options, which a header-only recipe builds.
+func Configuration(info conaninfo.Info, defaults []recipe.Default) []string {
+	var out []string
+	add := func(s string) {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	add(info.Value("settings", "os"))
+	add(info.Value("settings", "arch"))
+	add(strings.TrimSpace(info.Value("settings", "compiler") + " " + info.Value("settings", "compiler.version")))
+	add(info.Value("settings", "build_type"))
+	known := make(map[string]string, len(defaults))
+	for _, d := range defaults {
+		known[d.Name] = d.Value
+	}
+	for _, o := range info.Options() {
+		if def, ok := known[o.Key]; ok && def == o.Value {
+			continue
+		}
+		if o.Value == "True" {
+			add(o.Key)
+		} else {
+			add(o.Key + "=" + o.Value)
+		}
+	}
+	return out
+}
+
+// recipeFacts reads the facts of a conanfile.py for its revision's row (R-CONAN-027, Q-CONAN-63): nil for a recipe the reader cannot read,
+// which is no refusal (Q-CONAN-41). Only a failure to read the stored bytes is an error.
+func recipeFacts(open func() (io.ReadCloser, error)) ([]byte, error) {
+	data, err := readAtMost(open, recipe.MaxBytes)
+	if err != nil {
+		return nil, err
+	}
+	facts, err := recipe.Read(data)
+	switch {
+	case errors.Is(err, recipe.ErrTooLarge), errors.Is(err, recipe.ErrSyntax):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return json.Marshal(facts)
 }

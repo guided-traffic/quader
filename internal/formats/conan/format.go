@@ -88,8 +88,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 		ContractVersion: formats.ContractVersion,
 		Names:           conanNames{},
 		PropertyPrefix:  "conan.",
-		// conanfile.py of the newest recipe revision, which every install of the version reads first (Q-CONAN-42).
-		VersionFetch: formats.FetchLeadFile,
+		// conanfile.py of every recipe revision, which every install of the version reads first: the version's downloads are those of
+		// all its revisions (Q-CONAN-42, Q-ARCH-1407).
+		VersionFetch: formats.FetchLeadName,
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)

@@ -106,3 +106,32 @@ type Published struct {
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
 }
+
+// ViewKey names a version of a repository for the screens (R-CONAN-026).
+type ViewKey struct {
+	RepoID        int64
+	Name, Version string
+}
+
+// ViewVersion is what the screens read of a version: its newest recipe revision the repository holds, with the facts the reader took of
+// its conanfile.py (Q-CONAN-63), nil where it could take none; how many recipe revisions the repository holds of the version; and
+// whether a live file of it is an archive marked [PropUnchecked]. At is the place of its key in the request.
+type ViewVersion struct {
+	At        int
+	RRev      string
+	RevisedAt time.Time
+	Recipe    []byte
+	Revisions int
+	Unchecked bool
+}
+
+// ViewBinary is a binary of a recipe revision as a version's page shows it: its newest package revision with its time, its
+// conaninfo.txt, how many package revisions it has, the size of its archive and whether a file of it is marked [PropUnchecked].
+type ViewBinary struct {
+	PackageID, PRev string
+	RevisedAt       time.Time
+	Conaninfo       []byte
+	Revisions       int
+	Size            int64
+	Unchecked       bool
+}

@@ -3932,8 +3932,9 @@ asked before the project's.
   repository's qualified name `<projectKey>/<repoKey>` or the project's key), `scope` (`repository` or `project`), `limitBytes`,
   `usedBytes`, and a sentence that names the limit, the figures and who can raise it. On npm endpoints the body follows R-NPM-005 of
   [formats/npm.md](formats/npm.md) with `code: "quota_exceeded"` and that sentence; NuGet clients show the status line
-  `507 (Insufficient Storage)`; OCI answers `413 SIZE_INVALID` with the sentence as `message` (R-OCI-008); Ansible Galaxy, Debian and
-  generic files answer the `507` in their own error shape. The refusal counts in `quader_storage_upload_rejections_total{reason="quota"}`,
+  `507 (Insufficient Storage)`; OCI answers `413 SIZE_INVALID` with the sentence as `message` (R-OCI-008); Conan answers `400` with
+  the sentence, because Conan 2 prints the body of a `400` and of no `507`
+  ([formats/conan.md](formats/conan.md) Q-CONAN-64); Ansible Galaxy, Debian and generic files answer the `507` in their own error shape. The refusal counts in `quader_storage_upload_rejections_total{reason="quota"}`,
   the capacity guard's in `{reason="capacity"}`.
 - **Clients retry a `5xx`:** npm twice by default, after 10 s and 60 s, so `npm publish` reports a quota failure after about 70 s; NuGet
   with exponential backoff over a few seconds. Every retry is refused again at admission. This delay is the accepted cost of naming the

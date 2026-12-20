@@ -2234,7 +2234,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchLeadFile` | Cargo | the `.crate` ([formats/cargo.md](formats/cargo.md) R-CARGO-001) | `config.json`, the index files, the search |
   | `FetchLeadFile` | Composer | the archive `<vendor>/<package>/<version>.zip` ([formats/composer.md](formats/composer.md) R-COMPOSER-001) | `packages.json`, the metadata documents |
   | `FetchLeadFile` | pub | the archive `packages/<name>/versions/<version>.tar.gz` ([formats/pub.md](formats/pub.md) R-PUB-001) | the listing, a version's document, the advisories |
-  | `FetchLeadFile` | Conan | `conanfile.py` of the version's newest recipe revision, which every install reads first ([formats/conan.md](formats/conan.md) R-CONAN-001, Q-CONAN-42) | the JSON answers, the manifest, a revision's other files, the binaries |
+  | `FetchLeadName` | Conan | `conanfile.py` of every recipe revision of the version, which every install reads first, so the number sums the version's revisions ([formats/conan.md](formats/conan.md) R-CONAN-001, Q-CONAN-42; [architecture.md](architecture.md) Q-ARCH-1407) | the JSON answers, the manifest, a revision's other files, the binaries |
   | `FetchAnyFile` | RubyGems | the `.gem` of every platform linked to the version ([formats/rubygems.md](formats/rubygems.md) R-GEMS-001, Q-GEMS-37) | `versions`, `info`, `names`, the specs files, the `.rz`, the attestations kept beside a `.gem` |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 
@@ -5680,7 +5680,8 @@ flowchart LR
 - Table (R-UI-215: the list grows the page; R-UI-217: its load shows the spinner): one row per deletion, named by what was deleted (the
   version, "lib 4.3", or for an image its tag, "app latest", [Q-API-540](#q-api-540--an-images-deletion-is-named-by-its-tag); else the
   path the person named; a digest path only in words, "Manifest of image app"; below the name of a Conan version which part went,
-  "Recipe revision" or "Binary", [R-CONAN-015](formats/conan.md#r-conan-015--removing-restoring-copying-and-moving)), then who deleted, replaced or which cleanup rule removed
+  "Recipe revision of 19.12.2026 11:37:00 (Sat.)" or "Binary of …", named by the time of the revision the server sends as `revisedAt`, never by
+  its hash, [R-CONAN-015](formats/conan.md#r-conan-015--removing-restoring-copying-and-moving), [Q-UI-2432](#q-ui-2432--a-deleted-conan-revision-is-named-by-its-time)), then who deleted, replaced or which cleanup rule removed
   it, when, the size and the files' count, and the days it is still kept. **Folder or path** filters by the path's prefix (`?path=`).
   The admin page adds the column **Repository**.
 - A row's details (the chevron): the path the deletion named where the name is a version's, the time it is kept until, and its first
@@ -45673,6 +45674,26 @@ led to the format's page for seven of the 21 formats a person can create and to 
 **Choice:** (a). The page leaves out the formats of the system repositories, and its remote table lists only formats with the class
 remote. Every guide's Documentation link opens its format's page; a format added without its line fails the test. **Applied in the
 spec:** R-UI-050 (Entry, Reference); the developer page [manual.md](../developer/manual.md).
+
+### Q-UI-2432 · A deleted Conan revision is named by its time
+
+Status: **Decided by the development agent on 2026-12-20** (package CONAN-9) — selected from the options below; it stands until the owner
+objects. Built: `revisedAt` of `TrashOperation` in `api/openapi.yaml`, filled by `ListTrashOperations` of
+[trash_restore.sql](../../internal/meta/postgres/queries/trash_restore.sql); `deletedPart` of
+[trash-model.ts](../../web/src/app/features/repositories/trash/trash-model.ts). Test: `The trash model` in
+[trash-model.spec.ts](../../web/src/app/features/repositories/trash/trash-model.spec.ts).
+
+Context: a Conan version goes to the trash in parts, a recipe revision or a binary, which share the version's name and differ by hashes
+alone (R-CONAN-015). A row said "Recipe revision" twice for two revisions of one version, and the hash may not name it (R-UI-283).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The operation answers `revisedAt`, the time of the one revision its files belong to: the package revision's for one binary, else the recipe revision's; the row says "Recipe revision of <time>" (chosen)** | A person tells two revisions apart by when they were made, as on the version's page; one field, `null` for every other deletion | One join more in the list's statement, over the operation's items |
+| (b) The time of the deletion | No new field | Two revisions deleted together read the same |
+| (c) A short hash | Unique | A hash names it, which R-UI-283 forbids |
+
+**Choice:** (a). An operation whose files span several revisions has no `revisedAt` and keeps the plain words. **Applied in the spec:**
+R-UI-014.
 
 ### Q-UI-2460 · A failed download's stages and a connection test's share one display
 

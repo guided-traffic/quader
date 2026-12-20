@@ -107,10 +107,15 @@ func (u *uploading) checkNamed(ctx context.Context, rev *archive.Revision, file 
 	if err != nil {
 		return err
 	}
-	if err := rev.Named(file.Path, hex.EncodeToString(it.Digests.MD5)); err != nil || u.l.isRecipe() {
+	if err := rev.Named(file.Path, hex.EncodeToString(it.Digests.MD5)); err != nil {
 		return err
 	}
-	c.conaninfo, err = readConaninfo(u.l, func() (io.ReadCloser, error) { return u.rq.Host.Items().Open(ctx, it) })
+	open := func() (io.ReadCloser, error) { return u.rq.Host.Items().Open(ctx, it) }
+	if u.l.isRecipe() {
+		c.recipe, err = recipeFacts(open)
+		return err
+	}
+	c.conaninfo, err = readConaninfo(u.l, open)
 	return err
 }
 

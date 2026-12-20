@@ -1765,9 +1765,10 @@ const (
 	FetchLeadFile                       // the version's lead file: npm's tarball, NuGet's .nupkg, an Ansible collection archive
 	FetchAnyFile                        // any file linked to the version: a Debian package file of any architecture
 	FetchDocument                       // the version's document by its name or its digest: an OCI tag's manifest (Q-OCI-222)
+	FetchLeadName                       // any file linked to the version under the lead file's name: Conan's conanfile.py of each recipe revision (Q-ARCH-1407)
 )
 
-// String is the name of the rule as the package view passes it to its statements: lead-file, any-file, document.
+// String is the name of the rule as the package view passes it to its statements: lead-file, any-file, document, lead-name.
 func (v VersionFetch) String() string
 
 type Route struct {
@@ -17861,6 +17862,29 @@ format was asked for the closure by the version's name alone.
 
 **Choice:** (a) ([ADR-818](../decisions.md#adr-818--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to)).
 **Applied in the spec:** R-ARCH-008's contract block; [storage.md](storage.md) R-STOR-019; [formats/conan.md](formats/conan.md) R-CONAN-015.
+
+### Q-ARCH-1407 · The contract gains the fetch rule `FetchLeadName`: every file under the lead file's name
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands
+until the owner objects. An addition: `ContractVersion` stays 28. Built: `FetchLeadName` of [view.go](../../internal/formats/view.go),
+the branch `lead_name` of [package_view.sql](../../internal/meta/postgres/queries/package_view.sql), Conan's descriptor in
+[format.go](../../internal/formats/conan/format.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt). Test:
+`TestR_CONAN_027_To_R_CONAN_028_TheFactsOfARecipeAndAnEndpoint` (integration, `conanlocal`, subtest `downloads`).
+
+Context: a version's downloads are the fetches its descriptor's rule counts (R-API-079). Conan's lead file is `conanfile.py` of the newest
+recipe revision (Q-CONAN-42); a new revision moved the lead, and the version's number fell to the new file's fetches, "Never" after each
+upload. A Conan install reads `conanfile.py` of the revision it resolves first, and a revision's other files are read on its heels.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `FetchLeadName`: every file of the version whose name is the lead file's name (chosen) | One install counts once, whichever revision a lockfile pins; a format names the rule, the statement stays one | A rule of the contract that one format uses today |
+| (b) A branch for `conan` in the statement | No contract change | A format's name inside the platform's statement; the next format with revisions needs another |
+| (c) `FetchAnyFile` for Conan | No new rule | One install of a binary counts about six files |
+| (d) Keep `FetchLeadFile` | No change | The number of a version drops to nothing with each new revision |
+
+**Choice:** (a) ([ADR-821](../decisions.md#adr-821--the-contract-gains-the-fetch-rule-fetchleadname)). It closes Conan's H-4386.
+**Applied in the spec:** R-ARCH-008's contract block; [api-and-ui.md](api-and-ui.md) R-API-079;
+[formats/conan.md](formats/conan.md) R-CONAN-001, Q-CONAN-42.
 
 ### Q-ARCH-1384 · The contract gains the repository's host rule in a probe's answer and the search hint `pubSearch`, as additions
 

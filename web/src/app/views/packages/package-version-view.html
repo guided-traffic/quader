@@ -238,6 +238,15 @@
         >&ngsp;<span>{{ u.before }}<quader-value-list [values]="u.repos" [stop]="u.stop" />{{ u.after }}</span>
       </p>
     }
+    <!-- A Conan archive a remote stored past the bounds of its check (formats/conan.md Q-CONAN-49, H-4391): the mark and what it means,
+         where a person decides whether to trust the version; the binary it belongs to carries the mark as well. -->
+    @if (conanUnchecked()) {
+      <p class="version-note" data-testid="conan-unchecked-note">
+        <quader-conan-unchecked-mark />&ngsp;<span i18n="@@pkg.conan.unchecked.note"
+          >A remote stored an archive of this version without comparing its files with the revision's manifest: it is larger than Quader unpacks to check it.</span
+        >
+      </p>
+    }
     <!-- The upstream of every remote that holds the version no longer offers it (R-REPO-079, Q-UI-2196): the mark of the lists and the
          sentence its title holds, when Quader learned it and that the stored copy stays served, readable without a pointer. -->
     @if (upstreamGone(); as g) {
@@ -1601,6 +1610,11 @@
                       </dd>
                     }
                   </dl>
+                }
+                <!-- A Conan version's binaries of its newest recipe revision, each named by its configuration (formats/conan.md R-CONAN-026). -->
+                @if (conanBinaries(); as cb) {
+                  <h2 i18n="@@pkg.conan.binaries">Binaries</h2>
+                  <quader-conan-binaries [binaries]="cb" />
                 }
                 <!-- A Terraform provider's platforms with the hashes of a lock file (R-TF-013). -->
                 @if (terraformPlatforms().length > 0) {

@@ -24,7 +24,9 @@ type (
 		// checked are the files the checks read, by their path in the revision, with their SHA-256.
 		checked map[string][32]byte
 		// conaninfo is a package revision's conaninfo.txt; nil for a recipe revision.
-		conaninfo     []byte
+		conaninfo []byte
+		// recipe is the facts of a recipe revision's conanfile.py (Q-CONAN-63); nil for a package revision and a recipe without facts.
+		recipe        []byte
 		shadowing     shadowing
 		shadowSkipped bool
 	}
@@ -130,15 +132,22 @@ func commitRevision(ctx context.Context, tx formats.Tx, st Store, c formats.Comm
 	})
 	pub := rows.Published{RepoKey: p.repoKey, Key: key, Files: files, Actor: c.Actor}
 	ch := &change{ctx: ctx, tx: tx, st: st, repo: c.Repo, packages: c.Packages, ref: p.l.reference(), pkg: pkg}
-	if err := joinVersion(ch, c, p, live, &pub); err != nil {
+	v, err := joinVersion(ch, c, p, live, &pub)
+	if err != nil {
 		return err
 	}
 	_, at, err := c.Packages.BumpRevision(ctx, pkg)
 	if err != nil {
 		return err
 	}
-	if err := st.Complete(ctx, tx, r.ID, at, p.conaninfo); err != nil {
+	if err := st.Complete(ctx, tx, r.ID, at, p.conaninfo, p.recipe); err != nil {
 		return err
+	}
+	if p.l.isRecipe() {
+		// The newest recipe revision is this one now: the version requires what its recipe does (R-API-086).
+		if err := st.PutDependencies(ctx, tx, int64(v)); err != nil {
+			return err
+		}
 	}
 	return st.RecordPublished(ctx, tx, pub)
 }
@@ -180,31 +189,32 @@ func sameFiles(files []rows.File, checked map[string][32]byte) bool {
 
 // joinVersion links the files of a completed revision to the version of its reference, which the first recipe revision creates, and notes
 // in pub what guarded a package's first version.
-func joinVersion(ch *change, c formats.CommitEvent, p *completion, live []formats.VersionRow, pub *rows.Published) error {
+func joinVersion(ch *change, c formats.CommitEvent, p *completion, live []formats.VersionRow, pub *rows.Published) (formats.VersionID, error) {
 	ctx, first := ch.ctx, len(live) == 0
 	if first && p.shadowSkipped {
 		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
-		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+		return 0, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			p.l.ref.Name+" lost its last version while this upload ran; try again.", errs.WithRetryAfter(time.Second))
 	}
 	target := formats.Target{
 		Package: p.l.ref.Name, Version: p.l.ref.VersionText(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy},
 	}
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
-		return err
+		return 0, err
 	}
 	if first {
 		res, err := c.Packages.AutoClaim(ctx, p.l.ref.Name)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = res.String(), p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return ch.link(p.l, pub.Files, live, c.Actor)
 }
 
-// link links the files of a completed revision to the version of its reference, conanfile.py of a recipe revision as its lead.
-func (c *change) link(l location, files []rows.File, live []formats.VersionRow, actor string) error {
+// link links the files of a completed revision to the version of its reference, conanfile.py of a recipe revision as its lead, and returns
+// the version.
+func (c *change) link(l location, files []rows.File, live []formats.VersionRow, actor string) (formats.VersionID, error) {
 	item := func(f rows.File) formats.ItemRef { return formats.ItemRef{ID: f.ItemID, Repo: c.repo, Path: f.Stored} }
 	lead := -1
 	if l.isRecipe() {
@@ -212,7 +222,7 @@ func (c *change) link(l location, files []rows.File, live []formats.VersionRow, 
 	}
 	if _, found := versionOf(live, l); !found && lead < 0 {
 		// A recipe revision the repository holds has its version; without it the binary has nothing to join.
-		return noRecipe()
+		return 0, noRecipe()
 	}
 	first := formats.ItemRef{}
 	if lead >= 0 {
@@ -220,14 +230,14 @@ func (c *change) link(l location, files []rows.File, live []formats.VersionRow, 
 	}
 	v, err := c.version(live, first, actor)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for i, f := range files {
 		if err := c.packages.LinkItem(c.ctx, item(f), v, i == lead); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return nil
+	return v, nil
 }
 
 // ServeCheck refuses a pending file of a local repository on every route, /files/ included (R-CONAN-014): a revision that is not complete

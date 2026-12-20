@@ -1033,6 +1033,7 @@ type ConanRevision struct {
 	RevisedAt  pgtype.Timestamptz
 	Conaninfo  []byte
 	LastFileAt pgtype.Timestamptz
+	Recipe     json.RawMessage
 }
 
 type CondaBuild struct {

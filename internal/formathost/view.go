@@ -194,6 +194,8 @@ func (b viewBridge) Fetch() view.FetchRule {
 		return view.FetchAnyFile
 	case formats.FetchDocument:
 		return view.FetchDocument
+	case formats.FetchLeadName:
+		return view.FetchLeadName
 	}
 	return view.FetchLeadFile
 }
