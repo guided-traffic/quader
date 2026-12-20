@@ -174,13 +174,17 @@ quader-search-field {
     border-radius: var(--quader-radius-s);
     cursor: pointer;
 
-    &:hover {
+    // Under the pointer and active, the menu's hover fill, on which the muted text reads in the entry's own colour: the muted grey is
+    // 4.41:1 on it in Warm's dark scheme (palette.spec.ts).
+    &:hover,
+    &.active {
+      --quader-text-muted: var(--quader-control-fg);
+
       background: var(--quader-menu-hover);
     }
 
-    // The active entry: the menu's hover fill and the focus ring, since the focus itself stays in the field.
+    // The active entry also carries the focus ring, since the focus itself stays in the field.
     &.active {
-      background: var(--quader-menu-hover);
       outline: var(--quader-focus-ring);
       outline-offset: -2px;
     }

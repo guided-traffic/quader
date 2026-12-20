@@ -169,7 +169,8 @@ Warm's contrast, computed from the values above (the same as `palette.spec.ts` h
 |---|---|---|
 | Accent as text on the page, the filled field, a dialog | 5.2:1, 4.7:1, 5.2:1 | 6.9:1, 4.8:1, 5.9:1 |
 | Text on the confirm button, at rest and under the pointer | 5.2:1, 7.3:1 | 5.4:1, 6.7:1 |
-| Link on the page, on the selected row | 7.3:1, 6.3:1 | 9.0:1, 6.8:1 |
+| Link on the page, on the selected row and a note's tint | 7.3:1, 6.3:1 | 9.0:1, 6.8:1 |
+| Text on a row under the pointer or the keyboard (a menu item, a search result, a picker's option) | 7.8:1 | 6.7:1 |
 | Text and muted text on the page; muted on the filled field | 8.9:1, 5.4:1; 4.9:1 | 14.3:1, 9.4:1; 6.5:1 |
 | The block title on the frame | 16.1:1 | 15.3:1 |
 | The chosen segment's text on its fill (over the page) | 5.6:1 | 7.5:1 |
@@ -178,6 +179,11 @@ Warm's contrast, computed from the values above (the same as `palette.spec.ts` h
 | Warning's word on the page, on the filled field | 5.8:1, 5.2:1 | 8.8:1, 6.1:1 |
 | A pill's word: positive, warning, error, info, neutral | 5.2:1, 4.8:1, 6.8:1, 13.4:1, 7.9:1 | 9.2:1, 9.2:1, 8.3:1, 10.4:1, 10.5:1 |
 | The toast's action | 6.7:1 | 6.7:1 |
+
+Two pairs miss in Warm and are not drawn: the accent on its own tint (4.48:1 light), so a note of the manual has its title in the
+link's step and only its line in the accent; and the muted grey on the menu's hover fill (4.41:1 dark), so a row on that fill
+binds `--quader-text-muted` (the switcher's `--quader-nav-fg-muted`) to `--quader-control-fg`. `palette.spec.ts` reads both from the
+stylesheets.
 
 The renders take Cold with `UI_RENDERS_THEME=cold` ([web-ui.md](web-ui.md#renders-of-every-screen)); every other run is Warm.
 
@@ -513,7 +519,7 @@ audit screens with data, light in English and dark in German; no violation and n
 | `--quader-link` | table head | 4.5:1 | `#2f5ca0` on `#fbfafd`: 6.4:1 | `#9dc7f1` on `#28272d`: 8.4:1 | help page contents ("On this page") |
 | `--quader-link` | row hover | 4.5:1 | `#2f5ca0` on `#e9f3fc`: 5.9:1 | `#9dc7f1` on `#1d283e`: 8.3:1 | link in a hovered row |
 | `--quader-link` | dialog | 4.5:1 | `#2f5ca0` on `#ffffff`: 6.6:1 | `#9dc7f1` on `#28272d`: 8.4:1 | link in a dialog |
-| `--quader-link` | selected row | 4.5:1 | `#2f5ca0` on `#e9f3fc`: 5.9:1 | `#9dc7f1` on `#1d283e`: 8.3:1 | link in the current audit row |
+| `--quader-link` | selected row | 4.5:1 | `#2f5ca0` on `#e9f3fc`: 5.9:1 | `#9dc7f1` on `#1d283e`: 8.3:1 | link in the current audit row, a note's title in the manual |
 | `on-secondary-container` | selected row | 4.5:1 | `#18171d` on `#e9f3fc`: 15.9:1 | `#ececef` on `#1d283e`: 12.5:1 | selected tree item, active access tab |
 | `on-surface` | selected row | 4.5:1 | `#3a383f` on `#e9f3fc`: 10.3:1 | `#ececef` on `#1d283e`: 12.5:1 | cell text in the current audit row |
 | `on-surface-variant` | selected row | 4.5:1 | `#626168` on `#e9f3fc`: 5.5:1 | `#bfbfc3` on `#1d283e`: 8.0:1 | muted text in the current audit row |
@@ -552,7 +558,7 @@ audit screens with data, light in English and dark in German; no violation and n
 | `--quader-control-fg` | default button hover on the frame | 4.5:1 | `#3a383f` on `#ececef`: 9.8:1 | `#ececef` on `#66656a`: 4.9:1 | the Admin button under the pointer |
 | `--quader-nav-fg` | side bar | 4.5:1 | `#3a383f` on `#ececef`: 9.8:1 | `#ececef` on `#28272d`: 12.6:1 | sidebar entries, the top bar's quiet buttons |
 | `--quader-nav-fg` | top bar hover | 4.5:1 | `#3a383f` on `#dedee1`: 8.6:1 | `#ececef` on `#39383e`: 9.8:1 | a sidebar entry or a top bar button under the pointer |
-| `--quader-control-fg` | menu item hover | 4.5:1 | `#3a383f` on `#f0f0f1`: 10.2:1 | `#ececef` on `#4f4e53`: 7.0:1 | a menu item under the pointer |
+| `--quader-control-fg` | menu item hover | 4.5:1 | `#3a383f` on `#f0f0f1`: 10.2:1 | `#ececef` on `#4f4e53`: 7.0:1 | a menu item, a search result or a picker's option under the pointer or the keyboard, its muted text included |
 | `--quader-control-fg` | switcher panel | 4.5:1 | `#3a383f` on `#ffffff`: 11.6:1 | `#ececef` on `#28272d`: 12.6:1 | the projects in the switcher of the project sidebar |
 | `--quader-nav-fg-muted` | switcher panel | 4.5:1 | `#626168` on `#ffffff`: 6.1:1 | `#bfbfc3` on `#28272d`: 8.1:1 | the headings and keys in the switcher |
 | `--quader-search-fg` | search | 4.5:1 | `#3a383f` on `#ffffff`: 11.6:1 | `#ececef` on `#39383e`: 9.8:1 | the text typed into the top bar's search |

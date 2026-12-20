@@ -378,7 +378,10 @@ quader-root {
     font-size: 0.875rem;
     text-decoration: none;
 
+    // The key under the name reads in the entry's own colour on the hover fill: the muted grey is 4.41:1 on it in Warm's dark scheme.
     &:hover {
+      --quader-nav-fg-muted: var(--quader-control-fg);
+
       background: var(--quader-menu-hover);
     }
 
@@ -786,8 +789,11 @@ quader-root {
   text-decoration: none;
   cursor: pointer;
 
+  // A muted text in the item reads in the item's own colour on the hover fill: the muted grey is 4.41:1 on it in Warm's dark scheme.
   &:hover,
   &:focus {
+    --quader-text-muted: var(--quader-control-fg);
+
     background: var(--quader-menu-hover);
     outline: none;
   }

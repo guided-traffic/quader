@@ -248,8 +248,11 @@ a {
     color: inherit;
     text-decoration: none;
 
-    // The active result: the menu's hover fill and the focus ring, since the focus itself stays in the field.
+    // The active result: the menu's hover fill and the focus ring, since the focus itself stays in the field. Its muted text reads in
+    // the row's own colour: the muted grey is 4.41:1 on the hover fill in Warm's dark scheme (palette.spec.ts).
     &.active {
+      --quader-text-muted: var(--quader-control-fg);
+
       background: var(--quader-menu-hover);
       outline: var(--quader-focus-ring);
       outline-offset: -2px;
@@ -645,7 +648,8 @@ a {
   }
 }
 
-// An alert: GitHub's note, warning and tip, in a tinted box with its icon.
+// An alert: GitHub's note, warning and tip, in a tinted box with its icon. Its line is a mark (3:1); its title is text on the tint
+// (4.5:1), so a kind names the two apart: Warm's accent is 4.48:1 on its own tint (palette.spec.ts computes every kind).
 .alert {
   margin: 0 0 var(--quader-space-4);
   padding: var(--quader-space-3) var(--quader-space-4);
@@ -664,7 +668,7 @@ a {
   gap: var(--quader-space-2);
   margin-block-end: var(--quader-space-1) !important;
   font-weight: 600;
-  color: var(--alert-line);
+  color: var(--alert-ink);
 
   &::before {
     font-family: 'Material Icons';
@@ -675,8 +679,10 @@ a {
   }
 }
 
+// The title in the link's step of the accent, the line in the accent.
 .alert-note {
   --alert-line: var(--quader-accent);
+  --alert-ink: var(--quader-link);
   --alert-fill: var(--quader-accent-container);
 
   .alert-title::before {
@@ -687,6 +693,7 @@ a {
 // A tip is neutral: green is only for a positive status (Q-UI-88).
 .alert-tip {
   --alert-line: var(--quader-heading);
+  --alert-ink: var(--quader-heading);
   --alert-fill: var(--quader-surface-variant);
 
   .alert-title::before {
@@ -696,6 +703,7 @@ a {
 
 .alert-warning {
   --alert-line: var(--quader-status-warn);
+  --alert-ink: var(--quader-status-warn);
   --alert-fill: color-mix(in srgb, var(--quader-status-warn) 12%, transparent);
 
   .alert-title::before {

@@ -290,8 +290,10 @@ let nextId = 1;
       border-radius: var(--quader-radius-s);
       cursor: pointer;
     }
+    /* On the hover fill the second line takes the colour of the row: the muted grey is 4.41:1 there in the dark scheme of Warm. */
     .option:hover,
     .option.active {
+      --quader-text-muted: var(--quader-control-fg);
       background: var(--quader-menu-hover);
     }
     .option.active {

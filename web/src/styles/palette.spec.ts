@@ -5,6 +5,12 @@
 // A theme sets colours and nothing else; the last tests hold that.
 import tokensScss from './_tokens.scss' with { loader: 'text' };
 import warmScss from './_theme-warm.scss' with { loader: 'text' };
+import searchScss from './_search.scss' with { loader: 'text' };
+import shellScss from './_shell.scss' with { loader: 'text' };
+import docsScss from '../docs/docs.scss' with { loader: 'text' };
+import { AuditSearch } from '../app/features/audit/audit-search';
+import { PickField } from '../app/features/ci/pick-field';
+import { PrincipalField } from '../app/shared/ui/principal-field';
 
 type Scheme = 'light' | 'dark';
 type Palette = ReadonlyMap<string, readonly [string, string]>;
@@ -591,6 +597,73 @@ describe('palette', () => {
         expect(ratio(plate, colour(token, 'dark', p)), `${token} (${name})`).toBeGreaterThanOrEqual(3);
       }
     }
+  });
+
+  it('R-UI-044 an alert of the manual keeps its title at 4.5:1 and its text and links on its tint, for every kind, in both schemes of both themes', () => {
+    // Read from docs.scss: each kind's line, title (`--alert-ink`) and tint. A tint of `color-mix()` with transparent is its colour at
+    // that share over the page. Warm's accent is 4.48:1 on its own tint, so the note's title is the link's step (found by the renders).
+    const kinds = [...docsScss.matchAll(/^\.alert-(?!title)([a-z]+) \{([^}]*)/gm)];
+    expect(kinds.map((k) => k[1])).toEqual(['note', 'tip', 'warning']);
+    const low: string[] = [];
+    for (const [, kind = '', body = ''] of kinds) {
+      const prop = (name: string) => new RegExp(`--alert-${name}: (.+);`).exec(body)?.[1] ?? '';
+      for (const [name, p] of both) {
+        for (const scheme of ['light', 'dark'] as const) {
+          const page = colour('--quader-surface', scheme, p);
+          const tint = prop('fill');
+          const mix = /^color-mix\(in srgb, var\((--[a-z0-9-]+)\) (\d+)%, transparent\)$/.exec(tint);
+          const [r, g, b, a] = mix ? colour(mix[1] ?? '', scheme, p) : parse(tint, scheme, p);
+          const fill = over([r, g, b, mix ? Number(mix[2]) / 100 : a], page);
+          for (const [what, fg, min] of [
+            ['title', parse(prop('ink'), scheme, p), 4.5],
+            ['text', colour('--quader-on-surface', scheme, p), 4.5],
+            ['link', colour('--quader-link', scheme, p), 4.5],
+            ['line', parse(prop('line'), scheme, p), 3],
+          ] as const) {
+            const got = ratio(fg, fill);
+            if (got < min) low.push(`${kind}'s ${what} (${name}, ${scheme}): ${got.toFixed(2)}:1`);
+          }
+        }
+      }
+    }
+    expect(low).toEqual([]);
+  });
+
+  it('R-UI-044 a row on the menu\'s hover fill draws its muted text in a tone that holds 4.5:1 there, in both schemes of both themes', () => {
+    // The muted grey is 4.41:1 on the hover fill in Warm's dark scheme (the docs' search, found by the renders): every rule that lays the
+    // fill under a row (a search result, a menu item, a picker's option, a project of the switcher) binds the muted tones its row reads to
+    // a tone that holds. The components' own styles are read as compiled; the compiler writes a custom property's name as `--%NS%quader-…` until the page's namespace is known.
+    const compiled = (c: unknown) => ((c as { ɵcmp: { styles: readonly string[] } }).ɵcmp.styles ?? []).join('\n').replaceAll('%NS%', '');
+    const sheets: Record<string, string> = {
+      '_search.scss': searchScss,
+      '_shell.scss': shellScss,
+      'docs.scss': docsScss,
+      'audit-search.ts': compiled(AuditSearch),
+      'pick-field.ts': compiled(PickField),
+      'principal-field.ts': compiled(PrincipalField),
+    };
+    const muted = ['--quader-text-muted', '--quader-nav-fg-muted'];
+    const found: string[] = [];
+    let rows = 0;
+    for (const [file, css] of Object.entries(sheets)) {
+      // A rule's own declarations: the text between two braces (a nested rule starts a new run).
+      const runs = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').split(/[{}]/);
+      for (const run of runs.filter((r) => /background:\s*var\(--quader-menu-hover\)/.test(r))) {
+        rows++;
+        const bound = [...run.matchAll(/(--quader-[a-z-]+):\s*var\((--quader-[a-z0-9-]+)\)/g)].filter((m) => muted.includes(m[1] ?? ''));
+        if (bound.length === 0) found.push(`${file}: a row on the hover fill keeps the muted grey`);
+        for (const [, token = '', tone = ''] of bound) {
+          for (const [name, p] of both) {
+            for (const scheme of ['light', 'dark'] as const) {
+              const r = measure(tone, 'menu item hover', scheme, p);
+              if (r < 4.5) found.push(`${file}: ${token} as ${tone} (${name}, ${scheme}): ${r.toFixed(2)}:1`);
+            }
+          }
+        }
+      }
+    }
+    expect(rows, 'the rules that lay the hover fill').toBeGreaterThanOrEqual(7);
+    expect(found).toEqual([]);
   });
 
   it('R-UI-293 Warm sets only tokens that Cold has, so every component reads it through the tokens it already reads', () => {
