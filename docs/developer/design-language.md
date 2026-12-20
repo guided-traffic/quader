@@ -244,6 +244,17 @@ mark on the card (3.01:1). `palette.spec.ts` computes every pair, and two more r
   before two steps look alike to a reader with a red-green deficiency.
 - **A mark is a tone of its fill.** Its hue in CIE LCh is within 12 degrees of its fill's (the widest today: the dark High mark,
   9.5 degrees), so that a change of one cannot split them.
+- **A step is no accent.** Every fill and mark is at least 9 from the theme's accent, its fill and its link, in both schemes of both
+  themes. The closest: High's fill and Warm's light accent (9.1).
+
+**Warm's High mark** is its own, `#ea3940` / `#fe7769` (the owner's choice of 2026-12-20); every other step is Cold's. Cold's High
+mark is 3.0 from Warm's dark accent and 6.4 from its light link, so a High finding's icon read as a link. Warm's is 10.1 or more from
+the accent and the link and 9.8 from the error's reds. The light one is brighter than its fill, not deeper: a deep vivid red is as
+dark as Medium's mark and 1.7 from it under deuteranopia.
+
+| Warm `--quader-sev-high-mark` | Page (= raised) | Card | Table head | Row hover |
+|---|---|---|---|---|
+| light `#ea3940` / dark `#fe7769` | 4.1:1 / 6.7:1 | 3.9:1 / 5.7:1 | 3.8:1 / 6.2:1 | 3.8:1 / 5.9:1 |
 
 In the dark scheme the deep Critical band is lit only by its edge: at 390 px a band of two Critical findings is one pixel row of
 `#d95853` between High's fill (about 1.4:1) and the page (4.6:1), visible and faint ([Q-UI-861](../spec/api-and-ui.md#q-ui-861--a-bands-edge-is-drawn-on-every-day-its-severity-has-a-finding-on-the-bands-true-top)).
@@ -646,10 +657,8 @@ on it today.
 - The dialogs, tabs, checkboxes, menus and tooltips are Quader's own since Q-UI-126 was finished; their measures follow the
   reference's modal and tab strip as far as the development agent measured them, and no screen of the owner has confirmed
   their look yet (the walkthrough does).
-- Warm keeps Cold's severity scale. Its steps stay apart (neighbouring marks 11.4 or more, CIEDE2000) and every mark keeps 3:1 on Warm's
-  page, card, table head and hovered row. Against Warm's accent it is close: High's mark is 3.0 from the accent in the dark scheme
-  (`#f6815b`, `#f0875a`) and 6.4 from a link in the light one (`#9c1e18`, `#9a3412`); High's fill is 9.1 from the accent. On a page of
-  findings a High mark and an accent-coloured link or tab look alike; the word beside every mark tells them apart (WCAG 1.4.1). The
-  render checks see Warm on every push; Cold only in a run by hand (`UI_RENDERS_THEME=cold`).
+- Warm keeps Cold's severity scale but for High's mark ([The severity scale](#the-severity-scale)). High's fill, `#c9302a`, is 9.1 from
+  Warm's light accent `#c2410c`: apart, with little to spare. The render checks see Warm on every push; Cold only in a run by hand
+  (`UI_RENDERS_THEME=cold`).
 - A component's own fill that is not among the computed pairs is checked by axe only on the journey screens that show it
   ([Contrast of the text tones](#contrast-of-the-text-tones-on-the-surfaces-they-sit-on)).

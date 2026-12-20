@@ -587,6 +587,24 @@ describe('palette', () => {
     expect(apart).toEqual([]);
   });
 
+  it('R-UI-092 R-UI-293 every step of the severity scale stands apart from the accent and the link: at least 9 (CIEDE2000), in both schemes of both themes', () => {
+    // Warm's High mark was Cold's, 3.0 from Warm's dark accent and 6.4 from its light link: a High finding's icon read as a link. 9 is
+    // the distance the scale's neighbours keep from each other; the closest pair now is High's fill and Warm's light accent at 9.1.
+    const steps = ['critical', 'high', 'medium', 'low'].flatMap((s) => [`--quader-sev-${s}`, `--quader-sev-${s}-mark`]);
+    const close: string[] = [];
+    for (const [name, p] of both) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const step of steps) {
+          for (const token of ['--quader-accent', '--quader-accent-fill', '--quader-link']) {
+            const d = deltaE2000(colour(step, scheme, p), colour(token, scheme, p));
+            if (d < 9) close.push(`${step} and ${token} (${name}, ${scheme}): ${d.toFixed(1)}`);
+          }
+        }
+      }
+    }
+    expect(close).toEqual([]);
+  });
+
   it('R-UI-044 the logo plate lifts a dark mark off the dark scheme: the mark reaches 3:1 on it, and the plate stands out from every surface', () => {
     // Debian's swirl (#a80030, its open use logo) has no variant for a dark ground; on the dark surfaces it is 1.9:1 to 2.3:1.
     const swirl: Rgba = [0xa8, 0x00, 0x30, 1];
