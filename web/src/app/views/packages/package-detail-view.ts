@@ -334,7 +334,7 @@ export class PackageDetailView {
       sortable: !this.model(),
     },
     // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708), sorted by the grade; a table
-    // with only one of them keeps its own column (an Ansible collection or a Debian package has no grade).
+    // with only one of them keeps its own column (an Ansible collection or a generic file has no grade).
     ...securityColumns('version', this.graded(), this.malwareShown(), 'vulnerabilities', true),
     // A model's commits by their date; the store's date then gives its room below 64 rem (Q-UI-308).
     ...(this.dated() ? [committedColumn()] : []),
