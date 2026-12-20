@@ -60,6 +60,10 @@ name from its `composer.json`, and asks **Version** only when the `composer.json
 `https://repo.packagist.org/` in the field; **Test connection** shows each stage and says when the address is a web page rather than a
 Composer repository. A virtual asks its **Members** and its **Deployment target**, the local repository that takes its uploads.
 
+**Security advisories** under **Advanced settings** starts at **From Quader's advisory data**: Composer then learns of known
+vulnerabilities from the repository, so an update leaves out affected versions and `composer audit` lists them; no package name leaves
+Quader. **Off** answers none.
+
 ## A version's page
 
 | Block | What it shows |
