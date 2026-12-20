@@ -20,7 +20,7 @@ tested, and not yet stable.
 
 ## ✨ Features
 
-- 📦 **Twenty formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), RPM packages, Alpine and OpenWrt packages (apk), Conda packages, Rust crates (Cargo), PHP packages (Composer), Ruby gems (RubyGems), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face models and datasets, Ollama models, generic files, ClamAV signatures.
+- 📦 **Twenty-one formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), RPM packages, Alpine and OpenWrt packages (apk), Conda packages, Rust crates (Cargo), PHP packages (Composer), Ruby gems (RubyGems), Dart and Flutter packages (pub), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face models and datasets, Ollama models, generic files, ClamAV signatures.
 - 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
 - 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
 - 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
@@ -69,11 +69,11 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Cargo | `cargo` | ✅ local · remote · virtual |
 | PHP Composer | `composer` | ✅ local · remote · virtual |
 | RubyGems | `gem`, Bundler | ✅ local · remote · virtual |
+| Dart and Flutter (pub) | `dart pub`, `flutter pub` | ✅ local · remote |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |
 | Conan | `conan` | 🗓️ later |
-| Dart and Flutter pub | `dart pub`, `flutter pub` | 🗓️ later |
 | Hex | `mix` | 🗓️ later |
 | Swift packages | `swift package` | 🗓️ later |
 | CRAN | R | 🗓️ later |
