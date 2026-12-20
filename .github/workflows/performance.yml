@@ -447,6 +447,7 @@ jobs:
       # before it removes the cluster.
       - name: Upload the manifests and the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: k8s-matrix-${{ matrix.leg }}
@@ -502,6 +503,7 @@ jobs:
 
       - name: Upload the failing input
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: fuzz-stored-format
@@ -634,6 +636,7 @@ jobs:
 
       - name: Upload the findings and the pictures of the failed screens
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: ui-layout-findings-${{ matrix.shard }}
@@ -643,6 +646,7 @@ jobs:
 
       - name: Upload the render report
         if: success() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: ui-layout-report-${{ matrix.shard }}
@@ -864,6 +868,7 @@ jobs:
 
       - name: Upload the report (perf-vuln.json), the go test -json stream and the replicas' logs of a failed run
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: vuln-perf
@@ -1078,6 +1083,7 @@ jobs:
 
       - name: Upload the load records, the client logs and the k6 logs and summaries
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-npm-artifacts-npm-ha-soak
@@ -1091,6 +1097,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-npm-cluster-state-npm-ha-soak
@@ -1320,6 +1327,7 @@ jobs:
 
       - name: Upload the k6 logs and summaries, the pod watch, the events and the driver output
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-artifacts-${{ matrix.set }}
@@ -1329,6 +1337,7 @@ jobs:
 
       - name: Upload the Playwright report, traces and screenshots
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-playwright-${{ matrix.set }}
@@ -1342,6 +1351,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-cluster-state-${{ matrix.set }}
@@ -1587,6 +1597,7 @@ jobs:
 
       - name: Upload the matrix report, the clients image log, the test upstream's counters, the client logs and the k6 logs
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-nuget-artifacts-${{ matrix.set }}
@@ -1600,6 +1611,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-nuget-cluster-state-${{ matrix.set }}
@@ -1785,6 +1797,7 @@ jobs:
 
       - name: Upload the matrix report, the clients image log, the test upstream's counters, the client logs and the k6 logs
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-drain-pooler-artifacts-${{ matrix.set }}
@@ -1798,6 +1811,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-drain-pooler-cluster-state-${{ matrix.set }}
@@ -2177,6 +2191,7 @@ jobs:
 
       - name: Upload the build log
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: docs-search-index
@@ -2587,6 +2602,7 @@ jobs:
 
       - name: Upload the job logs (ci-job-*.log), the clients image logs and the test output
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-ci-artifacts-${{ matrix.set }}
@@ -2600,6 +2616,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-ci-cluster-state-${{ matrix.set }}
@@ -2807,6 +2824,7 @@ jobs:
 
       - name: Upload the job logs (ci-job-*.log), the clients image logs and the test output
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-bastion-artifacts-${{ matrix.set }}
@@ -2816,6 +2834,7 @@ jobs:
 
       - name: Upload the Playwright report, traces and screenshots
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-bastion-playwright-${{ matrix.set }}
@@ -2829,6 +2848,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-bastion-cluster-state-${{ matrix.set }}
@@ -3047,6 +3067,7 @@ jobs:
 
       - name: Upload the job logs (ci-job-*.log), the clients image logs and the test output
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-vuln-artifacts-${{ matrix.set }}
@@ -3056,6 +3077,7 @@ jobs:
 
       - name: Upload the Playwright report, traces and screenshots
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-vuln-playwright-${{ matrix.set }}
@@ -3069,6 +3091,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-vuln-cluster-state-${{ matrix.set }}
@@ -3255,6 +3278,7 @@ jobs:
 
       - name: Upload the timings of the drill, the job logs and the test output
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-backup-artifacts
@@ -3268,6 +3292,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-backup-cluster-state
@@ -3458,6 +3483,7 @@ jobs:
 
       - name: Upload the job logs and the test output
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-edge-artifacts
@@ -3471,6 +3497,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-edge-cluster-state
@@ -3629,6 +3656,7 @@ jobs:
 
       - name: Upload the job logs and the test output
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-alerts-artifacts
@@ -3642,6 +3670,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-alerts-cluster-state
@@ -3863,6 +3892,7 @@ jobs:
 
       - name: Upload the job logs (ci-job-*.log), the clients image logs, the upgrade's records and the test output
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-upgrade-artifacts-${{ matrix.set }}
@@ -3872,6 +3902,7 @@ jobs:
 
       - name: Upload the Playwright report, traces and screenshots
         if: always() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-upgrade-playwright-${{ matrix.set }}
@@ -3885,6 +3916,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-upgrade-cluster-state-${{ matrix.set }}

@@ -362,6 +362,7 @@ jobs:
           test -s "$bastion"
 
       - name: Upload the SPDX SBOM as a workflow artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: guidedtraffic-quader_${{ steps.version.outputs.version }}.spdx.json
@@ -369,6 +370,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload the documentation image's SPDX SBOM as a workflow artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: guidedtraffic-quader-docs_${{ steps.version.outputs.version }}.spdx.json
@@ -376,6 +378,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload the Bastion image's SPDX SBOM as a workflow artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: guidedtraffic-quader-bastion_${{ steps.version.outputs.version }}.spdx.json
@@ -657,6 +660,7 @@ jobs:
           test -s "$postgres"
 
       - name: Upload the SPDX SBOMs as workflow artifacts
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: guidedtraffic-quader-docs-search_${{ steps.version.outputs.version }}.spdx

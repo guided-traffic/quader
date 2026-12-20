@@ -267,6 +267,7 @@ jobs:
 
       - name: Upload the Playwright report, traces and screenshots
         if: always() && inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-${{ inputs.format }}-playwright-${{ inputs.set }}
@@ -278,6 +279,7 @@ jobs:
       # the client logs, a matrix report and k6 logs where the set writes them, the evidence of a stall and the neighbours' record.
       - name: Upload the report, the clients image log, the test upstream's counters, the client logs and the k6 logs
         if: always() && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-${{ inputs.format }}-artifacts-${{ inputs.set }}
@@ -291,6 +293,7 @@ jobs:
 
       - name: Upload the cluster state (failure only)
         if: failure() && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-${{ inputs.format }}-cluster-state-${{ inputs.set }}
