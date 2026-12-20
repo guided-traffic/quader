@@ -22173,10 +22173,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1200 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1201 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1200 questions</summary>
+<summary>Q-UI: 1201 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23378,6 +23378,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2450](spec/api-and-ui.md#q-ui-2450--the-upload-of-an-apk-and-a-conda-package-asks-only-for-the-directories-of-its-path) | The upload of an apk and a Conda package asks only for the directories of its path | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2451](spec/api-and-ui.md#q-ui-2451--a-check-box-or-a-group-that-a-field-follows-keeps-a-fields-room-before-it) | A check box or a group that a field follows keeps a field's room before it | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2455](spec/api-and-ui.md#q-ui-2455--a-go-modules-retracted-version-is-retracted) | A Go module's retracted version is Retracted | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-UI-2456](spec/api-and-ui.md#q-ui-2456--a-name-in-a-pages-heading-breaks-after-its-marks-before-it-breaks-inside-a-word) | A name in a page's heading breaks after its marks before it breaks inside a word | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2460](spec/api-and-ui.md#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display) | A failed download's stages and a connection test's share one display | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 | [Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace) | The failure's cell is one sentence, and the opened row shows the stages, the attempts and the trace | Decided by the development agent on 2026-12-20 | (a). | [ADR-845](#adr-845--a-failure-of-a-download-says-whose-it-is-keeps-what-its-attempt-saw-and-is-retried-only-where-another-attempt-can-end-otherwise) |
 

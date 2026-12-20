@@ -10532,7 +10532,9 @@ of a word (the German heading of the authentication settings read "Authentifizie
 longer than 20 letters carries a soft hyphen at a joint of its compound, so that no run of letters is longer, and breaks there with a
 hyphen wherever its line is too short (a heading, a label of the sidebar); a name in a heading (an element marked `translate="no"`)
 longer than 16 characters is a token that may break where it must (Q-UI-425)
-([Q-UI-1091](#q-ui-1091--a-long-german-word-carries-soft-hyphens-at-the-joints-of-its-compound-and-a-heading-never-breaks-inside-a-word)).
+([Q-UI-1091](#q-ui-1091--a-long-german-word-carries-soft-hyphens-at-the-joints-of-its-compound-and-a-heading-never-breaks-inside-a-word)),
+after its `/`, `:`, `.`, `-` and `_` first and inside a part only where the part is longer than the line, the version after a package's
+name whole while it fits ([Q-UI-2456](#q-ui-2456--a-name-in-a-pages-heading-breaks-after-its-marks-before-it-breaks-inside-a-word)).
 
 No line starts with a separator: a separator drawn before its item (the middle dot of `.dot-before` and of a line of facts) stands on
 the line of what it follows, or a clip hides it at a line's start (`.dot-separated`); any other separator ends the item before it, as a
@@ -45810,6 +45812,24 @@ directive and pkg.go.dev say "retracted", never "yanked"; the page said "Yanked.
 
 **Choice:** (a). Go has no yank of its own in Quader, so no act and no dialog carries the word. **Applied in the spec:** R-API-085;
 [formats/go.md](formats/go.md) R-GO-009.
+
+### Q-UI-2456 · A name in a page's heading breaks after its marks before it breaks inside a word
+
+Status: **Decided by the development agent on 2026-12-20** (package FOLLOW-1) — selected from the options below; it stands until the
+owner objects. Built: `named` and the input `version` of [page-header.ts](../../web/src/app/shared/ui/page-header.ts), `NAME_MARKS` of
+[break-parts.ts](../../web/src/app/shared/break-parts.ts). Test: the R-UI-171 case of `page-header.spec.ts` (web unit, about 0.1 s).
+
+Context: the `<h1>` of an object's page held its name as one text with `overflow-wrap: anywhere`. Where the name had no break the
+browser takes, it broke wherever the line ended: at 390 px the page of the pub package `acme_customer_portal_accessibility_widgets_for_flutter`
+read "acme_customer_portal_acces" / "sibility_widgets_for_flutter" (render `package-version-pub-long`).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The header puts a `<wbr>` after each run of `/`, `:`, `.`, `-`, `_` of a name, as text, and keeps the version after it whole while it fits (`quader-version-text`) (chosen)** | Every page that names its object gains it at once; the heading's accessible name stays the name | A page whose heading ends with a version says which (`[version]`) |
+| (b) The pieces as boxes (`quader-parts-text`) | The helper of the identities | A box per piece puts spaces into the accessible name ("@acme/ payments. ledger") |
+| (c) `hyphens: auto` | One rule | A name is no word of a language; the hyphens a dictionary finds in it are not the name's own |
+
+**Choice:** (a). **Applied in the spec:** R-UI-171.
 
 ### Q-UI-2460 · A failed download's stages and a connection test's share one display
 

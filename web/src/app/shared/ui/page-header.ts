@@ -1,5 +1,6 @@
-import { Component, ViewEncapsulation, input } from '@angular/core';
+import { Component, ViewEncapsulation, computed, input } from '@angular/core';
 import { AddressField } from '../address-field';
+import { NAME_MARKS, VersionText, breakParts } from '../break-parts';
 
 /**
  * The header of a page (Q-UI-307, the style guide's anatomy of a page): the object's name as the `<h1>`, one muted sentence,
@@ -9,11 +10,12 @@ import { AddressField } from '../address-field';
  * object are the page's tabs, under the header; a way up to a list is the breadcrumb. A list's page may show its number of
  * entries after the heading (`count`). A picture of the page (projected with `art`, the flow on Set up client, Q-UI-800) stands at the
  * row's end and decides itself where it shows. The object's own picture (projected with `picture`, a package's icon, R-NUGET-038) stands
- * before the heading.
+ * before the heading. A name breaks after its marks (`/`, `:`, `.`, `-`, `_`) before it breaks inside a word, and a version after it
+ * (`version`) stays whole while it fits (Q-UI-2456).
  */
 @Component({
   selector: 'quader-page-header',
-  imports: [AddressField],
+  imports: [AddressField, VersionText],
   encapsulation: ViewEncapsulation.None,
   template: `
     <header class="page-header-row">
@@ -21,7 +23,9 @@ import { AddressField } from '../address-field';
         <div class="page-header-title">
           <ng-content select="[picture]" />
           <h1 tabindex="-1" [attr.translate]="name() ? 'no' : null"
-            >{{ heading() }}@if (count() !== null) {&ngsp;<span class="badge heading-count" translate="no">{{ count() }}</span>}</h1
+            >@if (name()) {@for (p of named().parts; track $index) {{{ p }}<wbr />}@if (named().version; as v) {&ngsp;<quader-version-text
+                [value]="v"
+              />}} @else {{{ heading() }}}@if (count() !== null) {&ngsp;<span class="badge heading-count" translate="no">{{ count() }}</span>}</h1
           >
         </div>
         @if (description()) {
@@ -131,4 +135,19 @@ export class PageHeader {
   readonly addresses = input<readonly string[]>([]);
   readonly addressLabel = input($localize`:@@address.label:Client address`);
   readonly copyLabel = input($localize`:@@address.copy:Copy client address`);
+  /**
+   * The version that ends a name's heading (a package's version page: "flutter_local_notifications 17.2.1"): it stays whole while it
+   * fits, so the line breaks in the name or before the version, never after one of the version's dots (Q-UI-2456); empty for none.
+   */
+  readonly version = input<string | null | undefined>('');
+  /**
+   * A name's heading in the pieces after which it breaks (`NAME_MARKS`): `@acme/` `payments-` `ledger`, each followed by a place to break,
+   * as text, so the heading's accessible name stays the name; and the version that ends it, where the heading ends with `version`.
+   */
+  protected readonly named = computed(() => {
+    const h = this.heading();
+    const v = this.version() ?? '';
+    const tail = v !== '' && h.endsWith(' ' + v);
+    return { parts: breakParts(tail ? h.slice(0, -v.length - 1) : h, NAME_MARKS), version: tail ? v : '' };
+  });
 }

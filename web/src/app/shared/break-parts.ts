@@ -6,6 +6,8 @@ export const ADDRESS_MARKS = './:';
 export const KEY_MARKS = '._';
 /** The marks after which a name, a path or a signer's identity (a URL, a distinguished name) breaks (Q-UI-969). */
 export const IDENTITY_MARKS = '/.@,';
+/** The marks after which an object's name in a page's heading breaks (Q-UI-2456): a path, a Maven coordinate, a key, a package name. */
+export const NAME_MARKS = '/:.-_';
 
 /**
  * A value in the pieces after which a line may break, each piece ending with its run of `marks` ("https://", "gitlab.", "refs/"); a

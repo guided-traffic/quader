@@ -82748,7 +82748,7 @@
     <unit id="address.label">
       <notes>
         <note category="location">src/app/shared/address-field.ts:113</note>
-        <note category="location">src/app/shared/ui/page-header.ts:132</note>
+        <note category="location">src/app/shared/ui/page-header.ts:136</note>
       </notes>
       <segment>
         <source>Client address</source>
@@ -82757,7 +82757,7 @@
     <unit id="address.copy">
       <notes>
         <note category="location">src/app/shared/address-field.ts:115</note>
-        <note category="location">src/app/shared/ui/page-header.ts:133</note>
+        <note category="location">src/app/shared/ui/page-header.ts:137</note>
       </notes>
       <segment>
         <source>Copy client address</source>

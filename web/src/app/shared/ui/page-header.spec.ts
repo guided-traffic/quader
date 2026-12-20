@@ -67,4 +67,27 @@ describe('Page header and empty state', () => {
     expect(css).toMatch(/quader-page-header \.page-header-actions\s*\{[^}]*flex-wrap: wrap/);
     expect(css).not.toContain('client-row');
   });
+
+  it('R-UI-171 a name in the heading breaks after its slashes, colons, dots, hyphens and underscores, and the version after it stays whole', async () => {
+    @Component({
+      imports: [PageHeader],
+      template: `<quader-page-header heading="@acme/payments.ledger_tools 1.10.2" [name]="true" version="1.10.2" />
+        <quader-page-header heading="Members" />`,
+    })
+    class Named {}
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [Named] }).compileComponents();
+    const fixture = TestBed.createComponent(Named);
+    await settle(fixture);
+    const [named, noun] = [...(fixture.nativeElement as HTMLElement).querySelectorAll('h1')];
+    // The accessible name is the heading as written: the places to break are <wbr>, not spaces.
+    expect(named!.textContent).toBe('@acme/payments.ledger_tools 1.10.2');
+    const pieces = [...named!.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== '').map((n) => n.textContent);
+    expect(pieces).toEqual(['@acme/', 'payments.', 'ledger_', 'tools']);
+    expect(named!.querySelectorAll(':scope > wbr').length).toBe(4);
+    expect(named!.querySelector('quader-version-text')?.textContent).toBe('1.10.2');
+    expect(named!.querySelector('quader-version-text wbr')).toBeNull();
+    expect(noun!.querySelector('wbr')).toBeNull();
+    expect(noun!.textContent).toBe('Members');
+  });
 });

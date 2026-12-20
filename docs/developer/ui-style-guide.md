@@ -110,6 +110,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   (`&#xAD;`) at a joint of its compound in the German file, which `make web-i18n-check` holds
   ([GLOSSARY.md](../../web/src/locale/GLOSSARY.md)), and the renders' check `heading-broken` refuses a heading broken inside a word
   ([Q-UI-1091](../spec/api-and-ui.md#q-ui-1091--a-long-german-word-carries-soft-hyphens-at-the-joints-of-its-compound-and-a-heading-never-breaks-inside-a-word)).
+  A name in `<quader-page-header [name]="true">` breaks after its `/`, `:`, `.`, `-` and `_` first; a version that ends the heading
+  (`[version]`) stays whole while it fits ([Q-UI-2456](../spec/api-and-ui.md#q-ui-2456--a-name-in-a-pages-heading-breaks-after-its-marks-before-it-breaks-inside-a-word)).
   A label of the sidebar that wraps keeps its icon on its first line.
   An icon never stands directly in a table cell: a status is the badge, an icon before a text that may wrap is `.icon-name`
   (`status-rule.mjs` fails the lint otherwise; [Q-UI-560](../spec/api-and-ui.md#q-ui-560--an-icon-in-a-table-cell-is-one-element-with-its-word),
