@@ -142,7 +142,7 @@ stores the archive again, the row live (`ComposerPutRemoteVersion`).
 ## The view, the dependencies, the runtime and the exposure
 
 Every write of a version (the upload's `OnCommit`, a fill's `commitFill`, a copy's `storeCopied`) writes the version's attributes
-(description and keywords, which the search reads) and, through `PutVersionFacts`, its rows of `package_runtimes` and
+(description and keywords, which the search reads, without a NUL character, which `jsonb` refuses) and, through `PutVersionFacts`, its rows of `package_runtimes` and
 `package_dependencies`; the task `describe` writes them for what a restore left without (`RuntimeSource`, `DependencySource`). The
 screens read the entry of the row and, for a version's page, the README out of the stored archive (Q-COMPOSER-45).
 

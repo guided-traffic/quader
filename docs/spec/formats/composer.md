@@ -998,7 +998,8 @@ archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive
 [facts.go](../../../internal/formatdata/composer/facts.go), Q-COMPOSER-45), the search by description and keyword from the version's
 attributes, and a version's page with **Package**, the dependencies, **Provides and replaces**, **Conflicts** and **Suggests**,
 [composer-facts.ts](../../../web/src/app/views/packages/composer-facts.ts); unit `TestR_COMPOSER_025_AVersionIsDescribedByItsEntryAndItsArchivesReadme`,
-`TestR_COMPOSER_025_TheReadmeIsReadBesideComposerJSON`, web unit `composer-facts.spec.ts`, integration `composerlocal`, renders
+`TestR_COMPOSER_025_TheReadmeIsReadBesideComposerJSON`, `TestR_COMPOSER_025_TheSearchAttributesHoldNoNUL` (a NUL character left out of the
+search's attributes, which the database's JSON may not hold), web unit `composer-facts.spec.ts`, integration `composerlocal`, renders
 `package-version-composer`, `package-version-composer-details`, `package-composer-versions`).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):

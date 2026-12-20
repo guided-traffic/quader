@@ -295,16 +295,24 @@ func markdownFile(name string) bool {
 }
 
 // versionAttributes are the generic attributes of a version the description search reads (Find): the entry's description and keywords,
-// nil for an entry with neither.
+// nil for an entry with neither. A NUL character, which a JSON text in the database may not hold, is left out of each.
 func versionAttributes(raw []byte) json.RawMessage {
 	fx := entry.ReadFacts(raw)
-	if fx.Description == "" && len(fx.Keywords) == 0 {
+	clean := func(s string) string { return strings.ReplaceAll(s, "\x00", "") }
+	var keywords []string
+	for _, k := range fx.Keywords {
+		if k = clean(k); k != "" {
+			keywords = append(keywords, k)
+		}
+	}
+	desc := clean(fx.Description)
+	if desc == "" && len(keywords) == 0 {
 		return nil
 	}
 	b, err := json.Marshal(struct {
 		Description string   `json:"description,omitempty"`
 		Keywords    []string `json:"keywords,omitempty"`
-	}{fx.Description, fx.Keywords})
+	}{desc, keywords})
 	if err != nil {
 		return nil
 	}

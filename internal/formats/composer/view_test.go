@@ -117,3 +117,16 @@ func TestR_COMPOSER_025_AVersionIsDescribedByItsEntryAndItsArchivesReadme(t *tes
 		}
 	}
 }
+
+// TestR_COMPOSER_025_TheSearchAttributesHoldNoNUL: a description or a keyword of an entry may carry a NUL character (the JSON escape
+// \u0000), which a JSON text in the database may not hold; the attributes the search reads leave it out, so the version's insert does not
+// fail. Bytes in the test, microseconds.
+func TestR_COMPOSER_025_TheSearchAttributesHoldNoNUL(t *testing.T) {
+	got := string(versionAttributes([]byte(`{"name":"acme/a","description":"Fast\u0000 HTTP","keywords":["http","\u0000","net\u0000"]}`)))
+	if want := `{"description":"Fast HTTP","keywords":["http","net"]}`; got != want {
+		t.Errorf("attributes %s, want %s", got, want)
+	}
+	if b := versionAttributes([]byte(`{"name":"acme/a","description":"\u0000"}`)); b != nil {
+		t.Errorf("an entry whose description is a NUL alone has attributes %s", b)
+	}
+}
