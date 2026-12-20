@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,060 specified, 1,148 open. 2,056 spec
-requirements: 1,229 cover catalog features, 827 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,084 spec
+requirements: 1,253 cover catalog features, 831 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -66,7 +66,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [PHP Composer format](#php-composer-format-pkg-composer) | `PKG-COMPOSER` | 11 | – | 11 | 0 |
 | [Conan (C/C++) format](#conan-cc-format-pkg-conan) | `PKG-CONAN` | 14 | – | 11 | 3 |
 | [Conda package format](#conda-package-format-pkg-conda) | `PKG-CONDA` | 15 | – | 15 | 0 |
-| [CRAN package format](#cran-package-format-pkg-cran) | `PKG-CRAN` | 16 | – | 0 | 16 |
+| [CRAN package format](#cran-package-format-pkg-cran) | `PKG-CRAN` | 16 | – | 15 | 1 |
 | [Debian package format](#debian-package-format-pkg-deb) | `PKG-DEB` | 28 | – | 23 | 5 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | `PKG-JVM` | 24 | – | 3 | 21 |
 | [Hex package format (Elixir and Erlang)](#hex-package-format-elixir-and-erlang-pkg-hex) | `PKG-HEX` | 18 | – | 17 | 1 |
@@ -2371,29 +2371,29 @@ Catalog page: [formats/conda.md](../features/formats/conda.md) · specified by p
 
 ## CRAN package format (PKG-CRAN)
 
-Catalog page: [formats/cran.md](../features/formats/cran.md) · specified by priority: P2 0 of 16
+Catalog page: [formats/cran.md](../features/formats/cran.md) · specified by priority: P2 15 of 16
 
 <details>
-<summary>16 features: 0 specified, 16 open</summary>
+<summary>16 features: 15 specified, 1 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-CRAN-001 | CRAN repositories in all three repository classes | P2 | open | – |
-| PKG-CRAN-002 | Repository URL and directory layout | P2 | open | – |
-| PKG-CRAN-003 | Client authentication | P2 | open | – |
-| PKG-CRAN-004 | Deploy a source package | P2 | open | – |
-| PKG-CRAN-005 | Deploy a binary package | P2 | open | – |
-| PKG-CRAN-006 | Deploy through a virtual repository | P2 | open | – |
-| PKG-CRAN-007 | Automatic index calculation | P2 | open | – |
-| PKG-CRAN-008 | Recalculate CRAN metadata | P2 | open | – |
-| PKG-CRAN-009 | Archived versions in the standard location | P2 | open | – |
+| PKG-CRAN-001 | CRAN repositories in all three repository classes | P2 | specified | [R-CRAN-001](../spec/formats/cran.md), [R-CRAN-024](../spec/formats/cran.md) |
+| PKG-CRAN-002 | Repository URL and directory layout | P2 | specified | [R-CRAN-002](../spec/formats/cran.md), [R-CRAN-003](../spec/formats/cran.md) |
+| PKG-CRAN-003 | Client authentication | P2 | specified | [R-CRAN-006](../spec/formats/cran.md) |
+| PKG-CRAN-004 | Deploy a source package | P2 | specified | [R-CRAN-004](../spec/formats/cran.md), [R-CRAN-010](../spec/formats/cran.md), [R-CRAN-012](../spec/formats/cran.md), [R-CRAN-013](../spec/formats/cran.md) |
+| PKG-CRAN-005 | Deploy a binary package | P2 | specified | [R-CRAN-004](../spec/formats/cran.md), [R-CRAN-011](../spec/formats/cran.md), [R-CRAN-012](../spec/formats/cran.md), [R-CRAN-013](../spec/formats/cran.md) |
+| PKG-CRAN-006 | Deploy through a virtual repository | P2 | specified | [R-CRAN-021](../spec/formats/cran.md) |
+| PKG-CRAN-007 | Automatic index calculation | P2 | specified | [R-CRAN-005](../spec/formats/cran.md), [R-CRAN-008](../spec/formats/cran.md), [R-CRAN-014](../spec/formats/cran.md) |
+| PKG-CRAN-008 | Recalculate CRAN metadata | P2 | specified | [R-CRAN-008](../spec/formats/cran.md) |
+| PKG-CRAN-009 | Archived versions in the standard location | P2 | specified | [R-CRAN-009](../spec/formats/cran.md), [R-CRAN-018](../spec/formats/cran.md) |
 | PKG-CRAN-010 | Move archives to the standard location | P2 | open | – |
-| PKG-CRAN-011 | Package information in the UI | P2 | open | – |
-| PKG-CRAN-012 | Proxying an upstream CRAN mirror | P2 | open | – |
-| PKG-CRAN-013 | Aggregated index in virtual repositories | P2 | open | – |
-| PKG-CRAN-014 | R client usage | P2 | open | – |
-| PKG-CRAN-015 | Client setup instructions in the UI | P2 | open | – |
-| PKG-CRAN-016 | Repository paths R requests | P2 | open | – |
+| PKG-CRAN-011 | Package information in the UI | P2 | specified | [R-CRAN-004](../spec/formats/cran.md), [R-CRAN-024](../spec/formats/cran.md), [R-CRAN-025](../spec/formats/cran.md) |
+| PKG-CRAN-012 | Proxying an upstream CRAN mirror | P2 | specified | [R-CRAN-015](../spec/formats/cran.md), [R-CRAN-016](../spec/formats/cran.md), [R-CRAN-017](../spec/formats/cran.md), [R-CRAN-018](../spec/formats/cran.md), [R-CRAN-019](../spec/formats/cran.md) |
+| PKG-CRAN-013 | Aggregated index in virtual repositories | P2 | specified | [R-CRAN-020](../spec/formats/cran.md) |
+| PKG-CRAN-014 | R client usage | P2 | specified | [R-CRAN-022](../spec/formats/cran.md), [R-CRAN-023](../spec/formats/cran.md) |
+| PKG-CRAN-015 | Client setup instructions in the UI | P2 | specified | [R-CRAN-023](../spec/formats/cran.md) |
+| PKG-CRAN-016 | Repository paths R requests | P2 | specified | [R-CRAN-002](../spec/formats/cran.md), [R-CRAN-005](../spec/formats/cran.md) |
 
 </details>
 
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>827 requirements</summary>
+<summary>831 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3360,6 +3360,10 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-CONDA-023 | Advisories, the runtime, dependencies, cleanup, quotas and malware | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-024 | Signatures and the Bastion | P2 | [formats/conda.md](../spec/formats/conda.md) |
 | R-CONDA-025 | Test suites and their cost | P2 | [formats/conda.md](../spec/formats/conda.md) |
+| R-CRAN-007 | Errors | P2 | [formats/cran.md](../spec/formats/cran.md) |
+| R-CRAN-026 | Endpoint exposure | P2 | [formats/cran.md](../spec/formats/cran.md) |
+| R-CRAN-027 | Signatures and the Bastion | P2 | [formats/cran.md](../spec/formats/cran.md) |
+| R-CRAN-028 | Test suites and their cost | P2 | [formats/cran.md](../spec/formats/cran.md) |
 | R-DEB-004 | Permissions per operation | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-005 | Errors and response headers | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-024 | Mirror settings of a Debian remote | P2 | [formats/debian.md](../spec/formats/debian.md) |

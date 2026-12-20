@@ -20,10 +20,10 @@ regenerated.
 | **Implemented** | in the evidence record on the branch `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)) | measured by the pipeline from passing tests that name requirements (Q-ROAD-4, Q-ARCH-811) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
 | P1 features covered by spec requirements | 81.9% (421 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 49.6% (1,060 of 2,136) | measured from `Covers:` lines |
+| In-scope features covered (MVP, P1, P2, Later) | 50.3% (1,075 of 2,136) | measured from `Covers:` lines |
 | Catalog features | 2,208 on 58 pages | measured from catalog headings |
-| Spec requirements | 2,056 on 44 pages (754 MVP, 843 P1, 458 P2, 1 Out of scope) | measured from spec headings |
-| Requirements covering no catalog feature | 827 (`quader-only`) | measured from `Covers:` lines |
+| Spec requirements | 2,084 on 45 pages (754 MVP, 843 P1, 486 P2, 1 Out of scope) | measured from spec headings |
+| Requirements covering no catalog feature | 831 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
 **What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,
@@ -53,10 +53,10 @@ see [Honesty notes](#honesty-notes).
 |---|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 |
 | **P1** | 514 | 421 | 93 | 81.9% | 70 |
-| **P2** | 853 | 238 | 615 | 27.9% | 13 |
+| **P2** | 853 | 253 | 600 | 29.7% | 13 |
 | **Later** | 374 | 6 | 368 | 1.6% | 0 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 |
-| **Total** | 2,208 | 1,060 | 1,148 | 48.0% | 478 |
+| **Total** | 2,208 | 1,075 | 1,133 | 48.7% | 478 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -97,7 +97,7 @@ Each page name links to that page's section of the checklist.
 | [Package formats: matrix and cross-format behavior](checklist.md#package-formats-matrix-and-cross-format-behavior-fmt) | 14 | 8 | 3 | 1 | 1 | 1 | 9 | 5 |
 | [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 8 | 26 |
 
-Per-format pages (36 pages, 754 features, 444 specified):
+Per-format pages (36 pages, 754 features, 459 specified):
 
 <details>
 <summary>36 format pages</summary>
@@ -123,7 +123,7 @@ Per-format pages (36 pages, 754 features, 444 specified):
 | [PHP Composer format](checklist.md#php-composer-format-pkg-composer) | 11 | 0 | 0 | 11 | 0 | 0 | 11 | 0 |
 | [Conan (C/C++) format](checklist.md#conan-cc-format-pkg-conan) | 14 | 0 | 0 | 13 | 1 | 0 | 11 | 3 |
 | [Conda package format](checklist.md#conda-package-format-pkg-conda) | 15 | 0 | 0 | 15 | 0 | 0 | 15 | 0 |
-| [CRAN package format](checklist.md#cran-package-format-pkg-cran) | 16 | 0 | 0 | 16 | 0 | 0 | 0 | 16 |
+| [CRAN package format](checklist.md#cran-package-format-pkg-cran) | 16 | 0 | 0 | 16 | 0 | 0 | 15 | 1 |
 | [Debian package format](checklist.md#debian-package-format-pkg-deb) | 28 | 0 | 0 | 27 | 1 | 0 | 23 | 5 |
 | [Gradle, Ivy, sbt and Eclipse P2 formats](checklist.md#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm) | 24 | 0 | 4 | 19 | 1 | 0 | 3 | 21 |
 | [Hex package format (Elixir and Erlang)](checklist.md#hex-package-format-elixir-and-erlang-pkg-hex) | 18 | 0 | 0 | 18 | 0 | 0 | 17 | 1 |

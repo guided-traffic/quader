@@ -3152,6 +3152,10 @@ Priority: **MVP** · Covers: RMT-004
 | `pub` | `pub-dev` | pub.dev | `https://pub.dev/` | none (the archives its listings name are on its own origin; no terms: pub.dev's policy restricts no mirror and the packages carry their authors' licenses, [formats/pub.md](formats/pub.md) R-PUB-017, Q-PUB-21) | yes |
 | `vsx` | `open-vsx` | Open VSX | `https://open-vsx.org/` | `openvsx.eclipsecontent.org`, no credential (the host open-vsx.org redirects every file to; no terms: Open VSX's terms leave each extension under its publisher's licence and restrict no proxy, [formats/vsx.md](formats/vsx.md) R-VSX-016, Q-VSX-8) | yes |
 | `hex` | `hex-pm` | hex.pm | `https://repo.hex.pm/` | none (its tarballs and key lists are on the same host; carries hex.pm's three root keys as `hex.upstreamRootKeys`, which the remote checks its key lists and every registry file against; no terms: hex.pm's terms allow access through its published interfaces, [formats/hex.md](formats/hex.md) R-HEX-018, Q-HEX-25) | yes |
+| `cran` | `cran` | CRAN | `https://cloud.r-project.org/` | none: the indexes, `Archive/` and every binary tree are served by the same host (no terms: CRAN's Mirror HOWTO sets no rule of use and the packages carry their authors' licenses, [formats/cran.md](formats/cran.md) R-CRAN-019, Q-CRAN-23; not built, CRAN-8) | yes |
+| `cran` | `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | none (the release for R 4.6, raised by the release after Bioconductor's next one, [formats/cran.md](formats/cran.md) H-4415; not built, CRAN-8) | |
+| `cran` | `bioconductor-annotation` | Bioconductor annotation | `https://bioconductor.org/packages/3.24/data/annotation/` | none (as above) | |
+| `cran` | `bioconductor-experiment` | Bioconductor experiment | `https://bioconductor.org/packages/3.24/data/experiment/` | none (as above) | |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -3178,6 +3182,9 @@ one request; a file of an extension answered `302` to `openvsx.eclipsecontent.or
 The hex.pm preset's connection test reads `names`: it answered 200 on 2026-12-20 with 390,492 bytes gzipped, signed by hex.pm's RSA key and
 by a signing key its key lists name, with an `x-hex-freshness` header about 23 hours ahead, one request ([formats/hex.md](formats/hex.md)
 R-HEX-018).
+The CRAN preset's probe, `src/contrib/PACKAGES.gz`, answered 200 on 2026-12-20 with 26,159 entries and 2,013,384 bytes gzipped;
+Bioconductor 3.24's `bioc` answered 200 with 2,488 entries and 249,123 bytes; one request each ([formats/cran.md](formats/cran.md)
+R-CRAN-019).
 
 By hand on 2026-11-12, through a Quader remote of each new preset created from its URL alone, on the UI development profile of a
 workstation with internet access: a pull of an image by the registry protocol (the challenge, an anonymous token, the index, a

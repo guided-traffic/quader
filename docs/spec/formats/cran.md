@@ -1,0 +1,1519 @@
+# CRAN repositories
+
+Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"), to be built after
+Conan and after the open security gaps of the following week; nothing of it is built. Every requirement names the package of
+[cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes the platform's contract, and the
+plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
+
+This page specifies how Quader serves R packages to R: the format `cran` with the classes `local`, `remote` and `virtual`; the repository
+layout R reads below a repository root (`src/contrib` with its index in three forms, `Archive/` and `Meta/archive.rds`, the binary trees
+of Windows, macOS and R 4.6's own binary types); how a package is uploaded where CRAN has no upload; how a remote reads the CRAN cloud
+mirror, Bioconductor or an R-universe; how a virtual repository merges indexes by name; what `install.packages`, renv, pak and remotes
+send; the screens, the setup and the tests. Mechanisms shared by all formats are owned by other pages and only refined here:
+
+| Topic | Owner |
+|---|---|
+| Repository model, classes, keys, patterns, the virtual resolution, claims and pins, the deploy target | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-003, R-REPO-019 to R-REPO-023) |
+| Remote request path, flights, periods, the negative cache, failures, integrity, presets, probes, the shadowing check, mirrors, a version the upstream no longer offers | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-033, R-REPO-041, R-REPO-048, R-REPO-051, R-REPO-052, R-REPO-062, R-REPO-065, R-REPO-066, R-REPO-079) |
+| Recalculating an index | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-016) |
+| Ingestion, items, copy and move, the trash can, quotas, signed download links | [storage.md](../storage.md) (R-STOR-003, R-STOR-007, R-STOR-014, R-STOR-019, R-STOR-022, R-STOR-023, R-STOR-029, R-STOR-071, R-STOR-072) |
+| Credentials, the 401 challenge, the client authentication matrix | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002, R-AUTH-033) |
+| Actions, name patterns, the cache fill, virtual repositories, hidden existence | [authorization.md](../authorization.md) (R-AUTHZ-005, R-AUTHZ-006, R-AUTHZ-008, R-AUTHZ-009) |
+| The dependencies of a version, client setup, guides, suggestions, the connection test | [api-and-ui.md](../api-and-ui.md) (R-API-030, R-API-062, R-API-086, R-UI-049, R-UI-288) |
+| Format contract, kit, untrusted input, the route table, rendering from rows | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-012, R-ARCH-028) |
+| Endpoint exposure | [endpoints.md](../endpoints.md) (R-EP-012, R-EP-018) |
+| Advisories and runtimes | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-003, R-VULN-009, R-VULN-010, R-VULN-038) |
+| The malware gate, signatures and receipt attestations, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002, R-SIG-022, R-SIG-044), [bastion.md](../bastion.md) |
+| The upstream catalogue | [remote-curation.md](../remote-curation.md) (R-CUR-007) |
+
+Covers: [features/formats/cran.md](../../features/formats/cran.md) (`PKG-CRAN-*`); `PKG-CRAN-010` is deferred ([Deferred](#deferred)).
+
+External references, normative wherever this page does not say otherwise: R Installation and Administration,
+[Setting up a package repository](https://cran.r-project.org/doc/manuals/r-release/R-admin.html#Setting-up-a-package-repository);
+Writing R Extensions, [The DESCRIPTION file](https://cran.r-project.org/doc/manuals/r-release/R-exts.html#The-DESCRIPTION-file); the
+help pages of [`contrib.url`](https://stat.ethz.ch/R-manual/R-devel/library/utils/html/contrib.url.html),
+[`available.packages`](https://stat.ethz.ch/R-manual/R-devel/library/utils/html/available.packages.html) and
+[`write_PACKAGES`](https://stat.ethz.ch/R-manual/R-devel/library/tools/html/writePACKAGES.html); and R's own source, whose readers
+are the protocol (`src/library/utils/R/packages.R`, `src/library/tools/R/packages.R`, `src/main/dcf.c`).
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<repo>` | The repository URL, `https://quader.example.com/api/cran/<p>/<r>/` *(example)*: what R takes as a repository root in `repos`; every path is below it |
+| `<p>/<r>` | The project key and the repository key; `cran-local`, `cran-remote` and `cran-all` are example keys of the three classes |
+| `<pkg>`, `<ver>` | A package name and a version as R writes them: `acmehello`, `1.0.0`, `1.0-2` |
+| `<x.y>` | An R minor version, the directory of a binary tree: `4.6` |
+| `<dir>` | A contrib directory below `<repo>`: `src/contrib`, `bin/windows/contrib/<x.y>`, `bin/macosx/<build>/contrib/<x.y>`, `bin/<system>/<build>/contrib/<x.y>` |
+| `<build>` | A binary build's name as R's `contrib.url` writes it: `sonoma-arm64`, `big-sur-x86_64` (macOS), `trixie-arm64`, `noble-x86_64` (R 4.6's custom types) |
+
+"An index" is the three files `PACKAGES`, `PACKAGES.gz` and `PACKAGES.rds` of one contrib directory. "A package file" is a source
+package (`<pkg>_<ver>.tar.gz`) or a binary package (Windows `.zip`, macOS `.tgz`, an R 4.6 binary `.tar.gz`, `.tar.xz`, `.tar.bz2`,
+`.tar.zst` or `.tar.zstd`).
+
+Tags: [V] read in this repository's code at `d489f5349`; [V-doc] read on 2026-12-20 in the source of R 4.6.2 (the release tarball,
+SHA-256 `c297040f6392b1dac6e5c0eb398422cfdaedf540ae2205edb9ad0d10cb10ee00`: `src/library/utils/R/{packages,packages2,readhttp}.R`,
+`src/library/utils/R/unix/download.file.R`, `src/library/tools/R/{packages,utils,sign,sha256,install,build}.R`, `src/main/dcf.c`,
+`src/modules/internet/libcurl.c`, `doc/NEWS.Rd`) and of the packages renv 1.3.1, remotes 2.5.0, pak 0.11.2, pkgcache 2.2.5 and
+pkgdepends 0.9.1, each the tarball CRAN serves; [V-live] one request to the upstream or page named, on 2026-12-20; [V-run] R 4.6.2 in the
+official image `r-base:4.6.2` (`linux/arm64`, libcurl 8.24.0) with renv 1.3.1, remotes 2.5.0 and pak 0.11.2, run on 2026-12-20 against a
+stand-in that logged every request and served repositories `tools::write_PACKAGES` had written; [I] inferred, proven by the test the
+requirement names.
+
+## Client behaviour this page relies on
+
+| Fact | Tag | Used by |
+|---|---|---|
+| `contrib.url` maps a type to a directory below the root: `source` → `src/contrib`, `win.binary` → `bin/windows/contrib/<x.y>`, `mac.binary.<build>` → `bin/macosx/<build>/contrib/<x.y>`, R 4.6's new custom type `<system>.binary.<build>` → `bin/<system>/<build>/contrib/<x.y>`; `R_PLATFORM_PKGTYPE` sets the custom type, and `type = "both"` then installs a binary where one is newer or equal | [V-doc] `packages.R`, `NEWS.Rd`; [V-run] `bin/linux/trixie-arm64/contrib/4.6` | R-CRAN-002, Q-CRAN-30 |
+| `available.packages` asks `PACKAGES.rds`, then `PACKAGES.gz`, then `PACKAGES` of each directory, each with `cacheOK = FALSE`, and takes the first that reads; a directory where none reads gives the warning "unable to access index for repository <url>", and its packages are "not available" | [V-doc] `packages.R`; [V-run] with each form missing in turn | R-CRAN-005, Q-CRAN-6, Q-CRAN-10 |
+| The index a session read is kept in the session's temporary directory as `repos_<url>.rds` for `R_AVAILABLE_PACKAGES_CACHE_CONTROL_MAX_AGE` seconds, 3,600 by default | [V-doc] `packages.R` | Q-CRAN-8 |
+| The filters `R_version`, `OS_type`, `subarch` and `duplicates` run in that order; `duplicates` keeps the highest version of a name over every directory read | [V-doc] `packages.R` | Q-CRAN-8, Q-CRAN-27 |
+| A package's URL is the directory, the entry's `Path` if any, and its `File` if any or `<pkg>_<ver>` with the type's extension; `MD5sum` is never checked at a download | [V-doc] `packages.R`, `packages2.R` | R-CRAN-005, Q-CRAN-19 |
+| A binary's `Built` is `R <x.y.z>; <platform>; <time>; <OS type>`, the platform empty for a package without compiled code; for binaries R also compares the `Built` time at an equal version | [V-doc] `NEWS.Rd`, `packages.R`; [V-run] | R-CRAN-011, Q-CRAN-14 |
+| `R CMD INSTALL --build` of R 4.6 with a custom type writes `<pkg>_<ver>_R_<system>-<build>.tar.xz`, and `write_PACKAGES` indexes it with `File:`; installing it printed "successfully unpacked and SHA256 sums checked" | [V-run] | R-CRAN-011 |
+| R's DCF: a field name is everything before the first `:` of a line that does not start with a space, a tab or `#` (so `Authors@R` and `Config/testthat/edition` are names), names are case-sensitive, a continuation line starts with a space or a tab, a repeated field replaces the earlier one, a line of whitespace ends a record | [V-doc] `dcf.c` | R-CRAN-004, Q-CRAN-3 |
+| A package name matches `[[:alpha:]][[:alnum:].]*[[:alnum:]]`; a version `([[:digit:]]+[.-]){1,}[[:digit:]]+`; `1.0-2` equals `1.0.2`, `01.2` equals `1.2`, `1.2` equals `1.2.0`, `1.0.10` is above `1.0.2.9000`; a version of one part is refused | [V-doc] `.standard_regexps()`; [V-run] | R-CRAN-003, Q-CRAN-4 |
+| `write_PACKAGES` writes the standard fields (`Package`, `Version`, `Priority`, `Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`, `License`, `License_is_FOSS`, `License_restricts_use`, `OS_type`, `Archs`, `MD5sum`, and `NeedsCompilation` for sources or `Built` for binaries), the three forms, `PACKAGES.rds` a character matrix saved by `saveRDS` (version 3, the names of the packages as row names, the fields as column names); `readRDS` reads a gzip-compressed file as well | [V-doc] `tools/R/packages.R`, `utils.R`; [V-run] | R-CRAN-005, Q-CRAN-6 |
+| Credentials: R 4.6's libcurl sends the user and password of a URL as preemptive Basic and prints the URL with them ("trying URL 'http://ci-user:<token>@…'"); after such a URL, later requests to the same host in the session carried Basic too; `options(netrc = <file>)` (new in R 4.6) sends a netrc file's credentials; `headers = c(Authorization = …)` given to `install.packages` reached the index and the files; no credential follows a redirect to another host | [V-doc] `NEWS.Rd`, `libcurl.c`; [V-run] | R-CRAN-006, Q-CRAN-11 |
+| R sends `User-Agent: libcurl/8.24.0` (R drops its own agent string from libcurl's request), `Accept: */*`, no `Accept-Encoding` and no conditional request; on `401` it tries all three forms and says "cannot open URL '…/PACKAGES': HTTP status was '401 Unauthorized'"; a body is never shown | [V-doc] `libcurl.c`; [V-run] | R-CRAN-007, Q-CRAN-12 |
+| remotes 2.5.0 `install_version` reads the index, then `src/contrib/Meta/archive.rds` (`readRDS`, no credential header of its own), then `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz`; it uses only the row names `<pkg>/<pkg>_<ver>.tar.gz` and their order; without the file it says "couldn't find package" | [V-doc] `install-version.R`; [V-run] with URL credentials and with `options(netrc)` | R-CRAN-009, Q-CRAN-9 |
+| renv 1.3.1 uses the `curl` program where one is installed, else R's libcurl; sends `User-Agent: renv (1.3.1); R (4.6.2 …)`; reads `PACKAGES.rds` first; tries a pinned version at `src/contrib/<pkg>_<ver>.tar.gz`, then at `src/contrib/Archive/<pkg>/`; reads `Meta/archive.rds` for a name no longer current; writes `"Repositories": [{"Name", "URL"}]` into `renv.lock` with the URL's credentials removed, and each package's `"Repository"` by name; takes custom headers from `options(renv.download.headers = function(url) …)` | [V-doc] `available-packages.R`, `download.R`; [V-run] | R-CRAN-022, R-CRAN-023 |
+| pak 0.11.2 reads `PACKAGES.gz` (then `PACKAGES`), never `.rds`, sends `User-Agent: R (4.6.2 …)` and `Accept-Encoding: deflate, gzip`, keeps an ETag per file and asks with `If-None-Match`; a repository URL with a user name and no password takes the password from a netrc file (`PKG_NETRC_PATH`, `NETRC`, `~/.netrc`) or the system keyring and sends Basic ("Found credentials for repo … (.netrc)") | [V-doc] pkgcache `metadata-cache.R`, `auth.R`; [V-run] | R-CRAN-022, Q-CRAN-35 |
+| pak adds a repository `CRAN` of its own default host whenever `options(repos)` names none, adds Bioconductor's repositories unless `pkg.use_bioconductor` is `FALSE`, asks `<pkg.cran_metadata_url>src/contrib/METADATA2.gz` for the repository named `CRAN` (another host by default; a `404` is passed over), and updates its system-requirements database from a Git repository unless `pkg.sysreqs_db_update` is `FALSE` | [V-doc] pkgcache `metadata-cache.R`, `platform.R`, pkgdepends `sysreqs2.R`, `zzz-pkgdepends-config.R`; [V-run] with the metadata URL pointed at the stand-in | Q-CRAN-35, H-4419 |
+| pak tried `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` before `src/contrib/<pkg>_<ver>.tar.gz` for a current version and passed over the `404`; for `<pkg>@<ver>` it fetched the archived file, and its solver then refused with "dependency conflict" against the stand-in, cause not found | [V-run] | R-CRAN-009, R-CRAN-028 |
+| R 4.6 packages may carry `SHA256` (lines `<sha256> <size> <path>` for every file but itself, `SHA256.sig` and `MD5`) and `SHA256.sig`, a detached OpenPGP signature of `SHA256` made by `gpg`; R checks the sums at install and the signature against `R_HOME/etc/keyrings/*.gpg` and `~/.R/keyrings/*.gpg`; `_R_INSTALL_REQUIRE_SIGNED_` asks for one; `R CMD build` and `R CMD INSTALL --build` sign on request | [V-doc] `sign.R`, `sha256.R`, `install.R`, `build.R`, `NEWS.Rd` | R-CRAN-027, Q-CRAN-34 |
+| CRAN's `src/contrib`: `PACKAGES` 7,625,452 bytes, `PACKAGES.gz` 2,013,384, `PACKAGES.rds` 1,471,896, 26,159 entries, each with `MD5sum` and `Published`, 15 recommended packages a second time with `Path: 4.7.0/Recommended`; `Cache-Control: max-age=1800` with `ETag` and `Last-Modified`; `Meta/archive.rds` 5,885,881 bytes of gzip (38,150,453 inflated), a named list of 28,856 data frames of `file.info` columns whose row names are `<pkg>/<pkg>_<ver>.tar.gz`; archived files at `Archive/<pkg>/` | [V-live] `https://cloud.r-project.org/` | R-CRAN-015, R-CRAN-018 |
+| CRAN's binary trees for R 4.6: `bin/windows/contrib/4.6` (`PACKAGES.gz` 1,404,903 bytes), `bin/macosx/sonoma-arm64/contrib/4.6` (3,303,883) and `bin/macosx/big-sur-x86_64/contrib/4.6` (3,085,899); `bin/macosx/big-sur-arm64/contrib/4.6` answers `404`; `bin/linux/` holds the distributions' builds of R itself, no package binaries | [V-live] | R-CRAN-002, Q-CRAN-30 |
+| Bioconductor's `config.yaml`: release 3.24 for R 4.6, devel 3.25 for R 4.7; each version has the repositories `bioc`, `data/annotation`, `data/experiment`, `workflows` and `books`, with `src/contrib` and the Windows and macOS trees for its R; `packages/release/…` is an alias of the release; indexes `Cache-Control: public, max-age=30`, files `max-age=31536000, immutable`; no `Meta/archive.rds`; `3.24/bioc`'s `PACKAGES.gz` 249,123 bytes, 2,488 entries; R 4.6.2's own `repositories` file names `bioc`, `data/annotation` and `data/experiment` at the version for its R | [V-live]; [V-run] `R_HOME/etc/repositories` | Q-CRAN-23 |
+| R-universe: one host per owner (`<owner>.r-universe.dev`, `cran.r-universe.dev`), the three forms with `max-age=60`, entries with `SHA256`, `Filesize` and `Path: <file>?sha256=<hex>&file=`; a file answers `302` to `https://r2.ropensci.org/<sha256>`; Linux binaries as roots of their own (`bin/linux/<build>/<x.y>/` with a `src/contrib` below); no `Meta/archive.rds` | [V-live] | Q-CRAN-19, Q-CRAN-23, Q-CRAN-30 |
+| pak's own binary repository writes `File: ../../../../../linux-gnu/<arch>/<file>`, a file outside its directory | [V-run] the client image's build | Q-CRAN-19, H-4412 |
+| CRAN's source tarballs carry `MD5`, no `SHA256` and no `SHA256.sig` (renv, remotes, pak, pkgcache and pkgdepends read) | [V-live] | Q-CRAN-34 |
+| OSV's `ecosystems.txt` (49 ecosystems) names `CRAN`, not Bioconductor (`Bioconductor/all.zip` `404`); `CRAN/all.zip` is 11,944 bytes with 14 records `RSEC-…` of the R Consortium's advisory database (Apache-2.0) for 10 packages, each with `ECOSYSTEM` ranges, `versions` and the purl `pkg:cran/<name>` | [V-live] | R-CRAN-025, Q-CRAN-31 |
+| endoflife.date has no product of R (`r` and `r-lang` answer `404`) | [V-live] | Q-CRAN-32 |
+
+## The format
+
+### R-CRAN-001 · The CRAN format and its descriptor
+Priority: **P2** · Covers: PKG-CRAN-001
+
+Status: **Not built** (packages CRAN-4 to CRAN-9).
+
+- **The format** `cran` (Q-CRAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/cran/<p>/<r>/`; every
+  class is a repository root R may name in `repos` (Q-CRAN-2). The display name is **CRAN**; a title names the thing: "New CRAN
+  repository".
+- **The descriptor** declares: the OSV ecosystem `CRAN` (R-CRAN-025); the probe path `src/contrib/PACKAGES.gz` and the presets of
+  R-CRAN-019; the digests a remote's file is checked against before it is stored (R-CRAN-017); a `RawDeployer` for the upload of
+  R-CRAN-010 and R-CRAN-011 and a `ScreenPublisher` (R-CRAN-013); the signature scheme `r-sha256` (R-CRAN-027); no runtime
+  (Q-CRAN-32); the Bastion's error shape `text` (R-CRAN-007).
+- **The package and its versions**: a package is an R package name; a version is R's version of it; a version has one source package
+  and any number of binaries, each in its contrib directory (R-CRAN-002).
+
+Acceptance criteria:
+
+- Kit `TestR_CRAN_001_Conformance`: the descriptor, the three classes, every path of R-CRAN-002 answered in each class.
+
+### R-CRAN-002 · The repository URL and the paths below it
+Priority: **P2** · Covers: PKG-CRAN-002, PKG-CRAN-016
+
+Status: **Not built** (package CRAN-4 classifies every path; CRAN-5, CRAN-7 and CRAN-9 answer them per class).
+
+| Path below `<repo>` | Method | Kind | Answer |
+|---|---|---|---|
+| `<dir>/PACKAGES`, `<dir>/PACKAGES.gz`, `<dir>/PACKAGES.rds` | `GET`, `HEAD` | Metadata | The directory's index (R-CRAN-005) |
+| `src/contrib/<pkg>_<ver>.tar.gz` | `GET`, `HEAD`; `PUT` | Download; Upload | A source package, every stored version (Q-CRAN-8); its upload (R-CRAN-010) |
+| `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` | `GET`, `HEAD` | Download | A source package that is not the newest of its name (R-CRAN-009) |
+| `src/contrib/Meta/archive.rds` | `GET`, `HEAD` | Metadata | The archived versions (R-CRAN-009) |
+| `bin/windows/contrib/<x.y>/<file>`, `bin/macosx/contrib/<x.y>/<file>`, `bin/macosx/<build>/contrib/<x.y>/<file>`, `bin/<system>/<build>/contrib/<x.y>/<file>` | `GET`, `HEAD`; `PUT` | Download; Upload | A binary package; its upload (R-CRAN-011) |
+| `src/contrib/<path>/<file>` | `GET`, `HEAD` | Download | A remote's file below a directory its upstream's `Path` names (R-CRAN-016) |
+
+- **The grammar** (Q-CRAN-2): `<x.y>` is `[0-9]+\.[0-9]+`; `<system>` is `[a-z][a-z0-9]{0,31}` other than `windows`; `<build>` is
+  `[a-z0-9][a-z0-9._-]{0,63}` and not `contrib`; `<file>` is one segment of at most 255 bytes without `/`, `\` or a control
+  character. A path of another shape, `Meta/` but `archive.rds` and `PACKAGES` outside a contrib directory answer `404` in R-CRAN-007's
+  form.
+- **A query string** is ignored on every path; R-universe's index sends one with each file (R-CRAN-016).
+- **A well-formed contrib directory answers an index** in a local and a virtual, empty when it holds nothing (Q-CRAN-10); a remote
+  answers what its upstream answers (R-CRAN-015).
+- **Binaries of Linux** (Q-CRAN-30): R 4.6's own layout `bin/<system>/<build>/contrib/<x.y>` is served in every class; a binary tree
+  that is a repository root of its own (R-universe's `bin/linux/<build>/<x.y>/`) is a remote of that root. A service that chooses the
+  bytes of one path by the client's `User-Agent` is not (H-4411).
+- The raw path `/files/<p>/<r>/…` serves the stored files, and a `PUT` there at a package's path is the same upload as below `<repo>`
+  (R-STOR-007, `RawDeployer`, as Conda's); a `PUT` of another path there answers R-CRAN-010's `422` or `404`.
+- The recalculation of R-REPO-016 (PKG-CRAN-008) answers `405` for the format: every index is rendered from rows or from a stored
+  upstream document (R-CRAN-008, R-CRAN-016).
+
+Acceptance criteria:
+
+- Unit (`cran`, `TestR_CRAN_002_Paths`): every path of the table classified, the boundaries of the grammar (`4.6`, `4.10`, `4`,
+  `windows` as a system, `contrib` as a build, a file with `\`, 256 bytes), `Meta/current.rds` `404`.
+- Integration (`cranlocal`): each kind answered once; the reindex `405`; a raw `PUT` at a package's path listed as an upload.
+
+### R-CRAN-003 · Names and versions
+Priority: **P2** · Covers: PKG-CRAN-002
+
+Status: **Not built** (package CRAN-1).
+
+- **A name** matches R's `[[:alpha:]][[:alnum:].]*[[:alnum:]]` in ASCII, at most 128 bytes [I]; names are case-sensitive, as R reads
+  them (`Matrix` and `matrix` are two packages) [V-doc]. A local repository takes one spelling per name ignoring case, so that two
+  packages that differ only by case never meet in one directory of a case-insensitive file system.
+- **A version** matches R's `([0-9]+[.-]){1,}[0-9]+`, at most 64 bytes, each part at most 9 digits [I]; versions compare as R 4.6.2's
+  `package_version` does (Q-CRAN-4): part by part as numbers, `-` and `.` alike, missing parts as `0` [V-run: `1.2` equals `1.2.0`].
+  Two versions R holds equal are one version (Q-CRAN-15). R has no pre-release: a development version is a fourth part by convention
+  (`1.0.2.9000`), ordered as any other.
+- **A dependency** is R's form: `<pkg>` or `<pkg> (<op> <ver>)` with `<op>` one of `>=`, `>`, `==`, `<=`, `<` and `!=`, entries
+  separated by `,`, whitespace and line breaks free; `R (>= <ver>)` names the R version; a repeated name is a second condition that must
+  hold as well [V-doc `tools:::.split_dependencies`, I: `!=`].
+- **The stored sort key** of a version (R-API-029) is `versionkey`'s encoding of R's order.
+
+Acceptance criteria:
+
+- Unit (`cran/version`, `TestR_CRAN_003_RVersionOrder`, `TestR_CRAN_003_Dependencies`): R 4.6.2's answers of the run as a table
+  (`1.0-2` = `1.0.2`, `01.2` = `1.2`, `1.2` = `1.2.0`, `1.0.10` > `1.0.2.9000`, `1` refused), the keys' order over the same table,
+  every operator, a dependency list across lines, a malformed one refused with its position.
+
+### R-CRAN-004 · A package file and its DESCRIPTION
+Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005, PKG-CRAN-011
+
+Status: **Not built** (packages CRAN-1 and CRAN-3).
+
+A package file is read through the untrusted readers within R-ARCH-028's bounds, never extracted (Q-CRAN-5):
+
+| Kind | Archive | Read |
+|---|---|---|
+| Source | `.tar.gz` | `<pkg>/DESCRIPTION`; `<pkg>/SHA256` and `<pkg>/SHA256.sig` where present |
+| Windows binary | `.zip` | the same, below `<pkg>/` |
+| macOS binary | `.tgz` | the same |
+| R 4.6 binary | `.tar.gz`, `.tar.xz`, `.tar.bz2`, `.tar.zst`, `.tar.zstd` | the same |
+
+- **The top directory** is the package's name, the one directory every member lies below; another member at the top, a link that
+  leaves the archive, or two `DESCRIPTION`s refuse the file.
+- **The DESCRIPTION** is read by R's DCF rules (Q-CRAN-3) within the bounds Debian's paragraphs have ([debian.md](debian.md)
+  R-DEB-034: at most 512 fields, 1 MiB a field), and 1 MiB in all; a field repeated, a name with whitespace, a line neither a field nor a
+  continuation refuse it with the field's name.
+  `Encoding:` `UTF-8`, `latin1` and `latin2` are read and kept as UTF-8, any other refuses the file (Q-CRAN-17).
+- **What must hold**: `Package` is a name and `Version` a version of R-CRAN-003, both matching the file's name and path (R-CRAN-010);
+  a binary carries `Built` of R's form (Q-CRAN-14); a source package carries none.
+- **What is kept** (Q-CRAN-5): every field as written, for the index (R-CRAN-005) and the screens (R-CRAN-024): `Title`,
+  `Description`, `Author`, `Maintainer`, `License`, `URL`, `BugReports`, `Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`,
+  `SystemRequirements`, `NeedsCompilation`, `Packaged`, `Built`, `Date/Publication`, `Repository`. `Authors@R` is R code and is kept as
+  text, never evaluated: a built package's `Author` and `Maintainer` are what `R CMD build` derived from it [V-run]; a
+  package file made by hand with `Authors@R` alone shows no authors (H-4421).
+- **`SHA256`** where present: every line's sum and size are checked against the member it names; a member missing, another size or
+  another sum refuses the file as damaged (R-CRAN-027).
+
+Acceptance criteria:
+
+- Unit (`cran/pkgfile`, `TestR_CRAN_004_EachKind`): a source package, a Windows zip, a macOS tgz and an R 4.6 `.tar.xz` built in the
+  test, each under 2 KB; the DESCRIPTION of `tinydep` of the run with `Authors@R` and `Config/testthat/edition`; a latin1 `Title`; each
+  refusal; a `SHA256` with one wrong sum. Unit (`cran/dcf`): R's rules of the table above, the bounds.
+
+### R-CRAN-005 · The index in three forms
+Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-016
+
+Status: **Not built** (packages CRAN-1, CRAN-2 and CRAN-5).
+
+Each contrib directory's index is rendered from one parsed form into three files that never disagree (Q-CRAN-6):
+
+| File | Form | `Content-Type` |
+|---|---|---|
+| `PACKAGES` | DCF, one record per entry, a blank line between records, fields in the order of R's standard fields then the rest by name | `text/plain; charset=utf-8` |
+| `PACKAGES.gz` | the same bytes, gzip | `application/gzip` |
+| `PACKAGES.rds` | an RDS stream of version 3 in XDR, gzip-compressed: a character matrix with the entries as rows and the union of their fields as columns, `NA` where an entry has no such field, the package names as row names | `application/octet-stream` |
+
+- **An entry** of a local is the newest version of a name in the directory (Q-CRAN-8, H-4410) with the fields R's `write_PACKAGES` writes,
+  read from the DESCRIPTION, and `MD5sum`, `SHA256` and `Published` (the commit's time in UTC, `YYYY-MM-DD hh:mm:ss UTC`, as CRAN
+  writes it [V-live]); `File` where the file's name is not `<pkg>_<ver>` with the type's extension (R 4.6's binaries).
+- **Rendered from parsed fields**: no byte of a DESCRIPTION or an upstream index reaches an index but through the leaf's renderer, which
+  writes a value's lines as continuation lines and refuses a field name it would not read back.
+- **The headers**: an `ETag` of the index's revision (R-CRAN-008) or of the stored document and the caller's view (R-CRAN-016), `304` to
+  `If-None-Match` (pak sends it [V-doc]); `Cache-Control: no-cache` for a repository that needs a credential, `public, max-age=60` for a
+  public one.
+
+Acceptance criteria:
+
+- Unit (`cran`, `TestR_CRAN_005_ThreeForms`): one entry list rendered three times, the plain form equal to the inflated `.gz`; the
+  `.rds` equal byte for byte, before compression, to the fixture R 4.6.2's `saveRDS(…, version = 3, compress = FALSE)` wrote for the
+  same matrix (the fixture made once by `testdata/make.R` with the pinned image, not in CI); a field with a line break; `NA`.
+- e2e (`cran`): R reads Quader's `PACKAGES.rds` (R-CRAN-028's case 1).
+
+### R-CRAN-006 · Credentials and anonymous callers
+Priority: **P2** · Covers: PKG-CRAN-003
+
+Status: **Not built** (package CRAN-4).
+
+- **Every path reads Basic and Bearer** (R-AUTH-001): `Authorization: Basic base64(<any user>:<token>)` as R, renv, remotes and pak
+  send it from a netrc file or a URL, and `Authorization: Bearer <token>` as `install.packages(…, headers = …)` sends it (Q-CRAN-11).
+  The user name is ignored.
+- **The setup writes no credential into a URL** (R-CRAN-023): R, remotes and renv print a URL with its credentials in their progress
+  lines [V-run], and renv drops them from `renv.lock` but not from its output [V-run]. A URL with credentials is still accepted: the
+  client sends them as Basic (H-4418).
+- **Anonymous callers**: a caller without a credential who may not read the repository is answered `401` with
+  `WWW-Authenticate: Basic realm="quader"` on every path, the index included (R-AUTH-002); R tries the three forms and says
+  "HTTP status was '401 Unauthorized'" [V-run]. A public repository answers its indexes and files without one; an upload always needs
+  `deploy`.
+- **A redirect to another host** carries no credential from any of the four clients [V-run: R, remotes, renv on libcurl; I: pak]:
+  a signed link of the object store (R-STOR-014, R-STOR-072) is the way a file leaves the origin.
+
+Acceptance criteria:
+
+- Integration (`cranlocal`, the requests as R 4.6.2, renv, remotes and pak sent them [V-run]): Basic with any user, Bearer, anonymous
+  `401` with the challenge on `PACKAGES.rds` and on a file, a public repository read anonymously, an upload without `deploy` `403`.
+
+### R-CRAN-007 · Errors
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package CRAN-4).
+
+- **One sentence of plain text** (Q-CRAN-12): every refusal of the format answers `text/plain; charset=utf-8` with one English sentence
+  that names the package, the version or the path and what to do ("acmehello 1.0.0 is already in cran-local with other content; upload
+  a new version."). R shows only the status line and curl shows the body with `--fail-with-body`; the screen's upload shows the sentence.
+- **Statuses**: `404` for a path R-CRAN-002 does not serve or a package that is not there; `401` and `403` by R-AUTH-002; `405` for a
+  method a path does not take; `409` for a version that exists with other bytes (R-CRAN-012); `413` for a file above the repository's
+  bound; `422` for a file whose content refuses it (R-CRAN-004, R-CRAN-010, R-CRAN-011), with the path it belongs at where there is one;
+  `502` for an upstream that failed (R-REPO-029).
+- The Bastion answers in its shape `text` (R-CRAN-027).
+
+Acceptance criteria:
+
+- Unit (`cran`, `TestR_CRAN_007_Sentences`): each refusal's status and sentence. Integration (`cranlocal`): `404`, `405`, `409`, `422`
+  with the path.
+
+## The local class
+
+### R-CRAN-008 · The index of a local repository
+Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-008
+
+Status: **Not built** (package CRAN-5).
+
+- **Rendered from rows at the request** (Q-CRAN-7), read-your-writes (R-ARCH-012): an upload, a delete, a restore, a copy or a move
+  that commits is in the next index any replica answers; nothing runs after the commit and nothing waits about 30 seconds as the
+  catalogue's entry describes.
+- **A revision per directory**: each contrib directory of a repository has a row with a revision raised in the transaction of every
+  change of the directory. The three forms are rendered under that revision and kept in the rendition cache (`cache.rendition_bytes`,
+  R-ARCH-018) for the caller's view; the `ETag` is the revision and the view.
+- **The caller's view**: an index lists only the names the caller may read (R-AUTHZ-005, R-AUTHZ-009); a caller whose read depends on
+  the name is served the rendition filtered while it is sent.
+- **Nothing to recalculate** (PKG-CRAN-008): R-REPO-016 answers `405` for the format.
+- **The storage layout**: each file is stored once at its upload path (`src/contrib/<file>`, `<binary dir>/<file>`); `Archive/` is an
+  address of the same item, never a copy (R-CRAN-009).
+
+Acceptance criteria:
+
+- Integration (`cranlocal`): the three forms byte for byte after two uploads of a name and a binary; `304` on a second read; a name the
+  caller may not read left out; an empty `bin/windows/contrib/4.6` answered with an empty index; an upload then a read on another
+  replica's handler without a wait.
+
+### R-CRAN-009 · Archived versions: `Archive/` and `Meta/archive.rds`
+Priority: **P2** · Covers: PKG-CRAN-009
+
+Status: **Not built** (packages CRAN-2 and CRAN-5).
+
+- **The standard location, always** (Q-CRAN-8): a source version that is not the newest of its name is served at
+  `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` as CRAN lays it out, and stays at `src/contrib/<pkg>_<ver>.tar.gz` as well, so that a
+  client whose index is up to an hour old (R's session cache [V-doc]) still finds the file its index names. There is no switch and no
+  move (PKG-CRAN-009, PKG-CRAN-010): Quader never kept archives anywhere else.
+- **`src/contrib/Meta/archive.rds`** (Q-CRAN-9): an RDS stream of version 3, gzip, as CRAN's: a list named by package, each a data
+  frame of the name's archived source versions ordered by time, oldest first, with the row names `<pkg>/<pkg>_<ver>.tar.gz` and the
+  columns `size` (double), `isdir` (logical), `mode` (`octmode`, `0644`), `mtime`, `ctime` and `atime` (`POSIXct` in UTC, the upload's
+  time). The columns `uid`, `gid`, `uname` and `grname` of CRAN's file are left out: remotes, renv and pak read the row names, their
+  order and `mtime` alone [V-doc].
+- **Binaries are not archived**: a binary's older versions stay at their path, and only the newest of a name is in its directory's index,
+  as CRAN keeps it.
+- Rendered from rows under the revision of `src/contrib`, with the caller's view, as R-CRAN-008.
+
+Acceptance criteria:
+
+- Unit (`cran/rds`, `TestR_CRAN_009_ArchiveRDS`): the list equal before compression to the fixture R 4.6.2 wrote from `file.info` of two
+  files (`testdata/make.R`).
+- Integration (`cranlocal`): three versions of a name: the newest in the index, two in `archive.rds` oldest first, each at both paths; a
+  delete of the newest brings the second back into the index.
+- e2e (`cran`): remotes 2.5.0 installs an archived version through Quader's `archive.rds` (R-CRAN-028's case 2).
+
+### R-CRAN-010 · Uploading a source package
+Priority: **P2** · Covers: PKG-CRAN-004
+
+Status: **Not built** (package CRAN-4).
+
+CRAN has no upload protocol; Quader takes a `PUT` of the file at the path R reads it from (Q-CRAN-13):
+
+```shell
+curl --fail-with-body --netrc -T acmehello_1.0.0.tar.gz "https://quader.example.com/api/cran/acme/cran-local/src/contrib/"
+```
+
+- **The path** is `src/contrib/<pkg>_<ver>.tar.gz` with the DESCRIPTION's `Package` and `Version`; curl appends the file's name to a URL
+  that ends with `/` [V-doc: curl's `-T`]. Another path below `src/contrib/` (a subdirectory, `Archive/`, a name or a version that is not
+  the file's) answers `422` with the path the file belongs at; a path outside R-CRAN-002's grammar `404`.
+- **The request** streams into the spool (`Ingestor.Spool`, `Content-Length` stated or chunked); above the repository's bound `413`
+  before more is read; then R-CRAN-004's read, `deploy` on the name (patterns, claims, R-REPO-048's shadowing check on a name's first
+  upload), R-CRAN-012's once-rule and the quota; then the commit. A success answers `201` with the file's path and the sentence "acmehello
+  1.0.0 is in cran-local." The malware gate and the receipt run on the committed file as on every format's (R-MAL-013, R-SIG-044).
+- **No deploy route of its own**: the catalogue's "format deploy operation" (`POST` with parameters) is the same `PUT`, below `<repo>` or
+  at Quader's raw deploy `/files/<p>/<r>/src/contrib/<file>` (R-STOR-007: the format is a `RawDeployer`); the screen's upload of
+  R-CRAN-013 takes the file and finds the path itself.
+
+Acceptance criteria:
+
+- Integration (`cranlocal`, `curl -T` as the setup writes it, files under 1 KB built in the test): an upload listed at once; a wrong
+  version in the path `422` with the right one; `Archive/` refused; a name that only differs by case from a stored one refused; `413`
+  by a declared length.
+
+### R-CRAN-011 · Uploading a binary package
+Priority: **P2** · Covers: PKG-CRAN-005
+
+Status: **Not built** (package CRAN-4).
+
+- **The path** is the binary's directory and its file name: `bin/windows/contrib/<x.y>/<pkg>_<ver>.zip`,
+  `bin/macosx[/<build>]/contrib/<x.y>/<pkg>_<ver>.tgz`, `bin/<system>/<build>/contrib/<x.y>/<file>` with any file name R 4.6 writes
+  (`<pkg>_<ver>_R_<system>-<build>.tar.xz` [V-run]) whose `<pkg>_<ver>` prefix is the DESCRIPTION's.
+- **The directory must agree with `Built`** (Q-CRAN-14): `<x.y>` is `Built`'s R version's major and minor; the OS type is `windows` below
+  `bin/windows/` and `unix` elsewhere; where `Built` names a platform, it names `mingw32` or `w64` below `bin/windows/`, `apple-darwin`
+  below `bin/macosx/`, and the architecture of a `<build>` that ends in `arm64`, `aarch64` or `x86_64`. A disagreement answers `422`
+  with the sentence that names both ("acmehello 1.0.0 was built for R 4.5; upload it below contrib/4.5."). A source package below
+  `bin/` and a binary below `src/contrib/` are refused the same way. A `Built` without a platform (a package without compiled code) is
+  taken in any binary directory of its R version and OS type (H-4427).
+- Everything else as R-CRAN-010.
+
+Acceptance criteria:
+
+- Integration (`cranlocal`): a Windows zip, a macOS tgz and an R 4.6 `.tar.xz` uploaded and indexed with `Built` (and `File` for the
+  last); a binary for R 4.5 below `4.6` refused; a source package below `bin/` refused.
+
+### R-CRAN-012 · A version is uploaded once
+Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005
+
+Status: **Not built** (package CRAN-4).
+
+- A file, once uploaded, keeps its bytes (Q-CRAN-15): the same bytes again (the same SHA-256) answer as a first upload, so a retried CI
+  step passes; other bytes `409` with R-CRAN-007's sentence. A version R holds equal to a stored one (`1.0-2` and `1.0.2`) is the same
+  version: its upload is the same bytes or `409`.
+- A binary's version is once per directory: the same version may be uploaded for each R minor version and platform.
+- After a delete (R-CRAN-014) the same version may return with any bytes; renv records no digest of a package [V-doc], so no tombstone
+  is kept.
+
+Acceptance criteria:
+
+- Integration (`cranlocal`): the repeat, the `409`, `1.0-2` after `1.0.2`, the same version for `4.5` and `4.6`, a delete and other bytes
+  after it.
+
+### R-CRAN-013 · The screen's upload
+Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005
+
+Status: **Not built** (package CRAN-6; the screen CRAN-11).
+
+- **The screen's upload** (`ScreenPublisher`, Q-CRAN-16; relative to `/files/`, where the screen appends the path) takes a package file,
+  reads it (R-CRAN-004) and proposes its path: a source package `src/contrib/<file>`; a binary by its `Built` and its archive (`.zip`
+  below `bin/windows/contrib/<x.y>`; `.tgz` below `bin/macosx/<build>/contrib/<x.y>` with `<build>` chosen from the builds R uses for
+  that minor version (`big-sur-x86_64`, `big-sur-arm64`, `sonoma-arm64`) or typed; an R 4.6 binary by the system and build its file name
+  carries). The path is shown before the upload and can only be changed where `Built` leaves it open; the upload then runs R-CRAN-010's
+  or R-CRAN-011's checks.
+- A file that is not a package file is refused with the sentence of its first failed check.
+
+Acceptance criteria:
+
+- Integration (`cranlocal`): the proposal for each kind of R-CRAN-004; an upload through the screen's route indexed at once.
+
+### R-CRAN-014 · Deleting, restoring, copying and moving
+Priority: **P2** · Covers: PKG-CRAN-007
+
+Status: **Not built** (package CRAN-6).
+
+- A version's delete removes the file and its row; the next index leaves it out, and the next older version becomes the newest
+  (R-CRAN-008). A package's delete removes every file of the name in every directory.
+- The trash can restores the file and its row (R-STOR-022, `ItemsRestorer`); a copy or a move to another local CRAN repository carries
+  the row and its directory and is refused where the target holds the version with other bytes (`RemovalLocker` keeps a delete and a
+  commit of one version apart).
+- Each of them raises the directory's revision in its transaction, so the index of PKG-CRAN-007 follows at once.
+
+Acceptance criteria:
+
+- Integration (`cranlocal`): delete, restore, a copy, a move, a copy refused by other bytes in the target, each followed by the index.
+
+## The remote class
+
+### R-CRAN-015 · A remote reads its upstream's indexes and files
+Priority: **P2** · Covers: PKG-CRAN-012
+
+Status: **Not built** (package CRAN-7).
+
+- **The upstream** is a repository root (Q-CRAN-2): the remote's URL is what R would name in `repos`; every path below `<repo>` maps to
+  the same path below it.
+- **An index** (any of the three files of a directory) is one document of the remote: the upstream's `PACKAGES.gz` of that directory,
+  else its `PACKAGES` when that answers `404` (Q-CRAN-18); the upstream's `PACKAGES.rds` is never read. It is parsed within bounds
+  (`PrepareFill`: 64 MiB inflated, 200,000 entries, R-CRAN-004's field bounds) before it is stored; a document that does not parse keeps
+  the previous one and answers `502` (R-REPO-029).
+- **Periods** (Q-CRAN-22): an index is fresh for 600 s and asked again with `If-None-Match` or `If-Modified-Since` where the upstream gave
+  an `ETag` or a `Last-Modified` [V-live: CRAN does]; an absence (`404`) is kept 600 s. A directory the upstream does not serve is a
+  `404` of the remote.
+- **A file** is fetched by its path, stored once and served as every remote's (R-REPO-025): a source package, `Archive/`, a binary, a path
+  below `src/contrib/` an entry's `Path` names. A redirect is followed to the upstream's host and its `extraHosts`, without the credential
+  where the extra host is not marked for it (R-REPO-062).
+- **Credentials** for a private upstream: Basic or Bearer from the remote's account (R-REPO-033), sent only to the upstream's host.
+- **After a restore** from a backup that left the remote caches out, the format's purger empties every CRAN remote's cache through the
+  storage delete path and drops its documents and rows ([backup-and-restore.md](../backup-and-restore.md) R-BAK-008).
+
+Acceptance criteria:
+
+- Integration (`cranremote`, the counting stub): one request per period for the index, a `304` renewing it, `PACKAGES` read where
+  `PACKAGES.gz` is `404`, a `404` remembered, a document that does not parse kept out, a file fetched once. Unit (`backup/fixup`): the
+  purger `cran-remote` registered.
+
+### R-CRAN-016 · Remote: the index it serves
+Priority: **P2** · Covers: PKG-CRAN-012
+
+Status: **Not built** (package CRAN-7).
+
+The three forms of R-CRAN-005 are rendered from the stored document per request, through the rendition cache (Q-CRAN-19):
+
+- **Every entry is re-rendered** from its parsed fields, every field kept (R ignores the ones it does not know [V-doc]).
+- **An entry that leaves the root is dropped**: a `Path` or `File` that is absolute, has a `..` segment, a `\`, a scheme or a control
+  character (pak's own binary repository writes `File: ../../../../../linux-gnu/…` [V-run]), counted in the document's facts and named
+  on the remote's screen (H-4412).
+- **A query in `Path` is removed** with the `Path`: R-universe writes `Path: <file>?sha256=<hex>&file=` beside `File: <file>`
+  [V-live], which R joins into `src/contrib/<file>?sha256=…`; Quader serves the file at `src/contrib/<file>` and checks it against the
+  entry's `SHA256` (R-CRAN-017).
+- **Held names**: a name the upstream's index no longer lists, of which the remote stores a version, keeps its newest stored version in
+  the served index, rendered from that version's stored DESCRIPTION, and the screen marks it as no longer offered (R-REPO-079).
+- **The caller's view**: a caller who may not fill the remote is served the entries whose files are stored (R-AUTHZ-008, Q-REPO-113);
+  a name the caller may not read is left out (R-AUTHZ-009).
+
+Acceptance criteria:
+
+- Unit (`cran`, `TestR_CRAN_016_ServedIndex`): CRAN's first 30 entries with the 15 `Path: 4.7.0/Recommended` ones kept, R-universe's
+  `Path` removed, pak's `File` dropped, a held entry appended.
+- Integration (`cranremote`): the three forms from one fetch; a caller without the fill right sees only stored files.
+
+### R-CRAN-017 · Remote: every file is checked against its entry
+Priority: **P2** · Covers: PKG-CRAN-012
+
+Status: **Not built** (package CRAN-7).
+
+- Before a remote's file is stored (`BeforeArtifact` announces `Digests`, Q-CRAN-20): its entry's `SHA256` where the entry has one
+  (R-universe [V-live]), else its `MD5sum` (CRAN and Bioconductor [V-live]); a file whose bytes differ answers `502` and nothing is
+  stored. A file without an entry (an archived version, a `Path` the index no longer names) is stored unchecked, as the upstream sent it.
+- MD5 finds a damaged transfer, not a crafted collision; the upstream is trusted over TLS as the client would trust it (Security notes).
+- The format declares `ChecksumAlwaysVerified`: the check runs whatever the repository's checksum policy.
+- A stored source file's DESCRIPTION is read when it is stored (R-CRAN-004): the screens show it, and a name and version that disagree
+  with the path refuse it (`502`, nothing stored).
+
+Acceptance criteria:
+
+- Integration (`cranremote`): a stub file with another MD5 refused; a file checked by `SHA256`; an archived file stored unchecked.
+
+### R-CRAN-018 · Remote: archived versions
+Priority: **P2** · Covers: PKG-CRAN-009, PKG-CRAN-012
+
+Status: **Not built** (packages CRAN-2 and CRAN-7).
+
+- `src/contrib/Archive/<pkg>/<file>` is fetched as a file (R-CRAN-015).
+- **`Meta/archive.rds`** is a document of the remote with the index's periods, read by the strict reader of the leaf `cran/rds`
+  (Q-CRAN-21): an RDS stream of version 2 or 3, gzip, bzip2, xz or none, holding only `NULL`, lists, character, logical, integer and
+  double vectors, attribute pair lists, symbols and their references; any other type (a closure, an environment, a promise, byte code,
+  an external pointer, an ALTREP class other than the compact sequences and wrapped vectors) refuses the document. Bounds: 256 MiB
+  inflated, 2,000,000 nodes, a depth of 16 (CRAN's file is 38 MB inflated [V-live], H-4425). What the served file carries is rendered
+  anew by R-CRAN-009's writer: the upstream's row names and times, joined with the remote's stored source versions that are not the
+  newest of their name.
+- An upstream without the file (Bioconductor and R-universe [V-live]) serves the stored versions alone, an empty list where there are
+  none (H-4424).
+
+Acceptance criteria:
+
+- Unit (`cran/rds`, `TestR_CRAN_018_StrictReader`): the fixture of R-CRAN-009 read back; a closure, an environment and a promise
+  refused (fixtures written by R 4.6.2); the bounds by declared counts.
+- Integration (`cranremote`): the stub's `archive.rds` served with a stored version joined; an upstream `404` served as an empty list.
+
+### R-CRAN-019 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
+Priority: **P2** · Covers: PKG-CRAN-012
+
+Status: **Not built** (package CRAN-8).
+
+- **The presets** (R-REPO-062, Q-CRAN-23), switched-off repositories of the project `upstream` from the release that brings the format
+  (R-REPO-066):
+
+| `id` | Display name | `url` | `extraHosts` | Default |
+|---|---|---|---|---|
+| `cran` | CRAN | `https://cloud.r-project.org/` | none: indexes and files on one host [V-live] | yes |
+| `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | none [V-live] | |
+| `bioconductor-annotation` | Bioconductor annotation | `https://bioconductor.org/packages/3.24/data/annotation/` | none | |
+| `bioconductor-experiment` | Bioconductor experiment | `https://bioconductor.org/packages/3.24/data/experiment/` | none | |
+
+None carries terms: CRAN's Mirror HOWTO explains how to mirror it and sets no rule of use [V-live], and every package carries its
+authors' license; Bioconductor's packages likewise. The Bioconductor presets name the release for the newest R when the format is
+released (3.24 for R 4.6 [V-live]); the release after Bioconductor's next one raises them, as R-REPO-067 moves a preset's address
+(H-4415). R-universe has no preset: there is no one R-universe, one host per owner (Q-CRAN-23).
+- **The connection test** (R-UI-288, Q-CRAN-24) ends with the format's probe, `GET <url>src/contrib/PACKAGES.gz` (else `PACKAGES`):
+  it passes when the document parses as an index, and its facts name the number of entries and the first entry; a last stage asks
+  `HEAD` of that entry's file and names the host a redirect sends it to. The format's hint (`ProbeHinter`):
+
+| Code | When | The words (English) |
+|---|---|---|
+| `cran_web_page` | a success or `404` that is a web page | The address answered with a web page, not as an R package repository. Use the address R takes in repos, the one with src/contrib below it. |
+| `cran_no_index` | a `404` of both index files | The address has no src/contrib/PACKAGES.gz or PACKAGES. Use the repository's root, not a directory below it. |
+| `cran_file_host` | the file's redirect leads to a host outside the URL and `extraHosts` | The repository serves its files from <host>. Add it as an extra host to let the remote fetch them. |
+
+- **A remote of an R-universe** needs its file host as an extra host; the test's last stage names it (H-4413).
+- **The probe** (R-REPO-065): a `HEAD` of a source package names its version.
+- **The catalogue** (R-CUR-007, Q-CRAN-25): `Lookup` by exact name reads the stored source index (the upstream's index when none is
+  stored); `Search` matches names containing the term, ignoring case, the first 100 by name; `VersionProbe` names the source package's
+  path of the version.
+- **The shadowing check** (R-REPO-048) asks whether the upstream's source index lists the name.
+- **The mirror** (R-REPO-051, Q-CRAN-26): `names` only, the names the include patterns name literally; a pass's plan is the current source
+  package of each name in the upstream's index; binaries and archived versions are fetched by clients, not by the mirror (H-4426).
+
+Acceptance criteria:
+
+- Unit (`cran`): the hint for a web page, a missing index, a file host outside the list; the presets' registration.
+- Kit: the probe and the catalogue's cases. Integration (`cranremote`): a mirror pass with `include: ["tinystub"]` stores its source and
+  asks for no other name; a first upload of a name the remote serves `403 shadows_remote_package`.
+
+## The virtual class
+
+### R-CRAN-020 · Virtual: each name from the first member that lists it
+Priority: **P2** · Covers: PKG-CRAN-013
+
+Status: **Not built** (package CRAN-9).
+
+After claims (R-REPO-023), in the members' resolution order (tier, position, R-REPO-019), per contrib directory (Q-CRAN-27):
+
+| Answer | From |
+|---|---|
+| an index | for each name, every entry of the first member whose index of the directory lists it (a remote's `Path` entries included), rendered as R-CRAN-005 |
+| `Meta/archive.rds` | for each name, the rows of the member the source index takes the name from; a name only archived, from the first member whose `archive.rds` lists it |
+| a file | the first member that holds it, after claims; a name's files from the member its index entry came from first |
+
+- **Claims decide first**: a name a local member holds is claimed, so no remote member is asked for it; a public package of the same
+  name adds no entry (dependency confusion).
+- **The first member wins a name**, not the highest version: the members' order is the repository owner's choice, so a CRAN member
+  before an R-universe member keeps CRAN's releases ahead of a universe's development versions (`1.0.2.9000`); a later member's newer
+  version stays reachable by its path and by `Archive/` where that member archives it (H-4423).
+- **Merged at the request** (Q-CRAN-28), cached as merged metadata (R-REPO-020) under the members' states: each local member's directory
+  revision and each remote member's stored document, so an upload to a local member is in the virtual's next index on every replica.
+  A member that cannot answer is left out and the answer marked partial (R-REPO-020); a caller who may not fill a remote member sees
+  its stored files only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009).
+- **A well-formed directory no member serves** answers an empty index (Q-CRAN-10).
+
+Acceptance criteria:
+
+- Unit: the merge over fakes (a name in two members, a claimed name, a member that fails, a restricted member, `Path` entries kept).
+- Integration (`cranvirtual`, a local and a remote on the stub): a name of the local from the local; a name of the stub from the stub; a
+  claimed name never asked of the stub; an upload to the local in the virtual's next index; `archive.rds` by the same choice.
+
+### R-CRAN-021 · Virtual: uploads go to the deploy target
+Priority: **P2** · Covers: PKG-CRAN-006
+
+Status: **Not built** (package CRAN-9).
+
+- A `PUT` below `<virtual>` and the screen's upload go to the virtual's deploy target as an upload to that local repository
+  (Q-CRAN-29), with its checks and the shadowing check (R-REPO-048); without a target `405` with the sentence "cran-all has no deploy
+  target; upload to a local repository." (R-REPO-021).
+
+Acceptance criteria:
+
+- Integration (`cranvirtual`): an upload through the virtual lands in its target and is in the virtual's index; without a target `405`.
+
+## Clients and screens
+
+### R-CRAN-022 · The clients
+Priority: **P2** · Covers: PKG-CRAN-014
+
+Status: **Not built** (package CRAN-12 proves each difference on the kind cluster).
+
+| Client | Reads | Writes | Its own difference |
+|---|---|---|---|
+| R: `install.packages`, `available.packages`, `download.packages`, `update.packages` (tested: R 4.6.2, the pin of the client image) | `PACKAGES.rds` first, the files | — | the index from `readRDS` of Quader's writer; credentials from `options(netrc)` (R 4.6) or `headers`; the binary types by `type` and `R_PLATFORM_PKGTYPE`; a session cache of an hour |
+| renv (tested: 1.3.1) | `PACKAGES.rds` first, `Meta/archive.rds`, a pinned version at `src/contrib/` then at `Archive/` | `renv.lock` with the repository's name and URL | the lockfile, whose URL carries no credential, and a restore of a pinned, archived version |
+| remotes `install_version` (tested: 2.5.0) | the index through R, `Meta/archive.rds`, `Archive/` | — | an archived version found by `archive.rds`'s row names |
+| pak (tested: 0.11.2) | `PACKAGES.gz` alone, with `If-None-Match` | — | its own resolver; Basic from a netrc file for a URL that names a user; the three options of R-CRAN-023 that keep it inside Quader |
+| curl | files | the upload (R-CRAN-010) | Basic from `--netrc` |
+
+- R 3.6 and later read every path this page serves [I: the three forms and `contrib.url`'s directories are older than 3.6, R 4.6's
+  custom binary types excepted]; the plain path names R 4.6, the first R with `options(netrc)` (H-4417).
+- Quader ships no client of its own and sends no user outside Quader: BiocManager, which adds bioconductor.org's own repositories to
+  `repos` whatever the session names, is not part of the plain path (H-4416).
+
+Acceptance criteria: R-CRAN-028's e2e set.
+
+### R-CRAN-023 · Setup snippets and guide
+Priority: **P2** · Covers: PKG-CRAN-014, PKG-CRAN-015
+
+Status: **Not built** (package CRAN-11).
+
+The client setup (R-API-030) gives each class its snippets (Q-CRAN-35); the token stands in the user's netrc file, which the snippet
+names and never writes, and never in a URL, a command or an R file:
+
+| Client | Configure (in `~/.Rprofile` or the project's `.Rprofile`) | Install |
+|---|---|---|
+| R 4.6 | `options(repos = c(CRAN = "<repo>"), netrc = path.expand("~/.netrc"))` | `install.packages("<pkg>")` |
+| renv | the same lines, then `renv::init()`; `renv::snapshot()` writes `<repo>` into `renv.lock` | `renv::install("<pkg>")`, `renv::restore()` |
+| pak | `options(repos = c(CRAN = "https://<user>@<host>/api/cran/<p>/<r>/"), pkg.use_bioconductor = FALSE, pkg.cran_metadata_url = "<repo>", pkg.sysreqs_db_update = FALSE)` | `pak::pkg_install("<pkg>")` |
+| remotes | the R 4.6 lines | `remotes::install_version("<pkg>", "<ver>")` |
+| Upload (local, or a virtual with a deploy target) | the netrc file | `curl --fail-with-body --netrc -T <file> "<repo>src/contrib/"`, a binary to its directory |
+
+- **The netrc line** is `machine <host> login <user> password <token>`; the snippet shows it with the placeholder `<token>` and says to
+  keep the file readable by its owner alone (`chmod 600`). pak reads `~/.netrc` itself [V-doc].
+- **The repository is named `CRAN`** in `repos`: pak adds a CRAN of its own host whenever none is named, R asks for a mirror when `CRAN`
+  is `@CRAN@`, and renv records the name in its lockfile [V-doc]. pak's three options keep its other requests inside Quader: no
+  Bioconductor repositories of bioconductor.org, the `METADATA2.gz` it asks of Quader (which answers `404`, and pak goes on [V-run],
+  H-4420), no update of its system-requirements database from a Git repository (H-4419).
+- **renv and the curl program**: renv downloads with R's libcurl, which reads `options(netrc)` [V-run], unless a `curl` program is on the
+  `PATH`; then it runs that program with the `~/.curlrc` it finds and no netrc file of its own [V-doc]. The guide says so and gives the
+  one line that keeps the plain path: `netrc` in `~/.curlrc`, or `RENV_DOWNLOAD_METHOD=libcurl` in `~/.Renviron`.
+- **A public repository** gets the same lines without the netrc file; an upload still needs the token.
+- **Left out of the plain path**, each with its reason in the guide: credentials in the URL (R, remotes and renv print the URL with them
+  [V-run]); `headers = c(Authorization = "Bearer <token>")` per call, the form for R before 4.6 (only the calls given it send it);
+  BiocManager (it adds bioconductor.org).
+- **CI**: the guide's GitLab CI and GitHub Actions lines write the netrc file from the CI's secret at the job's start (`printf` into
+  `$HOME/.netrc`, mode 600), restore with `renv::restore()` and upload with curl.
+- **The guide** (R-UI-049) explains the plain path once: one repository named `CRAN` over the virtual repository, CRAN and Bioconductor
+  as its members, the organization's packages uploaded by CI, renv for reproducible installs, and why the token lives in the netrc file.
+
+Acceptance criteria:
+
+- Unit (`cran`, `TestR_CRAN_023_Snippets`): every snippet for the three classes and a public repository; no snippet holds a token in a
+  URL, an argument or a file it writes; pak's URL names a user and no password; the key's host and path.
+- Web unit and the renders `setup-cran-*` (R-CRAN-024).
+
+### R-CRAN-024 · The screens of a CRAN repository
+Priority: **P2** · Covers: PKG-CRAN-001, PKG-CRAN-011
+
+Status: **Not built** (package CRAN-11; the view data CRAN-10).
+
+By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
+
+- **New CRAN repository** offers local, remote and virtual. Local: the key. Remote: the key, **Upstream URL** with
+  `https://cloud.r-project.org/` in the field and **CRAN**, **Bioconductor**, **Bioconductor annotation** and **Bioconductor experiment**
+  as the one-click choices, **Authentication** at None and **Test connection** beside the URL with its stages (R-UI-288) and the hint of
+  R-CRAN-019. Virtual: the key, **Members** and **Deploy target**. Periods, mirror, delivery rules and notes stay in the details.
+- **A local repository's page** offers **Upload package** beside the curl line: the file, the path R-CRAN-013 proposes, the macOS build
+  chosen where the file leaves it open.
+- **A package's page** (`acmehello`) shows its `Title`, its versions newest first, the newest marked **Current** and the others
+  **Archived** (still installable by version), a held one R-REPO-079's mark.
+- **A version's page** shows **Package** (`Title`, `Description`, `Author`, `Maintainer`, `License`, `URL`, `BugReports`, `Published`
+  or the upload's time), **Requires** (the R version of `Depends`, `SystemRequirements`, whether it needs compilation),
+  **Dependencies** by kind (`Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`), each with its constraint, linked where the
+  repository holds the package, R's base packages named and not linked; **Binaries** (Windows R 4.6, macOS arm64 R 4.6, the R 4.6 builds),
+  one row each named by platform and R version, with size, time and **Download**; **Install** with `install.packages("<pkg>")`,
+  `renv::install("<pkg>@<ver>")` and `pak::pkg_install("<pkg>@<ver>")`.
+- **Hashes are details** (R-UI-283): `MD5sum`, the SHA-256 and a signature's key stand in the version's and the binary's details with a
+  copy action, never as a column, a title or a link's text.
+- Package lists, the search and the suggestions find packages by name and by `Title` (R-API-062).
+- Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), the page has one scrollbar (R-UI-215): a package
+  with many versions grows the page.
+
+Acceptance criteria:
+
+- Renders `cran-*` (both schemes, 390, 1,024 and 1,440 px): a package of four versions, three archived; a version with a long
+  `Description`, twelve dependencies of four kinds and three binaries; a held version of a remote; the upload with a macOS build to
+  choose; the three creation flows; the connection test's file-host hint.
+
+## Scanning, exposure, signatures and the Bastion
+
+### R-CRAN-025 · Facts, dependencies, advisories, cleanup, quotas, malware; no runtime
+Priority: **P2** · Covers: PKG-CRAN-011
+
+Status: **Not built** (package CRAN-10).
+
+- **Facts** are the DESCRIPTION's fields as written (R-CRAN-004), for a local's upload and a remote's stored file alike; a remote's
+  version not yet stored shows its index entry's fields alone.
+- **Dependencies** (R-API-086): the entries of `Depends`, `Imports`, `LinkingTo`, `Suggests` and `Enhances`, each with its kind and its
+  constraint; `R` is the R requirement, not a package; the base packages R ships (`base`, `compiler`, `datasets`, `graphics`,
+  `grDevices`, `grid`, `methods`, `parallel`, `splines`, `stats`, `stats4`, `tcltk`, `tools`, `utils`) are named and never looked up.
+  `DependencyRanges` answers `RangeHolds` for a candidate every condition admits and `RangeOutside` for one it does not (R-CRAN-003).
+- **Advisories** (Q-CRAN-31): the format's `VulnerabilityAdapter` names the ecosystem `CRAN`, the package as written (R names are
+  case-sensitive and OSV's records write them as R does [V-live]) and R's order of R-CRAN-003; the default `public_upstreams` gains
+  `cran: [cloud.r-project.org, cran.r-project.org]` (R-VULN-010), so a remote of CRAN is matched by default and a remote of another
+  mirror sets `matchPublicAdvisories: always`. A remote of Bioconductor is not covered: OSV has no Bioconductor ecosystem [V-live]
+  (H-4414). A record of the R Consortium's database (`RSEC-`) names its source as "R Consortium R advisory database, Apache-2.0" and
+  links the record at osv.dev; its CVEs stand in `upstream`, not in `aliases` (all 14 records [V-live]), which the import keeps as the
+  record's upstream CVEs (R-VULN-006).
+- **Cleanup rules** read R's order; `VersionLiner` gives the parts and the line `<major>.<minor>`; a rule removes a version with its
+  source and every binary of it. Quotas count every file.
+- **Malware**: every stored file is scanned and gated as every stored file (R-MAL-013); a held file answers `403` with R-CRAN-007's
+  sentence (R-MAL-016's row).
+- **No runtime** (Q-CRAN-32): `Depends: R (>= …)` names R, of which no end-of-life source has data [V-live].
+
+Acceptance criteria:
+
+- Unit (`cran`): the kit's ranges and lines, `DependencyRanges` over `(>= 1.2)`, `(< 2.0)` twice and `(== 1.0-2)`; the adapter's
+  names and order over the 14 records' versions (a fixture of OSV's `CRAN/all.zip`, 11,944 bytes).
+- Integration (`cranlocal`): a stored `readxl` 1.0.0 is affected by the test source's copy of `RSEC-2023-0`; 1.1.0 is not.
+
+### R-CRAN-026 · Endpoint exposure
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (package CRAN-10).
+
+The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-CRAN-33):
+
+| Dimension (R-EP-012) | For CRAN |
+|---|---|
+| `packages` | globs over the name |
+| `versions` | globs over the version as R writes it, and `range`: conditions of R's form without the name, joined by `,`, all of which must hold, at most 256 bytes (`>= 1.2, < 2.0`) |
+| `prereleases` | none: R has no pre-release |
+| `distTags` | none |
+
+- Filtered: every index (a name's newest admitted version is its entry; the hidden ones are absent from the index and `archive.rds`)
+  and every file below it.
+
+Acceptance criteria:
+
+- Integration (`cranlocal`): an endpoint whose rule admits `< 2.0` lists `1.1.0` and not `2.0.0`, and answers `404` for `2.0.0`'s file.
+
+### R-CRAN-027 · Signatures and the Bastion
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages CRAN-3, CRAN-4 and CRAN-6).
+
+- **Signatures** (R-SIG-022, Q-CRAN-34): the format declares the scheme `r-sha256`, R 4.6's package signature: `SHA256.sig`, a detached
+  OpenPGP signature of the package's `SHA256` file, whose sums R-CRAN-004 checks against the archive. Quader verifies it with the
+  OpenPGP keys an administrator trusts for publishers (R-SIG-022's trust anchors, role `publisher`): **Verified** with the key, **Not
+  verified** with the reason (no trusted key, a bad signature), and a package without the files shows "This package has no signature".
+  Quader ships no keyring of R's own (H-4422). R-SIG-002's row is made with this page. `Attests` "every package file": Quader's receipt
+  attestation of each (R-SIG-044's row).
+- **The Bastion** (bastion.md) serves a CRAN repository by its rules alone: package files are Downloads, immutable, with
+  `Content-Length` and a strong `ETag` of their SHA-256; the indexes and `Meta/archive.rds` are documents with their `ETag` and `304`;
+  an upload is refused `403 read_only` in the shape `text` without the body being read.
+
+Acceptance criteria:
+
+- Unit (`cran`, `TestR_CRAN_027_Signature`): a package signed by a test key in the test (`internal/openpgp`), verified; a changed
+  `SHA256` line refused by R-CRAN-004; an unknown key not verified.
+- Kit: the signature declaration and the Bastion facts.
+
+## Tests
+
+### R-CRAN-028 · Test suites and their cost
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (each package lands its own cases).
+
+By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../developer/test-cost.md)), each behaviour once, at the cheapest tier that shows it:
+
+| Tier | Cases | Data | Seconds [I] |
+|---|---|---|---|
+| Unit and kit | names, versions and dependencies (R 4.6.2's answers as a table), R's DCF, the RDS writer and the strict reader, the package files of each kind, the index's three forms, the served index of a remote, the merges, the hints, the snippets, the signature; the kit's checks | package files of a few hundred bytes built in the test; R 4.6.2's RDS fixtures (under 2 KB each, made once by `testdata/make.R`); CRAN's first 30 index entries (about 9 KB); OSV's `CRAN/all.zip` (11,944 bytes) | about 6 |
+| Integration `cranlocal` | R-CRAN-002 to R-CRAN-014, R-CRAN-025 to R-CRAN-027 | package files under 1 KB built in the test | about 8 |
+| Integration `cranremote` | R-CRAN-015 to R-CRAN-019 | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary | about 5 |
+| Integration `cranvirtual` | R-CRAN-020, R-CRAN-021 | the same and a local | about 4 |
+| e2e `e2e (cran)` | three cases, one per thing a client does differently (R-CRAN-022) | the client image (R 4.6.2 with renv, remotes and pak); two source packages of one R function, built by the test (a few hundred bytes each); the stub as upstream | the step about 70 s; the leg about 10 runner-minutes |
+
+- **The e2e cases** (Q-CRAN-36), in the client pod with a home of its own per case, the stack's CA in the image's trust store, the netrc
+  file written by the test, and `repos = c(CRAN = <virtual>)` over a local (the deploy target) and a remote of the stub:
+  (1) **R**: the test uploads `acmehello` 1.0.0 from its own process (the upload by curl is proven in `cranlocal`, and the image carries
+  no `curl` program, so renv downloads with R's libcurl as a plain installation does); `acmehello`'s `Imports` names the stub's
+  `tinystub`; `install.packages("acmehello")` reads
+  Quader's `PACKAGES.rds` and installs both with `options(netrc)`; a revoked token ends in R's "HTTP status was '401 Unauthorized'".
+  (2) **remotes and renv**: `acmehello` 1.1.0 uploaded; `remotes::install_version("acmehello", "1.0.0")` finds it through Quader's
+  `Meta/archive.rds`; `renv::snapshot()` writes a lockfile whose `URL` is the virtual's without a credential; `renv::restore()` into an
+  empty library installs 1.0.0 from `Archive/`.
+  (3) **pak** with R-CRAN-023's options: `pak::pkg_install("acmehello")` reads `PACKAGES.gz` with Basic from the netrc file, and a second
+  resolution sends `If-None-Match` and gets `304`; no request leaves the cluster (the pod's network policy allows the stack alone).
+- The set is `cran`; it runs on a push only when CRAN's own files change (the word rule of `.github/scripts/e2e-legs.sh`, which matches no
+  tracked file below `internal/` and `cmd/` today [V]), and in the nightly as `format-cran`. Its client image is the official `r-base`
+  image pinned by digest with renv, remotes and pak at the pins of `tools/versions.env`, each with its SHA-256, and the forwarder of every
+  client image (`test/e2e/cranclients`, the set `cran` of `.github/scripts/client-images.sh`).
+- **Not a test**: pak's `<pkg>@<ver>` (its solver refused the stand-in's archived version, cause not found [V-run]); the binary types
+  and `R_PLATFORM_PKGTYPE`, whose requests R 4.6.2 sent were logged on 2026-12-20 [V-run] and are proven in the integration tier; CRAN's
+  full index and `archive.rds` through the renderers, a measurement taken once by CRAN-7 and written down, never a test.
+
+## Changes to other pages
+
+Made in this change: the presets' rows in R-REPO-062's table and the sentence on their probe
+([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); OSV's `CRAN` in
+R-VULN-003 ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by the
+packages that build the format (the plan's checklist): R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row
+(CRAN-4); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row (CRAN-6); R-REPO-065's probe row, R-REPO-066's preset
+repositories and R-OPS-049's row (CRAN-8); R-VULN-003's ecosystem list, its attribution of `RSEC-` and its acceptance list, R-VULN-010's
+default `public_upstreams`, R-VULN-038's list of formats without a runtime and the formats R-EP-018 names (CRAN-10).
+
+## Deferred
+
+| Catalog ID | Priority | Note |
+|---|---|---|
+| PKG-CRAN-010 | P2 | Moving archives to the standard location: Quader keeps archived versions in CRAN's standard location from the start and never stored them elsewhere (R-CRAN-009, Q-CRAN-8), so there is nothing to move and no switch to need it. |
+
+## Security notes
+
+- **No byte of an upstream's RDS reaches a client.** `readRDS` of a crafted stream ran code before R 4.4.0 (CVE-2024-27322) and still
+  builds any object it describes. Quader never reads an upstream's `PACKAGES.rds` (R-CRAN-015), reads an upstream's `Meta/archive.rds`
+  with a strict reader that refuses every type but plain vectors and lists (R-CRAN-018), and writes every RDS stream it serves itself
+  (R-CRAN-005, R-CRAN-009).
+- **An index says only what Quader parsed.** Every index is rendered from parsed fields (R-CRAN-005), so a DESCRIPTION or an upstream's
+  entry cannot add a record or a field by a crafted line; an entry whose file would leave the repository's root is dropped (R-CRAN-016).
+- **`Authors@R` is never evaluated**: it is R code; the screens show `Author` and `Maintainer` as written (R-CRAN-004).
+- **The token stays out of URLs and logs.** R, remotes and renv print a URL with its credentials [V-run]; the setup puts the token in
+  the user's netrc file and nowhere else (R-CRAN-023), and a credential never follows a redirect to another host (R-CRAN-006).
+- **Dependency confusion.** A virtual repository answers a name a local holds from the local alone (R-CRAN-020, R-REPO-023), and the first
+  upload of a name a remote serves is a `manage` holder's decision (R-REPO-048). The setup names Quader's repository `CRAN` and keeps pak
+  from adding its own (R-CRAN-023).
+- **A remote's file is what its index says**, by `SHA256` where the upstream gives it and by `MD5sum` otherwise (R-CRAN-017): MD5 finds
+  a damaged or swapped file on the way, not a collision an attacker crafted; whoever controls the upstream's index controls its files as
+  for the client itself.
+- **Anonymous callers are challenged** for what they may not read (`401`, never `404`), so a private repository's names stay hidden
+  (R-CRAN-006).
+- **Package files are untrusted input**: read in a stream within bounds, never extracted (R-CRAN-004).
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-CRAN-1 · A format of its own at `/api/cran/`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: files of shared packages named after a format start its e2e leg by the word rule of `e2e-legs.sh`
+([e2e-legs.sh](../../../.github/scripts/e2e-legs.sh) [V]); the word `cran` matches no tracked file below `internal/` and `cmd/` today [V].
+R names its default repository `CRAN`, and the catalogue calls the format so.
+
+| Option | For | Against |
+|---|---|---|
+| (a) ID `cran`, directories `internal/formats/cran` and `internal/formatdata/cran`; a shared package's file for the format carries the word `cran` (chosen) | The name every R user knows for the layout, the name R gives its repository; the word rule works as it is | A Bioconductor remote is a "CRAN repository" on the screen, as R itself treats every repository of this layout |
+| (b) ID `r` or `rpkg` | Names the language, not one upstream | The word rule's single letter `r` would match unrelated files (`_r.go`, `/r/`) and start the leg; nobody calls the layout so |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-001, R-CRAN-028.
+
+### Q-CRAN-2 · Every class is a repository root R may name in `repos`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R takes a repository root and appends the directory `contrib.url` maps a type to (`src/contrib`, the binary trees) [V-doc];
+renv, remotes and pak take the same root [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The repository URL is the root; the paths below it are R's and nothing else, with a strict grammar (chosen) | One URL for R, renv, remotes and pak; `type = "both"` finds a binary beside its source; a remote's URL is what R would name | The grammar must follow R's new types (R 4.6's custom binary types are already in it) |
+| (b) A repository per contrib directory (sources in one, Windows binaries in another) | A smaller index per repository | R appends `src/contrib` itself; a user would list one repository per platform in `repos`, and `type = "both"` would not pair a binary with its source |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-001, R-CRAN-002, R-CRAN-015.
+
+### Q-CRAN-3 · R's DCF in a leaf of the format, modelled on Debian's control leaf and not shared with it
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R's DCF and Debian's control format look alike and differ in the rules that matter for untrusted input. R takes everything
+before the first `:` as a field name (`Authors@R`, `Config/testthat/edition`), compares names case-sensitively, lets a repeated field
+replace the earlier one and ends a record at a line of whitespace [V-doc `dcf.c`]. Debian's leaf `internal/formats/deb/control` takes
+names of `^[A-Za-z][A-Za-z0-9-]{0,63}$`, refuses a name repeated in any case and refuses a blank continuation line [V]; it is 622 lines
+(`control.go`, `parse.go`, `relations.go`) and imported by Debian's format data, the architecture test and Debian's integration tests [V].
+A format may not import a sibling format (`formatAllowed` of the architecture test [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A leaf `internal/formats/cran/dcf` with R's rules: a bounded reader and a renderer that writes only what it would read back; Debian's design, bounds (R-DEB-034) and rendering from parsed fields are taken over, its code is not (chosen) | R's rules exactly, tested against R 4.6.2; Debian's built and tested code is not touched and Debian's leg does not start; the leaf is small (no relations, no ordering) | Two DCF readers in the tree, alike in about 200 lines |
+| (b) Debian's leaf moved to a shared package with a dialect per format | One reader | Changes Debian's built code and starts its leg; the dialects differ in exactly the safety rules (names, case, repeats, blank lines), so a dialect flag set wrong loosens Debian's checks |
+| (c) The CRAN format imports `deb/control` | No new code | Forbidden by the import rule; Debian's name rule refuses `Authors@R` |
+
+What is not reused: Debian's relations (R's dependency syntax differs, Q-CRAN-4), the dpkg version order, the merge of `Packages`, the
+`Release` files and the signed index builds of R-REPO-081. A repeated field in a DESCRIPTION is refused where R would keep the last: no
+file `R CMD build` writes has one [I], and an index rendered from such a file would say what R and Quader read differently.
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-004, R-CRAN-005.
+
+### Q-CRAN-4 · Versions and dependencies in a leaf after R 4.6.2's `package_version`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R compares versions part by part as numbers, `-` and `.` alike, a missing part as `0`: `1.0-2` equals `1.0.2`, `01.2` equals
+`1.2`, `1.2` equals `1.2.0`, `1.0.10` is above `1.0.2.9000` [V-run]. The platform's `versionkey` leaf stores a sort key for any order a
+format gives it [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A leaf `cran/version` that implements R's order and R's dependency syntax, tested against a table of R 4.6.2's answers; `versionkey` stores its key (chosen) | Exposure, advisories, cleanup and the index agree with R | One more small version leaf |
+| (b) Semantic versions or Debian's order | Code that exists | `1.0-2` and `1.0.2` would be two versions, `1.2` and `1.2.0` too; an advisory's range or an exposure rule would decide otherwise than R |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-003, R-CRAN-025, R-CRAN-026.
+
+### Q-CRAN-5 · Facts from the DESCRIPTION as written; `Authors@R` is never evaluated
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `Authors@R` is R code, a call of `person()` or `c(person(…), …)`; `R CMD build` derives `Author` and `Maintainer` from it and
+writes them into the built DESCRIPTION [V-run]. A package file is read in a stream, never extracted (R-ARCH-028).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every field kept as written; `Author` and `Maintainer` shown; `Authors@R` kept as text (chosen) | No code of an uploader is interpreted; every package `R CMD build` made shows its authors | A file made by hand with `Authors@R` alone shows no authors (H-4421) |
+| (b) A parser of the subset of R's call syntax `person()` uses | Authors for every file | A parser of R expressions for untrusted input; the subset is open-ended (`paste0`, variables); it adds nothing for built packages |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-004, R-CRAN-025.
+
+### Q-CRAN-6 · Three forms rendered from one parsed form; Quader writes the RDS stream
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R asks `PACKAGES.rds`, then `PACKAGES.gz`, then `PACKAGES` of each directory [V-doc, V-run]; pak asks `PACKAGES.gz` alone
+[V-run]. `readRDS` builds whatever object a stream describes and ran code before R 4.4.0 (CVE-2024-27322). A character matrix in RDS
+version 3 is a short, stable encoding; R 4.6.2's own bytes serve as fixtures [V-run]. `Meta/archive.rds` needs an RDS writer anyway
+(Q-CRAN-9).
+
+| Option | For | Against |
+|---|---|---|
+| (a) All three files, rendered from one parsed list; `.rds` written by Quader's writer, version 3, XDR, gzip (chosen) | R's first request is answered, no `404` per directory and session; the three never disagree; no upstream byte reaches `readRDS` | An RDS writer to keep (the format is stable since R 3.5) |
+| (b) `PACKAGES` and `PACKAGES.gz` only; `.rds` answers `404` | No RDS code for the index | Every `available.packages` pays a `404` per directory first [V-run]; the writer is needed for `archive.rds` all the same |
+| (c) A remote passes its upstream's `.rds` through | Cheap | Foreign RDS bytes reach every client's `readRDS`; the caller's view cannot filter it |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-005, R-CRAN-016.
+
+### Q-CRAN-7 · A local's index is rendered from rows at the request, through the rendition cache
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: the index job of R-REPO-081 builds signed, generational indexes for Debian, RPM and apk [V]; CRAN's index carries no signature.
+Conda renders a local's index per request (Q-CONDA-7) [V]. The rendition cache keeps one render per key, per replica, 256 MiB by default,
+and renders a key once under load (`RenditionCache.Load`) [V]. The catalogue entry describes a recalculation about 30 seconds later.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rendered at the request under a revision per contrib directory, kept in the rendition cache (chosen) | Read-your-writes on every replica: a CI job that uploads and installs at once finds its package; no job and no state of a job | A cache miss renders the directory's entries on the request's time (a local holds hundreds to a few thousand names [I]) |
+| (b) A job writes the three files after each change (R-REPO-081) | Serving is a file read | A lag after every upload; a job and its generations for an index that needs no signature |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-008, R-CRAN-009.
+
+### Q-CRAN-8 · The newest version of a name in the index; every version at `src/contrib/`, older ones also below `Archive/`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: CRAN lists one version of a name per directory and keeps older sources below `Archive/<pkg>/` with `Meta/archive.rds` [V-live];
+remotes, renv and pak find an older version there [V-doc, V-run]. R keeps an index it read for an hour per session [V-doc]. R's filters run
+`R_version` before `duplicates` [V-doc], so an index that listed every version would let an older R pick the newest version that admits
+it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The newest version per name and directory in the index; every stored source at `src/contrib/<pkg>_<ver>.tar.gz`, and below `Archive/` when not the newest (chosen) | CRAN's layout, which every client's archive lookup reads; a session's index up to an hour old still finds its file | An R older than the newest version's `Depends: R (>= …)` finds the name not available, although an older version would fit (H-4410) |
+| (b) Every version in the index | An older R installs the newest version that admits it | renv's and pak's handling of several versions of a name in one index is untested [I]; no public repository does it; the index grows with every version |
+| (c) Older versions moved to `Archive/` alone | CRAN's exact behaviour | A client whose cached index names the moved file gets `404` within the hour |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-002, R-CRAN-005, R-CRAN-008, R-CRAN-009, Deferred.
+
+### Q-CRAN-9 · `Meta/archive.rds` is served in every class, rendered by Quader
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `remotes::install_version` says "couldn't find package" without the file [V-run]; renv reads it for a name no longer current
+[V-doc]; remotes and renv use the row names `<pkg>/<pkg>_<ver>.tar.gz` and their order, pkgcache the row names and `mtime` [V-doc]. CRAN's
+file is a named list of data frames with `file.info`'s columns, `uid`, `gid`, `uname` and `grname` among them [V-live]. Nothing reads
+`Meta/current.rds` but CRAN's own tools [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Served, with the columns `size`, `isdir`, `mode`, `mtime`, `ctime` and `atime` (chosen) | An archived version installs by its version with remotes, renv and pak; no owner or user name of the server is invented | A writer for a list of data frames beside the matrix |
+| (b) Not served | No code | `install_version` fails; renv cannot restore a name that left the index |
+| (c) Every column of CRAN's file | A copy of CRAN's shape | `uid` to `grname` mean nothing for Quader and nothing reads them |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-009, R-CRAN-018.
+
+### Q-CRAN-10 · A well-formed contrib directory answers an empty index in a local and a virtual
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: a directory without an index gives R's warning "unable to access index for repository" in every session that reads it [V-run];
+R on Windows and macOS reads a binary directory with `type = "both"` [V-doc]; a repository of source packages is the common case.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An empty index for every directory R-CRAN-002's grammar admits; a remote answers what its upstream answers (chosen) | No warning per session for a repository that holds sources only; `type = "both"` falls back to the source quietly | A directory nobody uploads to answers `200` |
+| (b) `404` for a directory without packages | Says what is there | Every Windows and macOS user of a source repository sees a warning in each session |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-002, R-CRAN-008, R-CRAN-020.
+
+### Q-CRAN-11 · Basic and Bearer are read; the setup puts the token in a netrc file
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R 4.6 reads a netrc file with `options(netrc)` [V-doc, V-run]; R, remotes and renv print a URL with its credentials [V-run];
+`install.packages(…, headers = …)` sends a header to the index and the files of that call [V-run]; pak takes a password from a netrc file
+for a URL that names a user [V-run]; no client sends a credential across a redirect to another host [V-run, I: pak].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Basic with any user and Bearer read on every path; the setup writes `machine <host> login <user> password <token>` into the user's netrc file (chosen) | Every client of R 4.6 reads it; the token stays out of URLs, commands, lockfiles and logs | R before 4.6 has no netrc (H-4417) |
+| (b) Credentials in the repository URL as the plain path | Every R version | Printed in every progress line [V-run] (H-4418 for those who still use it) |
+| (c) `headers = c(Authorization = "Bearer <token>")` as the plain path | R before 4.6 | Only the calls given it send it; renv and pak do not take it |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-006, R-CRAN-023.
+
+### Q-CRAN-12 · A refusal is one sentence of plain text
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R shows the status line, never a body [V-run]; curl shows the body with `--fail-with-body`; the screen's upload shows what the
+server says.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `text/plain` with one English sentence; the Bastion's shape `text` (chosen) | What curl and the screen show is read as it stands | R's user sees the status alone, as with any server |
+| (b) A JSON problem document | Machine-readable | No R client reads it; curl prints braces |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-007, R-CRAN-027.
+
+### Q-CRAN-13 · An upload is a `PUT` at the path R reads; no deploy route of its own
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: CRAN has no upload protocol; packages reach CRAN by a web form and a person's review. The format contract offers a `RawDeployer`
+[V]. curl appends the file's name to a URL that ends with `/` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `PUT` at `src/contrib/<file>` or the binary's directory, below `<repo>` and at `/files/` as Conda's (chosen) | `curl --netrc -T <file> <repo>src/contrib/` is the whole line; the path is the address R reads; any tool that uploads by a plain `PUT` works | A binary's uploader names its directory (the screen proposes it, Q-CRAN-16) |
+| (b) A `POST` with parameters at a route of its own | Quader picks the directory | A second address to document and authorize; curl's form syntax in every CI |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-010, R-CRAN-011.
+
+### Q-CRAN-14 · A binary's directory must agree with its `Built`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: a binary's `Built` is `R <x.y.z>; <platform>; <time>; <OS type>`, the platform empty for a package without compiled code
+(`Built: R 4.6.2; ; …; unix` [V-run]). A binary built for another R minor version is not meant to load in this one [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The R minor version, the OS type and, where `Built` names one, the platform agree with the directory (chosen) | A misplaced binary is refused at the upload, not at every user's install | A binary without a platform is taken in any binary directory of its R and OS type (H-4427) |
+| (b) The directory as the uploader names it | Nothing to check | A binary for R 4.5 below `4.6` breaks the installs of every user of that directory |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-011, R-CRAN-013.
+
+### Q-CRAN-15 · A version is uploaded once; versions R holds equal are one; no tombstone
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: renv records a package's repository and version, no digest [V-doc]; `1.0-2` and `1.0.2` are equal to R [V-run]; a CI step is
+retried.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same bytes again pass, other bytes `409`; equal versions are one; a delete frees the version (chosen) | A retried step passes; R never meets two files it cannot tell apart; a broken upload can be replaced after a delete | A client that installed the deleted bytes is not told of the new ones |
+| (b) An upload replaces the stored file | Simple for the uploader | One version, two contents, and an index cached for an hour names the old `MD5sum` |
+| (c) A tombstone after a delete | No version ever returns | No client would notice it; it blocks the repair of a broken upload |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-003, R-CRAN-012.
+
+### Q-CRAN-16 · The screen's upload proposes the path
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: a source package's path follows from its name; a binary's from its archive and `Built`, except the macOS build, which `Built`
+does not name (`big-sur-x86_64`, `big-sur-arm64`, `sonoma-arm64` for R 4.6 [V-live, V-doc]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The path proposed from the file; the macOS build chosen from the builds of that R minor version or typed (chosen) | A plain user drops a file and confirms | A list of macOS builds per R minor version to keep in the format's data |
+| (b) A free field for the path | No data to keep | The plain user must know R's tree |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-013, R-CRAN-024.
+
+### Q-CRAN-17 · Encodings UTF-8, latin1 and latin2; others refused
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: a DESCRIPTION not in ASCII names its `Encoding`; R 4.6.2's manual calls `latin1` and `UTF-8` the portable names [V-doc
+`R-exts.texi`]. `golang.org/x/text` is a direct dependency [V], whose `charmap` covers Latin-1 and Latin-2.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `UTF-8`, `latin1` and `latin2`, kept as UTF-8 (chosen) | The manual's portable names, and `latin2` for older packages that name it [I], at the cost of one table of a module the tree has | A package in another encoding is refused (H-4427) |
+| (b) Every encoding a converter knows | Nothing refused | A converter table per encoding for untrusted input, and no test for most |
+| (c) UTF-8 alone | No conversion | Older packages in latin1 refused |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-004.
+
+### Q-CRAN-18 · A remote reads `PACKAGES.gz`, else `PACKAGES`, never the upstream's `.rds`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: CRAN's `src/contrib` index is 2,013,384 bytes as `.gz`, 1,471,896 as `.rds`, 7,625,452 plain [V-live]; Bioconductor and
+R-universe serve all three [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `PACKAGES.gz`, then `PACKAGES` on `404` (chosen) | One DCF parser for every upstream; no foreign RDS stream is read | One more request for an upstream with the plain file alone |
+| (b) `.rds` first, as R does | 27 % fewer bytes | An RDS reader for a foreign matrix, the input class of CVE-2024-27322 |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-015.
+
+### Q-CRAN-19 · A remote's served index is re-rendered: entries leaving the root dropped, a `Path` query removed, held names kept
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R joins the directory, an entry's `Path` and its `File` [V-doc]. R-universe writes `Path: <file>?sha256=<hex>&file=` [V-live];
+pak's own binary repository writes `File: ../../../../../linux-gnu/<arch>/<file>` [V-run]; CRAN writes `Path: 4.7.0/Recommended` for 15
+entries [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every entry re-rendered from parsed fields; a `Path` or `File` that leaves the root dropped; a query removed with the `Path`; held names kept (chosen) | No upstream byte reaches a client unparsed; no file outside the remote's root; R-universe works through Quader; the caller's view filters it | An upstream whose files truly lie outside its root cannot be served (H-4412) |
+| (b) The stored document passed through | Cheap | No caller's view; a crafted entry reaches R; `?sha256=…` paths reach Quader as queries |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-016.
+
+### Q-CRAN-20 · A remote's file is checked against its entry's `SHA256`, else its `MD5sum`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R never checks `MD5sum` at a download [V-doc]; CRAN and Bioconductor give `MD5sum` alone, R-universe `SHA256` [V-live]. The
+contract's `BeforeArtifact` announces `Digests{SHA256, SHA512, SHA1, MD5}` and a format may declare `ChecksumAlwaysVerified` [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `SHA256` where given, else `MD5sum`; `ChecksumAlwaysVerified` (chosen) | A damaged or swapped transfer is refused before every user installs it; CRAN's files are checked at all | MD5 finds damage, not a crafted collision; a file without an entry is stored unchecked |
+| (b) No check, as R | Nothing to do | A truncated file is stored once and served to everyone |
+| (c) `SHA256` alone | A strong digest | CRAN and Bioconductor unchecked |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-017.
+
+### Q-CRAN-21 · A remote's `Meta/archive.rds` is read by a strict, bounded reader and rendered anew
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: CRAN's file is 5,885,881 bytes of gzip, 38,150,453 inflated, a named list of 28,856 data frames [V-live]; Bioconductor and
+R-universe have none [V-live]. A stream may describe closures, environments and promises; R before 4.4.0 ran code from one
+(CVE-2024-27322).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A reader that takes only `NULL`, lists, plain vectors, attributes and symbols, within 256 MiB, 2,000,000 nodes and a depth of 16; the served file written by R-CRAN-009's writer (chosen) | Archived CRAN versions install through Quader with remotes, renv and pak; no foreign RDS byte reaches a client | An RDS reader to keep; re-rendering CRAN's file costs CPU on a cache miss (H-4425) |
+| (b) The upstream's file passed through | Cheap | Foreign RDS bytes reach every client's `readRDS` |
+| (c) The stored versions alone | No reader | `install_version` of a version the remote never stored fails |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-018.
+
+### Q-CRAN-22 · An index is fresh for 600 s; an absence is kept 600 s
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: CRAN's index carries `max-age=1800` with an `ETag` and `Last-Modified` [V-live]; Bioconductor's `max-age=30`, R-universe's
+`max-age=60` [V-live]; R reads an index once an hour per session [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) 600 s, renewed with `If-None-Match` or `If-Modified-Since` (chosen) | A new release is seen within ten minutes; a renewal is a `304` | More requests than CRAN's `max-age` asks |
+| (b) The upstream's `max-age` | Polite | A request every 30 s per directory to Bioconductor |
+| (c) A day | Fewest requests | A new release unseen for a day |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-015, R-CRAN-018.
+
+### Q-CRAN-23 · Presets: the CRAN cloud mirror and three Bioconductor repositories at one release; no R-universe
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R 4.6.2's `repositories` file names CRAN, Bioconductor's `bioc`, `data/annotation` and `data/experiment`, and three smaller
+repositories (`CRANextra`, `R-Forge`, `rforge.net`) [V-run]; Bioconductor's `config.yaml` pairs release 3.24 with R 4.6 and devel 3.25
+with R 4.7 [V-live]; `packages/release/` is an alias that moves with each release [V-live]. R-universe is one host per owner [V-live]. The
+owner's rule offers the well-known public upstreams as one-click choices.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `cran` (default) at `https://cloud.r-project.org/`; `bioconductor`, `bioconductor-annotation` and `bioconductor-experiment` at 3.24, raised by the Quader release after a Bioconductor release; no R-universe preset; no terms (chosen) | The upstreams R itself names; one release that fits the R users of the day | Users of an older R need another Bioconductor version, typed by hand (H-4415) |
+| (b) Bioconductor's `release` alias | Never stale | On Bioconductor's release day the remote serves the next R's packages to the R it served yesterday [I] |
+| (c) No Bioconductor preset | Nothing to raise | Against the owner's rule for the well-known upstreams |
+| (d) An R-universe preset (`cran.r-universe.dev`) | One more click | No single R-universe exists; that host holds CRAN's packages built again, beside the real CRAN preset |
+
+`workflows` and `books` of Bioconductor stay without a preset: R's own file does not name them [V-run]. `CRANextra`, `R-Forge` and
+`rforge.net`, which it does name, stay without one too: each serves few packages beside CRAN [I], and any of them is a remote by its URL.
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-019, R-CRAN-024.
+
+### Q-CRAN-24 · The connection test asks the index, then the head of one file
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-UI-288 asks a test that shows its stages and ends with the protocol's own; R-universe redirects every file to
+`r2.ropensci.org` [V-live], which a remote fetches only as an extra host.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET src/contrib/PACKAGES.gz` (else `PACKAGES`), parsed; then `HEAD` of the first entry's file, naming the host of a redirect (chosen) | The file host to add is named before the first install fails | One request more |
+| (b) The index alone | Fewer requests | An R-universe remote passes the test and fails at every file |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-019.
+
+### Q-CRAN-25 · The catalogue reads the stored source index
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: a CRAN mirror serves files and no search interface [I]; CRAN's index has no `Title` or `Description` [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Lookup` by exact name and `Search` by a name that contains the term, ignoring case, the first 100 by name, from the stored index (chosen) | One stored document; no other upstream service | A search finds names, not titles |
+| (b) A search of titles | Finds a package by its purpose | The index has no titles; a file per name would be fetched |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-019.
+
+### Q-CRAN-26 · A mirror takes literal names and fetches the current source
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: CRAN lists 26,159 names [V-live]; a binary exists per R minor version and platform.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The names the include patterns name literally; each pass the current source package of each (chosen) | Bounded; a pattern never mirrors CRAN | Binaries and archived versions come with the first client that asks (H-4426) |
+| (b) Every binary of the current R as well | Windows and macOS users served from the store at once | Three more files per name, for an R minor version the mirror must guess |
+| (c) Patterns over the whole index | Flexible | `*` mirrors CRAN |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-019.
+
+### Q-CRAN-27 · A virtual takes each name from the first member that lists it, after claims
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R's `duplicates` filter keeps the highest version of a name over every repository a session names [V-doc]. R-universe serves
+development versions such as `1.0.2.9000` above CRAN's releases [V-live]. Claims keep a remote away from a name a local holds (R-REPO-023).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Per name and directory, the entries of the first member in resolution order that lists the name (chosen) | The owner of the virtual decides by the order; a CRAN member before an R-universe member keeps releases ahead of development versions; claims settle dependency confusion first | A later member's newer version is not in the index (H-4423) |
+| (b) The highest version over all members | As R treats several repositories | A development version wins over a release; an unclaimed internal name loses to a public one |
+| (c) Every member's entries, R picks | No merge logic | The same as (b), with more bytes |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-020.
+
+### Q-CRAN-28 · A virtual's index is merged at the request and cached under its members' states
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-REPO-020 caches a virtual's merged metadata under its members' states [V]; Conda builds a virtual's classic index by a job
+(Q-CONDA-15) [V]. CRAN's plain index is 7,625,452 bytes [V-live], below an eighth of the rendition cache's 256 MiB [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Merged at the request under each local member's directory revision and each remote member's stored document (chosen) | An upload to a local member is in the virtual's next index on every replica; no job | A cache miss merges up to CRAN's 26,159 entries on the request's time [I: a fraction of a second] |
+| (b) A job per virtual and directory | Serving is a read | A lag after each upload and after each remote renewal; a job per directory |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-020.
+
+### Q-CRAN-29 · An upload through a virtual goes to its deploy target
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-REPO-021 defines a virtual's deploy target for every format [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `PUT` and the screen's upload below the virtual go to its target (chosen) | One URL for a team's CI and its installs | — |
+| (b) A virtual refuses uploads | No routing | Two URLs in every CI |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-021.
+
+### Q-CRAN-30 · Linux binaries: R 4.6's own layout in every class; a binary root of its own is a remote of that root
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R 4.6 brought custom binary types, `<system>.binary.<build>` read from `bin/<system>/<build>/contrib/<x.y>` and set by
+`R_PLATFORM_PKGTYPE` [V-doc, V-run]. CRAN's `bin/linux/` holds builds of R itself, no package binaries [V-live]. R-universe serves Linux
+binaries as repository roots of their own [V-live]. Public services that build Linux binaries of CRAN's packages are said to choose the
+bytes of one source path by the client's `User-Agent` [I: not checked].
+
+| Option | For | Against |
+|---|---|---|
+| (a) R 4.6's layout served in every class and uploaded by CI; a root of its own is a remote of that root; services that choose by `User-Agent` out of scope (chosen) | What R defines is served; a team's own Linux builds work; nothing guesses an agent | A remote of such a service stores what it sends Quader's request (H-4411) |
+| (b) The client's `User-Agent` forwarded and the file stored per agent | Such services' binaries through Quader | One path, several contents; a cache key per agent; the once-rule no longer holds |
+| (c) Linux binaries out of scope | Less to build | R 4.6 made them part of R |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-002, R-CRAN-011.
+
+### Q-CRAN-31 · Advisories from OSV's `CRAN`, in R's order
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: OSV's `CRAN` holds 14 records of the R Consortium's advisory database (`RSEC-`, Apache-2.0) for 10 packages, with `ECOSYSTEM`
+ranges and the purl `pkg:cran/<name>` [V-live]; OSV has no Bioconductor ecosystem [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The ecosystem `CRAN`, names as R writes them, ranges in R's order; the record's source named (chosen) | The one source of R advisories; R's order decides what is affected | Few records; Bioconductor not covered (H-4414) |
+| (b) No advisories | Nothing to build | A known vulnerable version unmarked |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-025.
+
+### Q-CRAN-32 · No runtime
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-VULN-038 lists formats without a runtime; endoflife.date has no product of R (`r` and `r-lang` answer `404`) [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) No runtime; `Depends: R (>= …)` is shown as a requirement (chosen) | No end-of-life source to cite | An old R requirement is not judged |
+| (b) A runtime R from R's release list | R's age shown | R publishes no end-of-life policy [I]; a list to keep by hand |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-001, R-CRAN-025.
+
+### Q-CRAN-33 · Exposure by name, version and R's conditions
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R-EP-012's dimensions; R writes a condition as `(>= 1.2)` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `packages` and `versions` with a `range` in R's form; no pre-releases, no tags (chosen) | An R user's own syntax | — |
+| (b) Names alone | Less code | An endpoint cannot hide a version |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-026.
+
+### Q-CRAN-34 · R 4.6's `SHA256.sig` is verified against the publishers' keys an administrator trusts
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: R 4.6 packages may carry `SHA256` and a detached OpenPGP signature `SHA256.sig`, checked by R at install against keyrings
+[V-doc]; CRAN's tarballs carry neither [V-live]; the tree has an OpenPGP leaf (`internal/openpgp`) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The scheme `r-sha256`, verified with R-SIG-022's publisher anchors; `SHA256` sums always checked (chosen) | R's own signature shown where present; a damaged package refused | No CRAN package carries one today; an administrator trusts each key (H-4422) |
+| (b) Not read | Nothing to build | A signature R checks is invisible in Quader |
+| (c) Quader signs each package | Every package signed | Changes an uploaded file's bytes; R checks only keys a user installs |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-004, R-CRAN-027.
+
+### Q-CRAN-35 · The setup names one repository `CRAN`, keeps the token in the netrc file and sets three options of pak
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: pak adds a `CRAN` of its own default host when `repos` names none, adds Bioconductor unless `pkg.use_bioconductor = FALSE`, asks
+`METADATA2.gz` of another host by default and updates its system-requirements database from a Git repository [V-doc, V-run]; renv writes
+the repository's name into `renv.lock` [V-run]; R asks for a mirror when `CRAN` is `@CRAN@` [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `repos = c(CRAN = "<repo>")`; the netrc file; pak's `pkg.use_bioconductor = FALSE`, `pkg.cran_metadata_url = "<repo>"`, `pkg.sysreqs_db_update = FALSE` (chosen) | Every request stays with Quader; one name in every lockfile | pak shows sizes as unknown (H-4420); its system-requirements database is the one it shipped with (H-4419) |
+| (b) A name of Quader's own (`QUADER`) | Says where it points | pak adds a public `CRAN` beside it |
+| (c) pak's defaults | Fewer lines | pak sends requests outside Quader |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-022, R-CRAN-023.
+
+### Q-CRAN-36 · The e2e set: three cases in the official `r-base` 4.6.2 image with renv, remotes and pak pinned
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: `r-base:4.6.2` for `linux/amd64` is 404,936,410 bytes compressed in 6 layers, `rocker/r-ver:4.6.2` 435,174,649 [V-live]; the
+image has no `curl` program, so renv downloads with R's libcurl [V-run]. The owner's rule: one small case per thing a client does
+differently, and a set that only the format's own files start.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `r-base` by digest with renv 1.3.1, remotes 2.5.0 and pak 0.11.2, each pinned with its SHA-256; three cases: R, remotes with renv, pak (chosen) | The official image, the smaller of the two; each difference once | About 405 MB on a node's first pull |
+| (b) `rocker/r-ver` | A pinned R and system libraries | 30 MB more [V-live]; its default `repos` points R at a snapshot service outside Quader [I] |
+| (c) One case per client and class | Wide | Twelve cases where three show every difference; against the owner's rule |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-028.
+
+### Q-CRAN-37 · The integration tier uses a counting stub, `test/cranstub`
+
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+
+Context: every remote format has a stub on `test/stubkit` (`test/pubstub`, `test/condastub`, …) [V]; tests run before a release and never
+against the network.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A stub on `test/stubkit` with two names, one archived version, one binary and `archive.rds`, counting requests (chosen) | No network; the periods and single flight asserted by counts; kilobytes | Its answers follow the live ones of 2026-12-20, not today's |
+| (b) A recorded subset of CRAN | Real bytes | Megabytes, and still a recording |
+| (c) The live CRAN | Real | Flaky, slow, and against the rule that nothing runs against the network |
+
+**Choice:** (a). **Applied in the spec:** R-CRAN-015 to R-CRAN-021, R-CRAN-028.
+
+## What this does not cover
+
+### H-4410 · An older R does not see a package whose newest version needs a newer R
+
+Component: the local index (R-CRAN-005, Q-CRAN-8). Subject: a name whose newest version says `Depends: R (>= 4.6)`, read by R 4.5.
+**Live** for such names: R's `R_version` filter drops the one entry, so the name is "not available" although an older stored version would
+fit; the user installs it by version (`remotes::install_version`, `renv::install("<pkg>@<ver>")`), as with CRAN.
+
+### H-4411 · A remote of a service that chooses its bytes by the client's agent stores what Quader is sent
+
+Component: the remote (R-CRAN-015, Q-CRAN-30). Subject: an upstream that answers one source path with a Linux binary chosen by the
+request's `User-Agent` [I]. **Dormant** until such a remote is configured: Quader stores the one answer its own request gets and serves it
+to every client.
+
+### H-4412 · A remote's entry whose file lies outside the root is dropped
+
+Component: the served index of a remote (R-CRAN-016). Subject: an upstream entry with a `Path` or `File` that leaves the root, as pak's own
+binary repository writes [V-run]. **Live** for such upstreams: the entry is not served and the remote's screen counts it; such a
+repository is used directly by its own client or not at all.
+
+### H-4413 · An R-universe remote needs its file host as an extra host
+
+Component: the remote's file fetch (R-CRAN-015, R-CRAN-019). Subject: every R-universe, whose files answer `302` to `r2.ropensci.org`
+[V-live]. **Live**: a remote without the extra host fails at every file; the connection test's last stage names the host and the hint
+`cran_file_host` says to add it.
+
+### H-4414 · No advisories for Bioconductor
+
+Component: advisories (R-CRAN-025, Q-CRAN-31). Subject: every package of a Bioconductor remote. **Live**: OSV has no Bioconductor
+ecosystem [V-live], so no version is marked. What makes it end: OSV publishing one.
+
+### H-4415 · The Bioconductor presets follow the newest R
+
+Component: the presets (R-CRAN-019, Q-CRAN-23). Subject: users of an R older than the one Bioconductor's release is built for. **Live** for
+them: the preset serves packages for the newest R; they set the remote's URL to their release by hand. The release after Bioconductor's
+next one raises the presets.
+
+### H-4416 · BiocManager is not served
+
+Component: the setup (R-CRAN-022, R-CRAN-023). Subject: a user who installs Bioconductor packages with `BiocManager::install`. **Live**:
+BiocManager adds bioconductor.org's repositories whatever `repos` names, so the guide installs Bioconductor packages through the virtual with
+`install.packages` instead.
+
+### H-4417 · R before 4.6 has no netrc
+
+Component: credentials (R-CRAN-006, R-CRAN-022). Subject: a private repository read by R 4.5 or older. **Live** for those users: R reads
+the token from a URL (printed, H-4418) or from `headers` per call; renv and pak read their own ways. The guide names R 4.6.
+
+### H-4418 · A URL with credentials is printed
+
+Component: credentials (R-CRAN-006). Subject: a user who puts the token into the repository URL despite the setup. **Live** for them: R,
+remotes and renv print the URL with the token in their progress lines [V-run], so it reaches terminals and CI logs; renv's lockfile drops it
+[V-run]. The setup never writes it.
+
+### H-4419 · pak's system-requirements database stays as shipped
+
+Component: the setup (R-CRAN-023, Q-CRAN-35). Subject: pak's lookup of the system libraries a package needs. **Live** with the setup's
+option: pak uses the database of its own release and does not update it from its Git repository, so a new package's system requirement
+may be unknown to it.
+
+### H-4420 · pak's `METADATA2.gz` is not served
+
+Component: the setup (R-CRAN-023). Subject: pak's extra metadata of the repository named `CRAN`. **Live**: Quader answers `404` and pak
+goes on [V-run], showing "unknown size" for its downloads.
+
+### H-4421 · A package with `Authors@R` alone shows no authors
+
+Component: the DESCRIPTION (R-CRAN-004, Q-CRAN-5). Subject: a package file made without `R CMD build`. **Live** for such files: `Author`
+and `Maintainer` are missing and the screen shows none.
+
+### H-4422 · A package signature is verified only against keys an administrator trusts
+
+Component: signatures (R-CRAN-027, Q-CRAN-34). Subject: a package with `SHA256.sig`. **Live**: without a trusted publisher key the
+signature is "Not verified"; Quader ships no keyring of R's own, and CRAN's packages carry no signature [V-live].
+
+### H-4423 · A virtual takes a name from one member
+
+Component: the virtual (R-CRAN-020, Q-CRAN-27). Subject: a name two members list with different versions. **Live**: the first member's
+entries alone are in the index; a later member's newer version is reached by its path, not by `install.packages("<pkg>")`. The owner of
+the virtual orders the members.
+
+### H-4424 · Archived versions through Bioconductor and R-universe remotes are the stored ones alone
+
+Component: the remote's archive (R-CRAN-018). Subject: an upstream without `Meta/archive.rds`, as Bioconductor and R-universe are
+[V-live]. **Live** for them: `install_version` finds a version only if the remote stored it before.
+
+### H-4425 · Re-rendering CRAN's `archive.rds` costs CPU on a cache miss
+
+Component: the remote's archive (R-CRAN-018, Q-CRAN-21). Subject: a remote of CRAN. **Live**: a miss reads 38 MB inflated [V-live] with
+the strict reader and writes it anew; the cost is measured once by CRAN-7 and written down [I].
+
+### H-4426 · A mirror fetches source packages only
+
+Component: the mirror (R-CRAN-019, Q-CRAN-26). Subject: a mirror pass. **Live**: binaries and archived versions are stored when a client
+first asks, not ahead.
+
+### H-4427 · A binary without a platform and encodings beyond three
+
+Component: the upload (R-CRAN-004, R-CRAN-011, Q-CRAN-14, Q-CRAN-17). Subject: a binary whose `Built` names no platform, and a DESCRIPTION
+in an encoding other than UTF-8, latin1 and latin2. **Live**: the first is taken in any binary directory of its R and OS type; the second
+is refused with a sentence that names the encoding.

@@ -297,7 +297,7 @@ all four columns green.
 | Dart / Flutter pub | 🟢 [formats/pub.md](../spec/formats/pub.md), [pub-plan.md](plans/pub-plan.md) | 🟡 local, remote, virtual ([pub.md](../developer/pub.md)); open: PUB-10, PUB-11 | 🟢 `publocal`, `pubremote`, `pubvirtual` | ⚪ |
 | Hex (Elixir) | 🟢 [formats/hex.md](../spec/formats/hex.md), [hex-plan.md](plans/hex-plan.md) | ⚪ | ⚪ | ⚪ |
 | Swift: later, by the owner's choice of 2026-12-18 (no central public registry to proxy) | ⚪ | ⚪ | ⚪ | ⚪ |
-| CRAN (R) | ⚪ | ⚪ | ⚪ | ⚪ |
+| CRAN (R) | 🟢 [formats/cran.md](../spec/formats/cran.md), [cran-plan.md](plans/cran-plan.md) | ⚪ | ⚪ | ⚪ |
 | LuaRocks | ⚪ | ⚪ | ⚪ | ⚪ |
 | Puppet | ⚪ | ⚪ | ⚪ | ⚪ |
 | Chef | ⚪ | ⚪ | ⚪ | ⚪ |
