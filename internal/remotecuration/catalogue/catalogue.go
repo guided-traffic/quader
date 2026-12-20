@@ -123,9 +123,12 @@ type Options struct {
 	// Guarded reports whether the configuration in effect can protect any term from the repository's upstream
 	// (repository.Routing.ProtectsSome); a site's search then carries no text (Q-CUR-279). nil guards nothing.
 	Guarded func(ctx context.Context, repoID int64) (bool, error)
-	Metrics *Metrics
-	Now     func() time.Time
-	Log     *slog.Logger
+	// Prerelease is the format's own answer whether a version is a pre-release, its view adapter's (api-and-ui.md Q-API-433); nil marks
+	// none beyond what a catalogue flags itself.
+	Prerelease func(format, version string) bool
+	Metrics    *Metrics
+	Now        func() time.Time
+	Log        *slog.Logger
 }
 
 // Engine is the catalogue's engine of one process. It is safe for concurrent use.
@@ -548,7 +551,7 @@ func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.Ver
 		if err != nil {
 			return discover.PackageInfo{}, err
 		}
-		return e.bound(t, p, rq), nil
+		return e.prereleases(t, e.bound(t, p, rq)), nil
 	}
 	var info discover.PackageInfo
 	if guarded {
@@ -617,6 +620,24 @@ func (e *Engine) bound(t Target, p discover.PackageInfo, rq discover.VersionsReq
 	// An attestation manifest is no platform of the image, whichever format's catalogue named it.
 	for i := range p.Versions {
 		p.Versions[i].Platforms = platformsOf(p.Versions[i].Platforms)
+	}
+	return p
+}
+
+// flagPrerelease is the flag of a version that is a pre-release (discover.VersionFacts.Flags).
+const flagPrerelease = "prerelease"
+
+// prereleases flags every version of the page that is a pre-release by the format's own rule (remote-curation.md R-CUR-007,
+// Q-ARCH-1426), whichever catalogue answered: the badge of the tab Upstream, a download's includePrereleases and an exposure rule then
+// say the same of one version. A flag the catalogue set itself stays; none is added twice.
+func (e *Engine) prereleases(t Target, p discover.PackageInfo) discover.PackageInfo {
+	if e.o.Prerelease == nil {
+		return p
+	}
+	for i, v := range p.Versions {
+		if !slices.Contains(v.Flags, flagPrerelease) && e.o.Prerelease(t.Format, v.Version) {
+			p.Versions[i].Flags = append(slices.Clip(v.Flags), flagPrerelease)
+		}
 	}
 	return p
 }

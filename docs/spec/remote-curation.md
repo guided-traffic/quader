@@ -482,6 +482,12 @@ Priority: **P1** · Covers: ART-044
   in this order, so the newest run first. An OCI attachment tag is no version and is offered by no upstream
   ([signatures.md](signatures.md) R-SIG-024).
 
+- **A pre-release** carries the flag `prerelease` by the format's own rule, its view adapter's `Prerelease`
+  ([Q-API-433](api-and-ui.md#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order)): the engine adds it
+  to every version of a lookup's answer, whichever catalogue answered, so the badge **Pre-release** of the tab Upstream, a download's
+  `includePrereleases` (R-CUR-010) and an exposure rule say the same of one version; a format without pre-releases shows none
+  ([Q-ARCH-1426](architecture.md#q-arch-1426--the-catalogues-engine-flags-a-pre-release-by-the-formats-view-adapter)).
+
 - **The interface** (`formats.Catalogue` in `internal/formats/catalogue.go`; the remote adapter implements it, `formats.CapabilitiesOf`
   finds it as `RemoteCaps.Catalogue`). Its browsing calls and every type below are the leaf's, `internal/mirror/discover`
   ([catalogue.go](../../internal/mirror/discover/catalogue.go)), which the mirror's lister speaks, for the reason the lister is there
@@ -712,6 +718,11 @@ Acceptance criteria:
   Gradle Plugin Portal's document (`TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead`); Go's package path
   (`TestR_CUR_007_AGoLookupOfAPackagesPathFindsItsModule`); a Galaxy role (`TestR_CUR_007_ALookupOfARolesNameFindsTheRole`); a gated
   model (`TestR_CUR_007_AGatedModelIsLookedUpWithItsHeadCommit`).
+- Unit (microseconds, version strings only): the engine flags what the format's rule calls a pre-release, once, and adds nothing
+  without the rule (`TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule` in `internal/remotecuration/catalogue`); the rule it is
+  wired with is the registered view adapter's for Maven, PyPI, Cargo, Composer, Helm, Go and Terraform as their upstreams spell versions
+  (`TestR_CUR_007_APreReleaseIsFlaggedByTheFormatsOwnRule` in `internal/app`). Web unit (`upstream-prerelease.spec.ts`, about 0.1 s): a
+  version flagged so carries the badge **Pre-release**.
 - Web unit (`remote-upstream.spec.ts`, six cases, about 5 s): the sentence of a name no index lists, for Debian with Read the index and
   for RPM; a first lookup asked with the field that names a level starts its read once, shows what loads and finds the package when the
   row is done; one opened from an address starts nothing and offers the read, a read of that level already queued is followed without a

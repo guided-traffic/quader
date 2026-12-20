@@ -18166,6 +18166,24 @@ manual's own page is [Q-UI-2430](api-and-ui.md#q-ui-2430--the-manual-says-what-w
 **Applied in the spec:** none; the developer pages [format-capabilities.md](../developer/format-capabilities.md),
 [formats.md](../developer/formats.md) and [manual.md](../developer/manual.md).
 
+### Q-ARCH-1426 · The catalogue's engine flags a pre-release by the format's view adapter
+
+Status: **Decided by the development agent** on 2026-12-20 in building package FOLLOW-1 — selected from the options below; it stands
+until the owner objects. Built: `Engine.prereleases` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), wired with
+`formatPrerelease` of [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go). Tests:
+`TestR_CUR_007_TheEngineFlagsAPreReleaseByTheFormatsRule`, `TestR_CUR_007_APreReleaseIsFlaggedByTheFormatsOwnRule`.
+
+Context: the tab Upstream showed the badge **Pre-release** only where a format's catalogue set the flag itself (npm, NuGet, pub, OCI,
+RubyGems, Ansible, Conan); Maven, PyPI, Cargo, Composer, Helm, Go and Terraform set none, though each format's view adapter answers the
+question for a download's `includePrereleases` and the exposure rules.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine adds the flag to every version of a lookup's answer by the view adapter's `Prerelease`, where the catalogue did not (chosen) | One rule for the badge, the download's bounds and the exposure rules; a new format has the badge without code | The catalogues that set the flag themselves keep a second copy of the rule |
+| (b) Each of the seven catalogues sets the flag | The flag stays the catalogue's | Seven copies of a rule the view adapter has, and the next format may forget it |
+
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
