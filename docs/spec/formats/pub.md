@@ -93,7 +93,7 @@ gone; PUB-7: the preset of [presets.go](../../../internal/formats/pub/presets.go
 [probe_hint.go](../../../internal/formats/pub/probe_hint.go); PUB-8: `wiki`, `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter`
 and `Exposure`, the kit's view, wiki and exposure checks; PUB-9: the class `virtual` with its adapter, `virtualFacts` of
 [virtual.go](../../../internal/formats/pub/virtual.go), `pub` among `VirtualFormatName` of the API, the kit's check 5 over a local and a
-remote member and over two remotes; the clients with their snippets join with PUB-10).
+remote member and over two remotes; PUB-10: the clients `dart` and `flutter` with their snippets and the guide, the kit's setup check).
 
 The format `pub` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/pub`, its data port `internal/formatdata/pub` (Q-PUB-1). Its descriptor:
@@ -110,7 +110,7 @@ The format `pub` is registered in `internal/formats/all` ([all.go](../../../inte
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local package keeps remotes away from its name (R-PUB-018) |
 | `wiki` | `true` | the README read from a version's archive is wiki content (Q-PUB-48) |
 | `unlistable`, `namespaces`, `checksumSidecars` | `false`, none, `false` | clients read listings; pub has no namespace; the checksum is in the listing |
-| `clients` | `dart`, `flutter`, `curl` | R-PUB-024 |
+| `clients` | `dart`, `flutter` | R-PUB-024, Q-PUB-54 |
 | `PropertyPrefix` | `pub.` | `pub.name`, `pub.version`, `pub.sdk` (the Dart SDK constraint), `pub.flutter` (the Flutter constraint, where the pubspec names one) on every archive |
 | `Ecosystem` | `Pub` | OSV's name (R-PUB-021) |
 | `MaxDocumentBytes` | 16 MiB | an upstream's listing, 75 KB for `http`'s 131 versions [V-live]; a package of a few thousand versions stays below it [I] |
@@ -458,15 +458,17 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-PUB-014
 
 Status: **Built** (PUB-5: [deploy.go](../../../internal/formats/pub/deploy.go); unit `TestR_PUB_011_ADeployIsTakenAtTheArchivesOwnPathOnly`
-over the test host; integration `publocal`, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; the screen's upload dialog
-is PUB-10's).
+over the test host; integration `publocal`, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; PUB-10: the screen's upload,
+[pub-api.ts](../../../web/src/app/api/pub-api.ts) and
+[pub-upload-dialog.ts](../../../web/src/app/features/repositories/content/pub-upload-dialog.ts), web unit of both).
 
 - A deploy by path (`RawDeployer`, `PUT /files/<p>/<r>/<path>`) is taken at `packages/<name>/versions/<version>.tar.gz` only, the path
   matching the pubspec's identity; any other path, a folder's included, is `422 content_refused` naming the archive's path in the detail
   and in the problem's `canonicalPath` (Q-PUB-15). It runs R-PUB-009's checks and R-PUB-010's once-rule; a repeat of the same bytes is
   no change.
-- The screen's upload (`ScreenPublisher`) sends the archive to the repository's `/files/` address and follows a refusal's
-  `canonicalPath` once; the deploy runs the same checks.
+- The screen's upload (`ScreenPublisher`) sends the archive to the repository's `/files/` address, at the path the name and the version of
+  its `pubspec.yaml` give, which the browser reads from the archive; it follows a refusal's `canonicalPath` once, which is also the way of
+  an archive the browser could not read. The deploy runs the same checks.
 
 Acceptance criteria:
 
@@ -630,7 +632,8 @@ Status: **Built** (PUB-6: the probe, a `HEAD` of a remote's archive, unit `TestR
 the mirror of [mirror.go](../../../internal/formats/pub/mirror.go); unit `TestR_PUB_017_*`, the kit's catalogue cases of
 `TestR_PUB_001_Conformance`, integration `pubremote` ([catalogue_test.go](../../../test/integration/pubremote/catalogue_test.go)),
 the render `new-pub-remote`; PUB-FOLD: the render `repository-pub-upstream-guide`, the tab Upstream while the search is off with the
-guide `pub` and a package looked up).
+guide `pub` and a package looked up; PUB-10: a pasted command or page,
+[catalogue_read.go](../../../internal/formats/pub/catalogue_read.go), unit `TestR_CUR_029_APubLookupReadsACopiedCommandOrPage`).
 
 - **The preset** `pub-dev`: "pub.dev", `https://pub.dev/`, no `extraHosts`, no terms (Q-PUB-21; R-REPO-062's row). The repository
   of the project `upstream` keyed `pub-dev` (R-REPO-066).
@@ -885,37 +888,36 @@ Acceptance criteria:
 ### R-PUB-025 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-PUB-011, PKG-PUB-012
 
-Status: **Not built** (package PUB-10).
+Status: **Built** (PUB-10: the snippets of [setup.go](../../../internal/formats/pub/setup.go), the guide of
+[guide.go](../../../internal/formats/pub/guide.go) and [guide/](../../../internal/formats/pub/guide); unit `TestR_PUB_025_*`, the kit's
+setup and guide checks of `TestR_PUB_001_Conformance`; the words of [clients.ts](../../../web/src/app/features/setup/clients.ts) and
+[guide-titles.ts](../../../web/src/app/features/guides/guide-titles.ts); renders `setup-pub-*`, `guides-class-pub`).
 
-The setup of a repository (R-API-030, R-UI-049) offers, the whole repository as the default host first (Q-PUB-30):
+The setup of a repository (R-API-030, R-UI-049) offers the clients `dart` and `flutter`, the same snippets under each client's command
+(Q-PUB-54):
 
-```shell
-export PUB_HOSTED_URL=https://quader.example.com/api/pub/acme/pub-all
-dart pub token add https://quader.example.com/api/pub/acme/pub-all   # paste the token when asked
-dart pub get                                                         # or: flutter pub get
-```
+| Snippet | Local | Remote | Virtual | What it is |
+|---|---|---|---|---|
+| `configure.env`, `configure.env-powershell` | — | yes | yes | `PUB_HOSTED_URL`, the repository as the default host (Q-PUB-30) |
+| `configure.hosted-local` | yes | — | — | one dependency with `hosted:`; the others keep the default host |
+| `configure.token` | where reads need a token | the same | the same | `pub token add <repo> --env-var QUADER_TOKEN`; without a variable the client asks for the token (Q-PUB-55) |
+| `configure.hosted` | — | yes | yes | one dependency from Quader, the rest from the default host |
+| `install` | — | yes | yes | `pub add <package>:<version>` |
+| `install.local` | yes | — | — | `pub add "<package>:{hosted: <repo>, version: <version>}"` |
+| `publish.pubspec` | yes | — | yes | `publish_to: <repo>`, which keeps an internal package from going to pub.dev |
+| `publish` | yes | — | yes | `pub publish`; on a repository open to anonymous readers `pub token add` before it |
 
-- **One dependency from Quader**, the rest from the default host:
-
-  ```yaml
-  dependencies:
-    acme_core:
-      hosted: https://quader.example.com/api/pub/acme/pub-all
-      version: ^1.2.0
-  ```
-
-  The shorthand `hosted: <url>` needs `environment: sdk: ">=2.15.0"` or later [V-doc]; the guide shows the long form
+- `hosted: <url>` beside `version:` needs `environment: sdk: ">=2.15.0"` or later [V-doc]; the guide shows the long form
   `hosted: {name: acme_core, url: …}` beside it.
-- **CI**: `dart pub token add <repo> --env-var QUADER_TOKEN` once, the token in the CI's secret store under that name; the stored entry
-  holds the variable's name, not the token [V-doc].
-- **Publish**: `publish_to: https://quader.example.com/api/pub/acme/pub-local` in `pubspec.yaml` (or the virtual's URL with a deploy
-  target), then `dart pub publish`; `publish_to` keeps an internal package from going to pub.dev.
-- **A public repository** needs no token for reads.
-- The token never appears in `pubspec.yaml` or `pubspec.lock`; `pubspec.lock` records the hosted URL and each archive's SHA-256 [V-run].
-  `dart pub token add` keeps the token in `pub-tokens.json` of Dart's configuration directory (H-4322), which the guide says; the
-  `--env-var` form keeps it out of the file.
-- `flutter pub get` and `flutter pub publish` take the same environment and tokens [V-doc]. Flutter's SDK downloads
-  (`FLUTTER_STORAGE_BASE_URL`) are not this format's (H-4325).
+- **The token** stands in no snippet: not in `pubspec.yaml`, not in `pubspec.lock`, not in a command line or the shell's history. With
+  `--env-var` the client stores the variable's name alone; pasted at its question it is kept in plain text in `pub-tokens.json` of Dart's
+  configuration directory [V-run 3.14.4] (H-4322).
+- **A public repository** needs no token for reads, only for a publish. **A virtual** needs `read` on it and on the members for a reader,
+  `deploy` on its target alone for a publisher (R-PUB-019).
+- **The guide** has the CI lines (the token in the CI's secret store, `--env-var`, `--enforce-lockfile`, `publish --force`), what
+  `pubspec.lock` records (the hosted URL and each archive's SHA-256 [V-run]), retracting, discontinuing and deleting, and what the
+  client's messages mean.
+- Flutter's SDK downloads (`FLUTTER_STORAGE_BASE_URL`) are not this format's (H-4325).
 
 Acceptance criteria:
 
@@ -924,24 +926,35 @@ Acceptance criteria:
 ### R-PUB-026 · The screens of a pub repository
 Priority: **P2** · Covers: PKG-PUB-001, PKG-PUB-014
 
-Status: **Not built** (package PUB-10).
+Status: **Built** (PUB-10: the facts of [pub-facts.ts](../../../web/src/app/views/packages/pub-facts.ts), the kept texts of
+[kept-text.ts](../../../web/src/app/views/packages/kept-text.ts), the marks and acts of
+[deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts) and
+[act-words.ts](../../../web/src/app/features/packages/act-words.ts), the upload of R-PUB-011; web unit `pub-facts.spec.ts`, `describe('pub')`
+of `package-version.spec.ts`, the dialogs' specs, `repository-content.spec.ts`; renders `new-pub-*`, `repository-pub-*`, `package-pub-*`,
+`package-version-pub*`).
 
 - **New Dart and Flutter (pub) repository**, the title by the display name, offers local, remote and virtual (R-UI-067). The remote's plain
   path is the key, **Upstream URL** (`https://pub.dev/` in the field; **pub.dev** as the one-click choice), **Authentication** at None and
   **Test connection** with its stages (R-PUB-017). The virtual's is the key, **Members** and **Deploy target**. Access is the members and
   the visibility; no pub switch of its own.
-- **A package's page** lists its versions newest first, the marks of a retracted and a held version and of a discontinued package with its
-  replacement; **a version's page** shows the README first where there is one, the description, the homepage, repository and issue tracker
-  links, the topics, **Requires** (the Dart SDK and, where named, Flutter constraint), **Dependencies** (with `dev_dependencies` apart),
-  the CHANGELOG and LICENSE, **Download**, and the `dart pub add` and `flutter pub add` lines with the `hosted:` form. The SHA-256 stands
-  in the details with a copy action (R-UI-283). A remote's version shows its README once its archive is stored (Q-PUB-33).
-- Where another format offers an upload, a local pub repository offers the upload of an archive (R-PUB-011) beside its `dart pub publish`
-  lines.
+- **A package's page** lists its versions newest first, with the marks **Retracted** and **Discontinued** (Q-UI-2424) and of a held version.
+  The format leads with its documentation (R-UI-218): a package's name opens its newest version.
+- **A version's page** shows the README first where there is one; **Details** has the description, the topics, **Requires** (the Dart SDK
+  and, where named, the Flutter constraint), **Dependencies** in the pubspec's two lists, `dependencies` and `dev_dependencies`, the links
+  of the pubspec and the license file under its name; the CHANGELOG has its own tab (Q-PUB-56). A dependency of the default host links to
+  its package here; one of another host, of Git, of a folder or of an SDK says where it comes from. **Download** and the `dart pub add` and
+  `flutter pub add` lines stand in the head. The SHA-256 stands in the details with a copy action (R-UI-283). A remote's version shows its
+  README once its archive is stored (Q-PUB-33).
+- **Retracting and discontinuing** stand in the menu of the version's head for who may publish to the local repository that holds it, in
+  pub's words. One who may publish through a virtual repository alone gets no act and one sentence that names the repository the version is
+  changed in, with a link (Q-PUB-53, Q-UI-2425).
+- A local or virtual pub repository offers **Upload package** (R-PUB-011) above the line for `pubspec.yaml` and `dart pub publish`.
 
 Acceptance criteria:
 
-- Renders (`pub-*`, `setup-pub-*`): the three creation flows, a package of three versions with a retracted one, a discontinued package, a
-  version with README and twelve dependencies of three kinds, both schemes, wide and narrow (hard rule 11).
+- Renders (`new-pub-*`, `setup-pub-*`, `repository-pub-*`, `package-pub-*`, `package-version-pub*`): the three creation flows, a package of
+  three versions with a retracted one, a discontinued package, a version with README and twelve dependencies of three kinds, an empty
+  repository, a long name, both schemes, wide and narrow, English and German (hard rule 11).
 
 ## Tests
 
@@ -983,7 +996,7 @@ R-SIG-044's row (PUB-5); R-REPO-079's row, R-REPO-065's probe row, R-OPS-049's r
 table, Q-ARCH-1384 of [architecture.md](../architecture.md) (PUB-7, made);
 R-VULN-003's ecosystems as built and its acceptance list, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010,
 R-EP-018's formats, R-AUTHZ-034's row ([authorization.md](../authorization.md)), R-API-086's row and the runtimes table of
-api-and-ui.md (PUB-8, made).
+api-and-ui.md (PUB-8, made); R-API-030's token variable, R-API-085's words and the pasted commands of R-CUR-029 (PUB-10, made).
 
 ## Deferred
 
@@ -1793,6 +1806,75 @@ Context: R-PUB-019 let both act on the deploy target. pub has no request for eit
 | (b) The operation follows the deploy target, for every format | One address for publishing and for both states | A change of R-API-085 for every format; it would miss a version another member holds |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-019.
+
+### Q-PUB-54 · Two clients, and a local repository is named at the dependency
+
+Status: **Decided by the development agent** on 2026-12-20 in building package PUB-10 — selected from the options below; it stands until
+the owner objects. Built: [setup.go](../../../internal/formats/pub/setup.go).
+
+Context: R-PUB-001 named the clients `dart`, `flutter` and `curl`. Q-PUB-30 puts the repository as the default host first. A local
+repository holds the team's packages alone: as `PUB_HOSTED_URL` it would leave every project without `http`. `dart pub add` takes
+`<package>:<descriptor>` since 2.x; the help of 3.14 writes `@`, the sources of 3.5 and 3.10 read `:` alone [V-doc], 3.14.4 reads both
+[V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `dart` and `flutter`; `PUB_HOSTED_URL` first for a remote and a virtual, `hosted:` for a local; the descriptor after `:` (chosen) | Every snippet works as it stands, on every SDK with tokens; a Flutter developer reads their own command | Two clients with the same text but the command |
+| (b) `curl` as a third client, for the deploy by path | The way in for a CI without an SDK | The archive is made by `dart pub publish --to-archive`, so the SDK is there; the manual keeps the line |
+| (c) `PUB_HOSTED_URL` for a local too | One form for the three classes | A project that uses one public package no longer resolves |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-001, R-PUB-025.
+
+### Q-PUB-55 · The setup's data names the token's variable
+
+Status: **Decided by the development agent** on 2026-12-20 in building package PUB-10 — selected from the options below; it stands until
+the owner objects. Built: `SetupData.TokenVariable` of [setup.go](../../../internal/formats/setup.go), set by
+[setup_snippets.go](../../../internal/api/v1/setup_snippets.go) in the credential mode `env`; kit check 8.
+
+Context: `dart pub token add <repo> --env-var NAME` takes the name of a variable, not its value. A template writes the token as a
+reference, which the API replaces whole (R-API-030), so no template could write the name alone, and the name is the operator's setting
+`ui.client_setup.token_env_var`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A field with the variable's name, set where the snippets read the token from it (chosen) | The snippet names the variable the page tells the reader to set; without a variable the same template leaves the option out and the client asks | One field more in the contract |
+| (b) `QUADER_TOKEN` written into the template | No change of the contract | Wrong on an installation that names another variable |
+| (c) `echo "${QUADER_TOKEN}" \| dart pub token add` | No change of the contract | The client keeps the token in plain text in its file, and the command's shell differs in PowerShell |
+
+**Choice:** (a). The field holds no credential. **Applied in the spec:** R-PUB-025; R-API-030 ([api-and-ui.md](../api-and-ui.md)); the
+contract's comment of `SetupData` ([architecture.md](../architecture.md)).
+
+### Q-PUB-56 · The CHANGELOG has its own tab, the license a fold, both as text
+
+Status: **Decided by the development agent** on 2026-12-20 in building package PUB-10 — selected from the options below; it stands until
+the owner objects. Built: [kept-text.ts](../../../web/src/app/views/packages/kept-text.ts).
+
+Context: the version's page shows the archive's CHANGELOG and license (R-PUB-026), each kept up to 512 KiB (Q-PUB-34). The server renders
+Markdown of a README alone, through the README operation; both texts come with the version's metadata as they were written.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tab **Changelog** as Debian's, the license file as a closed section of **Details** under its name; both as text with their line breaks (chosen) | Where a reader finds them for a Debian package; a CHANGELOG reads well as text; a file of 512 KiB does not push the facts away | No headings and links in the CHANGELOG |
+| (b) The CHANGELOG rendered as the README is | Headings and links | A second rendered text per version, through a new operation of the API; worth it for every format that keeps one, not for pub alone |
+| (c) Both below the README | No tab | The README's end is lost above them |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-026.
+
+### Q-PUB-57 · The browser reads the pubspec before it uploads
+
+Status: **Decided by the development agent** on 2026-12-20 in building package PUB-10 — selected from the options below; it stands until
+the owner objects. Built: `readPubspec` of [pub-api.ts](../../../web/src/app/api/pub-api.ts).
+
+Context: the deploy takes an archive at its own path only and names that path in its refusal (Q-PUB-15). The screen knows a file, not its
+path; `pubspec.yaml` may stand anywhere in the gzipped tar.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The browser unpacks the archive as a stream up to its pubspec, at most 64 MiB of it, and addresses the upload by it; an archive it cannot read goes to a path the server corrects (chosen) | One upload for every archive pub writes; no field to fill | A hundred lines that read a tar |
+| (b) Always the corrected path | No reader | Every archive, up to 100 MiB, is sent twice |
+| (c) The name and the version as fields | No reader | Two facts the file already states, typed by hand |
+
+**Choice:** (a). The server reads the archive again and decides alone. **Applied in the spec:** R-PUB-011.
 
 ## What this does not cover
 

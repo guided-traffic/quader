@@ -84,6 +84,14 @@
   inline-size: min(26rem, 100cqi);
 }
 
+// pub's publish (formats/pub.md R-PUB-025) is two lines read in order, the pubspec's with the repository's address: they take a line of the
+// toolbar each, under the filter and the upload, so neither is cut beside empty room.
+.pub-publish {
+  display: grid;
+  gap: var(--quader-space-2);
+  inline-size: 100%;
+}
+
 // The page's Delete of a file, at the end of the path's row (views/files/files-head.ts), its icon as the row's Download has it.
 .file-delete .material-icons {
   font-size: 1.125rem;

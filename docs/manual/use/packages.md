@@ -89,15 +89,15 @@ repository, the reason and its tab **Upstream**.
 
 ## Deprecated, yanked and unlisted versions
 
-A deprecated version still installs; every list marks it **Deprecated** (Composer: **Abandoned**), its tooltip the publisher's
+A deprecated version still installs; every list marks it **Deprecated** (Composer: **Abandoned**, pub: **Discontinued**), its tooltip the publisher's
 message. A NuGet version can also be **Unlisted**: hidden from search, installed when asked for exactly. A version of a format that
-yanks is **Yanked**: still found and downloaded, installed only when asked for exactly; the mark and the version's banner show the reason.
+yanks is **Yanked** (pub: **Retracted**): still found and downloaded, installed only when asked for exactly; the mark and the version's banner show the reason.
 
 **Who:** the deploy permission on the package, and its ownership where it has owners
 
-On a version of a local repository, the head's menu offers **Deprecate version** (npm, NuGet, Helm), **Deprecate collection** (Ansible) or
-**Mark as abandoned** (Composer), then the change and the undo. For a format that yanks, it offers **Yank version** with an optional reason,
-then **Change reason** and **Undo yank**.
+On a version of a local repository, the head's menu offers **Deprecate version** (npm, NuGet, Helm), **Deprecate collection** (Ansible),
+**Mark as abandoned** (Composer) or **Mark as discontinued** (pub). A format that yanks has **Yank version** (pub: **Retract version**)
+with an optional reason. Both can be changed and undone.
 
 | Format | You enter | Clients |
 |---|---|---|
@@ -106,7 +106,7 @@ then **Change reason** and **Undo yank**.
 | Ansible | A message, or Galaxy's `PATCH` | Shown on Quader's pages only |
 | Helm | Nothing: the flag alone | The index carries it; no client prints it |
 | Composer | The package to use instead, for the whole package | Composer warns at every install |
-| pub | The same, only by [API](../reference/api.md) | `dart pub get` shows it as discontinued, with its replacement |
+| pub | The same | `dart pub get` shows it as discontinued, with its replacement |
 
 `npm deprecate` sets the same message; a Helm chart is also deprecated by `deprecated: true` in its `Chart.yaml`. npm distribution tags
 change with your client (`npm dist-tag add @team-a/ui@1.4.0 next`), with the same permission.

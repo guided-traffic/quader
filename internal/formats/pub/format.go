@@ -18,7 +18,7 @@
 // is remote.go, its listing rewrite.go, its handlers held.go, the record of its fills fill.go and its upstream catalogue catalogue.go
 // (R-PUB-014 to R-PUB-016). A virtual's merge, its handlers and its deploy target are virtual.go (R-PUB-018, R-PUB-019). The advisories are advisories.go with the scanning's adapter vulnerability.go (R-PUB-020, R-PUB-021); the
 // package screens view.go, the dependencies' ranges dependencies.go, the cleanup's lines cleanup.go and the endpoint's exposure exposure.go
-// (R-PUB-021, R-PUB-022).
+// (R-PUB-021, R-PUB-022); the client setup setup.go and its guide guide.go (R-PUB-025).
 package pub
 
 import (
@@ -82,6 +82,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Wiki: true,
 		},
 		ContractVersion: formats.ContractVersion,
+		Clients:         clients(),
 		Names:           pubNames{},
 		PropertyPrefix:  "pub.",
 		// The archive is the version; a resolution reads listings and no archive, which is no fetch (R-PUB-001).

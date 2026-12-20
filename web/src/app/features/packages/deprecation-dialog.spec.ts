@@ -40,8 +40,14 @@ describe('Deprecate a Helm chart version (R-HELM-012)', () => {
   });
 });
 
-describe('Mark a Composer package as abandoned (R-COMPOSER-012, R-COMPOSER-025)', () => {
-  it('R-COMPOSER-025 the dialog abandons the package, not the version, with the package to use instead and no message', async () => {
+/** The two formats that mark a package as a whole with its replacement, each in its own words. */
+const REPLACED = [
+  { id: 'R-COMPOSER-025', format: 'composer', name: 'acme/billing', by: 'acme/invoicing', title: 'Abandon acme/billing', act: 'Mark as abandoned' },
+  { id: 'R-PUB-026', format: 'pub', name: 'acme_billing', by: 'acme_invoicing', title: 'Discontinue acme_billing', act: 'Mark as discontinued' },
+];
+
+describe('Mark a Composer package as abandoned, a pub package as discontinued (R-COMPOSER-012, R-PUB-012)', () => {
+  it.each(REPLACED)('$id the dialog of $format marks the package, not the version, with the package to use instead and no message', async (c) => {
     TestBed.resetTestingModule();
     const close = vi.fn();
     await TestBed.configureTestingModule({
@@ -51,7 +57,7 @@ describe('Mark a Composer package as abandoned (R-COMPOSER-012, R-COMPOSER-025)'
         ...provideFakeApis(),
         {
           provide: DIALOG_DATA,
-          useValue: { format: 'composer', name: 'acme/billing', version: '1.3.0', repositories: ['web/php'], current: null } satisfies DeprecationDialogData,
+          useValue: { format: c.format, name: c.name, version: '1.3.0', repositories: ['web/php'], current: null } satisfies DeprecationDialogData,
         },
         { provide: DialogRef, useValue: { close } },
       ],
@@ -61,15 +67,15 @@ describe('Mark a Composer package as abandoned (R-COMPOSER-012, R-COMPOSER-025)'
     const fixture = TestBed.createComponent(DeprecationDialog);
     await settle(fixture);
     const root = fixture.nativeElement as HTMLElement;
-    expect(text(root.querySelector('h2')!)).toBe('Abandon acme/billing');
+    expect(text(root.querySelector('h2')!)).toBe(c.title);
     expect(root.querySelector('textarea')).toBeNull();
     const field = root.querySelector<HTMLInputElement>('input[name="alternate"]')!;
-    field.value = 'acme/invoicing';
+    field.value = c.by;
     field.dispatchEvent(new Event('input'));
     await settle(fixture);
-    [...root.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === 'Mark as abandoned')!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('.dialog-actions button')].find((b) => text(b) === c.act)!.click();
     await settle(fixture);
-    expect(sent).toHaveBeenCalledWith('web/php', 'acme/billing', { alternatePackage: { name: 'acme/invoicing' } });
+    expect(sent).toHaveBeenCalledWith('web/php', c.name, { alternatePackage: { name: c.by } });
     expect(close).toHaveBeenCalled();
     await expectAccessible(root);
   });

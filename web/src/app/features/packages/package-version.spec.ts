@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { PackagesApi } from '../../api/packages-api';
+import { PackageVersion, PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
 import { DEB_PACKAGE, FakePackagesApi, OCI_PACKAGE, ansibleFixture, datasetFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformModuleFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
@@ -1886,6 +1886,81 @@ describe('The page of a version (R-UI-111)', () => {
       expect(await menu(r)).toEqual(expect.arrayContaining(['Change abandonment', 'Undo abandonment']));
       const plain = await composer();
       expect(await menu(plain)).toContain('Mark as abandoned');
+    });
+  });
+
+  describe('pub', () => {
+    const held = (key: string, cls: 'local' | 'remote' | 'virtual') =>
+      ({ key, class: cls, publishedAt: '2026-12-01T00:00:00.000Z', arrivedBy: cls === 'remote' ? 'fetch' : 'upload', available: true, badge: false }) as const;
+    /** The Ansible fixture's package and versions as a pub package's, held by `repositories`; `deploy` the repositories the reader may publish to. */
+    const pub = (repositories: PackageVersion['repositories'], deploy: readonly string[] = ['web/dart-local'], metadata: Record<string, unknown> = {}) =>
+      renderScreen(
+        PackageVersionPage,
+        inProject({
+          inputs: { format: 'pub', name: 'acme_net', version: '1.2.0' },
+          setup: (get) => {
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, name: 'pub', yanks: true, copies: false }];
+            (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'deploy' || deploy.includes(c.repository ?? '');
+            const fake = get(PackagesApi) as FakePackagesApi;
+            ansibleFixture(fake);
+            for (const p of fake.packages) if (p.name === 'acme.tools') Object.assign(p, { format: 'pub', name: 'acme_net' });
+            for (const v of fake.versionList) {
+              if (v.name !== 'acme.tools') continue;
+              Object.assign(v, {
+                format: 'pub', name: 'acme_net', metadata: { kind: 'pub-package', ...metadata }, repositories, yanked: { reason: 'Drops frames' },
+                deprecation: { scope: 'package', alternatePackage: { name: 'acme_http', range: '*' } },
+              });
+            }
+          },
+        }),
+      );
+
+    it("R-PUB-026 a retracted version of a discontinued package says so in pub's words, and its menu changes both", async () => {
+      const r = await pub([held('web/dart-local', 'local')]);
+      expect(text(r.root.querySelector('[data-testid="deprecation-banner"] .deprecation-text')!)).toBe(
+        'Discontinued. dart pub get says so for every version of this package. Use instead: acme_http',
+      );
+      expect(text(r.root.querySelector('[data-testid="yank-banner"] .deprecation-text')!)).toBe(
+        'Retracted. dart pub keeps this version where a pubspec.lock names it; a new resolution avoids it. Reason: Drops frames',
+      );
+      expect(r.root.querySelector('[data-testid="changed-in"]')).toBeNull();
+      r.root.querySelector<HTMLButtonElement>('[data-testid="version-acts"]')!.click();
+      await settle(r.fixture);
+      expect([...document.querySelectorAll('.cdk-overlay-container .menu-item')].map((b) => text(b))).toEqual([
+        'Change replacement', 'Undo discontinuation', 'Change reason', 'Undo retraction',
+      ]);
+      await expectAccessible(r.root);
+    });
+
+    it('R-PUB-026 a version of a virtual repository offers no act and names the repository it is changed in to one who publishes there', async () => {
+      const sentence = (r: { root: HTMLElement }) => r.root.querySelector('[data-testid="changed-in"]');
+      const virtual = held('web/dart', 'virtual');
+      const local = await pub([virtual, held('web/dart-local', 'local')], ['web/dart']);
+      expect(local.root.querySelector('[data-testid="version-acts"]')).toBeNull();
+      expect(text(sentence(local)!)).toBe('This version can be retracted, and its package discontinued, only in web/dart-local.');
+      expect(sentence(local)!.querySelector('a')!.getAttribute('href')).toBe('/projects/web/repositories/dart-local');
+      const remote = await pub([virtual, held('web/pub-dev', 'remote')], ['web/dart']);
+      expect(text(sentence(remote)!)).toBe('A retraction and a discontinuation come from the upstream of web/pub-dev.');
+      // Who may publish to the local member has the acts in its place; who publishes nowhere reads no sentence.
+      expect(sentence(await pub([virtual, held('web/dart-local', 'local')], ['web/dart', 'web/dart-local']))).toBeNull();
+      expect(sentence(await pub([virtual, held('web/dart-local', 'local')], []))).toBeNull();
+    });
+
+    it('R-PUB-026 Details names the SDKs, the CHANGELOG has its tab, and the license stands behind its file name, as text', async () => {
+      const r = await pub([held('web/dart-local', 'local')], ['web/dart-local'], {
+        package: { name: 'acme_net', version: '1.2.0', sdk: '^3.5.0', flutter: '>=3.24.0' },
+        changelog: { file: 'CHANGELOG.md', text: '## 1.2.0\n\n- <b>First</b>.\n', size: 27, cut: true },
+        license: { file: 'LICENSE', text: 'BSD 3-Clause\n', size: 13 },
+      });
+      await set(r as unknown as Opened, { tab: 'details' });
+      expect([...r.root.querySelectorAll('[data-testid="pub-requires"] > *')].map((e) => text(e))).toEqual(['Dart SDK', '^3.5.0', 'Flutter', '>=3.24.0']);
+      expect(text(r.root)).toContain('LICENSE');
+      await set(r as unknown as Opened, { tab: 'changelog' });
+      const kept = r.root.querySelector('quader-kept-text')!;
+      expect(text(kept)).toContain('- <b>First</b>.');
+      expect(kept.querySelector('b')).toBeNull();
+      expect(text(kept)).toContain('Only the start of CHANGELOG.md is kept');
+      await expectAccessible(r.root);
     });
   });
 

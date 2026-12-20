@@ -3146,6 +3146,8 @@ type SetupTemplate struct {
 // words of the format: npm's scope without "@"), ImagePrefix ("<host>/<projectKey>/<repoKey>" for the registry-root format, "" for
 // every other, Q-OCI-4), Username, RequiresAuth (the repository is not anonymously readable; cleared for the credential mode none)
 // and AsksCredential (the same, kept in every mode, ADR-749).
+// TokenVariable is the name of the environment variable a snippet reads the token from, set in the credential mode env alone, for a client
+// that stores the name and not the value (dart pub token add --env-var, formats/pub.md Q-PUB-55). It holds no credential.
 // A template that needs the registry URL without its scheme, the key of a keyed credential line, derives it with the
 // template function schemeless (Q-ARCH-257).
 // A template of a format whose items are paths (the generic format) spells a file's path as SetupPathRef ("<path>"), the name a

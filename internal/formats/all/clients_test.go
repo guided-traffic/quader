@@ -37,8 +37,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"composer": {"composer"},
 		// Bundler installs a project's gems, gem installs, pushes and yanks (formats/rubygems.md R-GEMS-022)
 		"rubygems": {"bundler", "gem"},
-		// dart, flutter and curl come with their snippets (formats/pub.md R-PUB-024, R-PUB-025, package PUB-10)
-		"pub": nil,
+		// flutter pub runs the Flutter SDK's own dart pub, under commands of its own (formats/pub.md R-PUB-024, R-PUB-025)
+		"pub": {"dart", "flutter"},
 		// conan comes with its snippets (formats/conan.md R-CONAN-023, package CONAN-10)
 		"conan": nil,
 	}

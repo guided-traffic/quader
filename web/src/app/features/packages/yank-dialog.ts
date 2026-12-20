@@ -13,6 +13,7 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/u
 export const MAX_YANK_REASON = 512;
 
 export interface YankDialogData {
+  readonly format: string;
   /** The package's name, as the format spells it. */
   readonly name: string;
   readonly version: string;
@@ -23,7 +24,7 @@ export interface YankDialogData {
 }
 
 /**
- * **Yank** a version, or change the reason of its yank (R-API-085, Q-UI-2016): a small dialog opened from the menu of the version's head.
+ * **Yank** a version (pub: **Retract**, Q-UI-2424), or change the reason of its yank (R-API-085, Q-UI-2016): a small dialog opened from the menu of the version's head.
  * A yanked version stays found and downloadable; installers take it only when a project asks for exactly it, and print the reason. A
  * refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the yank the version holds then.
  */
@@ -33,16 +34,18 @@ export interface YankDialogData {
   template: `
     <!-- The package's name is the publisher's word: a token that breaks where it must, never translated (R-UI-171). -->
     <h2 quaderDialogTitle data-agent-form="setPackageYank">
-      @if (data.current) {
+      @if (pub && data.current) {
+        <ng-container i18n="@@pkg.yank.title-change-retracted">Change the reason of the retraction of <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
+      } @else if (pub) {
+        <ng-container i18n="@@pkg.yank.title-retract">Retract <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
+      } @else if (data.current) {
         <ng-container i18n="@@pkg.yank.title-change">Change the reason of the yank of <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
       } @else {
         <ng-container i18n="@@pkg.yank.title">Yank <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
       }
     </h2>
     <div class="dialog-body">
-      <p class="lead" i18n="@@pkg.yank.effect">
-        The version stays listed and downloadable. Installers take it only when a project asks for exactly this version, and show the reason.
-      </p>
+      <p class="lead">{{ effect }}</p>
       @if (data.repositories.length > 1) {
         <div class="field">
           <label class="field-label" for="yank-repository" i18n="@@pkg.yank.repository">Repository</label>
@@ -60,8 +63,7 @@ export interface YankDialogData {
         [grow]="true"
         i18n-label="@@pkg.yank.reason"
         label="Reason (optional)"
-        i18n-hint="@@pkg.yank.reason-hint"
-        hint="Plain text, at most 512&#160;characters."
+        [hint]="reasonHint"
         [error]="tooLong() ? tooLongText : null"
         [(value)]="reason"
       />
@@ -98,6 +100,16 @@ export class YankDialog {
   private readonly ref = inject<DialogRef<PackageYank, YankDialog>>(DialogRef);
   private readonly api = inject(PackagesApi);
 
+  /** pub's word for a yank is a retraction, whose reason its protocol does not carry (formats/pub.md R-PUB-012). */
+  protected readonly pub = this.data.format === 'pub';
+  /** What the yank does for the format's clients. */
+  protected readonly effect = this.pub
+    ? $localize`:@@pkg.yank.effect-pub:The version stays listed and downloadable. dart pub keeps it where a pubspec.lock names it; a new resolution avoids it.`
+    : $localize`:@@pkg.yank.effect:The version stays listed and downloadable. Installers take it only when a project asks for exactly this version, and show the reason.`;
+  protected readonly reasonHint = this.pub
+    ? $localize`:@@pkg.yank.reason-hint-quader:Plain text, shown on Quader's pages, at most 512\u00a0characters.`
+    : $localize`:@@pkg.yank.reason-hint:Plain text, at most 512\u00a0characters.`;
+
   protected readonly repository = signal(this.data.repositories[0] ?? '');
   protected readonly reason = signal(this.data.current?.reason ?? '');
   protected readonly busy = signal(false);
@@ -118,7 +130,9 @@ export class YankDialog {
   protected readonly tooLongText = $localize`:@@pkg.yank.reason-too-long:The reason is longer than 512\u00a0characters.`;
   protected readonly confirmText = this.data.current
     ? $localize`:@@pkg.yank.save:Save the reason`
-    : $localize`:@@pkg.yank.confirm:Yank`;
+    : this.pub
+      ? $localize`:@@pkg.yank.confirm-retract:Retract`
+      : $localize`:@@pkg.yank.confirm:Yank`;
 
   protected async save(): Promise<void> {
     if (this.busy() || !this.complete()) return;

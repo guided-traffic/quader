@@ -2089,7 +2089,8 @@ on:
   credential lines were dropped is left out of the answer: a template says nothing for that reader and target (the login of an OCI
   repository open to anonymous readers at a Bastion, [formats/oci.md](formats/oci.md) Q-OCI-277), and the tab has one snippet less or none
   (`TestR_API_030_AnEmptySnippetIsDropped`). The variable name is
-  `ui.client_setup.token_env_var`. `tokenTtlSeconds` is `ui.client_setup.token_ttl` in seconds, the lifetime
+  `ui.client_setup.token_env_var`; a client that stores the variable's name and not its value (`dart pub token add --env-var`) gets the
+  name alone from `SetupData.TokenVariable`, set for this mode ([formats/pub.md](formats/pub.md) Q-PUB-55). `tokenTtlSeconds` is `ui.client_setup.token_ttl` in seconds, the lifetime
   the setup dialog asks for when it creates a token.
 - Every snippet has a stable `id`; the human-readable explanation lives in the UI, translated per
   `id` (R-UI-045). The `id` is `<client>.<tab>[.<name>]`; the scoped variant of a configure snippet appends
@@ -2978,7 +2979,10 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   version longest fetched it, since a remote's yank is its upstream's
   ([Q-UI-2148](#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version)); for a format with `yanks` and a reader who may deploy, the
   menu of the version's head offers **Yank version** with a small dialog for the reason, and on a yanked version **Change reason** and
-  **Undo yank** (without a dialog), below the deprecation's acts.
+  **Undo yank** (without a dialog), below the deprecation's acts. pub's word is **Retracted** in the mark, the banner, the menu and the
+  dialog ([Q-UI-2424](#q-ui-2424--a-mark-and-its-act-say-the-word-of-the-formats-own-client)). On a pub version that a virtual repository
+  shows and the reader may not retract, one sentence names the repository it is changed in
+  ([Q-UI-2425](#q-ui-2425--a-version-of-a-virtual-repository-says-where-it-is-retracted)).
 
 **The API.**
 - `deprecation` (`PackageDeprecation`: `scope` `version` or `package`, `message`, `reasons`, `alternatePackage` with `name`, `range` and,
@@ -3009,7 +3013,7 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   versions, in the switch of the version's head, in the opened row of a repository's content, beside the package in a repository's
   package list, the product's list **Packages**, the search's hits and suggestions, and on the tab **Upstream** of a remote, where the
   catalogue's hit and an opened package's version rows carry the upstream's flags. The mark says the word of the format's banner, so that
-  a list and a page never disagree: Composer's **Abandoned** (`deprecatedWord` of
+  a list and a page never disagree: Composer's **Abandoned** and pub's **Discontinued** (`deprecatedWord` of
   [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts)), every other format's **Deprecated**.
 - The act ([Q-UI-1301](#q-ui-1301--deprecating-is-an-act-in-the-menu-of-the-versions-head-with-a-small-dialog)): a menu at the end of
   the version's head, for a reader who may deploy the package in a local repository that holds the version: **Deprecate version**
@@ -45521,3 +45525,39 @@ version holds its package, a remote one with what it has cached (R-API-029's fil
 remote has not cached yet stays text, though the client installing through that repository would fetch it. Live for every such
 dependency until a client fetched it once; it costs the reader a search, never a wrong page. Debian's side is
 [formats/debian.md](formats/debian.md) H-2134.
+
+### Q-UI-2424 · A mark and its act say the word of the format's own client
+
+Status: **Decided by the development agent on 2026-12-20** (package PUB-10) — selected from the options below; it stands until the owner
+objects. Built: `deprecatedWord` and `yankedWord` of [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts),
+[act-words.ts](../../web/src/app/features/packages/act-words.ts), the dialogs of a yank and a deprecation.
+
+Context: a yank was **Yanked** in every format, and only Composer had a word of its own for a deprecation. `dart pub` and pub.dev say
+"retracted" of a version and "discontinued" of a package, and never "yanked"; the upstream lookup, the list of versions and the page each
+named the state on their own.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One function per state gives the format's word to every mark, banner, menu and dialog: pub's Retracted and Discontinued, Composer's Abandoned, else Yanked and Deprecated (chosen)** | The reader finds the word their client prints; a list, a page and an act never disagree | A word more per format that has its own |
+| (b) Yanked and Deprecated everywhere | Two words for all formats | A Dart developer looks for "retract" and finds nothing |
+| (c) "Withdrawn" for every yank | One neutral word | The word of no client |
+
+**Choice:** (a). A Go module's retraction stays **Yanked** ([Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu)), which this decision does not change.
+
+### Q-UI-2425 · A version of a virtual repository says where it is retracted
+
+Status: **Decided by the development agent on 2026-12-20** (package PUB-10) — selected from the options below; it stands until the owner
+objects. Built: `changedIn` of [package-version.ts](../../web/src/app/features/packages/package-version.ts).
+
+Context: the operations of R-API-085 change a local repository and answer `409 not_applicable` for a virtual and a remote
+([formats/pub.md](formats/pub.md) Q-PUB-53). A reader who comes from a virtual repository sees a version without an act and without a
+reason.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One sentence under the head for one who may publish through a virtual repository of the version and has no act: the local repository it is changed in, or the remote whose upstream decides it, linked; for pub (chosen)** | A publisher knows where to go; nothing is offered that is refused; who only reads sees nothing more | One more question of the reader's rights |
+| (b) The acts offered and the refusal shown | No new sentence | An offer that always fails |
+| (d) The sentence for every signed-in reader | One rule less | A line about an act they never asked for, on every page of a package they only fetch |
+| (c) The sentence for every format that yanks or deprecates | One rule | It changes the pages of nine formats, which this package does not build or render |
+
+**Choice:** (a). The repository is named only when the version's details name it, so only to who may read it.

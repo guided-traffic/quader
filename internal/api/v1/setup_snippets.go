@@ -151,6 +151,9 @@ func renderSnippets(in setupInput) ([]snippet, error) {
 		data.RequiresAuth = false
 		data.Anonymous = true
 	}
+	if in.Credentials == credEnv {
+		data.TokenVariable = in.TokenEnvVar
+	}
 	var out []snippet
 	claimed := claimingPrefix(in.Templates, in.Client, in.Package)
 	for _, t := range in.Templates {

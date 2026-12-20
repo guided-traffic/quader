@@ -245,6 +245,17 @@ function guideTitles(): Readonly<Record<string, string>> {
     'rubygems.maintain': $localize`:@@guide.title.rubygems.maintain:Yank and delete`,
     'rubygems.lockfiles': $localize`:@@guide.title.rubygems.lockfiles:Gemfile.lock and checksums`,
     'rubygems.troubleshooting': $localize`:@@guide.title.rubygems.troubleshooting:Troubleshooting`,
+    // Dart and Flutter (formats/pub.md R-PUB-025)
+    'pub.local.what': $localize`:@@guide.title.pub.local.what:What a local repository is`,
+    'pub.remote.what': $localize`:@@guide.title.pub.remote.what:What a remote repository is`,
+    'pub.virtual.what': $localize`:@@guide.title.pub.virtual.what:What a virtual repository is`,
+    'pub.configure': $localize`:@@guide.title.pub.configure:Point Dart and Flutter at the repository`,
+    'pub.authenticate': $localize`:@@guide.title.pub.authenticate:Where Dart and Flutter find the token`,
+    'pub.install': $localize`:@@guide.title.pub.install:Add packages`,
+    'pub.publish': $localize`:@@guide.title.pub.publish:Publish a package`,
+    'pub.maintain': $localize`:@@guide.title.pub.maintain:Retract, discontinue and delete`,
+    'pub.lockfiles': $localize`:@@guide.title.pub.lockfiles:pubspec.lock and checksums`,
+    'pub.troubleshooting': $localize`:@@guide.title.pub.troubleshooting:Troubleshooting`,
   };
 }
 

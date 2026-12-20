@@ -234,6 +234,31 @@
           </button>
         </div>
       }
+      @if (pubPublish(); as repo) {
+        <!-- A Dart and Flutter repository's publish under its Upload package (formats/pub.md R-PUB-025): the pubspec's line, then the command. -->
+        <div listActs class="pub-publish" data-testid="pub-publish">
+          <quader-client-command
+            format="pub"
+            client="dart"
+            version=""
+            tab="publish"
+            snippetId="dart.publish.pubspec"
+            [repository]="repo"
+            [commandLabel]="pubPublishToLabel"
+            [copyLabel]="pubPublishToCopy"
+          />
+          <quader-client-command
+            format="pub"
+            client="dart"
+            version=""
+            tab="publish"
+            snippetId="dart.publish"
+            [repository]="repo"
+            [commandLabel]="cargoPublishLabel"
+            [copyLabel]="cargoPublishCopy"
+          />
+        </div>
+      }
     </quader-repository-items>
     }
   } @else {

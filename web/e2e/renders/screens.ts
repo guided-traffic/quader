@@ -141,7 +141,7 @@ import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
-import { pubRepos } from './pub';
+import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { condaPackage, condaRepos, condaUnverified } from './conda';
 import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos } from './apk';
 import {
@@ -887,6 +887,93 @@ async function* gemUpload(page: Page): AsyncGenerator<string> {
   await page.unroute(deploy);
   await tokenEnds();
   await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload package on a local Dart and Flutter repository (formats/pub.md R-PUB-011, R-PUB-025): the page with the act beside the two lines
+ * of dart pub publish, the dialog with an archive chosen, the refusal of a version that holds other bytes, and the result (the walk
+ * answers the upload token and the deploy, so the seed's repository stays as it is).
+ */
+async function* pubUploadWalk(page: Page): AsyncGenerator<string> {
+  await page.locator('quader-repository-items .files-actions > button').click();
+  const dialog = page.locator('quader-pub-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  await dialog.locator('input[type=file]').setInputFiles({ name: `${pubUpload.name}-${pubUpload.version}.tar.gz`, mimeType: 'application/gzip', buffer: pubArchive(pubUpload) });
+  yield 'upload';
+  const tokenEnds = await answerUploadToken(page, `/files/${otherProject}/${pubRepos.local}/`);
+  const deploy = `**/files/${otherProject}/${pubRepos.local}/**`;
+  const detail = `${pubUpload.name} ${pubUpload.version} is published with other bytes. A published version never changes: publish a new version.`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? problem(r, { type: '/api/v1/problems/pub_version_exists', title: 'Conflict', status: 409, code: 'pub_version_exists', detail }, {})
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('quader-error-notice')).toBeVisible();
+  yield 'refused';
+  await page.unroute(deploy);
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${pubRepos.local}/content/${pubPath(pubUpload)}`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="pub-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await tokenEnds();
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * The acts of a pub version (formats/pub.md R-PUB-012, R-PUB-026) for one who may publish: the menu in pub's words, the dialog that
+ * retracts the version, and the one that discontinues the package with its replacement; each closed without a write. Then the page of one
+ * who publishes through the virtual repository alone (Q-UI-2425): the browser answers the right on the local repository with no.
+ */
+async function* pubActs(page: Page): AsyncGenerator<string> {
+  const menu = async (act: string): Promise<void> => {
+    await page.locator('[data-testid="version-acts"]').click();
+    await page.locator('.cdk-overlay-container .menu-item', { hasText: act }).click();
+    await expect(page.locator('.quader-dialog h2')).toBeVisible();
+  };
+  await page.locator('[data-testid="version-acts"]').click();
+  await expect(page.locator('.cdk-overlay-container .menu')).toBeVisible();
+  yield 'menu';
+  await page.keyboard.press('Escape');
+  await menu(ui('pkg.acts.retract-version', locale));
+  yield 'retract';
+  await page.keyboard.press('Escape');
+  await menu(ui('pkg.acts.discontinue', locale));
+  yield 'discontinue';
+  await page.keyboard.press('Escape');
+  const rights = '**/api/v1/authz/check';
+  await page.route(rights, (r) => {
+    const { checks } = r.request().postDataJSON() as { checks: { repository: string; action: string }[] };
+    return amend<'PermissionCheckResponse'>(r, (body) => ({
+      ...body,
+      results: body.results.map((x, n) => (checks[n]?.action === 'deploy' ? { ...x, allowed: checks[n]?.repository === `${otherProject}/${pubRepos.virtual}` } : x)),
+    }));
+  });
+  await page.reload();
+  await expect(page.locator('[data-testid="changed-in"]')).toBeVisible();
+  yield 'elsewhere';
+  await page.unroute(rights);
+}
+
+/** The screen as it opens, without its other tabs, which another screen of the same view renders. */
+async function* asOpened(): AsyncGenerator<string> {
+  yield '';
+}
+
+/** The license file of a pub package's archive, opened under its name (formats/pub.md R-PUB-026). */
+async function* pubLicense(page: Page): AsyncGenerator<string> {
+  yield '';
+  // walk-words: the license file's name in the seed's archive
+  await page.locator('main quader-disclosure button', { hasText: 'LICENSE' }).click();
+  await expect(page.locator('main quader-kept-text')).toBeVisible();
+  yield 'license';
 }
 
 /**
@@ -3305,9 +3392,8 @@ const terraformCreate: Screen[] = [
   // members offered are its local repository and the remote of rubygems.org (formats/rubygems.md R-GEMS-024).
   { id: 'new-rubygems-local', path: `/ui/projects/${mainProject}/repositories/new/rubygems`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-rubygems-virtual', path: `/ui/projects/${otherProject}/repositories/new/rubygems`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
-  // A pub local's creation form as it stands before its screens are built (formats/pub.md R-PUB-026). The manual's shot of the format
-  // (docs/manual/formats/pub.md).
-  { id: 'new-pub-local', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: createForm('Local') },
+  // A pub local's creation form (formats/pub.md R-PUB-025).
+  { id: 'new-pub-local', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: createForm('Local'), de: true },
   // A Conan local's creation form as it stands before its screens are built (formats/conan.md R-CONAN-026): the one class. The manual's
   // shot of the format (docs/manual/formats/conan.md).
   { id: 'new-conan-local', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: createForm('Local') },
@@ -5995,6 +6081,13 @@ export const screens: readonly Screen[] = [
   // dialog with rack's .gem chosen and published, the deploy answered by the walk (R-GEMS-011).
   { id: 'repository-rubygems-local', path: `${O}/repositories/${rubygemsRepos.local}`, kinds: ['plain', 'power'], de: true },
   { id: 'repository-rubygems-upload', path: `${O}/repositories/${rubygemsRepos.local}`, kinds: ['power'], walk: gemUpload, de: true },
+  // A Dart and Flutter repository's packages with the two lines of dart pub publish beside Upload package for one who may publish
+  // (formats/pub.md R-PUB-025), a reader's without them; an empty one; the virtual's, whose publish goes to its deploy target; the dialog
+  // with an archive chosen, refused and published, the deploy answered by the walk (R-PUB-011).
+  { id: 'repository-pub-local', path: `${O}/repositories/${pubRepos.local}`, kinds: ['plain', 'power'], de: true },
+  { id: 'repository-pub-empty', path: `${O}/repositories/${pubRepos.empty}`, kinds: ['plain', 'power'], de: true },
+  { id: 'repository-pub-virtual', path: `${O}/repositories/${pubRepos.virtual}`, kinds: ['power'], de: true },
+  { id: 'repository-pub-upload', path: `${O}/repositories/${pubRepos.local}`, kinds: ['power'], walk: pubUploadWalk, de: true },
   // The virtual repository's, whose publish goes to its deploy target.
   { id: 'repository-cargo-virtual', path: `${O}/repositories/${cargoRepos.virtual}`, kinds: ['power'], de: true },
   // Composer's Upload package (formats/composer.md R-COMPOSER-009, R-COMPOSER-025): the package read from the archive's composer.json, the
@@ -6301,6 +6394,17 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-cargo-details', path: `${ver(O, cargoCrate, cargoCrate.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-cargo-yanked', path: ver(O, cargoCrate, cargoCrate.yanked), kinds: ['plain', 'power'], de: true },
   { id: 'package-cargo-versions', path: pkg(O, cargoCrate), kinds: ['plain'], de: true, tables: versionList },
+  // A pub version (formats/pub.md R-PUB-026, pub.ts): the README first, then its tabs with the CHANGELOG; the acts in pub's words, and the
+  // sentence that names the repository it is retracted in; the details with the SDKs, twelve dependencies of three kinds, one held here and
+  // linked, the dev dependencies apart, the SHA-256 as a detail and the license file opened; the retracted version; the discontinued
+  // package; a long name without a README; the package's versions, the retracted one marked.
+  { id: 'package-version-pub', path: ver(O, pubPackage, pubPackage.version), kinds: ['plain'], de: true },
+  { id: 'package-version-pub-acts', path: ver(O, pubPackage, pubPackage.version), kinds: ['power'], walk: pubActs, de: true },
+  { id: 'package-version-pub-details', path: `${ver(O, pubPackage, pubPackage.version)}?tab=details`, kinds: ['plain'], walk: pubLicense, de: true },
+  { id: 'package-version-pub-retracted', path: ver(O, pubPackage, pubPackage.retracted), kinds: ['plain'], walk: asOpened, de: true },
+  { id: 'package-version-pub-discontinued', path: ver(O, pubDiscontinued, pubDiscontinued.version), kinds: ['plain'], walk: asOpened, de: true },
+  { id: 'package-version-pub-long', path: ver(O, pubLongName, pubLongName.version), kinds: ['plain'], walk: asOpened, de: true },
+  { id: 'package-pub-versions', path: table(O, pubPackage), kinds: ['plain'], de: true, tables: versionList },
   // A gem's version (formats/rubygems.md R-GEMS-024, R-GEMS-025, rubygems.ts): nokogiri of three platforms, its details with its runtime
   // dependencies, one only the pure gem declares and one held here and linked, the Ruby and the RubyGems it requires, its platforms and its
   // links; rails with thirteen dependencies; the team's gem with its development dependencies; the yanked version with its banner.
@@ -6974,6 +7078,13 @@ export const screens: readonly Screen[] = [
   { id: 'setup-rubygems-remote', path: `${O}/repositories/${rubygemsRepos.remote}/setup`, kinds: ['power'], de: true },
   { id: 'setup-rubygems-virtual', path: `${O}/repositories/${rubygemsRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-rubygems-gem', path: `${O}/repositories/${rubygemsRepos.virtual}/setup?client=gem`, kinds: ['power'], de: true },
+  // Dart and Flutter (formats/pub.md R-PUB-025): the public local repository as the host of one dependency and, for one who may publish,
+  // publish_to, the token and dart pub publish; the remote of pub.dev by PUB_HOSTED_URL with the token; the internal virtual's, its publish
+  // to the deploy target, and its guide; flutter's of the same virtual.
+  { id: 'setup-pub-local', path: `${O}/repositories/${pubRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-pub-remote', path: `${O}/repositories/${pubRepos.remote}/setup`, kinds: ['power'], de: true },
+  { id: 'setup-pub-virtual', path: `${O}/repositories/${pubRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  { id: 'setup-pub-flutter', path: `${O}/repositories/${pubRepos.virtual}/setup?client=flutter`, kinds: ['power'], de: true },
   // Conda (formats/conda.md R-CONDA-021): the public local repository as conda's one channel without a token, the install and, for one who
   // may publish, curl's upload; the public remote of conda-forge; the internal virtual's ~/.netrc, its publish to the deploy target, and
   // its guide; pixi's manifest and mirror of the same virtual.
@@ -7020,6 +7131,8 @@ export const screens: readonly Screen[] = [
   // RubyGems' guide of a virtual repository (formats/rubygems.md R-GEMS-023): the source or the mirror of rubygems.org, the token by host,
   // CI's lines, gem push with allowed_push_host.
   { id: 'guides-class-rubygems', path: '/ui/guides/rubygems/virtual', kinds: ['plain'], walk: explained, de: true },
+  // pub's guide of a local repository (formats/pub.md R-PUB-025): the hosted form, the token by a variable's name, CI's lines, publish_to.
+  { id: 'guides-class-pub', path: '/ui/guides/pub/local', kinds: ['plain'], walk: explained, de: true },
   // Conda's guide of a local repository (formats/conda.md R-CONDA-021): one channel for conda, mamba and pixi, the token in ~/.netrc.
   { id: 'guides-class-conda', path: '/ui/guides/conda/local', kinds: ['plain'], de: true },
   // The documentation site (R-UI-050, Q-UI-1671), which the backend serves under /docs/ in a tab of its own and which is the same for

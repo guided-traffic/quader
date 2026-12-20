@@ -211,6 +211,7 @@ export interface DocPages {
   'formats/conda': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/rubygems': 'a-gems-and-a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/pub':
+    | 'a-packages-page'
     | 'advisories'
     | 'configure-the-client'
     | 'create-a-repository'

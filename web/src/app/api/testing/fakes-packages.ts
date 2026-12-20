@@ -1765,6 +1765,7 @@ export class FakeClientSetupReads extends ClientSetupReads {
       return ansibleSetup(ansible, query, mayPublish, this.ttl);
     }
     if (query.client === 'cargo') return cargoSetup(repository, query, this.ttl, this.baseOf(query));
+    if (query.client === 'dart') return dartSetup(repository, query, this.ttl, this.baseOf(query));
     if (query.client === 'gem') return gemSetup(repository, query, this.ttl, this.baseOf(query));
     const repo = NPM_REPOSITORIES.find((r) => refOf(r) === repository);
     if (!repo) throw notFound();
@@ -1876,6 +1877,29 @@ function cargoSetup(repository: string, query: ClientSetupQuery, ttl: number, ba
     publishTarget: repository,
     tokenTtlSeconds: ttl,
     snippets: [{ id: 'cargo.publish', tab: 'publish', fileName: null, language: 'shell', content: `cargo publish --registry ${name}\n` }],
+  };
+}
+
+/**
+ * dart pub's publish as the server renders it (internal/formats/pub/setup.go, formats/pub.md R-PUB-025): the pubspec's line and the
+ * command; the rest of dart's snippets no test of the web reads.
+ */
+function dartSetup(repository: string, query: ClientSetupQuery, ttl: number, base: string): RawSetup {
+  const registryUrl = `${base}/api/pub/${repository}`;
+  return {
+    repository,
+    format: 'pub',
+    client: 'dart',
+    credentials: query.credentials ?? 'placeholder',
+    registryUrl,
+    endpointPath: registryUrl.replace(/^https?:/, ''),
+    username: null,
+    publishTarget: repository,
+    tokenTtlSeconds: ttl,
+    snippets: [
+      { id: 'dart.publish.pubspec', tab: 'publish', fileName: 'pubspec.yaml', language: 'yaml', content: `publish_to: ${registryUrl}\n` },
+      { id: 'dart.publish', tab: 'publish', fileName: null, language: 'shell', content: 'dart pub publish\n' },
+    ],
   };
 }
 

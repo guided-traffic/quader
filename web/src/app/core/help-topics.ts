@@ -63,6 +63,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/guides/deb', 'formats/apt-packages'],
   ['/guides/ansible', 'formats/ansible-collections'],
   ['/guides/generic', 'formats/files'],
+  ['/guides/pub', 'formats/pub'],
   ['/user-settings/tokens', 'use/access-tokens'],
   ['/user-settings/connected-accounts', 'administer/ci-provider-connections'],
   // >>> W-26 limits

@@ -1,0 +1,82 @@
+- heading "Set up client" [level=1]
+- img "Internal": shield
+- link "platform/dart":
+  - /url: /ui/projects/platform/repositories/dart
+- text: Dart and Flutter (pub) Virtual
+- textbox "Client address": https://localhost:<port>/api/pub/platform/dart/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "Dart (dart pub)" [selected]
+  - option "Flutter (flutter pub)"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - code: pub
+    - text: takes every package without a host of its own from this repository, as long as the variable is set.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ export PUB_HOSTED_URL=https://localhost:<port>/api/pub/platform/dart/
+  - button "In PowerShell"
+  - paragraph:
+    - text: Sends your token to this address alone. With a variable,
+    - code: pub
+    - text: keeps only its name; without one it asks.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ dart pub token add https://localhost:<port>/api/pub/platform/dart/ --env-var QUADER_TOKEN
+  - button "For one package only"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ dart pub add <package>
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph:
+    - text: Add to your package's
+    - code: pubspec.yaml
+    - text: ": it is then published here and never to pub.dev."
+  - figure "File pubspec.yaml":
+    - text: pubspec.yaml
+    - button "Download pubspec.yaml": Download
+    - button "Copy snippet"
+    - text: "publish_to: https://localhost:<port>/api/pub/platform/dart/"
+  - paragraph:
+    - text: Packs the project and publishes it; with
+    - code: "--dry-run"
+    - text: it only checks it.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ dart pub publish
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a virtual repository is" [level=3]:
+    - button "What a virtual repository is"
+  - heading "Point Dart and Flutter at the repository" [level=3]:
+    - button "Point Dart and Flutter at the repository"
+  - heading "Where Dart and Flutter find the token" [level=3]:
+    - button "Where Dart and Flutter find the token"
+  - heading "Add packages" [level=3]:
+    - button "Add packages"
+  - heading "Publish a package" [level=3]:
+    - button "Publish a package"
+  - heading "Retract, discontinue and delete" [level=3]:
+    - button "Retract, discontinue and delete"
+  - heading "pubspec.lock and checksums" [level=3]:
+    - button "pubspec.lock and checksums"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

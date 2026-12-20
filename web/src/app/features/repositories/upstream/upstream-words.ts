@@ -286,15 +286,12 @@ export function suggestionText(name: string): string {
   return $localize`:@@upstream.unknown.suggestion:Did you mean “${name}:name:”?`;
 }
 
-/** The flags of a hit or a version that the screen names (R-CUR-007); a flag it does not know is shown as the upstream's word. */
+/**
+ * The flags of a hit or a version that the screen names (R-CUR-007); a flag it does not know is shown as the upstream's word. A
+ * deprecated, a yanked and an unlisted version carry the mark of every list in the format's words (`quader-deprecation-mark`).
+ */
 export function flagText(flag: string): string {
   switch (flag) {
-    case 'deprecated':
-      return $localize`:@@upstream.flag.deprecated:Deprecated`;
-    case 'yanked':
-      return $localize`:@@upstream.flag.yanked:Yanked`;
-    case 'unlisted':
-      return $localize`:@@upstream.flag.unlisted:Unlisted`;
     case 'prerelease':
       return $localize`:@@upstream.flag.prerelease:Pre-release`;
     case 'official':

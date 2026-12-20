@@ -1,16 +1,19 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Component, DestroyRef, computed, inject, input, resource, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AgentForms } from '../../shared/agent-fill';
 import { firstValueFrom } from 'rxjs';
 import { PackageDeprecation, PackageSummary, PackageVersion, PackageYank, PackagesApi } from '../../api/packages-api';
 import { ApiError } from '../../api/problem';
 import { Breadcrumbs } from '../../core/breadcrumbs';
 import { FormatCatalog } from '../../core/format-names';
+import { repositoryCommands } from '../../core/project-links';
 import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError, valueOf } from '../../shared/paged-resource';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { PackageVersionView } from '../../views/packages/package-version-view';
+import { deprecationActs, yankActs } from './act-words';
 import { DeprecationDialog, DeprecationDialogData } from './deprecation-dialog';
 import { modelDownloads } from './model-downloads';
 import { providePackageActs } from './package-acts';
@@ -29,7 +32,7 @@ import { Notifier } from '../../core/notifier';
  */
 @Component({
   selector: 'quader-package-version',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorNotice, PackageVersionView],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorNotice, PackageVersionView, RouterLink],
   // The acts of the view, and the read of a model's background downloads (formats/huggingface.md R-HF-014).
   providers: [...providePackageActs(), modelDownloads()],
   template: `
@@ -66,33 +69,12 @@ import { Notifier } from '../../core/notifier';
                 }
               }
               @if (mayAct() && deprecates()) {
-                <!-- Composer's word for a package's deprecation is abandoned (formats/composer.md R-COMPOSER-012). -->
-                @if (deprecated() && abandons()) {
-                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.change-abandoned">
-                    Change abandonment
-                  </button>
-                  <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoDeprecation()" i18n="@@pkg.acts.undo-abandoned">
-                    Undo abandonment
-                  </button>
-                } @else if (deprecated()) {
-                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.change-deprecation">
-                    Change deprecation
-                  </button>
-                  <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoDeprecation()" i18n="@@pkg.acts.undo-deprecation">
-                    Undo deprecation
-                  </button>
-                } @else if (abandons()) {
-                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.abandon">
-                    Mark as abandoned
-                  </button>
-                } @else if (deprecatesPackage()) {
-                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.deprecate-collection">
-                    Deprecate collection
-                  </button>
+                <!-- The act in the format's words (act-words.ts): set, or changed and taken back. -->
+                @if (deprecated()) {
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()">{{ deprecationWords().change }}</button>
+                  <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoDeprecation()">{{ deprecationWords().undo }}</button>
                 } @else {
-                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.deprecate-version">
-                    Deprecate version
-                  </button>
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()">{{ deprecationWords().set }}</button>
                 }
               }
               @if (mayAct() && yanks()) {
@@ -100,16 +82,10 @@ import { Notifier } from '../../core/notifier';
                   <div class="menu-divider" role="separator"></div>
                 }
                 @if (yanked()) {
-                  <button class="menu-item" cdkMenuItem type="button" data-testid="version-change-yank" (cdkMenuItemTriggered)="openYank()" i18n="@@pkg.acts.change-yank">
-                    Change reason
-                  </button>
-                  <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoYank()" i18n="@@pkg.acts.undo-yank">
-                    Undo yank
-                  </button>
+                  <button class="menu-item" cdkMenuItem type="button" data-testid="version-change-yank" (cdkMenuItemTriggered)="openYank()">{{ yankWords().change }}</button>
+                  <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoYank()">{{ yankWords().undo }}</button>
                 } @else {
-                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openYank()" i18n="@@pkg.acts.yank-version">
-                    Yank version
-                  </button>
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openYank()">{{ yankWords().set }}</button>
                 }
               }
             </div>
@@ -119,6 +95,16 @@ import { Notifier } from '../../core/notifier';
       <ng-container versionNotices>
         @if (actFailure(); as f) {
           <quader-error-notice [error]="f" />
+        }
+        <!-- A version a virtual repository shows, whose acts stand in another: the sentence says in which one (Q-UI-2425). -->
+        @if (changedIn(); as r) {
+          <p class="hint" data-testid="changed-in">
+            @if (r.class === 'local') {
+              <ng-container i18n="@@pkg.acts.changed-in-local">This version can be retracted, and its package discontinued, only in <a [routerLink]="r.link" translate="no">{{ r.key }}</a>.</ng-container>
+            } @else {
+              <ng-container i18n="@@pkg.acts.changed-in-remote">A retraction and a discontinuation come from the upstream of <a [routerLink]="r.link" translate="no">{{ r.key }}</a>.</ng-container>
+            }
+          </p>
         }
       </ng-container>
     </quader-package-version-view>
@@ -179,8 +165,8 @@ export class PackageVersionPage {
   protected readonly deprecated = computed<PackageDeprecation | null>(() => this.detail()?.deprecation ?? null);
   /** The version's yank (R-API-085, Q-UI-2016). */
   protected readonly yanked = computed<PackageYank | null>(() => this.detail()?.yanked ?? null);
-  /** The format's protocol carries a deprecation Quader sets (npm, NuGet, Ansible Galaxy, Helm, Composer's abandoned). */
-  protected readonly deprecates = computed(() => ['npm', 'nuget', 'ansible', 'helm', 'composer'].includes(this.detail()?.format ?? ''));
+  /** The format's protocol carries a deprecation Quader sets (npm, NuGet, Ansible Galaxy, Helm, Composer's abandoned, pub's discontinued). */
+  protected readonly deprecates = computed(() => ['npm', 'nuget', 'ansible', 'helm', 'composer', 'pub'].includes(this.detail()?.format ?? ''));
   private readonly formats = resource({ loader: () => this.catalog.formats() });
   /** The format's versions are yanked (`yanks` of the format list, the format's `Yanker`); until the formats answer, no act. */
   protected readonly yanks = computed(() => (valueOf(this.formats) ?? []).some((f) => f.name === this.detail()?.format && f.yanks));
@@ -203,6 +189,30 @@ export class PackageVersionPage {
     },
   });
   protected readonly mayAct = computed(() => (valueOf(this.actRepositories) ?? []).length > 0);
+
+  /** Whether the reader may publish the package through a virtual repository that shows this pub version (R-PUB-019). */
+  private readonly publishesThrough = resource({
+    params: () => {
+      const d = this.detail();
+      const keys = d?.format === 'pub' ? d.repositories.filter((r) => r.class === 'virtual').map((r) => r.key) : [];
+      return d && keys.length > 0 ? { name: d.name, keys } : undefined;
+    },
+    loader: async ({ params }) =>
+      (await this.session.check(params.keys.map((repository) => ({ repository, action: 'deploy', package: params.name })))).includes(true),
+  });
+
+  /**
+   * The repository a pub version a virtual repository shows is retracted in (formats/pub.md Q-PUB-53, Q-UI-2425): the acts change a local
+   * repository and no virtual one, so one who publishes through the virtual repository and has none of them here is told where the version
+   * is changed, with a link to the repository, which they read: a version's details name no other. A reader who publishes nowhere is told
+   * nothing. Null while the acts are offered or a right is not yet decided.
+   */
+  protected readonly changedIn = computed(() => {
+    const held = this.detail()?.repositories ?? [];
+    if (!valueOf(this.publishesThrough) || this.mayAct() || (this.actHolders() && !this.actRepositories.hasValue())) return null;
+    const holder = held.find((r) => r.class === 'local') ?? held.find((r) => r.class === 'remote');
+    return holder ? { key: holder.key, class: holder.class, link: repositoryCommands(holder.key) } : null;
+  });
 
   // ---- Copying the version into another repository (R-STOR-119, R-UI-013) ----
 
@@ -245,10 +255,10 @@ export class PackageVersionPage {
     else if (!done.reported) this.notifier.status($localize`:@@pkg.copy.done:${d.name}:name: ${versionName}:version: copied to ${done.target}:target:.`);
     this.view().changed();
   }
-  /** Ansible Galaxy deprecates the collection and Composer abandons the package, not the version: the menu's words say which. */
-  protected readonly deprecatesPackage = computed(() => this.format() === 'ansible' || this.format() === 'composer');
-  /** Composer marks a package abandoned (formats/composer.md R-COMPOSER-012): the menu says Composer's word. */
-  protected readonly abandons = computed(() => this.format() === 'composer');
+  /** Ansible Galaxy deprecates the collection, Composer abandons and pub discontinues the package, not the version. */
+  protected readonly deprecatesPackage = computed(() => ['ansible', 'composer', 'pub'].includes(this.format()));
+  protected readonly deprecationWords = computed(() => deprecationActs(this.format()));
+  protected readonly yankWords = computed(() => yankActs(this.format()));
   protected readonly actsLabel = $localize`:@@pkg.acts.label:More actions`;
   protected readonly actBusy = signal(false);
   protected readonly actFailure = signal<ApiError | null>(null);
@@ -282,7 +292,9 @@ export class PackageVersionPage {
   protected async openYank(): Promise<void> {
     const d = this.detail();
     if (!d) return;
-    const data: YankDialogData = { name: d.name, version: d.version, repositories: valueOf(this.actRepositories) ?? [], current: this.yanked() };
+    const data: YankDialogData = {
+      format: d.format, name: d.name, version: d.version, repositories: valueOf(this.actRepositories) ?? [], current: this.yanked(),
+    };
     const ref = this.dialog.open<YankDialog, YankDialogData, PackageYank>(YankDialog, { data, width: '36rem' });
     if (await firstValueFrom(ref.closed)) this.view().changed();
   }

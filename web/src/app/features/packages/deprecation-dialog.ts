@@ -8,6 +8,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
+import { deprecationActs } from './act-words';
 import { deprecationReasonText } from '../../views/packages/version-metadata';
 
 /** NuGet's reasons of a deprecation, in the catalog entry's spelling (R-NUGET-036). */
@@ -30,7 +31,8 @@ export interface DeprecationDialogData {
  * from the menu of the version's head. npm takes a message, which npm install prints; NuGet the reasons, a message and an alternate
  * package, which Visual Studio and `dotnet list package --deprecated` read; Ansible Galaxy the flag, and a message for Quader's pages;
  * Helm the flag alone, which its index carries and no client prints (formats/helm.md R-HELM-012); Composer abandons a package as a whole,
- * with the package to use instead, which Composer names at every install (formats/composer.md R-COMPOSER-012). A refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the deprecation the version holds then.
+ * with the package to use instead, which Composer names at every install (formats/composer.md R-COMPOSER-012); pub
+ * discontinues one the same way (formats/pub.md R-PUB-012). A refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the deprecation the version holds then.
  */
 @Component({
   selector: 'quader-deprecation-dialog',
@@ -38,7 +40,15 @@ export interface DeprecationDialogData {
   template: `
     <!-- The package's name is the publisher's word: a token that breaks where it must, never translated (R-UI-171). -->
     <h2 quaderDialogTitle data-agent-form="setPackageDeprecation">
-      @if (composer) {
+      @if (pub) {
+        @if (data.current) {
+          <ng-container i18n="@@pkg.deprecate.title-change-discontinued"
+            >Change the replacement of <span translate="no">{{ data.name }}</span></ng-container
+          >
+        } @else {
+          <ng-container i18n="@@pkg.deprecate.title-discontinued">Discontinue <span translate="no">{{ data.name }}</span></ng-container>
+        }
+      } @else if (composer) {
         @if (data.current) {
           <ng-container i18n="@@pkg.deprecate.title-change-abandoned"
             >Change the abandonment of <span translate="no">{{ data.name }}</span></ng-container
@@ -91,7 +101,7 @@ export interface DeprecationDialogData {
           <quader-agent-mark [on]="marks.has('reasons')" />
         </fieldset>
       }
-      @if (!helm && !composer) {
+      @if (!helm && !replaced) {
         <quader-text-field
           type="textarea"
           width="full"
@@ -104,15 +114,14 @@ export interface DeprecationDialogData {
         />
         <quader-agent-mark [on]="marks.has('message')" />
       }
-      @if (composer) {
-        <!-- Composer's abandoned names the package to use instead, without its versions (R-COMPOSER-012). -->
+      @if (replaced) {
+        <!-- Composer's abandoned and pub's discontinued name the package to use instead, without its versions (R-COMPOSER-012, R-PUB-012). -->
         <quader-text-field
           width="name"
           name="alternate"
           i18n-label="@@pkg.deprecate.alternate"
           label="Use instead (optional)"
-          i18n-hint="@@pkg.deprecate.alternate-composer-hint"
-          hint="The name of the package to use in its place, vendor/package."
+          [hint]="alternateHint"
           [(value)]="alternate"
         />
         <quader-agent-mark [on]="marks.has('alternatePackage.name')" />
@@ -184,6 +193,13 @@ export class DeprecationDialog {
   protected readonly collection = this.data.format === 'ansible';
   /** Composer abandons a package as a whole, with the package to use instead and no message (formats/composer.md R-COMPOSER-012). */
   protected readonly composer = this.data.format === 'composer';
+  /** pub discontinues a package as a whole, with the package that replaces it and no message (formats/pub.md R-PUB-012). */
+  protected readonly pub = this.data.format === 'pub';
+  /** The format marks the package as a whole and names its replacement, nothing else. */
+  protected readonly replaced = this.composer || this.pub;
+  protected readonly alternateHint = this.pub
+    ? $localize`:@@pkg.deprecate.alternate-pub-hint:The name of the package that replaces it.`
+    : $localize`:@@pkg.deprecate.alternate-composer-hint:The name of the package to use in its place, vendor/package.`;
   /** Helm's index carries the flag alone: the server refuses a message (R-HELM-012). */
   protected readonly helm = this.data.format === 'helm';
   protected readonly reasons = NUGET_REASONS;
@@ -205,7 +221,7 @@ export class DeprecationDialog {
     {
       reasons: unless(() => this.onlyNuget('reasons'), texts(this.chosen, { choices: NUGET_REASONS })),
       message: unless(() => this.withoutMessage(), this.message),
-      'alternatePackage.name': unless(() => (this.composer ? null : this.onlyNuget('alternatePackage')), this.alternate),
+      'alternatePackage.name': unless(() => (this.replaced ? null : this.onlyNuget('alternatePackage')), this.alternate),
       'alternatePackage.range': unless(() => this.onlyNuget('alternatePackage'), this.range),
     },
     {
@@ -214,9 +230,10 @@ export class DeprecationDialog {
     },
   );
 
-  /** Why the format's deprecation carries no message: Helm's index and Composer's abandoned carry none. */
+  /** Why the format's deprecation carries no message: Helm's index, Composer's abandoned and pub's listing carry none. */
   private withoutMessage(): string | null {
     if (this.helm) return 'Helm\'s index carries the deprecation alone, without a message.';
+    if (this.pub) return 'pub\'s listing carries the package that replaces a discontinued one, without a message.';
     return this.composer ? 'Composer\'s abandoned carries the package to use instead, without a message.' : null;
   }
 
@@ -229,10 +246,10 @@ export class DeprecationDialog {
     () => (!this.npm || this.message().trim() !== '') && (!this.nuget || this.chosen().length > 0) && this.repository() !== '',
   );
 
-  protected readonly confirmText = this.composer
+  protected readonly confirmText = this.replaced
     ? this.data.current
       ? $localize`:@@pkg.deprecate.save-abandoned:Save`
-      : $localize`:@@pkg.deprecate.confirm-abandoned:Mark as abandoned`
+      : deprecationActs(this.data.format).set
     : this.data.current
       ? $localize`:@@pkg.deprecate.save:Save the deprecation`
       : $localize`:@@pkg.deprecate.confirm:Deprecate`;
@@ -243,6 +260,8 @@ export class DeprecationDialog {
       ? $localize`:@@pkg.deprecate.effect-nuget:Visual Studio and dotnet list package --deprecated show the reasons and the package to use instead. Restores go on as before.`
       : this.composer
         ? $localize`:@@pkg.deprecate.effect-composer:Every version of the package is marked abandoned. Composer warns at every install and names the package to use instead, and composer audit reports it.`
+        : this.pub
+        ? $localize`:@@pkg.deprecate.effect-pub:Every version of the package is marked discontinued. dart pub get says so and names the package to use instead; it installs the package as before.`
         : this.helm
         ? $localize`:@@pkg.deprecate.effect-helm:The repository's index marks the version deprecated, and Quader's pages show it. helm installs it as before and prints nothing.`
         : $localize`:@@pkg.deprecate.effect-ansible:Every version of the collection is marked deprecated. ansible-galaxy installs it as before and shows nothing.`;
@@ -274,9 +293,9 @@ export class DeprecationDialog {
   /** The body of the save as the dialog holds it. */
   private input(): PackageDeprecationInput {
     return {
-      ...(this.collection || this.composer ? {} : { version: this.data.version }),
-      ...(!this.helm && !this.composer && this.message().trim() ? { message: this.message().trim() } : {}),
-      ...(this.composer && this.alternate().trim() ? { alternatePackage: { name: this.alternate().trim() } } : {}),
+      ...(this.collection || this.replaced ? {} : { version: this.data.version }),
+      ...(!this.helm && !this.replaced && this.message().trim() ? { message: this.message().trim() } : {}),
+      ...(this.replaced && this.alternate().trim() ? { alternatePackage: { name: this.alternate().trim() } } : {}),
       ...(this.nuget ? { reasons: [...this.chosen()] } : {}),
       ...(this.nuget && this.alternate().trim()
         ? { alternatePackage: { name: this.alternate().trim(), ...(this.range().trim() ? { range: this.range().trim() } : {}) } }

@@ -29,7 +29,7 @@ import { apkRepos, seedApk } from './apk';
 import { composerRepos, seedComposer } from './composer';
 import { condaRepos, seedConda } from './conda';
 import { rubygemsRepos, seedRubygems } from './rubygems';
-import { pubRepos } from './pub';
+import { pubRepos, seedPub } from './pub';
 import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
@@ -362,10 +362,14 @@ export const repositories: readonly RepoSeed[] = [
   // the mirror of rubygems.org and the push to the deploy target; its build of the index is its own (R-GEMS-020), so its section Indexes
   // offers the rebuild.
   { project: otherProject, key: rubygemsRepos.virtual, format: 'rubygems', class: 'virtual', members: [rubygemsRepos.local, rubygemsRepos.remote], description: 'Ruby gems of the platform team and rubygems.org in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
-  // The Dart and Flutter packages of the platform team (formats/pub.md R-PUB-021, pub.ts): its cleanup rule editor offers the release lines.
-  // A remote of pub.dev (formats/pub.md R-PUB-017): it fetches nothing in the profile; its tab Upstream is answered in the browser.
-  { project: otherProject, key: pubRepos.local, format: 'pub', class: 'local', description: 'Dart and Flutter packages of the platform team.' },
+  // The Dart and Flutter packages of the platform team (formats/pub.md R-PUB-025, R-PUB-026, pub.ts), at Public: its setup without a token
+  // but for a publish; its cleanup rule editor offers the release lines. An empty one. A remote of pub.dev (R-PUB-017), which fetches nothing
+  // in the profile: its tab Upstream is answered in the browser. The virtual over the first and the remote, the local one its deploy target
+  // (R-PUB-019), at Internal: its setup with the token.
+  { project: otherProject, key: pubRepos.local, format: 'pub', class: 'local', description: 'Dart and Flutter packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: otherProject, key: pubRepos.empty, format: 'pub', class: 'local', description: 'Trials of the mobile team.' },
   { project: otherProject, key: pubRepos.remote, format: 'pub', class: 'remote', description: 'pub.dev, cached.', downloadOnProbe: false },
+  { project: otherProject, key: pubRepos.virtual, format: 'pub', class: 'virtual', members: [pubRepos.local, pubRepos.remote], description: 'Dart and Flutter packages of the platform team and pub.dev in one place.', visibility: { artifacts: 'internal', wiki: 'internal' } },
   // The Alpine packages of the platform team (formats/alpine.md R-APK-022, apk.ts) in two architecture directories, a remote of Alpine's
   // mirror (the preset, offline in the profile), one of OpenWrt's downloads that fetches nothing, and the one address of the local
   // repository and Alpine's, the local one its deploy target (R-APK-018).
@@ -1074,6 +1078,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedApk(ctx, otherProject, token);
   await seedConda(ctx, otherProject, token);
   await seedRubygems(ctx, otherProject, token);
+  await seedPub(ctx, otherProject, token);
   await seedNugetOutsideLimits(ctx, token);
 }
 

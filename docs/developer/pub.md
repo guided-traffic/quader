@@ -2,11 +2,11 @@
 
 Status: the Bastion's error shape `pub` (package PUB-1 of [pub-plan.md](../projektplan/plans/pub-plan.md)), the leaves (PUB-2, PUB-3),
 the format with its class `local` (PUB-4), the class `remote` (PUB-6, PUB-7), the writes beside the publish (PUB-5), the advisories,
-view data, dependencies, cleanup lines and exposure (PUB-8) and the class `virtual` (PUB-9) are built: the listing, the archives, the errors, the credentials and the
+view data, dependencies, cleanup lines and exposure (PUB-8), the class `virtual` (PUB-9) and the client setup with the screens (PUB-10) are built: the listing, the archives, the errors, the credentials and the
 three requests of `dart pub publish`; the deploy by path, retraction, discontinuation, delete, restore, copy, move and the receipt
 attestation; a remote's listings and archives, the probe, the preset, the connection test, the catalogue's lookup and search, and the
-mirror; a virtual's merge by version and its deploy target; the advisories from Quader's data on every class. The screens and the e2e
-set come with PUB-10 and PUB-11. The requirements are in [spec/formats/pub.md](../spec/formats/pub.md).
+mirror; a virtual's merge by version and its deploy target; the advisories from Quader's data on every class; the snippets, the guide and
+the package's pages. The e2e set comes with PUB-11. The requirements are in [spec/formats/pub.md](../spec/formats/pub.md).
 
 ## The local class
 
@@ -171,6 +171,28 @@ A local claims every name published to it, so its own packages are internal (R-V
 `matchPublicAdvisories: always`; a remote's names always get them. The quota's refusal is a `403` with the sentence in the challenge
 (errors.go, Q-PUB-47), since the client retries a `5xx` upload seven times.
 
+## The client setup and the screens
+
+```mermaid
+flowchart LR
+  t["setup.go SetupTemplates<br/>dart and flutter, per class"] --> c["clients.ts<br/>captions"]
+  g["guide/*.md"] --> gt["guide-titles.ts"]
+  a["the .tar.gz chosen"] --> r["pub-api.ts readPubspec<br/>name and version"] --> u["HttpPubApi.publish<br/>/files/…/packages/n/versions/v.tar.gz"]
+  u -- "422 content_refused" --> cp["once more at canonicalPath"]
+  v["view.go Describe"] --> f["pub-facts.ts"] --> p["package-version-view.html"]
+```
+
+| File | Responsibility |
+|---|---|
+| [setup.go](../../internal/formats/pub/setup.go) | The clients `dart` and `flutter`, one set of templates for both: `PUB_HOSTED_URL` for a remote and a virtual, `hosted:` first for a local, `pub token add` with `--env-var` where the snippets name a variable (`SetupData.TokenVariable`, Q-PUB-55), `pub add`, `publish_to` and `pub publish`. No snippet holds a token |
+| [guide.go](../../internal/formats/pub/guide.go), [guide/](../../internal/formats/pub/guide/) | The guide's sections: each class, the two ways to name the repository, the token and CI's lines, `pubspec.lock`, the publish, retract, discontinue and delete, the troubleshooting codes |
+| [catalogue_read.go](../../internal/formats/pub/catalogue_read.go) | `ReadLookup`, the texts a lookup reads: `dart` and `flutter` `pub add`, `global activate`, `unpack`, `cache add`, a pub.dev address, a pubspec's line |
+| [pub-api.ts](../../web/src/app/api/pub-api.ts) | `readPubspec`: the gzipped tar unpacked in slices up to `pubspec.yaml`, at most 64 MiB walked, its `name` and `version`; the upload with an upload token to the archive's path, an unread archive to `packages/upload.tar.gz`, a `content_refused` path followed once |
+| [pub-upload-dialog.ts](../../web/src/app/features/repositories/content/pub-upload-dialog.ts) | **Upload package**; [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) shows it above the pubspec's line and `dart pub publish` |
+| [pub-facts.ts](../../web/src/app/views/packages/pub-facts.ts), [kept-text.ts](../../web/src/app/views/packages/kept-text.ts) | A version's **Requires**, the dependencies by the pubspec's two lists with their source, the links, the SHA-256 among the details; the CHANGELOG and the license as the plain text kept |
+| [act-words.ts](../../web/src/app/features/packages/act-words.ts), [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts) | pub's words: **Retract version**, **Retracted**, **Mark as discontinued**, **Discontinued** (Q-UI-2424) |
+| [package-version.ts](../../web/src/app/features/packages/package-version.ts) | No act for one who may publish through the virtual alone: one sentence names the repository that holds the version (Q-UI-2425) |
+
 ## Tests
 
 | Tier | Where | Seconds | Data |
@@ -182,11 +204,14 @@ A local claims every name published to it, so its own packages are internal (R-V
 | Unit, PUB-8 | the advisories' rendering and their absence ([advisories_test.go](../../internal/formats/pub/advisories_test.go)), a record's range in pub's order and the quota's `403` ([vulnerability_test.go](../../internal/formats/pub/vulnerability_test.go)), the view data and the search ([view_test.go](../../internal/formats/pub/view_test.go), the twin's view in [view_mem_test.go](../../internal/formats/pub/view_mem_test.go)), the four kinds of dependency (`pubspec`, `formatdata/pub`); the kit's view, wiki, ranges, lines and exposure checks | under 0.5 | `pubtest` archives of about a kilobyte, records built in the test |
 | Unit and kit, the virtual | the merge's order, a stored version, a member the caller may not fill and one whose listing does not read, the served listing, the partial merge, the publish without a target ([virtual_test.go](../../internal/formats/pub/virtual_test.go)); a `HEAD` through a virtual ([probe_test.go](../../internal/formats/pub/probe_test.go)); the kit's check 5 and its exposure check over the merged listing, a version's document and the advisories | each test below 10 ms, the two checks about 0.02 | listings of the kit's package, a few kilobytes |
 | Integration, the virtual | [test/integration/pubvirtual](../../test/integration/pubvirtual) over two locals and a remote of the stub: each version from its first member and its archive, what each of three callers reads, a publish into the deploy target and the `405` without one, a claimed package with the stub never asked, a member that does not answer, the advisories, an endpoint's range | 5.9 and 6.5 for the area in two runs on a loaded machine | eight archives of about a kilobyte |
+| Unit, the setup | every class's snippets for both clients, private, public and with the token pasted; what the guide says ([setup_test.go](../../internal/formats/pub/setup_test.go)); the texts the lookup reads ([catalogue_read_test.go](../../internal/formats/pub/catalogue_read_test.go)) | under 0.1 | strings |
+| Web unit | [pub-api.spec.ts](../../web/src/app/api/pub-api.spec.ts), [pub-upload-dialog.spec.ts](../../web/src/app/features/repositories/content/pub-upload-dialog.spec.ts), [pub-facts.spec.ts](../../web/src/app/views/packages/pub-facts.spec.ts), the pub cases of [package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts), the dialogs' and the mark's specs | under 2 | an archive of a few hundred bytes |
 | Integration | [test/integration/publocal](../../test/integration/publocal): the routes and the paths that are none, `dart pub publish`'s three requests, the listing byte for byte with a retraction and a discontinuation and `304`, a version's document, the archive with a range, its digest and a signed link, the errors with the challenge and the `406`, a personal, a service-account and a CI token, an anonymous read of a public repository ([local_test.go](../../test/integration/publocal/local_test.go)); the publish's refusals as the client prints them, the deploy by path, the retraction and the discontinuation through the management API ([publish_test.go](../../test/integration/publocal/publish_test.go)); the delete with the restore and the tombstone, the copy (found in the target by its description and by what it depends on) and the move ([delete_test.go](../../test/integration/publocal/delete_test.go)); the advisories of two records of the scanning's test source, a claimed name and the data off, a version's page, the search and a dependent, and an endpoint's range ([advisories_test.go](../../test/integration/publocal/advisories_test.go), about 3.5 of its own) | 9.4 and 12.2 for the area on a loaded machine, of which 8.3 and 10.9 the cases | archives of about a kilobyte; the oversized upload declares 103 MiB and sends none of it |
 
 Run the integration areas with `make integration-run ARGS="./test/integration/publocal/ ./test/integration/pubremote/
 ./test/integration/pubvirtual/"`. The format has no e2e leg yet (R-PUB-027,
-PUB-11): a change of its files runs npm's reference leg as shared code and renders its screens, `new-pub-remote`, `new-pub-virtual`, `cleanup-editor-pub`
-and `repository-pub-upstream-guide` (the tab Upstream while the search is off, with the name guide and a package looked up); the
+PUB-11): a change of its files runs npm's reference leg as shared code and renders all its screens, any other change of the
+screens the list of pub in `BUDGET` of [selection.ts](../../web/e2e/renders/selection.ts): the forms, the repositories (`repository-pub-*`), the package's pages (`package-version-pub*`,
+`package-pub-versions`), the setup (`setup-pub-*`) and the guide, `cleanup-editor-pub` and `repository-pub-upstream-guide` (the tab Upstream while the search is off, with the name guide and a package looked up); the
 repositories they show are seeded by [web/e2e/renders/pub.ts](../../web/e2e/renders/pub.ts), the upstream's answers come from the
 browser ([upstream.ts](../../web/e2e/renders/upstream.ts) `upstreamPubGuideWalk`).

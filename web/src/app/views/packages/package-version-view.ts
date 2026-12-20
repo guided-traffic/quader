@@ -121,6 +121,8 @@ import { commitTagFact, commitTagName, commitTagsOf, isCommitTag, splitCommitTag
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
 import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFilesCut, condaLinks } from './conda-facts';
 import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks } from './rubygems-facts';
+import { KeptText, pubDependencies, pubFacts, pubLinks, pubRequires, pubText } from './pub-facts';
+import { KeptTextBlock } from './kept-text';
 import { CondaUnverifiedMark } from './conda-unverified-mark';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
@@ -316,6 +318,7 @@ interface TabEntry {
     ClientCommandMenu,
     VersionSwitch,
     PackageReadmeView,
+    KeptTextBlock,
     AnsibleRoleFacts,
     TerraformPlatforms,
     AnsibleRoleReadmeNote,
@@ -576,7 +579,8 @@ export class PackageVersionView {
       ...(d?.signatures !== undefined ? [{ id: 'signatures' as const, label: $localize`:@@pkg.tab.signatures:Signatures` }] : []),
       { id: 'details', label: $localize`:@@pkg.tab.details:Details` },
       // The changelog of a Debian package file (R-DEB-039, Q-UI-1272): a detail, after the facts.
-      ...(d?.format === 'deb' && this.documentation() ? [{ id: 'changelog' as const, label: $localize`:@@pkg.tab.changelog:Changelog` }] : []),
+      // The CHANGELOG kept of a pub package's archive stands in the same tab (formats/pub.md R-PUB-026, Q-PUB-56).
+      ...((d?.format === 'deb' && this.documentation()) || this.pubChangelog() ? [{ id: 'changelog' as const, label: $localize`:@@pkg.tab.changelog:Changelog` }] : []),
       ...(gradedFirst ? [] : vulnerabilities),
       ...(this.localRepository() !== null ? [{ id: 'import-log' as const, label: $localize`:@@pkg.tab.import-log:Import log` }] : []),
     ];
@@ -756,8 +760,7 @@ export class PackageVersionView {
       case 'rubygems':
         return rubygemsDependencies(m);
       case 'pub':
-        // A version's dependencies come with the format's view data (formats/pub.md R-PUB-021, package PUB-8).
-        return [];
+        return pubDependencies(m);
       case 'conan':
         // A recipe's dependencies come with the format's view data (formats/conan.md R-CONAN-027, package CONAN-9).
         return [];
@@ -818,9 +821,7 @@ export class PackageVersionView {
         return terraformFacts(d.metadata);
       case 'pypi':
         return pypiFacts(d.metadata);
-      // The pubspec's facts come with the format's view data (formats/pub.md R-PUB-008, package PUB-8), a recipe's with Conan's
-      // (formats/conan.md R-CONAN-027, package CONAN-9).
-      case 'pub':
+      // A recipe's facts come with the format's view data (formats/conan.md R-CONAN-027, package CONAN-9).
       case 'conan':
       case 'generic':
       case 'clamav':
@@ -833,6 +834,8 @@ export class PackageVersionView {
         return [];
       case 'rubygems':
         return rubygemsFacts(d.metadata);
+      case 'pub':
+        return pubFacts(d.metadata);
       case 'conda':
         return condaFacts(d.metadata);
       case 'apk':
@@ -1003,6 +1006,19 @@ export class PackageVersionView {
   protected readonly composerSuggests = computed(() => (this.format() === 'composer' ? composerSuggests(this.metadata()) : []));
   protected readonly copyReference = $localize`:@@pkg.composer.copy-reference:Copy the reference`;
   protected readonly copyShasum = $localize`:@@pkg.composer.copy-shasum:Copy the SHA-1`;
+  /**
+   * A pub version (formats/pub.md R-PUB-026): the SDKs it needs, and its CHANGELOG and license file as kept of the archive, which are the
+   * publisher's documentation and stand where the application shows documentation (`documentation`).
+   */
+  protected readonly pub = computed(() => this.format() === 'pub');
+  protected readonly pubRequires = computed(() => (this.pub() ? pubRequires(this.metadata()) : []));
+  protected readonly pubChangelog = computed<KeptText | null>(() => (this.pub() && this.documentation() ? pubText(this.metadata(), 'changelog') : null));
+  protected readonly pubLicense = computed<KeptText | null>(() => (this.pub() && this.documentation() ? pubText(this.metadata(), 'license') : null));
+  /** The README as it is shown; one the format kept only the start of (`readmeCut`, Q-PUB-34) says that it is shortened. */
+  protected readonly shownReadme = computed(() => {
+    const r = this.readme.hasValue() ? (this.readme.value() ?? null) : null;
+    return r && this.metadata()['readmeCut'] === true ? { ...r, truncated: true } : r;
+  });
   /** A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054); null for anything else. */
   protected readonly wasm = computed(() => (this.format() === 'oci' ? wasmOf(this.metadata()) : null));
   /** The images an OCI tag named before a push moved it, below the image's content (R-OCI-058); null for a tag never moved. */
@@ -1082,6 +1098,7 @@ export class PackageVersionView {
     if (d.format === 'composer') return composerMetadataLinks(d.metadata);
     if (d.format === 'conda') return condaLinks(d.metadata);
     if (d.format === 'rubygems') return rubygemsLinks(d.metadata);
+    if (d.format === 'pub') return pubLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses;
     // a Chocolatey package's five addresses after them (R-NUGET-049).
     return d.format === 'nuget'

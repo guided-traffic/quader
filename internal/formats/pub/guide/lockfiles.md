@@ -1,0 +1,3 @@
+`pubspec.lock` records each package's hosted URL and the SHA-256 of its archive; a download whose SHA-256 differs fails. Quader serves the SHA-256 of the archive it stores, and a published archive never changes, so `{{.Client}} pub get --enforce-lockfile` installs the same packages again.
+
+The lock names the address the package came from. {{if eq .Class "local"}}A package with `hosted:` keeps this repository's address in it.{{else}}A project resolved with `PUB_HOSTED_URL` set to this repository resolves through it on every machine; a machine without the variable resolves the project anew and rewrites the lock. Set the variable for the whole team and the CI.{{end}} No token is written into the lock.

@@ -263,9 +263,12 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
       return {
         steps: [
           $localize`:@@upstream.guide.pub.open:Open the package on pub.dev.`,
-          $localize`:@@upstream.guide.pub.copy:Copy the name from the page's heading or from its dart pub add command.`,
+          $localize`:@@upstream.guide.pub.copy:Paste its dart pub add command or the page's address, or type the name as it is written.`,
         ],
-        shapes: [{ shape: $localize`:@@upstream.guide.pub.package:A package`, example: 'http' }],
+        shapes: [
+          { shape: $localize`:@@upstream.guide.pub.package:A package`, example: 'http' },
+          { shape: $localize`:@@upstream.guide.pub.version:A package with a version`, example: 'http:1.6.0' },
+        ],
       };
   }
 }

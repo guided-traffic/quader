@@ -14,20 +14,21 @@ repository holds one spelling of a name, ignoring case. A version is published o
 
 ## Configure the client
 
-**Set up client** shows no snippets for pub. A repository's hosted URL is `<base URL>/api/pub/<project>/<repository>/`, for reads and
-publishing. Dart 2.15 or later sends a token to it.
+Under **Client**, **Set up client** has **Dart** and **Flutter**, which share their settings and tokens.
+
+![Set up client of a virtual pub repository: its address, the token, PUB_HOSTED_URL, and dart pub token add with the variable's name](../shots/setup-pub.light.png)
 
 ```sh
 # example: the repository platform/dart
 export PUB_HOSTED_URL=https://quader.example.com/api/pub/platform/dart/
-dart pub token add "$PUB_HOSTED_URL"   # paste the token when asked
-dart pub get                           # or: flutter pub get
+dart pub token add https://quader.example.com/api/pub/platform/dart/ --env-var QUADER_TOKEN
+dart pub add http                      # or: flutter pub add http
 ```
 
 | Line | Why |
 |---|---|
-| `PUB_HOSTED_URL` | every package comes from this repository instead of pub.dev |
-| `dart pub token add` | the client keeps the token by hosted URL in its `pub-tokens.json` and sends it below that URL only; `--env-var QUADER_TOKEN` stores the variable's name instead, for CI |
+| `PUB_HOSTED_URL` | every package comes from this repository instead of pub.dev. A local repository's page names one package's `hosted:` instead |
+| `--env-var QUADER_TOKEN` | pub keeps the variable's name, not the token. Without it pub asks for the token and keeps it in plain text in `pub-tokens.json` |
 | a public repository | reads need no token; a publish still does |
 
 One dependency from Quader, the rest from pub.dev (the short form needs `sdk: ">=2.15.0"` under `environment`):
@@ -39,8 +40,8 @@ dependencies:
     version: ^1.2.0
 ```
 
-A refused token gets a sentence that names `dart pub token add` and the token page of your settings; the client deletes a token
-answered with `401`.
+A virtual repository needs **read** on it and on its members, and **deploy** on its target alone to publish. The client deletes a
+token answered with `401`: run `dart pub token add` again. The guide below the snippets has the lines for GitLab CI and GitHub Actions.
 
 ## Publish a version
 
@@ -56,7 +57,10 @@ dart pub publish    # or: flutter pub publish
 ```
 
 The version is published at the upload; the client prints "Message from server" with the repository it went to. The same archive
-again changes nothing. An archive from `dart pub publish --to-archive` can also go to its own path below `/files/`:
+again changes nothing.
+
+**Upload package** on a local or a virtual repository's page takes an archive from `dart pub publish --to-archive`: it reads the name
+and the version from the `pubspec.yaml` in it. A script sends the same archive to its own path below `/files/`:
 
 ```sh
 curl --fail-with-body --config - -T acme_core-1.2.0.tar.gz \
@@ -74,8 +78,6 @@ Any other path is refused with the right one in the detail.
 its own packages fails the stage Format and still works. A virtual asks its **Members** and its **Deployment target**, the local
 repository that takes its publishes.
 
-![New Dart and Flutter (pub) repository with the class Local and the key](../shots/new-pub.light.png)
-
 A remote reads each package's listing again after 120 seconds and remembers an absence for 600. It checks every archive against the
 listing's `archive_sha256`, whatever the checksum policy: a mismatch answers `502 upstream_integrity_mismatch` and stores nothing. An
 upstream that keeps its archives on another host needs that host under **Upstream details › Further hosts**. A version the upstream
@@ -85,16 +87,26 @@ The tab **Upstream** [searches pub.dev](../security/remote-curation.md#the-tab-u
 [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores every version of the packages that **Mirror only these packages**
 names in full, and of those it already holds; a pattern such as `flutter_*` adds no name.
 
+## A package's page
+
+The package opens at its newest version; **Versions** lists every one, newest first, with its marks.
+
+| Place | What it shows |
+|---|---|
+| The head | description, the pubspec's links, **Install** with `dart pub add` and `flutter pub add` |
+| **README**, **Changelog** | the two texts of the archive, the README first where there is one |
+| **Details** | the Dart SDK and Flutter it requires; `dependencies` and `dev_dependencies` apart, each with its constraint and, where it is not this repository, its source; the license file; the archive's SHA-256 with a copy button |
+
 ## Retract, discontinue and delete
 
 | Act | How, and what the client sees |
 |---|---|
-| Retract a version | **Yank version** in the version's menu, **Undo yank** to take it back. The listing marks it `retracted`: a lockfile that names it still resolves, a new resolution avoids it |
-| Discontinue a package | A `PUT` of the package's `deprecation` in the [API](../reference/api.md), with `alternatePackage` for its replacement; `DELETE` undoes it. The client warns of `isDiscontinued` and `replacedBy` |
+| Retract a version | **Retract version** in the version's menu, with an optional reason; **Undo retraction** takes it back. It carries **Retracted**: a lockfile that names it still resolves, a new resolution avoids it |
+| Discontinue a package | **Mark as discontinued** in the same menu, with the package that replaces it. Every version carries **Discontinued**, and `dart pub get` says so and names the replacement |
 | Delete a version | Delete its archive among the repository's files; the [trash can](../use/trash-can.md) restores it. It is gone from the listing; for 90 days the same version takes only the same bytes |
 
-A remote's retraction and discontinuation are its upstream's. A virtual shows its members'; change them in the local that holds the
-package. pub packages carry no signature.
+A remote's marks are its upstream's. A virtual shows its members': they change in the local repository that holds the
+version. pub packages carry no signature.
 
 ## Advisories
 

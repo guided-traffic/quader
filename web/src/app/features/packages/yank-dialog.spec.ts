@@ -21,7 +21,7 @@ async function open(data: Partial<YankDialogData> = {}) {
       ...provideFakeApis(),
       {
         provide: DIALOG_DATA,
-        useValue: { name: '@team-a/ui', version: '1.4.0', repositories: ['web/npm-local'], current: null, ...data } satisfies YankDialogData,
+        useValue: { format: 'npm', name: '@team-a/ui', version: '1.4.0', repositories: ['web/npm-local'], current: null, ...data } satisfies YankDialogData,
       },
       { provide: DialogRef, useValue: { close: (v?: PackageYank) => closed.push(v) } },
     ],
@@ -53,6 +53,17 @@ describe('The dialog of a yank (R-API-085)', () => {
     expect(d.fake.yankCalls).toEqual(['set web/npm-local @team-a/ui@1.4.0 Breaks imports on Python 3.13.']);
     expect(d.closed).toEqual([{ reason: 'Breaks imports on Python 3.13.' }]);
     await expectAccessible(d.root);
+  });
+
+  it("R-PUB-026 pub's yank is a retraction, whose reason stands on Quader's pages alone", async () => {
+    const d = await open({ format: 'pub', name: 'acme_net' });
+    expect(text(d.root.querySelector('h2')!)).toBe('Retract acme_net 1.4.0');
+    expect(text(d.root)).toContain('a new resolution avoids it');
+    expect(text(d.root)).toContain("shown on Quader's pages");
+    expect(text(d.confirm())).toBe('Retract');
+    d.confirm().click();
+    await settle(d.fixture);
+    expect(d.fake.yankCalls).toEqual(['set web/npm-local acme_net@1.4.0']);
   });
 
   it('R-API-085 a reason is optional; a reason over 512 characters is refused before it is sent', async () => {

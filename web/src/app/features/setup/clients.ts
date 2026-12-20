@@ -33,7 +33,8 @@ export interface ClientChoice {
  * R-CARGO-022). Alpine (apk) offers apk on Alpine Linux and apk on OpenWrt (formats/alpine.md R-APK-021). Conda offers conda, mamba
  * and pixi, each of which publishes with curl (formats/conda.md R-CONDA-021). Composer offers Composer, whose upload is curl's
  * (formats/composer.md R-COMPOSER-024). RubyGems offers Bundler, which installs a project's gems, and gem, which installs, pushes and
- * yanks (formats/rubygems.md R-GEMS-022, R-GEMS-023).
+ * yanks (formats/rubygems.md R-GEMS-022, R-GEMS-023). Dart and Flutter offers dart pub and flutter pub, which differ in the command alone
+ * (formats/pub.md R-PUB-025).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -122,8 +123,11 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'bundler', label: 'Bundler', tab: 'Bundler' },
     { id: 'gem', label: 'RubyGems (gem)', tab: 'gem' },
   ],
-  // dart, flutter and curl come with their snippets (formats/pub.md R-PUB-024, R-PUB-025, package PUB-10).
-  pub: [],
+  // flutter pub runs the Flutter SDK's own dart pub: the same files and tokens, another command (formats/pub.md R-PUB-025, Q-PUB-54).
+  pub: [
+    { id: 'dart', label: 'Dart (dart pub)', tab: 'Dart' },
+    { id: 'flutter', label: 'Flutter (flutter pub)', tab: 'Flutter' },
+  ],
   // conan comes with its snippets (formats/conan.md R-CONAN-023, R-CONAN-025, package CONAN-10).
   conan: [],
 };
@@ -484,6 +488,37 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.gem-gemspec:Add to your gem's \`.gemspec\`: \`gem push\` then refuses every other host, rubygems.org included.`);
     case 'gem.publish':
       return text($localize`:@@setup.caption.gem-push:Pushes the \`.gem\` that \`gem build\` made; a gem with native code is pushed once per platform.`);
+    // dart pub and flutter pub (formats/pub.md R-PUB-025, Q-PUB-54, Q-PUB-55): the default host by a variable, or the host of one
+    // dependency in the pubspec; the client keeps the name of the token's variable, or asks for the token.
+    case 'dart.configure.env':
+    case 'flutter.configure.env':
+      return text($localize`:@@setup.caption.pub-env:\`pub\` takes every package without a host of its own from this repository, as long as the variable is set.`);
+    case 'dart.configure.env-powershell':
+    case 'flutter.configure.env-powershell':
+      return text(null, inPowerShell);
+    case 'dart.configure.hosted':
+    case 'flutter.configure.hosted':
+      return text(
+        $localize`:@@setup.caption.pub-hosted:In your \`pubspec.yaml\`: this one package comes from this repository, the others from the default host.`,
+        $localize`:@@setup.fold.pub-hosted:For one package only`,
+      );
+    case 'dart.configure.hosted-local':
+    case 'flutter.configure.hosted-local':
+      return text($localize`:@@setup.caption.pub-hosted:In your \`pubspec.yaml\`: this one package comes from this repository, the others from the default host.`);
+    case 'dart.configure.token':
+    case 'flutter.configure.token':
+      return text($localize`:@@setup.caption.pub-token:Sends your token to this address alone. With a variable, \`pub\` keeps only its name; without one it asks.`, null, true);
+    case 'dart.install':
+    case 'dart.install.local':
+    case 'flutter.install':
+    case 'flutter.install.local':
+      return text(null);
+    case 'dart.publish.pubspec':
+    case 'flutter.publish.pubspec':
+      return text($localize`:@@setup.caption.pub-publish-to:Add to your package's \`pubspec.yaml\`: it is then published here and never to pub.dev.`);
+    case 'dart.publish':
+    case 'flutter.publish':
+      return text($localize`:@@setup.caption.pub-publish:Packs the project and publishes it; with \`--dry-run\` it only checks it.`);
     // PyPI (formats/pypi.md R-PYPI-020, Q-PYPI-20): the index in each client's file, the token in its store, never in the file.
     case 'pip.configure.pipconf':
       return text($localize`:@@setup.caption.pip-conf:Save as \`pip.conf\` in pip's configuration folder; the guide below names it for each system.`);

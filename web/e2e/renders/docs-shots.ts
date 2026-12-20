@@ -158,8 +158,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-rubygems', screen: 'setup-rubygems-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   // A Conan local's creation form (docs/manual/formats/conan.md): the class and the key.
   { id: 'new-conan', screen: 'new-conan-local', kind: 'power', state: 'opened', region: 'main', height: 640 },
-  // A pub local's creation form (docs/manual/formats/pub.md): the classes and the key.
-  { id: 'new-pub', screen: 'new-pub-local', kind: 'power', state: 'opened', region: 'main', height: 760 },
+  { id: 'setup-pub', screen: 'setup-pub-virtual', kind: 'power', state: '', region: 'main quader-client-setup', height: 660 },
   { id: 'new-huggingface', screen: 'new-huggingface-remote', kind: 'power', state: 'upstream-details', region: 'main quader-upstream-settings', height: 940 },
   // A dataset's commit (docs/manual/formats/hugging-face.md#datasets): its dataset card, the licence, the tasks and the rows on the facts line.
   { id: 'huggingface-dataset', screen: 'package-version-huggingface-dataset-card', kind: 'plain', state: '', region: 'main', height: 900, maskNumbers: true },

@@ -30,8 +30,8 @@ const LEADS_WITH_DOCUMENTATION: Readonly<Record<FormatName, boolean>> = {
   cargo: false,
   composer: false,
   rubygems: false,
-  // The README a version's page shows first comes with the format's screens (formats/pub.md R-PUB-026, package PUB-10).
-  pub: false,
+  // The client's validator asks every package for a README, which pub.dev's page of a package opens on too (formats/pub.md R-PUB-026).
+  pub: true,
   conan: false,
 };
 

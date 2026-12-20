@@ -719,6 +719,25 @@ describe('Repository content page', () => {
     expect((await gems('remote')).root.querySelector('[data-testid="gem-push"]')).toBeNull();
   });
 
+  it("R-PUB-025 a Dart and Flutter repository offers Upload package and the two lines of dart pub publish to who may deploy", async () => {
+    const pub = (cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `dart-${cls}`, project: 'web', class: cls, format: 'pub' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, { ...PACKAGE_FORMAT, name: 'pub', displayName: 'Dart and Flutter' }];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const r = await pub('local');
+    const lines = () => [...r.root.querySelectorAll<HTMLInputElement>('[data-testid="pub-publish"] quader-address-field input')].map((i) => i.value);
+    await waitUntil(r.fixture, () => lines().length === 2, 'the publish lines');
+    expect(lines()).toEqual(['publish_to: https://quader.example.net/api/pub/web/dart-local', 'dart pub publish']);
+    const act = [...r.root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions > button')];
+    expect(act.map((b) => text(b))).toEqual(['upload Upload package']);
+    act[0]!.click();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-pub-upload-dialog .target')!)).toBe('web/dart-local');
+    expect((await pub('local', false)).root.querySelector('[data-testid="pub-publish"]')).toBeNull();
+    expect((await pub('remote')).root.querySelector('[data-testid="pub-publish"]')).toBeNull();
+  });
+
   it('R-UI-052 R-UI-144 an empty repository says how it is filled and offers the upload to who may upload; a disabled one offers nothing', async () => {
     const empty = async (disabled: boolean, deploy = true) => {
       const r = await renderScreen(RepositoryContent, {

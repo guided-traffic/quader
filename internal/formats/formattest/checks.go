@@ -1069,11 +1069,13 @@ func (r *run) setupForm(id, form string, data formats.SetupData) {
 		r.failf("setup template %q does not parse: %v", id, err)
 		return
 	}
-	// Both credential modes (SetupData.Anonymous), and a repository bound to a host of the endpoint and one bound to none
+	// Every credential mode (SetupData.Anonymous, SetupData.TokenVariable), and a repository bound to a host of the endpoint and one bound to none
 	// (SetupData.BoundHost, with and without a port): a template that branches on either runs each branch.
 	anonymous := data
 	anonymous.Anonymous, anonymous.RequiresAuth = true, false
-	for _, d := range []formats.SetupData{data, anonymous} {
+	variable := data // the credential mode env, whose variable a client may read itself (SetupData.TokenVariable)
+	variable.TokenVariable = "QUADER_TOKEN"
+	for _, d := range []formats.SetupData{data, variable, anonymous} {
 		for _, host := range boundHosts() {
 			d.BoundHost = host
 			if err := tp.Execute(&bytes.Buffer{}, d); err != nil {
@@ -1083,7 +1085,7 @@ func (r *run) setupForm(id, form string, data formats.SetupData) {
 	}
 	text := form
 	// The references to the token are not credentials, in any of their spellings.
-	for _, ref := range formats.SetupTokenRefs() {
+	for _, ref := range append(formats.SetupTokenRefs(), ".TokenVariable") { // the field is a variable's name
 		text = strings.ReplaceAll(text, ref, "")
 	}
 	for _, o := range r.fx.OptionNames {

@@ -232,7 +232,7 @@ func catalogueListing(ctx context.Context, u discover.Upstream, name string) (*u
 // publish's time and the flags yanked (retracted) and prerelease; the description is the newest version's pubspec's.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	if names.Valid(strings.TrimSpace(name)) != nil {
-		return discover.PackageInfo{}, formats.NameShapeError("A pub lookup takes a package's name, for example http or flutter_bloc.")
+		return discover.PackageInfo{}, lookupShape()
 	}
 	up, found, err := catalogueListing(ctx, u, name)
 	if err != nil || !found {

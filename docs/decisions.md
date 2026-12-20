@@ -20371,10 +20371,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-52 questions on [spec/formats/pub.md](spec/formats/pub.md).
+56 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 52 questions</summary>
+<summary>Q-PUB: 56 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20430,6 +20430,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-51](spec/formats/pub.md#q-pub-51--a-publish-to-a-virtual-without-a-deploy-target-is-the-platforms-405) | A publish to a virtual without a deploy target is the platform's `405` | Decided by the development agent on 2026-12-20 | (a) `405` with pub's sentence, as JSON at `versions/new` and as XML at the upload | — |
 | [Q-PUB-52](spec/formats/pub.md#q-pub-52--the-two-gets-of-a-publish-are-write-requests) | The two `GET`s of a publish are write requests | Decided by the development agent on 2026-12-20 | (a) Both are of the kind `Upload` | — |
 | [Q-PUB-53](spec/formats/pub.md#q-pub-53--a-retraction-and-a-discontinuation-are-set-in-the-local-not-through-a-virtual) | A retraction and a discontinuation are set in the local, not through a virtual | Decided by the development agent on 2026-12-20 | (a) The platform's rule | — |
+| [Q-PUB-54](spec/formats/pub.md#q-pub-54--two-clients-and-a-local-repository-is-named-at-the-dependency) | Two clients, and a local repository is named at the dependency | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) `dart` and `flutter`; `PUB_HOSTED_URL` first for a remote and a virtual, `hosted:` for a local; the descriptor after `:` | — |
+| [Q-PUB-55](spec/formats/pub.md#q-pub-55--the-setups-data-names-the-tokens-variable) | The setup's data names the token's variable | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) A field with the variable's name, set where the snippets read the token from it | — |
+| [Q-PUB-56](spec/formats/pub.md#q-pub-56--the-changelog-has-its-own-tab-the-license-a-fold-both-as-text) | The CHANGELOG has its own tab, the license a fold, both as text | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) The tab **Changelog** as Debian's, the license file as a closed section of **Details** under its name; both as text with their line breaks | — |
+| [Q-PUB-57](spec/formats/pub.md#q-pub-57--the-browser-reads-the-pubspec-before-it-uploads) | The browser reads the pubspec before it uploads | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) The browser unpacks the archive as a stream up to its pubspec, at most 64 MiB of it, and addresses the upload by it; an archive it cannot read goes to a path the server corrects | — |
 
 </details>
 
@@ -21790,10 +21794,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1187 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1189 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1187 questions</summary>
+<summary>Q-UI: 1189 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22984,6 +22988,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2419](spec/api-and-ui.md#q-ui-2419--todays-word-is-lower-case-after-a-sentences-words-and-keeps-its-capital-after-a-colon) | Today's word is lower case after a sentence's words, and keeps its capital after a colon | Decided by the development agent on 2026-12-19 | (a). | — |
 | [Q-UI-2420](spec/api-and-ui.md#q-ui-2420--two-themes-cold-and-warm-that-differ-in-colour-alone-and-warms-forms-for-both) | Two themes, Cold and Warm, that differ in colour alone, and Warm's forms for both | Decided by the owner on 2026-12-20 | — | — |
 | [Q-UI-2421](spec/api-and-ui.md#q-ui-2421--the-mode-is-the-scheme-the-colours-are-the-theme) | The mode is the scheme, the colours are the theme | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-UI-2424](spec/api-and-ui.md#q-ui-2424--a-mark-and-its-act-say-the-word-of-the-formats-own-client) | A mark and its act say the word of the format's own client | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-UI-2425](spec/api-and-ui.md#q-ui-2425--a-version-of-a-virtual-repository-says-where-it-is-retracted) | A version of a virtual repository says where it is retracted | Decided by the development agent on 2026-12-20 | (a). | — |
 
 </details>
 

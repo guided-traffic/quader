@@ -119,8 +119,8 @@ export function notScannedText(format: string | null | undefined): string {
       // COMPOSER-6): until then the sentence below.
       break;
     case 'pub':
-      // A pub version is matched against OSV's Pub once the format declares it (formats/pub.md R-PUB-021, package PUB-8): until then the
-      // sentence below.
+      // A pub version is matched against OSV's Pub (formats/pub.md R-PUB-021): the sentence below stands only where the installation does
+      // not import it.
       break;
     case 'conan':
       // No public advisory source holds data of Conan (formats/conan.md Q-CONAN-32).

@@ -774,6 +774,7 @@ formats.SetupData: field Project string
 formats.SetupData: field RegistryURL string
 formats.SetupData: field Repository string
 formats.SetupData: field RequiresAuth bool
+formats.SetupData: field TokenVariable string
 formats.SetupData: field UpstreamOn map[string]bool
 formats.SetupData: field Username string
 formats.SetupData: field Variant string

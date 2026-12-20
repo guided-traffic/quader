@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike, deprecatedWord } from './deprecation-mark';
+import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike, deprecatedWord, yankedWord } from './deprecation-mark';
 
 @Component({
   imports: [DeprecationMark],
@@ -48,12 +48,20 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     expect(badge.textContent).toContain('Abandoned');
     expect(badge.textContent).not.toContain('Deprecated');
     expect(badge.classList).toContain('warn');
-    // The word of the version page's banner of each format that deprecates (R-API-085): only Composer has a word of its own.
-    expect(['npm', 'nuget', 'ansible', 'helm', 'go', 'composer', '', null].map(deprecatedWord)).toEqual([
-      'Deprecated', 'Deprecated', 'Deprecated', 'Deprecated', 'Deprecated', 'Abandoned', 'Deprecated', 'Deprecated',
+    // The word of the version page's banner of each format that deprecates (R-API-085): Composer and pub have one of their own.
+    expect(['npm', 'nuget', 'ansible', 'helm', 'go', 'composer', 'pub', '', null].map(deprecatedWord)).toEqual([
+      'Deprecated', 'Deprecated', 'Deprecated', 'Deprecated', 'Deprecated', 'Abandoned', 'Discontinued', 'Deprecated', 'Deprecated',
     ]);
-    // A yank keeps its one word in every format, as the page's banner does.
     expect(render(null, false, true, null, 'cargo').querySelector('[data-testid="yanked-mark"]')?.textContent).toContain('Yanked');
+  });
+
+  it("R-PUB-026 a pub package is Discontinued and a version of it Retracted, pub's words, with what a retraction does as the title", () => {
+    const root = render({ scope: 'package' }, false, true, null, 'pub');
+    expect(root.querySelector('[data-testid="deprecated-mark"]')?.textContent).toContain('Discontinued');
+    const retracted = root.querySelector('[data-testid="yanked-mark"]')!;
+    expect(retracted.textContent).toContain('Retracted');
+    expect(retracted.getAttribute('title')).toContain('lock file');
+    expect(['pypi', 'cargo', 'go', 'pub', '', null].map(yankedWord)).toEqual(['Yanked', 'Yanked', 'Yanked', 'Retracted', 'Yanked', 'Yanked']);
   });
 
   it('R-API-085 a list that knows only that there is one marks it without a title; nothing for none', () => {

@@ -390,10 +390,13 @@
           >@if (detail()?.format === 'composer') {
             <!-- Composer's word for a package's deprecation, and what it does (formats/composer.md R-COMPOSER-012). -->
             <strong i18n="@@pkg.abandoned">Abandoned.</strong>&ngsp;<span i18n="@@pkg.abandoned-effect">Composer warns at every install of this package.</span>
+          } @else if (pub()) {
+            <!-- pub's word for it, and what it does (formats/pub.md R-PUB-012). -->
+            <strong i18n="@@pkg.discontinued">Discontinued.</strong>&ngsp;<span i18n="@@pkg.discontinued-effect">dart pub get says so for every version of this package.</span>
           } @else {
             <strong i18n="@@pkg.deprecated">Deprecated.</strong>
           }
-          @if (dep.scope === 'package' && detail()?.format !== 'composer') {
+          @if (dep.scope === 'package' && detail()?.format !== 'composer' && !pub()) {
             <!-- Named as the format names what is deprecated: an Ansible collection, a Go module (R-GO-009). -->
             @if (detail()?.format === 'go') {
               &ngsp;<span i18n="@@pkg.deprecated-module">Every version of this module is deprecated.</span>
@@ -428,7 +431,14 @@
       <p class="banner-warning" role="note" data-testid="yank-banner">
         <span class="material-icons inline warn" aria-hidden="true">remove_circle_outline</span>
         <span class="deprecation-text"
-          >@if (yankedUpstream()) {
+          >@if (pub()) {
+            <!-- pub's word for a yank (formats/pub.md R-PUB-012, Q-UI-2424). -->
+            @if (yankedUpstream()) {
+              <strong i18n="@@pkg.retracted-upstream">Retracted upstream.</strong>&ngsp;
+            } @else {
+              <strong i18n="@@pkg.retracted">Retracted.</strong>&ngsp;
+            }
+          } @else if (yankedUpstream()) {
             <strong i18n="@@pkg.yanked-upstream">Yanked upstream.</strong>&ngsp;
           } @else {
             <strong i18n="@@pkg.yanked">Yanked.</strong>&ngsp;
@@ -437,6 +447,8 @@
             <span i18n="@@pkg.go.retracted-detail"
               >Retracted in the go.mod of <a [routerLink]="tagLink(by)" translate="no">{{ by }}</a>: the go command takes this version only when a project asks for exactly it.</span
             >
+          } @else if (pub()) {
+            <span i18n="@@pkg.retracted-detail">dart pub keeps this version where a pubspec.lock names it; a new resolution avoids it.</span>
           } @else {
             <span i18n="@@pkg.yanked-detail">Installers take this version only when a project asks for exactly it.</span>
           }
@@ -513,7 +525,7 @@
                 <!-- A format that leads with its documentation keeps the tab where the version carries none, and says so (Q-UI-1245). -->
                 <p class="version-note" data-testid="no-readme">{{ noReadme() }}</p>
               } @else {
-                <quader-package-readme [readme]="readme.hasValue() ? (readme.value() ?? null) : null" />
+                <quader-package-readme [readme]="shownReadme()" />
               }
               <!-- A role's README state and the way a role is published, inside a collection (R-ANS-056, Q-ANS-110). -->
               @if (role(); as r) {
@@ -973,7 +985,9 @@
               }
             }
             @case ('changelog') {
-              @if (debContentsFailure(); as f) {
+              @if (pubChangelog(); as t) {
+                <quader-kept-text [text]="t" />
+              } @else if (debContentsFailure(); as f) {
                 <quader-error-notice [error]="f" (retry)="debContentsFailure.retry()" />
               } @else {
                 <quader-deb-changelog [contents]="debContentsValue()" [project]="project()" />
@@ -1002,6 +1016,16 @@
                 @if (keywords().length > 0) {
                   <h2 i18n="@@pkg.meta.keywords">Keywords</h2>
                   <quader-package-tags class="version-keywords" [tags]="keywords()" [project]="project()" [format]="d.format" [limit]="null" />
+                }
+                <!-- What a pub package needs beside its dependencies (formats/pub.md R-PUB-026): the Dart SDK and the Flutter constraint. -->
+                @if (pubRequires().length > 0) {
+                  <h2 i18n="@@pkg.pub.requires">Requires</h2>
+                  <dl class="facts" data-testid="pub-requires">
+                    @for (r of pubRequires(); track r[0]) {
+                      <dt>{{ r[0] }}</dt>
+                      <dd><code translate="no">{{ r[1] }}</code></dd>
+                    }
+                  </dl>
                 }
                 @if (dependencies().length > 0) {
                   <h2 i18n="@@pkg.meta.dependencies">Dependencies</h2>
@@ -1587,6 +1611,12 @@
                   <!-- The copyright file is a detail on demand (Q-UI-1272): closed, the licence stands on the facts line. -->
                   <quader-disclosure class="deb-copyright-fold" [inline]="true" [heading]="copyrightHeading">
                     <quader-deb-copyright [contents]="debContentsValue()" />
+                  </quader-disclosure>
+                }
+                <!-- The license file of a pub package's archive, a detail on demand as Debian's copyright file (formats/pub.md R-PUB-026). -->
+                @if (pubLicense(); as t) {
+                  <quader-disclosure class="deb-copyright-fold" [inline]="true" [heading]="t.file">
+                    <quader-kept-text [text]="t" />
                   </quader-disclosure>
                 }
                 @if (authorList().length > 0) {

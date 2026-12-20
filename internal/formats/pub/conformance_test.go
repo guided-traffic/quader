@@ -48,6 +48,7 @@ func conformance() formattest.Fixture {
 	}
 	versions := []string{"0.1.0", "1.0.0-dev.1", "1.0.0", "1.0.0+1", "1.0.1", "2.0.0-beta", "2.0.0"}
 	fx := formattest.Fixture{
+		OptionNames: optionNames(),
 		// The scanning's data holds a record of acme_core, so that every listing names advisoriesUpdated and the advisories answer
 		// (R-PUB-020).
 		Host: func() formattest.HostOptions {
@@ -157,9 +158,6 @@ func conformance() formattest.Fixture {
 			Refused:   []string{"", " ", "^1.x", ">=1.0.0 <", "1.0.0 || 2.0.0", strings.Repeat("1", 300)},
 			Documents: []string{"api/packages/acme_core"},
 			Hidden:    "1.0.1",
-		},
-		Skip: map[formattest.Check]string{
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of pub are R-PUB-025's (package PUB-10)",
 		},
 	}
 	remoteConformance(&fx)

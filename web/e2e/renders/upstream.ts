@@ -1475,8 +1475,8 @@ function httpVersions(): Schema<'UpstreamVersion'>[] {
 
 /**
  * A pub remote of pub.dev (the seed's, answered in the browser as the server answers while the search is off): the field with the sentence
- * of an upstream without a search; the guide opened, which sends the reader to the package's page on pub.dev; and http looked up by its
- * exact name, its versions as pub writes them.
+ * of an upstream without a search; the guide opened, which sends the reader to the package's page on pub.dev; and a dart pub add line
+ * pasted, read as http, its versions as pub writes them, a retracted one marked.
  */
 export async function* upstreamPubGuideWalk(p: Page): AsyncGenerator<string> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
@@ -1496,8 +1496,9 @@ export async function* upstreamPubGuideWalk(p: Page): AsyncGenerator<string> {
   yield '';
   await openGuide(p);
   yield 'guide';
-  await open(p, '?name=http');
+  await open(p, `?name=${encodeURIComponent('dart pub add http')}`);
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('http');
   yield 'lookup';
   await leaveRoutes(p);
 }

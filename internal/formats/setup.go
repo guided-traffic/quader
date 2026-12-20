@@ -215,6 +215,11 @@ type SetupData struct {
 	// that line; a template whose shape differs without a credential branches on it (wget's function then runs wget without a
 	// configuration file, formats/generic.md Q-GENERIC-14).
 	Anonymous bool
+	// TokenVariable is the name of the environment variable the snippets read the token from, in the credential mode env alone
+	// (ui.client_setup.token_env_var): for a client that keeps the variable's name and reads its value itself, whose command names the
+	// variable and expands nothing (`dart pub token add --env-var`, formats/pub.md R-PUB-025). "" in the modes placeholder and none, where
+	// such a client asks for the token or needs none. It is a name, not a credential; a guide reads [GuideData.TokenEnvVar].
+	TokenVariable string
 	// Bastion is true when the snippets are for a quader Bastion (R-BAS-007): a read-only
 	// cache in front of the installation, which a lockfile written against another host
 	// must resolve through. A configure template may add what the client needs for that.

@@ -10,6 +10,7 @@ import { YankDialog, YankDialogData } from './yank-dialog';
  * server, whole.
  */
 const yanked: YankDialogData = {
+  format: 'pypi',
   name: 'customer-portal-api-client-generated-from-the-openapi-document',
   version: '0.4.0rc1.post20261118',
   repositories: ['platform-engineering/pypi-internal-release-candidates', 'platform/pypi-internal'],

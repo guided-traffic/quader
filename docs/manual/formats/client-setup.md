@@ -32,8 +32,7 @@ flowchart LR
 | **Set up client** in the **Install** or **Pull** panel of a version | The repository and the client chosen in the panel |
 | **Guides** in the side bar | A tile per format: its repositories, and a guide per class for when you have none yet |
 
-The page belongs to one repository and changes nothing on the server, except **Create a token**. It shows snippets for every format
-but pub, whose page has them ([Dart and Flutter](pub.md#configure-the-client)). From top to bottom:
+The page belongs to one repository and changes nothing on the server, except **Create a token**. From top to bottom:
 
 1. **Client**, where the format has several, and **Install from** where a Bastion distributes the repository.
 2. **Token**: the snippets read it from `QUADER_TOKEN` ([below](#the-token)).
