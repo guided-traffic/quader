@@ -70,3 +70,13 @@ func TestR_DEB_038_TheLongDescriptionKeepsDebiansParagraphRules(t *testing.T) {
 		t.Error("a synopsis alone has a long description")
 	}
 }
+
+// R-DEB-034: the extended description of a field at the bound, in the most lines the bound allows, is read in linear time. Appending each
+// line to the block's text took 30 s on this field; the linear form takes about 30 ms.
+func TestR_DEB_034_TheLongDescriptionOfAFieldAtTheBoundIsReadInLinearTime(t *testing.T) {
+	lines := (MaxFieldBytes - 1) / 2
+	got := LongDescription("x" + strings.Repeat("\nb", lines))
+	if want := "b" + strings.Repeat("\nb", lines-1); len(got) != 1 || got[0].Text != want || got[0].Verbatim {
+		t.Fatalf("%d blocks, want one text block of %d bytes", len(got), len(want))
+	}
+}

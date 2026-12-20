@@ -227,23 +227,35 @@ func LongDescription(description string) []DescriptionBlock {
 	if !found {
 		return nil
 	}
-	var out []DescriptionBlock
-	var cur *DescriptionBlock
+	// A block's lines are gathered and joined once: appending each line to the block's text would copy it once per line, quadratic in
+	// the lines of a field of up to 1 MiB (R-DEB-034).
+	var (
+		out   []DescriptionBlock
+		lines []string
+		open  bool
+	)
+	end := func() {
+		if open {
+			out[len(out)-1].Text = strings.Join(lines, "\n")
+		}
+		lines, open = lines[:0], false
+	}
 	for _, line := range strings.Split(rest, "\n") {
 		if line == "." {
-			cur = nil
+			end()
 			continue
 		}
 		verbatim := strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")
-		if cur == nil || cur.Verbatim != verbatim {
+		if !open || out[len(out)-1].Verbatim != verbatim {
+			end()
 			out = append(out, DescriptionBlock{Verbatim: verbatim})
-			cur = &out[len(out)-1]
+			open = true
 		}
-		if cur.Text != "" {
-			cur.Text += "\n"
+		if len(lines) > 0 || line != "" { // a block's text starts at its first line that is not empty
+			lines = append(lines, line)
 		}
-		cur.Text += line
 	}
+	end()
 	return out
 }
 

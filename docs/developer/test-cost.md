@@ -3421,15 +3421,15 @@ development machine (`darwin/arm64`, at a load average of about 35 from other se
 No R runs in a test: `testdata/make.sh` built the files once in the pinned image. No integration case, no e2e leg and no render. With 25
 formats the cost stays CRAN's own.
 
-## 90. What the linear reader of a long field adds (DEB-QUAD, 2026-12-21)
+## 90. What the linear readers of a long field add (DEB-QUAD, 2026-12-21)
 
-Debian's control reader appended each continuation line to the field's value and copied it once per line. The bound case below runs in
-milliseconds at the linear form and for seconds at the quadratic one, so it catches the regression without a time assertion. Measured on
-the development machine (`darwin/arm64`, load average about 20 from other sessions) [V] unless marked [I].
+Debian's control reader and its long description appended each line to the value and copied it once per line. Each bound case below runs
+in milliseconds at the linear form and for seconds at the quadratic one, so it catches the regression without a time assertion. Measured
+on the development machine (`darwin/arm64`, load average about 20 from other sessions) [V] unless marked [I].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/deb/control` | `TestR_DEB_034_AFieldOfTheMostContinuationLinesIsReadInLinearTime` | 0.06 s; with race and coverage 1.4 s [V] (quadratic: 22 s per parse, from the benchmark [V]) | a field of 1 MiB in 524,287 lines, built in the test | the job `unit tests`: about 1.4 s [I] |
+| Unit, `internal/formats/deb/control` | `TestR_DEB_034_AFieldOfTheMostContinuationLinesIsReadInLinearTime`, `TestR_DEB_034_TheLongDescriptionOfAFieldAtTheBoundIsReadInLinearTime` | 0.06 s and 0.03 s; with race and coverage 1.4 s and 0.2 s [V] (quadratic: 22 s per parse and 30 s, from the benchmark [V]) | a field of 1 MiB in 524,287 lines, built in the test | the job `unit tests`: about 1.6 s [I] |
 
-The benchmark behind the numbers ran once and is not kept as a test. No integration case, no e2e leg. With 25 formats the cost stays the
-same: the case is in the reader's own package.
+The benchmarks behind the numbers ran once and are not kept as tests. No integration case, no e2e leg. With 25 formats the cost stays the
+same: the cases are in the readers' own package.
