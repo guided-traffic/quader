@@ -294,7 +294,7 @@ all four columns green.
 | PHP Composer | 🟢 [formats/composer.md](../spec/formats/composer.md), [composer-plan.md](plans/composer-plan.md) | 🟢 local, remote, virtual ([composer.md](../developer/composer.md)) | 🟢 `composerlocal`, `composerremote`, `composervirtual` | 🟢 set `composer`, CI job `e2e-composer` ([e2e.md](../developer/e2e.md#the-composer-tests)) |
 | Conan (C/C++) | 🟡 [formats/conan.md](../spec/formats/conan.md), [conan-plan.md](plans/conan-plan.md) | ⚪ | ⚪ | ⚪ |
 | Conda | 🟢 [formats/conda.md](../spec/formats/conda.md), [conda-plan.md](plans/conda-plan.md) | 🟢 local, remote, virtual ([conda.md](../developer/conda.md)) | 🟢 `condalocal`, `condaremote`, `condavirtual` | 🟢 set `conda`, CI job `e2e-conda` ([e2e.md](../developer/e2e.md#the-conda-tests)) |
-| Dart / Flutter pub | 🟡 [formats/pub.md](../spec/formats/pub.md), [pub-plan.md](plans/pub-plan.md) | ⚪ | ⚪ | ⚪ |
+| Dart / Flutter pub | 🟢 [formats/pub.md](../spec/formats/pub.md), [pub-plan.md](plans/pub-plan.md) | 🟡 local, remote, virtual ([pub.md](../developer/pub.md)); open: PUB-10, PUB-11 | 🟢 `publocal`, `pubremote`, `pubvirtual` | ⚪ |
 | Hex (Elixir) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Swift: later, by the owner's choice of 2026-12-18 (no central public registry to proxy) | ⚪ | ⚪ | ⚪ | ⚪ |
 | CRAN (R) | ⚪ | ⚪ | ⚪ | ⚪ |

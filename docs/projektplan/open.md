@@ -9,15 +9,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 **Resume here.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
 
-1. **Chain 54 and the chain of RENDER-RACE are checked** (2026-12-20): runs 50646083227 and 50661721465 ended with every job green at the
-   first attempt; the owner's installation, its Bastion and quader-docs run v0.371.1, all Deployments ready.
+1. **Chain 55 is checked** (2026-12-20, v0.372.0): run 50667740304 ended with every job green at the first attempt, `e2e (vuln)` with the
+   analyser's new version included; the owner's installation, its Bastion and quader-docs run v0.372.0, all Deployments ready. Its
+   stored images are analysed again once since then.
 2. **What RENDER-RACE left** (landed, v0.371.1: findings of equal severity list last found first; a render fails when its screen changes
    something on the server): reads that change something, such as the images of a model's card, which count as downloads, are not watched;
    answer them in the browser when a shot flips.
-3. **Chain 55**, the branches built on 2026-12-20 night (below, "Built, on pushed branches"): ADV-SEARCH-2, PERFGATE, PUB-FOLD,
-   CONAN-1 and CONAN-2, VULN-Q. Their migrations 00320 and 00321 become 00321 and 00322 at landing (00320 is THEME-1's, on main);
-   both are done on `landing-chain55`, with the check of the remotes' creation defaults and both render ids of pub's form kept.
-4. Then at low priority PUB-10, PUB-11, CONAN-3 and the packages after it; the follow-ups DOCS-GEN (the per-format tables generated from `formats.CapabilitiesOf`), `HELP_TOPICS` for every format, a developer
+3. **Chain 56** (`landing-chain56-b`): CONAN-3, CONAN-4, SYNC-EDIT, PUB-10; in the gate. **Chain 57** after it: CONAN-6 and CONAN-5 joined
+   (`conan-57`), OLL-FACTS once the owner has seen its page, PUB-11.
+4. Then at low priority CONAN-7 to CONAN-11; the follow-ups DOCS-GEN (the per-format tables generated from `formats.CapabilitiesOf`), `HELP_TOPICS` for every format, a developer
    page for Hugging Face, and the other "Left:" lines of the notes below; SW-14 (pin the `apps/quader` digests in the owner's Flux
    repository; delta is back since 2026-12-20).
 5. Item 9, the open `H-…` gaps, is next week and starts on the owner's word.
@@ -236,24 +236,33 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), 2026-12-20, 19:50:** the lander's gate of chain 55; CONAN-6 (`conan-6`, the remote; Q-CONAN-48, 49, 51, 52, H-4391,
-  H-4392, Q-ARCH-1402, ADR-814, migration 00325 if needed); CONAN-5 (`conan-5`, removing, restoring, copying; Q-CONAN-53 to 56, H-4395,
-  H-4396, Q-ARCH-1403, migration 00327 if needed); OLL-FACTS (`oll-facts`, below; Q-OLL-71 to 74, Q-CUR-305, 306, Q-UI-2426, 2427,
-  H-4393, H-4394, ADR-815, migration 00326 if needed). Next in the queue: PUB-11, DOCS-GEN, SW-14, CONAN-7, CONAN-9.
+- **In work (builders), 2026-12-20, 21:00:** the lander's gate of chain 56; PUB-11 (`pub-11`, the e2e set `pub` with the real `dart pub`; Q-PUB-58
+  to 61, H-4398, H-4399, Q-ARCH-1404, ADR-817, Q-UI-2429); the joining of CONAN-5 and CONAN-6 into `conan-57` on chain 56 (ADR-818, Q-CONAN-57, 58); OLL-FACTS (`oll-facts`, below; Q-OLL-71 to 76, Q-CUR-305, 306, Q-UI-2426 to 2428,
+  H-4393, H-4394, H-4397, ADR-815, 816, migration 00326 if needed). Next in the queue: CONAN-7, CONAN-9, DOCS-GEN, SW-14.
   **OLL-FACTS, the owner's order of 2026-12-20**, with a picture of the tab Upstream of an Ollama model: "'In den Cache laden' ist für mich
   nicht klar genug als Button erkennbar. Außerdem hätte ich es lieber als kleinen Download Button ganz rechts mit dem tooltip 'In den Cache
   laden'.", "Mir fehlt eine Spalte für den ungefähren Speicherplatz der Artefakte", and the model's size and MLX or GGUF in the list. Found
   by the research before it: ollama.com's tags page, read already, gives the rounded size, the context window, the inputs and an MLX mark; a tag
   that is a manifest list showed no size; a model of more than 1,024 layers (the MLX ones have over 1,500) is refused by the manifest
   reader. Ollama's terms (section 4) forbid automated access without permission: of the two options shown the owner took "option a", the page
-  stays read when a person looks a model up, with the terms named at the preset. Asked and open: whether a sync's scheduled runs and the first
-  push's shadowing check may go on reading it (recommended: no more by schedule, the check stays). After it: Hugging Face's sizes by
+  stays read when a person looks a model up, with the terms named at the preset. Asked how far that goes, he took the second of three: "Ollama frage: Option B. Wir
+  sprechen hier aber nur über den Sonderfall von Ollama, richtig?", "Dann Option 2". So the page is read at a person's lookup and its
+  preview alone: a run refreshes the tags Quader knows through the registry, and the first push's shadowing check no longer reads the page
+  (a public model without `latest` is then not noticed, H-4397). Ollama alone is meant; every other format's check stays. After it: Hugging Face's sizes by
   `?blobs=true`; the pre-release badge on the tab Upstream for Maven, PyPI, Cargo, Composer, Helm, Go and Terraform.
-  **Built, to land after chain 56:** SYNC-EDIT (`sync-edit`, `c6f90c6db`, 3 commits, migration 00324 after CONAN-3's 00323; Q-CUR-303,
-  Q-CUR-304) and PUB-10 (`pub-10`, `dfe3ac562`, 4 commits; Q-PUB-54 to 57, Q-UI-2424, Q-UI-2425; its upload walk takes `answerUploadToken` when
-  stacked). Both were shown to the owner as private preview pages on 2026-12-20; they land unless he objects. PUB-10 left: Go's "Yanked"
-  beside pub's "Retracted"; a changelog is shown as raw text; a long name breaks inside a word in a page's heading.
-  **Built, to land as chain 56** (branch `conan-4`, `54c632bc1`): CONAN-4, the reads of a local repository (`conan install`, `search`, `list`,
+  **In chain 56** (`landing-chain56-b`, in the gate): CONAN-3, CONAN-4, SYNC-EDIT (Q-CUR-303, Q-CUR-304, migration 00324; the owner on
+  2026-12-20: "Bearbeiten Dialog freigegeben") and PUB-10 (Q-PUB-54 to 57, Q-UI-2424, Q-UI-2425; shown to him as a private preview page, no
+  objection). PUB-10 left: Go's "Yanked" beside pub's "Retracted"; a changelog is shown as raw text; a long name breaks inside a word in a
+  page's heading.
+  **Built, to land as chain 57** with CONAN-5 and OLL-FACTS: CONAN-6 (`conan-6`, `05bc29b0f`, 2 commits, no migration; the class remote, run
+  with Conan 2.35.0 against ConanCenter; Q-CONAN-48, 49, 51, 52, H-4391, H-4392, Q-ARCH-1402, ADR-814). Left to CONAN-7: the mirror pass
+  fetches every recipe file (closes H-4392 for mirrored names), the connection test's hint, a lookup that reads `zlib/1.3.1` and a pasted
+  `conan install --requires=…` (pub has no such reader either); to CONAN-8: the class virtual, its probe routes; to CONAN-9: the property
+  `conan.unchecked` on a screen (H-4391); to CONAN-10: a version's files grouped by revision, without hashes.
+  **Built beside it:** CONAN-5 (`conan-5`, `fcc84f0a3`, 2 commits, no migration; removing, restoring, copying and the signing plugin's mark,
+  run with Conan 2.35.0; Q-CONAN-53 to 56, H-4395, Q-ARCH-1403; H-4384 and H-4385 closed). Left to CONAN-9 and CONAN-10: a trash entry names
+  a revision's time; **Delete** on the revision and binary blocks; a version's Files and Signatures tabs without hashes (R-UI-283).
+  **CONAN-4 and CONAN-3**, of chain 56: CONAN-4, the reads of a local repository (`conan install`, `search`, `list`,
   `download`, run with Conan 2.35.0; Q-CONAN-46, 47, H-4386; left: the revision view without hashes and the setup with CONAN-10, the version's
   download number over its revisions with CONAN-9) and CONAN-3 (the login and `conan upload` into a local
   repository, Q-CONAN-42 to Q-CONAN-45, H-4384, H-4385, ADR-813, Q-ARCH-1401, migration 00323). It does not land alone: the creation form
@@ -262,7 +271,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   (22.4 MB, 206 MB inflated) took 1.6 to 3.9 s, so the 30 s bound stays (H-4355). Left: CONAN-5 settles H-4384 (a manifest restored beside
   an unfinished upload) and H-4385 (one file of a revision deleted by its path); CONAN-9 weighs a `400` for a full quota, since Conan hides
   the body of the `507`.
-  **Built and stacked on chain 55 besides the branches below:**
+  **Landed with chain 55** (v0.372.0) besides the branches below:
   - DOCS-55 (the cross-format pages against what PUB-7 and PUB-8 built; every one of the 20 formats with the class remote accepts its
     creation form's defaults, checked through `repository.validate`, not over HTTP). Left: `docs/developer/mirror.md` names only npm and
     NuGet as formats that list names for a mirror (with DOCS-GEN).
@@ -270,8 +279,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     target, as for every format's virtual: the version shown may belong to another member. Not run with a `dart` client yet (PUB-11: one
     `get` and one `publish` through a virtual, and the sentence of `405 no_deploy_target`).
   - ANALYSER-VER (a stored analysis names Grype and Syft in one value, `0.124.0+syft.1.58.0`; a new Grype alone still outdates it, since 19
-    of 21 Grype releases of March to December 2026 raised Syft as well, Q-VULN-396, H-4387). After its release every stored image is
-    analysed again once. Not run: `e2e (vuln)` with its new expected version.
+    of 21 Grype releases of March to December 2026 raised Syft as well, Q-VULN-396, H-4387).
   **SYNC-EDIT, decided by the owner on 2026-12-20:** a download kept in sync can be edited. He asked: "Warum kann ich bei einer aktuell
   gehaltenen Version die Regel im Nachhinein nicht noch einmal anpassen (edit) ? Es löschen und neu angelegen zu müssen finde ich nicht
   gut.", and of the options shown he took the one recommended: "Ja, bitte den Bearbeiten-Dialog mit Vorschau so bauen". It replaces
@@ -1547,8 +1555,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     deb-mirror, ui-asset-store, oci-uploads, legal-pages, status-badges). The machine has two Playwright pins (1.64.1 here, a newer one
     elsewhere): the newer goes in place everywhere.
   - SYFT-UP (landed with chain 53): a new Grype makes every scanner answer `analysis_outdated` to a stored analysis, so each image
-    is analysed again within about a day (Q-VULN-199). Left: the recorded analyser version is Grype's alone, so a bump of Syft alone
-    would not analyse stored images again (record `grype+syft`, ANALYSER-VER; the Renovate group moves both together until then);
+    is analysed again within about a day (Q-VULN-199). Left:
     Grype v0.124.0 against the published database 6.1.11 was first seen on the owner's installation, not in a test; example data
     still names Grype 0.122.1 (realistic, left). Open with the owner: Renovate's group for Syft and Grype outside the Monday window.
   - THEME-1 to THEME-SEV2 (landed with chain 54): Cold's forms are Warm's now (pills with an outline, the footer strip, chips, radii
