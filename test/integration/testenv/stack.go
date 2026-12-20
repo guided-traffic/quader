@@ -466,6 +466,26 @@ func (s *Stack) Exec(sql string, args ...any) {
 	}
 }
 
+// DropIndexes drops the named indexes of the installation's database before a seed that writes many rows at once, and returns what
+// builds them again from their own definitions. A GIN index is written row by row at many times the cost of its build: 231,000
+// advisory records took 13.5 s with the trigram index of the search, 1.8 s without it and 1.2 s more to build it (Q-VULN-395). A
+// test whose statements do not read the indexes may leave them dropped; a build sets the table's row count (pg_class.reltuples), which
+// a test of the state a first import leaves must not find.
+func (s *Stack) DropIndexes(names ...string) (build func()) {
+	s.tb.Helper()
+	defs := make([]string, 0, len(names))
+	for _, name := range names {
+		defs = append(defs, s.Text(`SELECT indexdef FROM pg_indexes WHERE indexname = $1`, name))
+		s.Exec(`DROP INDEX ` + s.Text(`SELECT format('%I.%I', schemaname, indexname) FROM pg_indexes WHERE indexname = $1`, name))
+	}
+	return func() {
+		s.tb.Helper()
+		for _, def := range defs {
+			s.Exec(def)
+		}
+	}
+}
+
 // Text runs a query that returns one text value.
 func (s *Stack) Text(sql string, args ...any) string {
 	s.tb.Helper()

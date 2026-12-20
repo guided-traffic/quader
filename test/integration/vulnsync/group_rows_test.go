@@ -27,6 +27,9 @@ func groupRowsDB(t *testing.T) (*testenv.Stack, *pgx.Conn) {
 	if _, err := conn.Exec(t.Context(), `SET search_path = quader`); err != nil {
 		t.Fatal(err)
 	}
+	// No statement of these tests reads the records' index of the free-text search, and their seeds of up to 231,000 records would
+	// write it row by row; dropped, it leaves the statistics of a first import as they are.
+	st.DropIndexes("vuln_advisory_text_trgm")
 	return st, conn
 }
 

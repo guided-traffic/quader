@@ -25,12 +25,14 @@ import (
 // one second in Test and Release 49161822172); a statement that reads the table reads it under any load.
 func TestR_VULN_020_TheFirstPageAtScale(t *testing.T) {
 	e := newEnv(t)
+	build := e.st.DropIndexes("vuln_finding_text_trgm") // written row by row, it would take most of the seed's time
 	e.st.Exec(`INSERT INTO vuln_finding (id, repo_id, ecosystem, package_name, version, advisory_id, kind, severity, severity_rank, cvss_score,
 			fix_available, status, advisory_modified, detected_at)
 		SELECT gen_random_uuid(), r.id, 'npm', CASE WHEN g % 10 = 0 THEN '@team-a/p' ELSE 'pkg-' END || g, '1.0.' || g, 'GHSA-scale-' || (g % 5000), 'vulnerability',
 		       (ARRAY['critical','high','medium','low'])[1 + g % 4], 5 - (g % 4), (g % 100) / 10.0, true,
 		       (ARRAY['needs_triage','confirmed','blocked','dismissed'])[1 + g % 4], now(), now() - (g || ' seconds')::interval
 		  FROM generate_series(1, 100000) g, repositories r WHERE r.key = 'npm-local'`)
+	build()
 	e.st.Exec(`ANALYZE vuln_finding`)
 	rt := testenv.NewRequestTransactions()
 	web := e.st.Start(t, testenv.ReplicaOptions{Name: "web2", Env: []string{"QUADER_API_RATE_LIMITS_ENABLED=false"}, Database: []postgres.Option{rt.Option()}})
@@ -98,9 +100,11 @@ func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) 
 			       'vulnerability', (ARRAY['critical','high','medium','low'])[1 + g % 4], 5 - (g % 4), 5.0, true, '{9.9.9}', 'needs_triage', now()
 			  FROM generate_series($3::int, $4::int) g, repositories r WHERE r.key = $1::text`, repo, ecosystem, from, to-1, name)
 	}
+	build := e.st.DropIndexes("vuln_finding_text_trgm") // written row by row, it would take most of the seeds' time
 	seed("npm-local", "npm", 0, 45000, "quader-test-filler-")
 	seed("npm-mirror", "npm", 45000, 90000, "quader-test-filler-")
 	seed("nuget-local", "NuGet", 0, 10000, "quader.test.filler")
+	build()
 	e.st.Exec(`ANALYZE vuln_finding`)
 	// The policy is read when a replica starts: the one of newEnv started before it.
 	rt := testenv.NewRequestTransactions()

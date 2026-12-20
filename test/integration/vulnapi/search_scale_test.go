@@ -28,6 +28,8 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	e := newEnvWith(t, func(st *testenv.Stack) {
 		st.Repository("shop/shop-npm", "local", "npm", `{}`)
 	})
+	// The two indexes of the search, written row by row, would take most of the seed's time; they are built after it.
+	build := e.st.DropIndexes("vuln_advisory_text_trgm", "vuln_finding_text_trgm")
 	e.st.Exec(`INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, kind, aliases, summary, severity, severity_source, record_sha256)
 		SELECT 'npm', 'GHSA-scale-' || g, 'GHSA-scale-' || g, now(), 'vulnerability', ARRAY['CVE-2099-' || g], 'scale advisory ' || g, 'high', 'cvss', '\x00'
 		  FROM generate_series(0, 4999) g`)
@@ -42,6 +44,7 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	if got, want := e.st.Text(`SELECT package_fold FROM vuln_finding WHERE package_name = 'pkg-4711'`), store.PackageFold("pkg-4711"); got != want {
 		t.Fatalf("the seed folded pkg-4711 to %q, a writer of a finding to %q", got, want)
 	}
+	build()
 	e.st.Exec(`ANALYZE vuln_finding`)
 	e.st.Exec(`ANALYZE vuln_advisory`)
 	rt := testenv.NewRequestTransactions()

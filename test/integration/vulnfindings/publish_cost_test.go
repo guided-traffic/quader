@@ -46,6 +46,8 @@ func histogramTotals(text, name, selector string) (sum float64, count int64, ok 
 func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
 	e := newEnv(t)
 	e.setComplete("npm", true)
+	// The evaluation reads no record by its text; written row by row, the search's index would take most of the seed's time.
+	e.st.DropIndexes("vuln_advisory_text_trgm")
 	e.st.Exec(`INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, kind, aliases, summary, severity, severity_source, record_sha256)
 		SELECT 'npm', 'GHSA-fill-' || g, 'GHSA-fill-' || g, now(), 'vulnerability', '{}', 'a test advisory', 'high', 'cvss', '\x00'
 		  FROM generate_series(0, 230999) g`)
