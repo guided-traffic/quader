@@ -21,3 +21,5 @@ The client prints Quader's sentence for a refused publish, a `401` and a `403`.
 | 504 | `upstream_timeout` | The upstream did not answer in time, and nothing is cached | Retry later |
 
 "url must be https://, insecure repositories cannot use authentication" comes from the client itself: it takes a token for an `https` address only.
+
+"Got TLS error trying to find package" comes from the client too: it trusts the certificate authorities of the machine's certificate store alone and reads no `SSL_CERT_FILE`. Where Quader's certificate is of a private authority, add that authority to the store, on Debian and Ubuntu with `update-ca-certificates`.

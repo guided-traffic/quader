@@ -30,6 +30,7 @@ dart pub add http                      # or: flutter pub add http
 | `PUB_HOSTED_URL` | every package comes from this repository instead of pub.dev. A local repository's page names one package's `hosted:` instead |
 | `--env-var QUADER_TOKEN` | pub keeps the variable's name, not the token. Without it pub asks for the token and keeps it in plain text in `pub-tokens.json` |
 | a public repository | reads need no token; a publish still does |
+| a private certificate authority | pub trusts the machine's certificate store alone, not `SSL_CERT_FILE`: the authority goes there, or every command ends in "Got TLS error" |
 
 One dependency from Quader, the rest from pub.dev (the short form needs `sdk: ">=2.15.0"` under `environment`):
 
