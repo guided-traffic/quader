@@ -222,7 +222,7 @@ func cardEntry(l *Listing) (Entry, bool) {
 // withCard adds the commit's card to a probe of the commit (Q-HF-47); the background download fetches it beside the files a client asked
 // for, and a card the upstream fails to serve fails none of them (ProbeContent, Q-HF-60).
 func withCard(p formats.Probe, l *Listing, id string) formats.Probe {
-	if _, ok := cardEntry(l); !ok || len(p.Files) >= formats.MaxProbeFiles {
+	if _, ok := cardEntry(l); !ok || len(p.Files) >= formats.ProbeFilesListed {
 		return p
 	}
 	card := FilePath(id, l.Commit, CardFile)

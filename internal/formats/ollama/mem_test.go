@@ -179,17 +179,31 @@ func (t *twin) References(_ context.Context, _ formats.Tx, _ int64, name string,
 	return append([]rows.Reference(nil), t.refs[mkey{name, d}]...), nil
 }
 
-func (t *twin) ReferencedBy(_ context.Context, _ formats.Tx, _ int64, name string, target [32]byte) ([][32]byte, error) {
+func (t *twin) ReferencedByAny(_ context.Context, _ formats.Tx, _ int64, name string, targets [][32]byte) (map[[32]byte][][32]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out [][32]byte
+	asked := make(map[[32]byte]bool, len(targets))
+	for _, d := range targets {
+		asked[d] = true
+	}
+	out := map[[32]byte][][32]byte{}
 	for k, refs := range t.refs {
-		if k.name == name && slices.ContainsFunc(refs, func(r rows.Reference) bool { return r.Target == target }) {
-			out = append(out, k.digest)
+		for _, r := range refs {
+			if k.name == name && asked[r.Target] && !slices.Contains(out[r.Target], k.digest) {
+				out[r.Target] = append(out[r.Target], k.digest)
+			}
 		}
 	}
-	slices.SortFunc(out, func(a, b [32]byte) int { return bytes.Compare(a[:], b[:]) })
+	for _, holders := range out {
+		slices.SortFunc(holders, func(a, b [32]byte) int { return bytes.Compare(a[:], b[:]) })
+	}
 	return out, nil
+}
+
+func (t *twin) ManifestsAmong(_ context.Context, _ formats.Tx, _ int64, name string, ds [][32]byte) ([][32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(ds), func(d [32]byte) bool { _, ok := t.manifests[mkey{name, d}]; return !ok }), nil
 }
 
 func (t *twin) TagsPointingAt(_ context.Context, _ formats.Tx, _ int64, name string, d [32]byte) ([]string, error) {

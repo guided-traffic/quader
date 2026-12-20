@@ -1895,3 +1895,9 @@ The counts of `GET /api/v1/system/overview` are five static statements in
 [overview.sql](../../internal/meta/postgres/queries/overview.sql); they add no table, column or index. What each counts and
 what it costs is in [http-api.md](http-api.md#system-overview-r-ops-004-q-ops-175); `TestR_OPS_004_OverviewStatements`
 runs them against a migrated schema.
+
+## The files of an examination (00326)
+
+[00326_examination_files](../../internal/meta/postgres/migrations/00326_examination_files.sql) is an expand step: the check of
+`remote_examinations.files` admits 20,000 paths instead of 2,000, two whole downloads of a version
+([Q-REPO-363](../spec/repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download)).

@@ -5510,7 +5510,7 @@ taken request was taking ([Q-REPO-618](#q-repo-618--a-leader-that-leaves-while-i
 never waits for work that only starts after it ends;
 every file goes through the format's gate, the claims ([Q-REPO-365](#q-repo-365--the-include-and-exclude-patterns-hold-for-every-background-fill),
 whose patterns a remote no longer has), the vulnerability scanning's rule for a miss and the integrity checks of a client's fill. A file another fetch stored meanwhile costs
-nothing; a refused file is counted and the rest goes on. One background download stores at most 1,000 files and at most the
+nothing; a refused file is counted and the rest goes on. One background download stores at most 10,000 files and at most the
 repository's `limits.maxArtifactBytes` (the system value `proxy.max_artifact_bytes`, 10 GiB by default) in sum; what goes beyond is
 not fetched and the job ends `bounded`. Its upstream exchanges and uncached bytes are the system's, recorded at the remote and counted
 against no figure of a budget key; they count in the remote's ceiling of the probe caller's class, where one is set (R-LIM-015, R-LIM-037,
@@ -11115,6 +11115,14 @@ growth of a repository as a whole.
 **Revised on 2026-11-23** by [remote-curation.md](remote-curation.md) Q-CUR-18 (built by the download queue, R4): the per-repository bound of queued or running downloads gives way to
 a bound of running rows (`proxy.downloads.per_repository`, 4) and of waiting rows (`proxy.downloads.max_waiting_per_repository`, 10,000);
 a probe beyond the running bound waits instead of being refused `queue_full`. The bounds of one download stay.
+
+**Revised on 2026-12-20** (package OLL-FACTS, [Q-OLL-71](formats/ollama.md#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all)):
+10,000 files per version instead of 1,000. The formats cut what they listed at the bound, so a run never saw that more was there: an
+Ollama model of 1,531 layers, an image of more than 1,000 layers and a Hugging Face commit of more than 1,000 named files were stored
+in part and reported as whole. A format now lists one file more than a run stores (`formats.ProbeFilesListed`), and the run that meets
+it ends `bounded` and marks nothing as downloaded. 10,000 is what an OCI image and an Ollama model may name, so a version a repository
+takes is downloaded whole; `limits.maxArtifactBytes` bounds the bytes as before. Unit
+`TestR_REPO_065_AContentAboveTheBoundIsListedOneFileLonger`.
 
 ### Q-REPO-364 · Stored already is read from the files the answer names
 

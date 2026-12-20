@@ -753,9 +753,9 @@ func (q *Queries) RemoteExaminationMakeDue(ctx context.Context, arg RemoteExamin
 const remoteExaminationPut = `-- name: RemoteExaminationPut :exec
 INSERT INTO remote_examinations (repo_id, name, version, request_id, files)
 VALUES ($1::bigint, $2::text, $3::text, NULLIF($4::text, '')::uuid,
-        (ARRAY(SELECT DISTINCT f FROM unnest($5::text[]) AS f ORDER BY f LIMIT 2000)))
+        (ARRAY(SELECT DISTINCT f FROM unnest($5::text[]) AS f ORDER BY f LIMIT 20000)))
 ON CONFLICT (repo_id, name, version) DO UPDATE
-   SET files = ARRAY(SELECT DISTINCT f FROM unnest(remote_examinations.files || EXCLUDED.files) AS f ORDER BY f LIMIT 2000),
+   SET files = ARRAY(SELECT DISTINCT f FROM unnest(remote_examinations.files || EXCLUDED.files) AS f ORDER BY f LIMIT 20000),
        request_id = COALESCE(remote_examinations.request_id, EXCLUDED.request_id)
 `
 
@@ -768,7 +768,7 @@ type RemoteExaminationPutParams struct {
 }
 
 // The examination row of a version a run stored while the rules did not deliver it (R-CUR-016 "What is examination"): written once; a
-// later run keeps fetched_at and adds the files it found (at most 2,000 in all) and the request when the row had none.
+// later run keeps fetched_at and adds the files it found (at most 20,000 in all) and the request when the row had none.
 func (q *Queries) RemoteExaminationPut(ctx context.Context, arg RemoteExaminationPutParams) error {
 	_, err := q.db.Exec(ctx, remoteExaminationPut,
 		arg.RepoID,

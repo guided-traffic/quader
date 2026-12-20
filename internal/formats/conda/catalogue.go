@@ -121,7 +121,7 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	}
 	p := formats.Probe{Name: name, Version: v}
 	for _, f := range files {
-		if f.version == v && len(p.Files) < formats.MaxProbeFiles {
+		if f.version == v && len(p.Files) < formats.ProbeFilesListed {
 			p.Files = append(p.Files, formats.Path{Path: f.path})
 		}
 	}

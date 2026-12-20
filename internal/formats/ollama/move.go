@@ -2,6 +2,7 @@ package ollama
 
 import (
 	"context"
+	"slices"
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -70,6 +71,14 @@ func (g *movedName) keep(ctx context.Context, tx formats.Tx, st Store, repoID in
 		set[d] = true
 	}
 	order := sortedDigests(set)
+	refs, err := st.ReferencedByAny(ctx, tx, repoID, name, order)
+	if err != nil {
+		return err
+	}
+	manifests, err := st.ManifestsAmong(ctx, tx, repoID, name, order)
+	if err != nil {
+		return err
+	}
 	for changed := true; changed; {
 		changed = false
 		for _, d := range order {
@@ -77,12 +86,11 @@ func (g *movedName) keep(ctx context.Context, tx formats.Tx, st Store, repoID in
 			if g.kept[p] {
 				continue
 			}
-			stays, err := g.taggedElsewhere(ctx, tx, st, repoID, name, d)
-			if err == nil && !stays {
-				stays, err = g.heldElsewhere(ctx, tx, st, repoID, name, d)
-			}
-			if err != nil {
-				return err
+			stays := g.heldElsewhere(d, refs[d])
+			if !stays && slices.Contains(manifests, d) { // only a manifest has tags
+				if stays, err = g.taggedElsewhere(ctx, tx, st, repoID, name, d); err != nil {
+					return err
+				}
 			}
 			if stays {
 				g.kept[p], changed = true, true
@@ -106,19 +114,15 @@ func (g *movedName) taggedElsewhere(ctx context.Context, tx formats.Tx, st Store
 	return false, nil
 }
 
-// heldElsewhere reports whether a manifest the move does not take names d.
-func (g *movedName) heldElsewhere(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, d [32]byte) (bool, error) {
-	refs, err := st.ReferencedBy(ctx, tx, repoID, name, d)
-	if err != nil {
-		return false, err
-	}
+// heldElsewhere reports whether a manifest the move does not take is among those that name d.
+func (g *movedName) heldElsewhere(d [32]byte, refs [][32]byte) bool {
 	for _, r := range refs {
 		if r == d {
 			continue
 		}
 		if p, ok := g.digests[r]; !ok || g.kept[p] {
-			return true, nil
+			return true
 		}
 	}
-	return false, nil
+	return false
 }

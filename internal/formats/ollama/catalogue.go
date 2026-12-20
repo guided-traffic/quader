@@ -3,11 +3,13 @@ package ollama
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -173,6 +175,9 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 	if look, ok := askedTag(named, rq.Filter, listed); ok {
 		if _, held := facts[look]; !held {
 			v, found, err := tagFacts(ctx, u, n, look)
+			if refused, ok := refusedTag(look, err); ok && named == "" && len(facts)+len(listed) > 0 {
+				v, found, err = refused, true, nil // one tag of a list: its row says so, and the others stay
+			}
 			if err != nil {
 				return discover.PackageInfo{}, err
 			}
@@ -236,13 +241,30 @@ func cloudListed(facts map[string]discover.VersionFacts, listed []string) []stri
 
 // readMarks reads, of at most maxMarksRead of the tags, the manifest and, of a model of no layer, the config, to flag a cloud model
 // (Q-OLL-66): the listed tags ollama.com names as cloud models, then the held tags small enough to be a stub, whose stored manifest
-// costs no request. A tag that cannot be read keeps what the lookup knows of it; nothing here fails the lookup.
+// costs no request. A tag whose manifest is refused says so; one that cannot be read keeps what the lookup knows of it. Nothing here
+// fails the lookup.
 func readMarks(ctx context.Context, u discover.Upstream, name string, facts map[string]discover.VersionFacts, tags []string) {
 	for _, tag := range tags[:min(len(tags), maxMarksRead)] {
-		if v, found, err := tagFacts(ctx, u, name, tag); err == nil && found {
+		v, found, err := tagFacts(ctx, u, name, tag)
+		if refused, ok := refusedTag(tag, err); ok {
+			v, found, err = refused, true, nil
+		}
+		if err == nil && found {
 			facts[tag] = v
 		}
 	}
+}
+
+// refusedTag is a tag whose manifest the reader refuses, with the reason; ok is false for any other error, and for none (Q-OLL-72).
+func refusedTag(tag string, err error) (discover.VersionFacts, bool) {
+	if !errors.Is(err, errRefused) {
+		return discover.VersionFacts{}, false
+	}
+	why := err.Error()
+	if e, ok := errs.As(err); ok {
+		why = e.Detail
+	}
+	return discover.VersionFacts{Version: tag, Refused: why}, true
 }
 
 // tagFacts are the facts of a tag read from its manifest through u (the stored copy where the remote holds one): its digest and the
@@ -269,7 +291,7 @@ func repositoryOf(u discover.Upstream) discover.RepositoryIDer {
 }
 
 // upstreamTag reads a tag's manifest through u: the stored copy where the remote holds one, otherwise fetched without storing it. A
-// manifest the reader refuses is no version of the name.
+// manifest the reader refuses is an error with errRefused as its cause: the tag is there, and Quader does not take it (Q-OLL-72).
 func upstreamTag(ctx context.Context, u discover.Upstream, name, tag string) (*Manifest, bool, error) {
 	doc, found, err := u.Document(ctx, TagPath(name, tag), "")
 	if err != nil || !found {
@@ -277,13 +299,13 @@ func upstreamTag(ctx context.Context, u discover.Upstream, name, tag string) (*M
 	}
 	fm, err := readFetched(name, doc, "")
 	if err != nil {
-		return nil, false, nil //nolint:nilerr // an upstream's manifest the reader refuses is no version, not a failure of the lookup
+		return nil, false, err
 	}
 	return fm.m, true, nil
 }
 
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): the probe of a tag, as a client's pull of it starts
-// one (probe.go). A tag the upstream does not have is not there.
+// one (probe.go). A tag the upstream does not have is not there; one whose manifest the reader refuses fails with the reason.
 func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, version string) (formats.Probe, bool, error) {
 	n, ok := FoldName(name)
 	tag, tagOK := FoldTag(version)
@@ -296,7 +318,7 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	}
 	fm, err := readFetched(n, doc, "")
 	if err != nil {
-		return formats.Probe{}, false, nil //nolint:nilerr // a manifest the reader refuses names no version to download
+		return formats.Probe{}, false, err
 	}
 	return formats.Probe{
 		Name: n, Version: tag, Files: probeFiles(n, fm.m), Document: formats.Path{Path: TagPath(n, tag)}, Digest: sha256.Sum256(doc),

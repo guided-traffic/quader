@@ -162,10 +162,8 @@ func onRemoved(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEven
 			return err
 		}
 	}
-	for _, d := range sortedDigests(g.blobs) {
-		if err := cascade.blobRemoved(d); err != nil {
-			return err
-		}
+	if err := cascade.blobsRemoved(sortedDigests(g.blobs)); err != nil {
+		return err
 	}
 	for _, d := range sortedDigests(g.manifests) {
 		if err := cascade.manifestRemoved(d); err != nil {
@@ -193,12 +191,29 @@ type cascader struct {
 	name  string
 	g     *removedName
 	paths []string
+	// refs are the manifests that name a digest, as readHolders read them.
+	refs map[[32]byte][][32]byte
 	// removed are the manifests this event takes: its manifest items and the rows it drops (a list's child taken with its blob). The trash
 	// keeps their rows, so their references refuse nothing, here or in the events the cascade runs.
 	removed map[[32]byte]bool
 }
 
 func (c *cascader) add(p string) { c.paths = append(c.paths, p) }
+
+// readHolders reads the manifests that name each of the targets, in one statement for all of them.
+func (c *cascader) readHolders(targets [][32]byte) error {
+	refs, err := c.st.ReferencedByAny(c.ctx, c.tx, c.e.Repo.ID, c.name, targets)
+	if err != nil {
+		return err
+	}
+	if c.refs == nil {
+		c.refs = make(map[[32]byte][][32]byte, len(targets))
+	}
+	for _, d := range targets {
+		c.refs[d] = refs[d]
+	}
+	return nil
+}
 
 func (c *cascader) run() error {
 	if len(c.paths) == 0 {
@@ -237,14 +252,11 @@ func (c *cascader) tagRemoved(sha []byte) error {
 }
 
 // holders are the manifests of the name that name the target and that this removal keeps. A manifest the same delete takes in another
-// event or batch (ItemsEvent.InScope) is removed now, in this transaction, so that the transaction leaves no reference to what goes.
+// event or batch (ItemsEvent.InScope) is removed now, in this transaction, so that the transaction leaves no reference to what goes. It
+// reads what readHolders read of the target.
 func (c *cascader) holders(target [32]byte) ([][32]byte, error) {
-	refs, err := c.st.ReferencedBy(c.ctx, c.tx, c.e.Repo.ID, c.name, target)
-	if err != nil {
-		return nil, err
-	}
 	var held [][32]byte
-	for _, r := range refs {
+	for _, r := range c.refs[target] {
 		if c.removed[r] || r == target || removedBefore(c.ctx, c.name, r) {
 			continue
 		}
@@ -263,9 +275,34 @@ func (c *cascader) holders(target [32]byte) ([][32]byte, error) {
 	return held, nil
 }
 
+// blobsRemoved runs blobRemoved for every blob of the event, with what the database knows of all of them read once.
+func (c *cascader) blobsRemoved(ds [][32]byte) error {
+	if len(ds) == 0 {
+		return nil
+	}
+	if err := c.readHolders(ds); err != nil {
+		return err
+	}
+	recorded, err := c.st.ManifestsAmong(c.ctx, c.tx, c.e.Repo.ID, c.name, ds)
+	if err != nil {
+		return err
+	}
+	models := make(map[[32]byte]bool, len(recorded))
+	for _, d := range recorded {
+		models[d] = true
+	}
+	for _, d := range ds {
+		if err := c.blobRemoved(d, models); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // blobRemoved refuses the removal of a blob a kept manifest names. A blob that is a child of a list has a row of its own: it goes with the
-// blob unless the model's manifest item is stored as well, and takes the blobs no other manifest names.
-func (c *cascader) blobRemoved(d [32]byte) error {
+// blob unless the model's manifest item is stored as well, and takes the blobs no other manifest names; models are the digests that have
+// such a row.
+func (c *cascader) blobRemoved(d [32]byte, models map[[32]byte]bool) error {
 	held, err := c.holders(d)
 	if err != nil {
 		return err
@@ -274,9 +311,8 @@ func (c *cascader) blobRemoved(d [32]byte) error {
 		return errs.E(errs.Conflict, errs.CodeOllamaReferenced,
 			"The blob "+DigestText(d)+" is named by the manifest "+DigestText(held[0])+" of "+c.name+" and cannot be deleted.")
 	}
-	has, err := c.st.HasManifest(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
-	if err != nil || !has {
-		return err
+	if !models[d] {
+		return nil
 	}
 	if c.g.manifests[d] {
 		return nil // the manifest item goes in this event and takes the row
@@ -298,6 +334,9 @@ func (c *cascader) manifestRemoved(d [32]byte) error {
 	}
 	for _, t := range tags {
 		c.add(TagPath(c.name, t))
+	}
+	if err := c.readHolders([][32]byte{d}); err != nil {
+		return err
 	}
 	held, err := c.holders(d)
 	if err != nil {
@@ -329,6 +368,13 @@ func (c *cascader) dropRow(d [32]byte, before int) error {
 		if err := c.st.RemoveManifest(c.ctx, c.tx, c.e.Repo.ID, c.name, d); err != nil {
 			return err
 		}
+	}
+	targets := make([][32]byte, len(refs))
+	for i, r := range refs {
+		targets[i] = r.Target
+	}
+	if err := c.readHolders(targets); err != nil {
+		return err
 	}
 	for _, r := range refs {
 		if c.g.blobs[r.Target] {

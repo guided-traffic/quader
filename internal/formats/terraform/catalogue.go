@@ -249,7 +249,7 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	rel := mp.Release(ver)
 	p := formats.Probe{Name: pkg, Version: ver}
 	for _, pl := range uv.Platforms {
-		if len(p.Files) < formats.MaxProbeFiles {
+		if len(p.Files) < formats.ProbeFilesListed {
 			p.Files = append(p.Files, formats.Path{Path: MirrorFilePath(pkg, ver, rel.ZipName(pl.OS, pl.Arch))})
 		}
 	}

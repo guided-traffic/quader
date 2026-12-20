@@ -362,7 +362,7 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 	if !ok || f.Remote() == nil {
 		return ProbeOff, nil
 	}
-	files := p.Files[:min(len(p.Files), formats.MaxProbeFiles)]
+	files := p.Files[:min(len(p.Files), formats.ProbeFilesListed)]
 	admitted := make([]formats.Path, 0, len(files))
 	for _, file := range files {
 		if r.admits(ctx, rq, f, file) {

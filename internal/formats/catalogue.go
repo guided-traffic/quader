@@ -120,7 +120,7 @@ func checkCatalogue(f Format, d Descriptor) error {
 func ProbeFromPlan(plan discover.Plan, version string) (Probe, bool) {
 	p := Probe{Name: plan.Name, Version: version}
 	for _, it := range plan.Items {
-		if it.Version == version && len(p.Files) < MaxProbeFiles {
+		if it.Version == version && len(p.Files) < ProbeFilesListed {
 			p.Files = append(p.Files, Path{Path: it.Path})
 		}
 	}

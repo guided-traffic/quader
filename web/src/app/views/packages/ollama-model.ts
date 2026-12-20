@@ -61,6 +61,8 @@ export interface OllamaModel {
   readonly manifest: { readonly digest: string; readonly mediaType: string; readonly size: number } | null;
   readonly config: { readonly digest: string; readonly size: number } | null;
   readonly layers: readonly OllamaLayer[];
+  /** The layers beyond those of `layers`, which the server does not list: a model in safetensors has one per tensor. */
+  readonly moreLayers: number;
   readonly children: readonly OllamaChild[];
   readonly texts: readonly OllamaText[];
   readonly params: readonly OllamaParam[];
@@ -86,6 +88,7 @@ export function ollamaModelOf(metadata: Rec | undefined): OllamaModel | null {
     manifest: m ? { digest: str(m, 'digest'), mediaType: str(m, 'mediaType'), size: num(m, 'size') } : null,
     config: c ? { digest: str(c, 'digest'), size: num(c, 'size') } : null,
     layers: records(metadata['layers']).map((l) => ({ role: str(l, 'role'), mediaType: str(l, 'mediaType'), digest: str(l, 'digest'), size: num(l, 'size') })),
+    moreLayers: num(metadata, 'moreLayers'),
     children: records(metadata['children']).map((l) => ({ digest: str(l, 'digest'), mediaType: str(l, 'mediaType'), runner: str(l, 'runner'), format: str(l, 'format') })),
     texts: records(metadata['texts'])
       .map((t) => ({ role: str(t, 'role'), text: str(t, 'text'), size: num(t, 'size'), truncated: t['truncated'] === true, path: str(t, 'path') }))
@@ -111,7 +114,7 @@ export function ollamaPart(m: OllamaModel | null): ImagePart | null {
     config: m.config ? blob(m.config.digest, '', m.config.size) : null,
     layers,
     layerNames: layerNames(layers, new Map()),
-    moreLayers: 0,
+    moreLayers: m.moreLayers,
     configuration: null,
   };
 }

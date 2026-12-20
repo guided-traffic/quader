@@ -447,6 +447,29 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-OLL-016 a tag Quader does not accept says so with the reason on demand and offers no download', async () => {
+    const reason = 'The upstream served a manifest the registry does not accept (MANIFEST_INVALID): a model names more than 10000 layers.';
+    const { root, fixture } = await open({
+      manage: true,
+      url: '/projects/web/repositories/npmjs/upstream?q=gitlab',
+      fake: (c) => {
+        c.hits = SEARCH_HITS;
+        c.packages['gitlab-ai-provider'] = upstreamPackage({
+          name: 'gitlab-ai-provider',
+          versions: [upstreamVersion({ version: 'big', size: null, refused: reason }), upstreamVersion({ version: 'latest' })],
+        });
+      },
+    });
+    hitRow(root, 'gitlab-ai-provider').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    const big = versionRow(root, 'big');
+    expect(text(big.querySelector('th .facts-line')!)).toContain('Quader does not accept this version');
+    expect([...big.querySelectorAll('td.cache-cell button')]).toEqual([]);
+    expect(big.querySelector('quader-technical-details')).not.toBeNull();
+    expect(versionRow(root, 'latest').querySelector('quader-technical-details')).toBeNull();
+    await expectAccessible(root);
+  });
+
   it('R-OLL-016 a cloud model offers no download into the cache: its Cache column says Not stored alone, also where it is not delivered', async () => {
     const { root, fixture } = await open({
       manage: true,

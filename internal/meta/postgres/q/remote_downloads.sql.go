@@ -10,7 +10,7 @@ import (
 )
 
 const remoteDownloadActive = `-- name: RemoteDownloadActive :many
-SELECT to_jsonb(d.*)::text AS doc
+SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc
   FROM remote_download d
  WHERE d.repo_id = $1::bigint AND d.name = $2::text AND d.version = ANY($3::text[])
    AND d.state IN ('waiting', 'running')
@@ -22,7 +22,8 @@ type RemoteDownloadActiveParams struct {
 	Versions []string
 }
 
-// The waiting and running rows of the versions of a package (remotecuration.Queue.Active, the conflict of an insert).
+// The waiting and running rows of the versions of a package (remotecuration.Queue.Active, the conflict of an insert), without the
+// files of their probes, as RemoteDownloadList answers them.
 func (q *Queries) RemoteDownloadActive(ctx context.Context, arg RemoteDownloadActiveParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, remoteDownloadActive, arg.RepoID, arg.Name, arg.Versions)
 	if err != nil {
@@ -919,7 +920,7 @@ func (q *Queries) RemoteDownloadLimitsPrune(ctx context.Context, nowUs int64) (i
 }
 
 const remoteDownloadList = `-- name: RemoteDownloadList :many
-SELECT to_jsonb(d.*)::text AS doc,
+SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc,
        (CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END)::int AS rank
   FROM remote_download d
  WHERE d.repo_id = $1::bigint
@@ -961,7 +962,8 @@ type RemoteDownloadListRow struct {
 // One page of a repository's queue (R-CUR-012): running before waiting before the rest, newest first within each; the rows queued
 // together (a bulk's, which share one creation time) in the order they run, by their id (UUIDv7, the order of RemoteDownloadDue's tie,
 // Q-CUR-181); every filter is optional (an empty value matches all), and hide_origin leaves the rows of that origin out (a request's
-// examination for a caller who may not decide, Q-CUR-283). The cursor is the last row's rank, creation time and id.
+// examination for a caller who may not decide, Q-CUR-283). The cursor is the last row's rank, creation time and id. A row comes without
+// the files of its probe: a version may name thousands, which the run alone reads (RemoteDownloadGet).
 func (q *Queries) RemoteDownloadList(ctx context.Context, arg RemoteDownloadListParams) ([]RemoteDownloadListRow, error) {
 	rows, err := q.db.Query(ctx, remoteDownloadList,
 		arg.RepoID,

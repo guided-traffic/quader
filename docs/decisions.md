@@ -15953,6 +15953,35 @@ counts about six files); keeping `FetchLeadFile` (the number drops with every re
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1407; [api-and-ui.md](spec/api-and-ui.md) R-API-079;
 [formats/conan.md](spec/formats/conan.md) R-CONAN-001, Q-CONAN-42.
 
+### ADR-815 · The format contract lists one file more than a download stores, and says why a version is refused
+
+**Status:** Decided by the development agent on 2026-12-20 (package OLL-FACTS), building
+[Q-OLL-71](spec/formats/ollama.md#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all) and
+[Q-OLL-72](spec/formats/ollama.md#q-oll-72--a-manifest-the-reader-refuses-is-said-not-hidden); it stands until the owner objects. An
+addition: `ContractVersion` stays 28.
+
+**Context.** A download ahead was bounded by 1,000 files, and every format cut what it listed at that number. The run therefore never
+learned that more was there and reported a cut content as whole: an Ollama model of 1,531 layers was shown as stored and then fetched
+from the upstream. The same model was "not found" in a lookup, because the catalogue had no way to say that a version is there and
+Quader does not take it.
+
+**Decision.**
+
+- `formats.MaxProbeFiles` is 10,000, what an OCI image and an Ollama model may name.
+- `formats.ProbeFilesListed` is one more: the most a `Probe`, `ProbeContent`, `ProbeFiles` and `ProbeFromPlan` list. A run that reaches
+  the bound with a file left ends `bounded` and marks nothing as downloaded.
+- `discover.VersionFacts.Refused` is the reason a format's reader refuses a version's document; the API's `refused`.
+
+**Consequences.** Every format gets the honest end without code of its own: an image or a Hugging Face commit of 1,001 to 10,000 files is
+stored whole, a larger one says that it is not. A download may send ten times the requests it could before, within the same time per
+attempt, the same byte bound and the same share of the repository's fetches.
+
+**Alternatives considered.** A flag on `Probe` that says "cut": every format would have to set it, and one that forgets reports a cut
+content as whole. No bound: a document of 4 MiB would decide how many requests one lookup starts.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065,
+Q-REPO-363; [formats/ollama.md](spec/formats/ollama.md) R-OLL-004, R-OLL-016.
+
 ### ADR-845 · A failure of a download says whose it is, keeps what its attempt saw, and is retried only where another attempt can end otherwise
 
 **Status:** Decided by the owner on 2026-12-20 (the order: "Es muss möglich sein, am Fehler zu erkennen, was das Problem war … Mach es
@@ -20456,10 +20485,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-37 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+39 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 37 questions</summary>
+<summary>Q-OLL: 39 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20500,6 +20529,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-68](spec/formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models) | A pull of a cloud model through a remote passes as any model's | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) The stub is fetched, stored and served like every model; the mark says what it is | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
 | [Q-OLL-69](spec/formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests) | The shadowing check reads the tags page ollama.com lists, after the manifests | Decided by the development agent on 2026-12-19 (package OLL-SHADOW, revising Q-OLL-51 for the preset `ollama`, H-3226 narrowed) | (a) After the two manifest probes found nothing, read the page once, in the round of `latest`, through the engine at the preset's catalogue host | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
 | [Q-OLL-70](spec/formats/ollama.md#q-oll-70--a-tags-page-that-links-no-tag-of-the-name-does-not-serve-it) | A tags page that links no tag of the name does not serve it | Decided by the development agent on 2026-12-19 (package OLL-SHADOW) | (a) Not served | [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads) |
+| [Q-OLL-71](spec/formats/ollama.md#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all) | A model names up to 10,000 layers, and a download stores them all | Decided by the development agent on 2026-12-20 (package OLL-FACTS) | (a) 10,000 descriptors, what an OCI image may name, and as many files of one download ([Q-REPO-363](spec/repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download)) | [ADR-815](#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-why-a-version-is-refused) |
+| [Q-OLL-72](spec/formats/ollama.md#q-oll-72--a-manifest-the-reader-refuses-is-said-not-hidden) | A manifest the reader refuses is said, not hidden | Decided by the development agent on 2026-12-20 (package OLL-FACTS) | (a) The asked tag's refusal is the lookup's answer; in a list it stands at the tag | [ADR-815](#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-why-a-version-is-refused) |
 
 </details>
 
@@ -20994,7 +21025,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-360](spec/repositories-and-proxy.md#q-repo-360--a-remote-repository-can-turn-the-background-download-off) | A remote repository can turn the background download off | Decided by the development agent | (a) One switch per remote repository, `remote.downloadOnProbe`, on by default, in the advanced part of the upstream | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
 | [Q-REPO-361](spec/repositories-and-proxy.md#q-repo-361--the-background-download-is-a-job-of-the-worker) | The background download is a job of the worker | Decided by the development agent | (a), on the queue `default` (four workers per replica by default): the queue `mirror` holds passes that run for hours. | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
 | [Q-REPO-362](spec/repositories-and-proxy.md#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica) | The decision on a probe runs after the answer, on the probe's replica | Decided by the development agent | (a) The handler hands the probe over after it answered; the host decides at once in the background of the replica, at most 16 decisions at once, each within 10 s | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
-| [Q-REPO-363](spec/repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download) | What bounds one background download | Decided by the development agent | (a) Per version at most 1,000 files and the repository's `limits.maxArtifactBytes` (10 GiB by default) in sum; per repository at most `limits.maxConcurrentFetches` (64) background downloads queued or running; each request within the background share and yielding to clients | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
+| [Q-REPO-363](spec/repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download) | What bounds one background download | Decided by the development agent | (a) Per version at most 1,000 files and the repository's `limits.maxArtifactBytes` (10 GiB by default) in sum; per repository at most `limits.maxConcurrentFetches` (64) background downloads queued or running; each request within the background share and yielding to clients | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [ADR-815](#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-why-a-version-is-refused) |
 | [Q-REPO-364](spec/repositories-and-proxy.md#q-repo-364--stored-already-is-read-from-the-files-the-answer-names) | Stored already is read from the files the answer names | Decided by the development agent | (a) The files the probe's answer names: the version's file; of an OCI image its manifest, config and layers; of an index its manifest and the manifests of the listed platforms | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
 | [Q-REPO-365](spec/repositories-and-proxy.md#q-repo-365--the-include-and-exclude-patterns-hold-for-every-background-fill) | The include and exclude patterns hold for every background fill | Decided by the development agent | (a) The mirror host's fill refuses a file the patterns do not admit, by name or by path as the format matches and in either spelling of a name (an official image of Docker Hub is stored as `library/nginx`, typed and patterned as `nginx`, Q-OCI-129), before the engine is asked | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
 | [Q-REPO-366](spec/repositories-and-proxy.md#q-repo-366--a-background-download-is-audited-by-its-fills-and-counted-by-one-metric-family) | A background download is audited by its fills and counted by one metric family | Decided by the development agent | (a) No event of its own; each fill records the populate event as a pass's does, for `system:background-download` with the reason `background-download`; one counter family by format and outcome | — |

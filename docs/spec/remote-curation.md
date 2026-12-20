@@ -1077,7 +1077,8 @@ Priority: **P1** · Covers: RMT-027
     repo_id         bigint      NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
     name            text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 1024),
     version         text        NOT NULL CHECK (char_length(version) <= 256), -- '' for a file of no version (an OCI blob)
-    probe           jsonb       NULL,      -- {files[], document, digest}: what the run starts from, when a probe or a plan named it
+    probe           jsonb       NULL,      -- {files[], document, digest}: what the run starts from, when a probe or a plan named it;
+                                           -- a list of rows comes without the files, which may be 10,000
     origin          text        NOT NULL CHECK (origin IN ('person', 'request', 'allow', 'bulk', 'sync', 'probe', 'client')),
     bulk_id         uuid        NULL REFERENCES remote_download_bulks (id) ON DELETE CASCADE,
     request_id      uuid        NULL REFERENCES remote_delivery_requests (id) ON DELETE SET NULL,
@@ -1532,7 +1533,7 @@ CREATE TABLE remote_examinations (
   version     text        NOT NULL,
   fetched_at  timestamptz NOT NULL DEFAULT now(),
   request_id  uuid        NULL REFERENCES remote_delivery_requests (id) ON DELETE SET NULL,
-  files       text[]      NOT NULL DEFAULT '{}' CHECK (cardinality(files) <= 2000), -- the paths its runs stored or found (Q-CUR-140)
+  files       text[]      NOT NULL DEFAULT '{}' CHECK (cardinality(files) <= 20000), -- the paths its runs stored or found (Q-CUR-140)
   PRIMARY KEY (repo_id, name, version)
 );
 CREATE INDEX remote_examinations_age ON remote_examinations (fetched_at);
@@ -6200,6 +6201,9 @@ a cached document), and its manifests and layers are named by digest and shared 
 
 **Choice:** (a). **Rationale:** the development agent would revisit it when R-STOR-045 removes unused files, which takes the shared layers
 no tag needs any more.
+
+**Revised on 2026-12-20** (OLL-FACTS): at most 20,000 paths, two whole downloads of the bound of
+[Q-REPO-363](repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download) (migration 00326).
 
 **Revisited on 2026-12-05 (W-82, H-1842):** what was fetched for an examination and never delivered was never cache a process consumed, so
 D11 does not keep it, and R-STOR-045 leaves a remote without a period alone. (a) stays for the files of a version; beside it the retention

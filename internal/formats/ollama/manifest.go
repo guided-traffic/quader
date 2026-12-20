@@ -35,8 +35,9 @@ const (
 const (
 	// MaxManifestBytes bounds a manifest or a list.
 	MaxManifestBytes = 4 << 20
-	// MaxDescriptors bounds the layers of a model and the children of a list.
-	MaxDescriptors = 1024
+	// MaxDescriptors bounds the layers of a model and the children of a list: what an OCI image may name (Q-OLL-71). A model in
+	// safetensors has a layer per tensor, 2,220 in the largest measured.
+	MaxDescriptors = 10_000
 	// maxChildText bounds a child's runner and format, as the table does.
 	maxChildText = 64
 	maxDepth     = 32

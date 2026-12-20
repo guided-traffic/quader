@@ -136,7 +136,7 @@ type RemoteAdapter interface {
 	// ProbeContent returns the files the background download of a probed version stores (repositories-and-proxy.md R-REPO-065):
 	// the files of p and, for a format whose files name further content, that content (an OCI index the manifests of the platforms
 	// the repository's list selects, an image manifest its config and layers). It reads the documents and manifests it needs through
-	// u, as a mirror's plan does (u.Artifact stores what it reads), and returns at most MaxProbeFiles files, each once. The decision
+	// u, as a mirror's plan does (u.Artifact stores what it reads), and returns at most ProbeFilesListed files, each once. The decision
 	// on a probe calls it too, with a u that reads the cache alone (Q-REPO-501): Artifact finds only a stored file, Get and Document
 	// fail. A format whose version is one file returns p.Files. It is a method of the contract, not an optional interface, so that a
 	// format with the class remote cannot leave it out unnoticed (contract version 7).
@@ -144,13 +144,13 @@ type RemoteAdapter interface {
 }
 
 // ProbeFiles is the content of a probe whose files are all of it, as [RemoteAdapter.ProbeContent] returns it: one item per file, in
-// order, each once, at most MaxProbeFiles. The formats whose version is one file (npm's tarball, NuGet's package, an Ansible
+// order, each once, at most ProbeFilesListed. The formats whose version is one file (npm's tarball, NuGet's package, an Ansible
 // collection's archive, a Debian package file) return it.
 func ProbeFiles(p Probe) []discover.Item {
-	out := make([]discover.Item, 0, min(len(p.Files), MaxProbeFiles))
+	out := make([]discover.Item, 0, min(len(p.Files), ProbeFilesListed))
 	seen := map[string]bool{}
 	for _, f := range p.Files {
-		if f.Path == "" || seen[f.Path] || len(out) == MaxProbeFiles {
+		if f.Path == "" || seen[f.Path] || len(out) == ProbeFilesListed {
 			continue
 		}
 		seen[f.Path] = true
@@ -159,9 +159,14 @@ func ProbeFiles(p Probe) []discover.Item {
 	return out
 }
 
-// MaxProbeFiles bounds the files of one background download (R-REPO-065): the bound of the children of an OCI index a mirror's plan
-// reads (oci.md, Mirror discovery). A probe with more files, and content of more, is cut at this many.
-const MaxProbeFiles = 1000
+const (
+	// MaxProbeFiles bounds the files one background download stores (R-REPO-065): as many as an OCI image or an Ollama model may name
+	// (oci/manifest.MaxDescriptors, ollama.MaxDescriptors), so that a version a repository takes is downloaded whole (Q-REPO-363).
+	MaxProbeFiles = 10_000
+	// ProbeFilesListed is what a probe and its content list at most: one file more than a download stores, so that the run that meets
+	// it ends bounded instead of reporting a cut content as whole.
+	ProbeFilesListed = MaxProbeFiles + 1
+)
 
 // Probe is a request that named exactly one version or one file of a remote repository without fetching its content
 // (repositories-and-proxy.md R-REPO-065): the manifest of an OCI tag, the version document of npm, a HEAD of a file. The format's

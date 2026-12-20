@@ -18,7 +18,9 @@ import (
 //	kind        "model" or "list"
 //	manifest    {digest, mediaType, size}: a detail of the page (R-UI-283)
 //	config      {digest, size} of a model
-//	layers      [{role, mediaType, digest, size}] of a model in the manifest's order; role is the media type's last word ("model", "template")
+//	layers      [{role, mediaType, digest, size}] of a model in the manifest's order, the first 100; role is the media type's last word
+//	            ("model", "template")
+//	moreLayers  the number of layers beyond them: a model in safetensors has one per tensor
 //	children    [{digest, mediaType, runner, format}] of a list
 //	modelFacts  [{key, value, plain}] of the config, the platform's block of a model's facts; the first four plain
 //	texts       [{role, text, size, truncated, path}] of the template, the system prompt and the licences, each up to 256 KiB
@@ -32,6 +34,8 @@ import (
 const (
 	maxConfigBytes = 64 << 10
 	maxTextBytes   = 256 << 10
+	// maxViewLayers bounds the layers the page lists.
+	maxViewLayers = 100
 )
 
 // layerTypePrefix is the media type of every Ollama layer before its role.
@@ -150,11 +154,15 @@ func describeTag(ctx context.Context, st Store, v formats.ViewVersion) (formats.
 	}
 	md["kind"] = "model"
 	md["config"] = viewBlob{Digest: m.Config.Digest, Size: m.Config.Size}
-	layers := make([]viewLayer, 0, len(m.Layers))
-	for _, l := range m.Layers {
+	shown := m.Layers[:min(len(m.Layers), maxViewLayers)]
+	layers := make([]viewLayer, 0, len(shown))
+	for _, l := range shown {
 		layers = append(layers, viewLayer{Role: roleOf(l.MediaType), MediaType: l.MediaType, Digest: l.Digest, Size: l.Size})
 	}
 	md["layers"] = layers
+	if more := len(m.Layers) - len(shown); more > 0 {
+		md["moreLayers"] = more
+	}
 	return d, true, describeContent(ctx, st, v, m, &d)
 }
 

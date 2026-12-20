@@ -145,6 +145,15 @@ func (s *Store) SignTokenRequest(ctx context.Context, repoID int64, tokenURL str
 	return rows.SignTokenRequest(key, tokenURL)
 }
 
+// IsChild implements the port: whether a recorded list of the name names the target as a child.
+func (s *Store) IsChild(ctx context.Context, repoID int64, name string, target [32]byte) (child bool, err error) {
+	err = s.read(ctx, nil, func(qs *q.Queries) error {
+		child, err = qs.OllamaIsChild(ctx, q.OllamaIsChildParams{RepoID: repoID, Name: name, Target: target[:]})
+		return err
+	})
+	return child, err
+}
+
 // HeldTags implements the port (OllamaHeldTags).
 func (s *Store) HeldTags(ctx context.Context, repoID int64, name string, limit int) ([]rows.HeldTag, error) {
 	var rs []q.OllamaHeldTagsRow

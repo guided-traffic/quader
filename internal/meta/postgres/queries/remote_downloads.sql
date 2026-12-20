@@ -33,8 +33,9 @@ ON CONFLICT DO NOTHING
 RETURNING to_jsonb(remote_download.*)::text AS doc;
 
 -- name: RemoteDownloadActive :many
--- The waiting and running rows of the versions of a package (remotecuration.Queue.Active, the conflict of an insert).
-SELECT to_jsonb(d.*)::text AS doc
+-- The waiting and running rows of the versions of a package (remotecuration.Queue.Active, the conflict of an insert), without the
+-- files of their probes, as RemoteDownloadList answers them.
+SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc
   FROM remote_download d
  WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = ANY(sqlc.arg(versions)::text[])
    AND d.state IN ('waiting', 'running');
@@ -136,8 +137,9 @@ DELETE FROM remote_download_bulks b
 -- One page of a repository's queue (R-CUR-012): running before waiting before the rest, newest first within each; the rows queued
 -- together (a bulk's, which share one creation time) in the order they run, by their id (UUIDv7, the order of RemoteDownloadDue's tie,
 -- Q-CUR-181); every filter is optional (an empty value matches all), and hide_origin leaves the rows of that origin out (a request's
--- examination for a caller who may not decide, Q-CUR-283). The cursor is the last row's rank, creation time and id.
-SELECT to_jsonb(d.*)::text AS doc,
+-- examination for a caller who may not decide, Q-CUR-283). The cursor is the last row's rank, creation time and id. A row comes without
+-- the files of its probe: a version may name thousands, which the run alone reads (RemoteDownloadGet).
+SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc,
        (CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END)::int AS rank
   FROM remote_download d
  WHERE d.repo_id = sqlc.arg(repo_id)::bigint

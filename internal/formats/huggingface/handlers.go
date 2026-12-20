@@ -199,7 +199,7 @@ func (f Format) probeModel(ctx context.Context, rq *formats.Request, id, commit 
 }
 
 // commitProbe is the probe of a commit: of a model, the files of its listing that downloadFiles names and the commit's model card
-// (Q-HF-47), at most MaxProbeFiles, none when downloadFiles names no file; of a dataset, the card alone, none without one (R-HF-044,
+// (Q-HF-47), at most ProbeFilesListed, none when downloadFiles names no file; of a dataset, the card alone, none without one (R-HF-044,
 // Q-HF-141): a dataset runs to terabytes, and its clients send a HEAD before each file they read, which probes that file.
 func commitProbe(l *Listing, id string, s settings) (formats.Probe, bool) {
 	p := formats.Probe{Name: id, Version: l.Commit}
@@ -209,7 +209,7 @@ func commitProbe(l *Listing, id string, s settings) (formats.Probe, bool) {
 	}
 	m := newFileMatcher(s.DownloadFiles)
 	for _, e := range l.Entries {
-		if e.IsFile() && m.Match(e.Path) && len(p.Files) < formats.MaxProbeFiles {
+		if e.IsFile() && m.Match(e.Path) && len(p.Files) < formats.ProbeFilesListed {
 			p.Files = append(p.Files, formats.Path{Path: FilePath(id, l.Commit, e.Path)})
 		}
 	}

@@ -604,7 +604,7 @@ The format's probes ([R-REPO-065](../repositories-and-proxy.md#r-repo-065--a-pro
 
 The tree and paths-info are no probes: a client reads them to choose among the files. `huggingface.downloadFiles` is a list of patterns
 in the advanced settings of a remote, the value in the field `*.json, *.safetensors, *.txt, *.model, *.jinja` (`*` within a path segment,
-`**` across segments; at most 64 patterns of at most 256 characters). The background download's bounds are R-REPO-065's: 1,000 files and
+`**` across segments; at most 64 patterns of at most 256 characters). The background download's bounds are R-REPO-065's: 10,000 files and
 `limits.maxArtifactBytes` in sum.
 
 Acceptance criteria: unit `TestR_REPO_065_WhatAProbeOfHuggingFaceIs` with `formattest.MemRemote`; the row of

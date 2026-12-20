@@ -51,13 +51,13 @@ func probeTag(ctx context.Context, rq *formats.Request, name, tag string, digest
 
 // ProbeContent implements [formats.RemoteAdapter] (R-REPO-065, R-OLL-016): the files of the probe, and below the manifest among them
 // what it names, read through u (u.Artifact stores what it reads): a model's config and layers; a list's children, each read as the
-// blob a client fetches it as, and each child's config and layers. The content is cut at formats.MaxProbeFiles files.
+// blob a client fetches it as, and each child's config and layers. The content is cut at formats.ProbeFilesListed files.
 func (remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p formats.Probe) ([]discover.Item, error) {
 	b := &probeBuilder{version: p.Version, seen: map[string]bool{}, children: map[string]bool{}}
 	for _, f := range p.Files {
 		b.add(f.Path)
 	}
-	for i := 0; i < len(b.items) && len(b.items) < formats.MaxProbeFiles; i++ {
+	for i := 0; i < len(b.items) && len(b.items) < formats.ProbeFilesListed; i++ {
 		path := b.items[i].Path
 		name, kind, _, ok := splitLayout(path)
 		if !ok || (kind != dirManifests && !b.children[path]) {
@@ -85,7 +85,7 @@ func (remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p fo
 			b.children[BlobPath(name, c.Digest)] = true
 		}
 	}
-	return b.items[:min(len(b.items), formats.MaxProbeFiles)], nil
+	return b.items[:min(len(b.items), formats.ProbeFilesListed)], nil
 }
 
 // probeBuilder collects the items of a probe's content, each path once.

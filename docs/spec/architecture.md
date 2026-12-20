@@ -1964,7 +1964,7 @@ type RemoteAdapter interface {
 	UpstreamQuery(ctx context.Context, rc RemoteContext, q Query) (*http.Request, error)
 	// ProbeContent returns the files the background download of a probed version stores (R-REPO-065): the files of p and what they
 	// name (an OCI index the manifests of the platforms of oci.platforms, an image manifest its config and layers), read through u as
-	// a mirror's plan reads (u.Artifact stores what it reads), at most MaxProbeFiles (1,000), each once. A format whose version is one
+	// a mirror's plan reads (u.Artifact stores what it reads), at most ProbeFilesListed, each once. A format whose version is one
 	// file returns ProbeFiles(p). A method of the contract, so that a format with the class remote cannot leave it out (version 7).
 	ProbeContent(ctx context.Context, u discover.Upstream, p Probe) ([]discover.Item, error)
 }
@@ -3610,8 +3610,9 @@ the path of a stored artifact the format refuses because its bytes are not those
 bytes; the engine writes the security event `proxy.integrity_mismatch` and counts the mismatch, as for a fill the format refused, and the
 call never fails or changes the answer ([ADR-636](../decisions.md#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher),
 formats/go.md Q-GO-45). `ProbeFiles` is the content of a probe whose files are
-all of it, which `ProbeContent` returns for the formats whose version is one file, and `MaxProbeFiles` (1,000) bounds the files of one
-background download.
+all of it, which `ProbeContent` returns for the formats whose version is one file, and `MaxProbeFiles` (10,000) bounds the files of one
+background download. A format lists at most `ProbeFilesListed`, one file more, so that the run says `bounded` of a content it cuts
+([ADR-815](../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-why-a-version-is-refused)).
 `VirtualAdapter.Merge` returns a `MergeResult`: the merged document and, as `LeftOutMember`s, the remote members it left out because
 `LeavesOut` holds for what it met reading them (a member failure while the request goes on), each `Held` when the merge still lists the
 versions that member holds; the engine serves such a merge as partial, and answers the first failure only when every member was left

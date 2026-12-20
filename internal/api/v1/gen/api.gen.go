@@ -31138,6 +31138,10 @@ type UpstreamVersion struct {
 	// Queued The queue row of a download of the version that waits or runs (R-CUR-011), null for none.
 	Queued *UpstreamQueued `json:"queued"`
 
+	// Refused Why the repository takes no such version: what Quader refuses of the document the upstream answered, in English (an Ollama
+	// tag's manifest, formats/ollama.md Q-OLL-72); absent for a version whose document was read, or was not asked for.
+	Refused *string `json:"refused,omitempty"`
+
 	// Request The open request entry of a subject (R-CUR-015), null for none.
 	Request *UpstreamRequestState `json:"request"`
 

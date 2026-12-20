@@ -319,7 +319,7 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 			return p, true, nil
 		}
 		f.Platform = l.Platform
-		if len(p.Files) < formats.MaxProbeFiles {
+		if len(p.Files) < formats.ProbeFilesListed {
 			p.Files = append(p.Files, formats.Path{Path: names.GemPath(f)})
 		}
 	}

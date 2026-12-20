@@ -29993,6 +29993,11 @@ export interface components {
              */
             platforms: string[];
             digest: string | null;
+            /**
+             * @description Why the repository takes no such version: what Quader refuses of the document the upstream answered, in English (an Ollama
+             *     tag's manifest, formats/ollama.md Q-OLL-72); absent for a version whose document was read, or was not asked for.
+             */
+            refused?: string;
             delivery: components["schemas"]["DeliveryDecision"];
             /** @enum {string} */
             stored: "none" | "whole";

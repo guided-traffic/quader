@@ -554,6 +554,9 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 			"delivery": toDeliveryDecision(s.catalogueDecider().Decide(c.ctx, repoID, name, v.Version), mode), "stored": st,
 			"queued": queuedRow(queued, v.Version), "request": requestRow(openOf(open, v.Version)),
 		}
+		if v.Refused != "" {
+			row["refused"] = v.Refused
+		}
 		if c.manager {
 			row["inherited"] = toDeliveryDecision(c.repo.Delivery().Inherited(name, v.Version), mode)
 		}

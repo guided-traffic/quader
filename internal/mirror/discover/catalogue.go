@@ -427,6 +427,9 @@ type VersionFacts struct {
 	Flags     []string
 	Platforms []string
 	Digest    string
+	// Refused says why Quader takes no such version: what the format's reader refuses of the document the upstream answered, in English
+	// (an Ollama manifest, formats/ollama.md Q-OLL-72); "" for a version whose document was read or was not asked for.
+	Refused string
 }
 
 // PackageInfo is a package looked up by its exact name and one page of its versions, newest first by the format's order.

@@ -183,6 +183,8 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (OL-1): [manifest.go](../../../internal/formats/ollama/manifest.go) and
 [inspect.go](../../../internal/formats/ollama/inspect.go) (kit check 6); unit `TestR_OLL_004_TheReaderReadsTheRegistriesManifests`,
 `TestR_OLL_004_AListNamesItsChildrenWithoutSizes`, `TestR_OLL_004_TheReaderRefusesWhatIsNotAManifest`, fuzz `FuzzR_OLL_004_Parse`.
+A model of a layer per tensor (2026-12-20, package OLL-FACTS): unit `TestR_OLL_004_AModelOfALayerPerTensorIsTakenWhole` (a tenth of a
+second; 1,531 layers of about 10 bytes, generated).
 
 - **Types.** Accepted are `application/vnd.docker.distribution.manifest.v2+json` (a model) and
   `application/vnd.ollama.manifest.list.v2+json` (a list). Any other type answers 400 `MANIFEST_INVALID`. The document's `mediaType`,
@@ -190,7 +192,8 @@ Status: **Built** (OL-1): [manifest.go](../../../internal/formats/ollama/manifes
 - **The reader** is the format's own, on the platform's bounded JSON reader for untrusted input (`internal/formats/untrusted`, R-ARCH-028),
   and as strict as R-OCI-013 step 3: one key twice, a key that differs only in case from one read, a document that is not UTF-8 or has data
   after its value, and a size that is no plain integer are `MANIFEST_INVALID`; unknown fields, `from`, `name`, `runner` and `format`
-  are kept as they came. A body above 4 MiB answers 413 `SIZE_INVALID`; at most 1,024 layers or children.
+  are kept as they came. A body above 4 MiB answers 413 `SIZE_INVALID`; at most 10,000 layers or children
+  ([Q-OLL-71](#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all)).
 - **A model** has `schemaVersion` 2, a `config` and `layers`, each descriptor a valid digest, a non-negative integer `size` and a media
   type in RFC 6838's form. Layer types are not restricted beyond that form: Ollama adds types (`draft`, `json`), and a stored model must
   pull with the client that pushed it.
@@ -636,7 +639,8 @@ OLL-LOOKUP): [library.go](../../../internal/formats/ollama/library.go), [cloud.g
 `TestR_OLL_016_ATagsPageListsTheModelsOwnTags`, `TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists`,
 `TestR_OLL_016_ACloudModelIsReadFromItsConfig` (milliseconds, the recorded answers of
 [testdata](../../../internal/formats/ollama/testdata): two tags pages trimmed to 2 and 6 KB, a manifest of 264 bytes and its config of
-302 bytes); web unit "R-OLL-016 a cloud model of Ollama …" of `remote-upstream.spec.ts`; render `repository-ollama-upstream-lookup`.
+302 bytes); web unit "R-OLL-016 a cloud model of Ollama …" of `remote-upstream.spec.ts`; render `repository-ollama-upstream-lookup`. A
+refused manifest (OLL-FACTS): unit `TestR_OLL_016_ALookupSaysWhyATagIsNotTaken`, web unit "R-OLL-016 a tag Quader does not accept …".
 
 - **Catalogue** (R-CUR-007, Q-OLL-13): the lookup by exact name; no search (`NoSearch`: "registry.ollama.ai and Hugging Face's Ollama
   view answer no search; enter a model's name, such as library/llama3.2"); no levels (`NoLevels`: a name names its namespace and its
@@ -659,6 +663,10 @@ OLL-LOOKUP): [library.go](../../../internal/formats/ollama/library.go), [cloud.g
   Q-OLL-68). Hugging Face's
   preset answers `latest` with its default quantisation, so a repository's name without a tag is found [V-live 2026-12-18:
   `hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF`, asked in lower case, answered after a redirect on the same host].
+- **A tag whose manifest the reader refuses** (R-OLL-004) is there, and the lookup says what is wrong with it: a lookup of that tag, or
+  of a name of which nothing else is known, answers 502 `upstream_failed` with the reader's reason; in a list the tag's row carries the
+  reason (`refused` of the API) and offers no download; a download of it fails with the reason
+  ([Q-OLL-72](#q-oll-72--a-manifest-the-reader-refuses-is-said-not-hidden)).
 - **Probes** (R-REPO-065): `GET` and `HEAD` of a manifest by tag, each a version's probe; the background download fills the tag's blobs
   and, for a list, every child and its blobs, so a second pull under the malware switch finds them checked (R-MAL-017's reasoning).
 - **One download** is one tag pulled with its blobs (`DownloadUnitImage`, R-OPS-049); the data port resolves a blob's digest to the
@@ -1535,6 +1543,63 @@ a markup the reader no longer understands ([H-4258](#h-4258--the-tags-ollamacom-
 
 **Choice:** (a). **Applied in the spec:** H-3226, H-4258.
 
+### Q-OLL-71 · A model names up to 10,000 layers, and a download stores them all
+
+Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS) — selected from the options below; it stands until the
+owner objects. **Built:** `MaxDescriptors` of [manifest.go](../../../internal/formats/ollama/manifest.go), `formats.MaxProbeFiles` of
+[remote.go](../../../internal/formats/remote.go).
+
+Context: a model in safetensors has a layer per tensor. Measured on `registry.ollama.ai` on 2026-12-20: `muse-glimmer-1.5:30b-nvfp4`
+1,531 layers in 316 KB, `x/z-image-turbo` 2,220 in 464 KB. The bound of 1,024 refused both, for a pull, a push and a lookup, and a
+download ahead was cut at 1,000 files and reported as whole.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 10,000 descriptors, what an OCI image may name, and as many files of one download ([Q-REPO-363](../repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download)) (chosen) | One bound for both registries; four times the largest model known; the 4 MiB of a manifest hold about 20,000 layers as Ollama writes them (211 bytes each), so the number, not the size, says no | What multiplies by it was made to bear it: see below |
+| (b) 4,096 | A smaller worst case | Twice the largest model of today: the same defect again with the next one |
+| (c) No bound beside the 4 MiB | Nothing to raise again | Descriptors of 100 bytes fit 40,000 times: rows, statements and file requests without a stated end |
+
+What multiplies by the bound, and what holds it:
+
+| Work | Per model | Bound |
+|---|---|---|
+| Rows of a push or a fill | one of `ollama_references` per layer | one statement for all |
+| The check of a push | the items of the config and the layers | one statement for all |
+| The fill of a small blob asks whether it is a list's child | one read of an index; before, every reference of every manifest that names the blob | `OllamaIsChild` |
+| A removal asks which manifests name each blob | one statement for all targets; before, one per blob | `OllamaReferencedByAny` |
+| A removal takes the items of a model, each with its event | 3.8 ms a layer, all in one transaction under the model's lock | none; measured below |
+| A client's pull and push | two reads of a layer (H-3111), a `HEAD` and two writes of one | the endpoint's rate class ([H-4393](#h-4393--a-model-of-thousands-of-layers-can-run-into-the-endpoints-rate-class)) |
+| The run of a download | one request per file, 30 minutes per attempt, the files stored before are not asked again | 10,000 files, then the row ends `bounded` |
+| The row of a download | the files of its probe, read by the run alone; a list of rows comes without them | `RemoteDownloadList` |
+| The version's page | the first 100 layers and the number of the others | `maxViewLayers` |
+| The malware gate and the model check | one verdict per blob, as before | the queue's own |
+
+Measured once on 2026-12-20 against the integration stack, layers of a few bytes, a pod without rate classes:
+
+| Layers | The manifest's push | The delete of the model's last tag |
+|---|---|---|
+| 1,531 | 0.12 to 0.38 s | 5.9 to 6.1 s |
+| 2,220 | 0.25 s | 8.5 s |
+| 10,000 | 0.49 s | longer than the client's 30 s |
+
+**Choice:** (a).
+
+### Q-OLL-72 · A manifest the reader refuses is said, not hidden
+
+Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS) — selected from the options below; it stands until the
+owner objects. **Built:** `refusedTag` of [catalogue.go](../../../internal/formats/ollama/catalogue.go), `VersionFacts.Refused`
+([ADR-815](../../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-why-a-version-is-refused)).
+
+Context: a lookup read a refused manifest as a missing tag, so a model that `ollama run` pulls from ollama.com was "not found" at Quader.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The asked tag's refusal is the lookup's answer; in a list it stands at the tag (chosen) | The reason is read where the person looks, and the other tags stay usable | A member of the API |
+| (b) The refusal fails every lookup of the name | No new member | One refused tag hides a model of forty |
+| (c) The tag listed without a word | Nothing to build | A download that fails later, for a reason known already |
+
+**Choice:** (a).
+
 ### Q-REPO-629 · The Ollama presets' test asks a small model's manifest
 
 Status: **Decided by the development agent on 2026-12-17** (package CT-2, H-3928 closed), applying the owner's rule that a connection
@@ -1646,3 +1711,13 @@ answers 503 `shadow_check_unavailable` (`Retry-After` 30 s by default), although
 back, so each waits up to the remote's connect and read timeouts and 5 s. The read also tells ollama.com the pushed name, as the manifest
 probes tell registry.ollama.ai, the same operator's. What makes it real: an outage or a rate limit of ollama.com during a team's pushes of
 names of its own; a holder of `manage` pushes through it.
+
+### H-4393 · A model of thousands of layers can run into the endpoint's rate class
+
+Component: the rate class of a further endpoint (R-EP-015), `external` by default: 50 requests a second, a burst of 200 for one caller; for
+a push also `api.rate_limits.package_write`, 10 a second, a burst of 1,600. Subject: a person who pulls or pushes a model in safetensors
+through a host-bound endpoint. Live. Ollama asks for up to 64 layers at a time, two requests each (H-3111), and gives a layer six attempts
+within about a second whatever `Retry-After` says [V-code `transfer/transfer.go`, 2026-12-20]: a `429` that lasts longer ends the pull or
+the push. What makes it real: layers that arrive faster than 25 a second, so a fast network or many small tensors; a push of more than 800
+layers within a few minutes. Measured: the push of 1,531 tiny layers was refused with `429` under the defaults. Until the defaults
+change, the operator gives the endpoint a larger class (`server.endpoint_rate_limits`, `rateLimitClass`) and raises `package_write`.

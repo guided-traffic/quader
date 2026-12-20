@@ -270,7 +270,10 @@
         @if (v.published; as at) {
           <quader-time-ago [at]="at" absolute="title" />&ngsp;·&ngsp;
         }
-        @if (v.flags.includes('cloud')) {
+        @if (v.refused) {
+          <!-- A document Quader does not take (formats/ollama.md Q-OLL-72): nothing to download, the reader's reason under Technical details. -->
+          <span class="bad" i18n="@@upstream.version.refused">Quader does not accept this version</span>
+        } @else if (v.flags.includes('cloud')) {
           <!-- A cloud model has nothing to download, so no size stands for it (formats/ollama.md Q-OLL-66, Q-UI-2387). -->
           <ng-container i18n="@@upstream.size.cloud">Runs at the provider, nothing to download</ng-container>
         } @else if (v.size !== null && v.size > 0) {
@@ -285,6 +288,9 @@
           <quader-hash-details [hashes]="commitFacts(v)" [label]="commitTagsLabel()" />
         }
       </span>
+      @if (v.refused) {
+        <quader-technical-details [text]="v.refused" />
+      }
       @if (v.platforms.length > 0) {
         <span class="secondary platforms-line" translate="no">{{ v.platforms.join(', ') }}</span>
       }

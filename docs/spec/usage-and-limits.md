@@ -2252,7 +2252,7 @@ caller pays for what it asked (the rule of #95: Quader's own overhead must not d
   only that ceiling, the queue row carries it, and the worker's `Engine.Resume` counts the download in it at the flushes. A remote
   without a ceiling of the class (the default) gives no ticket, and the download counts in nothing but the system's usage.
 - **A ceiling that fills while a download runs** stops neither a probe's nor a person's download: once decided, the download is checked
-  against nothing and counted to its end, past the figure, within the bounds of its queue (1,000 files, `limits.maxArtifactBytes`,
+  against nothing and counted to its end, past the figure, within the bounds of its queue (10,000 files, `limits.maxArtifactBytes`,
   R-REPO-065), as a client's download admitted before its budget was used up (H-1006). The next request that needs the upstream finds the
   window full and is refused at step 9a until it has room.
 - **A person's download** is decided when the operation is called: step 9a counts its upstream request for the person's budget key and

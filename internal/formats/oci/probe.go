@@ -76,14 +76,14 @@ func probePaths(items []discover.Item) []formats.Path {
 // them what it names, read through u (u.Artifact stores the manifest it reads): an index's blob entries and its manifests of the
 // platforms of oci.platforms with their attestations, an image's config and layers; a manifest the registry refuses (one that names a
 // foreign layer, R-OCI-056) names nothing. An index of more than 1,000 children is refused as a
-// mirror's plan refuses it; the content is cut at formats.MaxProbeFiles files.
+// mirror's plan refuses it; the content is cut at formats.ProbeFilesListed files.
 func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p formats.Probe) ([]discover.Item, error) {
 	platforms := mirrorMemberOf(u.Settings()).Platforms
 	b := &itemBuilder{name: p.Name, version: p.Version, seen: map[string]bool{}}
 	for _, f := range p.Files {
 		b.add(f.Path, 0)
 	}
-	for i := 0; i < len(b.items) && len(b.items) < formats.MaxProbeFiles; i++ {
+	for i := 0; i < len(b.items) && len(b.items) < formats.ProbeFilesListed; i++ {
 		path := b.items[i].Path
 		name, kind, _, ok := splitLayout(path)
 		if !ok || kind != dirManifests {
@@ -118,5 +118,5 @@ func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p 
 			}
 		}
 	}
-	return b.items[:min(len(b.items), formats.MaxProbeFiles)], nil
+	return b.items[:min(len(b.items), formats.ProbeFilesListed)], nil
 }

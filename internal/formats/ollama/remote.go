@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -175,9 +175,13 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
+// errRefused is the cause of every refusal of an upstream's manifest, which tells it from an upstream that does not answer.
+var errRefused = errors.New("ollama: the upstream's manifest is refused")
+
 // manifestRefused is the refusal of an upstream's manifest: a bad upstream document, 502, nothing stored (R-OLL-012).
 func manifestRefused(why string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a manifest the registry does not accept (MANIFEST_INVALID): "+why+".")
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a manifest the registry does not accept (MANIFEST_INVALID): "+why+".",
+		errs.WithCause(errRefused))
 }
 
 // documentType is the mediaType member of a manifest's document, "" when it has none or is no JSON object.
@@ -453,22 +457,7 @@ func isChild(ctx context.Context, rc formats.RemoteContext, t target, size int64
 	}
 	sum, _ := ParseDigest(t.tail)
 	repoID := rc.Repo.NumericID()
-	holders, err := st.ReferencedBy(ctx, nil, repoID, t.name, sum)
-	if err != nil {
-		return false, err
-	}
-	for _, h := range holders {
-		refs, err := st.References(ctx, nil, repoID, t.name, h)
-		if err != nil {
-			return false, err
-		}
-		for _, r := range refs {
-			if r.Target == sum && r.Kind == rows.KindChild {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
+	return st.IsChild(ctx, repoID, t.name, sum)
 }
 
 // remoteCommit records the rows of a manifest a remote fetched by digest, and of a list's child fetched as a blob, in the transaction

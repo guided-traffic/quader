@@ -642,7 +642,7 @@ job remote-download (queue downloads, one attempt, exclusive per row)
        limits.Engine.Resume(ticket) ─ the pass upstream with the charge and the populate of system:background-download
        ─ the row's probe, else formats.VersionProber.VersionProbe (the step plan)
        ─ RemoteAdapter.ProbeContent (OCI reads the manifests through u.Artifact) ─ fillPath per file, in the window,
-         at most 1,000 files and limits.maxArtifactBytes in sum ─ MarkBackgroundDownloaded on the probe's document
+         at most 10,000 files and limits.maxArtifactBytes in sum ─ MarkBackgroundDownloaded on the probe's document
   └─ queue.Service.Finish: the row's state, counters and failure (proxy.Describe), the next rows of the repository
 ```
 

@@ -182,11 +182,34 @@ func (s *Store) References(ctx context.Context, tx meta.Tx, repoID int64, name s
 	return out, err
 }
 
-// ReferencedBy implements the port.
-func (s *Store) ReferencedBy(ctx context.Context, tx meta.Tx, repoID int64, name string, target [32]byte) ([][32]byte, error) {
+// ReferencedByAny implements the port.
+func (s *Store) ReferencedByAny(ctx context.Context, tx meta.Tx, repoID int64, name string, targets [][32]byte) (map[[32]byte][][32]byte, error) {
+	out := map[[32]byte][][32]byte{}
+	if len(targets) == 0 {
+		return out, nil
+	}
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.OllamaReferencedByAny(ctx, q.OllamaReferencedByAnyParams{RepoID: repoID, Name: name, Targets: digestBytes(targets)})
+		clear(out)
+		for _, r := range rs {
+			var target, manifest [32]byte
+			copy(target[:], r.Target)
+			copy(manifest[:], r.Manifest)
+			out[target] = append(out[target], manifest)
+		}
+		return err
+	})
+	return out, err
+}
+
+// ManifestsAmong implements the port.
+func (s *Store) ManifestsAmong(ctx context.Context, tx meta.Tx, repoID int64, name string, ds [][32]byte) ([][32]byte, error) {
+	if len(ds) == 0 {
+		return nil, nil
+	}
 	var out [][32]byte
 	err := s.read(ctx, tx, func(qs *q.Queries) error {
-		rs, err := qs.OllamaReferencedBy(ctx, q.OllamaReferencedByParams{RepoID: repoID, Name: name, Target: target[:]})
+		rs, err := qs.OllamaManifestsAmong(ctx, q.OllamaManifestsAmongParams{RepoID: repoID, Name: name, Digests: digestBytes(ds)})
 		out = digests(rs)
 		return err
 	})
@@ -326,6 +349,14 @@ func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
 		return audit.Actor{Kind: "system", Name: "ollama"}
 	}
 	return audit.Actor{Kind: "user", ID: id}
+}
+
+func digestBytes(ds [][32]byte) [][]byte {
+	out := make([][]byte, len(ds))
+	for i := range ds {
+		out[i] = ds[i][:]
+	}
+	return out
 }
 
 func digests(rs [][]byte) [][32]byte {

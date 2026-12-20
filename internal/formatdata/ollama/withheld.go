@@ -125,13 +125,9 @@ func (s *Store) WithheldAmong(ctx context.Context, tx meta.Tx, repoID int64, nam
 	if len(ds) == 0 {
 		return nil, nil
 	}
-	in := make([][]byte, len(ds))
-	for i := range ds {
-		in[i] = ds[i][:]
-	}
 	var out [][32]byte
 	err := s.read(ctx, tx, func(qs *q.Queries) error {
-		rs, err := qs.OllamaWithheldAmong(ctx, q.OllamaWithheldAmongParams{RepoID: repoID, Name: name, Digests: in})
+		rs, err := qs.OllamaWithheldAmong(ctx, q.OllamaWithheldAmongParams{RepoID: repoID, Name: name, Digests: digestBytes(ds)})
 		out = digests(rs)
 		return err
 	})

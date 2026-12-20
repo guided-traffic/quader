@@ -70,3 +70,14 @@ func (t *twin) HeldTags(_ context.Context, _ int64, name string, limit int) ([]r
 	slices.SortFunc(out, func(a, b rows.HeldTag) int { return b.FetchedAt.Compare(a.FetchedAt) })
 	return out[:min(len(out), limit)], nil
 }
+
+func (t *twin) IsChild(_ context.Context, _ int64, name string, target [32]byte) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for k, refs := range t.refs {
+		if k.name == name && slices.ContainsFunc(refs, func(r rows.Reference) bool { return r.Target == target && r.Kind == rows.KindChild }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}

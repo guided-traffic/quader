@@ -32,12 +32,27 @@ FROM ollama_references
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND manifest = sqlc.arg(manifest)::bytea
 ORDER BY target;
 
--- name: OllamaReferencedBy :many
--- The manifests of a name that name the target, as a blob or as a child.
-SELECT DISTINCT manifest
+-- name: OllamaReferencedByAny :many
+-- The manifests of a name that name one of the targets, as a blob or as a child: one statement for every blob of a removed model, of
+-- which a model in safetensors has thousands.
+SELECT target, manifest
 FROM ollama_references
-WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND target = sqlc.arg(target)::bytea
-ORDER BY manifest;
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND target = ANY(sqlc.arg(targets)::bytea[])
+ORDER BY target, manifest;
+
+-- name: OllamaManifestsAmong :many
+-- The digests among the given ones that are recorded manifests of the name.
+SELECT digest
+FROM ollama_manifests
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = ANY(sqlc.arg(digests)::bytea[])
+ORDER BY digest;
+
+-- name: OllamaIsChild :one
+-- Whether a manifest of the name names the target as a child (formats/ollama.md Q-OLL-8), by ollama_references_target.
+SELECT EXISTS (
+  SELECT 1 FROM ollama_references
+   WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND target = sqlc.arg(target)::bytea AND kind = 'child'
+)::boolean AS child;
 
 -- name: OllamaRemoveManifest :exec
 -- Deletes a manifest's row; its references go with it.

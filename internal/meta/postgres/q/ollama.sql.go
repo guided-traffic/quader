@@ -177,6 +177,27 @@ func (q *Queries) OllamaHasManifest(ctx context.Context, arg OllamaHasManifestPa
 	return found, err
 }
 
+const ollamaIsChild = `-- name: OllamaIsChild :one
+SELECT EXISTS (
+  SELECT 1 FROM ollama_references
+   WHERE repo_id = $1::bigint AND name = $2::text AND target = $3::bytea AND kind = 'child'
+)::boolean AS child
+`
+
+type OllamaIsChildParams struct {
+	RepoID int64
+	Name   string
+	Target []byte
+}
+
+// Whether a manifest of the name names the target as a child (formats/ollama.md Q-OLL-8), by ollama_references_target.
+func (q *Queries) OllamaIsChild(ctx context.Context, arg OllamaIsChildParams) (bool, error) {
+	row := q.db.QueryRow(ctx, ollamaIsChild, arg.RepoID, arg.Name, arg.Target)
+	var child bool
+	err := row.Scan(&child)
+	return child, err
+}
+
 const ollamaItemWithheld = `-- name: OllamaItemWithheld :one
 SELECT EXISTS (
   SELECT 1 FROM items i
@@ -270,6 +291,40 @@ func (q *Queries) OllamaManifestStored(ctx context.Context, arg OllamaManifestSt
 	return stored, err
 }
 
+const ollamaManifestsAmong = `-- name: OllamaManifestsAmong :many
+SELECT digest
+FROM ollama_manifests
+WHERE repo_id = $1::bigint AND name = $2::text AND digest = ANY($3::bytea[])
+ORDER BY digest
+`
+
+type OllamaManifestsAmongParams struct {
+	RepoID  int64
+	Name    string
+	Digests [][]byte
+}
+
+// The digests among the given ones that are recorded manifests of the name.
+func (q *Queries) OllamaManifestsAmong(ctx context.Context, arg OllamaManifestsAmongParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, ollamaManifestsAmong, arg.RepoID, arg.Name, arg.Digests)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var digest []byte
+		if err := rows.Scan(&digest); err != nil {
+			return nil, err
+		}
+		items = append(items, digest)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ollamaPutManifest = `-- name: OllamaPutManifest :exec
 
 INSERT INTO ollama_manifests (repo_id, name, digest, media_type, size, content_size)
@@ -361,33 +416,39 @@ func (q *Queries) OllamaPutTombstone(ctx context.Context, arg OllamaPutTombstone
 	return result.RowsAffected(), nil
 }
 
-const ollamaReferencedBy = `-- name: OllamaReferencedBy :many
-SELECT DISTINCT manifest
+const ollamaReferencedByAny = `-- name: OllamaReferencedByAny :many
+SELECT target, manifest
 FROM ollama_references
-WHERE repo_id = $1::bigint AND name = $2::text AND target = $3::bytea
-ORDER BY manifest
+WHERE repo_id = $1::bigint AND name = $2::text AND target = ANY($3::bytea[])
+ORDER BY target, manifest
 `
 
-type OllamaReferencedByParams struct {
-	RepoID int64
-	Name   string
-	Target []byte
+type OllamaReferencedByAnyParams struct {
+	RepoID  int64
+	Name    string
+	Targets [][]byte
 }
 
-// The manifests of a name that name the target, as a blob or as a child.
-func (q *Queries) OllamaReferencedBy(ctx context.Context, arg OllamaReferencedByParams) ([][]byte, error) {
-	rows, err := q.db.Query(ctx, ollamaReferencedBy, arg.RepoID, arg.Name, arg.Target)
+type OllamaReferencedByAnyRow struct {
+	Target   []byte
+	Manifest []byte
+}
+
+// The manifests of a name that name one of the targets, as a blob or as a child: one statement for every blob of a removed model, of
+// which a model in safetensors has thousands.
+func (q *Queries) OllamaReferencedByAny(ctx context.Context, arg OllamaReferencedByAnyParams) ([]OllamaReferencedByAnyRow, error) {
+	rows, err := q.db.Query(ctx, ollamaReferencedByAny, arg.RepoID, arg.Name, arg.Targets)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := [][]byte{}
+	items := []OllamaReferencedByAnyRow{}
 	for rows.Next() {
-		var manifest []byte
-		if err := rows.Scan(&manifest); err != nil {
+		var i OllamaReferencedByAnyRow
+		if err := rows.Scan(&i.Target, &i.Manifest); err != nil {
 			return nil, err
 		}
-		items = append(items, manifest)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

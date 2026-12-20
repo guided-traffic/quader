@@ -1143,7 +1143,7 @@ formats.KindWrite: value = catalog.KindWrite
 formats.Local: value = catalog.Local
 formats.MaxDeprecationMessage: value = 1024
 formats.MaxDownloadGrantTTL: value = 24 * time.Hour
-formats.MaxProbeFiles: value = 1000
+formats.MaxProbeFiles: value = 10_000
 formats.MaxSignaturePublisher: value = 4 << 10
 formats.MaxSignatureRaw: value = 256 << 10
 formats.MaxYankReason: value = 512
@@ -1156,6 +1156,7 @@ formats.OriginUpload: value Origin = iota + 1 (place 0 of its group)
 formats.PathComputed: value = (repeated, place 2 of its group)
 formats.PathMetadata: value = (repeated, place 1 of its group)
 formats.PathVolatile: value = (repeated, place 3 of its group)
+formats.ProbeFilesListed: value = MaxProbeFiles + 1
 formats.ProtectedDistTag: value = "dist-tag"
 formats.ProtectedRef: value = "ref"
 formats.ProtectedSuiteNewest: value = "suite-newest"
@@ -1713,6 +1714,7 @@ discover.VersionFacts: field Digest string
 discover.VersionFacts: field Flags []string
 discover.VersionFacts: field Platforms []string
 discover.VersionFacts: field Published time.Time
+discover.VersionFacts: field Refused string
 discover.VersionFacts: field Size int64
 discover.VersionFacts: field UnpackedSize int64
 discover.VersionFacts: field Version string

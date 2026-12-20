@@ -22,8 +22,10 @@ type Store interface {
 	HasManifest(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte) (bool, error)
 	// References lists what a manifest names.
 	References(ctx context.Context, tx formats.Tx, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error)
-	// ReferencedBy lists the manifests of the name that name the target, as a blob or as a child.
-	ReferencedBy(ctx context.Context, tx formats.Tx, repoID int64, name string, target [32]byte) ([][32]byte, error)
+	// ReferencedByAny lists, by target, the manifests of the name that name it, as a blob or as a child; a target none names is absent.
+	ReferencedByAny(ctx context.Context, tx formats.Tx, repoID int64, name string, targets [][32]byte) (map[[32]byte][][32]byte, error)
+	// ManifestsAmong returns the digests among the given ones that are recorded manifests of the name.
+	ManifestsAmong(ctx context.Context, tx formats.Tx, repoID int64, name string, digests [][32]byte) ([][32]byte, error)
 	// TagsPointingAt lists the tags of a name whose item holds the manifest with the digest.
 	TagsPointingAt(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte) ([]string, error)
 	// TagTargets returns, for the tag paths among the given ones that the repository holds, the digest of the manifest each names: a
