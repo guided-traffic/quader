@@ -66,7 +66,7 @@ works with which format: [the manual's table](docs/manual/reference/formats.md).
 | Dart and Flutter (pub) | `dart pub`, `flutter pub` | ✅ local · remote · virtual |
 | Conan | `conan` | 🚧 local · remote; virtual next |
 | CRAN | R | ⏭️ next |
-| VS Code compatible extension galleries | VS Code, Cursor, Kiro, Windsurf | ⏭️ next: remote |
+| VS Code compatible extension galleries | VSCodium, code-server, Kiro, Theia, Devin Desktop (formerly Windsurf), `ovsx` | ⏭️ next: remote, then local and virtual |
 | Hex | `mix` | ⏭️ next |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
