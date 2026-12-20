@@ -647,6 +647,11 @@ export interface DocPages {
     | 'remote-repositories-and-bastions'
     | 'storage'
     | 'upgrades-and-high-availability';
+  'reference/formats':
+    | 'packages-and-versions'
+    | 'remote-repositories'
+    | 'repositories'
+    | 'security-and-access';
   'reference/configuration':
     | 'agent'
     | 'ansible'

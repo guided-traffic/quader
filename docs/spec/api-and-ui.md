@@ -6026,7 +6026,8 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
 
 - **Entry.** The **Documentation** link of the top bar (R-UI-002) opens the documentation page of the current screen, `target="_blank"`,
   with the `open_in_new` sign: the longest route prefix of `HELP_TOPICS` in [core/help-topics.ts](../../web/src/app/core/help-topics.ts),
-  or `/docs/` where none matches (Q-UI-90). The search's place **Documentation** (R-UI-097) opens `/docs/` in a new tab. A screen links
+  or `/docs/` where none matches (Q-UI-90); a format's guide opens its format's page, for every format a person can create
+  ([Q-UI-2430](#q-ui-2430--the-manual-says-what-works-with-which-format-generated-from-the-formats-code)). The search's place **Documentation** (R-UI-097) opens `/docs/` in a new tab. A screen links
   a heading through `docHref(page, anchor)`, typed by `docs-pages.generated.ts`, which `go generate` writes from the sources: a link to a
   page or heading that does not exist fails the build. A Bastion serves no documentation: a view it shares links none there
   (`DOCS_SERVED`, an Ansible role's "How to publish a role").
@@ -6048,7 +6049,8 @@ werden und damit auch das Menü bekommen". The site of R-API-054, opened in a br
   its pages (kind `reference`, no word bound) from the sources and they are committed: every configuration key of `schema.json` and
   `bastion.schema.json` (type with its bounds, default, variable, description), every value of both charts' `values.yaml` (default,
   comment, the commented-out examples), every operation of `api/openapi.yaml` by tag (method, path, summary, permission), every problem
-  code by status, and every event type the audit log stores by category (how it is recorded, the members of its details). A group is a
+  code by status, every event type the audit log stores by category (how it is recorded, the members of its details), and what works
+  with which format, from the formats' own code (Q-UI-2430). A group is a
   closed `<details>` under its heading; a bracket of a source's text that holds only identifiers of the specification is left out.
 - **Search** ([Q-UI-1675](#q-ui-1675--search-an-index-built-with-the-pages-searched-in-the-browser)). The render builds an index of
   the pages: an entry per page (title, summary, the text above its first `##`) and one per `##` heading (the heading, its anchor and
@@ -6089,6 +6091,9 @@ Acceptance criteria:
   `…_ReferencesToTheSpecificationAreLeftOut`); every key, value, operation, code and stored event type of the real sources is on its
   committed page (`TestR_UI_050_TheReferenceNamesEverythingOfItsSources`), and `make generate-check` fails on a page that differs from
   its regeneration.
+- The page of the formats has a row for every format a person can create and its remote table one for every format with the class
+  remote, and loads in the site's renderer (`TestR_UI_050_TheFormatsPages`); every format's guide opens its format's page
+  (`TestR_UI_050_EveryFormatsGuideOpensItsPage`).
 
 ### R-UI-020 · Repository list
 Priority: **MVP** · Covers: UI-030, REPO-007
@@ -45585,3 +45590,25 @@ the ten names of a search for `http` as if they were all.
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007's `searchWindow`, [formats/pub.md](formats/pub.md)
 R-PUB-017.
+
+### Q-UI-2430 · The manual says what works with which format, generated from the format's code
+
+Status: **Decided by the development agent on 2026-12-20** (package DOCS-GEN) — selected from the options below; it stands until the owner
+objects. Built: `overviewPage` of [refdocs/formats.go](../../internal/tools/refdocs/formats.go) writes
+[reference/formats.md](../manual/reference/formats.md); `HELP_TOPICS` of [help-topics.ts](../../web/src/app/core/help-topics.ts) has a line
+for every format a person can create. Tests: `TestR_UI_050_TheFormatsPages` (unit, `internal/tools/refdocs`) and
+`TestR_UI_050_EveryFormatsGuideOpensItsPage` (unit, `internal/formats/all`).
+
+Context: the manual answered "can my format do this?" on the page of each mechanism, each with a list of formats written by hand
+([Q-ARCH-1405](architecture.md#q-arch-1405--what-each-format-can-do-is-a-generated-page)). The Documentation link of a format's guide
+led to the format's page for seven of the 21 formats a person can create and to `/docs/` for the other fourteen.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One page of the reference, generated with the developer page from the same facts, in the reader's words, a row per format a person can create; a mechanism's page links its section (chosen) | One place to compare formats; it cannot fall behind; the words are the manual's, not the code's | A second rendering of the same facts to keep in step with the first, in one generator |
+| (b) A section per format page | The reader is already on the format's page | Comparing two formats means two pages; 24 sections to keep in step |
+| (c) Link the developer page | No second rendering | The developer page is on GitHub and speaks of fields and hooks |
+
+**Choice:** (a). The page leaves out the formats of the system repositories, and its remote table lists only formats with the class
+remote. Every guide's Documentation link opens its format's page; a format added without its line fails the test. **Applied in the
+spec:** R-UI-050 (Entry, Reference); the developer page [manual.md](../developer/manual.md).

@@ -1,9 +1,10 @@
 // Command refdocs writes the generated reference of the documentation site, docs/manual/reference/ (R-UI-050, Q-UI-1681), from the
 // sources of the version: every key of the configuration (internal/config/schema.json and bastion.schema.json), every value of the
 // two charts (their values.yaml with its comments), every operation of the management API (api/openapi.yaml), every problem code
-// (internal/errs) and every event type of the audit log (internal/audit). `go generate ./internal/manual` runs it before the typed
-// page list, and `make generate-check` fails on a page that no longer matches its source. It is a developer tool, not part of the
-// product:
+// (internal/errs), every event type of the audit log (internal/audit) and what works with which registered format (internal/formats).
+// It also writes docs/developer/format-capabilities.md, the same facts for a contributor, with every capability (Q-ARCH-1405).
+// `go generate ./internal/manual` runs it before the typed page list, and `make generate-check` fails on a page that no longer matches
+// its source. It is a developer tool, not part of the product:
 //
 //	go run ./internal/tools/refdocs -root .
 package main
@@ -18,6 +19,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 )
 
 // referenceDir is the section of the site the pages are written to, below the repository's root.
@@ -32,9 +34,9 @@ func main() {
 	}
 }
 
-// page is a generated page: its file name below referenceDir and its text.
+// page is a generated page: its path below the repository's root and its text.
 type page struct {
-	name string
+	path string
 	text []byte
 }
 
@@ -43,13 +45,14 @@ func run(root string) error {
 		return os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) // #nosec G304 -- the repository's own sources
 	}
 	var pages []page
-	add := func(name string, text []byte, err error) error {
+	addAt := func(path string, text []byte, err error) error {
 		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return fmt.Errorf("%s: %w", path, err)
 		}
-		pages = append(pages, page{name, text})
+		pages = append(pages, page{path, text})
 		return nil
 	}
+	add := func(name string, text []byte, err error) error { return addAt(referenceDir+"/"+name, text, err) }
 
 	mainSchema, err := read("internal/config/schema.json")
 	if err != nil {
@@ -105,12 +108,32 @@ func run(root string) error {
 		return err
 	}
 
-	dir := filepath.Join(root, filepath.FromSlash(referenceDir))
-	if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- a directory of the repository
+	ui, err := read(uploadSource)
+	if err != nil {
+		return err
+	}
+	uploads, err := uploadFormats(ui)
+	if err != nil {
+		return fmt.Errorf("%s: %w", uploadSource, err)
+	}
+	facts, err := readFormats(formats.List(), uploads)
+	if err != nil {
+		return err
+	}
+	text, err = overviewPage(facts)
+	if err := add("formats.md", text, err); err != nil {
+		return err
+	}
+	text, err = capabilityReference(facts)
+	if err := addAt(capabilitiesPage, text, err); err != nil {
+		return err
+	}
+
+	if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(referenceDir)), 0o755); err != nil { // #nosec G301 -- a directory of the repository
 		return err
 	}
 	for _, p := range pages {
-		if err := os.WriteFile(filepath.Join(dir, p.name), p.text, 0o644); err != nil { // #nosec G306 -- a source file of the repository
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(p.path)), p.text, 0o644); err != nil { // #nosec G306 -- a source file of the repository
 			return err
 		}
 	}

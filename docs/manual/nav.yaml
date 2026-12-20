@@ -140,8 +140,9 @@ sections:
   - id: reference
     title: Reference
     icon: menu_book
-    summary: Every configuration key, Helm value, API operation, error code and audit event.
+    summary: What works with which format, and every configuration key, Helm value, API operation, error code and audit event.
     pages:
+      - { id: formats, kind: reference }
       - { id: configuration, kind: reference }
       - { id: helm-values, kind: reference }
       - { id: api, kind: reference }

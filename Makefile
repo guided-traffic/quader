@@ -417,7 +417,7 @@ WEB_GENERATED := web/src/app/api/generated web/public/brand web/public/favicon.s
 GENERATE_SOURCES = ./internal/meta/postgres ./internal/api/v1 ./internal/api/v1/gen ./internal/tfprovider/gen
 
 .PHONY: generate
-generate: ## Run every go:generate directive (sqlc and oapi-codegen first, then config schemas and the Bastion chart files derived from them, the documentation's generated reference and typed page list, the Terraform provider's documentation), then web-generate when web/node_modules is installed
+generate: ## Run every go:generate directive (sqlc and oapi-codegen first, then config schemas and the Bastion chart files derived from them, the documentation's generated reference with the formats' pages and typed page list, the Terraform provider's documentation), then web-generate when web/node_modules is installed
 	go generate $(GENERATE_SOURCES)
 	go generate $$(go list $(PKGS) | grep -v -x -F $(foreach p,$(GENERATE_SOURCES),-e $(MODULE)/$(p:./%=%)))
 	@if [ -d web/node_modules ]; then $(MAKE) --no-print-directory web-generate; \
@@ -440,7 +440,7 @@ shipped-anchors: ## Refresh the release's snapshot of the public Sigstore TUF re
 .PHONY: generate-check
 generate-check: generate ## Generate, then fail when the tree differs from the committed files; with web/node_modules also the translation files (web-i18n-check) (CI: generate, the web's part in web)
 	git diff --exit-code
-	@untracked="$$( { git ls-files --others --exclude-standard | grep -E '(^|/)(gen|q)/|schema\.json$$|chart-managed-keys\.yaml$$|^docs/manual/reference/|^terraform/provider/docs/'; \
+	@untracked="$$( { git ls-files --others --exclude-standard | grep -E '(^|/)(gen|q)/|schema\.json$$|chart-managed-keys\.yaml$$|^docs/manual/reference/|^docs/developer/format-capabilities\.md$$|^terraform/provider/docs/'; \
 	  git ls-files --others --exclude-standard -- $(WEB_GENERATED); } || true)"; \
 	  if [ -n "$$untracked" ]; then echo "generated files are not committed:"; echo "$$untracked"; exit 1; fi
 	@if [ -d web/node_modules ]; then $(MAKE) --no-print-directory web-i18n-check; \

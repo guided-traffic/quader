@@ -56,7 +56,8 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/guides', 'formats/client-setup'],
   // The user settings: the profile with its avatar, the preferences and the sessions (R-UI-029).
   ['/user-settings', 'get-started/sign-in-and-find-your-way'],
-  // The tile of one format under Guides (`/guides/<format>`, R-UI-124) opens that format's page; a new format adds its line here.
+  // The tile of one format under Guides (`/guides/<format>`, R-UI-124) opens that format's page; a new format adds its line here, which
+  // TestR_UI_050_EveryFormatsGuideOpensItsPage (internal/formats/all) asks of every format a person can create (Q-UI-2430).
   ['/guides/npm', 'formats/npm'],
   ['/guides/nuget', 'formats/nuget'],
   ['/guides/oci', 'formats/container-images'],
@@ -64,6 +65,20 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/guides/ansible', 'formats/ansible-collections'],
   ['/guides/generic', 'formats/files'],
   ['/guides/pub', 'formats/pub'],
+  ['/guides/apk', 'formats/apk-packages'],
+  ['/guides/cargo', 'formats/cargo'],
+  ['/guides/composer', 'formats/composer'],
+  ['/guides/conan', 'formats/conan'],
+  ['/guides/conda', 'formats/conda'],
+  ['/guides/go', 'formats/go-modules'],
+  ['/guides/helm', 'formats/helm-charts'],
+  ['/guides/huggingface', 'formats/hugging-face'],
+  ['/guides/maven', 'formats/maven'],
+  ['/guides/ollama', 'formats/ollama'],
+  ['/guides/pypi', 'formats/pypi'],
+  ['/guides/rpm', 'formats/rpm'],
+  ['/guides/rubygems', 'formats/rubygems'],
+  ['/guides/terraform', 'formats/terraform'],
   ['/user-settings/tokens', 'use/access-tokens'],
   ['/user-settings/connected-accounts', 'administer/ci-provider-connections'],
   // >>> W-26 limits

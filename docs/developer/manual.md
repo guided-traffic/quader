@@ -164,6 +164,13 @@ match.
 | `api.md` | `api/openapi.yaml` | operation: method and path, summary, `x-quader-permission` in words; a group per tag |
 | `error-codes.md` | `errs.Codes()` | code: title, meaning; a group per status |
 | `audit-events.md` | `audit.Types()` | stored event type: how it is recorded, the members of its details; a group per category |
+| `formats.md` | the registered formats (`formats.List()`, their descriptors and `formats.CapabilitiesOf`), the UI's `UPLOAD_FORMATS` | format a person can create: what works with it, in the screens' words, four tables ([Q-UI-2430](../spec/api-and-ui.md#q-ui-2430--the-manual-says-what-works-with-which-format-generated-from-the-formats-code)) |
+
+The same run writes [format-capabilities.md](format-capabilities.md), one row per registered format and a column per capability, for a
+contributor ([Q-ARCH-1405](../spec/architecture.md#q-arch-1405--what-each-format-can-do-is-a-generated-page)). `TestR_ARCH_008_EveryCapabilityIsShownOrLeftOutByName`
+fails on a field of `formats.Capabilities`, `formats.RemoteCaps`, `catalog.Facts` or `formats.Descriptor` that the generator neither
+reads nor names in `notShown` with its reason ([formats_test.go](../../internal/tools/refdocs/formats_test.go)), so a new capability gets
+its column or a stated reason in the change that adds it.
 
 A bracket that holds only identifiers or page names of the specification (`(R-ANS-009)`, `(storage.md R-STOR-027)`) is left out of a
 cell; an identifier in running text stays, so write a source's text for its reader. A new form of `x-quader-permission`, a new audit
@@ -174,7 +181,8 @@ mode or category, or an operation with a tag the document does not list stops th
 1. Write `docs/manual/<section>/<page>.md` by the rules above.
 2. Add `{ id: <page>, kind: <concept|task|format|runbook|reference> }` to its section in `nav.yaml`, at its place in the reading order.
 3. Run `go generate ./internal/manual` (the typed page list); if a screen should open the page, add its route prefix to
-   `HELP_TOPICS`, and link a heading from a screen with `docHref('<section>/<page>', '<slug>')`.
+   `HELP_TOPICS`, and link a heading from a screen with `docHref('<section>/<page>', '<slug>')`. A format's page is the topic of its
+   guide `/guides/<id>`, which `TestR_UI_050_EveryFormatsGuideOpensItsPage` asks of every format a person can create.
 4. Run `go test ./internal/manual/ ./internal/docserver/`, `make web-lint`, and the white-label scan of the page.
 5. Look at the page: `make ui-dev` serves it at `https://localhost:<web port>/docs/` (the backend builds the styles with
    `build-embed.mjs docs`).
