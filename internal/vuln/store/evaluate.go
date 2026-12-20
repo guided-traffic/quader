@@ -2,13 +2,12 @@ package store
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -49,27 +48,12 @@ func (e *Eval) Pipeline(ctx context.Context, steps ...func(*Eval) error) error {
 	return q.Pipeline(ctx, e.tx, qsteps...)
 }
 
-// NewFindingID returns the id of a new finding, a UUIDv7 (RFC 9562).
+// NewFindingID returns the id of a new finding, a UUIDv7 (RFC 9562) whose 12 bits after the millisecond count on within it, so
+// that every id a replica makes is greater than the one before (R-VULN-020): an evaluation inserts its findings in the order of
+// their advisories, and findings that tie in a list's sort keep that order, the same on every installation that holds the same
+// data. With random bits there, the findings of one millisecond stood in a random order, which differed between two installations.
 func NewFindingID() string {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil { // crypto/rand does not fail on supported platforms
-		panic(err)
-	}
-	ms := uint64(time.Now().UnixMilli()) //nolint:gosec // after 1970
-	b[0], b[1], b[2], b[3], b[4], b[5] = byte(ms>>40), byte(ms>>32), byte(ms>>24), byte(ms>>16), byte(ms>>8), byte(ms)
-	b[6] = b[6]&0x0f | 0x70
-	b[8] = b[8]&0x3f | 0x80
-	var s [36]byte
-	hex.Encode(s[0:8], b[0:4])
-	s[8] = '-'
-	hex.Encode(s[9:13], b[4:6])
-	s[13] = '-'
-	hex.Encode(s[14:18], b[6:8])
-	s[18] = '-'
-	hex.Encode(s[19:23], b[8:10])
-	s[23] = '-'
-	hex.Encode(s[24:], b[10:])
-	return string(s[:])
+	return uuid.Must(uuid.NewV7()).String()
 }
 
 // NoScore is the CVSS score of an advisory without one, in the rows of this file.

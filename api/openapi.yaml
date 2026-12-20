@@ -22799,7 +22799,7 @@ paths:
         The findings the caller can read, with cursor pagination (R-VULN-020). A finding is visible to a caller who holds `read`
         on its repository, narrowed by the package-name patterns of the grant, evaluated in SQL; a virtual repository in a
         filter expands to the members the caller can read (R-VULN-019). A cursor grants nothing: every page is filtered again.
-        `sort` is `-severity` (the default: level, then score), `severity`, `-detectedAt`, `detectedAt`, `package`, `-package`,
+        `sort` is `-severity` (the default: level, then score; ties in the order the findings were made), `severity`, `-detectedAt`, `detectedAt`, `package`, `-package`,
         `advisory`, `-advisory`, `status`, `-status`, `-epss` or `epss` (a finding without a score counts as the lowest, a malicious
         finding as above every score, Q-VULN-375). Without a
         `status` filter resolved findings are left out. An unknown filter answers `400`, and so do `epssFrom` and the sort by `epss`
