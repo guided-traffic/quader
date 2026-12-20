@@ -21794,10 +21794,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1189 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1190 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1189 questions</summary>
+<summary>Q-UI: 1190 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22990,6 +22990,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2421](spec/api-and-ui.md#q-ui-2421--the-mode-is-the-scheme-the-colours-are-the-theme) | The mode is the scheme, the colours are the theme | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2424](spec/api-and-ui.md#q-ui-2424--a-mark-and-its-act-say-the-word-of-the-formats-own-client) | A mark and its act say the word of the format's own client | Decided by the development agent on 2026-12-20 | (a). | — |
 | [Q-UI-2425](spec/api-and-ui.md#q-ui-2425--a-version-of-a-virtual-repository-says-where-it-is-retracted) | A version of a virtual repository says where it is retracted | Decided by the development agent on 2026-12-20 | (a). | — |
+| [Q-UI-2429](spec/api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches) | A search cut by an upstream that counts no hits says how far it reaches | Decided by the development agent on 2026-12-20 | (a). | — |
 
 </details>
 

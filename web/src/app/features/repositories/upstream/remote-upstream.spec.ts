@@ -715,6 +715,18 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-CUR-009 a search cut by the window of an upstream that counts no hits says how far it reaches, and a whole one says nothing', async () => {
+    const at = (cut: boolean) => (c: FakeUpstreamCatalogueApi) => {
+      c.hits = [upstreamHit({ name: 'http' })];
+      c.capsAnswer = { ...c.capsAnswer, searchWindow: 10 };
+      c.searchCut = cut;
+    };
+    const cut = await open({ url: '/projects/web/repositories/npmjs/upstream?q=http', fake: at(true) });
+    expect(text(cut.root.querySelector('.list-facts')!)).toBe('The upstream shows at most the first 10 hits.');
+    const whole = await open({ url: '/projects/web/repositories/npmjs/upstream?q=http', fake: at(false) });
+    expect(text(whole.root.querySelector('.list-facts')!)).toBe('1 hit');
+  });
+
   it('R-CUR-008 R-CUR-009 a search, a level and a lookup the guard kept from the upstream say so; a reader looks up a package not allowed and may request it', async () => {
     const search = await open({ url: '/projects/web/repositories/npmjs/upstream?q=acme', fake: (c) => (c.searchNote = 'guarded') });
     expect(text(search.root.querySelector('[data-testid="upstream-guarded"]')!)).toBe(

@@ -45561,3 +45561,21 @@ reason.
 | (c) The sentence for every format that yanks or deprecates | One rule | It changes the pages of nine formats, which this package does not build or render |
 
 **Choice:** (a). The repository is named only when the version's details name it, so only to who may read it.
+
+### Q-UI-2429 · A search cut by an upstream that counts no hits says how far it reaches
+
+Status: **Decided by the development agent on 2026-12-20** (package PUB-11) — selected from the options below; it stands until the owner
+objects. Built: `totalText` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts).
+
+Context: the tab **Upstream** said "11,235 hits; the upstream shows at most the first 5,250" where the upstream counts its hits. pub.dev and
+rubygems.org count none and end at 10 and 30 ([formats/pub.md](formats/pub.md) H-4330): the server marks the list as cut, and the tab showed
+the ten names of a search for `http` as if they were all.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) "The upstream shows at most the first 10 hits." above the list, only where it is cut and no total is known (chosen)** | The reader knows that more match, beside the button that looks a package up by its exact name; every format without a total has it | One more sentence |
+| (b) The bound in the search's hint of each format | No new state | Read before every search, also where the list is whole; one text per format |
+| (c) Nothing | — | A missing package reads as one the upstream does not have |
+
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007's `searchWindow`, [formats/pub.md](formats/pub.md)
+R-PUB-017.

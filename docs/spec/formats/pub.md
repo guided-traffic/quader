@@ -657,7 +657,8 @@ guide `pub` and a package looked up; PUB-10: a pasted command or page,
   ten on pub.dev [V-live 2026-12-20] (Q-PUB-23); a text that is a package's exact name answers that package first, from the page or
   from its listing. The search's hint is `pubSearch`. An upstream that answers `api/search` with `404`, `405`, `406`, `410` or `501`, or
   with JSON that is no page of names, has no search for the engine's cache period, with the hint `noSearch`; another status is
-  `502 upstream_error`. A page names more than ten names only through its `next`, which the search marks as cut (H-4330). No levels:
+  `502 upstream_error`. A page names more than ten names only through its `next`, which the search marks as cut and the tab says
+  ([Q-UI-2429](../api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches), H-4330). No levels:
   pub names have none.
 - **The shadowing check** (R-REPO-048) asks the remote members' listings of the name: the format's `PackageDocumentPath`, no code of
   its own. It is dormant until pub's virtual class (PUB-9): the integration test writes the virtual repository as data.

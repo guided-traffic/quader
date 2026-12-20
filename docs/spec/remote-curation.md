@@ -466,7 +466,7 @@ Priority: **P1** · Covers: ART-044
 
   | Capability | Meaning |
   |---|---|
-  | `search: upstream` | the upstream answers a text query (npm `-/v1/search`, NuGet's search resource or a v2 feed's `Search()`, the Galaxy's keyword search, a preset's registry API); `searchWindow` is the deepest hit it reaches, `searchHint` the code of what a person can type and find |
+  | `search: upstream` | the upstream answers a text query (npm `-/v1/search`, NuGet's search resource or a v2 feed's `Search()`, the Galaxy's keyword search, a preset's registry API); `searchWindow` is the deepest hit it reaches, which the tab says of a list it cut, with the total or, where the upstream counts none, alone ([Q-UI-2429](api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches)), `searchHint` the code of what a person can type and find |
   | `search: index` | Quader answers a text query over an index it holds of the upstream (Debian's `Packages` and `Translation-en` of the suites read) |
   | `search: none` | no text search; `searchHint` the code of why and of what to enter instead |
   | `levels: [<kind>…]` | the levels above a package, outermost first (`scope`; `namespace`; `suite`, `component`, `architecture`), each listable; empty with `levelsReason` |

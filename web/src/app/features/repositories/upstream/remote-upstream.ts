@@ -629,12 +629,17 @@ export class RemoteUpstream {
 
   // ---- The words of the list ----
 
-  /** "11,235 hits", and where the upstream's window ends before its total, how far it reaches. */
+  /**
+   * "11,235 hits", and where the upstream's window ends before its total, how far it reaches; a list cut by the window of an upstream that
+   * counts no hits (pub.dev, rubygems.org) names the window alone (Q-UI-2429).
+   */
   protected totalText(p: ListPage): string | null {
     // A search the guard kept from the upstream counts nothing: its sentence says why (Q-UI-2142).
-    // A search the guard kept from the upstream counts nothing: its sentence says why (Q-UI-2142).
-    if (this.listing() !== 'search' || p.total === null || p.guarded) return null;
+    if (this.listing() !== 'search' || p.guarded) return null;
     const window = this.caps()?.searchWindow ?? null;
+    if (p.total === null) {
+      return p.truncated && window !== null ? $localize`:@@upstream.results.window:The upstream shows at most the first ${groupedCount(window)}:window:\u00a0hits.` : null;
+    }
     if (p.truncated && window !== null) {
       return $localize`:@@upstream.results.total-window:${groupedCount(p.total)}:total:\u00a0hits; the upstream shows at most the first ${groupedCount(window)}:window:`;
     }

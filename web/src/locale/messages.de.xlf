@@ -59762,9 +59762,18 @@
         <target>Versionen von <ph id="0" equiv="name" disp="h.name"/></target>
       </segment>
     </unit>
+    <unit id="upstream.results.window">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:641</note>
+      </notes>
+      <segment>
+        <source>The upstream shows at most the first <ph id="0" equiv="window" disp="groupedCount(window)"/> hits.</source>
+        <target>Der Upstream zeigt höchstens die ersten <ph id="0" equiv="window" disp="groupedCount(window)"/> Treffer.</target>
+      </segment>
+    </unit>
     <unit id="upstream.results.total-window">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:639</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:644</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="total" disp="groupedCount(p.total)"/> hits; the upstream shows at most the first <ph id="1" equiv="window" disp="groupedCount(window)"/></source>
@@ -59773,7 +59782,7 @@
     </unit>
     <unit id="upstream.results.total-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:641</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:646</note>
       </notes>
       <segment>
         <source>1 hit</source>
@@ -59782,7 +59791,7 @@
     </unit>
     <unit id="upstream.results.total">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:641</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:646</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="total" disp="groupedCount(p.total)"/> hits</source>
@@ -59791,7 +59800,7 @@
     </unit>
     <unit id="upstream.results.withheld-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:649</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:654</note>
       </notes>
       <segment>
         <source>1 hit is not allowed in this repository; look a package up by its exact name to ask for it.</source>
@@ -59800,7 +59809,7 @@
     </unit>
     <unit id="upstream.results.withheld">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:650</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:655</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> hits are not allowed in this repository; look a package up by its exact name to ask for it.</source>
@@ -59809,7 +59818,7 @@
     </unit>
     <unit id="upstream.results.guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:657</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:662</note>
       </notes>
       <segment>
         <source>The search was not sent to the upstream: a word of it names what this repository keeps away from its upstream.</source>
@@ -59818,7 +59827,7 @@
     </unit>
     <unit id="upstream.level.guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:658</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:663</note>
       </notes>
       <segment>
         <source>This level was not asked of the upstream: it names what this repository keeps away from its upstream. The list shows what the repository holds of it.</source>
@@ -59827,7 +59836,7 @@
     </unit>
     <unit id="upstream.results.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:663</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:668</note>
       </notes>
       <segment>
         <source>Searching the upstream for “<ph id="0" equiv="query" disp="this.q()"/>”.</source>
@@ -59836,7 +59845,7 @@
     </unit>
     <unit id="upstream.level.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:664</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:669</note>
       </notes>
       <segment>
         <source>Reading the upstream&apos;s packages at this level.</source>
@@ -59845,7 +59854,7 @@
     </unit>
     <unit id="upstream.results.empty-guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:671</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:676</note>
       </notes>
       <segment>
         <source>Nothing was searched.</source>
@@ -59854,7 +59863,7 @@
     </unit>
     <unit id="upstream.results.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:672</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:677</note>
       </notes>
       <segment>
         <source>No package of the upstream matches “<ph id="0" equiv="query" disp="this.q()"/>”.</source>
@@ -59863,7 +59872,7 @@
     </unit>
     <unit id="upstream.level.empty-guarded">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:674</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:679</note>
       </notes>
       <segment>
         <source>This repository holds no package of this level.</source>
@@ -59872,7 +59881,7 @@
     </unit>
     <unit id="upstream.level.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:682</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:687</note>
       </notes>
       <segment>
         <source>This level lists no package.</source>
@@ -59881,7 +59890,7 @@
     </unit>
     <unit id="upstream.search.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:697</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:702</note>
       </notes>
       <segment>
         <source>Search the upstream</source>
@@ -59890,7 +59899,7 @@
     </unit>
     <unit id="upstream.search.label-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:699</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:704</note>
       </notes>
       <segment>
         <source>Search the index</source>
@@ -59899,7 +59908,7 @@
     </unit>
     <unit id="upstream.lookup.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:701</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:706</note>
       </notes>
       <segment>
         <source>Look up by name</source>

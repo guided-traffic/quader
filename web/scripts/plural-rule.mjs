@@ -53,6 +53,7 @@ export const NEVER_ONE = new Map([
   ['agent.settings.service-hint', 'a bound of characters, a constant (SERVICE_MAX, 64)'],
   ['agent.problem.service', 'a bound of characters, a constant (SERVICE_MAX, 64)'],
   ['upstream.results.total-window', 'shown when the hits pass the window, so at least 2'],
+  ['upstream.results.window', 'the window of an upstream that counts no hits, a constant (pub.dev 10, rubygems.org 30)'],
   ['audit.download.all', 'shown when the items are more than the rows shown'],
   ['audit.download.items-more', 'more than the rows shown, a count of at least one row and more'],
   ['storage.tile.availability.every', 'a target of one store is "No copy elsewhere", so at least 2'],

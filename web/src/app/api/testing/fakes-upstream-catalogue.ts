@@ -116,6 +116,8 @@ export class FakeUpstreamCatalogueApi extends UpstreamCatalogueApi {
   withheld: number | null = null;
   /** The note of every search's answer: `guarded` where the search guard kept it from the upstream (R-CUR-008). */
   searchNote: UpstreamSearchPage['note'] = null;
+  /** The upstream counts no hits and its window cut the list, as pub.dev's and rubygems.org's searches answer (Q-UI-2429). */
+  searchCut = false;
   levels: Record<string, UpstreamLevelPage> = {};
   packages: Record<string, UpstreamPackage> = { lodash: upstreamPackage() };
   /** Versions of a package past its first page: only a filter reaches them, as the server's filter reads the whole list. */
@@ -135,7 +137,7 @@ export class FakeUpstreamCatalogueApi extends UpstreamCatalogueApi {
     if (this.searchError) throw this.searchError;
     const hits = this.hits.filter((h) => h.name.includes(query.q) || h.description.includes(query.q));
     if (this.searchNote === 'guarded') return { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: 'guarded', withheld: this.withheld };
-    return { hits, total: hits.length, nextCursor: null, done: true, truncated: false, note: null, withheld: this.withheld };
+    return { hits, total: this.searchCut ? null : hits.length, nextCursor: null, done: true, truncated: this.searchCut, note: null, withheld: this.withheld };
   }
 
   /** A level's page by its path, a later page by its path and cursor: `levels['trixie#c1']`. */
