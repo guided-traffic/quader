@@ -7247,6 +7247,10 @@
                   "api.nuget.org",
                   "www.nuget.org"
                 ],
+                "pypi": [
+                  "pypi.org",
+                  "files.pythonhosted.org"
+                ],
                 "rpm": [
                   "dl.rockylinux.org",
                   "repo.almalinux.org"

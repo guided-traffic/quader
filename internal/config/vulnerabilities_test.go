@@ -79,7 +79,8 @@ func TestR_VULN_025_TheSectionDefaults(t *testing.T) {
 		!slices.Equal(pu["rpm"], []string{"dl.rockylinux.org", "repo.almalinux.org"}) ||
 		!slices.Equal(pu["apk"], []string{"cdn.alpinelinux.org", "dl-cdn.alpinelinux.org"}) ||
 		!slices.Equal(pu["composer"], []string{"repo.packagist.org", "packages.drupal.org"}) ||
-		!slices.Equal(pu["rubygems"], []string{"rubygems.org", "index.rubygems.org"}) || len(pu) != 10 {
+		!slices.Equal(pu["rubygems"], []string{"rubygems.org", "index.rubygems.org"}) ||
+		!slices.Equal(pu["pypi"], []string{"pypi.org", "files.pythonhosted.org"}) || len(pu) != 11 {
 		t.Errorf("public_upstreams %v", pu)
 	}
 	if v.Findings.ResolvedRetention != 9600*time.Hour || v.Export.MaxRows != 100000 {

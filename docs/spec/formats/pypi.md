@@ -910,7 +910,8 @@ is created and read again by the task `describe`; the product `python` of `runti
 `python` and the kit's ranges and lines.
 
 - **Advisories** (R-VULN-009): `VulnerabilityAdapter` with the OSV ecosystem `PyPI`; an advisory's name is normalized as R-PYPI-003, its
-  version as R-PYPI-004, compared by PEP 440.
+  version as R-PYPI-004, compared by PEP 440. `pypi` is in the default of `public_upstreams` with `pypi.org` and `files.pythonhosted.org`
+  ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]), so a remote of the preset is matched with `auto` (R-VULN-010).
 - **The runtime** (R-VULN-056): a version declares Python by its `Requires-Python`, read into `package_runtimes` by the format's extractor
   (the first file's, as the version's facts); a `Requires-Python` PEP 440 does not read declares nothing, as pip ignores it.
   `internal/vuln/runtimeeol` has the product `python` (endoflife.date's `python`, release lines `3.9`, `3.13`), judged by a PEP 440
