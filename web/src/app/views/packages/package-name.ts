@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { breakParts } from '../../shared/break-parts';
 import { NamespaceRules, nameParts, namespaceCommands, namespaceLinkLabel } from './namespaces';
 
 /**
@@ -8,9 +9,9 @@ import { NamespaceRules, nameParts, namespaceCommands, namespaceLinkLabel } from
  * **image**; a name without a namespace is one link. The namespaces are those of the package's key, the name the rules see: a package
  * shown by another name whose key has none (an Ansible role, key `role/<id>`, shown as `<owner>.<name>`, R-ANS-056) is one link, never a
  * member of a namespace its display name seems to name. The package's link carries the whole name for assistive technology, so a list
- * reads the name it shows. The name may break after a separator (`<wbr>`), never inside a part. Without `namespaceLinks` the namespace
- * is text in the same muted colour, the rest still the package's link: an application without a namespace page (the Bastion's,
- * Q-UI-1443).
+ * reads the name it shows. The name may break after a separator and after an underscore (`<wbr>`), inside a word only where one is longer
+ * than its line. Without `namespaceLinks` the namespace is text in the same muted colour, the rest still the package's link: an
+ * application without a namespace page (the Bastion's, Q-UI-1443).
  */
 @Component({
   selector: 'quader-package-name',
@@ -30,12 +31,12 @@ import { NamespaceRules, nameParts, namespaceCommands, namespaceLinkLabel } from
           [routerLink]="l"
           [attr.aria-label]="parts().length > 1 ? name() : null"
           translate="no"
-          >{{ p.text }}</a
-        >} @else {<span translate="no">{{ p.text }}</span>}}`,
+          >@for (w of words(p.text); track $index) {{{ w }}<wbr />}</a
+        >} @else {<span translate="no">@for (w of words(p.text); track $index) {{{ w }}<wbr />}</span>}}`,
   styles: `
     :host {
       display: inline;
-      /* A long name breaks anywhere, never past its cell (an Ansible name of underscores has no other place to break). */
+      /* A word longer than its line breaks anywhere, never past its cell. */
       overflow-wrap: anywhere;
     }
     /* The namespace reads as the start of the name, a link of its own: muted until it is pointed at. */
@@ -68,6 +69,10 @@ export class PackageName {
     if (key && key !== this.name() && nameParts(this.rule(), key).length === 1) return nameParts(null, this.name());
     return nameParts(this.rule(), this.name());
   });
+  /** A name's last part in the words after which it may break: `acme_`, `http_`, `client`. */
+  protected words(text: string): string[] {
+    return breakParts(text, '_');
+  }
   protected readonly separator = computed(() => this.rule()?.separator ?? '');
 
   protected namespaceLink(ns: string): string[] {

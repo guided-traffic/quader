@@ -30306,8 +30306,9 @@ where the screen names them in `tables` (the signatures' screens; the Bastion ca
 How a cell of these lists breaks, after the renders at 1,024 px showed a signer's URL broken "…heads/le" / "gacy-build" and a
 finding's title "acme.logging.abstractions 2." / "0.0-preview.1": a name and its version break between the two first, and the version
 stays whole while it fits on a line; a name, a path or an identity that is a URL or a distinguished name breaks after `/`, `.`, `@` and
-`,`, and not inside a word, a hyphenated one ("legacy-build", "dmz-frankfurt") included. A piece breaks inside itself only where it
-is longer than the line. One helper cuts the pieces for the Bastion cards' addresses, the audit log's keys and the signatures' lists,
+`,`, and not inside a word, a hyphenated one ("legacy-build", "dmz-frankfurt") included. A package's name in a list breaks after `_` too
+("acme_http_" / "client"), since a Dart, Python or Ansible name is words joined by it. A piece breaks inside itself only where it is
+longer than the line. One helper cuts the pieces for the Bastion cards' addresses, the audit log's keys and the signatures' lists,
 and one component shows them each whole while it fits (`breakParts` and `PartsText` of
 [break-parts.ts](../../web/src/app/shared/break-parts.ts)).
 

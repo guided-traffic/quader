@@ -1,4 +1,5 @@
 import { renderScreen } from '../testing/screen';
+import { PackageName } from '../views/packages/package-name';
 import { ADDRESS_MARKS, IDENTITY_MARKS, KEY_MARKS, PartsText, VersionText, breakParts, versionParts } from './break-parts';
 
 describe('breakParts', () => {
@@ -66,6 +67,12 @@ describe('breakParts', () => {
     expect(versionParts('2.0.0-alpha.1+build.5')).toEqual(['2.0.0-alpha.', '1+build.5']);
     expect(versionParts('sha256:3fa851f63fa8')).toEqual(['sha256:', '3fa851f63fa8']);
     expect(versionParts('3.1.0-preview-candidate.x')).toEqual(['3.1.0-preview-', 'candidate.x']);
+  });
+
+  it('R-UI-145 a package\'s name breaks after its underscores and reads as one text', async () => {
+    const { root } = await renderScreen(PackageName, { inputs: { format: 'pub', name: 'acme_http_client' } });
+    expect(root.querySelector('span')!.innerHTML.replace(/<!--.*?-->/g, '').replace(/<wbr[^>]*>/g, '|')).toBe('acme_|http_|client|');
+    expect(root.textContent).toBe('acme_http_client');
   });
 
   it('R-UI-145 a short version stands whole and never breaks; a long one is text with a place to break after each piece', async () => {

@@ -94,7 +94,7 @@ export type ItemSort = PackageSort;
                 <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
               </button>
               <span>
-                <!-- A name breaks after its slashes and dots first ("symfony/" / "console"), inside a piece only where one does
+                <!-- A name breaks after its slashes, dots and underscores first ("symfony/" / "console"), inside a piece only where one does
                      not fit (Q-UI-969); plain text and <wbr>, so that the link's accessible name stays the name. -->
                 <a class="item-name" [routerLink]="detailLink(p)" translate="no"
                   >@for (part of nameParts(p.name); track $index) {{{ part }}<wbr />}</a
@@ -190,9 +190,9 @@ export class RepositoryItems {
   readonly shape = input.required<ContentShape>();
   /** The latest version as the column Latest names it: the name of its commands' button (R-UI-283). */
   protected readonly latestName = latestName;
-  /** A name in the pieces after which it may break: after a slash or a dot (Q-UI-969), never after the `@` of a scope. */
+  /** A name in the pieces after which it may break: after a slash, a dot or an underscore (Q-UI-969), never after the `@` of a scope. */
   protected nameParts(name: string): string[] {
-    return breakParts(name, './');
+    return breakParts(name, './_');
   }
   /** The format is matched against advisories: the column of findings is shown. */
   readonly scanned = input(false);
