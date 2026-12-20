@@ -9,8 +9,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 **Resume here.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
 
-1. **Check chain 54** if this line does not say it was checked: its run's jobs (a red job is ours, also after the release), the
-   owner's installation on the new version (namespace `quader`), quader-docs on it with Warm as its theme.
+1. **Chain 54 is checked** (2026-12-20): its run 50646083227 ended with every job green at the first attempt; the owner's installation, its
+   Bastion and quader-docs run v0.371.0, all Deployments ready, and both serve the theme Warm.
 2. **RENDER-RACE** (branch `render-race`, worktree `.claude/worktrees/render-race`, base `e1e0559d3`): two causes of docs shots that
    differ between seeds. Built as `e5fcfb5b3`: a finding's id counts on within a replica, so findings of equal level and score list
    in the order they were found (R-VULN-020). Built as the unfinished `75adc6cb4`: the assistant's two fills answer their saves in
@@ -19,8 +19,7 @@ wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes
    a commit message that says what it does.
 3. **Chain 55**, the branches built on 2026-12-20 night (below, "Built, on pushed branches"): ADV-SEARCH-2, PERFGATE, PUB-FOLD,
    CONAN-1 and CONAN-2, VULN-Q. Their migrations 00320 and 00321 become 00321 and 00322 at landing (00320 is THEME-1's, on main);
-   check that a pub remote's defaults no longer answer 422 with PUB-7's preset and that no remote without a preset does; reconcile
-   the render id `new-pub-remote` (PUB-7) with `new-pub-local` (chain 51's mend).
+   both are done on `landing-chain55`, with the check of the remotes' creation defaults and both render ids of pub's form kept.
 4. Then at low priority PUB-9, PUB-10, PUB-11, CONAN-3; the follow-ups ANALYSER-VER (record `grype+syft` as the analyser's
    version), DOCS-GEN (the per-format tables generated from `formats.CapabilitiesOf`), `HELP_TOPICS` for every format, a developer
    page for Hugging Face, and the other "Left:" lines of the notes below; SW-14 (pin the `apps/quader` digests in the owner's Flux
@@ -238,16 +237,18 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   aktuellen Registries beziehen. Der große Rundumschlag über alle offenen H-Tickets ist aber nicht Teil dieser Session"): the features
   and fixes of the RPM, apk, conda and Cargo packages land; the open `H-…` gaps, those of these formats included, are item 9's
   effort ([decisions.md](decisions.md#2026-12-17--two-gaps-of-the-cargo-remote-now-every-other-gap-later-as-one-effort-after-the-new-registries)).
-- **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 18:00: "Außerdem sind nun wieder alle 4
+- **Four builders again, and the open features get finished** (the owner, 2026-12-20 at about 17:00: "Außerdem sind nun wieder alle 4
   Builder freigegeben und es sollen die offenen Features fertig gebaut werden."): the pause of that morning is over. The open features are
   pub (PUB-9 to PUB-11) and Conan (CONAN-3 to CONAN-11), with the follow-ups of step 4 above between them.
-- **In work (builders), since 2026-12-20, 18:15:** RENDER-RACE (branch `render-race`, its own chain before chain 55); on the stacked chain 55
+- **In work (builders), since 2026-12-20, 17:10:** RENDER-RACE (branch `render-race`, its own chain before chain 55); on the stacked chain 55
   (branch `landing-chain55`, `913e3c25d`): PUB-9 (`pub-9`, the class virtual; reserved Q-PUB-51 to Q-PUB-54, H-4382, H-4383, ADR-812,
   Q-ARCH-1400), CONAN-3 (`conan-3`, the class local's write path; reserved Q-CONAN-42 to Q-CONAN-45, H-4384 to H-4386, ADR-813,
-  Q-ARCH-1401, migration 00323) and DOCS-55 (`docs-55`, the cross-format pages against what PUB-7 and PUB-8 built, the stale docs shots,
-  the creation defaults of every remote; lands with chain 55). RENDER-RACE holds Q-ARCH-1398 and Q-UI-2422 in reserve. Next in the queue: PUB-10,
-  ANALYSER-VER (Q-VULN-396), CONAN-4, DOCS-GEN, PUB-11, SW-14.
-  **Stacked as chain 55 on `landing-chain55`** (16 commits, migrations renumbered to 00321 and 00322; build, unit tests of the touched
+  Q-ARCH-1401, migration 00323) and ANALYSER-VER (`analyser-ver`, the recorded version names Grype and Syft; reserved Q-VULN-396, H-4387).
+  RENDER-RACE holds Q-ARCH-1398 and Q-UI-2422 in reserve. Next in the queue: PUB-10 (after PUB-9), CONAN-4 (after CONAN-3), DOCS-GEN, PUB-11,
+  SW-14. Built and stacked on chain 55: DOCS-55 (`docs-55`, the cross-format pages against what PUB-7 and PUB-8 built; every one of the 20
+  formats with the class remote accepts its creation form's defaults, checked through `repository.validate`, not over HTTP). Left:
+  `docs/developer/mirror.md` names only npm and NuGet as formats that list names for a mirror (with DOCS-GEN).
+  **Stacked as chain 55 on `landing-chain55`** (17 commits, migrations renumbered to 00321 and 00322; build, unit tests of the touched
   packages and `generate-check` green on it, the lander's gate not run yet), from: ADV-SEARCH-2 (branch `landing-chain51`, 3 commits: migration 00320's index (renumbered 00321 at landing: 00320 is THEME-1's) for
   the advisory lookup by identifier, Q-VULN-394, H-4378); PERFGATE (`perfgate`, `41d9429e2` on it: `test/perfgate`, one switch and one
   nearest-rank percentile for every test, Q-ARCH-1397); PUB-FOLD (`pub-fold`, `bff2f6749`: PUB-7 and PUB-8 folded, ADR-811; its base
