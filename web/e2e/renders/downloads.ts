@@ -481,7 +481,7 @@ function editPreview(body: Schema<'RemoteDownloadRequest'>): Schema<'RemoteDownl
     fromVersion: body.fromVersion ?? null, toVersion: body.toVersion ?? null, toInclusive: body.toInclusive !== false,
   };
   const of = { sizeUnknown: 0, notVersions: 0, note: null, bounds };
-  const kept = { delivered: true, intervalSeconds: 21_600, paused: false, existing: null };
+  const kept = { delivered: true, intervalSeconds: 21_600, paused: false, existing: null, listedAtLookup: false };
   if (body.level === 'section') {
     return { ...of, versions: null, packages: null, bytes: null, stored: 0, notDelivered: 0, prereleases: 0, note: 'section_uncounted', sync: { ...kept, versions: null } };
   }
