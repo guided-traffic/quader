@@ -59,8 +59,10 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"rubygems": {search: "search", built: true},
 		// A lookup by exact name over the package's listing and the search through the upstream's api/search; a package name has no
 		// levels (formats/pub.md R-PUB-017).
-		"pub":   {search: "search", built: true},
-		"conan": nil, // no class remote yet (formats/conan.md R-CONAN-017, package CONAN-6)
+		"pub": {search: "search", built: true},
+		// A lookup by exact name over the upstream's recipe search; a package name has no levels, and the search by a part of a name is
+		// package CONAN-7's (formats/conan.md R-CONAN-020).
+		"conan": {built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -140,7 +142,8 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 		"rubygems": {
 			"1.0.0": "1.0.0", " 2.0 ": "2.0", "7.1.0.beta1": "7.1.0.beta1", "1.0.0-rc1": "1.0.0.pre.rc1", "v1.0": "", "~> 1.0": "", "1..0": "", "": "",
 		},
-		"pub": {"1.2.0": "1.2.0", " 2.0.0-dev.1 ": "2.0.0-dev.1", "1.0.0+1": "1.0.0+1", "v1.0.0": "", "1.0": "", "^1.0.0": "", "any": "", "": ""},
+		"conan": {"1.3.1": "1.3.1", " 1.0.0@acme/stable ": "1.0.0@acme/stable", "2024.01": "2024.01", "1.0@": "1.0", "[>=1.0]": "", "A/b": "", "": ""},
+		"pub":   {"1.2.0": "1.2.0", " 2.0.0-dev.1 ": "2.0.0-dev.1", "1.0.0+1": "1.0.0+1", "v1.0.0": "", "1.0": "", "^1.0.0": "", "any": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

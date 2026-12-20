@@ -18,9 +18,11 @@ import (
 )
 
 // The JSON answers of a reference (R-CONAN-006): latest, revisions and files of a recipe revision or of a binary, and the binaries of a
-// recipe revision. Each is rendered from the rows at the request and written by writeJSON.
+// recipe revision. A local's are rendered from the rows at the request, a remote's from its upstream's document (documents.go); writeJSON
+// writes both.
 //
 //	GET …/latest, …/revisions, …/files, …/search ─▶ locate ─▶ readReference ─▶ the rows ─▶ render… ─▶ ETag? 304
+//	                                                                        └▶ a remote: the stored document and the rows ─┘
 
 // mediaJSON is the type of every JSON answer, without a parameter: the client takes no other text (R-CONAN-006).
 const mediaJSON = "application/json"
@@ -90,6 +92,11 @@ func encode(v any) ([]byte, error) {
 
 // writeJSON writes a JSON answer with the strong ETag of its bytes; If-None-Match answers 304.
 func writeJSON(w http.ResponseWriter, rq *formats.Request, body []byte) error {
+	return writeBody(w, rq, mediaJSON, body)
+}
+
+// writeBody writes an answer that a client asks for again each time.
+func writeBody(w http.ResponseWriter, rq *formats.Request, mediaType string, body []byte) error {
 	sum := sha256.Sum256(body)
 	etag := `"` + hex.EncodeToString(sum[:]) + `"`
 	h := w.Header()
@@ -99,7 +106,7 @@ func writeJSON(w http.ResponseWriter, rq *formats.Request, body []byte) error {
 		w.WriteHeader(http.StatusNotModified)
 		return nil
 	}
-	h.Set("Content-Type", mediaJSON)
+	h.Set("Content-Type", mediaType)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(http.StatusOK)
 	if rq.Method == http.MethodHead {
@@ -144,6 +151,9 @@ func newReading(ctx context.Context, rq *formats.Request) (*reading, error) {
 
 func (r *reading) key() rows.Key { return r.l.key(r.rq.RepoRef().ID) }
 
+// remote reports that the repository answers from its upstream's documents (documents.go).
+func (r *reading) remote() bool { return r.rq.RepoRef().Class == formats.Remote }
+
 // revisions are the revisions of the reference, or of the binary the path names, at most limit, the newest first; 404 where the repository
 // holds none. A binary has none without its recipe revision.
 func (r *reading) revisions(ctx context.Context, limit int) ([]rows.Dated, error) {
@@ -152,7 +162,7 @@ func (r *reading) revisions(ctx context.Context, limit int) ([]rows.Dated, error
 			return nil, err
 		}
 	}
-	ds, err := r.st.Revisions(ctx, r.key(), limit)
+	ds, err := r.st.Revisions(ctx, nil, r.key(), limit)
 	if err == nil && len(ds) == 0 {
 		err = r.absent()
 	}
@@ -186,6 +196,9 @@ func (f *Format) handleLatest(ctx context.Context, rq *formats.Request, w http.R
 	if err != nil {
 		return err
 	}
+	if r.remote() {
+		return r.handleDocument(ctx, w, segLatest)
+	}
 	ds, err := r.revisions(ctx, 1)
 	if err != nil {
 		return err
@@ -204,6 +217,9 @@ func (f *Format) handleRevisions(ctx context.Context, rq *formats.Request, w htt
 	if err != nil {
 		return err
 	}
+	if r.remote() {
+		return r.handleDocument(ctx, w, segRevisions)
+	}
 	ds, err := r.revisions(ctx, math.MaxInt32)
 	if err != nil {
 		return err
@@ -220,6 +236,9 @@ func (f *Format) handleFiles(ctx context.Context, rq *formats.Request, w http.Re
 	r, err := newReading(ctx, rq)
 	if err != nil {
 		return err
+	}
+	if r.remote() {
+		return r.handleDocument(ctx, w, segFiles)
 	}
 	row, _, err := r.st.Revision(ctx, nil, r.key())
 	if err != nil {
@@ -249,6 +268,9 @@ func (f *Format) handleBinaries(ctx context.Context, rq *formats.Request, w http
 	r, err := newReading(ctx, rq)
 	if err != nil {
 		return err
+	}
+	if r.remote() {
+		return r.handleDocument(ctx, w, segSearch)
 	}
 	if r.l.rrev == "" {
 		ds, err := r.revisions(ctx, 1)

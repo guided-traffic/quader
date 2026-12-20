@@ -622,8 +622,9 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store) (map[f
 	if err != nil {
 		return nil, fmt.Errorf("formats: pub data port: %w", err)
 	}
-	// The completion of a revision is recorded as package.published in its transaction (formats/conan.md R-CONAN-012).
-	conan, err := conandata.New(conandata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
+	// The completion of a revision is recorded as package.published in its transaction (formats/conan.md R-CONAN-012); a remote reads its
+	// upstream's documents and manifests (R-CONAN-018).
+	conan, err := conandata.New(conandata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor, Blobs: conanBlobs(blobs)})
 	if err != nil {
 		return nil, fmt.Errorf("formats: conan data port: %w", err)
 	}

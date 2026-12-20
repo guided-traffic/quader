@@ -83,6 +83,11 @@ DELETE FROM cargo_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- package's.
 DELETE FROM pub_packages WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: BackupConanDeleteRemoteRevisions :execrows
+-- The revisions of one Conan remote repository (formats/conan.md R-CONAN-017): the next fetch of a revision takes its time from the
+-- upstream again. The rows of their files went with the items.
+DELETE FROM conan_revisions WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: BackupComposerDeleteRemoteVersions :execrows
 -- The version rows of one Composer remote repository's cached archives, the tombstones its erase left among them (formats/composer.md
 -- R-COMPOSER-014): a remote keeps no tombstone, so a version the upstream still lists is fetched again.

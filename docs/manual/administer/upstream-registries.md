@@ -6,8 +6,7 @@ Switch on the public registries Quader offers every project, choose who reads ea
 
 ## The project Upstream
 
-The built-in project Upstream (`upstream`) holds one remote repository per registry Quader knows. Quader creates and maintains
-them; teams list them in their virtual repositories instead of configuring the same registry each
+The built-in project Upstream (`upstream`) holds one remote repository per registry Quader knows. Quader maintains them; teams list them in their virtual repositories instead of configuring the same registry each
 ([Members of a virtual repository](repositories.md#members-of-a-virtual-repository)). Nobody creates, moves or deletes a repository
 in it, and it has no members, policies or service accounts.
 
@@ -32,6 +31,7 @@ in it, and it has no members, policies or service accounts.
 | RPM | `rocky`, `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` |
 | RubyGems | `rubygems` |
 | pub | `pub-dev` |
+| Conan | `conancenter` |
 | Generic | `github` (GitHub releases) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
@@ -43,7 +43,7 @@ cached content removed.
 **Who:** holders of `repositories:write-config` (admin, repository-admin) change them; security-admin and auditor read the page
 **Where:** **Admin area › Upstream registries**
 
-Every registry starts **switched off** and **Internal**: nothing reaches a registry until you switch it on.
+Every registry starts **switched off** and **Internal**: nothing reaches it until you switch it on.
 
 > [!WARNING]
 > One switch opens a registry to everyone signed in who is not external, their pipelines and service accounts included, in every

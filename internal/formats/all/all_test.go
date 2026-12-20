@@ -131,8 +131,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"rubygems": {"HEAD rubygems.gem.get file"},
 		// A HEAD of a remote's archive names its version; a listing is no probe (formats/pub.md R-PUB-017).
 		"pub": {"HEAD pub.archive.get"},
-		// No class remote yet (formats/conan.md R-CONAN-017, package CONAN-6).
-		"conan": nil,
+		// A HEAD of a recipe revision's conanfile.py names its version; a JSON answer is no probe (formats/conan.md R-CONAN-020).
+		"conan": {"HEAD conan.recipe.file"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -235,8 +235,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"rubygems": formats.DownloadUnitVersion,
 		// A version is one archive (formats/pub.md R-PUB-001).
 		"pub": formats.DownloadUnitVersion,
-		// No class remote yet: the row of R-OPS-049 comes with the remote (formats/conan.md R-CONAN-017, package CONAN-6).
-		"conan": formats.DownloadUnitUndeclared,
+		// The files of a recipe and of a binary of one version one caller fetches (formats/conan.md R-CONAN-018).
+		"conan": formats.DownloadUnitVersion,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

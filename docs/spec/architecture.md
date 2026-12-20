@@ -796,7 +796,7 @@ quader/
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
 │   │   ├── apk/                 # Alpine's and OpenWrt's apk repositories: the routes, the upload by PUT (formats/alpine.md); apkfile/ adb/ apkindex/ version/ apk's file formats and order, rows/ the data port's row types (leaf layer)
-│   │   ├── conan/               # Conan 2 remotes for C and C++: the ping, the login, the upload file by file and the completion of a revision, the searches, the lists and the downloads (formats/conan.md); refs/ version/ manifest/ conaninfo/ archive/ recipe/ Conan's rules and readers, rows/ the data port's row types (leaf layer), conantest/ recipes and binaries for the tests
+│   │   ├── conan/               # Conan 2 remotes for C and C++: the ping, the login, the upload file by file and the completion of a revision, the searches, the lists and the downloads, the remote's documents, fills and passed-through search (formats/conan.md); refs/ version/ manifest/ conaninfo/ archive/ recipe/ Conan's rules and readers, rows/ the data port's row types (leaf layer), conantest/ recipes and binaries for the tests
 │   │   ├── conda/               # conda channels: the sharded and the classic index, the upload by PUT (formats/conda.md); condapkg/ version/ repodata/ conda's file formats, order and indexes, rows/ the data port's row types (leaf layer)
 │   │   ├── generic/
 │   │   ├── go/                  # Go modules below the module proxy protocol (formats/go.md); modpath/ version/ gomodfile/ modzip/ x/mod's rules, rows/ the data port's row types (leaf layer)
@@ -17764,6 +17764,28 @@ Conan archive has no digest of its own before it is read; its members are held t
 
 **Choice:** (a). A reserved check type is passed over, as liblzma does; a filter other than a lone LZMA2 stays refused, as in the blocks
 reader. **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-1402 · The contract gains the guide `conan`, and the kit a format whose version list is no document
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+the owner objects. Built: `NameGuideConan` of [catalogue.go](../../internal/mirror/discover/catalogue.go), `HeldFixture.Gone` of
+[checks_delivery.go](../../internal/formats/formattest/checks_delivery.go), `versionGone` of
+[checks_versions.go](../../internal/formats/formattest/checks_versions.go), the regenerated
+[contract.txt](../../internal/formats/testdata/contract.txt); kit `TestR_CONAN_001_Conformance`.
+
+Context: a remote's catalogue without a search names a guide of the closed list (R-CUR-029), as for pub
+([ADR-793](../decisions.md#adr-793--the-name-guides-gain-pub)). Kit check 24 wanted a stored document that lists every version of a
+package and, once the upstream dropped one, lists it no more (R-REPO-079). Conan has no such document: its versions come from the recipe
+search, a query the proxy keeps a minute, and the one stored sign that a version is gone is the `404` of its `latest` or `revisions`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The guide `conan`; `HeldFixture.Gone`, a document of the dropped version whose `404` must name it through `DeletedVersions` (chosen) | The check proves what the remote learns, on the path it learns it | A second shape of the check, for one format today |
+| (b) Conan implements no `VersionLister` | No change | The screens never say that the upstream dropped a version |
+| (c) The check skips a format without a list | No fixture | Nothing holds the format's `DeletedVersions` |
+
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-079; [ADR-814](../decisions.md#adr-814--the-name-guides-gain-conan-and-the-kit-a-format-without-a-version-list).
 
 ### Q-ARCH-1401 · A pass that digests every entry holds the ratio over the whole stream
 

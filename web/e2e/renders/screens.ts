@@ -3395,9 +3395,11 @@ const terraformCreate: Screen[] = [
   { id: 'new-rubygems-virtual', path: `/ui/projects/${otherProject}/repositories/new/rubygems`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A pub local's creation form (formats/pub.md R-PUB-025).
   { id: 'new-pub-local', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: createForm('Local'), de: true },
-  // A Conan local's creation form as it stands before its screens are built (formats/conan.md R-CONAN-026): the one class. The manual's
-  // shot of the format (docs/manual/formats/conan.md).
+  // A Conan local's creation form as it stands before its screens are built (formats/conan.md R-CONAN-026). The manual's shot of the
+  // format (docs/manual/formats/conan.md).
   { id: 'new-conan-local', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: createForm('Local') },
+  // A new Conan remote (formats/conan.md R-CONAN-017): ConanCenter, the one preset, in the field, and its connection test.
+  { id: 'new-conan-remote', path: `/ui/projects/${mainProject}/repositories/new/conan`, kinds: ['power'], walk: conanRemoteForm, de: true },
   // A new pub remote (formats/pub.md R-PUB-017): pub.dev in the field, its connection test, and a server whose archives lie on a host the
   // repository may not reach.
   { id: 'new-pub-remote', path: `/ui/projects/${mainProject}/repositories/new/pub`, kinds: ['power'], walk: pubRemoteForm, de: true },
@@ -3761,6 +3763,27 @@ async function* rubygemsRemoteForm(page: Page): AsyncGenerator<string> {
   await upstream.locator('.test > button').click();
   await hintShown(upstream);
   yield 'test-hint';
+  await page.unroute('**/upstream-tests');
+}
+
+/** A passed test of ConanCenter as the server answers it: the ping, whose answer has no body. */
+const conanPassed = passedTest({
+  asked: 'https://center2.conan.io/v1/ping',
+  status: '200 OK',
+  format: { probePath: 'v1/ping' },
+});
+
+/** A new Conan remote (formats/conan.md R-CONAN-017): ConanCenter in the field, tested in stages (answered by the route, so it is not contacted). */
+async function* conanRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://center2.conan.io/');
+  yield 'presets';
+  await page.route('**/upstream-tests', (route) => testStream(route, conanPassed));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="format"]')).toBeVisible();
+  yield 'test';
   await page.unroute('**/upstream-tests');
 }
 

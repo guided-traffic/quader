@@ -169,6 +169,7 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   openwrt: 'OpenWrt',
   rubygems: 'rubygems.org',
   'pub-dev': 'pub.dev',
+  conancenter: 'ConanCenter',
 };
 
 /**

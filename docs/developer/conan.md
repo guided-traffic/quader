@@ -1,9 +1,8 @@
 # The Conan format
 
-Status: the class `local` takes and serves packages (packages CONAN-1 to CONAN-4 of
-[conan-plan.md](../projektplan/plans/conan-plan.md)): the ping, the login, the upload file by file, the completion of a revision, the
-searches, the lists and the downloads. The deletes answer `405` until CONAN-5. The remote, the virtual, the view data, the screens and the
-e2e set come with CONAN-6 to CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
+Status: the class `local` takes and serves packages and the class `remote` serves another Conan remote's (packages CONAN-1 to CONAN-4 and
+CONAN-6 of [conan-plan.md](../projektplan/plans/conan-plan.md)). The deletes answer `405` until CONAN-5. The catalogue's search, the
+connection test's hint and the mirror, the virtual, the view data, the screens and the e2e set come with CONAN-7 to CONAN-11. The requirements are in [spec/formats/conan.md](../spec/formats/conan.md).
 
 Three facts to have in your head first:
 
@@ -61,11 +60,49 @@ starts at the pattern's literal prefix (`Pattern.Names`), handed in as the pair 
 references of 21 revisions each: `q=<name>/*`, which every version range asks, reads 158 buffers in 0.2 ms; a page of 2,000 takes
 25 ms.
 
+## The remote path
+
+```mermaid
+flowchart TB
+  j["latest, revisions, files, search<br/>of a reference"] --> hd["documents.go handleDocument"] --> md["the engine's Metadata<br/>300 s, absences too"]
+  md --> pf["PrepareFill, readAnswer<br/>4 MiB, 100,000 entries, else 502"] --> wh["withHeld<br/>what the remote holds"] --> rn["answers.go render…"]
+  f["GET …/files/&lt;file&gt;"] --> ba["fill.go BeforeArtifact<br/>latest, else revisions, names the revision;<br/>the manifest stored first"]
+  ba --> fe["one fetch<br/>X-Checksum-Sha256 as it passes"] --> ins["InspectFill<br/>the file against the manifest"] --> cf["commitFill<br/>conan_revisions, conan_files,<br/>the version"]
+  q["v2/conans/search?q="] --> su["query.go searchUpstream<br/>a query kept 60 s, the held ones added"]
+```
+
+| Question | Answer |
+|---|---|
+| Which bytes of the upstream reach a client? | A revision's files and `metadata/` files. Every JSON answer is parsed and rendered anew by the local's renderers |
+| When is a remote's revision complete? | When its manifest and its `conanfile.py` or `conaninfo.txt` are stored, in whatever order: `completeFetched`. The archives join it as they are fetched (H-4392) |
+| What is its time? | The upstream's, read from the stored `latest` or `revisions` in the commit (`storedTime`); it never changes after |
+| Where does `conaninfo.txt` come from in the commit? | From `Inspection.Payload`: the blob cannot be read inside the transaction that stores it |
+| What happens after the upstream's `404`? | The engine sets `RemoteDocument.GoneAt`; `handleDocument` then answers what is held, the old copy only where nothing is (Q-CONAN-51), and the version gets R-REPO-079's mark |
+| What is stored unchecked? | An archive past the bounds of the check, with the property `conan.unchecked` (Q-CONAN-49). `pastBounds` looks at the cause the archive check wraps |
+
+After a restore from a backup without the remote caches, the purger `conan-remote`
+([fixup/conan.go](../../internal/backup/fixup/conan.go)) empties every Conan remote; its files are fetched again.
+
+### The client against ConanCenter
+
+Run once on 2026-12-20 with Conan 2.35.0 over a remote of `https://center2.conan.io/` on a developer machine, `zlib/1.3.1` and
+`bzip2/1.0.8` for Linux, gcc 13:
+
+| Step | Requests to ConanCenter | Result |
+|---|---|---|
+| `conan search zlib`, `conan list zlib/1.3.1` | 2 | seven versions; the one |
+| `conan list "zlib/1.3.1:*"` | 2 | the binaries with their settings |
+| `conan install` of `libpng/1.6.44`, whose range `zlib/[>=1.2.11 <2]` resolved to `zlib/1.4` | 13 | recipes stored; ConanCenter holds no binary of `libpng` for that `zlib` |
+| `conan install` of `zlib` and `bzip2`, writing a lockfile | 19 | 1.1 s, both binaries |
+| the same with an empty client cache | 0 | from Quader's store |
+| the same with the lockfile | 2, the `revisions` of both | from Quader's store |
+| both again, `conan search` and `conan list` with the remote set to **Offline** | 0 | installed; the search and the list show what is stored |
+
 ## The files
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/conan/format.go) | The descriptor of the class `local` (R-CONAN-001), the name rule, `Inspect` of a file that reaches the repository beside the upload |
+| [format.go](../../internal/formats/conan/format.go) | The descriptor of the class `local` (R-CONAN-001), to which `remoteFacts` adds the remote's, the name rule, `Inspect` of a file that reaches the repository beside the upload |
 | [routes.go](../../internal/formats/conan/routes.go) | Every route of R-CONAN-002 with its matcher; `Classify` of a stored and of a client path; the search path as the package's document path |
 | [paths.go](../../internal/formats/conan/paths.go) | `location`: a file's place, between the client's path and the stored one (R-CONAN-005); the forms of a revision and a package ID |
 | [login.go](../../internal/formats/conan/login.go) | The ping with its capabilities and `ETag`, `authenticate`, `check_credentials` (R-CONAN-007, R-CONAN-008) |
@@ -76,11 +113,17 @@ references of 21 revisions each: `q=<name>/*`, which every version range asks, r
 | [search.go](../../internal/formats/conan/search.go) | The recipe search: its pages, its bound, its order (Q-CONAN-47) |
 | [filter.go](../../internal/formats/conan/filter.go) | What a caller may read and a request may see: `readAccess`, `readReference`, `readable` |
 | [download.go](../../internal/formats/conan/download.go) | A file of a revision with its `Cache-Control` (R-CONAN-005) |
+| [remote.go](../../internal/formats/conan/remote.go) | The remote adapter: the paths below the upstream, the types and the SHA-256 an answer states, the versions an answer names or takes with it (R-CONAN-017, R-CONAN-018) |
+| [documents.go](../../internal/formats/conan/documents.go) | An upstream's JSON answers: read within bounds, joined with what is held, rendered; `metadata/` files |
+| [fill.go](../../internal/formats/conan/fill.go) | A fetched file: its manifest first, the check, its rows and its version |
+| [query.go](../../internal/formats/conan/query.go) | The recipe search passed through, and its answer without the upstream (R-CONAN-019) |
+| [catalogue.go](../../internal/formats/conan/catalogue.go), [presets.go](../../internal/formats/conan/presets.go) | The lookup by exact name and the probe of a version; the preset ConanCenter (R-CONAN-020) |
+| [remove.go](../../internal/formats/conan/remove.go) | The rows of a remote's removed files, under the lock of their package; the local's are CONAN-5's |
 | [errors.go](../../internal/formats/conan/errors.go) | Every refusal as one line `<code>: <sentence>`; the format's own with `400`, the one status whose body Conan prints without a second request (R-CONAN-010) |
 | [view.go](../../internal/formats/conan/view.go) | The order of versions and the stored versions; the facts are CONAN-9's |
 | [signatures.go](../../internal/formats/conan/signatures.go), [bastion.go](../../internal/formats/conan/bastion.go) | No signature Quader verifies; the Bastion's shape `text` and the replay header `X-Conan-Server-Capabilities` |
 | [store.go](../../internal/formats/conan/store.go) | The data port `Store`, implemented by [formatdata/conan](../../internal/formatdata/conan/store.go) over [conan.sql](../../internal/meta/postgres/queries/conan.sql); its row types in [rows](../../internal/formats/conan/rows/rows.go) |
-| [conantest](../../internal/formats/conan/conantest/conantest.go) | Recipes and binaries under 1 KB with a true manifest, revision and package ID, for the tests of the format and of the integration tier |
+| [conantest](../../internal/formats/conan/conantest/conantest.go) | Recipes and binaries under 1 KB with a true manifest, revision and package ID, for the tests of the format and of the integration tier; `center.go` answers for them as ConanCenter does |
 
 The leaves hold Conan's own rules and import nothing of Quader but `errs`, `untrusted` and each other:
 
@@ -114,6 +157,8 @@ The migration [00323_conan.sql](../../internal/meta/postgres/migrations/00323_co
 | Kit | `TestR_CONAN_001_Conformance` ([conformance_test.go](../../internal/formats/conan/conformance_test.go)) over the in-memory twin of the data port ([mem_test.go](../../internal/formats/conan/mem_test.go)). Only the two login routes stand in `NoContent`: check 21 compares every read of the Bastion's reader | `conantest` |
 | Unit, the write path | [upload_test.go](../../internal/formats/conan/upload_test.go): each refusal, the checks, two uploads at once, a complete revision, a pending file | `conantest` |
 | Unit, the read path | [reads_test.go](../../internal/formats/conan/reads_test.go): every body byte for byte, what is not held, the search with its order and bound, what a caller may read, an endpoint with rules | `conantest`; 10,001 rows without files |
+| Unit, the remote | [remote_test.go](../../internal/formats/conan/remote_test.go): ConanCenter's shapes rendered anew, what is refused and what is held, the checks of a file, the search; [probe_test.go](../../internal/formats/conan/probe_test.go) | `conantest` |
 | Integration | [test/integration/conanlocal](../../test/integration/conanlocal/local_test.go): the requests as `conan` sends them against the stack, the uploads and, in [reads_test.go](../../test/integration/conanlocal/reads_test.go), the reads | recipes and binaries under 1 KB |
+| Integration | [test/integration/conanremote](../../test/integration/conanremote/remote_test.go): a remote over the counting stub [test/conanstub](../../test/conanstub/stub.go): what is asked once, refused, held and purged | two recipes of one file, one binary |
 
-Run the area with `make integration-run ARGS="./test/integration/conanlocal/"`. The format has no e2e leg yet (R-CONAN-030, CONAN-11).
+Run the areas with `make integration-run ARGS="./test/integration/conanlocal/ ./test/integration/conanremote/"`. The format has no e2e leg yet (R-CONAN-030, CONAN-11).

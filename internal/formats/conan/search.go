@@ -24,7 +24,7 @@ const (
 )
 
 // handleSearch is GET v2/conans/search?q=<pattern>[&ignorecase=False] (R-CONAN-006): the references that match the pattern (R-CONAN-003)
-// and that the caller may read. A range of a recipe's requires is resolved by the client from q=<name>/*, so the answer is whole or a
+// and that the caller may read, a remote's its upstream's (query.go). A range of a recipe's requires is resolved by the client from q=<name>/*, so the answer is whole or a
 // refusal, never a part.
 func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	all, err := readAccess(ctx, rq)
@@ -37,7 +37,11 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 	}
 	q := rq.URL.Query()
 	p := refs.CompilePattern(q.Get(queryPattern), refs.IgnoreCase(q.Get(queryIgnoreCase), q.Has(queryIgnoreCase)))
-	found, err := searchRows(ctx, rq, st, p, all)
+	search := searchRows
+	if rq.RepoRef().Class == formats.Remote {
+		search = searchUpstream(w)
+	}
+	found, err := search(ctx, rq, st, p, all)
 	if err != nil {
 		return err
 	}

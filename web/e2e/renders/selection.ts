@@ -50,8 +50,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-rubygems',
     'package-version-rubygems-details',
   ],
-  // A local's form; the other screens come with them (formats/conan.md R-CONAN-026, package CONAN-10).
-  conan: ['new-conan-local'],
+  // The forms of a local and a remote; the other screens come with them (formats/conan.md R-CONAN-026, package CONAN-10).
+  conan: ['new-conan-local', 'new-conan-remote'],
   conda: [
     'new-conda-local',
     'new-conda-remote',

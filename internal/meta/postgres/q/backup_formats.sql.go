@@ -50,6 +50,20 @@ func (q *Queries) BackupComposerDeleteRemoteVersions(ctx context.Context, repoID
 	return result.RowsAffected(), nil
 }
 
+const backupConanDeleteRemoteRevisions = `-- name: BackupConanDeleteRemoteRevisions :execrows
+DELETE FROM conan_revisions WHERE repo_id = $1::bigint
+`
+
+// The revisions of one Conan remote repository (formats/conan.md R-CONAN-017): the next fetch of a revision takes its time from the
+// upstream again. The rows of their files went with the items.
+func (q *Queries) BackupConanDeleteRemoteRevisions(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupConanDeleteRemoteRevisions, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const backupDeleteCacheEntries = `-- name: BackupDeleteCacheEntries :execrows
 DELETE FROM remote_cache_entries WHERE repo_id = $1::bigint
 `

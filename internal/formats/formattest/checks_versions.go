@@ -45,7 +45,8 @@ func (l *listedRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p
 // versionsListed is the version case of check 24, for a format whose remote adapter implements formats.VersionLister
 // (repositories-and-proxy.md R-REPO-079): the documents the format reads to answer the fixture's lists, filled as the engine fills
 // them, name Refused and Kept of Package; once the upstream dropped Refused (DeliveryFixture.Held), they name Package without it in a
-// list that speaks for every version of it; and a document whose 404 the format takes as a deletion names Package.
+// list that speaks for every version of it, or a 404 says that it is gone (HeldFixture.Gone); and a document whose 404 the format takes as
+// a deletion names Package.
 func (r *run) versionsListed(fx *DeliveryFixture) {
 	vl := formats.CapabilitiesOf(r.f).Remote.Versions
 	if vl == nil {
@@ -59,6 +60,9 @@ func (r *run) versionsListed(fx *DeliveryFixture) {
 	}
 	if fx.Held != nil {
 		paths = append(paths, fx.Held.Lists...)
+		if fx.Held.Gone != "" {
+			paths = append(paths, fx.Held.Gone)
+		}
 	}
 	full, ok := r.listedOver(fx, fx.Remote(), paths)
 	if !ok {
@@ -70,7 +74,9 @@ func (r *run) versionsListed(fx *DeliveryFixture) {
 			named[v] = true
 		}
 	}
-	if !named[fx.Refused] || !named[fx.Kept] {
+	// A document of one version names that version alone: Gone's is of Refused.
+	one := fx.Held != nil && fx.Held.Gone != ""
+	if !named[fx.Refused] || !named[fx.Kept] && !one {
 		r.failf("the documents the format read for %v name the versions %v of %s, want %s and %s: the remote cannot tell which versions its upstream offers (R-REPO-079)",
 			paths, slices.Sorted(maps.Keys(named)), fx.Package, fx.Refused, fx.Kept)
 	}
@@ -81,6 +87,10 @@ func (r *run) versionsListed(fx *DeliveryFixture) {
 		}
 	}
 	if fx.Held == nil {
+		return
+	}
+	if fx.Held.Gone != "" {
+		r.versionGone(fx, vl)
 		return
 	}
 	dropped, ok := r.listedOver(fx, fx.Held.Dropped(), fx.Held.Lists)
@@ -99,6 +109,25 @@ func (r *run) versionsListed(fx *DeliveryFixture) {
 		r.failf("no document the format read for %v once the upstream dropped %s speaks for every version of %s: the remote never learns that the version is gone (R-REPO-079)",
 			fx.Held.Lists, fx.Refused, fx.Package)
 	}
+}
+
+// versionGone is the case of a format without a stored version list (HeldFixture.Gone): the 404 the upstream that dropped Refused answers
+// for a document of that version is the version's deletion.
+func (r *run) versionGone(fx *DeliveryFixture, vl formats.VersionLister) {
+	up := fx.Held.Dropped()
+	if _, ok := r.listedOver(fx, up, []string{fx.Held.Gone}); !ok {
+		return
+	}
+	for _, d := range r.lastRead {
+		if _, held := up.Docs[d.path]; held {
+			continue
+		}
+		if pkg, version, ok := vl.DeletedVersions(formats.Path{Path: d.path}, d.variant); ok && pkg == fx.Package && version == fx.Refused {
+			return
+		}
+	}
+	r.failf("no 404 of the documents %v the format read for %s says that %s %s is deleted: the remote never learns that the version is gone (R-REPO-079)",
+		r.lastRead, fx.Held.Gone, fx.Package, fx.Refused)
 }
 
 // listing is what one document the format read says of its versions.

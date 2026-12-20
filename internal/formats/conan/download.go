@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // fileCacheControl is the Cache-Control of a file of a revision: its path carries the revision, so its bytes never change (R-CONAN-005).
@@ -14,7 +16,8 @@ const fileCacheControl = "private, max-age=31536000, immutable"
 
 // handleFile is GET and HEAD of a file of a recipe revision or of a package revision (R-CONAN-002): the stored item with its ETag, Range
 // and the conditional answers of every download. ServeCheck refuses a pending file (R-CONAN-014). A file below metadata/ may be replaced
-// (R-CONAN-013), so it keeps the header of a file that is asked for again.
+// (R-CONAN-013), so it keeps the header of a file that is asked for again. A remote fetches a file it does not hold once (fill.go); its
+// metadata/ files are documents (documents.go).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	l, err := locate(rq.Params)
 	if err != nil {
@@ -29,6 +32,9 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	if l.kind() == fileUnknown {
 		return notFound("file " + short(l.file) + " of a revision")
 	}
+	if rq.RepoRef().Class == formats.Remote {
+		return remoteFile(ctx, rq, w, l)
+	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: stored})
 	if err != nil {
 		return err
@@ -40,6 +46,32 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 		w = immutableWriter{w}
 	}
 	return rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeStored)
+}
+
+// remoteFile answers a file of a revision on a remote, once the caller may read it: a version the delivery rules hold back is refused
+// before anything is asked of the upstream. A HEAD of a recipe revision's conanfile.py is a probe of the version (R-REPO-065).
+func remoteFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
+	name, v, p := l.ref.Name, l.ref.VersionText(), formats.Path{Path: l.stored(l.file)}
+	kind := rules.KindArtifact
+	if l.kind() == fileMetadata {
+		kind = rules.KindDocument
+	}
+	if err := formats.Undelivered(rq, name, v, kind); err != nil {
+		return err
+	}
+	if view := formats.DocumentView(rq); view != nil && (!view.Package(name) || !view.Version(name, v)) {
+		return notFound("file " + p.Path)
+	}
+	if l.kind() == fileMetadata {
+		return handleMetadataFile(ctx, rq, w, p)
+	}
+	if err := rq.Host.Remote().Artifact(ctx, rq, p, formats.Digests{}, immutableWriter{w}); err != nil {
+		return err
+	}
+	if rq.Method == http.MethodHead && l.isRecipe() && l.kind() == fileNamed {
+		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: name, Version: v, Files: []formats.Path{{Path: l.stored(manifest.FileName)}, p}})
+	}
+	return nil
 }
 
 // immutableWriter sets fileCacheControl on the status line of an answer that carries or validates the file: the core's serving sets the

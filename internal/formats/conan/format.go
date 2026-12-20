@@ -1,6 +1,6 @@
 // Package conan is the format of Conan 2 recipe and binary repositories (formats/conan.md R-CONAN-001 to R-CONAN-030): a repository is a
-// Conan remote that speaks the server API v2 with revisions. This package holds the class local with its uploads and its reads; the
-// removals are package CONAN-5's, the class remote CONAN-6's.
+// Conan remote that speaks the server API v2 with revisions. This package holds the class local with its uploads and its reads, and the
+// class remote; a local's removals are package CONAN-5's, the class virtual CONAN-8's.
 //
 //	conan remote login ─▶ GET  <repo>v1/ping                            ─▶ X-Conan-Server-Capabilities: revisions (R-CONAN-007)
 //	                      GET  <repo>v2/users/authenticate              ─▶ the token it was sent as a password (R-CONAN-008)
@@ -16,7 +16,8 @@
 // (routes.go) and the stored layout (paths.go), the errors (errors.go), the ping and the login (login.go), the upload of a file
 // (upload.go), the completion of a revision (complete.go), the commit hook (hooks.go), the JSON answers (answers.go), the recipe search
 // (search.go), what a caller may read of them (filter.go), the downloads (download.go) and the data port (store.go) that
-// internal/formatdata/conan implements.
+// internal/formatdata/conan implements. The class remote is remote.go's, with its documents (documents.go), its checked files (fill.go),
+// its search (query.go), the lookup of its upstream (catalogue.go) and what its cache loses (remove.go).
 package conan
 
 import (
@@ -64,11 +65,11 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-CONAN-001 for the class local. The facts of the classes remote and virtual (the preset, the
-// probe path, the periods, ChecksumRequireUnsupported) join with their adapters (packages CONAN-6 to CONAN-8): Register refuses a class
-// whose adapter the format does not return. The read routes name no class, so they serve every class the descriptor lists.
+// Descriptor returns the catalog entry of R-CONAN-001 for the classes local and remote (remoteFacts). The class virtual joins with its
+// adapter (package CONAN-8): until then no virtual repository of the format can be created. The read routes name no class, so they serve
+// every class the descriptor lists.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			Bastion:          bastionFacts(),
 			ID:               ID,
@@ -93,6 +94,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		NoCopy: "a copy of a Conan version takes every revision with its rows into the target, which comes with package CONAN-5 " +
 			"(formats/conan.md R-CONAN-015)",
 	}
+	remoteFacts(&d)
+	return d
 }
 
 // Routes returns the endpoint map of R-CONAN-002.

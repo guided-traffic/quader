@@ -1,8 +1,8 @@
 # Conan repositories
 
 Status: specified on 2026-12-19 for the third of the formats of the owner's order of that day (Hugging Face datasets, Dart and Flutter's
-pub, Conan). Built so far: the class local, which takes and serves packages; a client's deletes, the classes remote and virtual, the
-recipe's facts and the format's screens are not. Every requirement names the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that
+pub, Conan). Built so far: the class local, which takes and serves packages, and the class remote, which serves another Conan
+remote's; a client's deletes, the class virtual, the recipe's facts and the format's screens are not. Every requirement names the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that
 builds it (`CONAN-<n>`); no package changes the platform's contract, and the plan's table says what each shared mechanism already offers.
 Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
@@ -109,8 +109,9 @@ one request to ConanCenter; [V-run] Conan 2.35.0 under Python 3.14 (`conan creat
 Priority: **P2** · Covers: PKG-CONAN-001
 
 Status: **Partly built** (CONAN-3: the format with the class local, [format.go](../../../internal/formats/conan/format.go), [bastion.go](../../../internal/formats/conan/bastion.go),
-[signatures.go](../../../internal/formats/conan/signatures.go), [view.go](../../../internal/formats/conan/view.go), kit `TestR_CONAN_001_Conformance`; the classes
-remote and virtual with their facts are packages CONAN-6 to CONAN-8's).
+[signatures.go](../../../internal/formats/conan/signatures.go), [view.go](../../../internal/formats/conan/view.go), kit `TestR_CONAN_001_Conformance`; CONAN-6: the
+class remote, `remoteFacts` of [remote.go](../../../internal/formats/conan/remote.go), with the preset, the probe path, the periods of 300 s,
+documents of at most 16 MiB and `ChecksumRequireUnsupported`; the class virtual is CONAN-8's, and no repository of it can be created before).
 
 - **The format** `conan` (Q-CONAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/conan/<p>/<r>/`, for
   Conan 2 (Q-CONAN-2). Every class is a Conan remote a client may add (Q-CONAN-3).
@@ -133,8 +134,8 @@ Priority: **P2** · Covers: PKG-CONAN-002
 
 Status: **Partly built** (CONAN-3: every route declared and matched, [routes.go](../../../internal/formats/conan/routes.go),
 [paths.go](../../../internal/formats/conan/paths.go); every route answers in a local repository but the deletes, `405` until CONAN-5; CONAN-4:
-the JSON answers and the downloads; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; CONAN-6 and
-CONAN-8 answer them for the remote and the virtual).
+the JSON answers and the downloads; kit and integration `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`; CONAN-6: every read
+on a remote, whose uploads the platform refuses; CONAN-8 answers them for the virtual).
 
 | Route below `<remote>/` | Method | Kind | Answer |
 |---|---|---|---|
@@ -240,7 +241,8 @@ Priority: **P2** · Covers: PKG-CONAN-008
 Status: **Partly built** (CONAN-3: the paths, [paths.go](../../../internal/formats/conan/paths.go), and the rows,
 [00323_conan.sql](../../../internal/meta/postgres/migrations/00323_conan.sql), [store.go](../../../internal/formatdata/conan/store.go); unit
 `TestR_CONAN_005_Paths`, integration `conanlocal`; CONAN-4: their lists and the download of a file,
-[download.go](../../../internal/formats/conan/download.go), unit `TestR_CONAN_005_AFileOfARevisionIsKept`; a remote's are CONAN-6's).
+[download.go](../../../internal/formats/conan/download.go), unit `TestR_CONAN_005_AFileOfARevisionIsKept`; CONAN-6: a remote's, whose
+time is the upstream's, `commitFill` of [fill.go](../../../internal/formats/conan/fill.go)).
 
 - **A recipe revision** of a version holds `conanfile.py`, `conanmanifest.txt`, the optional `conan_export.t<c>` and `conan_sources.t<c>`
   and any `metadata/…` files. **A binary** of a recipe revision is a `<pkgid>`; **a package revision** of a binary holds `conaninfo.txt`,
@@ -286,8 +288,8 @@ Priority: **P2** · Covers: PKG-CONAN-002, PKG-CONAN-007
 
 Status: **Built** for the class local (CONAN-4: [answers.go](../../../internal/formats/conan/answers.go),
 [search.go](../../../internal/formats/conan/search.go), the filter of what a caller may read and an endpoint exposes
-[filter.go](../../../internal/formats/conan/filter.go); unit `TestR_CONAN_006_*`, integration `conanlocal`; the remote is CONAN-6's, the
-virtual CONAN-8's).
+[filter.go](../../../internal/formats/conan/filter.go); unit `TestR_CONAN_006_*`, integration `conanlocal`) and the class remote (CONAN-6:
+R-CONAN-017, R-CONAN-019); the virtual is CONAN-8's.
 
 Every JSON answer carries `Content-Type: application/json` exactly [V-doc] and is rendered from rows (R-ARCH-012) in a local, from the
 stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-021):
@@ -321,7 +323,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONAN-002
 
 Status: **Built** for the class local (CONAN-3: `handlePing` of [login.go](../../../internal/formats/conan/login.go); kit, integration
-`conanlocal`); the remote and the virtual answer it with their packages.
+`conanlocal`) and the class remote (CONAN-6: Quader answers it, the upstream is not asked); the virtual answers it with CONAN-8.
 
 - `GET <remote>/v1/ping` answers `200` with an empty body and `X-Conan-Server-Capabilities: revisions`, in every class (Q-CONAN-4).
   `checksum_deploy`, `complex_search` and `matrix_params` are not announced. Its `ETag` is the capabilities', so a Bastion revalidates its
@@ -359,8 +361,8 @@ Acceptance criteria:
 ### R-CONAN-009 · Anonymous callers and the challenge
 Priority: **P2** · Covers: PKG-CONAN-005
 
-Status: **Built** for the class local (CONAN-3: `WriteError` of [errors.go](../../../internal/formats/conan/errors.go); integration
-`conanlocal`).
+Status: **Built** for the classes local and remote (CONAN-3: `WriteError` of [errors.go](../../../internal/formats/conan/errors.go);
+integration `conanlocal`).
 
 - **Visibility decides** (Q-CONAN-6): a public repository answers reads to an anonymous caller; anything an anonymous caller may not read
   answers `401` with `WWW-Authenticate: Basic realm="quader"` (R-AUTH-002), never `404`, so the client logs in. There is no setting
@@ -566,7 +568,9 @@ Acceptance criteria:
 ### R-CONAN-017 · Remote: what is read from the upstream
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Not built** (package CONAN-6).
+Status: **Built** (CONAN-6: the adapter [remote.go](../../../internal/formats/conan/remote.go), the documents and their rendering
+[documents.go](../../../internal/formats/conan/documents.go); unit `TestR_CONAN_017_*`, the kit with the class remote, integration
+`conanremote` against [test/conanstub](../../../test/conanstub/stub.go); Conan 2.35.0 over ConanCenter on 2026-12-20 [V-run], [conan.md](../../developer/conan.md#the-client-against-conancenter)).
 
 - **The upstream** is a Conan 2 remote's URL (ConanCenter's `https://center2.conan.io/`); every route of R-CONAN-002 maps to the same path
   below it.
@@ -575,10 +579,16 @@ Status: **Not built** (package CONAN-6).
   remote's metadata period (R-REPO-027) and rendered anew for each answer in R-CONAN-006's form: times in UTC with `Z`, references without
   `@_/_`, a binary search entry reduced to its `content`. An entry without `content` is rendered from `settings`, `options` and `requires`
   as `conaninfo.txt` sections.
+- **An answer that is none of its path's** (no JSON, no list, a `latest` without a revision or a time, past a bound) is `502`, and the
+  document stored before stays. A revision, a package ID, a file or a reference of another form than Conan 2's is left out: no client
+  could ask for it here.
 - **Absences**: a `404` (ConanCenter's `{"errors": …}` [V-live]) is the negative cache's (R-REPO-028); `401` and `403` of the upstream are
   the remote's credential's failure (R-REPO-029), answered `502`.
-- **Held revisions** (R-REPO-079, Q-REPO-494): a revision the remote stores and the upstream no longer lists stays in `revisions` and its
-  files are served, marked on the screen; `latest` is the upstream's.
+- **Held revisions** (R-REPO-079, Q-REPO-494): a revision the remote stores and the upstream no longer lists stays in `revisions`, its
+  binaries in the binary search, and its files are served (H-4392); `latest` is the upstream's. The upstream's `404` of a reference's
+  `latest` or `revisions` marks the version on the screen.
+- **A document the upstream deleted** (Q-CONAN-51) is answered from what the remote holds, so `latest` names the newest revision a client
+  can still fetch; the copy stored before answers only where the remote holds nothing.
 - **The search** of the remote is R-CONAN-019's.
 
 Acceptance criteria:
@@ -589,17 +599,24 @@ Acceptance criteria:
 ### R-CONAN-018 · Remote: files stored once and checked
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Not built** (package CONAN-6).
+Status: **Built** (CONAN-6: `BeforeArtifact`, `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/conan/fill.go),
+`AcceptResponse` of [remote.go](../../../internal/formats/conan/remote.go); unit `TestR_CONAN_018_*`, integration `conanremote`).
 
 - **A recipe or binary file** below a revision is an artifact (Q-CONAN-21): fetched on the first request, stored at its path, served from
   then on without asking the upstream; its bytes never change (the path carries the revision).
+- **The manifest first** (Q-CONAN-48): before a file of a revision the remote does not know is fetched, the upstream's `latest`, else its
+  `revisions`, must name the revision with its time, else `404`; then `conanmanifest.txt` is stored, which every other file is held to. The
+  revision is complete, and its version listed, with its manifest and its `conanfile.py` or `conaninfo.txt`.
 - **The check**: when a revision's files are stored the same checks as an upload's (R-CONAN-012) bind them: the manifest against the
   revision, `conanfile.py` and `conaninfo.txt` against the manifest, each archive's members against the manifest when the archive is
   fetched; a mismatch stores nothing and answers `502` "The upstream's file does not match its revision." An answer that states
   `X-Checksum-Sha256` (ConanCenter's do [V-live]) is also checked against it as it passes (`AcceptResponse`).
+- **An archive past the bounds of the check** (Q-CONAN-39) is stored unchecked with the property `conan.unchecked` (Q-CONAN-49, H-4391); one
+  that does not read, or that differs from its manifest, is refused as above.
 - **No digest before a fetch**: the upstream's lists name no digest, so the format announces none (`BeforeArtifact`) and declares
   `ChecksumRequireUnsupported` (R-REPO-041); the revision check above is the format's own.
-- **`metadata/…` files** of a remote are documents with the metadata period, as they may change upstream without a new revision.
+- **`metadata/…` files** of a remote are documents with the metadata period, at most 16 MiB each, as they may change upstream without a
+  new revision.
 - **The malware gate** (R-MAL-013) holds a stored file as every other; a held file answers `403` (R-MAL-016).
 
 Acceptance criteria:
@@ -610,13 +627,15 @@ Acceptance criteria:
 ### R-CONAN-019 · Remote: the recipe search passed through
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Not built** (package CONAN-6).
+Status: **Built** (CONAN-6: [query.go](../../../internal/formats/conan/query.go); unit `TestR_CONAN_019_TheSearchOfARemote`, integration
+`conanremote`).
 
 - `v2/conans/search?q=…` of a remote is passed through to the upstream (Volatile, `UpstreamQuery`,
-  [remote.go](../../../internal/formats/remote.go) [V]) with the query as sent, and its answer rendered in R-CONAN-006's form, filtered
-  by what the caller may read (R-AUTHZ-009) and by the remote's delivery rules; each answer is cached for 60 seconds per query (Q-CONAN-22).
+  [remote.go](../../../internal/formats/remote.go) [V]) with `q` and `ignorecase` as sent, and its answer rendered in R-CONAN-006's form,
+  filtered by the pattern, by what the caller may read (R-AUTHZ-009) and by the remote's delivery rules; each answer is cached for 60
+  seconds per query (Q-CONAN-22). The references the remote holds are added, so one the upstream dropped is still found.
 - An upstream that cannot answer leaves the references the remote stores: their search over the rows, marked partial
-  (R-REPO-029).
+  (R-REPO-029); its failure is the answer where none matches.
 - Version ranges therefore resolve against the upstream's versions, the stored ones while the upstream is away.
 
 Acceptance criteria:
@@ -626,7 +645,12 @@ Acceptance criteria:
 ### R-CONAN-020 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-CONAN-011
 
-Status: **Not built** (package CONAN-7; the preset's facts CONAN-6).
+Status: **Partly built** (CONAN-6: the preset, [presets.go](../../../internal/formats/conan/presets.go), and with it the repository
+`upstream/conancenter`; the probe path, so the connection test passes on any `200` until the hint lands; the probe, unit
+`TestR_REPO_065_WhatAProbeOfConanIs`; the catalogue's lookup by exact name and `VersionProbe`,
+[catalogue.go](../../../internal/formats/conan/catalogue.go), with no search and the guide `conan`
+([ADR-814](../../decisions.md#adr-814--the-name-guides-gain-conan-and-the-kit-a-format-without-a-version-list)); the hint, the search, the
+shadowing check and the mirror are CONAN-7's).
 
 - **The preset** (R-REPO-062, Q-CONAN-23), a switched-off repository of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -646,10 +670,11 @@ Status: **Not built** (package CONAN-7; the preset's facts CONAN-6).
 | `conan_no_capabilities` | a `200` without `X-Conan-Server-Capabilities` | The address answered, but not as a Conan remote: its ping names no capabilities. |
 | `conan_no_revisions` | capabilities without `revisions` | The remote does not support revisions, which Conan 2 needs. It may be a Conan 1 server. |
 
-- **The probe** (R-REPO-065): `GET` of a revision's `conanfile.py`, "a recipe of a version".
+- **The probe** (R-REPO-065, Q-CONAN-52): `HEAD` of a recipe revision's `conanfile.py`; it names the revision's `conanmanifest.txt` and
+  `conanfile.py`.
 - **The catalogue** (R-CUR-007, Q-CONAN-25): `Lookup` by exact name through `v2/conans/search?q=<name>/*` (the name's versions), a name
   outside R-CONAN-003 refused `400 validation_failed` before any request; `Search` through `q=*<term>*`, the first 100 references named by
-  name and version; `VersionProbe` names the version's `latest` and the revision's `conanfile.py`.
+  name and version; `VersionProbe` reads the version's `latest` and names the revision's `conanmanifest.txt` and `conanfile.py`.
 - **The shadowing check** (R-REPO-048) asks the upstream's search for `<name>/*`.
 - **The mirror** (R-REPO-051): `names` only, the names the include patterns name literally; a pass's plan is every version's newest recipe
   revision with its recipe files, newest version first, within the version bounds (R-REPO-052); binaries are fetched by clients, not by
@@ -732,8 +757,9 @@ Acceptance criteria: R-CONAN-030's e2e set.
 Priority: **P2** · Covers: PKG-CONAN-007, PKG-CONAN-008
 
 Status: **Built** for the class local (CONAN-4: the pinned revision is in `revisions` with its time and its files are served; unit
-`TestR_CONAN_006_TheJSONAnswers`, integration `conanlocal`; Conan 2.35.0 installed from a lockfile on 2026-12-20 [V-run]; the virtual is
-CONAN-8's, the e2e case CONAN-11's).
+`TestR_CONAN_006_TheJSONAnswers`, integration `conanlocal`) and the class remote (CONAN-6: unit
+`TestR_CONAN_017_AHeldRevisionStaysListed`, integration `conanremote`); Conan 2.35.0 installed from a lockfile through both on 2026-12-20
+[V-run]; the virtual is CONAN-8's, the e2e case CONAN-11's.
 
 - **A lockfile made through Quader** pins `<rrev>%<time>` with the time of R-CONAN-005; the time of a revision never changes, in no class
   (Q-CONAN-19), so a lockfile made today reads the same pin tomorrow.
@@ -898,7 +924,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Partly built** (each package lands its own cases; CONAN-1 to CONAN-4: the leaves, the kit, the renderers and the cases of
-[conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads and reads).
+[conanlocal](../../../test/integration/conanlocal/local_test.go) for uploads and reads; CONAN-6: the kit with the class remote and
+[conanremote](../../../test/integration/conanremote/remote_test.go)).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -932,9 +959,9 @@ Made in this change: the preset's row in R-REPO-062's table and the sentence on 
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); Conan in R-VULN-003's
 sentence of ecosystems OSV lacks ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in
 [spec/README.md](../README.md). Made by CONAN-3: R-ARCH-003's tree, R-API-079's row, R-AUTH-033's row and R-AUTHZ-034's row. Made by
-CONAN-4: R-STOR-071's row. Made by the packages that build the rest of the format (the plan's checklist): R-MAL-016's row, R-SIG-044's and
-R-SIG-063's rows (CONAN-5);
-R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (CONAN-7); R-VULN-038's list of formats without a runtime and the
+CONAN-4: R-STOR-071's row. Made by CONAN-6: R-REPO-079's row, R-REPO-065's probe row, R-REPO-066's preset repository, R-OPS-049's row, the
+guide `conan` and the lookup's row of R-CUR-029 ([remote-curation.md](../remote-curation.md)). Made by the packages that build the rest of the format (the plan's checklist): R-MAL-016's row, R-SIG-044's and
+R-SIG-063's rows (CONAN-5); R-VULN-038's list of formats without a runtime and the
 formats R-EP-018 names (CONAN-9).
 
 ## Deferred
@@ -953,7 +980,10 @@ formats R-EP-018 names (CONAN-9).
 - **A revision is what its identity says.** Quader checks a revision's manifest against its hash, `conanfile.py` and `conaninfo.txt`
   against the manifest and every archive member against it, at an upload and at a remote's fill (R-CONAN-012, R-CONAN-018), so a
   lockfile's pin names the bytes Quader serves. Conan's identity rests on MD5: the check finds damage and a mismatched upload, not a
-  collision someone crafted; who can upload can upload any new revision anyway (`deploy`).
+  collision someone crafted; who can upload can upload any new revision anyway (`deploy`). One exception carries a mark: a remote's
+  archive past the bounds of the check (H-4391).
+- **An upstream's answers are untrusted input**: read within 4 MiB and 100,000 entries, every name, reference and revision held to
+  Conan 2's form, rendered anew and never passed on; an error names the reference asked for, never the upstream's address.
 - **A revision never changes** once complete (R-CONAN-013); only its `metadata/` files do, with `overwrite`.
 - **Dependency confusion.** A virtual repository answers a name a local holds from the local alone (R-CONAN-021, R-REPO-023), and the first
   upload of a name a remote serves is a `manage` holder's decision (R-REPO-048). The setup disables ConanCenter beside the virtual
@@ -1651,6 +1681,72 @@ Context: R-CONAN-006 said "sorted". The client resolves a range over the list by
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-006.
 
+### Q-CONAN-48 · A remote fetches a revision's manifest first, and only of a revision its upstream lists
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+the owner objects. Built: `BeforeArtifact`, `listedUpstream` and `fetchManifest` of [fill.go](../../../internal/formats/conan/fill.go).
+
+Context: a client fetches a revision's files in parallel and in no order [V-doc]. Each is checked against the manifest, and the revision
+is listed with the upstream's time, which only `latest` and `revisions` name; the client has asked for one of them just before.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `latest`, else `revisions`, must name the revision; then the manifest; then the file (chosen) | Every stored file is checked as it arrives, and every stored revision has its time; `latest` is a cache hit in an install | Up to three more requests for the first file of a revision |
+| (b) Files stored as they come, checked once the manifest is there | No order | A file is served before its check, or held back until another request |
+| (c) The manifest first, the time Quader's clock | One request less | A lockfile written through Quader pins another time than the upstream's, and `latest` of held revisions follows the order of fetches |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-018.
+
+### Q-CONAN-49 · A remote's archive past the bounds of the check is stored with a mark
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+the owner objects. Built: `InspectFill` and `pastBounds` of [fill.go](../../../internal/formats/conan/fill.go), the property
+`conan.unchecked`.
+
+Context: an upload past the bounds of Q-CONAN-39 is refused (H-4355), and its author can change it. A remote's package is one the upstream
+serves and every client installs; nobody here can change it. pub and RubyGems store such a package as it came
+([pub.md](pub.md) Q-PUB-41, [rubygems.md](rubygems.md) Q-GEMS-42).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refused, `502` | Every stored file is checked | A package the upstream serves cannot be installed through Quader |
+| (b) Past the bounds: stored with `conan.unchecked`; unreadable or different: refused (chosen) | The large package installs, and the mark says what was not checked | One file whose members nobody compared; a stated `X-Checksum-Sha256` still holds it |
+| (c) Everything that fails the check stored with the mark | Nothing the upstream serves fails | A damaged or exchanged file is served |
+
+**Choice:** (b). **Applied in the spec:** R-CONAN-018, H-4391.
+
+### Q-CONAN-51 · Of a document its upstream deleted, a remote answers what it holds
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+the owner objects. Built: `handleDocument` of [documents.go](../../../internal/formats/conan/documents.go).
+
+Context: the engine keeps the copy of a document whose upstream answers `404` and says so (R-REPO-079). A copy of `latest` may name a
+revision no client ever fetched, whose files are gone with it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The held revisions, files and binaries; the copy only where the remote holds nothing (chosen) | An install without a lockfile takes a revision whose files are here | `latest` may step back to an older revision |
+| (b) The copy, with the held ones added | `latest` stays | It names a revision whose files answer `404`, and the install fails |
+| (c) `404` | The upstream's word | A held package cannot be installed without a lockfile |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-017.
+
+### Q-CONAN-52 · The probe of a Conan remote is a HEAD of `conanfile.py`
+
+Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+the owner objects. Built: `Probes` of `remoteFacts` in [remote.go](../../../internal/formats/conan/remote.go).
+
+Context: this page named a `GET` of `conanfile.py` as the probe. A probe is a question about a version that does not fetch it
+(R-REPO-065); a `GET` of the file fetches what the probe would name. Conan 2.35.0 sends a `HEAD` to a server of source backups alone, never to a remote [V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `HEAD` of a recipe revision's `conanfile.py` (chosen) | A tool that asks whether a recipe is there has it downloaded ahead, as in every other format | The client itself never probes |
+| (b) `GET` of `conanfile.py` | — | Nothing is left to download ahead but `conan_export.tgz`, which the client asks for beside it |
+| (c) `latest` | The first request of every install | A range or a graph asks it of versions nobody installs; each would be downloaded |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-020; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -1771,3 +1867,17 @@ Component: the lead file (R-CONAN-001, Q-CONAN-42). Subject: a version with more
 number and time of a version's downloads are those of `conanfile.py` of its newest recipe revision, so after an upload of a new revision
 they say "Never", and an install a lockfile pins to an older one does not show. Every fetch is still counted at its file, and a cleanup
 rule's last download reads every file of the version, so no rule removes a version that lockfiles still install.
+
+### H-4391 · A remote's archive past the bounds of the check is not compared with its manifest
+
+Component: the remote's fill (R-CONAN-018, Q-CONAN-49). Subject: an archive of an upstream past the bounds of H-4355. **Live** for such
+packages on every remote: it is stored and served with the property `conan.unchecked`, which no screen shows yet (package CONAN-9). Its
+manifest, `conanfile.py` and `conaninfo.txt` are checked, and the whole archive where the upstream states `X-Checksum-Sha256`, as
+ConanCenter does. No package of ConanCenter is known to be past a bound; its `boost/1.86.0` is far from each.
+
+### H-4392 · A revision the upstream dropped keeps only the files a client had fetched
+
+Component: the held revisions (R-CONAN-017). Subject: a recipe revision whose `conan_sources.tgz` no client fetched, as only a build from
+source does, or a binary whose recipe's `conan_export.tgz` was not. **Live** once an upstream deletes the revision: its `files` answer names
+what the remote holds, so a build from source through Quader misses the exported sources and fails in the recipe. An install of a binary
+that was installed through Quader before has every file. A repository that must outlive its upstream builds each recipe once through Quader.

@@ -2147,12 +2147,12 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today forty-four: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
+    (Q-REPO-379); today forty-five: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
     `alpine`, `openwrt` (apk), `crates-io` (Cargo), `packagist`, `drupal` (Composer), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
-    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM), `rubygems` (RubyGems), `pub-dev` (pub). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `almalinux`, `centos-stream`, `fedora`, `epel`, `opensuse` (RPM), `rubygems` (RubyGems), `pub-dev` (pub), `conancenter` (Conan). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -5329,6 +5329,7 @@ Information gelangt."
 | Composer | a package's document of its tagged or of its dev versions, every version of that stability it serves (an entry Quader cannot read or leaves out lists none) | a tagged versions' document the remote had stored: the package; any other none, since a remote that never stored the document holds no version it named ([formats/composer.md](formats/composer.md) R-COMPOSER-017) |
 | RubyGems | a gem's info file, every version it lists (a line Quader cannot read lists none) | a gem's info file: the gem ([formats/rubygems.md](formats/rubygems.md) R-GEMS-016) |
 | pub | a package's listing, every version it names (an object Quader cannot read names none) | the listing: the package ([formats/pub.md](formats/pub.md) R-PUB-015) |
+| Conan | a reference's `latest` and `revisions` name its version; the recipe search, which lists versions, is a query and no stored document | a reference's `latest` or `revisions`: that version ([formats/conan.md](formats/conan.md) R-CONAN-017) |
 
 A 404 or 410 of a document the cache held, which the upstream answered for before, is asked of the format's `StoredDeletion` where it
 has one ([Q-REPO-661](#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart)): Cargo's names a crate in every spelling there,
@@ -5379,7 +5380,9 @@ Acceptance criteria:
   of every package marks a held package it does not name; a mark keeps its first time.
 - Kit (check 24 of [architecture.md](architecture.md) R-ARCH-010, every format with a `VersionLister`): the documents the format reads
   for the fixture's lists name both versions, and once the upstream dropped one (`DeliveryFixture.Held`) a document speaks for every
-  version of the package without it; `DeletedVersions` names only the fixture's package. Unit
+  version of the package without it, or, for a format whose version list is a query, the version's own document answers `404` and that names
+  it (`HeldFixture.Gone`, [Q-ARCH-1402](architecture.md#q-arch-1402--the-contract-gains-the-guide-conan-and-the-kit-a-format-whose-version-list-is-no-document));
+  `DeletedVersions` names only the fixture's package. Unit
   `TestR_REPO_079_TheKitTakesAVersionAsDroppedOnlyFromAListThatSpeaksForIt` holds the kit's reading of a listing.
 - Integration (`test/integration/npm`, `TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain`): over a stub
   registry, a revalidated document that leaves a cached version out marks it, with no request of Quader's own; the version list, the
@@ -5457,6 +5460,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Composer | `HEAD` of an archive | the archive ([formats/composer.md](formats/composer.md) R-COMPOSER-018) | `composer install` reads a package's two documents, which name every version, and fetches the archive itself: a document is no probe |
 | RPM | `HEAD` of a package file | the package file ([formats/rpm.md](formats/rpm.md) R-RPM-015) | dnf, yum and zypper read the metadata of whole roots and fetch the files themselves; a `HEAD` of `repomd.xml` is none |
 | pub | `HEAD` of an archive | the archive ([formats/pub.md](formats/pub.md) R-PUB-017) | `dart pub get` reads a package's listing, which names every version, and fetches the archive itself: a listing is no probe |
+| Conan | `HEAD` of a recipe revision's `conanfile.py` | the revision's `conanmanifest.txt` and `conanfile.py` ([formats/conan.md](formats/conan.md) R-CONAN-020, Q-CONAN-52) | `conan install` reads `latest` of every reference of its graph and fetches the files itself: a JSON answer is no probe |
 | RubyGems | `HEAD` of a `.gem` (*file*) | the `.gem` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-018) | `gem` and Bundler read `info/<name>`, which names every version, and fetch the `.gem` themselves: a document and a `.rz` are no probe |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the

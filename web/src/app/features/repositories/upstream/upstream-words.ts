@@ -377,6 +377,7 @@ export function notCoveredText(format: string): string {
     case 'rpm':
     case 'rubygems':
     case 'pub':
+    case 'conan':
       break;
     default:
       unnamedFormat(f);
@@ -406,6 +407,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   rpm: 'python3-*',
   rubygems: 'rails*',
   pub: 'flutter_*',
+  conan: 'boost*',
 };
 
 export function sectionExample(format: string): string {
@@ -444,6 +446,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   rpm: false,
   rubygems: false,
   pub: false,
+  conan: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

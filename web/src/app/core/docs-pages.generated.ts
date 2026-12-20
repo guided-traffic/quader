@@ -225,6 +225,7 @@ export interface DocPages {
     | 'install'
     | 'refusals'
     | 'upload-a-recipe-and-its-binaries'
+    | 'use-conancenter-through-quader'
     | 'what-works-today';
   'formats/files':
     | 'browse'

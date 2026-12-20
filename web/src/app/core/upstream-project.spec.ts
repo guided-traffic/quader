@@ -122,6 +122,7 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
     { key: 'openwrt', stored: 'OpenWrt' },
     { key: 'rubygems', stored: 'rubygems.org' },
     { key: 'pub-dev', stored: 'pub.dev' },
+    { key: 'conancenter', stored: 'ConanCenter' },
     { key: 'scanner-trivy', stored: 'Image scanning database (Trivy)' },
     { key: 'scanner-grype', stored: 'Image scanning database (Grype)' },
     { key: 'clamav', stored: 'ClamAV definitions' },

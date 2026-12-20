@@ -1,10 +1,11 @@
 # Conan
 
-Keep the C and C++ recipes and binaries you build with Conan 2, and install them from there.
+Keep the C and C++ recipes and binaries you build with Conan 2, fetch those of ConanCenter through Quader, and install them from there.
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
 | Local | the recipes and binaries you upload | `conan remote add` with the repository's URL |
+| Remote | another Conan remote's, such as ConanCenter's; what a client fetched stays | the same |
 
 A package is the recipe's name. Its version is the rest of the reference: `1.3.1`, or `1.3.1@acme/stable` with a user and a channel.
 
@@ -14,9 +15,10 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 |---|---|
 | `conan remote add`, `conan remote login`, `conan upload` | works |
 | `conan install`, also from a lockfile, `conan search`, `conan list`, `conan download` | works |
+| a remote repository of ConanCenter or another Conan 2 remote | works; no search of the upstream in the web interface and no mirror yet |
 | the recipe's page in the web interface, its versions and files | works |
 | `conan remove` | not yet: delete the version on its page |
-| a remote of ConanCenter, a virtual repository | not yet |
+| a virtual repository | not yet: add the local and the remote one, each as a Conan remote |
 
 ## Configure the client
 
@@ -73,9 +75,28 @@ conan install . -r quader --lockfile=conan.lock
 
 A search finds what you may read, at most 10,000 references.
 
+## Use ConanCenter through Quader
+
+Create a repository of the class **Remote**; **ConanCenter** is filled in. Or an administrator switches on `upstream/conancenter` in
+[Upstream registries](../administer/upstream-registries.md). Then ask Quader in place of ConanCenter:
+
+```sh
+conan remote add center https://quader.example.com/api/conan/platform/conancenter
+conan remote disable conancenter
+conan install --requires="zlib/[>=1.3 <2]" -r center
+```
+
+| What | How a remote answers |
+|---|---|
+| A recipe or binary file | fetched once, checked against its revision, then served from Quader |
+| Lists, and which revision is the latest | asked again after five minutes, a search after one |
+| ConanCenter cannot be reached | a search finds the stored recipes, and what was installed through Quader before installs again |
+| ConanCenter dropped a revision | it stays listed and served, as far as clients had fetched its files |
+| Login, upload | login as above; an upload goes to a local repository |
+
 ## Create a repository
 
-**New Conan repository** asks the key.
+**New Conan repository** asks the class and the key; a remote repository also the upstream, with **Test connection**.
 
 ![New Conan repository with the class Local, and the key](../shots/new-conan.light.png)
 
@@ -93,4 +114,5 @@ another MD5.`
 | `conan_revision_complete` | the revision is complete and the file has other bytes |
 | `conan_invalid_reference` | a name, version, user or channel outside Conan's rule: lower-case letters, digits, `_`, `+`, `.` and `-` |
 | `conan_search_too_large` | the pattern matches more than 10,000 references: name more of the recipe. Or a recipe revision has more than 32 MiB of `conaninfo.txt`: ask for one binary by its package ID |
+| `upstream_integrity_mismatch` | the upstream's file is not what its revision says; nothing was stored |
 | `shadows_remote_package` | a remote repository serves a recipe of this name |

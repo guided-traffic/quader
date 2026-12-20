@@ -31,7 +31,7 @@ type Store interface {
 	// Revisions lists at most limit revisions the repository holds, the newest first and of two with one time the one whose text is later:
 	// the recipe revisions of the key's reference, or with its PackageID the package revisions of that binary of the recipe revision RRev
 	// (R-CONAN-005, R-CONAN-006).
-	Revisions(ctx context.Context, k rows.Key, limit int) ([]rows.Dated, error)
+	Revisions(ctx context.Context, tx formats.Tx, k rows.Key, limit int) ([]rows.Dated, error)
 	// Binaries lists the binaries of the key's recipe revision the repository holds a package revision of, by package ID. It ends with the
 	// first whose conaninfo.txt takes the sum past maxBytes, so a list past the bound is read no further.
 	Binaries(ctx context.Context, k rows.Key, maxBytes int64) ([]rows.Binary, error)
@@ -42,6 +42,21 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of a completed revision in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	remoteStore
+}
+
+// remoteStore is what a remote reads and writes through the data port beyond a local's (fill.go, remove.go).
+type remoteStore interface {
+	// StoredDocument reads the upstream's document a remote stores at path, whole and verified against its digest; found is false when none
+	// is stored or it is larger than limit.
+	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// StoredFile reads the live file a repository holds at path, as StoredDocument reads a document.
+	StoredFile(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (data []byte, found bool, err error)
+	// TakeFetched locks the row of a revision a remote fetches a file of, as TakeRevision does, but leaves a complete one complete: a
+	// remote's revision keeps its time whatever its cache loses.
+	TakeFetched(ctx context.Context, tx formats.Tx, k rows.Key) (rows.Revision, error)
+	// VersionFiles reads the files the repository holds of every revision of a version, recipe and package revisions.
+	VersionFiles(ctx context.Context, tx formats.Tx, repoID int64, name, version string) ([]rows.File, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

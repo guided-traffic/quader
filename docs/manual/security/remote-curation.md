@@ -44,7 +44,7 @@ flowchart TD
 | Go | `golang.org/x/*`, a module path |
 | Maven | `org.apache.maven:*`, a group |
 | Composer | `symfony/*`, a vendor |
-| Debian, Alpine, RPM, PyPI, Helm, Conda, Cargo, RubyGems, pub | `lib*`, `django-*`, `serde_*`, a name prefix |
+| Debian, Alpine, RPM, PyPI, Helm, Conda, Cargo, RubyGems, pub, Conan | `lib*`, `django-*`, `serde_*`, a name prefix |
 | Generic | `nightly/**`, a folder |
 
 The rules apply before a fetch from the upstream, when a stored file is served, and in the version lists, so a range resolves to the

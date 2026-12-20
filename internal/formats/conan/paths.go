@@ -57,12 +57,22 @@ func (l location) dir() string {
 func (l location) stored(file string) string { return l.dir() + file }
 
 // client is the path a client asks for a file of the revision at (R-CONAN-002).
-func (l location) client(file string) string {
-	p := pathConans + "/" + l.ref.Path() + "/" + segRevisions + "/" + l.rrev + "/"
-	if !l.isRecipe() {
-		p += segPackages + "/" + l.pkgid + "/" + segRevisions + "/" + l.prev + "/"
+func (l location) client(file string) string { return l.document(segFiles) + "/" + file }
+
+// document is the path of the JSON answer seg of what the location names (R-CONAN-002): latest, revisions and search of a reference;
+// files and search of a recipe revision; latest and revisions of a binary, files of its package revision.
+func (l location) document(seg string) string {
+	p := pathConans + "/" + l.ref.Path() + "/"
+	if l.rrev != "" && (seg == segFiles || seg == segSearch || !l.isRecipe()) {
+		p += segRevisions + "/" + l.rrev + "/"
 	}
-	return p + segFiles + "/" + file
+	if !l.isRecipe() {
+		p += segPackages + "/" + l.pkgid + "/"
+		if seg == segFiles {
+			p += segRevisions + "/" + l.prev + "/"
+		}
+	}
+	return p + seg
 }
 
 // key is the revision's row of a repository.

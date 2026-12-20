@@ -14,16 +14,20 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
 	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
+	"github.com/guided-traffic/quader/internal/formats/conan/refs"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// twin is the in-memory twin of the data port. It asks the host for the files' live items, as the queries join them; host is set once the
-// host is made.
+// twin is the in-memory twin of the data port.
 type twin struct {
 	mu        sync.Mutex
 	revisions []*twinRevision
 	published []rows.Published
+	// documents and contents are what a remote's blobs hold, by path: the upstream's documents and the stored files.
+	documents, contents map[string][]byte
+	// live says whether the item at a stored path is live, as the query of a version's files joins them; nil takes every file as live.
+	live func(stored string) bool
 }
 
 type twinRevision struct {
@@ -35,7 +39,7 @@ type twinRevision struct {
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{} }
+func newTwin() *twin { return &twin{documents: map[string][]byte{}, contents: map[string][]byte{}} }
 
 func (t *twin) at(k rows.Key) *twinRevision {
 	for _, r := range t.revisions {
@@ -57,14 +61,65 @@ func (t *twin) Revision(_ context.Context, _ formats.Tx, k rows.Key) (rows.Revis
 	return rows.Revision{}, false, nil
 }
 
-func (t *twin) TakeRevision(_ context.Context, _ formats.Tx, k rows.Key) (rows.Revision, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+// take is the row of a key, written where there is none.
+func (t *twin) take(k rows.Key) *twinRevision {
 	r := t.at(k)
 	if r == nil {
 		r = &twinRevision{key: k, row: rows.Revision{ID: int64(len(t.revisions) + 1)}}
 		t.revisions = append(t.revisions, r)
 	}
+	return r
+}
+
+func (t *twin) TakeFetched(_ context.Context, _ formats.Tx, k rows.Key) (rows.Revision, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.take(k).row, nil
+}
+
+func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, _ int64, path string, limit int64) ([]byte, bool, error) {
+	return t.blob(t.documents, path, limit)
+}
+
+func (t *twin) StoredFile(_ context.Context, _ formats.Tx, _ int64, path string, limit int64) ([]byte, bool, error) {
+	return t.blob(t.contents, path, limit)
+}
+
+func (t *twin) blob(m map[string][]byte, path string, limit int64) ([]byte, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	b, ok := m[path]
+	if !ok || int64(len(b)) > limit {
+		return nil, false, nil
+	}
+	return slices.Clone(b), true, nil
+}
+
+func (t *twin) VersionFiles(_ context.Context, _ formats.Tx, repoID int64, name, version string) ([]rows.File, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.File
+	for _, r := range t.revisions {
+		if r.key.RepoID == repoID && r.key.Name == name && r.key.Version == version {
+			ref, err := refs.ParseVersionText(name, version)
+			if err != nil {
+				return nil, err
+			}
+			l := location{ref: ref, rrev: r.key.RRev, pkgid: r.key.PackageID, prev: r.key.PRev}
+			for _, f := range r.files {
+				if f.Stored = l.stored(f.Path); t.live == nil || t.live(f.Stored) {
+					out = append(out, f)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) TakeRevision(_ context.Context, _ formats.Tx, k rows.Key) (rows.Revision, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r := t.take(k)
 	if r.row.Complete && !r.row.Held {
 		r.row.Complete, r.row.RevisedAt, r.conaninfo = false, time.Time{}, nil
 	}
@@ -119,7 +174,7 @@ func (t *twin) Pending(_ context.Context, itemID int64) (bool, error) {
 	return false, nil
 }
 
-func (t *twin) Revisions(_ context.Context, k rows.Key, limit int) ([]rows.Dated, error) {
+func (t *twin) Revisions(_ context.Context, _ formats.Tx, k rows.Key, limit int) ([]rows.Dated, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.Dated

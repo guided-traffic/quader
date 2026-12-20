@@ -32,6 +32,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"apk:alpine", "apk:openwrt",
 		"cargo:crates-io",
 		"composer:packagist", "composer:drupal",
+		"conan:conancenter",
 		"conda:conda-forge", "conda:bioconda", "conda:anaconda-main", "conda:anaconda-r", "conda:anaconda-msys2",
 		"deb:debian", "deb:debian-security", "deb:ubuntu", "deb:ubuntu-security", "deb:ubuntu-ports",
 		"generic:github",

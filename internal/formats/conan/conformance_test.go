@@ -14,9 +14,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 )
 
-// conformance is the fixture of the kit over the local class (R-CONAN-001, R-CONAN-002): recipes and binaries go through the upload into
-// the in-memory twin of the data port and are read back. The removals answer 405 until package CONAN-5, and the checks of the remote and the
-// virtual class are skipped until their packages join.
+// conformance is the fixture of the kit over the classes local and remote (R-CONAN-001, R-CONAN-002; the remote's in
+// remote_conformance_test.go): recipes and binaries go through the upload into
+// the in-memory twin of the data port and are read back. The removals answer 405 until package CONAN-5, and the checks of the
+// virtual class are skipped until its package joins.
 func conformance() formattest.Fixture {
 	recipe := conantest.Recipe("acme-core/1.0.0", "one")
 	newer := conantest.Recipe("acme-core/1.0.0", "two")
@@ -44,7 +45,7 @@ func conformance() formattest.Fixture {
 	login := "the kit's caller is anonymous and sends no credentials: TestR_CONAN_008_Login serves the route"
 	noContent[routeAuthenticate], noContent[routeCheckLogin] = login, login
 	noRemoval := "the removals through the client come with package CONAN-5 (formats/conan.md R-CONAN-015): until then the route answers 405"
-	return formattest.Fixture{
+	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
 			"v1", "v2", "v1/conans/zlib/1.3.1/_/_", "v1/ping/x", "v2/ping", "v2/users", "v2/conans", "v2/conans/zlib/1.3.1/_/_",
@@ -125,16 +126,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-CONAN-017 (package CONAN-6)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-CONAN-022 (package CONAN-8)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a recipe holds no README (formats/conan.md R-CONAN-001)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of Conan are R-CONAN-027's (package CONAN-10)",
+			formattest.CheckMerge: "no virtual class: it joins with R-CONAN-022 (package CONAN-8)",
+			formattest.CheckWiki:  "no wiki content: a recipe holds no README (formats/conan.md R-CONAN-001)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Conan are R-CONAN-027's (package CONAN-10)",
 		},
 	}
+	remoteConformance(&fx)
+	return fx
 }
 
 // only is a revision's identity with one of its files.

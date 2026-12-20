@@ -18,7 +18,7 @@ flowchart LR
 
 Clear the box when another cache already keeps the upstream's artifacts, such as another Quader installation in front of the same
 upstream. Each download is then fetched from the upstream again; metadata such as package lists and a tag's manifest is still kept for
-its period. Every format with remote repositories can do this but Conda, RubyGems and pub.
+its period. Every format with remote repositories can do this but Conda, RubyGems, pub and Conan.
 
 ## What changes
 

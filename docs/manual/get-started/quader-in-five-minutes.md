@@ -62,7 +62,7 @@ flowchart TD
 | [Conan](../formats/conan.md) | Conan 2 |
 | [Generic files](../formats/files.md) | curl, wget, the browser |
 
-Every format has local, remote and virtual repositories, but Conan, which has local ones only. [Known limitations](../operate/limitations.md) lists what is not built yet.
+Every format has local, remote and virtual repositories, but Conan, which has no virtual ones yet. [Known limitations](../operate/limitations.md) lists what is not built yet.
 
 ## Who sees what
 

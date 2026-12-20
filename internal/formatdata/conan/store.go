@@ -40,6 +40,8 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Blobs reads what a remote stores: its upstream's documents and the manifests its files are held to; nil finds none.
+	Blobs BlobReader
 }
 
 // Store implements the data port of the format.
@@ -112,24 +114,27 @@ func (s *Store) TakeRevision(ctx context.Context, tx meta.Tx, k rows.Key) (rows.
 	if err != nil {
 		return rows.Revision{}, err
 	}
+	r, err := take(ctx, qs, k)
+	if err == nil && r.Complete && !r.Held {
+		if err := qs.ConanReopenRevision(ctx, r.ID); err != nil {
+			return rows.Revision{}, err
+		}
+		r.Complete, r.RevisedAt = false, time.Time{}
+	}
+	return r, err
+}
+
+func take(ctx context.Context, qs *q.Queries, k rows.Key) (rows.Revision, error) {
 	if err := qs.ConanTakeRevision(ctx, q.ConanTakeRevisionParams{
 		RepoID: k.RepoID, Name: k.Name, Version: k.Version, Rrev: k.RRev, PackageID: k.PackageID, Prev: k.PRev,
 	}); err != nil {
 		return rows.Revision{}, err
 	}
 	r, found, err := revision(ctx, qs, k)
-	switch {
-	case err != nil:
-		return rows.Revision{}, err
-	case !found:
-		return rows.Revision{}, errs.E(errs.Internal, errs.CodeInternal, "conan: a revision taken has no row")
-	case r.Complete && !r.Held:
-		if err := qs.ConanReopenRevision(ctx, r.ID); err != nil {
-			return rows.Revision{}, err
-		}
-		r.Complete, r.RevisedAt = false, time.Time{}
+	if err == nil && !found {
+		err = errs.E(errs.Internal, errs.CodeInternal, "conan: a revision taken has no row")
 	}
-	return r, nil
+	return r, err
 }
 
 // PutFile implements the port.
@@ -188,9 +193,9 @@ func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, l
 }
 
 // Revisions implements the port.
-func (s *Store) Revisions(ctx context.Context, k rows.Key, limit int) ([]rows.Dated, error) {
+func (s *Store) Revisions(ctx context.Context, tx meta.Tx, k rows.Key, limit int) ([]rows.Dated, error) {
 	var out []rows.Dated
-	err := s.run(ctx, nil, func(qs *q.Queries) error {
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
 		out = nil
 		if k.IsRecipe() {
 			rs, err := qs.ConanRecipeRevisions(ctx, q.ConanRecipeRevisionsParams{

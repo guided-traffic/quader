@@ -149,6 +149,8 @@ const (
 	NameGuideRubyGems NameGuide = "rubygems"
 	// NameGuidePub: a package's name (pub.dev and every hosted pub repository).
 	NameGuidePub NameGuide = "pub"
+	// NameGuideConan: a package's name in lower case (ConanCenter and every Conan remote).
+	NameGuideConan NameGuide = "conan"
 )
 
 // NameGuides returns every guide, in the order of the API's enum.
@@ -156,7 +158,7 @@ func NameGuides() []NameGuide {
 	return []NameGuide{
 		NameGuideTerraform, NameGuideGoModule, NameGuideMaven, NameGuideGradlePlugin, NameGuidePyPI, NameGuideOllama, NameGuideDockerHub,
 		NameGuideGHCR, NameGuideGitLab, NameGuideOCIImage, NameGuideNpm, NameGuideNuGet, NameGuideGalaxy, NameGuideCargo,
-		NameGuideComposer, NameGuideRubyGems, NameGuidePub,
+		NameGuideComposer, NameGuideRubyGems, NameGuidePub, NameGuideConan,
 	}
 }
 

@@ -15831,6 +15831,27 @@ in `Fixture.NoContent` with its reason.
 
 **Consequences.** A format lands with at least one document or file it serves, as every format but Conan did.
 
+### ADR-814 · The name guides gain `conan`, and the kit a format without a version list
+
+**Status:** Decided by the development agent on 2026-12-20, building package CONAN-6
+([Q-ARCH-1402](spec/architecture.md#q-arch-1402--the-contract-gains-the-guide-conan-and-the-kit-a-format-whose-version-list-is-no-document));
+it stands until the owner objects. An addition: `ContractVersion` stays where it stands.
+
+**Context.** A remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22);
+a Conan remote searches nothing before CONAN-7. Kit check 24 read the versions an upstream offers from stored documents that list them
+(R-REPO-079); a Conan remote lists versions by a query alone.
+
+**Decision.** `discover.NameGuideConan` (`conan`) joins the list and the API's enum of `guide`, worded in English and German. The
+fixture `HeldFixture` gains `Gone`, a document of the dropped version: its `404` must name that version through `DeletedVersions`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the constant. No other format sets `Gone`, so their check is unchanged.
+
+**Alternatives considered.** Another registry's guide (it sends the reader to the wrong site); no `VersionLister` for Conan (the screens
+would never mark a version its upstream dropped).
+
+**Spec:** [formats/conan.md](spec/formats/conan.md) R-CONAN-017, R-CONAN-020; [remote-curation.md](spec/remote-curation.md) R-CUR-029;
+[repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-079.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16400,10 +16421,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-388 questions on [spec/architecture.md](spec/architecture.md).
+389 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 388 questions</summary>
+<summary>Q-ARCH: 389 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16795,6 +16816,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1396](spec/architecture.md#q-arch-1396--every-formats-kit-test-runs-in-make-test-kit-bounds-and-an-architecture-test-holds-the-names-to-its-pattern) | Every format's kit test runs in `make test-kit-bounds`, and an architecture test holds the names to its pattern | Decided by the development agent on 2026-12-20 in building package KIT-BOUNDS | (b) The pattern `TestR_ARCH_010\|_Conformance$`, which selects both names in use | — |
 | [Q-ARCH-1397](spec/architecture.md#q-arch-1397--the-performance-switch-and-the-percentile-are-a-leaf-under-test-that-every-test-reads) | The performance switch and the percentile are a leaf under `test/` that every test reads | Decided by the development agent on 2026-12-20 in building package PERFGATE | (a) A leaf `test/perfgate`, the standard library only, beside `test/cputime` | — |
 | [Q-ARCH-1401](spec/architecture.md#q-arch-1401--a-pass-that-digests-every-entry-holds-the-ratio-over-the-whole-stream) | A pass that digests every entry holds the ratio over the whole stream | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) For a pass of `PassBounds`, the inflated bytes so far against the compressed bytes consumed so far | — |
+| [Q-ARCH-1402](spec/architecture.md#q-arch-1402--the-contract-gains-the-guide-conan-and-the-kit-a-format-whose-version-list-is-no-document) | The contract gains the guide `conan`, and the kit a format whose version list is no document | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (a) The guide `conan`; `HeldFixture.Gone`, a document of the dropped version whose `404` must name it through `DeletedVersions` | [ADR-793](#adr-793--the-name-guides-gain-pub), [ADR-814](#adr-814--the-name-guides-gain-conan-and-the-kit-a-format-without-a-version-list) |
 
 </details>
 
@@ -18071,10 +18093,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-47 questions on [spec/formats/conan.md](spec/formats/conan.md).
+51 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 47 questions</summary>
+<summary>Q-CONAN: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18125,6 +18147,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-45](spec/formats/conan.md#q-conan-45--a-revisions-time-is-the-databases-read-under-the-packages-lock) | A revision's time is the database's, read under the package's lock | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) The database's clock, read once the package's row is locked | — |
 | [Q-CONAN-46](spec/formats/conan.md#q-conan-46--a-binary-search-answers-at-most-32-mib) | A binary search answers at most 32 MiB | Decided by the development agent on 2026-12-20 in building package CONAN-4 | (a) At most 32 MiB of `conaninfo.txt`, beyond it `400 conan_search_too_large` | — |
 | [Q-CONAN-47](spec/formats/conan.md#q-conan-47--the-recipe-search-is-sorted-by-name-and-conans-order-of-versions) | The recipe search is sorted by name and Conan's order of versions | Decided by the development agent on 2026-12-20 in building package CONAN-4 | (a) By name, then in Conan's version order | — |
+| [Q-CONAN-48](spec/formats/conan.md#q-conan-48--a-remote-fetches-a-revisions-manifest-first-and-only-of-a-revision-its-upstream-lists) | A remote fetches a revision's manifest first, and only of a revision its upstream lists | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (a) `latest`, else `revisions`, must name the revision; then the manifest; then the file | — |
+| [Q-CONAN-49](spec/formats/conan.md#q-conan-49--a-remotes-archive-past-the-bounds-of-the-check-is-stored-with-a-mark) | A remote's archive past the bounds of the check is stored with a mark | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (b) Past the bounds: stored with `conan.unchecked`; unreadable or different: refused | — |
+| [Q-CONAN-51](spec/formats/conan.md#q-conan-51--of-a-document-its-upstream-deleted-a-remote-answers-what-it-holds) | Of a document its upstream deleted, a remote answers what it holds | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (a) The held revisions, files and binaries; the copy only where the remote holds nothing | — |
+| [Q-CONAN-52](spec/formats/conan.md#q-conan-52--the-probe-of-a-conan-remote-is-a-head-of-conanfilepy) | The probe of a Conan remote is a HEAD of `conanfile.py` | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (a) `HEAD` of a recipe revision's `conanfile.py` | — |
 
 </details>
 

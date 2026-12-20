@@ -32,9 +32,9 @@ func (viewAdapter) Prerelease(v string) bool {
 	return err == nil && version.Parse(r.Version).IsPreRelease()
 }
 
-// Stored lists the versions a local repository holds a complete recipe revision of, the newest revision first.
+// Stored lists the versions a local or a remote repository holds a complete recipe revision of, the newest revision first.
 func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q formats.StoredQuery) (formats.Stored, error) {
-	if q.Repo.Class != formats.Local || q.Limit <= 0 {
+	if q.Repo.Class == formats.Virtual || q.Limit <= 0 {
 		return formats.Stored{}, nil
 	}
 	st, err := hostPort(ports)

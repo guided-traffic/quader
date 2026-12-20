@@ -113,10 +113,11 @@ func properNames() map[string]string {
 		"crates-io":      "crates.io",
 		"packagist":      "Packagist", "drupal": "Drupal",
 		"rocky": "Rocky Linux", "almalinux": "AlmaLinux", "centos-stream": "CentOS Stream", "fedora": "Fedora", "epel": "EPEL",
-		"opensuse": "openSUSE",
-		"openwrt":  "OpenWrt",
-		"rubygems": "rubygems.org",
-		"pub-dev":  "pub.dev",
+		"opensuse":    "openSUSE",
+		"openwrt":     "OpenWrt",
+		"rubygems":    "rubygems.org",
+		"pub-dev":     "pub.dev",
+		"conancenter": "ConanCenter",
 	}
 }
 

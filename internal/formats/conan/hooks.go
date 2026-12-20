@@ -32,12 +32,16 @@ type (
 )
 
 // OnCommit runs in the transaction that wrote a file (R-CONAN-011 to R-CONAN-013). Each kind of file locks the revision's row, so that the
-// commits of one revision decide one after the other; one that joins a version locks the package's row before it. Anything that is no
-// upload is refused: a file that reached a Conan repository any other way would be one of no revision.
+// commits of one revision decide one after the other; one that joins a version locks the package's row before it. A remote's fetched file is
+// commitFill's. Anything else that is no upload is refused: a file that reached a Conan repository any other way would be one of no
+// revision.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	st, err := portOf(c.Data)
 	if err != nil {
 		return err
+	}
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return commitFill(ctx, tx, st, c)
 	}
 	switch p := c.Payload.(type) {
 	case *pendingFile:

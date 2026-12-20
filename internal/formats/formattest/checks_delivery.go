@@ -91,6 +91,10 @@ type HeldFixture struct {
 	// Lists are the escaped request paths of the documents that list the package's versions; each lists Refused under Hold, and
 	// none does without it (which shows that Dropped dropped it).
 	Lists []string
+	// Gone is the escaped request path of a document of Refused alone that Dropped answers with 404, for a format whose version list is
+	// a query and no stored document (Conan's recipe search): the remote learns from that 404 that the version is gone
+	// (formats.VersionLister.DeletedVersions, R-REPO-079), which the version case of check 24 holds it to in place of a whole list.
+	Gone string
 }
 
 // namesDocuments reports whether the fixture names the format's documents, or why it has none.

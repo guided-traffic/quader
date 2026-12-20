@@ -1,0 +1,180 @@
+//go:build integration
+
+package conanremote
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/backup/fixup"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/conanstub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// Integration, area conanremote: one installation, two remotes over the stub, recipes of one header and one binary of one file. The stub's
+// counts show what the remote asked, the rows what it stored.
+func TestR_CONAN_017_To_R_CONAN_019_ARemoteReadsAConanRepository(t *testing.T) {
+	const (
+		before, after         = "2026-12-01T10:00:00.250+0000", "2026-12-02T10:00:00.500+0000"
+		beforeText, afterText = "2026-12-01T10:00:00.250000Z", "2026-12-02T10:00:00.500000Z"
+		ref                   = "v2/conans/acme-core/1.0.0/_/_"
+	)
+	e := newEnv(t)
+	dated := func(rev, at string) string { return `{"revision":"` + rev + `","time":"` + at + `"}` }
+	core := conantest.Recipe("acme-core/1.0.0", "one").With("metadata/build.log", []byte("built once\n"))
+	binary := conantest.Binary(core, "Linux", "one")
+	bad, misstated := conantest.Recipe("acme-bad/1.0.0", "one"), conantest.Recipe("acme-misstated/1.0.0", "one")
+	for _, r := range []conantest.Revision{
+		core, binary, conantest.Recipe("acme-core/1.1.0", "one"), bad.With("conanfile.py", []byte("import os\n")), misstated,
+	} {
+		e.stub.Add("hub", conanstub.Revision{Revision: r, Time: before})
+	}
+	e.stub.State("hub", misstated.Path("conanmanifest.txt"), strings.Repeat("0", 64))
+	e.stub.Fail("denied", http.StatusUnauthorized)
+
+	t.Run("an answer is fetched once within its period and rendered anew, and a 404 is remembered", func(t *testing.T) {
+		e := e.at(t)
+		for range 2 {
+			e.want(remote, ref+"/latest", http.StatusOK, dated(core.RRev, beforeText))
+			e.want(remote, core.Dir()+"/search", http.StatusOK, `{"`+binary.PkgID+`":{"content":"[settings]\narch=x86_64\nos=Linux\n"}}`)
+			e.refused(remote, "v2/conans/acme-none/1.0.0/_/_/latest", http.StatusNotFound, "not_found")
+		}
+		for _, p := range []string{ref + "/latest", core.Dir() + "/search", "v2/conans/acme-none/1.0.0/_/_/latest"} {
+			if n := e.asked(p); n != 1 {
+				t.Errorf("%s was asked %d times, want once within its period", p, n)
+			}
+		}
+	})
+
+	t.Run("a file is fetched once after its revision's manifest, and the files make the version", func(t *testing.T) {
+		e := e.at(t)
+		for _, r := range []conantest.Revision{core, binary} {
+			for _, f := range r.Without("metadata/build.log").Files {
+				for range 2 {
+					e.want(remote, r.Path(f.Name), http.StatusOK, string(f.Data))
+				}
+				if n := e.asked(r.Path(f.Name)); n != 1 {
+					t.Errorf("%s was asked %d times, want once", f.Name, n)
+				}
+			}
+		}
+		if n := e.st.Number(`SELECT count(*) FROM conan_revisions WHERE repo_id = $1 AND state = 'complete' AND revised_at = $2::timestamptz`,
+			e.repoID(remote), beforeText); n != 2 {
+			t.Errorf("%d complete revisions at the upstream's time, want the recipe's and the binary's", n)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM package_versions v JOIN packages p ON p.id = v.package_id JOIN items i ON i.id = v.lead_item_id
+			WHERE p.repo_id = $1 AND p.name = 'acme-core' AND v.version = '1.0.0' AND i.path = $2`, e.repoID(remote), core.Stored("conanfile.py")); n != 1 {
+			t.Errorf("%d versions with conanfile.py as their lead, want one", n)
+		}
+	})
+
+	t.Run("a file that is not its revision's, or not the one its answer states, is 502 and not stored, as a 401 of the upstream is", func(t *testing.T) {
+		e := e.at(t)
+		e.refused(remote, bad.Path("conanfile.py"), http.StatusBadGateway, "upstream_integrity_mismatch")
+		e.refused(remote, misstated.Path("conanmanifest.txt"), http.StatusBadGateway, "upstream_integrity_mismatch")
+		if a, b := e.items(bad.Stored("conanfile.py")), e.items(misstated.Stored("conanmanifest.txt")); a != 0 || b != 0 {
+			t.Errorf("%d and %d items of the refused files, want none", a, b)
+		}
+		e.refused(denied, ref+"/latest", http.StatusBadGateway, "upstream_auth_failed")
+		e.refused(denied, "v2/conans/search?q=acme-core/*", http.StatusBadGateway, "upstream_auth_failed")
+	})
+
+	t.Run("a file below metadata/ is read again after the period", func(t *testing.T) {
+		e := e.at(t)
+		p := core.Path("metadata/build.log")
+		for range 2 {
+			e.want(remote, p, http.StatusOK, "built once\n")
+		}
+		if n := e.asked(p); n != 1 {
+			t.Errorf("the log was asked %d times, want once within its period", n)
+		}
+		e.stub.Add("hub", conanstub.Revision{Revision: core.With("metadata/build.log", []byte("built twice\n")), Time: before})
+		e.expire()
+		e.want(remote, p, http.StatusOK, "built twice\n")
+	})
+
+	t.Run("the search is kept for a minute, and the held references answer for an upstream that cannot", func(t *testing.T) {
+		e := e.at(t)
+		const p = "v2/conans/search?q=acme-core/*"
+		for range 2 {
+			e.want(remote, p, http.StatusOK, `{"results":["acme-core/1.0.0","acme-core/1.1.0"]}`)
+		}
+		if n := e.stub.Counts().OfKind(conanstub.KindSearch, "") - e.stub.Counts().Requests(http.MethodGet, "/denied/v2/conans/search"); n != 1 {
+			t.Errorf("the search was asked %d times, want once within its minute", n)
+		}
+		e.stub.Fail("hub", http.StatusServiceUnavailable)
+		e.expire()
+		if a := e.get(remote, "v2/conans/search?q=acme*"); a.Status != http.StatusOK || string(a.Body) != `{"results":["acme-core/1.0.0"]}` ||
+			!strings.Contains(a.Header.Get("Cache-Status"), "detail=partial") {
+			t.Errorf("the search without the upstream: %d %s %v", a.Status, a.Body, a.Header)
+		}
+		e.stub.Fail("hub", 0)
+	})
+
+	t.Run("a revision the upstream dropped stays listed and served", func(t *testing.T) {
+		e := e.at(t)
+		next := conantest.Recipe("acme-core/1.0.0", "two")
+		e.stub.Drop("hub", core)
+		e.stub.Add("hub", conanstub.Revision{Revision: next, Time: after})
+		e.expire()
+		e.want(remote, ref+"/latest", http.StatusOK, dated(next.RRev, afterText))
+		e.want(remote, ref+"/revisions", http.StatusOK, `{"revisions":[`+dated(next.RRev, afterText)+`,`+dated(core.RRev, beforeText)+`]}`)
+		e.want(remote, core.Dir()+"/files", http.StatusOK, `{"files":{"conan_sources.tgz":{},"conanfile.py":{},"conanmanifest.txt":{}}}`)
+		e.want(remote, binary.Path("conan_package.tgz"), http.StatusOK, string(binary.File("conan_package.tgz").Data))
+
+		gone := func() int64 {
+			return e.st.Number(`SELECT count(*) FROM version_upstream_gone g JOIN packages p ON p.id = g.package_id WHERE p.repo_id = $1 AND p.name = 'acme-core'`,
+				e.repoID(remote))
+		}
+		if n := gone(); n != 0 {
+			t.Errorf("%d versions marked while the upstream has the reference", n)
+		}
+		e.stub.Drop("hub", next)
+		e.expire()
+		e.want(remote, ref+"/latest", http.StatusOK, dated(core.RRev, beforeText))
+		if n := gone(); n != 1 {
+			t.Errorf("%d versions marked as gone from the upstream, want 1.0.0", n)
+		}
+	})
+
+	t.Run("the purge of a restore leaves nothing", func(t *testing.T) {
+		e := e.at(t)
+		tables := []string{"remote_cache_entries", "conan_revisions"}
+		for _, tb := range tables {
+			if e.count(tb) == 0 {
+				t.Fatalf("no rows of %s before the purge", tb)
+			}
+		}
+		loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
+		if err != nil {
+			t.Fatal(err)
+		}
+		db, err := postgres.Open(context.Background(), loaded.Config.Database, "conan-purge", meta.RoleWeb, testenv.Quiet())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(db.Close)
+		for _, p := range fixup.Purgers() {
+			if p.Name == "conan-remote" {
+				if err := p.Purge(context.Background(), db, fixup.Env{ExcludeRemoteCaches: true, Items: e.r.App.Items()}); err != nil {
+					t.Fatalf("purge: %v", err)
+				}
+			}
+		}
+		for _, tb := range tables {
+			if n := e.count(tb); n != 0 {
+				t.Errorf("%d rows of %s left after the purge", n, tb)
+			}
+		}
+		if n := e.items(core.Stored("conanfile.py")); n != 0 {
+			t.Errorf("%d items of the recipe left after the purge", n)
+		}
+		e.refused(remote, ref+"/latest", http.StatusNotFound, "not_found")
+	})
+}

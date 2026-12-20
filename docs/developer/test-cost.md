@@ -3274,3 +3274,19 @@ other sessions' runs at a load average of 16 to 27) [V] unless marked [I].
 With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
 and one job in the nightly's lane that ended first. Every case runs in a `HOME` and a `PUB_CACHE` of its own, so no case reads another's
 archives. Not measured: the leg on an amd64 runner and its minutes in CI; they come with its first runs.
+
+## 83. What the remote Conan repository adds (CONAN-6, 2026-12-20)
+
+The class `remote`: the upstream's answers, the files held to their revision, the passed-through search, the restore's purger (formats/conan.md
+R-CONAN-017 to R-CONAN-020). Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/conan` | `TestR_CONAN_017_*` (three), `TestR_CONAN_018_*` (four), `TestR_CONAN_019_TheSearchOfARemote`, `TestR_REPO_065_WhatAProbeOfConanIs`; `TestR_CONAN_001_Conformance` runs with the class remote | the package 0.65 to 0.76 s, before 0.55 to 0.59 s [V] | answers in ConanCenter's shapes of a few hundred bytes; revisions under 1 KB | the job `unit tests`: about 0.2 s [I] |
+| Unit, `test/conanstub` | `TestTheStubAnswersAsConanCenter` | 0.3 s [V] | one recipe under 1 KB | nothing measurable [I] |
+| Integration, area `conanremote` | `TestR_CONAN_017_To_R_CONAN_019_ARemoteReadsAConanRepository`, seven subtests over one stack, one replica and the counting stub | the test 3.3 s, its package 4.6 s [V] | recipes of one file and one binary, under 1 KB each | the shard holding `conanremote`: about 5 s [I] |
+| Render | `new-conan-remote` (power: the form with ConanCenter and its connection test), in English and German, in Conan's budget | 12 pictures a language (two states, light and dark, at 1440, 1024 and 390 px), no finding [V] | the test's answer from the route | a push that changes Conan's own code and the nightly: about 5 s a language at 0.378 s a picture [I] |
+| Web unit | a case of `repository-content.spec.ts` (no command button for a format without clients) and one of `upstream-project.spec.ts` (the guide) | under 0.1 s [V] | none | nothing measurable [I] |
+
+No e2e leg is added. With 25 formats the cost stays the format's own: every case is in the format's package, stub, area or screen. The run of the
+client against ConanCenter is a measurement, run once and written down in [conan.md](conan.md#the-client-against-conancenter), not a test.

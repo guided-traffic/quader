@@ -270,6 +270,14 @@ export function nameGuideText(guide: NameGuide): NameGuideText {
           { shape: $localize`:@@upstream.guide.pub.version:A package with a version`, example: 'http:1.6.0' },
         ],
       };
+    case 'conan':
+      return {
+        steps: [
+          $localize`:@@upstream.guide.conan.open:Open the package on ConanCenter, conan.io/center.`,
+          $localize`:@@upstream.guide.conan.copy:Copy the name from the page's heading, without the version after the slash.`,
+        ],
+        shapes: [{ shape: $localize`:@@upstream.guide.conan.package:A package`, example: 'zlib' }],
+      };
   }
 }
 
